@@ -9,8 +9,8 @@ code is the reference for routes, services and flows; this file holds what the
 code cannot tell you. Other docs:
 
 - `README.md`: what the repo is, install, build, test (both halves), releases
-  (what a `v<semver>` tag publishes and how an app pins the Dart package),
-  licence.
+  (a `package.json` version bump merged into `main` releases itself once CI
+  passes; what it publishes and how an app pins the Dart package), licence.
 - `dart/README.md`: how an app uses the Dart package.
 - `docs/architecture.md`: folders, names, import direction and the four lint
   rules that hold them.
