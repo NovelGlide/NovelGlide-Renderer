@@ -36,6 +36,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Lint the shell scripts
+        run: shellcheck scripts/*.sh
+
       # The build comes before jest: the tests load the built output.
       - name: Build
         run: npm run build

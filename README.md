@@ -45,6 +45,59 @@ The build output is `dist/index.html`, `dist/index.js`, `dist/main.css` and
 `dist/dict/` (the kuromoji dictionary, the two Chinese reading maps and their
 notices, fetched lazily for CJK books).
 
+## Releases
+
+Pushing a tag `v<semver>` (it must equal `version` in `package.json`) runs the
+Release workflow. It builds and tests the page, then publishes:
+
+- the tag `assets-v<semver>`, and
+- a GitHub Release with `renderer-dist.tar.gz` (the contents of `dist/`) and
+  `renderer-corpora.tar.gz` (the contents of `test/fixtures/`).
+
+The assets tag points at a commit with no parent that holds only
+`pubspec.yaml` (the package `novel_glide_renderer_assets`), `renderer/` (the
+contents of `dist/`) and `corpora/` (the contents of `test/fixtures/`). No
+branch contains it. A Dart or Flutter consumer pins it as a git dependency and
+changes the `ref` to take a new version:
+
+```yaml
+dependencies:
+  novel_glide_renderer_assets:
+    git:
+      url: https://github.com/NovelGlide/novel_glide_renderer.git
+      ref: assets-v1.0.0
+```
+
+The package declares every directory under `renderer/` as an asset, so a file
+is read with the key `packages/novel_glide_renderer_assets/renderer/<path>`,
+for example `packages/novel_glide_renderer_assets/renderer/index.html`.
+`corpora/` is not declared and never goes into an app bundle; read it as plain
+files through the dependency's root directory.
+
+A tag is never moved or overwritten: pub caches a git dependency by commit, so
+a moved tag would break every lock file that holds it. If a tag exists with
+other content, the workflow fails; release a new version instead. A rerun of a
+failed job finishes the work when the tag already holds the same content.
+
+To try a build locally, stage the same layout and point a `path:` dependency at
+it:
+
+```bash
+npm run build
+scripts/stage-assets-package.sh ../renderer_assets dist test/fixtures
+```
+
+```yaml
+dependency_overrides:
+  novel_glide_renderer_assets:
+    path: ../renderer_assets
+```
+
+The out directory must be empty or new; the optional fourth argument is the
+version to write (default `0.0.0`). `scripts/publish-assets-tag.sh <semver>`
+is the script the workflow runs; its header says how it takes the commit
+identity and what it refuses.
+
 ## Licence
 
 This repository is licensed under the

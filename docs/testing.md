@@ -6,6 +6,10 @@
 - `npm run test:lint-rules` runs the tests of the project's own lint rules in
   `eslint-rules/test/`; `npm run lint` runs them first.
 - `npm run mutation` runs mutation testing (below).
+- `shellcheck scripts/*.sh` lints the shell scripts; CI runs it. The tests of
+  the two assets scripts (`test/scripts/publish-assets-tag.test.ts`) run them
+  against temporary git repositories with a local bare `origin`; they need
+  neither Flutter nor a network.
 
 ## Rules
 
