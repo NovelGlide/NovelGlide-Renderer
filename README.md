@@ -37,7 +37,7 @@ npm test         # jest suites
 ```
 
 `npm run build:debug` builds without minification, and `npm run dev` serves the
-page with hot reload. Details on the tests and the mutation gate are in
+page with hot reload. Details on the tests and mutation testing are in
 `docs/testing.md`; the source layout and its lint rules are in
 `docs/architecture.md`.
 

@@ -69,7 +69,7 @@ export class FoliateStaleColumnizePatcher {
      * place rather than through the coordinator swap) — keeps a page-turn stride <
      * container and never self-corrects, so every page drifts ~half a column.
      *
-     * Gated on a SECTION change: the corrective `render()`'s own relocate stays in
+     * Runs only on a SECTION change: the corrective `render()`'s own relocate stays in
      * the same section and is skipped, so this can never re-enter a render loop (a
      * mismatch that `render()` cannot resolve — e.g. a spread-mode edge — would
      * otherwise recurse). A same-section width change (the settle, or an iPad /
@@ -80,7 +80,7 @@ export class FoliateStaleColumnizePatcher {
         sectionCurrent: number | undefined,
         isVerticalRl: boolean,
     ): void {
-        // Section-change gate (also the loop guard, see above).
+        // Section-change check (also the loop guard, see above).
         if (
             sectionCurrent === undefined
             || sectionCurrent === this._lastRecolumnizeSection
@@ -105,7 +105,7 @@ export class FoliateStaleColumnizePatcher {
         // inline `documentElement.style` width foliate's own `expand()` just wrote.
         // The reentrant setState is benign:
         // render()'s own relocate re-enters `_onRelocate` synchronously; the
-        // section gate blocks recursion, page fields converge (call #2
+        // section check blocks recursion, page fields converge (call #2
         // completes first), the reading-aid redraw is idempotent-per-page, and
         // the host's persist is last-wins on an unchanged CFI (the fraction
         // self-heals next turn).

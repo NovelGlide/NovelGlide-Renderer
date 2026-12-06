@@ -54,8 +54,8 @@ implements ReadingAidReadingFinder<ReadingAidZhWordMatcher> {
         }
         const matcher = this._matcher;
         const { syllables, metas } = matcher.match(text);
-        // Gated so a reader who turns the sandhi off sees the citation (本調)
-        // readings the table stores.
+        // Runs only while the sandhi is on, so a reader who turns it off sees the
+        // citation (本調) readings the table stores.
         if (isToneSandhiOn) {
             this._toneSandhiRule.apply(
                 text,

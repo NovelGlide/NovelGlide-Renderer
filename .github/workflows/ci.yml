@@ -30,9 +30,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Fails on a high/critical advisory against a production dependency.
-      # Keep "dependencies" limited to what ships in the bundle; build-time
-      # tools belong under devDependencies.
       - name: Audit production dependencies
         run: npm run audit
 
@@ -46,10 +43,67 @@ jobs:
       - name: Test
         run: npm test
 
-  # One job, no sharding. Pull requests run the changed-lines gate; a manual
-  # run mutates every source file once so the cloud run time can be measured.
-  mutation:
+  # Decides, once, what each event mutates. The plan needs only Node's
+  # built-in modules and git, so there is no `npm ci`.
+  mutation-plan:
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      min: ${{ steps.plan.outputs.min }}
+      scope: ${{ steps.plan.outputs.scope }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Plan the shards
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) scope=(--base "origin/$BASE_REF"); min=100 ;;
+            workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
+            *) scope=(); min=0 ;;
+          esac
+          if [ "${#scope[@]}" -eq 0 ]; then
+            plan='{"shards":0,"files":0,"lines":0}'
+          else
+            plan=$(node scripts/mutation.mjs "${scope[@]}" --plan)
+          fi
+          shards=$(node -p 'JSON.parse(process.argv[1]).shards' "$plan")
+          matrix=$(node -p 'JSON.stringify(Array.from({ length: Number(process.argv[1]) }, (_, index) => index + 1))' "$shards")
+          {
+            echo "shards=$shards"
+            echo "matrix=$matrix"
+            echo "min=$min"
+            echo "scope=$(node -p 'JSON.stringify(process.argv.slice(1))' -- "${scope[@]}")"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Mutation plan"
+            echo '```json'
+            echo "$plan"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # A manual run is a measurement (the plan gives it --min 0), so its shards
+  # never block anything.
+  mutation-shard:
+    needs: mutation-plan
+    if: needs.mutation-plan.outputs.shards != '0'
+    # arm64 on purpose, not an inconsistency: both runner types are free 4 vCPU / 16 GB on a
+    # public repo, and a full run took 14.3 min on arm64 against 16.6 on x64 with the same workers.
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutation-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
@@ -57,38 +111,57 @@ jobs:
           fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        id: node
         with:
           node-version: '24'
-          cache: npm
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Build
         run: npm run build
 
-      # Stryker runs cold: stryker.config.mjs has no incremental mode.
-      - name: Mutants on changed lines
-        if: github.event_name == 'pull_request'
+      # The default shell has no pipefail, so PIPESTATUS keeps npm's own
+      # status while tee shows the progress lines as they come.
+      - name: Mutants (shard)
+        continue-on-error: ${{ needs.mutation-plan.outputs.min == '0' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          MIN: ${{ needs.mutation-plan.outputs.min }}
+          SCOPE: ${{ needs.mutation-plan.outputs.scope }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.mutation-plan.outputs.shards }}
         run: |
           git clean -fdxq -- .stryker-tmp reports
-          npm run mutation -- --base "origin/$BASE_REF" --min 100
-
-      # Measurement only: never blocks anything, and the duration lands in the
-      # job summary.
-      - name: Full mutation run
-        if: github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: |
-          git clean -fdxq -- .stryker-tmp reports
+          # Read back as words, so the shell never expands `src/**/*.ts`.
+          mapfile -t scope < <(node -p 'JSON.parse(process.env.SCOPE).join("\n")')
           started=$SECONDS
-          status=0
-          npm run mutation -- --mutate 'src/**/*.ts' --min 0 || status=$?
-          elapsed=$((SECONDS - started))
+          npm run mutation -- "${scope[@]}" --shard "$SHARD/$SHARDS" --min "$MIN" 2>&1 | tee shard.log
+          status=${PIPESTATUS[0]}
           {
-            echo "### Full mutation run"
-            echo "- Duration: ${elapsed}s"
-            echo "- Exit status: ${status}"
+            echo "- $(grep -m1 '^Shard ' shard.log || echo "Shard $SHARD/$SHARDS"); duration $((SECONDS - started))s; exit status $status"
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The one check a branch rule requires. No shards (nothing to mutate)
+  # counts as a pass.
+  mutation:
+    needs: [mutation-plan, mutation-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the plan and every shard
+        env:
+          PLAN_RESULT: ${{ needs.mutation-plan.result }}
+          SHARD_RESULT: ${{ needs.mutation-shard.result }}
+        run: |
+          echo "plan: $PLAN_RESULT; shards: $SHARD_RESULT"
+          [ "$PLAN_RESULT" = success ]
+          [ "$SHARD_RESULT" = success ] || [ "$SHARD_RESULT" = skipped ]

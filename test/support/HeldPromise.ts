@@ -1,5 +1,5 @@
-/** A promise held back until [open] resolves it. */
-export class OpenableGate {
+/** A promise held back until [release] resolves it. */
+export class HeldPromise {
     readonly promise: Promise<void>;
 
     private _resolve: () => void = () => undefined;
@@ -8,7 +8,7 @@ export class OpenableGate {
         this.promise = new Promise<void>((resolve) => { this._resolve = resolve; });
     }
 
-    open(): void {
+    release(): void {
         this._resolve();
     }
 }

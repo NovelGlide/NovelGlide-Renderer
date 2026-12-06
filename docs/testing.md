@@ -5,7 +5,7 @@
 - `npm test` runs every jest suite under `test/`.
 - `npm run test:lint-rules` runs the tests of the project's own lint rules in
   `eslint-rules/test/`; `npm run lint` runs them first.
-- `npm run mutation` runs the mutation gate (below).
+- `npm run mutation` runs mutation testing (below).
 
 ## Rules
 
@@ -20,9 +20,18 @@
   copy. A missing file fails the test, never skips it.
 - No skipped test and no lint disable.
 
-## Mutation gate
+## Mutation testing
 
 The mutation bar is no Survived or NoCoverage mutant on changed lines in
 `src/**/*.ts`. `npm run mutation` defaults to `--min 80`, looser than the bar;
 pass `--min 100` to hold it. `src/app/index.js` is out of scope. See the header
 of `scripts/mutation.mjs` for the flags.
+
+CI splits the run into shards that run in parallel. `--plan` prints how many
+(one per about 300 lines to mutate, at most 16 and never more than the number
+of files, none when nothing changed), and
+`--shard <i>/<n>` runs one of them. The file is the unit: files go heaviest
+first, by the lines to mutate, into the shard with the fewest lines so far, so
+a file is never split and every shard's score is the one an unsharded run
+gives. The `mutation` job of `.github/workflows/ci.yml` waits for all shards;
+that is the check to require.

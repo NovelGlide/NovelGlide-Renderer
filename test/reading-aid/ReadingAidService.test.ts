@@ -1593,9 +1593,9 @@ describe('ReadingAidService', () => {
                 + 'two overlayer.add calls at the same sub-offsets, each '
                 + 'carrying options.writingMode === \'vertical-rl\' '
                 + '(equivalence partitioning: mono-ruby-eligible token on '
-                + 'the vertical axis; mutation pin: gating '
-                + '_isEachRunWithinBudget / _chooseReadings on '
-                + 'ctx.writingMode to force the group fallback under '
+                + 'the vertical axis; mutation pin: a branch on '
+                + 'ctx.writingMode in _isEachRunWithinBudget / _chooseReadings '
+                + 'that forces the group fallback under '
                 + 'vertical would collapse this to ONE add call — exactly '
                 + 'the "flow-axis-agnostic proxy silently assumes '
                 + 'horizontal" defect class this case exists to catch)', async () => {

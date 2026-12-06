@@ -132,7 +132,7 @@ export class LookupService {
     }
 
     private _onPointerUp(doc: Document, e: PointerEvent): void {
-        // Tap gate: ignore when text is selected (drag-to-select), or when
+        // Tap check: ignore when text is selected (drag-to-select), or when
         // the pointer moved appreciably since pointerdown (scroll / swipe).
         if (this._hasSelection(doc) || this._hasPointerMoved(e)) {
             return;

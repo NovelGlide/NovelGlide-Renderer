@@ -1,4 +1,4 @@
-// Renderer mutation gate: runs StrykerJS on the renderer lines a branch
+// Renderer mutation testing: runs StrykerJS on the renderer lines a branch
 // changed and fails when any file's total score is below the bar.
 //
 //   npm run mutation                          changed lines since origin/main
@@ -6,6 +6,15 @@
 //   npm run mutation -- --mutate <spec>       Stryker's --mutate, verbatim
 //   npm run mutation -- --min <score>         per-file bar, 0-100 (default 80;
 //                                             100: any survivor fails)
+//   npm run mutation -- --shard <i>/<n>       run only shard i of n (1 <= i <= n);
+//                                             a file is never split: files go
+//                                             heaviest first (by lines to
+//                                             mutate) into the lightest shard
+//   npm run mutation -- --plan                print {"shards","files","lines"}
+//                                             as one JSON line and run nothing;
+//                                             shards = min(16, files, ceil(lines / 300)),
+//                                             0 when there is nothing to mutate
+//                                             (not combinable with --shard)
 //
 // Scope: `src/**/*.ts` only; `src/app/index.js` is out because Stryker's bundled
 // Babel 8 cannot load the project's Babel 7 preset.
@@ -20,11 +29,11 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runGate } from './mutation-gate.cjs';
+import { runMutation } from './mutation-run.cjs';
 
 const RENDERER_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-const runStryker = (mutateSpec) => {
+function runStryker(mutateSpec) {
     const requireFromHere = createRequire(import.meta.url);
     const corePackagePath = requireFromHere.resolve('@stryker-mutator/core/package.json');
     const strykerBin = path.join(
@@ -36,6 +45,6 @@ const runStryker = (mutateSpec) => {
         stdio: 'inherit',
     });
     return run.status ?? 1;
-};
+}
 
-process.exitCode = runGate(process.argv.slice(2), { rendererDir: RENDERER_DIR, runStryker });
+process.exitCode = runMutation(process.argv.slice(2), { rendererDir: RENDERER_DIR, runStryker });

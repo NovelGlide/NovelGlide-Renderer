@@ -69,7 +69,7 @@ export class FoliateBlobRegistry {
      * way). The blob is read straight from the `Blob` via the registry, NOT
      * `fetch(blobURL)`: the strict CSP `connect-src 'self'` (gotcha #15) blocks
      * fetching a blob: URL, and reading the `Blob` also avoids any revoke race.
-     * WebKit-gated so Chromium (Android WebView), where blob: iframes work, keeps
+     * Applies to WebKit only, so Chromium (Android WebView), where blob: iframes work, keeps
      * the cheaper blob: path. See CLAUDE.md gotcha #17.
      */
     installIframeSrcdocPolyfill(): void {

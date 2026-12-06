@@ -1,0 +1,281 @@
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+
+const {
+    countLines, formatMutateSpec, isGlobEntry, isMutableSource, listFilesInMutateSpec,
+    listUnbackedMutateEntries, parseChangedLineRanges, parseMutateEntries, splitMutateSpec,
+} = require('./mutate-spec.cjs');
+const { gradeMutationReport } = require('./mutation-score.cjs');
+
+const DEFAULT_MIN_SCORE = 80;
+const LINES_PER_SHARD = 300;
+// The account runs at most 20 jobs at once; 16 shards leave room for the
+// check job and for another run's jobs.
+const MAX_SHARDS = 16;
+const SHARD_VALUE = /^([1-9]\d*)\/([1-9]\d*)$/;
+const UNSUPPORTED_GLOB_CHARACTERS = /[[\]{}!]/;
+// Matches `jsonReporter.fileName` in stryker.config.mjs.
+const REPORT_RELATIVE_PATH = path.join('reports', 'mutation', 'mutation.json');
+
+/**
+ * The line count of a renderer-relative file, or `null` when no file is there.
+ *
+ * @param {string} rendererDir
+ * @param {string} file
+ * @returns {number | null}
+ */
+function readLineCount(rendererDir, file) {
+    const filePath = path.join(rendererDir, file);
+    return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()
+        ? countLines(fs.readFileSync(filePath, 'utf8'))
+        : null;
+}
+
+/**
+ * Changed line ranges of runtime TypeScript under `src/`, relative to the
+ * merge base with `baseRef`. The diff runs against the working tree, not
+ * HEAD, so one pass covers commits and uncommitted edits alike and its line
+ * numbers are those of the files Stryker will read.
+ *
+ * @param {string} rendererDir the renderer directory inside a git work tree
+ * @param {string} baseRef
+ * @returns {Map<string, Array<[number, number]>>} keyed by renderer-relative path
+ */
+function collectChangedRanges(rendererDir, baseRef) {
+    function runGit(args) {
+        return execFileSync('git', args, {
+            cwd: rendererDir,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    }
+    const mergeBase = runGit(['merge-base', baseRef, 'HEAD']).trim();
+    const diffText = runGit([
+        'diff', '-U0', '--no-color', '--no-ext-diff', '--relative',
+        '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', 'src',
+    ]);
+    const rangesByFile = new Map(
+        [...parseChangedLineRanges(diffText)].filter(([file]) => isMutableSource(file)),
+    );
+
+    // Untracked files are invisible to `git diff`; every line of one is new.
+    const untrackedFiles = runGit(['ls-files', '--others', '--exclude-standard', '--', 'src'])
+        .split('\n')
+        .filter((file) => isMutableSource(file));
+    for (const file of untrackedFiles) {
+        const lineCount = readLineCount(rendererDir, file);
+        if (lineCount !== null && lineCount > 0) {
+            rangesByFile.set(file, [[1, lineCount]]);
+        }
+    }
+    return rangesByFile;
+}
+
+/**
+ * Reads `--shard <i>/<n>`.
+ *
+ * @param {string | undefined} value
+ * @returns {{ index: number, count: number } | null} `null` when not given
+ */
+function parseShardOption(value) {
+    if (value === undefined) {
+        return null;
+    }
+    const match = SHARD_VALUE.exec(value);
+    const index = match === null ? 0 : Number(match[1]);
+    const count = match === null ? 0 : Number(match[2]);
+    if (index < 1 || index > count) {
+        throw new Error(`--shard must be <i>/<n> with 1 <= i <= n, got "${value}"`);
+    }
+    return { index, count };
+}
+
+/**
+ * The spec with every glob entry replaced by the mutable files it matches.
+ *
+ * @param {string} spec
+ * @param {string} rendererDir
+ * @returns {string}
+ */
+function expandGlobs(spec, rendererDir) {
+    return splitMutateSpec(spec)
+        .flatMap((entry) => {
+            if (!isGlobEntry(entry)) {
+                return [entry];
+            }
+            if (UNSUPPORTED_GLOB_CHARACTERS.test(entry)) {
+                throw new Error(`Cannot split a glob that uses []{}! : "${entry}"`);
+            }
+            return fs.globSync(entry, { cwd: rendererDir })
+                .filter((file) => isMutableSource(file));
+        })
+        .join(',');
+}
+
+/**
+ * The files a spec names, each with the entries that name it and the number of
+ * lines those entries cover (all its lines when one entry names it whole).
+ *
+ * @param {string} spec a spec with no glob entry
+ * @param {string} rendererDir
+ * @returns {Array<{ file: string, entries: string[], lines: number }>}
+ */
+function weighSpec(spec, rendererDir) {
+    const byFile = new Map();
+    for (const { entry, file, startLine, endLine } of parseMutateEntries(spec)) {
+        const fileLines = readLineCount(rendererDir, file);
+        const slot = byFile.get(file) ?? { file, entries: [], lines: 0, isWhole: false };
+        slot.entries.push(entry);
+        slot.isWhole = slot.isWhole || startLine === null;
+        slot.lines = slot.isWhole
+            ? fileLines
+            : slot.lines + Math.min(endLine, fileLines) - startLine + 1;
+        byFile.set(file, slot);
+    }
+    return [...byFile.values()]
+        .map(({ file, entries, lines }) => ({ file, entries, lines }));
+}
+
+/**
+ * Puts the files, heaviest first (path order among equals), each into the
+ * shard with the fewest lines so far (the lowest shard among equals).
+ *
+ * @param {Array<{ file: string, entries: string[], lines: number }>} weighted
+ * @param {number} count
+ * @returns {Array<Array<{ file: string, entries: string[], lines: number }>>}
+ *   the files of each shard, by path
+ */
+function assignShards(weighted, count) {
+    const shards = Array.from({ length: count }, () => ({ total: 0, files: [] }));
+    const heaviestFirst = [...weighted]
+        .sort((a, b) => b.lines - a.lines || (a.file < b.file ? -1 : 1));
+    for (const item of heaviestFirst) {
+        const lightest = shards.reduce((best, shard) => (shard.total < best.total ? shard : best));
+        lightest.total += item.lines;
+        lightest.files.push(item);
+    }
+    return shards.map(({ files }) => files.sort((a, b) => (a.file < b.file ? -1 : 1)));
+}
+
+function printGradeTable(rows, minScore) {
+    const fileWidth = Math.max('file'.length, ...rows.map((row) => row.file.length));
+    console.log(`\nMutation score per file — total: (killed + timeout) / valid; bar: ${minScore}`);
+    console.log(`${'file'.padEnd(fileWidth)}  ${'score'.padStart(6)}  ${'detected/valid'.padStart(14)}  result`);
+    for (const row of rows) {
+        const score = row.score === null ? 'n/a' : row.score.toFixed(2);
+        const result = `${row.passed ? 'pass' : 'FAIL'}${row.score === null ? ' (no mutants)' : ''}`;
+        console.log(`${row.file.padEnd(fileWidth)}  ${score.padStart(6)}  ${`${row.detected}/${row.valid}`.padStart(14)}  ${result}`);
+    }
+}
+
+function gradeRun(argv, rendererDir, runStryker) {
+    const { values: options } = parseArgs({
+        args: argv,
+        options: {
+            base: { type: 'string', default: 'origin/main' },
+            mutate: { type: 'string' },
+            min: { type: 'string', default: String(DEFAULT_MIN_SCORE) },
+            shard: { type: 'string' },
+            plan: { type: 'boolean', default: false },
+        },
+    });
+    const shard = parseShardOption(options.shard);
+    if (options.plan && shard !== null) {
+        throw new Error('--plan and --shard cannot be combined');
+    }
+    const minScore = Number(options.min);
+    if (options.min.trim() === '' || !Number.isFinite(minScore) || minScore < 0 || minScore > 100) {
+        throw new Error(`--min must be a number from 0 to 100, got "${options.min}"`);
+    }
+
+    let mutateSpec;
+    if (options.mutate === undefined) {
+        const rangesByFile = collectChangedRanges(rendererDir, options.base);
+        if (rangesByFile.size === 0 && !options.plan) {
+            console.log(`No changed lines in src/**/*.ts since ${options.base}; nothing to mutate.`);
+            return 0;
+        }
+        mutateSpec = formatMutateSpec(rangesByFile);
+    } else {
+        const unbacked = listUnbackedMutateEntries(
+            options.mutate,
+            (file) => readLineCount(rendererDir, file),
+        );
+        if (unbacked.length > 0) {
+            console.error(`--mutate names no source under ${rendererDir}: ${unbacked.join(', ')}`);
+            return 2;
+        }
+        mutateSpec = options.mutate;
+    }
+
+    if (options.plan || shard !== null) {
+        const weighted = weighSpec(expandGlobs(mutateSpec, rendererDir), rendererDir);
+        if (options.plan) {
+            const lines = weighted.reduce((sum, item) => sum + item.lines, 0);
+            const shards = Math.min(MAX_SHARDS, weighted.length, Math.ceil(lines / LINES_PER_SHARD));
+            console.log(JSON.stringify({ shards, files: weighted.length, lines }));
+            return 0;
+        }
+        const mine = assignShards(weighted, shard.count)[shard.index - 1];
+        if (mine.length === 0) {
+            console.log(`Shard ${shard.index}/${shard.count} has no files; nothing to mutate.`);
+            return 0;
+        }
+        mutateSpec = mine.flatMap((item) => item.entries).join(',');
+        const lines = mine.reduce((sum, item) => sum + item.lines, 0);
+        console.log(`Shard ${shard.index}/${shard.count}: ${mine.length} files, ${lines} lines`);
+    }
+    const requestedFiles = listFilesInMutateSpec(mutateSpec);
+
+    // A run that dies before writing its report must not be graded on the
+    // previous run's file.
+    const reportPath = path.join(rendererDir, REPORT_RELATIVE_PATH);
+    fs.rmSync(reportPath, { force: true });
+    console.log(`Mutating: ${mutateSpec}`);
+    const strykerStatus = runStryker(mutateSpec);
+    if (strykerStatus !== 0) {
+        console.error(`Stryker exited with status ${strykerStatus}; no score to grade.`);
+        return 2;
+    }
+
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    const rows = gradeMutationReport(report, requestedFiles, minScore);
+    if (rows.length === 0) {
+        console.error(`No file matched ${mutateSpec}; nothing was graded.`);
+        return 2;
+    }
+    printGradeTable(rows, minScore);
+
+    const failing = rows.filter((row) => !row.passed);
+    if (failing.length > 0) {
+        console.error(`\n${failing.length} file(s) below ${minScore}: ${failing.map((row) => row.file).join(', ')}`);
+        return 1;
+    }
+    return 0;
+}
+
+/**
+ * Runs Stryker on the planned files and maps the graded result to the
+ * process exit code.
+ *
+ * @param {string[]} argv the CLI arguments after the script path
+ * @param {{ rendererDir: string, runStryker: (mutateSpec: string) => number }} context
+ *   `runStryker` runs Stryker on the spec and returns its exit status
+ * @returns {number} 0: every file passes, or nothing changed · 1: a file is
+ *   below the bar · 2: nothing was graded
+ */
+function runMutation(argv, { rendererDir, runStryker }) {
+    // Any throw (bad flag, unknown ref, unreadable report) means nothing was
+    // graded, which must not read as exit 1's "below the bar".
+    try {
+        return gradeRun(argv, rendererDir, runStryker);
+    } catch (error) {
+        console.error(error);
+        return 2;
+    }
+}
+
+module.exports = { collectChangedRanges, runMutation };

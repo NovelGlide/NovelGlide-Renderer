@@ -6,8 +6,8 @@ const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 const GLOB_CHARACTERS = /[*?[\]{}!]/;
 
 // Stryker's range suffix on a `--mutate` entry: `:<line>-<line>`, optionally
-// with columns (`:<line>:<col>-<line>:<col>`). Captures the start line.
-const RANGE_SUFFIX = /:(\d+)(?::\d+)?-\d+(?::\d+)?$/;
+// with columns (`:<line>:<col>-<line>:<col>`). Captures the start and end line.
+const RANGE_SUFFIX = /:(\d+)(?::\d+)?-(\d+)(?::\d+)?$/;
 
 /**
  * The new-side line range a hunk header covers, or `null` for a pure deletion
@@ -99,24 +99,48 @@ function countLines(text) {
 }
 
 /**
- * The plain-path entries of a `--mutate` argument, each split into its file
- * (leading `./` dropped) and the start line of its range, if it has one. Glob
- * entries are left out: which files they match is Stryker's to resolve.
+ * Whether a `--mutate` entry is a glob rather than a path.
+ *
+ * @param {string} entry
+ * @returns {boolean}
+ */
+function isGlobEntry(entry) {
+    return GLOB_CHARACTERS.test(entry);
+}
+
+/**
+ * The entries of a `--mutate` argument: comma-separated, trimmed, empty ones
+ * dropped.
  *
  * @param {string} spec
- * @returns {Array<{ entry: string, file: string, startLine: number | null }>}
+ * @returns {string[]}
  */
-function parseMutateEntries(spec) {
+function splitMutateSpec(spec) {
     return spec
         .split(',')
         .map((entry) => entry.trim())
-        .filter((entry) => entry !== '' && !GLOB_CHARACTERS.test(entry))
+        .filter((entry) => entry !== '');
+}
+
+/**
+ * The plain-path entries of a `--mutate` argument, each split into its file
+ * (leading `./` dropped) and the first and last line of its range, if it has
+ * one. Glob entries are left out: which files they match is for the caller to
+ * resolve.
+ *
+ * @param {string} spec
+ * @returns {Array<{ entry: string, file: string, startLine: number | null, endLine: number | null }>}
+ */
+function parseMutateEntries(spec) {
+    return splitMutateSpec(spec)
+        .filter((entry) => !isGlobEntry(entry))
         .map((entry) => {
             const range = RANGE_SUFFIX.exec(entry);
             return {
                 entry,
                 file: (range === null ? entry : entry.slice(0, range.index)).replace(/^\.\//, ''),
                 startLine: range === null ? null : Number(range[1]),
+                endLine: range === null ? null : Number(range[2]),
             };
         });
 }
@@ -157,4 +181,7 @@ module.exports = {
     countLines,
     listFilesInMutateSpec,
     listUnbackedMutateEntries,
+    isGlobEntry,
+    parseMutateEntries,
+    splitMutateSpec,
 };

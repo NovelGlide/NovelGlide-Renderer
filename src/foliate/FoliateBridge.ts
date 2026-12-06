@@ -385,7 +385,7 @@ export class FoliateBridge {
      * Watch the ACTIVE view's `#container` so a real change of its size starts
      * the layout settle timer.
      *
-     * Why the container rather than `relocate`: the old gate compared
+     * Why the container rather than `relocate`: the old check compared
      * `renderer.size`, which is only the PAGINATION axis, so it missed height
      * changes in horizontal writing and width changes in vertical. The
      * container's box changes on both axes. Why not `window.resize`: the
@@ -510,7 +510,7 @@ export class FoliateBridge {
      * self-corrects. Re-anchoring at the section start to the numeric
      * fraction `0` snaps to the boundary now AND replaces the rect-less
      * anchor with one foliate can resolve on resize, so it stays aligned.
-     * Gated on `atStart`: a mid-book restore (whose CFI has real rects) is
+     * Runs only on `atStart`: a mid-book restore (whose CFI has real rects) is
      * already positioned correctly and is left untouched.
      */
     private async _realignStartPageAfterRestoreAsync(): Promise<void> {
@@ -625,8 +625,8 @@ export class FoliateBridge {
      * It answers the capability question: "could the container fit a spread
      * if asked?" — not "what is currently rendering?".
      *
-     * Flutter uses this bit to gate the host's always-spread option: if
-     * `canSpread` is `false`, the option is disabled regardless of user
+     * Flutter uses this bit to enable or disable the host's always-spread option:
+     * if `canSpread` is `false`, the option is disabled regardless of user
      * preference.
      *
      * Returns `null` when the shadow DOM is not yet ready (before first

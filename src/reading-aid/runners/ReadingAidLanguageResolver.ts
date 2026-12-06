@@ -107,8 +107,8 @@ export class ReadingAidLanguageResolver {
     /**
      * The book's Han SCRIPT (`'hant' | 'hans' | 'unknown'`), for the service to
      * report to Dart so it can resolve the 'auto' reading mode. The renderer
-     * OWNS the script signal; Dart OWNS the gate decision (single
-     * owner per concern).
+     * OWNS the script signal; Dart OWNS the decision to use that script
+     * (single owner per concern).
      *
      * Detection: read foliate's parsed `dc:language` first — `zh-Hant`/`zh-TW`/…
      * → `'hant'`, `zh-Hans`/`zh-CN`/`zh-SG`/… → `'hans'`. A bare/absent `zh`

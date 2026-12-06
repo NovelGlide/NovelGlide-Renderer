@@ -26,7 +26,7 @@ hostile:
 parses and lays out untrusted books, so its upstream advisories are tracked
 like this repository's own code. A fix lands here by updating the submodule or
 by a patch in our bundle (an edit inside the submodule never ships). The same
-holds for runtime npm dependencies: `npm run audit` gates them.
+holds for runtime npm dependencies: `npm run audit` checks them.
 
 ## What never reaches a log
 

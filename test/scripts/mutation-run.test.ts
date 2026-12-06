@@ -3,14 +3,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { collectChangedRanges, runGate } from '../../scripts/mutation-gate.cjs';
+import { collectChangedRanges, runMutation } from '../../scripts/mutation-run.cjs';
 
 // Each fixture repo nests the package one level down, as a monorepo checkout
 // would, so a path git reports from the repository root instead of from the
 // package directory shows.
 const RENDERER = 'renderer';
 
-function readSourceLines(tag: string, count: number): string[] {
+function buildSourceLines(tag: string, count: number): string[] {
     return Array.from(
         { length: count },
         (_, index) => `export const ${tag}${index + 1} = ${index + 1};`,
@@ -18,7 +18,7 @@ function readSourceLines(tag: string, count: number): string[] {
 }
 
 class FixtureRepo {
-    readonly root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-gate-'));
+    readonly root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-run-'));
 
     readonly rendererDir = path.join(this.root, RENDERER);
 
@@ -68,16 +68,16 @@ class FixtureRepo {
 }
 
 /**
- * A branch `feature` off `main` carrying one change of each kind the gate
+ * A branch `feature` off `main` carrying one change of each kind the mutation run
  * must see or ignore, with `main` moved on after the branch point.
  */
 function createBranchedRepo(): FixtureRepo {
     const repo = new FixtureRepo();
     for (const tag of ['Committed', 'Dirty', 'Stable']) {
-        repo.write(`src/${tag}.ts`, readSourceLines(tag, 10));
+        repo.write(`src/${tag}.ts`, buildSourceLines(tag, 10));
     }
-    repo.write('src/Plain.js', readSourceLines('plain', 5));
-    repo.write('test/Spec.ts', readSourceLines('spec', 5));
+    repo.write('src/Plain.js', buildSourceLines('plain', 5));
+    repo.write('test/Spec.ts', buildSourceLines('spec', 5));
     repo.commitAll('base');
 
     repo.runGit('checkout', '-q', '-b', 'feature');
@@ -93,9 +93,9 @@ function createBranchedRepo(): FixtureRepo {
     repo.runGit('checkout', '-q', 'feature');
 
     repo.editLine('src/Dirty.ts', 5);
-    repo.write('src/New.ts', readSourceLines('fresh', 3));
+    repo.write('src/New.ts', buildSourceLines('fresh', 3));
     repo.write('src/Extra.d.ts', ['export declare const extra: number;']);
-    repo.write('src/extra.js', readSourceLines('extra', 2));
+    repo.write('src/extra.js', buildSourceLines('extra', 2));
     return repo;
 }
 
@@ -127,7 +127,7 @@ describe('collectChangedRanges', () => {
     });
 });
 
-describe('runGate', () => {
+describe('runMutation', () => {
     let repo: FixtureRepo;
 
     // One shared fixture: building a branched git repo per test is slow.
@@ -150,7 +150,7 @@ describe('runGate', () => {
             return 0;
         });
 
-        expect(runGate(['--base', 'main'], { rendererDir: repo.rendererDir, runStryker })).toBe(0);
+        expect(runMutation(['--base', 'main'], { rendererDir: repo.rendererDir, runStryker })).toBe(0);
         expect(runStryker).toHaveBeenCalledWith('src/Committed.ts:3-3,src/Dirty.ts:5-5,src/New.ts:1-3');
     });
 
@@ -160,7 +160,7 @@ describe('runGate', () => {
             return 0;
         });
 
-        expect(runGate(['--mutate', 'src/Committed.ts'], { rendererDir: repo.rendererDir, runStryker })).toBe(1);
+        expect(runMutation(['--mutate', 'src/Committed.ts'], { rendererDir: repo.rendererDir, runStryker })).toBe(1);
     });
 
     it('grades against --min: one survivor in five passes the default bar but not --min 100', () => {
@@ -170,26 +170,26 @@ describe('runGate', () => {
         });
         const context = { rendererDir: repo.rendererDir, runStryker };
 
-        expect(runGate(['--mutate', 'src/Committed.ts'], context)).toBe(0);
-        expect(runGate(['--mutate', 'src/Committed.ts', '--min', '100'], context)).toBe(1);
+        expect(runMutation(['--mutate', 'src/Committed.ts'], context)).toBe(0);
+        expect(runMutation(['--mutate', 'src/Committed.ts', '--min', '100'], context)).toBe(1);
     });
 
     it.each(['abc', '101', '-1', ''])('exits 2 on --min %j, without running Stryker', (min) => {
         const runStryker = jest.fn(() => 0);
 
-        expect(runGate(['--mutate', 'src/Committed.ts', `--min=${min}`], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
+        expect(runMutation(['--mutate', 'src/Committed.ts', `--min=${min}`], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
         expect(runStryker).not.toHaveBeenCalled();
     });
 
     it('exits 0 without running Stryker when nothing under src/**/*.ts changed', () => {
         const unchanged = new FixtureRepo();
-        unchanged.write('src/A.ts', readSourceLines('a', 3));
+        unchanged.write('src/A.ts', buildSourceLines('a', 3));
         unchanged.commitAll('base');
-        unchanged.write('src/b.js', readSourceLines('b', 3));
+        unchanged.write('src/b.js', buildSourceLines('b', 3));
         const runStryker = jest.fn(() => 0);
 
         try {
-            expect(runGate(['--base', 'main'], { rendererDir: unchanged.rendererDir, runStryker })).toBe(0);
+            expect(runMutation(['--base', 'main'], { rendererDir: unchanged.rendererDir, runStryker })).toBe(0);
             expect(runStryker).not.toHaveBeenCalled();
         } finally {
             unchanged.remove();
@@ -199,7 +199,7 @@ describe('runGate', () => {
     it('exits 2 on a base git does not know, without running Stryker', () => {
         const runStryker = jest.fn(() => 0);
 
-        expect(runGate(['--base', 'no-such-ref'], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
+        expect(runMutation(['--base', 'no-such-ref'], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
         expect(runStryker).not.toHaveBeenCalled();
     });
 
@@ -210,12 +210,12 @@ describe('runGate', () => {
     ])('exits 2 on --mutate naming %s, without running Stryker', (_, spec) => {
         const runStryker = jest.fn(() => 0);
 
-        expect(runGate(['--mutate', spec], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
+        expect(runMutation(['--mutate', spec], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
         expect(runStryker).not.toHaveBeenCalled();
     });
 
     it('exits 2 when Stryker fails', () => {
-        expect(runGate(['--mutate', 'src/Committed.ts'], {
+        expect(runMutation(['--mutate', 'src/Committed.ts'], {
             rendererDir: repo.rendererDir, runStryker: () => 1,
         })).toBe(2);
     });
@@ -223,7 +223,7 @@ describe('runGate', () => {
     it('exits 2 rather than grade a report an earlier run left behind', () => {
         repo.writeReport({ 'src/Committed.ts': ['Killed'] });
 
-        expect(runGate(['--mutate', 'src/Committed.ts'], {
+        expect(runMutation(['--mutate', 'src/Committed.ts'], {
             rendererDir: repo.rendererDir, runStryker: () => 0,
         })).toBe(2);
     });
@@ -234,10 +234,10 @@ describe('runGate', () => {
             return 0;
         });
 
-        expect(runGate(['--mutate', 'src/**/*.tsx'], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
+        expect(runMutation(['--mutate', 'src/**/*.tsx'], { rendererDir: repo.rendererDir, runStryker })).toBe(2);
     });
 
     it('exits 2 on an argument it does not take', () => {
-        expect(runGate(['stray'], { rendererDir: repo.rendererDir, runStryker: () => 0 })).toBe(2);
+        expect(runMutation(['stray'], { rendererDir: repo.rendererDir, runStryker: () => 0 })).toBe(2);
     });
 });
