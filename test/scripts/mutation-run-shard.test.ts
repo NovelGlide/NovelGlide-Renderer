@@ -83,8 +83,6 @@ class MutationRunResult {
     ) {}
 }
 
-const NOT_IMPLEMENTED = 'not implemented yet';
-
 describe('mutation run sharding and planning', () => {
     // One shared fixture holding every source file the cases below name.
     let repo: FixtureRepo;
@@ -402,14 +400,14 @@ describe('mutation run sharding and planning', () => {
             },
         );
 
-        it.skip.each([
+        it.each([
             ['one file of 301 lines', 'src/size/301.ts', { shards: 1, files: 1, lines: 301 }],
             ['one file of 1,187 lines', 'src/size/1187.ts', { shards: 1, files: 1, lines: 1187 }],
             ['one file of 4,801 lines', 'src/size/4801.ts', { shards: 1, files: 1, lines: 4801 }],
             ['two files of 300 and 301 lines', 'src/size/300.ts,src/size/301b.ts', { shards: 2, files: 2, lines: 601 }],
             ['two files of 4,800 and 4,801 lines', 'src/size/4800.ts,src/size/4801.ts', { shards: 2, files: 2, lines: 9601 }],
         ])(
-            `[R2.11] never plans more shards than files: %s (${NOT_IMPLEMENTED})`,
+            `[R2.11] never plans more shards than files: %s`,
             (_name, spec, expected) => {
                 expect(planOf(spec)).toEqual(expected);
             },
@@ -486,11 +484,11 @@ describe('mutation run sharding and planning', () => {
     });
 
     describe('column ranges', () => {
-        it.skip(`[R2.13] weighs \`F:10:1-20:5\` as lines 10 to 20 of F, not as a file named F:10 (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.13] weighs \`F:10:1-20:5\` as lines 10 to 20 of F, not as a file named F:10`, () => {
             expect(planOf('src/col/F.ts:10:1-20:5')).toEqual({ shards: 1, files: 1, lines: 11 });
         });
 
-        it.skip(`[R1.19] puts F in exactly one shard when it has a plain range and a column range (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.19] puts F in exactly one shard when it has a plain range and a column range`, () => {
             const spec = 'src/col/F.ts:10-20,src/col/F.ts:100:1-120:3,src/col/G.ts';
             const shards = [1, 2].map((shard) => filesOfShard(spec, shard, 2));
 
@@ -511,9 +509,10 @@ describe('mutation run sharding and planning', () => {
             expect(planOf('src/range/R.ts:8-50')).toEqual({ shards: 1, files: 1, lines: 3 });
         });
 
-        it(`[R2.16] lets a single * stay inside one folder (src/*/b.ts finds src/tie/b.ts, not src/glob/deep/b.ts)`, () => {
+        it(`[R2.16] lets a single * stay inside one folder (src/t*/b.ts finds src/tie/b.ts; src/g*/b.ts does not reach src/glob/deep/b.ts)`, () => {
             expect(planOf('src/glob/*.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
-            expect(planOf('src/*/b.ts')).toEqual({ shards: 1, files: 1, lines: 4 });
+            expect(planOf('src/t*/b.ts')).toEqual({ shards: 1, files: 1, lines: 4 });
+            expect(planOf('src/g*/b.ts')).toEqual({ shards: 0, files: 0, lines: 0 });
             expect(planOf('src/glob/*/b.ts')).toEqual({ shards: 1, files: 1, lines: 3 });
         });
 
