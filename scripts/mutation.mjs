@@ -1,4 +1,4 @@
-// Renderer mutation gate: runs StrykerJS on the renderer lines a branch
+// Renderer mutation testing: runs StrykerJS on the renderer lines a branch
 // changed and fails when any file's total score is below the bar.
 //
 //   npm run mutation                          changed lines since origin/main
@@ -29,7 +29,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runGate } from './mutation-gate.cjs';
+import { runMutation } from './mutation-run.cjs';
 
 const RENDERER_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -47,4 +47,4 @@ const runStryker = (mutateSpec) => {
     return run.status ?? 1;
 };
 
-process.exitCode = runGate(process.argv.slice(2), { rendererDir: RENDERER_DIR, runStryker });
+process.exitCode = runMutation(process.argv.slice(2), { rendererDir: RENDERER_DIR, runStryker });

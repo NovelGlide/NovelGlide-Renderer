@@ -33,7 +33,7 @@ export class FlutterChannel {
             return;
         }
 
-        // Give-up gate: appApi never injected within the window. There is no
+        // Give-up check: appApi never injected within the window. There is no
         // channel, so this error reaches only the device's native console, not
         // Flutter; the Dart render timeout surfaces the failure.
         if (performance.now() > this._connectDeadline) {

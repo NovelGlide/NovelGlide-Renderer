@@ -19,7 +19,7 @@
  * Techniques: equivalence partitioning (width vs. height axis, renderer
  * present/absent), decision-table (`forcePromotionRecolumnize`'s 2-condition
  * branch), state-transition (null-body → ready → replay), boundary-value
- * (the ~1s / 60-frame cap), mutation sensitivity (section-change gate,
+ * (the ~1s / 60-frame cap), mutation sensitivity (section-change check,
  * WeakSet dedupe, supersede-on-real-render), FMEA-lite (undefined section,
  * no-op collaborator calls that must never throw).
  */
@@ -130,7 +130,7 @@ describe('FoliateStaleColumnizePatcher', () => {
             expect(view.renderer.render).not.toHaveBeenCalled();
         });
 
-        it('[mutation-sensitivity]: section-change gate — a '
+        it('[mutation-sensitivity]: section-change check — a '
             + 'stale section is corrected at most once; a same-section call '
             + "(page turn, or the corrective render()'s own relocate) does "
             + 'not re-fire, so no render loop', () => {
@@ -144,7 +144,7 @@ describe('FoliateStaleColumnizePatcher', () => {
         });
 
         it('[state-transition]: a later different section is '
-            + 're-checked (the gate is per-change, not one-shot for the '
+            + 're-checked (the check is per-change, not one-shot for the '
             + 'whole session)', () => {
             const view = mockView(411, 308);
             columnizePatcher.recolumnizeActiveIfStale(view, 4, false);
@@ -171,7 +171,7 @@ describe('FoliateStaleColumnizePatcher', () => {
         });
 
         it('[FMEA / boundary-value]: an undefined '
-            + 'sectionCurrent never renders — there is no section to gate '
+            + 'sectionCurrent never renders — there is no section to check '
             + 'on, regardless of stride mismatch (the `detail.section?.current` '
             + 'call site can genuinely pass undefined)', () => {
             const view = mockView(411, 308);

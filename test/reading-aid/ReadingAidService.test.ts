@@ -1593,7 +1593,7 @@ describe('ReadingAidService', () => {
                 + 'two overlayer.add calls at the same sub-offsets, each '
                 + 'carrying options.writingMode === \'vertical-rl\' '
                 + '(equivalence partitioning: mono-ruby-eligible token on '
-                + 'the vertical axis; mutation pin: gating '
+                + 'the vertical axis; mutation pin: conditioning '
                 + '_isEachRunWithinBudget / _chooseReadings on '
                 + 'ctx.writingMode to force the group fallback under '
                 + 'vertical would collapse this to ONE add call — exactly '

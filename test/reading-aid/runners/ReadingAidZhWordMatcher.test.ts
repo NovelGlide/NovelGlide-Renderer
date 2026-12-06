@@ -174,7 +174,7 @@ describe('ReadingAidZhWordMatcher', () => {
     });
 
 
-    // ── sandhiEnabled=false gate ─────────────────────────────────────────────
+    // ── sandhiEnabled=false check ─────────────────────────────────────────────
     //
     // readingsFor(text, false) must return base-tone readings for both 一 and 不
     // regardless of following tone.
@@ -182,7 +182,7 @@ describe('ReadingAidZhWordMatcher', () => {
     describe('sandhiEnabled=false: no sandhi fires for 一 or 不', () => {
 
         it('readingsFor("一定", false) → 一=yī (no sandhi) '
-            + '(gate: sandhiEnabled=false suppresses all tone sandhi)', async () => {
+            + '(check: sandhiEnabled=false suppresses all tone sandhi)', async () => {
             const map = new Map([['一', 'yi1'], ['定', 'ding4']]);
             const pinyinFinder = await makePinyinFinder(writeMapText(map));
             const out = listReadingsOf(pinyinFinder, '一定', false);
@@ -191,7 +191,7 @@ describe('ReadingAidZhWordMatcher', () => {
         });
 
         it('readingsFor("不定", false) → 不=bù (no sandhi) '
-            + '(gate: sandhiEnabled=false also suppresses 不 sandhi)', async () => {
+            + '(check: sandhiEnabled=false also suppresses 不 sandhi)', async () => {
             const map = new Map([['不', 'bu4'], ['定', 'ding4']]);
             const pinyinFinder = await makePinyinFinder(writeMapText(map));
             const out = listReadingsOf(pinyinFinder, '不定', false);
@@ -209,7 +209,7 @@ describe('ReadingAidZhWordMatcher', () => {
         });
 
         it('readingsFor("一定", false) TaiwanZhuyin → ㄧ (本調) '
-            + '(gate: TaiwanZhuyin mode; sandhiEnabled=false)', async () => {
+            + '(check: TaiwanZhuyin mode; sandhiEnabled=false)', async () => {
             const map = new Map([['一', 'ㄧ'], ['定', 'ㄉㄧㄥˋ']]);
             const zhuyinFinder = await makeZhuyinFinder(writeMapText(map));
             const out = listReadingsOf(zhuyinFinder, '一定', false);

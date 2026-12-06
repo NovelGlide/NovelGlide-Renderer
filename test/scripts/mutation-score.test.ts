@@ -55,8 +55,8 @@ describe('gradeMutationReport', () => {
         ]);
     });
 
-    // Only for an existing file: the gate rejects a path with no file behind it
-    // before Stryker runs (mutation-gate.test.ts).
+    // Only for an existing file: the mutation run rejects a path with no file behind it
+    // before Stryker runs (mutation-run.test.ts).
     it('lists an existing requested file with no mutant in its ranges as n/a, and passes it', () => {
         const report = { files: { 'src/B.ts': { mutants: buildMutantsWith('Killed') } } };
 

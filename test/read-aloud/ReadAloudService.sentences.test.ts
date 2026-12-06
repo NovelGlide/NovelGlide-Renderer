@@ -852,10 +852,10 @@ describe('ReadAloudService — overlapping requests', () => {
     it('answers two requests in flight at once, each under its own requestId', async () => {
         const slow = layOutSectionDoc('<p>Slow section.</p>');
         const fast = layOutSectionDoc('<p>Fast section.</p>');
-        const gate = new SharedSignalEntity();
+        const slowSectionSignal = new SharedSignalEntity();
         buildReadAloudServiceOver(buildFoliateBridge(async (index) => {
             if (index === 0) {
-                await gate.promise;
+                await slowSectionSignal.promise;
                 return slow;
             }
             return fast;
@@ -866,7 +866,7 @@ describe('ReadAloudService — overlapping requests', () => {
 
         const fastReply = await waitForSentencesAsync('r-fast');
         expect(collectRepliesTo('r-slow')).toEqual([]);
-        gate.resolve();
+        slowSectionSignal.resolve();
         const slowReply = await waitForSentencesAsync('r-slow');
 
         expect(fastReply.sentences.map((sentence) => sentence.text)).toEqual(['Fast section.']);

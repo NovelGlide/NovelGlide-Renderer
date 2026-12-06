@@ -314,7 +314,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
 };
 
 /**
- * Runs the gate and maps its outcome to the process exit code.
+ * Runs the mutation run and maps its outcome to the process exit code.
  *
  * @param {string[]} argv the CLI arguments after the script path
  * @param {{ rendererDir: string, runStryker: (mutateSpec: string) => number }} context
@@ -322,7 +322,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
  * @returns {number} 0: every file passes, or nothing changed · 1: a file is
  *   below the bar · 2: nothing was graded
  */
-const runGate = (argv, { rendererDir, runStryker }) => {
+const runMutation = (argv, { rendererDir, runStryker }) => {
     // Any throw (bad flag, unknown ref, unreadable report) means nothing was
     // graded, which must not read as exit 1's "below the bar".
     try {
@@ -333,4 +333,4 @@ const runGate = (argv, { rendererDir, runStryker }) => {
     }
 };
 
-module.exports = { collectChangedRanges, runGate };
+module.exports = { collectChangedRanges, runMutation };

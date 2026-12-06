@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { runGate } from '../../scripts/mutation-gate.cjs';
+import { runMutation } from '../../scripts/mutation-run.cjs';
 
 // Rule 1: `--shard <i>/<n>` runs Stryker on one shard of the work, the file
 // being the unit. Rule 2: `--plan` prints the shard count and runs nothing.
@@ -85,13 +85,13 @@ interface ShardPlan {
     lines: number;
 }
 
-interface GateRun {
+interface MutationRunResult {
     status: number;
     specs: string[];
     logs: string[];
 }
 
-describe('mutation gate sharding and planning', () => {
+describe('mutation run sharding and planning', () => {
     // One shared fixture holding every source file the cases below name.
     let repo: FixtureRepo;
     let logSpy: jest.SpyInstance;
@@ -134,13 +134,13 @@ describe('mutation gate sharding and planning', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    function runGateOn(
+    function runMutationOn(
         args: string[],
         rendererDir = repo.rendererDir,
         reportFiles: (spec: string) => Record<string, string[]> = (spec) => Object.fromEntries(
             filesOfSpec(spec).map((file) => [file, ['Killed']]),
         ),
-    ): GateRun {
+    ): MutationRunResult {
         const specs: string[] = [];
         const runStryker = jest.fn((spec: string) => {
             specs.push(spec);
@@ -155,17 +155,17 @@ describe('mutation gate sharding and planning', () => {
             return 0;
         });
         logSpy.mockClear();
-        const status = runGate(args, { rendererDir, runStryker });
+        const status = runMutation(args, { rendererDir, runStryker });
         return { status, specs, logs: logSpy.mock.calls.map((call) => String(call[0])) };
     }
 
     function filesOfShard(spec: string, shard: number, count: number): string[] {
-        const run = runGateOn(['--mutate', spec, '--shard', `${shard}/${count}`]);
+        const run = runMutationOn(['--mutate', spec, '--shard', `${shard}/${count}`]);
         return run.specs.length === 0 ? [] : filesOfSpec(run.specs[0]);
     }
 
     function planOf(spec: string): ShardPlan {
-        const run = runGateOn(['--mutate', spec, '--plan']);
+        const run = runMutationOn(['--mutate', spec, '--plan']);
         return JSON.parse(run.logs[0]);
     }
 
@@ -209,8 +209,8 @@ describe('mutation gate sharding and planning', () => {
         });
 
         it(`[R1.6] gives the same assignment on every run`, () => {
-            const first = [1, 2, 3].map((shard) => runGateOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
-            const second = [1, 2, 3].map((shard) => runGateOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
+            const first = [1, 2, 3].map((shard) => runMutationOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
+            const second = [1, 2, 3].map((shard) => runMutationOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
 
             expect(second).toEqual(first);
         });
@@ -218,7 +218,7 @@ describe('mutation gate sharding and planning', () => {
         it(`[R1.7] keeps a file whole and every range as the unsharded run has it`, () => {
             const spec = 'src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6';
             const entries = [1, 2].flatMap((shard) => {
-                const run = runGateOn(['--mutate', spec, '--shard', `${shard}/2`]);
+                const run = runMutationOn(['--mutate', spec, '--shard', `${shard}/2`]);
                 return run.specs.flatMap(splitEntries);
             });
 
@@ -231,7 +231,7 @@ describe('mutation gate sharding and planning', () => {
         it.each([1, 2, 3, 4, 5, 7])(
             `[R1.8] n=%i: the shards together hold each file once and nothing else`,
             (count) => {
-                const unsharded = filesOfSpec(runGateOn(['--mutate', FIVE]).specs[0]);
+                const unsharded = filesOfSpec(runMutationOn(['--mutate', FIVE]).specs[0]);
                 const all = Array.from({ length: count }, (_, index) => filesOfShard(FIVE, index + 1, count)).flat();
 
                 expect(all.sort()).toEqual(unsharded);
@@ -240,8 +240,8 @@ describe('mutation gate sharding and planning', () => {
 
         it(`[R1.9] 1/1 runs exactly what the unsharded run runs`, () => {
             const spec = 'src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts';
-            const whole = runGateOn(['--mutate', spec]);
-            const sharded = runGateOn(['--mutate', spec, '--shard', '1/1']);
+            const whole = runMutationOn(['--mutate', spec]);
+            const sharded = runMutationOn(['--mutate', spec, '--shard', '1/1']);
 
             expect(sharded.status).toBe(0);
             expect(splitEntries(sharded.specs[0])).toEqual(splitEntries(whole.specs[0]));
@@ -253,7 +253,7 @@ describe('mutation gate sharding and planning', () => {
             expect(filesOfShard(spec, 1, 5)).toEqual(['src/weight/y.ts']);
             expect(filesOfShard(spec, 2, 5)).toEqual(['src/weight/x.ts']);
             [3, 4, 5].forEach((shard) => {
-                const run = runGateOn(['--mutate', spec, '--shard', `${shard}/5`]);
+                const run = runMutationOn(['--mutate', spec, '--shard', `${shard}/5`]);
 
                 expect(run.status).toBe(0);
                 expect(run.specs).toEqual([]);
@@ -273,8 +273,8 @@ describe('mutation gate sharding and planning', () => {
                 branch.write('src/New.ts', 3);
 
                 // Weights: New 3, Committed 1, Dirty 1.
-                const first = runGateOn(['--base', 'main', '--shard', '1/2'], branch.rendererDir);
-                const second = runGateOn(['--base', 'main', '--shard', '2/2'], branch.rendererDir);
+                const first = runMutationOn(['--base', 'main', '--shard', '1/2'], branch.rendererDir);
+                const second = runMutationOn(['--base', 'main', '--shard', '2/2'], branch.rendererDir);
 
                 expect(first.status).toBe(0);
                 expect(second.status).toBe(0);
@@ -290,7 +290,7 @@ describe('mutation gate sharding and planning', () => {
             const shardFiles = [1, 2].map((shard) => filesOfShard(glob, shard, 2));
 
             expect(shardFiles).toEqual([['src/glob/a.ts'], ['src/glob/deep/b.ts']]);
-            const run = runGateOn(['--mutate', glob, '--shard', '1/2']);
+            const run = runMutationOn(['--mutate', glob, '--shard', '1/2']);
 
             expect(run.specs[0]).not.toMatch(/[*?]/);
         });
@@ -298,7 +298,7 @@ describe('mutation gate sharding and planning', () => {
 
     describe('--shard grading', () => {
         it(`[R1.13] grades only the shard's files and exits 0 when they pass`, () => {
-            const run = runGateOn(['--mutate', FIVE, '--shard', '2/2']);
+            const run = runMutationOn(['--mutate', FIVE, '--shard', '2/2']);
 
             expect(run.status).toBe(0);
             expect(run.logs.join('\n')).toContain('src/five/B.ts');
@@ -306,7 +306,7 @@ describe('mutation gate sharding and planning', () => {
         });
 
         it(`[R1.14] still applies --min per file and exits 1 for a file below it`, () => {
-            const run = runGateOn(
+            const run = runMutationOn(
                 ['--mutate', FIVE, '--shard', '2/2', '--min', '100'],
                 repo.rendererDir,
                 (spec) => Object.fromEntries(filesOfSpec(spec).map((file) => [
@@ -322,7 +322,7 @@ describe('mutation gate sharding and planning', () => {
         it.each(['0/4', '5/4', 'a/b', '3', '1/0', '0/0', '-1/4', '1/4/4', '1.5/4', ''])(
             `[R1.15] exits 2 on --shard %j without running Stryker`,
             (value) => {
-                const run = runGateOn(['--mutate', FIVE, `--shard=${value}`]);
+                const run = runMutationOn(['--mutate', FIVE, `--shard=${value}`]);
 
                 expect(run.status).toBe(2);
                 expect(run.specs).toEqual([]);
@@ -330,14 +330,14 @@ describe('mutation gate sharding and planning', () => {
         );
 
         it(`[R1.16] accepts the first and the last shard`, () => {
-            expect(runGateOn(['--mutate', FIVE, '--shard', '1/4']).status).toBe(0);
-            expect(runGateOn(['--mutate', FIVE, '--shard', '4/4']).status).toBe(0);
+            expect(runMutationOn(['--mutate', FIVE, '--shard', '1/4']).status).toBe(0);
+            expect(runMutationOn(['--mutate', FIVE, '--shard', '4/4']).status).toBe(0);
         });
     });
 
     describe('--plan', () => {
         it(`[R2.1] prints one JSON line with shards, files and lines, exits 0, never runs Stryker`, () => {
-            const run = runGateOn(['--mutate', FIVE, '--plan']);
+            const run = runMutationOn(['--mutate', FIVE, '--plan']);
 
             expect(run.status).toBe(0);
             expect(run.specs).toEqual([]);
@@ -364,7 +364,7 @@ describe('mutation gate sharding and planning', () => {
             try {
                 unchanged.write('src/A.ts', 3);
                 unchanged.commitAll('base');
-                const run = runGateOn(['--base', 'main', '--plan'], unchanged.rendererDir);
+                const run = runMutationOn(['--base', 'main', '--plan'], unchanged.rendererDir);
 
                 expect(run.status).toBe(0);
                 expect(run.specs).toEqual([]);
@@ -392,7 +392,7 @@ describe('mutation gate sharding and planning', () => {
                 branch.runGit('checkout', '-q', '-b', 'feature');
                 branch.editLine('src/Dirty.ts', 5);
                 branch.write('src/New.ts', 3);
-                const run = runGateOn(['--base', 'main', '--plan'], branch.rendererDir);
+                const run = runMutationOn(['--base', 'main', '--plan'], branch.rendererDir);
 
                 expect(run.specs).toEqual([]);
                 expect(run.logs).toEqual(['{"shards":1,"files":2,"lines":4}']);
@@ -410,7 +410,7 @@ describe('mutation gate sharding and planning', () => {
         });
 
         it(`[R2.9] exits 2 when combined with --shard, printing no plan and running no Stryker`, () => {
-            const run = runGateOn(['--mutate', FIVE, '--plan', '--shard', '1/2']);
+            const run = runMutationOn(['--mutate', FIVE, '--plan', '--shard', '1/2']);
 
             expect(run.status).toBe(2);
             expect(run.specs).toEqual([]);
@@ -418,7 +418,7 @@ describe('mutation gate sharding and planning', () => {
         });
 
         it(`[R2.10] still exits 2 on a --mutate with no source behind it`, () => {
-            const run = runGateOn(['--mutate', 'src/five/Missing.ts', '--plan']);
+            const run = runMutationOn(['--mutate', 'src/five/Missing.ts', '--plan']);
 
             expect(run.status).toBe(2);
             expect(run.specs).toEqual([]);

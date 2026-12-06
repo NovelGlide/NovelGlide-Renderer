@@ -8,7 +8,7 @@ holds what the code cannot tell you. Other docs:
 - `README.md`: what the repo is, install, build, test, licence.
 - `docs/architecture.md`: folders, names, import direction and the four lint
   rules that hold them.
-- `docs/testing.md`: how the tests, the lint-rule tests and the mutation gate run.
+- `docs/testing.md`: how the tests, the lint-rule tests and mutation testing run.
 - `SECURITY.md`: untrusted input, upstream advisories, what never reaches a log.
 - `NOTICE.md`: third-party components and their licences.
 
@@ -26,14 +26,14 @@ holds what the code cannot tell you. Other docs:
   `naming-convention` takes the shared options from that config and appends the
   underscore rule for private members: ESLint replaces a rule's options whole,
   so it is never written without them. `tsconfig.json` has `strictNullChecks`
-  on for the rules that read types; `tsc` is no gate and still reports errors.
+  on for the rules that read types; `tsc` blocks nothing and still reports errors.
 - Tests: `npm test` (jest); the architecture lint rules are tested by
   `npm run test:lint-rules` (`node --test`, not jest; `npm run lint` runs it
   first); mutation: `npm run mutation` (see `docs/testing.md`).
 - A host that caches the bundle needs a full restart to pick up a new one;
   reloading the page is not enough where the host serves the old assets.
 - Runtime `dependencies` hold only what ships in the bundle (`npm run audit`
-  gates them); build-time tools such as `pinyin-pro` go in `devDependencies`.
+  checks them); build-time tools such as `pinyin-pro` go in `devDependencies`.
 - The two Chinese reading maps under `data/reading-map/` are committed inputs.
   They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,

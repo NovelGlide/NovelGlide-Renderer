@@ -1794,7 +1794,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it(
             // Technique: equivalence partition on the other branch of BookOpenService opening the book
-            // (no destination → view.init() fallback).  The realignment gate
+            // (no destination → view.init() fallback).  The realignment check
             // is reached regardless of which branch ran — atStart=true must
             // still trigger scrollToAnchor(0) on the init path.
             '[equivalence-partition] init-fallback path + atStart=true → '

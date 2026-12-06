@@ -135,7 +135,7 @@ export class BookOpenService {
             // unresolvable (stale bookmark / reading position). Surface the
             // transient notice that the requested position could not be opened so the user isn't
             // silently dropped at page 1. Sent AFTER loadDone so the reader is
-            // already in the loaded state when the Dart-side notice gate
+            // already in the loaded state when the Dart-side notice check
             // (which only fires while loaded) checks it.
             if (isDestinationUnresolved) {
                 this._pageNavigationService.tellNavigationFailed();

@@ -69,7 +69,7 @@ export class ReadingPositionService implements
     /**
      * Tells the host a navigation painted. The host uses this to (a)
      * preload the target screenshot for a page-turn
-     * overlay and (b) release the signal-gated overlay clear after a
+     * overlay and (b) release the overlay clear that waits for this signal after a
      * cancelled drag.
      *
      * Flutter may still need one of its own vsync ticks

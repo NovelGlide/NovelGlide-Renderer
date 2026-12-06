@@ -473,7 +473,7 @@ describe('ReadingAidZhuyinFinder', () => {
         });
 
         it('OFF (sandhiEnabled=false) with col2 → 本調 emitted '
-            + '(Branch A bypassed by the sandhiEnabled gate; mutation pin: '
+            + '(Branch A bypassed by the sandhiEnabled check; mutation pin: '
             + 'emitting col2 regardless of sandhiEnabled breaks the tone-sandhi-off mode)', async () => {
             const text = '一毛不拔\tㄧ ㄇㄠˊ ㄅㄨˋ ㄅㄚˊ\tㄧˋ ㄇㄠˊ ㄅㄨˋ ㄅㄚˊ\n';
             const zhuyinFinder = await makeZhuyinFinder(text);

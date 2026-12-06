@@ -91,7 +91,7 @@ function normalize(runs: ReadonlyArray<CorpusRun | ReadingAidFuriganaRunEntity>)
     return runs.map((run) => new NormalizedRun(run.text, run.reading ?? ''));
 }
 
-describe('alignFuriganaRuns — shared corpus parity gate', () => {
+describe('alignFuriganaRuns — shared corpus parity check', () => {
 
     // One assertion per corpus case, grouped by bucket so a failure's bucket
     // (and therefore its risk class) is immediately visible in the test report.

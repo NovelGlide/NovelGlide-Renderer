@@ -3,7 +3,7 @@
  *
  * **What this file pins:**
  * 1. `attachTapListener` idempotence — the same doc is only wired once.
- * 2. Tap-gate logic — selection present or pointer moved > TAP_SLOP_PX bails.
+ * 2. Tap-check logic — selection present or pointer moved > TAP_SLOP_PX bails.
  * 3. Surface-selection logic (the highest-risk user-facing correctness):
  *    - Japanese: `basic_form` (辞書形) preferred over `surface_form`;
  *      falls back to `surface_form` when `basic_form === '*'`.
@@ -287,9 +287,9 @@ describe('LookupService', () => {
         });
     });
 
-    // ── Tap gate: selection / pointer movement (decision-table) ──────────
+    // ── Tap check: selection / pointer movement (decision-table) ──────────
 
-    describe('tap gate — no bridge call on drag or selection '
+    describe('tap check — no bridge call on drag or selection '
         + '(decision-table, handlers invoked directly)', () => {
 
         it('a tap with an active non-collapsed text selection bails '
@@ -329,7 +329,7 @@ describe('LookupService', () => {
         });
 
         it('pointer movement exactly at TAP_SLOP_PX (8 px) is still '
-            + 'a tap — boundary value; lookup proceeds past the gate', async () => {
+            + 'a tap — boundary value; lookup proceeds past the tap check', async () => {
             const foliateBridge = makeMinimalFoliateBridge();
             const service = new LookupService(buildLookupDependencies(foliateBridge));
             const doc = document.implementation.createHTMLDocument('test');
@@ -344,10 +344,10 @@ describe('LookupService', () => {
         });
 
         it('pointer movement 7 px (one below slop) is treated as '
-            + 'a tap — boundary value; lookup proceeds past the gate', async () => {
+            + 'a tap — boundary value; lookup proceeds past the tap check', async () => {
             // 7 px < 8 px → tap accepted. The bail happens later at the
             // caret stage (no caretRangeFromPoint in this test) — but we
-            // confirm the gate itself passes by seeing no early exit before
+            // confirm the tap check itself passes by seeing no early exit before
             // the caret resolution attempt.
             const foliateBridge = makeMinimalFoliateBridge();
             const service = new LookupService(buildLookupDependencies(foliateBridge));
@@ -360,7 +360,7 @@ describe('LookupService', () => {
             (service as any)._onPointerUp(doc, { clientX: 57, clientY: 50, target: doc.body });
             await Promise.resolve();
 
-            // The gate passed → the handler reached caretRangeFromPoint.
+            // The tap check passed → the handler reached caretRangeFromPoint.
             expect(caretSpy).toHaveBeenCalled();
         });
     });
@@ -405,7 +405,7 @@ describe('LookupService', () => {
 
         it('when both caretRangeFromPoint and caretPositionFromPoint '
             + 'are absent (jsdom default), the handler bails silently after '
-            + 'the tap gate', async () => {
+            + 'the tap check', async () => {
             const foliateBridge = makeMinimalFoliateBridge();
             const service = new LookupService(buildLookupDependencies(foliateBridge));
             const doc = document.implementation.createHTMLDocument('test');
@@ -631,7 +631,7 @@ describe('LookupService', () => {
         + 'the CJK-char guard passes (error guessing: iOS magnifier / '
         + 'selection-handle conflict)', () => {
 
-        it('after a Han char tap passes the gate, '
+        it('after a Han char tap passes the tap check, '
             + 'doc.getSelection()?.removeAllRanges() is called before the '
             + 'async lookup result arrives '
             + '(mutation pin: removing the removeAllRanges() call leaves iOS '
@@ -644,8 +644,8 @@ describe('LookupService', () => {
             doc.body.appendChild(textNode);
             stubCaretRangeFromPoint(doc, textNode, 0); // taps Han '漢'
 
-            // Spy: record removeAllRanges calls; gate check sees isCollapsed:true
-            // so hasSelection = false → tap gate passes.
+            // Spy: record removeAllRanges calls; tap check sees isCollapsed:true
+            // so hasSelection = false → tap check passes.
             const removeAllRangesSpy = jest.fn();
             (doc as any).getSelection = jest.fn().mockReturnValue({
                 isCollapsed: true,

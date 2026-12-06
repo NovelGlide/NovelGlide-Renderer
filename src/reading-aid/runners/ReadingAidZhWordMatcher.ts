@@ -198,7 +198,7 @@ export class ReadingAidZhWordMatcher {
      * is still a valid dictionary headword.
      */
     findToken(text: string, offset: number): ReadingAidZhWordMatchEntity | null {
-        // Tap gate: only a Han character resolves to a Chinese word.
+        // Tap check: only a Han character resolves to a Chinese word.
         // `charAt` is '' out of range, which is no Han character.
         if (!READING_AID_HAN_PATTERN.test(text.charAt(offset))) {
             return null;

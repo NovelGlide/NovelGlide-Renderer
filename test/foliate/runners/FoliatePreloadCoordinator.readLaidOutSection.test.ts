@@ -16,7 +16,7 @@ import {
     holdFirstLoad,
     buildUniformLayout,
 } from '../../support/FoliateViewFake';
-import { OpenableGate } from '../../support/OpenableGate';
+import { HeldPromise } from '../../support/HeldPromise';
 import { RoleViews } from '../../support/RoleViews';
 import { ReaderPlace } from '../../support/ReaderPlace';
 import type { FakeLoadedContent } from '../../support/FakeLoadedContent';
@@ -111,8 +111,8 @@ function readFirstLineOf(doc: Document): string | null {
 }
 
 /** A promise and the function that resolves it. */
-function buildGate(): OpenableGate {
-    return new OpenableGate();
+function buildHeldPromise(): HeldPromise {
+    return new HeldPromise();
 }
 
 /**
@@ -120,14 +120,14 @@ function buildGate(): OpenableGate {
  * until the returned function is called.
  */
 function holdImageDecode(view: FoliateViewFake): () => void {
-    const decoding = buildGate();
+    const decoding = buildHeldPromise();
     view.addEventListener('load', (e: Event) => {
         const { doc } = (e as CustomEvent).detail as FakeLoadedContent;
         const image = doc.createElement('img');
         Object.assign(image, { decode: () => decoding.promise });
         doc.body.appendChild(image);
     });
-    return () => decoding.open();
+    return () => decoding.release();
 }
 
 describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
@@ -409,7 +409,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
 
     it('an asynchronous read keeps the temporary view until it settles', async () => {
         await openAtAsync(4);
-        const reading = buildGate();
+        const reading = buildHeldPromise();
 
         const result = readLaidOutSectionAsync(coordinator, 8, async (doc: Document) => {
             await reading.promise;
@@ -420,7 +420,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
         expect(temporary.isConnected).toBe(true);
         expect(temporary.close).not.toHaveBeenCalled();
 
-        reading.open();
+        reading.release();
         await expect(result).resolves.toBe('Section 8, page 1.');
         expect(temporary.close).toHaveBeenCalledTimes(1);
         expect(temporary.isConnected).toBe(false);
@@ -447,7 +447,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
     it('two sections that both need a temporary view are laid out one after the other, never two '
         + 'at once', async () => {
         await openAtAsync(4);
-        const first = buildGate();
+        const first = buildHeldPromise();
         const readSecond = jest.fn((doc: Document) => readFirstLineOf(doc));
 
         const results = [
@@ -463,7 +463,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
         expect(listTemporaryViews()[0].renderer!.loads).toEqual([7]);
         expect(readSecond).not.toHaveBeenCalled();
 
-        first.open();
+        first.release();
         await expect(Promise.all(results)).resolves.toEqual(['Section 7, page 1.', 'Section 8, page 1.']);
 
         const [view7, view8] = listTemporaryViews();
@@ -490,7 +490,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
 
     it('a shared temporary view stays until the last of its reads settles', async () => {
         await openAtAsync(4);
-        const reading = buildGate();
+        const reading = buildHeldPromise();
 
         const quick = readLaidOutSectionAsync(coordinator, 8, (doc: Document) => readFirstLineOf(doc));
         const slow = readLaidOutSectionAsync(coordinator, 8, async (doc: Document) => {
@@ -504,7 +504,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
         expect(temporary.isConnected).toBe(true);
         expect(temporary.close).not.toHaveBeenCalled();
 
-        reading.open();
+        reading.release();
         await expect(slow).resolves.toBe('Section 8, page 1.');
         expect(temporary.close).toHaveBeenCalledTimes(1);
         expect(temporary.isConnected).toBe(false);
@@ -740,7 +740,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
         await openAtAsync(4);
         const active = findSlotView(FoliateSlotRoleEnum.Active);
         const replaced = findDocOf(active);
-        const reading = buildGate();
+        const reading = buildHeldPromise();
         const docsRead: Array<Document> = [];
 
         const result = readLaidOutSectionAsync(coordinator, 4, async (doc: Document) => {
@@ -755,7 +755,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
         await settleAsync();
         // foliate navigates the view in viewport to another section in place.
         await active.renderer!.goTo({ index: 9, anchor: () => 0 });
-        reading.open();
+        reading.release();
 
         await expect(result).resolves.toBe('Section 4, page 1.');
         expect(docsRead).toHaveLength(2);
@@ -1083,7 +1083,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
 
         it('two reads of the voice\'s section at once share one layout', async () => {
             await openFarFromVoiceAsync();
-            const reading = buildGate();
+            const reading = buildHeldPromise();
 
             const results = [
                 readLaidOutSectionAsync(coordinator, 4, async (doc: Document) => {
@@ -1093,7 +1093,7 @@ describe('FoliatePreloadCoordinator.readLaidOutSectionAsync', () => {
                 readFirstLineAsync(4),
             ];
             await settleAsync();
-            reading.open();
+            reading.release();
 
             await expect(Promise.all(results)).resolves.toEqual(['Section 4, page 1.', 'Section 4, page 1.']);
             expect(findVoiceSections()).toEqual([4]);
