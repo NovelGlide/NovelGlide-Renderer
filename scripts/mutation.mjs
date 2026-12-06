@@ -6,6 +6,15 @@
 //   npm run mutation -- --mutate <spec>       Stryker's --mutate, verbatim
 //   npm run mutation -- --min <score>         per-file bar, 0-100 (default 80;
 //                                             100: any survivor fails)
+//   npm run mutation -- --shard <i>/<n>       run only shard i of n (1 <= i <= n);
+//                                             a file is never split: files go
+//                                             heaviest first (by lines to
+//                                             mutate) into the lightest shard
+//   npm run mutation -- --plan                print {"shards","files","lines"}
+//                                             as one JSON line and run nothing;
+//                                             shards = min(16, ceil(lines / 300)),
+//                                             0 when there is nothing to mutate
+//                                             (not combinable with --shard)
 //
 // Scope: `src/**/*.ts` only; `src/app/index.js` is out because Stryker's bundled
 // Babel 8 cannot load the project's Babel 7 preset.

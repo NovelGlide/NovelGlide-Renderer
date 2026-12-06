@@ -5,6 +5,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    # Temporary: only for measuring which runner and worker count is fastest.
+    inputs:
+      runner:
+        description: Runner of the mutation shards
+        type: choice
+        options: [ubuntu-latest, ubuntu-24.04-arm]
+        default: ubuntu-latest
+      workers:
+        description: Stryker workers per shard
+        type: choice
+        options: ['3', '4']
+        default: '3'
 
 permissions:
   contents: read
@@ -46,10 +58,56 @@ jobs:
       - name: Test
         run: npm test
 
-  # One job, no sharding. Pull requests run the changed-lines gate; a manual
-  # run mutates every source file once so the cloud run time can be measured.
-  mutation:
+  # Works out how many shards the mutation run needs. Only Node's built-in
+  # modules and git are used, so there is no `npm ci`. Pull requests plan the
+  # changed lines; a manual run plans every source file.
+  mutation-plan:
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Plan the shards
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            plan=$(node scripts/mutation.mjs --base "origin/$BASE_REF" --plan)
+          else
+            plan=$(node scripts/mutation.mjs --mutate 'src/**/*.ts' --plan)
+          fi
+          shards=$(node -p 'JSON.parse(process.argv[1]).shards' "$plan")
+          matrix=$(node -p 'JSON.stringify(Array.from({ length: Number(process.argv[1]) }, (_, index) => index + 1))' "$shards")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Mutation plan"
+            echo '```json'
+            echo "$plan"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # One job per planned shard; none when there is nothing to mutate. Pull
+  # requests hold the changed lines to --min 100; a manual run mutates every
+  # source file as a measurement and never blocks anything.
+  mutation-shard:
+    needs: mutation-plan
+    if: needs.mutation-plan.outputs.shards != '0'
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutation-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
@@ -57,38 +115,64 @@ jobs:
           fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        id: node
         with:
           node-version: '24'
-          cache: npm
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Build
         run: npm run build
 
-      # Stryker runs cold: stryker.config.mjs has no incremental mode.
-      - name: Mutants on changed lines
-        if: github.event_name == 'pull_request'
+      # Stryker runs cold: stryker.config.mjs has no incremental mode. The
+      # default shell has no pipefail, so PIPESTATUS keeps npm's own status
+      # while tee shows the progress lines as they come.
+      - name: Mutants (shard)
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.mutation-plan.outputs.shards }}
+          STRYKER_WORKERS: ${{ inputs.workers || '3' }}
         run: |
           git clean -fdxq -- .stryker-tmp reports
-          npm run mutation -- --base "origin/$BASE_REF" --min 100
-
-      # Measurement only: never blocks anything, and the duration lands in the
-      # job summary.
-      - name: Full mutation run
-        if: github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: |
-          git clean -fdxq -- .stryker-tmp reports
+          if [ "$EVENT_NAME" = pull_request ]; then
+            scope=(--base "origin/$BASE_REF")
+            min=100
+          else
+            scope=(--mutate 'src/**/*.ts')
+            min=0
+          fi
           started=$SECONDS
-          status=0
-          npm run mutation -- --mutate 'src/**/*.ts' --min 0 || status=$?
-          elapsed=$((SECONDS - started))
+          npm run mutation -- "${scope[@]}" --shard "$SHARD/$SHARDS" --min "$min" 2>&1 | tee shard.log
+          status=${PIPESTATUS[0]}
           {
-            echo "### Full mutation run"
-            echo "- Duration: ${elapsed}s"
-            echo "- Exit status: ${status}"
+            echo "- $(grep -m1 '^Shard ' shard.log || echo "Shard $SHARD/$SHARDS"); duration $((SECONDS - started))s; exit status $status"
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The one check a branch rule requires: it waits for the plan and every
+  # shard. No shards (nothing to mutate) counts as a pass.
+  mutation:
+    needs: [mutation-plan, mutation-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the plan and every shard
+        env:
+          PLAN_RESULT: ${{ needs.mutation-plan.result }}
+          SHARD_RESULT: ${{ needs.mutation-shard.result }}
+        run: |
+          echo "plan: $PLAN_RESULT; shards: $SHARD_RESULT"
+          [ "$PLAN_RESULT" = success ]
+          [ "$SHARD_RESULT" = success ] || [ "$SHARD_RESULT" = skipped ]

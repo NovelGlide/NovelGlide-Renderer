@@ -9,7 +9,6 @@ import { runGate } from '../../scripts/mutation-gate.cjs';
 // being the unit. Rule 2: `--plan` prints the shard count and runs nothing.
 
 const RENDERER = 'renderer';
-const NOT_IMPLEMENTED = 'not implemented yet';
 
 function readSourceLines(tag: string, count: number): string[] {
     return Array.from(
@@ -173,27 +172,27 @@ describe('mutation gate sharding and planning', () => {
     const FIVE = 'src/five/A.ts,src/five/B.ts,src/five/C.ts,src/five/D.ts,src/five/E.ts';
 
     describe('--shard assignment', () => {
-        it.skip(`[R1.1] puts the files heaviest first, each into the lightest shard (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.1] puts the files heaviest first, each into the lightest shard`, () => {
             // Weights A10 B7 C7 D3 E2 over 2 shards: A; B; C; D; E.
             expect(filesOfShard(FIVE, 1, 2)).toEqual(['src/five/A.ts', 'src/five/D.ts', 'src/five/E.ts']);
             expect(filesOfShard(FIVE, 2, 2)).toEqual(['src/five/B.ts', 'src/five/C.ts']);
         });
 
-        it.skip(`[R1.2] weighs a file by its lines, not by its path order (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.2] weighs a file by its lines, not by its path order`, () => {
             const spec = 'src/weight/x.ts,src/weight/y.ts';
 
             expect(filesOfShard(spec, 1, 2)).toEqual(['src/weight/y.ts']);
             expect(filesOfShard(spec, 2, 2)).toEqual(['src/weight/x.ts']);
         });
 
-        it.skip(`[R1.3] breaks equal weights by path, and equal totals by the lowest shard (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.3] breaks equal weights by path, and equal totals by the lowest shard`, () => {
             const spec = 'src/tie/c.ts,src/tie/a.ts,src/tie/b.ts';
 
             expect(filesOfShard(spec, 1, 2)).toEqual(['src/tie/a.ts', 'src/tie/c.ts']);
             expect(filesOfShard(spec, 2, 2)).toEqual(['src/tie/b.ts']);
         });
 
-        it.skip(`[R1.4] weighs a file by the sum of its ranges (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.4] weighs a file by the sum of its ranges`, () => {
             // R: 3 + 2 = 5 lines; S: 4 lines. R is heavier, so it takes shard 1.
             const spec = 'src/range/S.ts:1-4,src/range/R.ts:2-4,src/range/R.ts:8-9';
 
@@ -201,7 +200,7 @@ describe('mutation gate sharding and planning', () => {
             expect(filesOfShard(spec, 2, 2)).toEqual(['src/range/S.ts']);
         });
 
-        it.skip(`[R1.5] weighs a whole-file entry by all its lines (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.5] weighs a whole-file entry by all its lines`, () => {
             // S whole = 10 lines, R:1-3 = 3 lines.
             const spec = 'src/range/R.ts:1-3,src/range/S.ts';
 
@@ -209,14 +208,14 @@ describe('mutation gate sharding and planning', () => {
             expect(filesOfShard(spec, 2, 2)).toEqual(['src/range/R.ts']);
         });
 
-        it.skip(`[R1.6] gives the same assignment on every run (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.6] gives the same assignment on every run`, () => {
             const first = [1, 2, 3].map((shard) => runGateOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
             const second = [1, 2, 3].map((shard) => runGateOn(['--mutate', FIVE, '--shard', `${shard}/3`]).specs);
 
             expect(second).toEqual(first);
         });
 
-        it.skip(`[R1.7] keeps a file whole and every range as the unsharded run has it (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.7] keeps a file whole and every range as the unsharded run has it`, () => {
             const spec = 'src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6';
             const entries = [1, 2].flatMap((shard) => {
                 const run = runGateOn(['--mutate', spec, '--shard', `${shard}/2`]);
@@ -229,8 +228,8 @@ describe('mutation gate sharding and planning', () => {
     });
 
     describe('--shard coverage', () => {
-        it.skip.each([1, 2, 3, 4, 5, 7])(
-            `[R1.8] n=%i: the shards together hold each file once and nothing else (${NOT_IMPLEMENTED})`,
+        it.each([1, 2, 3, 4, 5, 7])(
+            `[R1.8] n=%i: the shards together hold each file once and nothing else`,
             (count) => {
                 const unsharded = filesOfSpec(runGateOn(['--mutate', FIVE]).specs[0]);
                 const all = Array.from({ length: count }, (_, index) => filesOfShard(FIVE, index + 1, count)).flat();
@@ -239,7 +238,7 @@ describe('mutation gate sharding and planning', () => {
             },
         );
 
-        it.skip(`[R1.9] 1/1 runs exactly what the unsharded run runs (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.9] 1/1 runs exactly what the unsharded run runs`, () => {
             const spec = 'src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts';
             const whole = runGateOn(['--mutate', spec]);
             const sharded = runGateOn(['--mutate', spec, '--shard', '1/1']);
@@ -248,7 +247,7 @@ describe('mutation gate sharding and planning', () => {
             expect(splitEntries(sharded.specs[0])).toEqual(splitEntries(whole.specs[0]));
         });
 
-        it.skip(`[R1.10] with more shards than files, the spare shards have nothing and Stryker never runs for them (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.10] with more shards than files, the spare shards have nothing and Stryker never runs for them`, () => {
             const spec = 'src/weight/x.ts,src/weight/y.ts';
 
             expect(filesOfShard(spec, 1, 5)).toEqual(['src/weight/y.ts']);
@@ -262,7 +261,7 @@ describe('mutation gate sharding and planning', () => {
             });
         });
 
-        it.skip(`[R1.11] changed-lines mode shards the diff's files, ranges kept (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.11] changed-lines mode shards the diff's files, ranges kept`, () => {
             const branch = new FixtureRepo();
             try {
                 ['Committed', 'Dirty', 'Stable'].forEach((tag) => branch.write(`src/${tag}.ts`, 10));
@@ -286,7 +285,7 @@ describe('mutation gate sharding and planning', () => {
             }
         });
 
-        it.skip(`[R1.12] expands a glob into its mutable files before sharding (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.12] expands a glob into its mutable files before sharding`, () => {
             const glob = 'src/glob/**/*.ts';
             const shardFiles = [1, 2].map((shard) => filesOfShard(glob, shard, 2));
 
@@ -298,7 +297,7 @@ describe('mutation gate sharding and planning', () => {
     });
 
     describe('--shard grading', () => {
-        it.skip(`[R1.13] grades only the shard's files and exits 0 when they pass (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.13] grades only the shard's files and exits 0 when they pass`, () => {
             const run = runGateOn(['--mutate', FIVE, '--shard', '2/2']);
 
             expect(run.status).toBe(0);
@@ -306,7 +305,7 @@ describe('mutation gate sharding and planning', () => {
             expect(run.logs.join('\n')).not.toContain('src/five/A.ts');
         });
 
-        it.skip(`[R1.14] still applies --min per file and exits 1 for a file below it (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.14] still applies --min per file and exits 1 for a file below it`, () => {
             const run = runGateOn(
                 ['--mutate', FIVE, '--shard', '2/2', '--min', '100'],
                 repo.rendererDir,
@@ -320,8 +319,8 @@ describe('mutation gate sharding and planning', () => {
     });
 
     describe('--shard bad values', () => {
-        it.skip.each(['0/4', '5/4', 'a/b', '3', '1/0', '0/0', '-1/4', '1/4/4', '1.5/4', ''])(
-            `[R1.15] exits 2 on --shard %j without running Stryker (${NOT_IMPLEMENTED})`,
+        it.each(['0/4', '5/4', 'a/b', '3', '1/0', '0/0', '-1/4', '1/4/4', '1.5/4', ''])(
+            `[R1.15] exits 2 on --shard %j without running Stryker`,
             (value) => {
                 const run = runGateOn(['--mutate', FIVE, `--shard=${value}`]);
 
@@ -330,14 +329,14 @@ describe('mutation gate sharding and planning', () => {
             },
         );
 
-        it.skip(`[R1.16] accepts the first and the last shard (${NOT_IMPLEMENTED})`, () => {
+        it(`[R1.16] accepts the first and the last shard`, () => {
             expect(runGateOn(['--mutate', FIVE, '--shard', '1/4']).status).toBe(0);
             expect(runGateOn(['--mutate', FIVE, '--shard', '4/4']).status).toBe(0);
         });
     });
 
     describe('--plan', () => {
-        it.skip(`[R2.1] prints one JSON line with shards, files and lines, exits 0, never runs Stryker (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.1] prints one JSON line with shards, files and lines, exits 0, never runs Stryker`, () => {
             const run = runGateOn(['--mutate', FIVE, '--plan']);
 
             expect(run.status).toBe(0);
@@ -345,14 +344,14 @@ describe('mutation gate sharding and planning', () => {
             expect(run.logs).toEqual(['{"shards":1,"files":5,"lines":29}']);
         });
 
-        it.skip.each([
+        it.each([
             [1, 1],
             [300, 1],
             [301, 2],
             [4800, 16],
             [4801, 16],
         ])(
-            `[R2.2] L=%i lines plan %i shards (${NOT_IMPLEMENTED})`,
+            `[R2.2] L=%i lines plan %i shards`,
             (lines, shards) => {
                 const plan = planOf(`src/size/${lines === 1 ? 'one' : lines}.ts`);
 
@@ -360,7 +359,7 @@ describe('mutation gate sharding and planning', () => {
             },
         );
 
-        it.skip(`[R2.3] L=0: nothing to mutate plans 0 shards, 0 files, 0 lines (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.3] L=0: nothing to mutate plans 0 shards, 0 files, 0 lines`, () => {
             const unchanged = new FixtureRepo();
             try {
                 unchanged.write('src/A.ts', 3);
@@ -375,17 +374,17 @@ describe('mutation gate sharding and planning', () => {
             }
         });
 
-        it.skip(`[R2.4] sums lines over files: 300 over two files is one shard, 301 is two (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.4] sums lines over files: 300 over two files is one shard, 301 is two`, () => {
             expect(planOf('src/size/150a.ts,src/size/150b.ts')).toEqual({ shards: 1, files: 2, lines: 300 });
             expect(planOf('src/size/150a.ts,src/size/150b.ts,src/size/one.ts')).toEqual({ shards: 2, files: 3, lines: 301 });
         });
 
-        it.skip(`[R2.5] counts ranges, not whole files, for a ranged entry (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.5] counts ranges, not whole files, for a ranged entry`, () => {
             expect(planOf('src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6'))
                 .toEqual({ shards: 1, files: 2, lines: 7 });
         });
 
-        it.skip(`[R2.6] plans a changed-lines run from the diff (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.6] plans a changed-lines run from the diff`, () => {
             const branch = new FixtureRepo();
             try {
                 branch.write('src/Dirty.ts', 10);
@@ -402,15 +401,15 @@ describe('mutation gate sharding and planning', () => {
             }
         });
 
-        it.skip(`[R2.7] expands a glob and leaves out declaration, plain-JS and other files (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.7] expands a glob and leaves out declaration, plain-JS and other files`, () => {
             expect(planOf('src/glob/**/*.ts')).toEqual({ shards: 1, files: 2, lines: 8 });
         });
 
-        it.skip(`[R2.8] plans the same work twice the same (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.8] plans the same work twice the same`, () => {
             expect(planOf(FIVE)).toEqual(planOf(FIVE));
         });
 
-        it.skip(`[R2.9] exits 2 when combined with --shard, printing no plan and running no Stryker (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.9] exits 2 when combined with --shard, printing no plan and running no Stryker`, () => {
             const run = runGateOn(['--mutate', FIVE, '--plan', '--shard', '1/2']);
 
             expect(run.status).toBe(2);
@@ -418,7 +417,7 @@ describe('mutation gate sharding and planning', () => {
             expect(run.logs.join('\n')).not.toContain('"shards"');
         });
 
-        it.skip(`[R2.10] still exits 2 on a --mutate with no source behind it (${NOT_IMPLEMENTED})`, () => {
+        it(`[R2.10] still exits 2 on a --mutate with no source behind it`, () => {
             const run = runGateOn(['--mutate', 'src/five/Missing.ts', '--plan']);
 
             expect(run.status).toBe(2);

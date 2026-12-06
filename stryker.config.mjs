@@ -20,9 +20,9 @@ export default {
     // docblock): Stryker wraps that one to collect per-test coverage.
     coverageAnalysis: 'perTest',
     // The default is one worker per CPU core minus one, each a jest + jsdom
-    // process of up to about 2 GB. Timing and memory figures for the cloud runner
-    // will be measured there; the value stays 3 until then.
-    concurrency: 3,
+    // process of up to about 2 GB. STRYKER_WORKERS overrides the 3 (CI sets it
+    // while the runner is being measured).
+    concurrency: Number(process.env.STRYKER_WORKERS ?? 3),
     // V8 keeps the heap it has grown, so without a cap each worker reaches
     // about 2 GB although one test file's live heap is much smaller. The cap
     // trades some time for a much lower peak; the figures for the cloud runner
