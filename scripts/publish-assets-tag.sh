@@ -11,15 +11,16 @@
 #
 # The author and committer come from GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL,
 # GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL, else from `git config user.name`
-# and `user.email`. With none of them the script stops; it never lets git guess
-# an identity from the host name.
+# and `user.email`. With none of them git stops (user.useConfigOnly), so the
+# commit never carries an identity guessed from the host name.
 #
 # A tag is never moved. When the tag exists on origin or here, its tree is
 # compared with the tree just built: the same tree is a finished publish (exit
 # 0, so a rerun of a half-failed job completes), another tree is an error.
 #
-# Exit status: 0 published or already published; 1 refused or failed;
-# 2 bad arguments or a missing input directory.
+# Exit status: 0 published or already published; 1 refused; 2 bad arguments or a
+# missing input directory; any other non-zero status is a git command's own
+# failure.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -37,8 +38,6 @@ if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
   echo "error: '$version' is not a semver" >&2
   exit 2
 fi
-[ -d "$dist" ] || { echo "error: dist dir '$dist' not found" >&2; exit 2; }
-[ -d "$corpora" ] || { echo "error: corpora dir '$corpora' not found" >&2; exit 2; }
 
 git_dir=$(git rev-parse --absolute-git-dir)
 work=$(mktemp -d)
@@ -82,20 +81,7 @@ if [ -n "$local_sha" ]; then
   exit 0
 fi
 
-# Name every role explicitly, so git has nothing left to guess.
-author_name=${GIT_AUTHOR_NAME:-$(git config user.name || true)}
-author_email=${GIT_AUTHOR_EMAIL:-$(git config user.email || true)}
-committer_name=${GIT_COMMITTER_NAME:-$(git config user.name || true)}
-committer_email=${GIT_COMMITTER_EMAIL:-$(git config user.email || true)}
-if [ -z "$author_name" ] || [ -z "$author_email" ] || [ -z "$committer_name" ] || [ -z "$committer_email" ]; then
-  echo "error: no git identity; set GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL," \
-    "GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL" >&2
-  exit 1
-fi
-
-commit=$(GIT_AUTHOR_NAME=$author_name GIT_AUTHOR_EMAIL=$author_email \
-  GIT_COMMITTER_NAME=$committer_name GIT_COMMITTER_EMAIL=$committer_email \
-  git commit-tree "$tree" -m "assets ${version}")
+commit=$(git -c user.useConfigOnly=true commit-tree "$tree" -m "assets ${version}")
 git tag "$tag" "$commit"
 if ! git push origin "${ref}:${ref}"; then
   # This run created the tag, so removing it is safe.

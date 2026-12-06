@@ -64,12 +64,12 @@ class SourceRepo {
     constructor() {
         fs.mkdirSync(this.root);
         fs.mkdirSync(this.origin);
-        this.git(this.origin, 'init', '-q', '--bare');
-        this.git(this.root, 'init', '-q', '-b', 'main');
-        this.git(this.root, 'remote', 'add', 'origin', this.origin);
+        this.runGit(this.origin, 'init', '-q', '--bare');
+        this.runGit(this.root, 'init', '-q', '-b', 'main');
+        this.runGit(this.root, 'remote', 'add', 'origin', this.origin);
         write(this.root, 'README.md', 'source\n');
-        this.git(this.root, 'add', 'README.md');
-        this.git(
+        this.runGit(this.root, 'add', 'README.md');
+        this.runGit(
             this.root,
             '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
             '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'first',
@@ -80,7 +80,7 @@ class SourceRepo {
         write(this.root, 'test/fixtures/codes/codes.json', '{"codes":[1]}\n');
     }
 
-    git(cwd: string, ...args: string[]): string {
+    runGit(cwd: string, ...args: string[]): string {
         const result = run(cwd, 'git', args);
         if (result.status !== 0) {
             throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
@@ -93,21 +93,21 @@ class SourceRepo {
     }
 
     originTag(): string {
-        return this.git(this.origin, 'for-each-ref', '--format=%(objectname)', `refs/tags/${TAG}`);
+        return this.runGit(this.origin, 'for-each-ref', '--format=%(objectname)', `refs/tags/${TAG}`);
     }
 
     localTag(): string {
-        return this.git(this.root, 'for-each-ref', '--format=%(objectname)', `refs/tags/${TAG}`);
+        return this.runGit(this.root, 'for-each-ref', '--format=%(objectname)', `refs/tags/${TAG}`);
     }
 
     // Everything the script must leave alone: branch, index, work tree status.
     snapshot(): string[] {
         return [
-            this.git(this.root, 'symbolic-ref', 'HEAD'),
-            this.git(this.root, 'rev-parse', 'HEAD'),
-            this.git(this.root, 'ls-files', '-s'),
-            this.git(this.root, 'status', '--porcelain', '--ignored'),
-            this.git(this.root, 'for-each-ref', '--format=%(refname)', 'refs/heads'),
+            this.runGit(this.root, 'symbolic-ref', 'HEAD'),
+            this.runGit(this.root, 'rev-parse', 'HEAD'),
+            this.runGit(this.root, 'ls-files', '-s'),
+            this.runGit(this.root, 'status', '--porcelain', '--ignored'),
+            this.runGit(this.root, 'for-each-ref', '--format=%(refname)', 'refs/heads'),
         ];
     }
 
@@ -133,8 +133,8 @@ describe('publish-assets-tag.sh', () => {
         expect(result.status).toBe(0);
         const sha = repo.originTag();
         expect(sha).toMatch(/^[0-9a-f]{40}$/);
-        expect(repo.git(repo.origin, 'rev-list', '--parents', '-n', '1', TAG)).toBe(sha);
-        const files = repo.git(repo.origin, 'ls-tree', '-r', '--name-only', TAG).split('\n');
+        expect(repo.runGit(repo.origin, 'rev-list', '--parents', '-n', '1', TAG)).toBe(sha);
+        const files = repo.runGit(repo.origin, 'ls-tree', '-r', '--name-only', TAG).split('\n');
         expect(files).toEqual([
             'corpora/codes/codes.json',
             'pubspec.yaml',
@@ -142,7 +142,7 @@ describe('publish-assets-tag.sh', () => {
             'renderer/index.html',
             'renderer/index.js',
         ]);
-        expect(repo.git(repo.origin, 'for-each-ref', 'refs/heads')).toBe('');
+        expect(repo.runGit(repo.origin, 'for-each-ref', 'refs/heads')).toBe('');
     });
 
     it('leaves the source work tree, index and branch as they were', () => {
@@ -159,7 +159,7 @@ describe('publish-assets-tag.sh', () => {
     it('lists every directory under renderer/, three levels deep too, and never corpora/', () => {
         expect(repo.publish().status).toBe(0);
 
-        const pubspec = repo.git(repo.origin, 'show', `${TAG}:pubspec.yaml`);
+        const pubspec = repo.runGit(repo.origin, 'show', `${TAG}:pubspec.yaml`);
         const assets = pubspec.split('\n').filter((line) => line.startsWith('    - '));
         expect(assets).toEqual([
             '    - renderer/',
@@ -182,15 +182,15 @@ describe('publish-assets-tag.sh', () => {
         });
 
         expect(result.status).toBe(0);
-        expect(repo.git(repo.origin, 'log', '-1', '--format=%an|%ae|%cn|%ce', TAG))
+        expect(repo.runGit(repo.origin, 'log', '-1', '--format=%an|%ae|%cn|%ce', TAG))
             .toBe('Author A|author@example.invalid|Committer C|committer@example.invalid');
     });
 
     it('fails with no identity at all, and pushes nothing', () => {
         const result = repo.publish({});
 
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain('no git identity');
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('auto-detection is disabled');
         expect(repo.originTag()).toBe('');
         expect(repo.localTag()).toBe('');
     });
@@ -223,7 +223,7 @@ describe('publish-assets-tag.sh', () => {
     it('exits 0 when the tag is only on origin and the tree is the same', () => {
         expect(repo.publish().status).toBe(0);
         const sha = repo.originTag();
-        repo.git(repo.root, 'tag', '-d', TAG);
+        repo.runGit(repo.root, 'tag', '-d', TAG);
 
         const result = repo.publish();
 
@@ -231,10 +231,41 @@ describe('publish-assets-tag.sh', () => {
         expect(repo.originTag()).toBe(sha);
     });
 
+    it('keeps unchanged files at the same blob id across two tags', () => {
+        const deep = 'renderer/dict/a/b/deep.dat';
+        expect(repo.publish().status).toBe(0);
+        write(repo.root, 'dist/index.js', 'two\n');
+
+        expect(repo.publish(BOT.toEnv(), '1.2.4').status).toBe(0);
+
+        expect(repo.runGit(repo.origin, 'rev-parse', `${TAG}:${deep}`))
+            .toBe(repo.runGit(repo.origin, 'rev-parse', `assets-v1.2.4:${deep}`));
+        expect(repo.runGit(repo.origin, 'rev-parse', `${TAG}:renderer/index.js`))
+            .not.toBe(repo.runGit(repo.origin, 'rev-parse', 'assets-v1.2.4:renderer/index.js'));
+    });
+
+    it('exits 1 and moves nothing when the tag points at different commits here and on origin', () => {
+        expect(repo.publish().status).toBe(0);
+        const sha = repo.originTag();
+        const other = repo.runGit(
+            repo.root,
+            '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+            'commit-tree', `${sha}^{tree}`, '-m', 'same tree again',
+        );
+        repo.runGit(repo.root, 'tag', '-f', TAG, other);
+
+        const result = repo.publish();
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('different commits');
+        expect(repo.originTag()).toBe(sha);
+        expect(repo.localTag()).toBe(other);
+    });
+
     it('exits 1 when the tag is only on origin and the tree differs', () => {
         expect(repo.publish().status).toBe(0);
         const sha = repo.originTag();
-        repo.git(repo.root, 'tag', '-d', TAG);
+        repo.runGit(repo.root, 'tag', '-d', TAG);
         write(repo.root, 'test/fixtures/codes/codes.json', '{"codes":[2]}\n');
 
         const result = repo.publish();
@@ -246,7 +277,7 @@ describe('publish-assets-tag.sh', () => {
     it('pushes a local tag of the same tree that never reached origin, and keeps it', () => {
         expect(repo.publish().status).toBe(0);
         const sha = repo.originTag();
-        repo.git(repo.origin, 'tag', '-d', TAG);
+        repo.runGit(repo.origin, 'tag', '-d', TAG);
 
         const result = repo.publish();
 
@@ -268,7 +299,7 @@ describe('publish-assets-tag.sh', () => {
     it('does not remove a local tag it did not create when the push fails', () => {
         expect(repo.publish().status).toBe(0);
         const sha = repo.originTag();
-        repo.git(repo.origin, 'tag', '-d', TAG);
+        repo.runGit(repo.origin, 'tag', '-d', TAG);
         fs.writeFileSync(path.join(repo.origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
 
         const result = repo.publish();
