@@ -33,7 +33,7 @@ import { runMutation } from './mutation-run.cjs';
 
 const RENDERER_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-const runStryker = (mutateSpec) => {
+function runStryker(mutateSpec) {
     const requireFromHere = createRequire(import.meta.url);
     const corePackagePath = requireFromHere.resolve('@stryker-mutator/core/package.json');
     const strykerBin = path.join(
@@ -45,6 +45,6 @@ const runStryker = (mutateSpec) => {
         stdio: 'inherit',
     });
     return run.status ?? 1;
-};
+}
 
 process.exitCode = runMutation(process.argv.slice(2), { rendererDir: RENDERER_DIR, runStryker });

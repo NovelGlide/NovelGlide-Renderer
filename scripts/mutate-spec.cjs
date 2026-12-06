@@ -109,6 +109,20 @@ function isGlobEntry(entry) {
 }
 
 /**
+ * The entries of a `--mutate` argument: comma-separated, trimmed, empty ones
+ * dropped.
+ *
+ * @param {string} spec
+ * @returns {string[]}
+ */
+function splitMutateSpec(spec) {
+    return spec
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== '');
+}
+
+/**
  * The plain-path entries of a `--mutate` argument, each split into its file
  * (leading `./` dropped) and the first and last line of its range, if it has
  * one. Glob entries are left out: which files they match is for the caller to
@@ -118,10 +132,8 @@ function isGlobEntry(entry) {
  * @returns {Array<{ entry: string, file: string, startLine: number | null, endLine: number | null }>}
  */
 function parseMutateEntries(spec) {
-    return spec
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter((entry) => entry !== '' && !isGlobEntry(entry))
+    return splitMutateSpec(spec)
+        .filter((entry) => !isGlobEntry(entry))
         .map((entry) => {
             const range = RANGE_SUFFIX.exec(entry);
             return {
@@ -171,4 +183,5 @@ module.exports = {
     listUnbackedMutateEntries,
     isGlobEntry,
     parseMutateEntries,
+    splitMutateSpec,
 };

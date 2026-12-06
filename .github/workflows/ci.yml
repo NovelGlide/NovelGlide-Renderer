@@ -42,9 +42,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Fails on a high/critical advisory against a production dependency.
-      # Keep "dependencies" limited to what ships in the bundle; build-time
-      # tools belong under devDependencies.
       - name: Audit production dependencies
         run: npm run audit
 
@@ -58,14 +55,15 @@ jobs:
       - name: Test
         run: npm test
 
-  # Works out how many shards the mutation run needs. Only Node's built-in
-  # modules and git are used, so there is no `npm ci`. Pull requests plan the
-  # changed lines; a manual run plans every source file.
+  # Decides, once, what each event mutates. The plan needs only Node's
+  # built-in modules and git, so there is no `npm ci`.
   mutation-plan:
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       matrix: ${{ steps.plan.outputs.matrix }}
+      min: ${{ steps.plan.outputs.min }}
+      scope: ${{ steps.plan.outputs.scope }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
@@ -82,14 +80,23 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           case "$EVENT_NAME" in
-            pull_request) plan=$(node scripts/mutation.mjs --base "origin/$BASE_REF" --plan) ;;
-            workflow_dispatch) plan=$(node scripts/mutation.mjs --mutate 'src/**/*.ts' --plan) ;;
-            *) plan='{"shards":0,"files":0,"lines":0}' ;;
+            pull_request) scope=(--base "origin/$BASE_REF"); min=100 ;;
+            workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
+            *) scope=(); min=0 ;;
           esac
+          if [ "${#scope[@]}" -eq 0 ]; then
+            plan='{"shards":0,"files":0,"lines":0}'
+          else
+            plan=$(node scripts/mutation.mjs "${scope[@]}" --plan)
+          fi
           shards=$(node -p 'JSON.parse(process.argv[1]).shards' "$plan")
           matrix=$(node -p 'JSON.stringify(Array.from({ length: Number(process.argv[1]) }, (_, index) => index + 1))' "$shards")
-          echo "shards=$shards" >> "$GITHUB_OUTPUT"
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          {
+            echo "shards=$shards"
+            echo "matrix=$matrix"
+            echo "min=$min"
+            echo "scope=$(node -p 'JSON.stringify(process.argv.slice(1))' -- "${scope[@]}")"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "### Mutation plan"
             echo '```json'
@@ -97,9 +104,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # One job per planned shard; none when there is nothing to mutate. Pull
-  # requests hold the changed lines to --min 100; a manual run mutates every
-  # source file as a measurement and never blocks anything.
+  # A manual run is a measurement (the plan gives it --min 0), so its shards
+  # never block anything.
   mutation-shard:
     needs: mutation-plan
     if: needs.mutation-plan.outputs.shards != '0'
@@ -133,34 +139,30 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Stryker runs cold: stryker.config.mjs has no incremental mode. The
-      # default shell has no pipefail, so PIPESTATUS keeps npm's own status
-      # while tee shows the progress lines as they come.
+      # The default shell has no pipefail, so PIPESTATUS keeps npm's own
+      # status while tee shows the progress lines as they come.
       - name: Mutants (shard)
-        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
+        continue-on-error: ${{ needs.mutation-plan.outputs.min == '0' }}
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
+          MIN: ${{ needs.mutation-plan.outputs.min }}
+          SCOPE: ${{ needs.mutation-plan.outputs.scope }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.mutation-plan.outputs.shards }}
           STRYKER_WORKERS: ${{ inputs.workers || '3' }}
         run: |
           git clean -fdxq -- .stryker-tmp reports
-          case "$EVENT_NAME" in
-            pull_request) scope=(--base "origin/$BASE_REF"); min=100 ;;
-            workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
-            *) echo "No mutation run for $EVENT_NAME"; exit 1 ;;
-          esac
+          # Read back as words, so the shell never expands `src/**/*.ts`.
+          mapfile -t scope < <(node -p 'JSON.parse(process.env.SCOPE).join("\n")')
           started=$SECONDS
-          npm run mutation -- "${scope[@]}" --shard "$SHARD/$SHARDS" --min "$min" 2>&1 | tee shard.log
+          npm run mutation -- "${scope[@]}" --shard "$SHARD/$SHARDS" --min "$MIN" 2>&1 | tee shard.log
           status=${PIPESTATUS[0]}
           {
             echo "- $(grep -m1 '^Shard ' shard.log || echo "Shard $SHARD/$SHARDS"); duration $((SECONDS - started))s; exit status $status"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-  # The one check a branch rule requires: it waits for the plan and every
-  # shard. No shards (nothing to mutate) counts as a pass.
+  # The one check a branch rule requires. No shards (nothing to mutate)
+  # counts as a pass.
   mutation:
     needs: [mutation-plan, mutation-shard]
     if: always()

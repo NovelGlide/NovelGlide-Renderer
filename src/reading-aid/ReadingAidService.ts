@@ -278,8 +278,8 @@ export class ReadingAidService {
      * Detect the book's Han script from this section and report it to Dart
      * (`setBookScript`). Runs on every active-section load REGARDLESS of the aid
      * toggle — Dart needs the signal to resolve the 'auto' reading mode even
-     * before the aid is turned on. The renderer owns the script signal,
-     * Dart decides whether it applies.
+     * before the aid is turned on. The renderer owns the script signal;
+     * Dart decides whether to use the reported script.
      */
     reportBookScript(doc: Document): void {
         // debt: textContent includes <script>/<style> text — a 繁體 EPUB whose

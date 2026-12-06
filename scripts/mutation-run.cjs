@@ -5,7 +5,7 @@ const { parseArgs } = require('node:util');
 
 const {
     countLines, formatMutateSpec, isGlobEntry, isMutableSource, listFilesInMutateSpec,
-    listUnbackedMutateEntries, parseChangedLineRanges, parseMutateEntries,
+    listUnbackedMutateEntries, parseChangedLineRanges, parseMutateEntries, splitMutateSpec,
 } = require('./mutate-spec.cjs');
 const { gradeMutationReport } = require('./mutation-score.cjs');
 
@@ -26,12 +26,12 @@ const REPORT_RELATIVE_PATH = path.join('reports', 'mutation', 'mutation.json');
  * @param {string} file
  * @returns {number | null}
  */
-const readLineCount = (rendererDir, file) => {
+function readLineCount(rendererDir, file) {
     const filePath = path.join(rendererDir, file);
     return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()
         ? countLines(fs.readFileSync(filePath, 'utf8'))
         : null;
-};
+}
 
 /**
  * Changed line ranges of runtime TypeScript under `src/`, relative to the
@@ -43,13 +43,15 @@ const readLineCount = (rendererDir, file) => {
  * @param {string} baseRef
  * @returns {Map<string, Array<[number, number]>>} keyed by renderer-relative path
  */
-const collectChangedRanges = (rendererDir, baseRef) => {
-    const runGit = (args) => execFileSync('git', args, {
-        cwd: rendererDir,
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'pipe'],
-    });
+function collectChangedRanges(rendererDir, baseRef) {
+    function runGit(args) {
+        return execFileSync('git', args, {
+            cwd: rendererDir,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    }
     const mergeBase = runGit(['merge-base', baseRef, 'HEAD']).trim();
     const diffText = runGit([
         'diff', '-U0', '--no-color', '--no-ext-diff', '--relative',
@@ -70,7 +72,7 @@ const collectChangedRanges = (rendererDir, baseRef) => {
         }
     }
     return rangesByFile;
-};
+}
 
 /**
  * Reads `--shard <i>/<n>`.
@@ -99,10 +101,7 @@ function parseShardOption(value) {
  * @returns {string}
  */
 function expandGlobs(spec, rendererDir) {
-    return spec
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter((entry) => entry !== '')
+    return splitMutateSpec(spec)
         .flatMap((entry) => {
             if (!isGlobEntry(entry)) {
                 return [entry];
@@ -110,9 +109,8 @@ function expandGlobs(spec, rendererDir) {
             if (UNSUPPORTED_GLOB_CHARACTERS.test(entry)) {
                 throw new Error(`Cannot split a glob that uses []{}! : "${entry}"`);
             }
-            return fs.globSync(entry.replace(/^\.\//, ''), { cwd: rendererDir })
-                .filter((file) => isMutableSource(file))
-                .sort();
+            return fs.globSync(entry, { cwd: rendererDir })
+                .filter((file) => isMutableSource(file));
         })
         .join(',');
 }
@@ -123,7 +121,7 @@ function expandGlobs(spec, rendererDir) {
  *
  * @param {string} spec a spec with no glob entry
  * @param {string} rendererDir
- * @returns {Array<{ file: string, entries: string[], lines: number }>} by path
+ * @returns {Array<{ file: string, entries: string[], lines: number }>}
  */
 function weighSpec(spec, rendererDir) {
     const byFile = new Map();
@@ -138,7 +136,6 @@ function weighSpec(spec, rendererDir) {
         byFile.set(file, slot);
     }
     return [...byFile.values()]
-        .sort((a, b) => (a.file < b.file ? -1 : 1))
         .map(({ file, entries, lines }) => ({ file, entries, lines }));
 }
 
@@ -163,7 +160,7 @@ function assignShards(weighted, count) {
     return shards.map(({ files }) => files.sort((a, b) => (a.file < b.file ? -1 : 1)));
 }
 
-const printGradeTable = (rows, minScore) => {
+function printGradeTable(rows, minScore) {
     const fileWidth = Math.max('file'.length, ...rows.map((row) => row.file.length));
     console.log(`\nMutation score per file — total: (killed + timeout) / valid; bar: ${minScore}`);
     console.log(`${'file'.padEnd(fileWidth)}  ${'score'.padStart(6)}  ${'detected/valid'.padStart(14)}  result`);
@@ -172,9 +169,9 @@ const printGradeTable = (rows, minScore) => {
         const result = `${row.passed ? 'pass' : 'FAIL'}${row.score === null ? ' (no mutants)' : ''}`;
         console.log(`${row.file.padEnd(fileWidth)}  ${score.padStart(6)}  ${`${row.detected}/${row.valid}`.padStart(14)}  ${result}`);
     }
-};
+}
 
-const gradeRun = (argv, rendererDir, runStryker) => {
+function gradeRun(argv, rendererDir, runStryker) {
     const { values: options } = parseArgs({
         args: argv,
         options: {
@@ -258,7 +255,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
         return 1;
     }
     return 0;
-};
+}
 
 /**
  * Runs Stryker on the planned files and maps the graded result to the
@@ -270,7 +267,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
  * @returns {number} 0: every file passes, or nothing changed · 1: a file is
  *   below the bar · 2: nothing was graded
  */
-const runMutation = (argv, { rendererDir, runStryker }) => {
+function runMutation(argv, { rendererDir, runStryker }) {
     // Any throw (bad flag, unknown ref, unreadable report) means nothing was
     // graded, which must not read as exit 1's "below the bar".
     try {
@@ -279,6 +276,6 @@ const runMutation = (argv, { rendererDir, runStryker }) => {
         console.error(error);
         return 2;
     }
-};
+}
 
 module.exports = { collectChangedRanges, runMutation };
