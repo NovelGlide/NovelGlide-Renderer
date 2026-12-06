@@ -10,7 +10,7 @@ import { runMutation } from '../../scripts/mutation-run.cjs';
 
 const RENDERER = 'renderer';
 
-function readSourceLines(tag: string, count: number): string[] {
+function buildSourceLines(tag: string, count: number): string[] {
     return Array.from(
         { length: count },
         (_, index) => `export const ${tag}${index + 1} = ${index + 1};`,
@@ -36,7 +36,7 @@ class FixtureRepo {
     write(file: string, lineCount: number): void {
         const filePath = path.join(this.rendererDir, file);
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
-        fs.writeFileSync(filePath, `${readSourceLines(path.basename(file, '.ts'), lineCount).join('\n')}\n`);
+        fs.writeFileSync(filePath, `${buildSourceLines(path.basename(file, '.ts'), lineCount).join('\n')}\n`);
     }
 
     editLine(file: string, lineNumber: number): void {
@@ -60,12 +60,12 @@ function splitEntries(spec: string): string[] {
     return spec.split(',').sort();
 }
 
-function fileOfEntry(entry: string): string {
+function extractFileOfEntry(entry: string): string {
     return entry.replace(/:\d.*$/, '');
 }
 
-function filesOfSpec(spec: string): string[] {
-    return [...new Set(splitEntries(spec).map(fileOfEntry))].sort();
+function listFilesOfSpec(spec: string): string[] {
+    return [...new Set(splitEntries(spec).map(extractFileOfEntry))].sort();
 }
 
 interface ShardPlan {
@@ -139,7 +139,7 @@ describe('mutation run sharding and planning', () => {
         args: string[],
         rendererDir = repo.rendererDir,
         reportFiles: (spec: string) => Record<string, string[]> = (spec) => Object.fromEntries(
-            filesOfSpec(spec).map((file) => [file, ['Killed']]),
+            listFilesOfSpec(spec).map((file) => [file, ['Killed']]),
         ),
     ): MutationRunResult {
         const specs: string[] = [];
@@ -166,12 +166,12 @@ describe('mutation run sharding and planning', () => {
         );
     }
 
-    function filesOfShard(spec: string, shard: number, count: number): string[] {
+    function runShardFiles(spec: string, shard: number, count: number): string[] {
         const run = runMutationOn(['--mutate', spec, '--shard', `${shard}/${count}`]);
-        return run.specs.length === 0 ? [] : filesOfSpec(run.specs[0]);
+        return run.specs.length === 0 ? [] : listFilesOfSpec(run.specs[0]);
     }
 
-    function planOf(spec: string): ShardPlan {
+    function runPlan(spec: string): ShardPlan {
         const run = runMutationOn(['--mutate', spec, '--plan']);
         return JSON.parse(run.logs[0]);
     }
@@ -181,28 +181,28 @@ describe('mutation run sharding and planning', () => {
     describe('--shard assignment', () => {
         it(`[R1.1] puts the files heaviest first, each into the lightest shard`, () => {
             // Weights A10 B7 C7 D3 E2 over 2 shards: A; B; C; D; E.
-            expect(filesOfShard(FIVE, 1, 2)).toEqual(['src/five/A.ts', 'src/five/D.ts', 'src/five/E.ts']);
-            expect(filesOfShard(FIVE, 2, 2)).toEqual(['src/five/B.ts', 'src/five/C.ts']);
+            expect(runShardFiles(FIVE, 1, 2)).toEqual(['src/five/A.ts', 'src/five/D.ts', 'src/five/E.ts']);
+            expect(runShardFiles(FIVE, 2, 2)).toEqual(['src/five/B.ts', 'src/five/C.ts']);
         });
 
         it(`[R1.2] weighs a file by its lines, not by its path order`, () => {
             const spec = 'src/weight/x.ts,src/weight/y.ts';
 
-            expect(filesOfShard(spec, 1, 2)).toEqual(['src/weight/y.ts']);
-            expect(filesOfShard(spec, 2, 2)).toEqual(['src/weight/x.ts']);
+            expect(runShardFiles(spec, 1, 2)).toEqual(['src/weight/y.ts']);
+            expect(runShardFiles(spec, 2, 2)).toEqual(['src/weight/x.ts']);
         });
 
         it(`[R1.3] breaks equal weights by path, and equal totals by the lowest shard`, () => {
             const spec = 'src/tie/c.ts,src/tie/a.ts,src/tie/b.ts';
 
-            expect(filesOfShard(spec, 1, 2)).toEqual(['src/tie/a.ts', 'src/tie/c.ts']);
-            expect(filesOfShard(spec, 2, 2)).toEqual(['src/tie/b.ts']);
+            expect(runShardFiles(spec, 1, 2)).toEqual(['src/tie/a.ts', 'src/tie/c.ts']);
+            expect(runShardFiles(spec, 2, 2)).toEqual(['src/tie/b.ts']);
         });
 
         it(`[R1.17] gives equal-weight files to shards 1, 2, 3 in path order, whatever order they are listed`, () => {
             const spec = 'src/tie/c.ts,src/tie/a.ts,src/tie/b.ts';
 
-            expect([1, 2, 3].map((shard) => filesOfShard(spec, shard, 3))).toEqual([
+            expect([1, 2, 3].map((shard) => runShardFiles(spec, shard, 3))).toEqual([
                 ['src/tie/a.ts'],
                 ['src/tie/b.ts'],
                 ['src/tie/c.ts'],
@@ -213,24 +213,26 @@ describe('mutation run sharding and planning', () => {
             // R: 3 + 2 = 5 lines; S: 4 lines. R is heavier, so it takes shard 1.
             const spec = 'src/range/S.ts:1-4,src/range/R.ts:2-4,src/range/R.ts:8-9';
 
-            expect(filesOfShard(spec, 1, 2)).toEqual(['src/range/R.ts']);
-            expect(filesOfShard(spec, 2, 2)).toEqual(['src/range/S.ts']);
+            expect(runShardFiles(spec, 1, 2)).toEqual(['src/range/R.ts']);
+            expect(runShardFiles(spec, 2, 2)).toEqual(['src/range/S.ts']);
         });
 
         it(`[R1.5] weighs a whole-file entry by all its lines`, () => {
             // S whole = 10 lines, R:1-3 = 3 lines.
             const spec = 'src/range/R.ts:1-3,src/range/S.ts';
 
-            expect(filesOfShard(spec, 1, 2)).toEqual(['src/range/S.ts']);
-            expect(filesOfShard(spec, 2, 2)).toEqual(['src/range/R.ts']);
+            expect(runShardFiles(spec, 1, 2)).toEqual(['src/range/S.ts']);
+            expect(runShardFiles(spec, 2, 2)).toEqual(['src/range/R.ts']);
         });
 
          it(`[R1.6] gives the same assignment however the input is ordered`, () => {
             const reversed = FIVE.split(',').reverse().join(',');
-            const assignmentOf = (spec: string) => [1, 2, 3].map((shard) => filesOfShard(spec, shard, 3));
+            function runShardAssignment(spec: string): string[][] {
+                return [1, 2, 3].map((shard) => runShardFiles(spec, shard, 3));
+            }
 
-            expect(assignmentOf(reversed)).toEqual(assignmentOf(FIVE));
-            expect(assignmentOf(FIVE)).toEqual([
+            expect(runShardAssignment(reversed)).toEqual(runShardAssignment(FIVE));
+            expect(runShardAssignment(FIVE)).toEqual([
                 ['src/five/A.ts'],
                 ['src/five/B.ts', 'src/five/D.ts'],
                 ['src/five/C.ts', 'src/five/E.ts'],
@@ -245,7 +247,7 @@ describe('mutation run sharding and planning', () => {
             });
 
             expect(entries.sort()).toEqual(splitEntries(spec));
-            expect(filesOfShard(spec, 1, 2)).toEqual(['src/range/R.ts']);
+            expect(runShardFiles(spec, 1, 2)).toEqual(['src/range/R.ts']);
         });
     });
 
@@ -253,8 +255,8 @@ describe('mutation run sharding and planning', () => {
         it.each([1, 2, 3, 4, 5, 7])(
             `[R1.8] n=%i: the shards together hold each file once and nothing else`,
             (count) => {
-                const unsharded = filesOfSpec(runMutationOn(['--mutate', FIVE]).specs[0]);
-                const all = Array.from({ length: count }, (_, index) => filesOfShard(FIVE, index + 1, count)).flat();
+                const unsharded = listFilesOfSpec(runMutationOn(['--mutate', FIVE]).specs[0]);
+                const all = Array.from({ length: count }, (_, index) => runShardFiles(FIVE, index + 1, count)).flat();
 
                 expect(all.sort()).toEqual(unsharded);
             },
@@ -272,8 +274,8 @@ describe('mutation run sharding and planning', () => {
         it(`[R1.10] with more shards than files, the spare shards have nothing and Stryker never runs for them`, () => {
             const spec = 'src/weight/x.ts,src/weight/y.ts';
 
-            expect(filesOfShard(spec, 1, 5)).toEqual(['src/weight/y.ts']);
-            expect(filesOfShard(spec, 2, 5)).toEqual(['src/weight/x.ts']);
+            expect(runShardFiles(spec, 1, 5)).toEqual(['src/weight/y.ts']);
+            expect(runShardFiles(spec, 2, 5)).toEqual(['src/weight/x.ts']);
             [3, 4, 5].forEach((shard) => {
                 const run = runMutationOn(['--mutate', spec, '--shard', `${shard}/5`]);
 
@@ -309,7 +311,7 @@ describe('mutation run sharding and planning', () => {
 
         it(`[R1.12] expands a glob into its mutable files before sharding`, () => {
             const glob = 'src/glob/**/*.ts';
-            const shardFiles = [1, 2].map((shard) => filesOfShard(glob, shard, 2));
+            const shardFiles = [1, 2].map((shard) => runShardFiles(glob, shard, 2));
 
             expect(shardFiles).toEqual([['src/glob/a.ts'], ['src/glob/deep/b.ts']]);
             const run = runMutationOn(['--mutate', glob, '--shard', '1/2']);
@@ -332,7 +334,7 @@ describe('mutation run sharding and planning', () => {
             const run = runMutationOn(
                 ['--mutate', FIVE, '--shard', '2/2', '--min', '100'],
                 repo.rendererDir,
-                (spec) => Object.fromEntries(filesOfSpec(spec).map((file) => [
+                (spec) => Object.fromEntries(listFilesOfSpec(spec).map((file) => [
                     file, file === 'src/five/C.ts' ? ['Killed', 'Survived'] : ['Killed'],
                 ])),
             );
@@ -396,7 +398,7 @@ describe('mutation run sharding and planning', () => {
         ])(
             `[R2.2] plans one shard per 300 lines, at most 16: %s`,
             (_name, spec, expected) => {
-                expect(planOf(spec)).toEqual(expected);
+                expect(runPlan(spec)).toEqual(expected);
             },
         );
 
@@ -409,7 +411,7 @@ describe('mutation run sharding and planning', () => {
         ])(
             `[R2.11] never plans more shards than files: %s`,
             (_name, spec, expected) => {
-                expect(planOf(spec)).toEqual(expected);
+                expect(runPlan(spec)).toEqual(expected);
             },
         );
 
@@ -429,12 +431,12 @@ describe('mutation run sharding and planning', () => {
         });
 
         it(`[R2.4] sums lines over files: 300 over two files is one shard, 301 is two`, () => {
-            expect(planOf('src/size/150a.ts,src/size/150b.ts')).toEqual({ shards: 1, files: 2, lines: 300 });
-            expect(planOf('src/size/150a.ts,src/size/150b.ts,src/size/one.ts')).toEqual({ shards: 2, files: 3, lines: 301 });
+            expect(runPlan('src/size/150a.ts,src/size/150b.ts')).toEqual({ shards: 1, files: 2, lines: 300 });
+            expect(runPlan('src/size/150a.ts,src/size/150b.ts,src/size/one.ts')).toEqual({ shards: 2, files: 3, lines: 301 });
         });
 
         it(`[R2.5] counts ranges, not whole files, for a ranged entry`, () => {
-            expect(planOf('src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6'))
+            expect(runPlan('src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6'))
                 .toEqual({ shards: 1, files: 2, lines: 7 });
         });
 
@@ -456,15 +458,15 @@ describe('mutation run sharding and planning', () => {
         });
 
         it(`[R2.7] expands a glob and leaves out declaration, plain-JS and other files`, () => {
-            expect(planOf('src/glob/**/*.ts')).toEqual({ shards: 1, files: 2, lines: 8 });
+            expect(runPlan('src/glob/**/*.ts')).toEqual({ shards: 1, files: 2, lines: 8 });
         });
 
         it(`[R2.8] plans the same work however the entries are ordered`, () => {
             const forward = 'src/range/R.ts:2-4,src/range/R.ts:8-9,src/range/S.ts:5-6';
             const shuffled = 'src/range/S.ts:5-6,src/range/R.ts:8-9,src/range/R.ts:2-4';
 
-            expect(planOf(shuffled)).toEqual(planOf(forward));
-            expect(planOf(FIVE.split(',').reverse().join(','))).toEqual(planOf(FIVE));
+            expect(runPlan(shuffled)).toEqual(runPlan(forward));
+            expect(runPlan(FIVE.split(',').reverse().join(','))).toEqual(runPlan(FIVE));
         });
 
         it(`[R2.9] exits 2 when combined with --shard, printing no plan and running no Stryker`, () => {
@@ -485,12 +487,12 @@ describe('mutation run sharding and planning', () => {
 
     describe('column ranges', () => {
         it(`[R2.13] weighs \`F:10:1-20:5\` as lines 10 to 20 of F, not as a file named F:10`, () => {
-            expect(planOf('src/col/F.ts:10:1-20:5')).toEqual({ shards: 1, files: 1, lines: 11 });
+            expect(runPlan('src/col/F.ts:10:1-20:5')).toEqual({ shards: 1, files: 1, lines: 11 });
         });
 
         it(`[R1.19] puts F in exactly one shard when it has a plain range and a column range`, () => {
             const spec = 'src/col/F.ts:10-20,src/col/F.ts:100:1-120:3,src/col/G.ts';
-            const shards = [1, 2].map((shard) => filesOfShard(spec, shard, 2));
+            const shards = [1, 2].map((shard) => runShardFiles(spec, shard, 2));
 
             expect(shards).toEqual([['src/col/F.ts'], ['src/col/G.ts']]);
             const entries = [1, 2].flatMap((shard) => runMutationOn(['--mutate', spec, '--shard', `${shard}/2`]).specs)
@@ -501,31 +503,31 @@ describe('mutation run sharding and planning', () => {
 
     describe('spec entry forms', () => {
         it(`[R2.14] weighs a file listed whole and then as a range by all its lines, in either order`, () => {
-            expect(planOf('src/range/R.ts,src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 10 });
-            expect(planOf('src/range/R.ts:2-4,src/range/R.ts')).toEqual({ shards: 1, files: 1, lines: 10 });
+            expect(runPlan('src/range/R.ts,src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 10 });
+            expect(runPlan('src/range/R.ts:2-4,src/range/R.ts')).toEqual({ shards: 1, files: 1, lines: 10 });
         });
 
         it(`[R2.15] clips a range that ends past the end of the file`, () => {
-            expect(planOf('src/range/R.ts:8-50')).toEqual({ shards: 1, files: 1, lines: 3 });
+            expect(runPlan('src/range/R.ts:8-50')).toEqual({ shards: 1, files: 1, lines: 3 });
         });
 
         it(`[R2.16] lets a single * stay inside one folder (src/t*/b.ts finds src/tie/b.ts; src/g*/b.ts does not reach src/glob/deep/b.ts)`, () => {
-            expect(planOf('src/glob/*.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
-            expect(planOf('src/t*/b.ts')).toEqual({ shards: 1, files: 1, lines: 4 });
-            expect(planOf('src/g*/b.ts')).toEqual({ shards: 0, files: 0, lines: 0 });
-            expect(planOf('src/glob/*/b.ts')).toEqual({ shards: 1, files: 1, lines: 3 });
+            expect(runPlan('src/glob/*.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
+            expect(runPlan('src/t*/b.ts')).toEqual({ shards: 1, files: 1, lines: 4 });
+            expect(runPlan('src/g*/b.ts')).toEqual({ shards: 0, files: 0, lines: 0 });
+            expect(runPlan('src/glob/*/b.ts')).toEqual({ shards: 1, files: 1, lines: 3 });
         });
 
         it(`[R2.17] lets a single ? match one character and never a folder separator`, () => {
-            expect(planOf('src/glob/?.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
-            expect(planOf('src/glob?deep/b.ts')).toEqual({ shards: 0, files: 0, lines: 0 });
+            expect(runPlan('src/glob/?.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
+            expect(runPlan('src/glob?deep/b.ts')).toEqual({ shards: 0, files: 0, lines: 0 });
         });
 
         it(`[R2.18] treats a leading ./ as no prefix, in paths, ranges and globs`, () => {
-            expect(planOf('./src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 3 });
-            expect(planOf('./src/range/R.ts,src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 10 });
-            expect(planOf('./src/glob/*.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
-            expect(filesOfShard('./src/range/R.ts,src/range/S.ts', 1, 2)).toEqual(['./src/range/R.ts']);
+            expect(runPlan('./src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 3 });
+            expect(runPlan('./src/range/R.ts,src/range/R.ts:2-4')).toEqual({ shards: 1, files: 1, lines: 10 });
+            expect(runPlan('./src/glob/*.ts')).toEqual({ shards: 1, files: 1, lines: 5 });
+            expect(runShardFiles('./src/range/R.ts,src/range/S.ts', 1, 2)).toEqual(['./src/range/R.ts']);
         });
 
         it.each(['src/glob/[a].ts', 'src/glob/a].ts', 'src/glob/{a}.ts', 'src/glob/!a.ts'])(

@@ -10,7 +10,7 @@ import { collectChangedRanges, runMutation } from '../../scripts/mutation-run.cj
 // package directory shows.
 const RENDERER = 'renderer';
 
-function readSourceLines(tag: string, count: number): string[] {
+function buildSourceLines(tag: string, count: number): string[] {
     return Array.from(
         { length: count },
         (_, index) => `export const ${tag}${index + 1} = ${index + 1};`,
@@ -74,10 +74,10 @@ class FixtureRepo {
 function createBranchedRepo(): FixtureRepo {
     const repo = new FixtureRepo();
     for (const tag of ['Committed', 'Dirty', 'Stable']) {
-        repo.write(`src/${tag}.ts`, readSourceLines(tag, 10));
+        repo.write(`src/${tag}.ts`, buildSourceLines(tag, 10));
     }
-    repo.write('src/Plain.js', readSourceLines('plain', 5));
-    repo.write('test/Spec.ts', readSourceLines('spec', 5));
+    repo.write('src/Plain.js', buildSourceLines('plain', 5));
+    repo.write('test/Spec.ts', buildSourceLines('spec', 5));
     repo.commitAll('base');
 
     repo.runGit('checkout', '-q', '-b', 'feature');
@@ -93,9 +93,9 @@ function createBranchedRepo(): FixtureRepo {
     repo.runGit('checkout', '-q', 'feature');
 
     repo.editLine('src/Dirty.ts', 5);
-    repo.write('src/New.ts', readSourceLines('fresh', 3));
+    repo.write('src/New.ts', buildSourceLines('fresh', 3));
     repo.write('src/Extra.d.ts', ['export declare const extra: number;']);
-    repo.write('src/extra.js', readSourceLines('extra', 2));
+    repo.write('src/extra.js', buildSourceLines('extra', 2));
     return repo;
 }
 
@@ -183,9 +183,9 @@ describe('runMutation', () => {
 
     it('exits 0 without running Stryker when nothing under src/**/*.ts changed', () => {
         const unchanged = new FixtureRepo();
-        unchanged.write('src/A.ts', readSourceLines('a', 3));
+        unchanged.write('src/A.ts', buildSourceLines('a', 3));
         unchanged.commitAll('base');
-        unchanged.write('src/b.js', readSourceLines('b', 3));
+        unchanged.write('src/b.js', buildSourceLines('b', 3));
         const runStryker = jest.fn(() => 0);
 
         try {
