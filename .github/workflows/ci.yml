@@ -97,6 +97,8 @@ jobs:
   mutation-shard:
     needs: mutation-plan
     if: needs.mutation-plan.outputs.shards != '0'
+    # arm64 on purpose, not an inconsistency: both runner types are free 4 vCPU / 16 GB on a
+    # public repo, and a full run took 14.3 min on arm64 against 16.6 on x64 with the same workers.
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
