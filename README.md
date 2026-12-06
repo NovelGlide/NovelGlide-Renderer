@@ -65,7 +65,7 @@ dependencies:
   novel_glide_renderer_assets:
     git:
       url: https://github.com/NovelGlide/novel_glide_renderer.git
-      ref: assets-v1.0.1
+      ref: assets-v1.0.0
 ```
 
 The package declares every directory under `renderer/` as an asset, so a file
