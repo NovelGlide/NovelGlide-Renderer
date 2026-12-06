@@ -28,7 +28,8 @@ pass `--min 100` to hold it. `src/app/index.js` is out of scope. See the header
 of `scripts/mutation.mjs` for the flags.
 
 CI splits the run into shards that run in parallel. `--plan` prints how many
-(one per about 300 lines to mutate, at most 16, none when nothing changed), and
+(one per about 300 lines to mutate, at most 16 and never more than the number
+of files, none when nothing changed), and
 `--shard <i>/<n>` runs one of them. The file is the unit: files go heaviest
 first, by the lines to mutate, into the shard with the fewest lines so far, so
 a file is never split and every shard's score is the one an unsharded run

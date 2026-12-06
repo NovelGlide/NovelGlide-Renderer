@@ -4,18 +4,18 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 
 const {
-    countLines, formatMutateSpec, isMutableSource, listFilesInMutateSpec, listUnbackedMutateEntries,
-    parseChangedLineRanges,
+    countLines, formatMutateSpec, isGlobEntry, isMutableSource, listFilesInMutateSpec,
+    listUnbackedMutateEntries, parseChangedLineRanges, parseMutateEntries,
 } = require('./mutate-spec.cjs');
 const { gradeMutationReport } = require('./mutation-score.cjs');
 
 const DEFAULT_MIN_SCORE = 80;
-// A shard's planned size in lines, and the most shards one run is split into.
 const LINES_PER_SHARD = 300;
+// The account runs at most 20 jobs at once; 16 shards leave room for the
+// check job and for another run's jobs.
 const MAX_SHARDS = 16;
 const SHARD_VALUE = /^([1-9]\d*)\/([1-9]\d*)$/;
-const GLOB_CHARACTERS = /[*?[\]{}!]/;
-const RANGE_ENTRY = /^(.*):(\d+)(?::\d+)?-(\d+)(?::\d+)?$/;
+const UNSUPPORTED_GLOB_CHARACTERS = /[[\]{}!]/;
 // Matches `jsonReporter.fileName` in stryker.config.mjs.
 const REPORT_RELATIVE_PATH = path.join('reports', 'mutation', 'mutation.json');
 
@@ -26,7 +26,7 @@ const REPORT_RELATIVE_PATH = path.join('reports', 'mutation', 'mutation.json');
  * @param {string} file
  * @returns {number | null}
  */
-const lineCountOf = (rendererDir, file) => {
+const readLineCount = (rendererDir, file) => {
     const filePath = path.join(rendererDir, file);
     return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()
         ? countLines(fs.readFileSync(filePath, 'utf8'))
@@ -64,7 +64,7 @@ const collectChangedRanges = (rendererDir, baseRef) => {
         .split('\n')
         .filter((file) => isMutableSource(file));
     for (const file of untrackedFiles) {
-        const lineCount = lineCountOf(rendererDir, file);
+        const lineCount = readLineCount(rendererDir, file);
         if (lineCount !== null && lineCount > 0) {
             rangesByFile.set(file, [[1, lineCount]]);
         }
@@ -92,57 +92,6 @@ function parseShardOption(value) {
 }
 
 /**
- * The regular expression a glob entry stands for: `**` crosses folders, `*`
- * and `?` stay inside one.
- *
- * @param {string} glob
- * @returns {RegExp}
- */
-function globToRegExp(glob) {
-    if (/[[\]{}!]/.test(glob)) {
-        throw new Error(`Cannot split a glob that uses []{}! : "${glob}"`);
-    }
-    const pattern = glob
-        .replace(/^\.\//, '')
-        .split('**/')
-        .map((part) => part
-            .split('**')
-            .map((piece) => piece
-                .replace(/[.+^$()|\\]/g, '\\$&')
-                .replace(/\*/g, '[^/]*')
-                .replace(/\?/g, '[^/]'))
-            .join('.*'))
-        .join('(?:.*/)?');
-    return new RegExp(`^${pattern}$`);
-}
-
-/**
- * The mutable files under `src/` of a renderer directory, as renderer-relative
- * paths.
- *
- * @param {string} rendererDir
- * @returns {string[]}
- */
-function listMutableFiles(rendererDir) {
-    const found = [];
-    const walk = (relativeDir) => {
-        const entries = fs.readdirSync(path.join(rendererDir, relativeDir), { withFileTypes: true });
-        for (const entry of entries) {
-            const relativePath = `${relativeDir}/${entry.name}`;
-            if (entry.isDirectory()) {
-                walk(relativePath);
-            } else if (isMutableSource(relativePath)) {
-                found.push(relativePath);
-            }
-        }
-    };
-    if (fs.statSync(path.join(rendererDir, 'src'), { throwIfNoEntry: false })?.isDirectory()) {
-        walk('src');
-    }
-    return found.sort();
-}
-
-/**
  * The spec with every glob entry replaced by the mutable files it matches.
  *
  * @param {string} spec
@@ -150,17 +99,20 @@ function listMutableFiles(rendererDir) {
  * @returns {string}
  */
 function expandGlobs(spec, rendererDir) {
-    const entries = spec.split(',').map((entry) => entry.trim()).filter((entry) => entry !== '');
-    const allFiles = entries.some((entry) => GLOB_CHARACTERS.test(entry))
-        ? listMutableFiles(rendererDir)
-        : [];
-    return entries
+    return spec
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== '')
         .flatMap((entry) => {
-            if (!GLOB_CHARACTERS.test(entry)) {
+            if (!isGlobEntry(entry)) {
                 return [entry];
             }
-            const matcher = globToRegExp(entry);
-            return allFiles.filter((file) => matcher.test(file));
+            if (UNSUPPORTED_GLOB_CHARACTERS.test(entry)) {
+                throw new Error(`Cannot split a glob that uses []{}! : "${entry}"`);
+            }
+            return fs.globSync(entry.replace(/^\.\//, ''), { cwd: rendererDir })
+                .filter((file) => isMutableSource(file))
+                .sort();
         })
         .join(',');
 }
@@ -175,20 +127,15 @@ function expandGlobs(spec, rendererDir) {
  */
 function weighSpec(spec, rendererDir) {
     const byFile = new Map();
-    for (const raw of spec.split(',')) {
-        const entry = raw.trim();
-        if (entry !== '') {
-            const range = RANGE_ENTRY.exec(entry);
-            const file = (range === null ? entry : range[1]).replace(/^\.\//, '');
-            const fileLines = lineCountOf(rendererDir, file) ?? 0;
-            const slot = byFile.get(file) ?? { file, entries: [], lines: 0, isWhole: false };
-            slot.entries.push(entry);
-            slot.isWhole = slot.isWhole || range === null;
-            slot.lines = slot.isWhole
-                ? fileLines
-                : slot.lines + Math.min(Number(range[3]), fileLines) - Number(range[2]) + 1;
-            byFile.set(file, slot);
-        }
+    for (const { entry, file, startLine, endLine } of parseMutateEntries(spec)) {
+        const fileLines = readLineCount(rendererDir, file);
+        const slot = byFile.get(file) ?? { file, entries: [], lines: 0, isWhole: false };
+        slot.entries.push(entry);
+        slot.isWhole = slot.isWhole || startLine === null;
+        slot.lines = slot.isWhole
+            ? fileLines
+            : slot.lines + Math.min(endLine, fileLines) - startLine + 1;
+        byFile.set(file, slot);
     }
     return [...byFile.values()]
         .sort((a, b) => (a.file < b.file ? -1 : 1))
@@ -216,7 +163,7 @@ function assignShards(weighted, count) {
     return shards.map(({ files }) => files.sort((a, b) => (a.file < b.file ? -1 : 1)));
 }
 
-const printGradeTable =(rows, minScore) => {
+const printGradeTable = (rows, minScore) => {
     const fileWidth = Math.max('file'.length, ...rows.map((row) => row.file.length));
     console.log(`\nMutation score per file — total: (killed + timeout) / valid; bar: ${minScore}`);
     console.log(`${'file'.padEnd(fileWidth)}  ${'score'.padStart(6)}  ${'detected/valid'.padStart(14)}  result`);
@@ -258,7 +205,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
     } else {
         const unbacked = listUnbackedMutateEntries(
             options.mutate,
-            (file) => lineCountOf(rendererDir, file),
+            (file) => readLineCount(rendererDir, file),
         );
         if (unbacked.length > 0) {
             console.error(`--mutate names no source under ${rendererDir}: ${unbacked.join(', ')}`);
@@ -271,7 +218,7 @@ const gradeRun = (argv, rendererDir, runStryker) => {
         const weighted = weighSpec(expandGlobs(mutateSpec, rendererDir), rendererDir);
         if (options.plan) {
             const lines = weighted.reduce((sum, item) => sum + item.lines, 0);
-            const shards = Math.min(MAX_SHARDS, Math.ceil(lines / LINES_PER_SHARD));
+            const shards = Math.min(MAX_SHARDS, weighted.length, Math.ceil(lines / LINES_PER_SHARD));
             console.log(JSON.stringify({ shards, files: weighted.length, lines }));
             return 0;
         }
@@ -314,7 +261,8 @@ const gradeRun = (argv, rendererDir, runStryker) => {
 };
 
 /**
- * Runs the mutation run and maps its outcome to the process exit code.
+ * Runs Stryker on the planned files and maps the graded result to the
+ * process exit code.
  *
  * @param {string[]} argv the CLI arguments after the script path
  * @param {{ rendererDir: string, runStryker: (mutateSpec: string) => number }} context

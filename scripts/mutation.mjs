@@ -12,7 +12,7 @@
 //                                             mutate) into the lightest shard
 //   npm run mutation -- --plan                print {"shards","files","lines"}
 //                                             as one JSON line and run nothing;
-//                                             shards = min(16, ceil(lines / 300)),
+//                                             shards = min(16, files, ceil(lines / 300)),
 //                                             0 when there is nothing to mutate
 //                                             (not combinable with --shard)
 //

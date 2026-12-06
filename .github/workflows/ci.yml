@@ -81,11 +81,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
-            plan=$(node scripts/mutation.mjs --base "origin/$BASE_REF" --plan)
-          else
-            plan=$(node scripts/mutation.mjs --mutate 'src/**/*.ts' --plan)
-          fi
+          case "$EVENT_NAME" in
+            pull_request) plan=$(node scripts/mutation.mjs --base "origin/$BASE_REF" --plan) ;;
+            workflow_dispatch) plan=$(node scripts/mutation.mjs --mutate 'src/**/*.ts' --plan) ;;
+            *) plan='{"shards":0,"files":0,"lines":0}' ;;
+          esac
           shards=$(node -p 'JSON.parse(process.argv[1]).shards' "$plan")
           matrix=$(node -p 'JSON.stringify(Array.from({ length: Number(process.argv[1]) }, (_, index) => index + 1))' "$shards")
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
@@ -146,13 +146,11 @@ jobs:
           STRYKER_WORKERS: ${{ inputs.workers || '3' }}
         run: |
           git clean -fdxq -- .stryker-tmp reports
-          if [ "$EVENT_NAME" = pull_request ]; then
-            scope=(--base "origin/$BASE_REF")
-            min=100
-          else
-            scope=(--mutate 'src/**/*.ts')
-            min=0
-          fi
+          case "$EVENT_NAME" in
+            pull_request) scope=(--base "origin/$BASE_REF"); min=100 ;;
+            workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
+            *) echo "No mutation run for $EVENT_NAME"; exit 1 ;;
+          esac
           started=$SECONDS
           npm run mutation -- "${scope[@]}" --shard "$SHARD/$SHARDS" --min "$min" 2>&1 | tee shard.log
           status=${PIPESTATUS[0]}
