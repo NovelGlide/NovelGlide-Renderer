@@ -5,18 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    # Temporary: only for measuring which runner and worker count is fastest.
-    inputs:
-      runner:
-        description: Runner of the mutation shards
-        type: choice
-        options: [ubuntu-latest, ubuntu-24.04-arm]
-        default: ubuntu-latest
-      workers:
-        description: Stryker workers per shard
-        type: choice
-        options: ['3', '4']
-        default: '3'
 
 permissions:
   contents: read
@@ -109,7 +97,7 @@ jobs:
   mutation-shard:
     needs: mutation-plan
     if: needs.mutation-plan.outputs.shards != '0'
-    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
@@ -148,7 +136,6 @@ jobs:
           SCOPE: ${{ needs.mutation-plan.outputs.scope }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.mutation-plan.outputs.shards }}
-          STRYKER_WORKERS: ${{ inputs.workers || '3' }}
         run: |
           git clean -fdxq -- .stryker-tmp reports
           # Read back as words, so the shell never expands `src/**/*.ts`.
