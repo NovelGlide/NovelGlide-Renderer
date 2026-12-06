@@ -46,6 +46,61 @@ jobs:
       - name: Test
         run: npm test
 
+  # The Dart package under dart/. Its tests serve the real page and read the
+  # shared corpora in test/fixtures/, so the page is built first.
+  dart:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dart
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Build the page into the package
+        working-directory: .
+        run: |
+          npm ci
+          npm run build:dart
+
+      # Pinned, not "stable": a new Flutter release can move the solver's
+      # answer for `flutter_test` and the lint packages out from under a
+      # green commit. Change the version here on purpose.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed .
+
+      # The stock analyzer and the custom rules, one entry point, so they
+      # cannot disagree about scope. `dart_lints.yaml` carries the flags.
+      - name: Lint
+        run: dart run dart_lints
+
+      # Generated files are committed (pub does not run `build_runner` for a
+      # git dependency), so a stale or missing one has to fail here.
+      - name: Generated files are current
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- .
+          test -z "$(git status --porcelain --untracked-files=all -- .)"
+
+      - name: Test
+        run: flutter test
+
   # Decides, once, what each event mutates. The plan needs only Node's
   # built-in modules and git, so there is no `npm ci`.
   mutation-plan:

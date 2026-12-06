@@ -1,0 +1,304 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'reader_set_state_data_dto.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$ReaderSetStateDataDto {
+
+ String? get breadcrumb; String? get chapterIdentifier;@ReaderEpubCfiConverter() EpubCfi? get startCfi; int? get chapterCurrentPage; int? get chapterTotalPage;@JsonKey(defaultValue: false) bool? get atStart;@JsonKey(defaultValue: false) bool? get atEnd;@JsonKey(defaultValue: 1) int? get actualColumnCount; bool? get canSpread; double? get bookFraction;
+/// Create a copy of ReaderSetStateDataDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ReaderSetStateDataDtoCopyWith<ReaderSetStateDataDto> get copyWith => _$ReaderSetStateDataDtoCopyWithImpl<ReaderSetStateDataDto>(this as ReaderSetStateDataDto, _$identity);
+
+  /// Serializes this ReaderSetStateDataDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderSetStateDataDto&&(identical(other.breadcrumb, breadcrumb) || other.breadcrumb == breadcrumb)&&(identical(other.chapterIdentifier, chapterIdentifier) || other.chapterIdentifier == chapterIdentifier)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.chapterCurrentPage, chapterCurrentPage) || other.chapterCurrentPage == chapterCurrentPage)&&(identical(other.chapterTotalPage, chapterTotalPage) || other.chapterTotalPage == chapterTotalPage)&&(identical(other.atStart, atStart) || other.atStart == atStart)&&(identical(other.atEnd, atEnd) || other.atEnd == atEnd)&&(identical(other.actualColumnCount, actualColumnCount) || other.actualColumnCount == actualColumnCount)&&(identical(other.canSpread, canSpread) || other.canSpread == canSpread)&&(identical(other.bookFraction, bookFraction) || other.bookFraction == bookFraction));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,breadcrumb,chapterIdentifier,startCfi,chapterCurrentPage,chapterTotalPage,atStart,atEnd,actualColumnCount,canSpread,bookFraction);
+
+@override
+String toString() {
+  return 'ReaderSetStateDataDto(breadcrumb: $breadcrumb, chapterIdentifier: $chapterIdentifier, startCfi: $startCfi, chapterCurrentPage: $chapterCurrentPage, chapterTotalPage: $chapterTotalPage, atStart: $atStart, atEnd: $atEnd, actualColumnCount: $actualColumnCount, canSpread: $canSpread, bookFraction: $bookFraction)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ReaderSetStateDataDtoCopyWith<$Res>  {
+  factory $ReaderSetStateDataDtoCopyWith(ReaderSetStateDataDto value, $Res Function(ReaderSetStateDataDto) _then) = _$ReaderSetStateDataDtoCopyWithImpl;
+@useResult
+$Res call({
+ String? breadcrumb, String? chapterIdentifier,@ReaderEpubCfiConverter() EpubCfi? startCfi, int? chapterCurrentPage, int? chapterTotalPage,@JsonKey(defaultValue: false) bool? atStart,@JsonKey(defaultValue: false) bool? atEnd,@JsonKey(defaultValue: 1) int? actualColumnCount, bool? canSpread, double? bookFraction
+});
+
+
+
+
+}
+/// @nodoc
+class _$ReaderSetStateDataDtoCopyWithImpl<$Res>
+    implements $ReaderSetStateDataDtoCopyWith<$Res> {
+  _$ReaderSetStateDataDtoCopyWithImpl(this._self, this._then);
+
+  final ReaderSetStateDataDto _self;
+  final $Res Function(ReaderSetStateDataDto) _then;
+
+/// Create a copy of ReaderSetStateDataDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? breadcrumb = freezed,Object? chapterIdentifier = freezed,Object? startCfi = freezed,Object? chapterCurrentPage = freezed,Object? chapterTotalPage = freezed,Object? atStart = freezed,Object? atEnd = freezed,Object? actualColumnCount = freezed,Object? canSpread = freezed,Object? bookFraction = freezed,}) {
+  return _then(_self.copyWith(
+breadcrumb: freezed == breadcrumb ? _self.breadcrumb : breadcrumb // ignore: cast_nullable_to_non_nullable
+as String?,chapterIdentifier: freezed == chapterIdentifier ? _self.chapterIdentifier : chapterIdentifier // ignore: cast_nullable_to_non_nullable
+as String?,startCfi: freezed == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
+as EpubCfi?,chapterCurrentPage: freezed == chapterCurrentPage ? _self.chapterCurrentPage : chapterCurrentPage // ignore: cast_nullable_to_non_nullable
+as int?,chapterTotalPage: freezed == chapterTotalPage ? _self.chapterTotalPage : chapterTotalPage // ignore: cast_nullable_to_non_nullable
+as int?,atStart: freezed == atStart ? _self.atStart : atStart // ignore: cast_nullable_to_non_nullable
+as bool?,atEnd: freezed == atEnd ? _self.atEnd : atEnd // ignore: cast_nullable_to_non_nullable
+as bool?,actualColumnCount: freezed == actualColumnCount ? _self.actualColumnCount : actualColumnCount // ignore: cast_nullable_to_non_nullable
+as int?,canSpread: freezed == canSpread ? _self.canSpread : canSpread // ignore: cast_nullable_to_non_nullable
+as bool?,bookFraction: freezed == bookFraction ? _self.bookFraction : bookFraction // ignore: cast_nullable_to_non_nullable
+as double?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ReaderSetStateDataDto].
+extension ReaderSetStateDataDtoPatterns on ReaderSetStateDataDto {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ReaderSetStateDataDto value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ReaderSetStateDataDto value)  $default,){
+final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ReaderSetStateDataDto value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? breadcrumb,  String? chapterIdentifier, @ReaderEpubCfiConverter()  EpubCfi? startCfi,  int? chapterCurrentPage,  int? chapterTotalPage, @JsonKey(defaultValue: false)  bool? atStart, @JsonKey(defaultValue: false)  bool? atEnd, @JsonKey(defaultValue: 1)  int? actualColumnCount,  bool? canSpread,  double? bookFraction)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto() when $default != null:
+return $default(_that.breadcrumb,_that.chapterIdentifier,_that.startCfi,_that.chapterCurrentPage,_that.chapterTotalPage,_that.atStart,_that.atEnd,_that.actualColumnCount,_that.canSpread,_that.bookFraction);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? breadcrumb,  String? chapterIdentifier, @ReaderEpubCfiConverter()  EpubCfi? startCfi,  int? chapterCurrentPage,  int? chapterTotalPage, @JsonKey(defaultValue: false)  bool? atStart, @JsonKey(defaultValue: false)  bool? atEnd, @JsonKey(defaultValue: 1)  int? actualColumnCount,  bool? canSpread,  double? bookFraction)  $default,) {final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto():
+return $default(_that.breadcrumb,_that.chapterIdentifier,_that.startCfi,_that.chapterCurrentPage,_that.chapterTotalPage,_that.atStart,_that.atEnd,_that.actualColumnCount,_that.canSpread,_that.bookFraction);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? breadcrumb,  String? chapterIdentifier, @ReaderEpubCfiConverter()  EpubCfi? startCfi,  int? chapterCurrentPage,  int? chapterTotalPage, @JsonKey(defaultValue: false)  bool? atStart, @JsonKey(defaultValue: false)  bool? atEnd, @JsonKey(defaultValue: 1)  int? actualColumnCount,  bool? canSpread,  double? bookFraction)?  $default,) {final _that = this;
+switch (_that) {
+case _ReaderSetStateDataDto() when $default != null:
+return $default(_that.breadcrumb,_that.chapterIdentifier,_that.startCfi,_that.chapterCurrentPage,_that.chapterTotalPage,_that.atStart,_that.atEnd,_that.actualColumnCount,_that.canSpread,_that.bookFraction);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ReaderSetStateDataDto extends ReaderSetStateDataDto {
+  const _ReaderSetStateDataDto({this.breadcrumb, this.chapterIdentifier, @ReaderEpubCfiConverter() this.startCfi, this.chapterCurrentPage, this.chapterTotalPage, @JsonKey(defaultValue: false) this.atStart, @JsonKey(defaultValue: false) this.atEnd, @JsonKey(defaultValue: 1) this.actualColumnCount, this.canSpread, this.bookFraction}): super._();
+  factory _ReaderSetStateDataDto.fromJson(Map<String, dynamic> json) => _$ReaderSetStateDataDtoFromJson(json);
+
+@override final  String? breadcrumb;
+@override final  String? chapterIdentifier;
+@override@ReaderEpubCfiConverter() final  EpubCfi? startCfi;
+@override final  int? chapterCurrentPage;
+@override final  int? chapterTotalPage;
+@override@JsonKey(defaultValue: false) final  bool? atStart;
+@override@JsonKey(defaultValue: false) final  bool? atEnd;
+@override@JsonKey(defaultValue: 1) final  int? actualColumnCount;
+@override final  bool? canSpread;
+@override final  double? bookFraction;
+
+/// Create a copy of ReaderSetStateDataDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ReaderSetStateDataDtoCopyWith<_ReaderSetStateDataDto> get copyWith => __$ReaderSetStateDataDtoCopyWithImpl<_ReaderSetStateDataDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ReaderSetStateDataDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderSetStateDataDto&&(identical(other.breadcrumb, breadcrumb) || other.breadcrumb == breadcrumb)&&(identical(other.chapterIdentifier, chapterIdentifier) || other.chapterIdentifier == chapterIdentifier)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.chapterCurrentPage, chapterCurrentPage) || other.chapterCurrentPage == chapterCurrentPage)&&(identical(other.chapterTotalPage, chapterTotalPage) || other.chapterTotalPage == chapterTotalPage)&&(identical(other.atStart, atStart) || other.atStart == atStart)&&(identical(other.atEnd, atEnd) || other.atEnd == atEnd)&&(identical(other.actualColumnCount, actualColumnCount) || other.actualColumnCount == actualColumnCount)&&(identical(other.canSpread, canSpread) || other.canSpread == canSpread)&&(identical(other.bookFraction, bookFraction) || other.bookFraction == bookFraction));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,breadcrumb,chapterIdentifier,startCfi,chapterCurrentPage,chapterTotalPage,atStart,atEnd,actualColumnCount,canSpread,bookFraction);
+
+@override
+String toString() {
+  return 'ReaderSetStateDataDto(breadcrumb: $breadcrumb, chapterIdentifier: $chapterIdentifier, startCfi: $startCfi, chapterCurrentPage: $chapterCurrentPage, chapterTotalPage: $chapterTotalPage, atStart: $atStart, atEnd: $atEnd, actualColumnCount: $actualColumnCount, canSpread: $canSpread, bookFraction: $bookFraction)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ReaderSetStateDataDtoCopyWith<$Res> implements $ReaderSetStateDataDtoCopyWith<$Res> {
+  factory _$ReaderSetStateDataDtoCopyWith(_ReaderSetStateDataDto value, $Res Function(_ReaderSetStateDataDto) _then) = __$ReaderSetStateDataDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ String? breadcrumb, String? chapterIdentifier,@ReaderEpubCfiConverter() EpubCfi? startCfi, int? chapterCurrentPage, int? chapterTotalPage,@JsonKey(defaultValue: false) bool? atStart,@JsonKey(defaultValue: false) bool? atEnd,@JsonKey(defaultValue: 1) int? actualColumnCount, bool? canSpread, double? bookFraction
+});
+
+
+
+
+}
+/// @nodoc
+class __$ReaderSetStateDataDtoCopyWithImpl<$Res>
+    implements _$ReaderSetStateDataDtoCopyWith<$Res> {
+  __$ReaderSetStateDataDtoCopyWithImpl(this._self, this._then);
+
+  final _ReaderSetStateDataDto _self;
+  final $Res Function(_ReaderSetStateDataDto) _then;
+
+/// Create a copy of ReaderSetStateDataDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? breadcrumb = freezed,Object? chapterIdentifier = freezed,Object? startCfi = freezed,Object? chapterCurrentPage = freezed,Object? chapterTotalPage = freezed,Object? atStart = freezed,Object? atEnd = freezed,Object? actualColumnCount = freezed,Object? canSpread = freezed,Object? bookFraction = freezed,}) {
+  return _then(_ReaderSetStateDataDto(
+breadcrumb: freezed == breadcrumb ? _self.breadcrumb : breadcrumb // ignore: cast_nullable_to_non_nullable
+as String?,chapterIdentifier: freezed == chapterIdentifier ? _self.chapterIdentifier : chapterIdentifier // ignore: cast_nullable_to_non_nullable
+as String?,startCfi: freezed == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
+as EpubCfi?,chapterCurrentPage: freezed == chapterCurrentPage ? _self.chapterCurrentPage : chapterCurrentPage // ignore: cast_nullable_to_non_nullable
+as int?,chapterTotalPage: freezed == chapterTotalPage ? _self.chapterTotalPage : chapterTotalPage // ignore: cast_nullable_to_non_nullable
+as int?,atStart: freezed == atStart ? _self.atStart : atStart // ignore: cast_nullable_to_non_nullable
+as bool?,atEnd: freezed == atEnd ? _self.atEnd : atEnd // ignore: cast_nullable_to_non_nullable
+as bool?,actualColumnCount: freezed == actualColumnCount ? _self.actualColumnCount : actualColumnCount // ignore: cast_nullable_to_non_nullable
+as int?,canSpread: freezed == canSpread ? _self.canSpread : canSpread // ignore: cast_nullable_to_non_nullable
+as bool?,bookFraction: freezed == bookFraction ? _self.bookFraction : bookFraction // ignore: cast_nullable_to_non_nullable
+as double?,
+  ));
+}
+
+
+}
+
+// dart format on

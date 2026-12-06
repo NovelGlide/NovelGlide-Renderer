@@ -46,17 +46,18 @@ jobs:
           tar -czf renderer-dist.tar.gz -C dist .
           tar -czf renderer-corpora.tar.gz -C test/fixtures .
 
-      # Before the release, so a failure here leaves no release without its
-      # tag, and a rerun of the job finishes the work. The script refuses to
-      # move a tag that exists with other content.
-      - name: Publish the assets tag
+      # The Dart package: dart/'s code with this build beside it, as the
+      # tag dart-v<semver>. Before the release, so a failure here leaves no
+      # release without its tag, and a rerun of the job finishes the work. The
+      # script refuses to move a tag that exists with other content.
+      - name: Publish the Dart package tag
         env:
           TAG: ${{ github.ref_name }}
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: scripts/publish-assets-tag.sh "${TAG#v}"
+        run: scripts/publish-dart-tag.sh "${TAG#v}"
 
       - name: Create the release
         env:

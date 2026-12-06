@@ -7,6 +7,11 @@ lays it out in columns, turns pages, draws highlights and search results,
 looks words up, and adds reading aids (furigana, pinyin, zhuyin) for CJK
 books.
 
+The repository also holds the other end: `dart/` is the Flutter plugin
+`novel_glide_renderer`, which hosts the page in a WebView and gives an app a
+typed Dart interface to it. A Flutter app depends on that package and calls
+its interfaces; it never sends a route or reads a message itself.
+
 ## The bridge
 
 The page talks to its host over a JSON bridge. Every message is
@@ -20,8 +25,11 @@ The page talks to its host over a JSON bridge. Every message is
 - The host serves the book one archive entry at a time and serves the
   reading-aid dictionaries from `dict/`; the page never unzips a book itself.
 
-The routes are the `register('…')` and `send('…')` calls under `src/`; the
-code is the reference. `CLAUDE.md` holds the quirks the code cannot show.
+The routes are the `register('…')` and `send('…')` calls under `src/` on the
+page's side and the calls in `dart/lib/src/reader/data/` on the Dart side; the
+code is the reference, and a route changes on both sides in one commit. The
+codes both sides send are listed in `test/fixtures/reader_bridge_codes/`, which
+the tests of each side read. `CLAUDE.md` holds the quirks the code cannot show.
 
 ## Install, build and test
 
@@ -45,32 +53,51 @@ The build output is `dist/index.html`, `dist/index.js`, `dist/main.css` and
 `dist/dict/` (the kuromoji dictionary, the two Chinese reading maps and their
 notices, fetched lazily for CJK books).
 
+The Dart package needs Flutter 3.44 or newer (CI runs 3.47.2). Its tests serve
+the real page, so build it into the package first:
+
+```bash
+npm run build:dart   # npm run build, then dist/ copied to dart/renderer/
+cd dart
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+dart run dart_lints
+dart run build_runner build --delete-conflicting-outputs
+flutter test
+```
+
+The generated `*.freezed.dart` and `*.g.dart` files are committed, because pub
+does not run `build_runner` for a git dependency; CI fails when they are stale.
+`dart/README.md` says how an app uses the package.
+
 ## Releases
 
 Pushing a tag `v<semver>` (it must equal `version` in `package.json`) runs the
 Release workflow. It builds and tests the page, then publishes:
 
-- the tag `assets-v<semver>`, and
+- the tag `dart-v<semver>`, the Dart package an app depends on, and
 - a GitHub Release with `renderer-dist.tar.gz` (the contents of `dist/`) and
   `renderer-corpora.tar.gz` (the contents of `test/fixtures/`).
 
-The assets tag points at a commit with no parent that holds only
-`pubspec.yaml` (the package `novel_glide_renderer_assets`), `renderer/` (the
-contents of `dist/`) and `corpora/` (the contents of `test/fixtures/`). No
-branch contains it. A Dart or Flutter consumer pins it as a git dependency and
-changes the `ref` to take a new version:
+The page and the Dart package share the one version: the release writes it
+into the package's `pubspec.yaml`, whose committed `version` stays `0.0.0`.
+
+The Dart tag points at a commit with no parent that holds only the package
+`novel_glide_renderer`: `dart/`'s `pubspec.yaml`, `README.md`, `lib/` and
+`ios/`, the repository's `LICENSE`, `renderer/` (the contents of `dist/`) and
+`corpora/` (the contents of `test/fixtures/`). No branch contains it. A Flutter
+app pins it as a git dependency and changes the `ref` to take a new version:
 
 ```yaml
 dependencies:
-  novel_glide_renderer_assets:
+  novel_glide_renderer:
     git:
-      url: https://github.com/NovelGlide/novel_glide_renderer.git
-      ref: assets-v1.0.0
+      url: https://github.com/NovelGlide/NovelGlide-Renderer.git
+      ref: dart-v1.0.0
 ```
 
-The package declares every directory under `renderer/` as an asset, so a file
-is read with the key `packages/novel_glide_renderer_assets/renderer/<path>`,
-for example `packages/novel_glide_renderer_assets/renderer/index.html`.
+The package declares every directory under `renderer/` as an asset, and the
+release fails when `dart/pubspec.yaml` and the directories of `dist/` differ.
 `corpora/` is not declared and never goes into an app bundle; read it as plain
 files through the dependency's root directory.
 
@@ -79,24 +106,18 @@ a moved tag would break every lock file that holds it. If a tag exists with
 other content, the workflow fails; release a new version instead. A rerun of a
 failed job finishes the work when the tag already holds the same content.
 
-To try a build locally, stage the same layout and point a `path:` dependency at
-it:
-
-```bash
-npm run build
-scripts/stage-assets-package.sh ../renderer_assets dist test/fixtures
-```
+To try a change in an app before a release, run `npm run build:dart` and point
+a `path:` override at the package:
 
 ```yaml
 dependency_overrides:
-  novel_glide_renderer_assets:
-    path: ../renderer_assets
+  novel_glide_renderer:
+    path: ../NovelGlide-Renderer/dart
 ```
 
-The out directory must be empty or new; the optional fourth argument is the
-version to write (default `0.0.0`). `scripts/publish-assets-tag.sh <semver>`
-is the script the workflow runs; its header says how it takes the commit
-identity and what it refuses.
+`scripts/publish-dart-tag.sh <semver>` is the script the workflow runs, and
+`scripts/stage-dart-package.sh` lays the package out for it; their headers say
+how the commit takes its identity and what they refuse.
 
 ## Licence
 

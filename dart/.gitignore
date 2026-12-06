@@ -1,0 +1,15 @@
+.dart_tool/
+.packages
+.idea/
+.swiftpm/
+.build/
+build/
+coverage/
+pubspec.lock
+.DS_Store
+
+# Local pub overrides for an in-flight sibling checkout. Never committed.
+pubspec_overrides.yaml
+
+# The built page, copied from ../dist by `npm run build:dart`.
+/renderer/

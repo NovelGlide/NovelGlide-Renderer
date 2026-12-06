@@ -1,0 +1,86 @@
+# Custom lint configuration. The rules live in `dart_lints`
+# (kai-tw/kai-packages), pinned by tag in pubspec.yaml; this file is this
+# package's half: which areas exist and which bundles run in each.
+#
+# Run it with `dart run dart_lints`.
+
+analyzer:
+  command: flutter
+  # `--no-pub` keeps the pub solver out of every lint run. `--fatal-infos` is
+  # the guarantee itself: linter diagnostics are INFO severity, so without it
+  # the analyzer prints every finding and still exits 0.
+  args: ["--no-pub", "--fatal-infos"]
+  paths: ["lib", "test"]
+
+# Never analyzed, whichever area a file falls in. Generated files are committed
+# (see CONTRIBUTING.md), and CI checks that they are current.
+exclude:
+  - "**/*.freezed.dart"
+  - "**/*.g.dart"
+
+# Dart files claimed by no area, on purpose. Anything else uncovered is a
+# configuration fault and stops the run.
+coverageIgnore: []
+
+# No bloc or getit: nothing here uses either.
+bundles: [core, flutter, clean_arch, log_system]
+
+areas:
+  production:
+    paths: ["lib/**"]
+
+  test:
+    paths: ["test/**"]
+    disable:
+      # Decision tables and capture tuples are test-local scaffolding, not DTOs
+      # crossing a boundary.
+      - avoid_record_types
+      # Swallowing the engine exception and asserting with verify() IS the
+      # assertion here; the empty block is the test's subject.
+      - avoid_empty_catch
+      # Same shape as the above at the same call sites.
+      - avoid_catching_base_exception
+      # Every test file is top-level `main()` plus top-level helpers.
+      - avoid_top_level_identifiers
+      # A `!` on a fixture the test just built is the test asserting its own
+      # setup, not a production invariant being skipped.
+      - avoid_production_null_assertion
+      # A test file is named for its SUBJECT, and the fakes it declares live
+      # only inside it: nobody navigates to a test-local fake by filename.
+      - public_class_names_its_file
+
+options:
+  # Every layered folder sits under `lib/src/<name>/{data,domain}/`. The
+  # folders without layers (`epub_cfi/`, `highlight/`, `reading_aid/`) match no
+  # layer, and the layout rules pass them.
+  avoid_freezed_in_domain:
+    featureRoots: [lib/src]
+  avoid_layer_violation:
+    featureRoots: [lib/src]
+  domain_entity_suffix:
+    featureRoots: [lib/src]
+  domain_exception_extends_app_exception:
+    featureRoots: [lib/src]
+    # The package cannot use an app's exception base; this is its own.
+    baseClasses: [ReaderException]
+  domain_pure_dart_imports:
+    featureRoots: [lib/src]
+
+  avoid_hardcoded_color:
+    # Colour is theme-driven in a widget layer, and this package has none: the
+    # one literal colour here, a transparent WebView background, is the
+    # subject of its line, not a violation.
+    pathMarkers: ["/presentation/"]
+
+  public_class_names_its_file:
+    # Files spell the word as one: `webview`, not `web_view`.
+    acronyms: ["WebView"]
+    # These suffixes mean the whole family of classes sits in one file.
+    familyFileSuffixes: ["_exception", "_exceptions"]
+
+  avoid_high_cyclomatic_complexity:
+    # CRAP <= 8 at 100% coverage is plain cyclomatic complexity <= 8.
+    maxComplexity: 8
+    # A unit whose whole body is one exhaustive switch or try-catch with
+    # branch-free arms is not counted per arm.
+    exemptFlatDispatch: true
