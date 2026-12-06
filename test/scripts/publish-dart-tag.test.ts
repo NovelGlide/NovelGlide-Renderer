@@ -5,10 +5,26 @@ import * as path from 'path';
 
 import { resolveRepoPath } from '../support/RepoPath';
 
-const PUBLISH = resolveRepoPath('scripts/publish-assets-tag.sh');
-const STAGE = resolveRepoPath('scripts/stage-assets-package.sh');
+const PUBLISH = resolveRepoPath('scripts/publish-dart-tag.sh');
+const STAGE = resolveRepoPath('scripts/stage-dart-package.sh');
 const VERSION = '1.2.3';
-const TAG = `assets-v${VERSION}`;
+const TAG = `dart-v${VERSION}`;
+
+// A package manifest in the shape of dart/pubspec.yaml: a placeholder
+// version and every directory the fixture's dist/ holds.
+const PUBSPEC = [
+    'name: novel_glide_renderer',
+    'version: 0.0.0',
+    'publish_to: none',
+    '',
+    'flutter:',
+    '  assets:',
+    '    - renderer/',
+    '    - renderer/dict/',
+    '    - renderer/dict/a/',
+    '    - renderer/dict/a/b/',
+    '',
+].join('\n');
 
 class RunResult {
     constructor(readonly status: number | null, readonly stdout: string, readonly stderr: string) {}
@@ -52,10 +68,11 @@ function write(root: string, file: string, content: string): void {
     fs.writeFileSync(filePath, content);
 }
 
-// A source repository with a bare origin, holding the two inputs the script
-// reads: `dist/` and `test/fixtures/`.
+// A source repository with a bare origin, holding what the scripts read:
+// `dart/` (committed, with a test and an untracked build file that must not
+// ship), `LICENSE`, `dist/` and `test/fixtures/`.
 class SourceRepo {
-    readonly base = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-assets-tag-'));
+    readonly base = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-dart-tag-'));
 
     readonly root = path.join(this.base, 'source');
 
@@ -68,7 +85,13 @@ class SourceRepo {
         this.runGit(this.root, 'init', '-q', '-b', 'main');
         this.runGit(this.root, 'remote', 'add', 'origin', this.origin);
         write(this.root, 'README.md', 'source\n');
-        this.runGit(this.root, 'add', 'README.md');
+        write(this.root, 'LICENSE', 'licence\n');
+        write(this.root, 'dart/pubspec.yaml', PUBSPEC);
+        write(this.root, 'dart/README.md', 'package\n');
+        write(this.root, 'dart/lib/novel_glide_renderer.dart', 'library;\n');
+        write(this.root, 'dart/ios/novel_glide_renderer/Package.swift', '// swift\n');
+        write(this.root, 'dart/test/bridge_test.dart', 'void main() {}\n');
+        this.runGit(this.root, 'add', '.');
         this.runGit(
             this.root,
             '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -78,6 +101,7 @@ class SourceRepo {
         write(this.root, 'dist/index.js', 'one\n');
         write(this.root, 'dist/dict/a/b/deep.dat', 'deep\n');
         write(this.root, 'test/fixtures/codes/codes.json', '{"codes":[1]}\n');
+        write(this.root, 'dart/ios/novel_glide_renderer/.build/cache.bin', 'cache\n');
     }
 
     runGit(cwd: string, ...args: string[]): string {
@@ -90,6 +114,10 @@ class SourceRepo {
 
     publish(env: Record<string, string> = BOT.toEnv(), version = VERSION): RunResult {
         return run(this.root, PUBLISH, [version], env);
+    }
+
+    stage(...args: string[]): RunResult {
+        return run(this.root, STAGE, args);
     }
 
     originTag(): string {
@@ -116,7 +144,7 @@ class SourceRepo {
     }
 }
 
-describe('publish-assets-tag.sh', () => {
+describe('publish-dart-tag.sh', () => {
     let repo: SourceRepo;
 
     beforeEach(() => {
@@ -127,7 +155,7 @@ describe('publish-assets-tag.sh', () => {
         repo.remove();
     });
 
-    it('pushes the tag as a commit with no parent that holds only pubspec.yaml, renderer/ and corpora/', () => {
+    it('pushes the tag as a commit with no parent that holds only the package and the page', () => {
         const result = repo.publish();
 
         expect(result.status).toBe(0);
@@ -136,7 +164,11 @@ describe('publish-assets-tag.sh', () => {
         expect(repo.runGit(repo.origin, 'rev-list', '--parents', '-n', '1', TAG)).toBe(sha);
         const files = repo.runGit(repo.origin, 'ls-tree', '-r', '--name-only', TAG).split('\n');
         expect(files).toEqual([
+            'LICENSE',
+            'README.md',
             'corpora/codes/codes.json',
+            'ios/novel_glide_renderer/Package.swift',
+            'lib/novel_glide_renderer.dart',
             'pubspec.yaml',
             'renderer/dict/a/b/deep.dat',
             'renderer/index.html',
@@ -156,21 +188,22 @@ describe('publish-assets-tag.sh', () => {
         expect(fs.readFileSync(path.join(repo.root, 'README.md'), 'utf8')).toBe('edited\n');
     });
 
-    it('lists every directory under renderer/, three levels deep too, and never corpora/', () => {
+    it('writes the version into pubspec.yaml and keeps the rest as committed', () => {
         expect(repo.publish().status).toBe(0);
 
         const pubspec = repo.runGit(repo.origin, 'show', `${TAG}:pubspec.yaml`);
-        const assets = pubspec.split('\n').filter((line) => line.startsWith('    - '));
-        expect(assets).toEqual([
-            '    - renderer/',
-            '    - renderer/dict/',
-            '    - renderer/dict/a/',
-            '    - renderer/dict/a/b/',
-        ]);
-        expect(pubspec).not.toContain('corpora');
-        expect(pubspec).toContain('name: novel_glide_renderer_assets');
-        expect(pubspec).toContain(`version: ${VERSION}`);
-        expect(pubspec).toContain('publish_to: none');
+        expect(pubspec).toBe(PUBSPEC.replace('version: 0.0.0', `version: ${VERSION}`).trim());
+    });
+
+    it('exits 1 and publishes nothing when a directory under dist/ is not in the asset list', () => {
+        write(repo.root, 'dist/fonts/a.woff2', 'font\n');
+
+        const result = repo.publish();
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('> renderer/fonts/');
+        expect(repo.originTag()).toBe('');
+        expect(repo.localTag()).toBe('');
     });
 
     it('takes author and committer from the environment', () => {
@@ -239,9 +272,9 @@ describe('publish-assets-tag.sh', () => {
         expect(repo.publish(BOT.toEnv(), '1.2.4').status).toBe(0);
 
         expect(repo.runGit(repo.origin, 'rev-parse', `${TAG}:${deep}`))
-            .toBe(repo.runGit(repo.origin, 'rev-parse', `assets-v1.2.4:${deep}`));
+            .toBe(repo.runGit(repo.origin, 'rev-parse', `dart-v1.2.4:${deep}`));
         expect(repo.runGit(repo.origin, 'rev-parse', `${TAG}:renderer/index.js`))
-            .not.toBe(repo.runGit(repo.origin, 'rev-parse', 'assets-v1.2.4:renderer/index.js'));
+            .not.toBe(repo.runGit(repo.origin, 'rev-parse', 'dart-v1.2.4:renderer/index.js'));
     });
 
     it('exits 1 and moves nothing when the tag points at different commits here and on origin', () => {
@@ -329,49 +362,68 @@ describe('publish-assets-tag.sh', () => {
         expect(repo.localTag()).toBe('');
     });
 
+    it('exits 2 when dart/ is missing', () => {
+        fs.rmSync(path.join(repo.root, 'dart'), { recursive: true });
+
+        expect(repo.publish().status).toBe(2);
+        expect(repo.localTag()).toBe('');
+    });
+
     it('exits 2 with no version argument', () => {
         expect(run(repo.root, PUBLISH, [], BOT.toEnv()).status).toBe(2);
     });
 });
 
-describe('stage-assets-package.sh', () => {
-    let base: string;
+describe('stage-dart-package.sh', () => {
+    let repo: SourceRepo;
 
     beforeEach(() => {
-        base = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-assets-package-'));
-        write(base, 'dist/index.html', 'html\n');
-        write(base, 'dist/licenses/x.txt', 'licence\n');
-        write(base, 'corpora/codes.json', '{}\n');
+        repo = new SourceRepo();
     });
 
     afterEach(() => {
-        fs.rmSync(base, { recursive: true, force: true });
+        repo.remove();
     });
 
-    it('lays out pubspec.yaml, renderer/ and corpora/, with version 0.0.0 by default', () => {
-        const out = path.join(base, 'out');
+    it('lays out the package, the page and the corpora, leaving out the tests and untracked files', () => {
+        const out = path.join(repo.base, 'out');
 
-        const result = run(base, STAGE, [out, path.join(base, 'dist'), path.join(base, 'corpora')]);
+        const result = repo.stage(out, VERSION);
 
         expect(result.status).toBe(0);
-        expect(fs.readdirSync(out).sort()).toEqual(['corpora', 'pubspec.yaml', 'renderer']);
-        expect(fs.existsSync(path.join(out, 'renderer/licenses/x.txt'))).toBe(true);
-        expect(fs.existsSync(path.join(out, 'corpora/codes.json'))).toBe(true);
-        const pubspec = fs.readFileSync(path.join(out, 'pubspec.yaml'), 'utf8');
-        expect(pubspec).toContain('version: 0.0.0');
-        expect(pubspec).toContain('    - renderer/licenses/\n');
+        expect(fs.readdirSync(out).sort())
+            .toEqual(['LICENSE', 'README.md', 'corpora', 'ios', 'lib', 'pubspec.yaml', 'renderer']);
+        expect(fs.existsSync(path.join(out, 'renderer/dict/a/b/deep.dat'))).toBe(true);
+        expect(fs.existsSync(path.join(out, 'ios/novel_glide_renderer/.build'))).toBe(false);
+        expect(fs.readFileSync(path.join(out, 'pubspec.yaml'), 'utf8')).toContain(`version: ${VERSION}\n`);
+    });
+
+    it('exits 1 when the asset list names a directory dist/ does not have', () => {
+        fs.rmSync(path.join(repo.root, 'dist/dict'), { recursive: true });
+        const out = path.join(repo.base, 'out');
+
+        const result = repo.stage(out, VERSION);
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('< renderer/dict/');
+        expect(fs.existsSync(out)).toBe(false);
     });
 
     it('exits 2 on a missing input, a bad semver or an out dir that is not empty', () => {
-        const dist = path.join(base, 'dist');
-        const corpora = path.join(base, 'corpora');
-        const out = path.join(base, 'out');
-        write(base, 'taken/file', 'x\n');
+        const out = path.join(repo.base, 'out');
+        write(repo.base, 'taken/file', 'x\n');
 
-        expect(run(base, STAGE, [out, path.join(base, 'none'), corpora]).status).toBe(2);
-        expect(run(base, STAGE, [out, dist, path.join(base, 'none')]).status).toBe(2);
-        expect(run(base, STAGE, [out, dist, corpora, 'one']).status).toBe(2);
-        expect(run(base, STAGE, [path.join(base, 'taken'), dist, corpora]).status).toBe(2);
-        expect(run(base, STAGE, [out]).status).toBe(2);
+        expect(repo.stage(out, 'one').status).toBe(2);
+        expect(repo.stage(path.join(repo.base, 'taken'), VERSION).status).toBe(2);
+        expect(repo.stage(out).status).toBe(2);
+        fs.rmSync(path.join(repo.root, 'LICENSE'));
+        expect(repo.stage(out, VERSION).status).toBe(2);
+        expect(fs.existsSync(out)).toBe(false);
+    });
+
+    it('exits 2 when dart/pubspec.yaml has no version line', () => {
+        write(repo.root, 'dart/pubspec.yaml', PUBSPEC.replace('version: 0.0.0\n', ''));
+
+        expect(repo.stage(path.join(repo.base, 'out'), VERSION).status).toBe(2);
     });
 });

@@ -1,0 +1,734 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:log_system/log_system.dart';
+import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_href_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_failed_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_search_result_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_set_state_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_spine_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_text_selection_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_tapped_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
+
+class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
+  factory ReaderWebViewDataSourceImpl(
+    WebViewController controller,
+    IosWebViewSnapshotDataSource iosWebViewSnapshotDataSource,
+    IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource, {
+    bool isInspectable = kProfileMode,
+  }) {
+    final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl._(
+      controller,
+      iosWebViewSnapshotDataSource,
+    );
+
+    controller.enableZoom(false);
+    controller.setBackgroundColor(Colors.transparent);
+    controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    controller.addJavaScriptChannel(
+      _channelName,
+      onMessageReceived: instance._receive,
+    );
+
+    // WKWebView-only setup. Fire-and-forget like the setup calls above:
+    // nothing waits on it.
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final Object platform = controller.platform;
+      if (platform is WebKitWebViewController) {
+        // The reader never scrolls natively, and a scrollable WKWebView takes
+        // the swipes that turn the page while the keyboard is up.
+        unawaited(
+          iosWebViewScrollLockDataSource.disableScroll(
+            webViewIdentifier: platform.webViewIdentifier,
+          ),
+        );
+        // A profile build lets Safari's Web Inspector attach to the reader,
+        // so a renderer fault on a test device can be read where it happened.
+        // Release and debug builds keep the WebKit default. [isInspectable] is
+        // a parameter only because `kProfileMode` is fixed false under
+        // `flutter test`; production wiring never passes it.
+        if (isInspectable) {
+          unawaited(platform.setInspectable(true));
+        }
+      }
+    }
+
+    return instance;
+  }
+
+  ReaderWebViewDataSourceImpl._(
+    this._controller,
+    this._iosWebViewSnapshotDataSource,
+  );
+
+  static const String _channelName = 'appApi';
+
+  /// Upper bound on a render attempt. The renderer's explicit `loadFailed`
+  /// handles a corrupt-book failure fast; this only guards a signal-less
+  /// hang (paint never confirmed / JS locked) so the reader can never spin
+  /// forever. Generous so a slow-but-valid render on a low-end device is
+  /// not mistaken for a hang.
+  static const Duration _renderTimeout = Duration(seconds: 20);
+
+  final WebViewController _controller;
+  final IosWebViewSnapshotDataSource _iosWebViewSnapshotDataSource;
+
+  /// Completes when the renderer signals `loadDone`, or completes with a
+  /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
+  /// so a retry (page reload) can await a fresh render.
+  Completer<void> _loadDoneCompleter = Completer<void>();
+
+  /// ========== Messages Stream Controllers ==========
+  final StreamController<void> _readyStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<ReaderSetStateEntity> _setStateStreamController =
+      StreamController<ReaderSetStateEntity>.broadcast();
+  final StreamController<String> _paintConfirmedStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<void> _layoutSettledStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<List<ReaderSearchResultEntity>>
+  _searchResultStreamController =
+      StreamController<List<ReaderSearchResultEntity>>.broadcast();
+  final StreamController<void> _searchFailedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<String> _imageClickStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<bool> _writingModeStreamController =
+      StreamController<bool>.broadcast();
+  final StreamController<ReaderTextSelectionEntity>
+  _textSelectedStreamController =
+      StreamController<ReaderTextSelectionEntity>.broadcast();
+  final StreamController<ReaderWordTappedEntity> _wordTappedStreamController =
+      StreamController<ReaderWordTappedEntity>.broadcast();
+  final StreamController<void> _lookupDismissRequestedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<String> _highlightTappedStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<void> _selectionDismissedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<String> _footnoteClickStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<ReaderFootnoteEntity>
+  _footnoteContentStreamController =
+      StreamController<ReaderFootnoteEntity>.broadcast();
+  final StreamController<String> _footnoteContentFailedStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<void> _readingAidErrorStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<void> _navigationFailedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<ReaderChapterLoadFailureCause>
+  _chapterLoadFailedStreamController =
+      StreamController<ReaderChapterLoadFailureCause>.broadcast();
+  final StreamController<String> _narrationCurrentSectionStreamController =
+      StreamController<String>.broadcast();
+  final StreamController<Map<String, String>> _chapterTitlesStreamController =
+      StreamController<Map<String, String>>.broadcast();
+  final StreamController<ReaderSpineDto> _readAloudSpineStreamController =
+      StreamController<ReaderSpineDto>.broadcast();
+  final StreamController<ReaderReadAloudPageTurnsDto>
+  _readAloudPageTurnsStreamController =
+      StreamController<ReaderReadAloudPageTurnsDto>.broadcast();
+  final StreamController<ReaderReadAloudSentencesDto>
+  _readAloudSentencesStreamController =
+      StreamController<ReaderReadAloudSentencesDto>.broadcast();
+  final StreamController<ReaderReadAloudSentenceBeforeDto>
+  _readAloudSentenceBeforeStreamController =
+      StreamController<ReaderReadAloudSentenceBeforeDto>.broadcast();
+  final StreamController<ReaderReadAloudElementRangesDto>
+  _readAloudElementRangesStreamController =
+      StreamController<ReaderReadAloudElementRangesDto>.broadcast();
+  final StreamController<ReaderReadAloudOffsetInRangeDto>
+  _readAloudOffsetInRangeStreamController =
+      StreamController<ReaderReadAloudOffsetInRangeDto>.broadcast();
+  final StreamController<ReaderReadAloudSentencesFailedDto>
+  _readAloudSentencesFailedStreamController =
+      StreamController<ReaderReadAloudSentencesFailedDto>.broadcast();
+  final StreamController<ReaderBookScript> _setBookScriptStreamController =
+      StreamController<ReaderBookScript>.broadcast();
+
+  /// ========== Route Handlers ==========
+  /// One entry per JS-bridge route `renderer/` can send. Keys are runtime
+  /// strings from JS, not a Dart enum, so this map trades the
+  /// compiler-enforced exhaustiveness a `switch` never had here for O(1)
+  /// dispatch and a per-route unit `_receive` can stay a lookup + call. An
+  /// unregistered route is a silent no-op, matching the prior switch's
+  /// fallthrough (no `default` arm). `late` because the entries tear off
+  /// instance methods — a plain `final` field initializer runs before
+  /// `this` exists, which `implicit_this_reference_in_initializer` forbids.
+  late final Map<String, void Function(dynamic)> _routeHandlers =
+      <String, void Function(dynamic)>{
+        // Renderer connected the message channel + registered every route.
+        // The core repo sends the initial `main` on this signal. Broadcast
+        // (not a completer) — a page reload re-fires `channelReady` and must
+        // re-bootstrap.
+        'channelReady': (dynamic _) => _readyStreamController.add(null),
+        'loadDone': _handleLoadDone,
+        'loadFailed': _handleLoadFailed,
+        'navigationFailed': (dynamic _) =>
+            _navigationFailedStreamController.add(null),
+        'chapterLoadFailed': _handleChapterLoadFailed,
+        'setState': _handleSetState,
+        'paintConfirmed': _handlePaintConfirmed,
+        'layoutSettled': (dynamic _) =>
+            _layoutSettledStreamController.add(null),
+        'setSearchResultList': _handleSetSearchResultList,
+        'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
+        'imageClick': _handleImageClick,
+        'setWritingMode': _handleSetWritingMode,
+        'infoLog': _handleInfoLog,
+        'warningLog': _handleWarningLog,
+        'onTextSelected': _handleOnTextSelected,
+        'onWordTapped': _handleOnWordTapped,
+        'onLookupDismissRequested': (dynamic _) =>
+            _lookupDismissRequestedStreamController.add(null),
+        'onHighlightTapped': _handleOnHighlightTapped,
+        'onSelectionDismissed': (dynamic _) =>
+            _selectionDismissedStreamController.add(null),
+        'narrationCurrentSection': _handleNarrationCurrentSection,
+        'narrationToc': _handleChapterTitles,
+        'readAloudSpine': _handleReadAloudSpine,
+        'readAloudPageTurns': _handleReadAloudPageTurns,
+        'readAloudSentences': _handleReadAloudSentences,
+        'readAloudSentenceBefore': _handleReadAloudSentenceBefore,
+        'readAloudElementRanges': _handleReadAloudElementRanges,
+        'readAloudOffsetInRange': _handleReadAloudOffsetInRange,
+        'readAloudSentencesFailed': _handleReadAloudSentencesFailed,
+        // Payload-less by contract — the renderer never forwards EPUB
+        // text on this route (privacy F-1).
+        'onReadingAidError': (dynamic _) =>
+            _readingAidErrorStreamController.add(null),
+        'setBookScript': _handleSetBookScript,
+        'footnoteClick': _handleFootnoteClick,
+        'footnoteContent': _handleFootnoteContent,
+        'footnoteContentFailed': _handleFootnoteContentFailed,
+        'reportError': _handleReportError,
+      };
+
+  void _receive(JavaScriptMessage message) {
+    // Decode the raw JS payload.
+    final Map<String, dynamic> data = jsonDecode(message.message);
+
+    if (data['route'] is String) {
+      if (data['route'] != 'debugLog') {
+        LogSystem.debug("Reader: Receive - ${data['route']} ${data['data']}");
+      }
+
+      final ReaderWebMessageDto message = ReaderWebMessageDto(
+        route: data['route'],
+        data: data['data'],
+      );
+
+      // Dispatch to the route's handler, if one is registered.
+      _routeHandlers[message.route]?.call(message.data);
+    }
+  }
+
+  // Completer guard: a late loadDone can arrive after the render already
+  // failed (loadFailed / timeout completed the completer) or after a retry
+  // re-armed it — drop the stale signal, don't double-complete.
+  void _handleLoadDone(dynamic data) {
+    if (!_loadDoneCompleter.isCompleted) {
+      _loadDoneCompleter.complete();
+    }
+  }
+
+  // Initial-open failure: the renderer caught an open-time exception
+  // (corrupt / unparseable EPUB). Fail the render await so the cubit
+  // surfaces the error state.
+  void _handleLoadFailed(dynamic data) {
+    if (!_loadDoneCompleter.isCompleted) {
+      _loadDoneCompleter.completeError(const ReaderRenderFailedException());
+    }
+  }
+
+  void _handleSetState(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _setStateStreamController.add(
+        ReaderSetStateDataDto.fromJson(data).toDomain(),
+      );
+    }
+  }
+
+  void _handlePaintConfirmed(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String? cfi = data['cfi'] as String?;
+      if (cfi != null) {
+        _paintConfirmedStreamController.add(cfi);
+      }
+    }
+  }
+
+  void _handleSetSearchResultList(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _searchResultStreamController.add(
+        (data['searchResultList'] as List<dynamic>)
+            .map<ReaderSearchResultEntity>(
+              (dynamic e) => ReaderSearchResultDataDto.fromJson(
+                e as Map<String, dynamic>,
+              ).toDomain(),
+            )
+            .toList(),
+      );
+    }
+  }
+
+  void _handleImageClick(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String? src = data['src'] as String?;
+      if (src != null) {
+        _imageClickStreamController.add(src);
+      }
+    }
+  }
+
+  void _handleSetWritingMode(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final bool isVerticalRl = (data['isVerticalRl'] as bool?) ?? false;
+      _writingModeStreamController.add(isVerticalRl);
+    }
+  }
+
+  void _handleInfoLog(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String msg = (data['message'] as String?) ?? '';
+      // Renderer's own info channel is free-form dev diagnostics —
+      // device-local only (debug is release-suppressed), never egressed
+      // to a remote sink where the arbitrary content would risk PII.
+      LogSystem.debug('Renderer: $msg');
+    }
+  }
+
+  void _handleWarningLog(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String msg = (data['message'] as String?) ?? '';
+      // Renderer's own warning channel is free-form text we don't fully
+      // control; kept device-local (debug). Genuine renderer faults
+      // arrive via 'reportError' below and do reach the remote sink.
+      LogSystem.debug('Renderer: $msg');
+    }
+  }
+
+  void _handleOnTextSelected(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final ReaderTextSelectionEntity selection =
+          ReaderTextSelectionDataDto.fromJson(data).toDomain();
+      _textSelectedStreamController.add(selection);
+    }
+  }
+
+  void _handleOnWordTapped(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(
+        data,
+      ).toDomain();
+      _wordTappedStreamController.add(word);
+    }
+  }
+
+  void _handleOnHighlightTapped(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String? id = data['id'] as String?;
+      if (id != null) {
+        _highlightTappedStreamController.add(id);
+      }
+    }
+  }
+
+  void _handleNarrationCurrentSection(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String? sectionHref = data['sectionHref'] as String?;
+      if (sectionHref != null) {
+        _narrationCurrentSectionStreamController.add(sectionHref);
+      }
+    }
+  }
+
+  void _handleChapterTitles(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final Object? sections = data['sections'];
+      if (sections is Map<String, dynamic>) {
+        // Keep only string-valued entries; a section whose title is
+        // absent / non-string has no title.
+        final Map<String, String> tocBySectionHref = <String, String>{};
+        for (final MapEntry<String, dynamic> entry in sections.entries) {
+          final Object? title = entry.value;
+          if (title is String) {
+            tocBySectionHref[entry.key] = title;
+          }
+        }
+        _chapterTitlesStreamController.add(tocBySectionHref);
+      }
+    }
+  }
+
+  void _handleReadAloudSpine(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudSpineStreamController.add(ReaderSpineDto.fromJson(data));
+    }
+  }
+
+  void _handleReadAloudPageTurns(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudPageTurnsStreamController.add(
+        ReaderReadAloudPageTurnsDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleReadAloudSentences(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudSentencesStreamController.add(
+        ReaderReadAloudSentencesDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleReadAloudSentenceBefore(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudSentenceBeforeStreamController.add(
+        ReaderReadAloudSentenceBeforeDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleReadAloudElementRanges(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudElementRangesStreamController.add(
+        ReaderReadAloudElementRangesDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleReadAloudOffsetInRange(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudOffsetInRangeStreamController.add(
+        ReaderReadAloudOffsetInRangeDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleReadAloudSentencesFailed(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _readAloudSentencesFailedStreamController.add(
+        ReaderReadAloudSentencesFailedDto.fromJson(data),
+      );
+    }
+  }
+
+  void _handleChapterLoadFailed(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final ReaderChapterLoadFailureCause? cause =
+          ReaderChapterLoadFailureDto.fromJson(data).cause;
+      if (cause == null) {
+        // A cause this build does not know — a renderer out of step with the
+        // Dart side. No notice fits it; the server logged the read failure.
+        LogSystem.warning(
+          'Reader: a chapter load failure named no known cause',
+        );
+        return;
+      }
+      _chapterLoadFailedStreamController.add(cause);
+    }
+  }
+
+  void _handleSetBookScript(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final String? script = data['script'] as String?;
+      // Parse the wire string; an unrecognised / absent value
+      // maps to `unknown`, which the Dart gate already treats as
+      // the safe Hanyu-Pinyin path.
+      _setBookScriptStreamController.add(_parseBookScript(script));
+    }
+  }
+
+  void _handleFootnoteClick(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _footnoteClickStreamController.add(
+        ReaderFootnoteHrefDto.fromJson(data).href,
+      );
+    }
+  }
+
+  void _handleFootnoteContent(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _footnoteContentStreamController.add(
+        ReaderFootnoteDataDto.fromJson(data).toDomain(),
+      );
+    }
+  }
+
+  void _handleFootnoteContentFailed(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _footnoteContentFailedStreamController.add(
+        ReaderFootnoteHrefDto.fromJson(data).href,
+      );
+    }
+  }
+
+  void _handleReportError(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      // Extract the fields the renderer sent.
+      final String errorMessage =
+          (data['message'] as String?) ?? 'Unknown renderer error';
+      final String? source = data['source'] as String?;
+      final int? line = data['line'] as int?;
+      final int? column = data['column'] as int?;
+
+      // Build the location suffix out of whichever of source/line/column
+      // the renderer actually sent.
+      final StringBuffer details = StringBuffer(errorMessage);
+      if (source != null) {
+        details.write(' at $source');
+        if (line != null) {
+          details.write(':$line');
+          if (column != null) {
+            details.write(':$column');
+          }
+        }
+      }
+
+      // Literal breadcrumb; the free-form renderer error text +
+      // source location ride the error: channel — printed in full on
+      // the device console, reduced to a type-name surrogate at the
+      // remote-sink boundary (CWE-532). The renderer-supplied JS stack
+      // is deliberately NOT forwarded: the foliate content iframe is
+      // same-origin + allow-scripts, so EPUB-embedded script can throw
+      // an attacker-controlled message that leads `Error.stack`, and
+      // the stackTrace: channel is NOT redacted — forwarding it would
+      // re-open the very CWE-532 egress this boundary closes.
+      LogSystem.error('Renderer error', error: details.toString());
+    }
+  }
+
+  @override
+  Future<void> loadPage(Uri uri) {
+    // Fresh signal per attempt: every load (first open or a retry, including
+    // one after a timeout that left the prior completer pending) awaits a new
+    // completer, never a prior attempt's. Load-bearing invariant that keeps
+    // this safe: `loadRequest` navigates the WebView, tearing down the prior
+    // renderer's JS context — so a superseded attempt cannot emit a later
+    // loadDone/loadFailed, and a stale in-flight signal is a sub-frame window,
+    // not a lasting alias.
+    _loadDoneCompleter = Completer<void>();
+
+    _controller.loadRequest(uri);
+
+    // Safety net: if the renderer neither signals loadDone/loadFailed nor
+    // paints within the bound, surface a render failure so the reader can't
+    // hang forever.
+    return _loadDoneCompleter.future.timeout(
+      _renderTimeout,
+      onTimeout: () => throw const ReaderRenderFailedException(),
+    );
+  }
+
+  @override
+  void send(ReaderWebMessageDto message) {
+    _controller.runJavaScript(
+      'window.communicationService.receive("${message.route}", '
+      '${message.data != null ? jsonEncode(message.data) : 'undefined'})',
+    );
+  }
+
+  @override
+  Stream<void> get onReady => _readyStreamController.stream;
+
+  @override
+  Stream<ReaderSetStateEntity> get onSetState =>
+      _setStateStreamController.stream;
+
+  @override
+  Stream<String> get onPaintConfirmed => _paintConfirmedStreamController.stream;
+
+  @override
+  Stream<void> get onLayoutSettled => _layoutSettledStreamController.stream;
+
+  @override
+  Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList =>
+      _searchResultStreamController.stream;
+
+  @override
+  Stream<void> get onSearchFailed => _searchFailedStreamController.stream;
+
+  @override
+  Stream<String> get onImageClick => _imageClickStreamController.stream;
+
+  @override
+  Stream<bool> get onSetWritingMode => _writingModeStreamController.stream;
+
+  @override
+  Stream<ReaderTextSelectionEntity> get onTextSelected =>
+      _textSelectedStreamController.stream;
+
+  @override
+  Stream<ReaderWordTappedEntity> get onWordTapped =>
+      _wordTappedStreamController.stream;
+
+  @override
+  Stream<void> get onLookupDismissRequested =>
+      _lookupDismissRequestedStreamController.stream;
+
+  @override
+  Stream<String> get onHighlightTapped =>
+      _highlightTappedStreamController.stream;
+
+  @override
+  Stream<void> get onSelectionDismissed =>
+      _selectionDismissedStreamController.stream;
+
+  @override
+  Stream<String> get onFootnoteClick => _footnoteClickStreamController.stream;
+
+  @override
+  Stream<ReaderFootnoteEntity> get onFootnoteContent =>
+      _footnoteContentStreamController.stream;
+
+  @override
+  Stream<String> get onFootnoteContentFailed =>
+      _footnoteContentFailedStreamController.stream;
+
+  @override
+  Stream<void> get onReadingAidError => _readingAidErrorStreamController.stream;
+
+  @override
+  Stream<void> get onNavigationFailed =>
+      _navigationFailedStreamController.stream;
+
+  @override
+  Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
+      _chapterLoadFailedStreamController.stream;
+
+  @override
+  Stream<String> get onNarrationCurrentSection =>
+      _narrationCurrentSectionStreamController.stream;
+
+  @override
+  Stream<Map<String, String>> get onChapterTitles =>
+      _chapterTitlesStreamController.stream;
+
+  @override
+  Stream<ReaderSpineDto> get onReadAloudSpine =>
+      _readAloudSpineStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudPageTurnsDto> get onReadAloudPageTurns =>
+      _readAloudPageTurnsStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudSentencesDto> get onReadAloudSentences =>
+      _readAloudSentencesStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudSentenceBeforeDto> get onReadAloudSentenceBefore =>
+      _readAloudSentenceBeforeStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudElementRangesDto> get onReadAloudElementRanges =>
+      _readAloudElementRangesStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudOffsetInRangeDto> get onReadAloudOffsetInRange =>
+      _readAloudOffsetInRangeStreamController.stream;
+
+  @override
+  Stream<ReaderReadAloudSentencesFailedDto> get onReadAloudSentencesFailed =>
+      _readAloudSentencesFailedStreamController.stream;
+
+  @override
+  Stream<ReaderBookScript> get onSetBookScript =>
+      _setBookScriptStreamController.stream;
+
+  static ReaderBookScript _parseBookScript(String? wire) {
+    switch (wire) {
+      case 'hant':
+        return ReaderBookScript.hant;
+      case 'hans':
+        return ReaderBookScript.hans;
+      default:
+        return ReaderBookScript.unknown;
+    }
+  }
+
+  @override
+  Future<Uint8List?> captureViewportSnapshot() {
+    // WKWebView identifier is exposed only by the WebKit platform impl; off iOS
+    // the platform controller is not a WebKitWebViewController, so there is no
+    // native snapshot path and the caller falls back to
+    // RepaintBoundary.toImage().
+    if (_controller.platform is! WebKitWebViewController) {
+      return Future<Uint8List?>.value(null);
+    }
+
+    // Resolve the native identifier and delegate the snapshot.
+    final WebKitWebViewController webKitController =
+        _controller.platform as WebKitWebViewController;
+
+    return _iosWebViewSnapshotDataSource.takeSnapshot(
+      webViewIdentifier: webKitController.webViewIdentifier,
+    );
+  }
+
+  @override
+  Future<void> dispose() async {
+    // Disconnect the source before closing the sinks: removing the JS channel
+    // stops `_receive` from firing, so no late channel message can add to a
+    // stream controller after it is closed below. Order is load-bearing.
+    await _controller.removeJavaScriptChannel(_channelName);
+
+    // Close every message sink now that no late channel message can reach them.
+    await _readyStreamController.close();
+    await _setStateStreamController.close();
+    await _layoutSettledStreamController.close();
+    await _paintConfirmedStreamController.close();
+    await _searchResultStreamController.close();
+    await _searchFailedStreamController.close();
+    await _imageClickStreamController.close();
+    await _writingModeStreamController.close();
+    await _textSelectedStreamController.close();
+    await _wordTappedStreamController.close();
+    await _lookupDismissRequestedStreamController.close();
+    await _highlightTappedStreamController.close();
+    await _selectionDismissedStreamController.close();
+    await _footnoteClickStreamController.close();
+    await _footnoteContentStreamController.close();
+    await _footnoteContentFailedStreamController.close();
+    await _readingAidErrorStreamController.close();
+    await _navigationFailedStreamController.close();
+    await _chapterLoadFailedStreamController.close();
+    await _narrationCurrentSectionStreamController.close();
+    await _chapterTitlesStreamController.close();
+    await _readAloudSpineStreamController.close();
+    await _readAloudPageTurnsStreamController.close();
+    await _readAloudSentencesStreamController.close();
+    await _readAloudSentenceBeforeStreamController.close();
+    await _readAloudElementRangesStreamController.close();
+    await _readAloudOffsetInRangeStreamController.close();
+    await _readAloudSentencesFailedStreamController.close();
+    await _setBookScriptStreamController.close();
+  }
+}

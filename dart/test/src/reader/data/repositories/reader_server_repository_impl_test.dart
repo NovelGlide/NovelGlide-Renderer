@@ -1,0 +1,528 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
+import 'package:novel_glide_renderer/src/reader/data/repositories/reader_server_repository_impl.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_read_exception.dart';
+import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
+
+import '../../../../helpers/web_server_mocks.dart';
+
+class MockReaderBookEntryDataSource extends Mock
+    implements ReaderBookEntryDataSource {}
+
+const String _bookPath = '/books/test-book-id-001/book.epub';
+
+WebServerRequestEntity _requestFor(String entryName) => WebServerRequestEntity(
+  queryParameters: <String, String>{'name': entryName},
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late MockWebServerRepository mockWebServerRepository;
+  late MockReaderBookEntryDataSource mockEntryDataSource;
+  late ReaderServerRepositoryImpl repository;
+
+  setUp(() {
+    mockWebServerRepository = MockWebServerRepository();
+    mockEntryDataSource = MockReaderBookEntryDataSource();
+    when(() => mockEntryDataSource.start(any())).thenAnswer((_) async {});
+    when(() => mockEntryDataSource.stop()).thenAnswer((_) async {});
+    repository = ReaderServerRepositoryImpl(
+      mockWebServerRepository,
+      mockEntryDataSource,
+    );
+  });
+
+  setUpAll(() {
+    registerFallbackValue(AppLocalWebServer.reader);
+  });
+
+  group('ReaderServerRepositoryImpl', () {
+    // ── start ──────────────────────────────────────────────────────────
+
+    group('start', () {
+      test(
+        'should start the web server and return a token-prefixed URI',
+        () async {
+          // Arrange: stub start() to capture routes and return normally.
+          late Map<
+            String,
+            Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+          >
+          capturedRoutes;
+          when(() => mockWebServerRepository.start(any(), any())).thenAnswer((
+            Invocation invocation,
+          ) async {
+            capturedRoutes =
+                invocation.positionalArguments[1]
+                    as Map<
+                      String,
+                      Future<WebServerResponseEntity> Function(
+                        WebServerRequestEntity,
+                      )
+                    >;
+          });
+
+          // Act.
+          final Uri uri = await repository.start(_bookPath);
+
+          // Token shape: exactly 32 lowercase hex characters.
+          final RegExp tokenPattern = RegExp(r'^[0-9a-f]{32}$');
+          final String path = uri.path;
+          // Path is `/<token>/index.html` — segment 1 (0-based) is the token.
+          final List<String> segments = path
+              .split('/')
+              .where((String s) => s.isNotEmpty)
+              .toList();
+          expect(
+            segments.length,
+            equals(2),
+            reason: 'path must be /<token>/index.html',
+          );
+          final String token = segments[0];
+          expect(
+            tokenPattern.hasMatch(token),
+            isTrue,
+            reason: 'token must be 32 lowercase hex chars, got: $token',
+          );
+          expect(
+            segments[1],
+            equals('index.html'),
+            reason: 'path suffix must be index.html',
+          );
+
+          // URI base (scheme + host + port) must match the server's base URI.
+          expect(uri.scheme, equals(AppLocalWebServer.reader.uri.scheme));
+          expect(uri.host, equals(AppLocalWebServer.reader.uri.host));
+          expect(uri.port, equals(AppLocalWebServer.reader.uri.port));
+
+          verify(
+            () =>
+                mockWebServerRepository.start(AppLocalWebServer.reader, any()),
+          ).called(1);
+
+          // Route keys must be consistent with the captured token.
+          expect(
+            capturedRoutes.containsKey('$token/index.html'),
+            isTrue,
+            reason: 'routes must contain $token/index.html',
+          );
+        },
+      );
+
+      test('starts the book entry worker on the book\'s file before the server '
+          'can answer a request', () async {
+        when(
+          () => mockWebServerRepository.start(any(), any()),
+        ).thenAnswer((_) async {});
+
+        await repository.start(_bookPath);
+
+        verifyInOrder(<void Function()>[
+          () => mockEntryDataSource.start(_bookPath),
+          () => mockWebServerRepository.start(AppLocalWebServer.reader, any()),
+        ]);
+      });
+
+      test('should register exactly the token-prefixed routes', () async {
+        // Arrange.
+        late Map<
+          String,
+          Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+        >
+        capturedRoutes;
+        when(() => mockWebServerRepository.start(any(), any())).thenAnswer((
+          Invocation invocation,
+        ) async {
+          capturedRoutes =
+              invocation.positionalArguments[1]
+                  as Map<
+                    String,
+                    Future<WebServerResponseEntity> Function(
+                      WebServerRequestEntity,
+                    )
+                  >;
+        });
+
+        // Act.
+        final Uri returnedUri = await repository.start(_bookPath);
+
+        // Extract the token from the returned URI path.
+        final String token =
+            returnedUri.pathSegments.first; // first segment = token
+
+        // The 3 renderer assets + the 2 book-entry routes.
+        const List<String> coreFiles = <String>[
+          'index.html',
+          'index.js',
+          'main.css',
+          'entries',
+          'entry',
+        ];
+
+        // The 2 Chinese reading-map files (must match _readingMapFiles).
+        // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音.
+        // Both are served unconditionally so the renderer can lazy-fetch either
+        // depending on the active reading mode (fix for the taiwan-map regression).
+        const List<String> readingMapFiles = <String>[
+          'zhuyin_reading_map.txt',
+          'taiwan_reading_map.txt',
+        ];
+
+        // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
+        const List<String> dictFiles = <String>[
+          'base.dat.gz',
+          'check.dat.gz',
+          'tid.dat.gz',
+          'tid_pos.dat.gz',
+          'tid_map.dat.gz',
+          'cc.dat.gz',
+          'unk.dat.gz',
+          'unk_pos.dat.gz',
+          'unk_map.dat.gz',
+          'unk_char.dat.gz',
+          'unk_compat.dat.gz',
+          'unk_invoke.dat.gz',
+        ];
+
+        // Build expected key set.
+        final Set<String> expectedKeys = <String>{
+          for (final String f in coreFiles) '$token/$f',
+          for (final String f in readingMapFiles) '$token/dict/$f',
+          for (final String f in dictFiles) '$token/dict/$f',
+        };
+
+        // Total: 5 core + 2 reading-map + 12 dict = 19 routes.
+        // Mutation pin: removing either reading-map entry from _readingMapFiles
+        // makes capturedRoutes.keys.length == 18 → this test goes red.
+        expect(
+          capturedRoutes.keys.toSet(),
+          equals(expectedKeys),
+          reason:
+              'routes must be exactly 19 token-prefixed keys '
+              '(5 core + 2 reading-map + 12 dict)',
+        );
+
+        // Security property: no bare / un-prefixed key may exist.
+        for (final String key in capturedRoutes.keys) {
+          expect(
+            key.startsWith('$token/'),
+            isTrue,
+            reason: 'all route keys must start with the token prefix',
+          );
+        }
+      });
+    });
+
+    // ── route handlers — real bundled assets ─────────────────────────────
+    //
+    // The routes above are only ever CAPTURED, never invoked — this group
+    // actually calls each handler closure, against the real renderer bundle:
+    // `flutter_test`'s binding reads `rootBundle` straight off disk, and a
+    // package's own tests find its assets under the key an app gives them,
+    // `packages/novel_glide_renderer/renderer/` (`npm run build:dart` puts
+    // the bundle there).
+
+    group('route handlers', () {
+      late Map<
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >
+      capturedRoutes;
+      late String token;
+
+      setUp(() async {
+        when(() => mockWebServerRepository.start(any(), any())).thenAnswer((
+          Invocation invocation,
+        ) async {
+          capturedRoutes =
+              invocation.positionalArguments[1]
+                  as Map<
+                    String,
+                    Future<WebServerResponseEntity> Function(
+                      WebServerRequestEntity,
+                    )
+                  >;
+        });
+        final Uri uri = await repository.start(_bookPath);
+        token = uri.pathSegments.first;
+      });
+
+      test('index.html route serves the real bundled HTML with the HTML '
+          'content-type', () async {
+        final WebServerResponseEntity response =
+            await capturedRoutes['$token/index.html']!(
+              const WebServerRequestEntity(queryParameters: <String, String>{}),
+            );
+
+        expect(response.body, isA<String>());
+        expect((response.body as String).isNotEmpty, isTrue);
+        expect(
+          response.headers,
+          containsPair(
+            HttpHeaders.contentTypeHeader,
+            'text/html; charset=utf-8',
+          ),
+        );
+      });
+
+      test(
+        'index.js route serves the real bundled JS with the JS content-type',
+        () async {
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/index.js']!(
+                const WebServerRequestEntity(
+                  queryParameters: <String, String>{},
+                ),
+              );
+
+          expect(response.body, isA<String>());
+          expect((response.body as String).isNotEmpty, isTrue);
+          expect(
+            response.headers,
+            containsPair(
+              HttpHeaders.contentTypeHeader,
+              'text/javascript; charset=utf-8',
+            ),
+          );
+        },
+      );
+
+      test('main.css route serves the real bundled CSS with the CSS '
+          'content-type', () async {
+        final WebServerResponseEntity response =
+            await capturedRoutes['$token/main.css']!(
+              const WebServerRequestEntity(queryParameters: <String, String>{}),
+            );
+
+        expect(response.body, isA<String>());
+        expect((response.body as String).isNotEmpty, isTrue);
+        expect(
+          response.headers,
+          containsPair(
+            HttpHeaders.contentTypeHeader,
+            'text/css; charset=utf-8',
+          ),
+        );
+      });
+
+      test('entries route serves every file of the book with its declared '
+          'size as JSON', () async {
+        when(() => mockEntryDataSource.readEntrySizes()).thenAnswer(
+          (_) async => <String, int>{'OEBPS/c1.xhtml': 12, 'mimetype': 20},
+        );
+
+        final WebServerResponseEntity response =
+            await capturedRoutes['$token/entries']!(
+              const WebServerRequestEntity(queryParameters: <String, String>{}),
+            );
+
+        expect(response.status, HttpStatus.ok);
+        expect(jsonDecode(response.body as String), <String, Object?>{
+          'OEBPS/c1.xhtml': 12,
+          'mimetype': 20,
+        });
+        expect(
+          response.headers,
+          containsPair(
+            HttpHeaders.contentTypeHeader,
+            'application/json; charset=utf-8',
+          ),
+        );
+      });
+
+      test(
+        'entry route serves the bytes of the file the query names',
+        () async {
+          final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3, 4]);
+          when(
+            () => mockEntryDataSource.readEntry('OEBPS/第一章.xhtml'),
+          ).thenAnswer((_) async => bytes);
+
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/entry']!(
+                _requestFor('OEBPS/第一章.xhtml'),
+              );
+
+          expect(response.status, HttpStatus.ok);
+          expect(response.body, same(bytes));
+          expect(
+            response.headers,
+            containsPair(
+              HttpHeaders.contentTypeHeader,
+              'application/octet-stream',
+            ),
+          );
+        },
+      );
+
+      test(
+        'entry route answers 404 for a name the book does not hold',
+        () async {
+          when(
+            () => mockEntryDataSource.readEntry('../../secret'),
+          ).thenAnswer((_) async => null);
+
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/entry']!(
+                _requestFor('../../secret'),
+              );
+
+          expect(response.status, HttpStatus.notFound);
+        },
+      );
+
+      test(
+        'entry route answers 400 without a name, and reads nothing',
+        () async {
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/entry']!(
+                const WebServerRequestEntity(
+                  queryParameters: <String, String>{},
+                ),
+              );
+
+          expect(response.status, HttpStatus.badRequest);
+          verifyNever(() => mockEntryDataSource.readEntry(any()));
+        },
+      );
+
+      // Decision table: each cause the book can raise → 422 carrying the
+      // cause the renderer hands back for a chapter.
+      for (final (ReaderChapterLoadFailureCause cause, String wire)
+          in <(ReaderChapterLoadFailureCause, String)>[
+            (ReaderChapterLoadFailureCause.tooLarge, 'tooLarge'),
+            (
+              ReaderChapterLoadFailureCause.unsupportedCompression,
+              'unsupportedCompression',
+            ),
+            (ReaderChapterLoadFailureCause.damaged, 'damaged'),
+            (ReaderChapterLoadFailureCause.unreadable, 'unreadable'),
+          ]) {
+        test('entry route refuses a $cause read with 422 and '
+            'cause "$wire"', () async {
+          when(
+            () => mockEntryDataSource.readEntry('OEBPS/c1.xhtml'),
+          ).thenThrow(ReaderBookEntryReadException(cause));
+
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/entry']!(
+                _requestFor('OEBPS/c1.xhtml'),
+              );
+
+          expect(response.status, HttpStatus.unprocessableEntity);
+          expect(jsonDecode(response.body as String), <String, Object?>{
+            'cause': wire,
+          });
+        });
+      }
+
+      test(
+        'entries route refuses a book that cannot open with its cause',
+        () async {
+          when(() => mockEntryDataSource.readEntrySizes()).thenThrow(
+            const ReaderBookEntryReadException(
+              ReaderChapterLoadFailureCause.damaged,
+            ),
+          );
+
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/entries']!(
+                const WebServerRequestEntity(
+                  queryParameters: <String, String>{},
+                ),
+              );
+
+          expect(response.status, HttpStatus.unprocessableEntity);
+          expect(jsonDecode(response.body as String), <String, Object?>{
+            'cause': 'damaged',
+          });
+        },
+      );
+
+      test('a read with no session to answer it is refused with 503, not '
+          'thrown into the server', () async {
+        when(
+          () => mockEntryDataSource.readEntry('OEBPS/c1.xhtml'),
+        ).thenThrow(const ReaderBookEntryUnavailableException());
+
+        final WebServerResponseEntity response =
+            await capturedRoutes['$token/entry']!(
+              _requestFor('OEBPS/c1.xhtml'),
+            );
+
+        expect(response.status, HttpStatus.serviceUnavailable);
+      });
+
+      test('the two reading-map routes each serve the real bundled text file '
+          'as UTF-8 plain text', () async {
+        for (final String fileName in <String>[
+          'zhuyin_reading_map.txt',
+          'taiwan_reading_map.txt',
+        ]) {
+          final WebServerResponseEntity response =
+              await capturedRoutes['$token/dict/$fileName']!(
+                const WebServerRequestEntity(
+                  queryParameters: <String, String>{},
+                ),
+              );
+
+          expect(response.body, isA<String>());
+          expect(
+            (response.body as String).isNotEmpty,
+            isTrue,
+            reason: '$fileName must not be served empty',
+          );
+          expect(
+            response.headers,
+            containsPair(
+              HttpHeaders.contentTypeHeader,
+              'text/plain; charset=utf-8',
+            ),
+          );
+        }
+      });
+
+      test('a reading-aid dictionary route serves the real bundled gzip bytes '
+          'with the gzip content-type', () async {
+        final WebServerResponseEntity response =
+            await capturedRoutes['$token/dict/unk_char.dat.gz']!(
+              const WebServerRequestEntity(queryParameters: <String, String>{}),
+            );
+
+        expect(response.body, isA<Uint8List>());
+        expect((response.body as Uint8List).isNotEmpty, isTrue);
+        expect(
+          response.headers,
+          containsPair(HttpHeaders.contentTypeHeader, 'application/gzip'),
+        );
+      });
+    });
+
+    // ── stop ───────────────────────────────────────────────────────────
+
+    group('stop', () {
+      test('should stop the web server, then the book entry worker', () async {
+        when(
+          () => mockWebServerRepository.stop(any()),
+        ).thenAnswer((_) async {});
+
+        await repository.stop();
+
+        verifyInOrder(<void Function()>[
+          () => mockWebServerRepository.stop(AppLocalWebServer.reader),
+          () => mockEntryDataSource.stop(),
+        ]);
+      });
+    });
+  });
+}

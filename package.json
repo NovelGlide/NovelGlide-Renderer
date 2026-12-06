@@ -12,6 +12,7 @@
     "lint": "npm run test:lint-rules && eslint src/",
     "audit": "npm audit --omit=dev --audit-level=high",
     "build": "webpack --config webpack.config.js --mode=production",
+    "build:dart": "npm run build && rm -rf dart/renderer && cp -R dist dart/renderer",
     "build:debug": "webpack --config webpack.config.js --mode=development",
     "dev": "webpack-dev-server --config webpack.config.js --mode=development",
     "dev_local_only": "webpack-dev-server --config webpack.config.js --mode=development --host 127.0.0.1"

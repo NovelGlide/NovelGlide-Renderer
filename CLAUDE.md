@@ -2,11 +2,16 @@
 
 TypeScript + Webpack 5 page that shows EPUBs with foliate-js inside a host
 application's WebView and talks to the host over a JSON bridge. It builds to
-`dist/`. The code is the reference for routes, services and flows; this file
-holds what the code cannot tell you. Other docs:
+`dist/`. `dart/` is the host's end of that bridge: the Flutter plugin
+`novel_glide_renderer`, which ships the built page and owns every route,
+message and the local server, so an app only calls its Dart interfaces. The
+code is the reference for routes, services and flows; this file holds what the
+code cannot tell you. Other docs:
 
-- `README.md`: what the repo is, install, build, test, releases (what a
-  `v<semver>` tag publishes and how a consumer pins it), licence.
+- `README.md`: what the repo is, install, build, test (both halves), releases
+  (what a `v<semver>` tag publishes and how an app pins the Dart package),
+  licence.
+- `dart/README.md`: how an app uses the Dart package.
 - `docs/architecture.md`: folders, names, import direction and the four lint
   rules that hold them.
 - `docs/testing.md`: how the tests, the lint-rule tests and mutation testing run.
@@ -35,6 +40,15 @@ holds what the code cannot tell you. Other docs:
   reloading the page is not enough where the host serves the old assets.
 - Runtime `dependencies` hold only what ships in the bundle (`npm run audit`
   checks them); build-time tools such as `pinyin-pro` go in `devDependencies`.
+- Dart package (`dart/`): `npm run build:dart` builds the page and copies
+  `dist/` to `dart/renderer/` (gitignored), which its tests serve; then, in
+  `dart/`, `flutter pub get`, `dart format`, `dart run dart_lints` (the shared
+  `dart_lints` rules, flags in `dart_lints.yaml`; the four ESLint rules do not
+  reach it), `dart run build_runner build` and `flutter test`. Generated
+  `*.freezed.dart` / `*.g.dart` files are committed (pub does not run
+  `build_runner` for a git dependency) and CI fails when they are stale. Every
+  directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
+  does not descend into one); the release refuses to publish when they differ.
 - The two Chinese reading maps under `data/reading-map/` are committed inputs.
   They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
@@ -117,6 +131,16 @@ Messages are `{route, data}` through `FlutterChannel`; the routes are the
 `register('…')` and `send('…')` calls. Startup order: Flutter injects
 `window.appApi` → `AppContainer` registers every route → `connect()` →
 `channelReady` → Flutter sends `setSpreadMode`, then `main` (#26–#28).
+
+The Flutter end is `dart/`: `ReaderWebViewDataSourceImpl` sends and receives
+every message, the DTOs and converters under `dart/lib/src/reader/data/` give
+each route its shape, and the local server (`ReaderServerRepositoryImpl`)
+serves the page and the book's entries. An app reaches the page only through
+what `dart/lib/novel_glide_renderer.dart` exports and never names a route, so
+a route or a code changes in `src/` and `dart/lib/` in the same commit. The
+enum codes both sides send are listed in
+`test/fixtures/reader_bridge_codes/codes.json`, which the jest suites and the
+Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
 
 ## Marks over the text
 

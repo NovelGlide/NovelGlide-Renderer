@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Usage: publish-assets-tag.sh <semver>
+# Usage: publish-dart-tag.sh <semver>
 #
 # Run from the repository root, after `npm run build`. Publishes the tag
-# assets-v<semver>, which points at a commit with no parent that holds only
-# what stage-assets-package.sh lays out from dist/ and test/fixtures/. A Dart
-# or Flutter consumer pins that tag as a git dependency.
+# dart-v<semver>, which points at a commit with no parent that holds only the
+# Dart package stage-dart-package.sh lays out: dart/'s code and the built
+# page beside it. A Flutter app pins that tag as a git dependency.
 #
 # The commit is built with a temporary index and git plumbing: the work tree,
 # the index and every branch stay as they are, and only the tag is pushed.
@@ -18,9 +18,9 @@
 # compared with the tree just built: the same tree is a finished publish (exit
 # 0, so a rerun of a half-failed job completes), another tree is an error.
 #
-# Exit status: 0 published or already published; 1 refused; 2 bad arguments or a
-# missing input directory; any other non-zero status is a git command's own
-# failure.
+# Exit status: 0 published or already published; 1 refused, the staging's
+# asset check included; 2 bad arguments or a missing input; any other non-zero
+# status is a git command's own failure.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -28,10 +28,8 @@ if [ "$#" -ne 1 ]; then
   exit 2
 fi
 version=$1
-tag="assets-v${version}"
+tag="dart-v${version}"
 ref="refs/tags/${tag}"
-dist=dist
-corpora=test/fixtures
 here=$(cd "$(dirname "$0")" && pwd)
 
 if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
@@ -44,7 +42,7 @@ work=$(mktemp -d)
 index=$(mktemp -u)
 trap 'rm -rf "$work" "$index"' EXIT
 
-"$here/stage-assets-package.sh" "$work/stage" "$dist" "$corpora" "$version"
+"$here/stage-dart-package.sh" "$work/stage" "$version"
 
 # The tree of the staged files, from a throwaway index.
 tree=$(cd "$work/stage" \
@@ -81,7 +79,7 @@ if [ -n "$local_sha" ]; then
   exit 0
 fi
 
-commit=$(git -c user.useConfigOnly=true commit-tree "$tree" -m "assets ${version}")
+commit=$(git -c user.useConfigOnly=true commit-tree "$tree" -m "novel_glide_renderer ${version}")
 git tag "$tag" "$commit"
 if ! git push origin "${ref}:${ref}"; then
   # This run created the tag, so removing it is safe.

@@ -1,5 +1,11 @@
 # Architecture
 
+This file covers the page, `src/`. The Dart package in `dart/` keeps its own
+layout (`lib/src/<area>/data/` and `domain/`, one export file
+`lib/novel_glide_renderer.dart`) and is held by the shared `dart_lints` rules,
+not by the rules below. In this file `flutter/` is always `src/flutter/`, the
+page's end of the channel.
+
 `src/` is split into folders by what they own. Four project lint rules in
 `eslint-rules/` (tests in `eslint-rules/test/`, run by `npm run test:lint-rules`,
 which `npm run lint` runs first) hold the split; no `eslint-disable` or config

@@ -7,9 +7,15 @@
   `eslint-rules/test/`; `npm run lint` runs them first.
 - `npm run mutation` runs mutation testing (below).
 - `shellcheck scripts/*.sh` lints the shell scripts; CI runs it. The tests of
-  the two assets scripts (`test/scripts/publish-assets-tag.test.ts`) run them
+  the two release scripts (`test/scripts/publish-dart-tag.test.ts`) run them
   against temporary git repositories with a local bare `origin`; they need
   neither Flutter nor a network.
+- The Dart package's suite runs with `flutter test` in `dart/`, after
+  `npm run build:dart`: its server tests serve the real page from
+  `dart/renderer/`, and its bridge-code tests read `../test/fixtures/`. It
+  runs in CI's `dart` job with the format, lint and generated-file checks
+  (README, Install, build and test). The mutation run below covers `src/`
+  only.
 
 ## Rules
 

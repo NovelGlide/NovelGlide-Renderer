@@ -1,0 +1,273 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_glide_renderer/src/web_server/data/data_sources/shelf_io_server_impl.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
+import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart' as shelf_io;
+
+import '../../../../helpers/log_capture.dart';
+
+/// `handlerOf` is the whole translation between shelf and the app's route
+/// table, so it is driven with shelf `Request`s directly. `start` and `stop`
+/// bind a real socket, on a port the system picks rather than the fixed one
+/// the server names.
+void main() {
+  Request requestOf(String url) => Request('GET', Uri.parse(url));
+
+  group('ShelfIoServerImpl.handlerOf', () {
+    test('hands the route the URL query, percent-decoded', () async {
+      WebServerRequestEntity? received;
+      final Handler handler = ShelfIoServerImpl.handlerOf(<
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/entry': (WebServerRequestEntity request) async {
+          received = request;
+          return const WebServerResponseEntity(body: 'ok');
+        },
+      });
+
+      await handler(
+        requestOf('http://localhost/token/entry?name=OEBPS%2F%E7%AB%A0.xhtml'),
+      );
+
+      expect(
+        received,
+        const WebServerRequestEntity(
+          queryParameters: <String, String>{'name': 'OEBPS/章.xhtml'},
+        ),
+      );
+    });
+
+    test('matches the route by path alone, so a query never changes which '
+        'route answers', () async {
+      final Handler handler = ShelfIoServerImpl.handlerOf(<
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/entries': (WebServerRequestEntity _) async =>
+            const WebServerResponseEntity(body: 'listing'),
+      });
+
+      final Response response = await handler(
+        requestOf('http://localhost/token/entries?x=1'),
+      );
+
+      expect(response.statusCode, HttpStatus.ok);
+      expect(await response.readAsString(), 'listing');
+    });
+
+    test(
+      'answers a served response with 200, its body and its headers',
+      () async {
+        final Handler handler = ShelfIoServerImpl.handlerOf(<
+          String,
+          Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+        >{
+          'a': (WebServerRequestEntity _) async =>
+              const WebServerResponseEntity(
+                body: 'hello',
+                headers: <String, Object>{
+                  HttpHeaders.contentTypeHeader: 'text/plain; charset=utf-8',
+                },
+              ),
+        });
+
+        final Response response = await handler(
+          requestOf('http://localhost/a'),
+        );
+
+        expect(response.statusCode, HttpStatus.ok);
+        expect(
+          response.headers[HttpHeaders.contentTypeHeader],
+          'text/plain; charset=utf-8',
+        );
+        expect(await response.readAsString(), 'hello');
+      },
+    );
+
+    test('answers a refused response with its own status and body', () async {
+      final Handler handler = ShelfIoServerImpl.handlerOf(<
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'a': (WebServerRequestEntity _) async =>
+            const WebServerResponseEntity.failed(
+              status: HttpStatus.unprocessableEntity,
+              body: '{"cause":"damaged"}',
+            ),
+      });
+
+      final Response response = await handler(requestOf('http://localhost/a'));
+
+      expect(response.statusCode, HttpStatus.unprocessableEntity);
+      expect(await response.readAsString(), '{"cause":"damaged"}');
+    });
+
+    test('answers 404 for a path no route has', () async {
+      final Handler handler = ShelfIoServerImpl.handlerOf(<
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/index.html': (WebServerRequestEntity _) async =>
+            const WebServerResponseEntity(body: 'page'),
+      });
+
+      final Response response = await handler(
+        requestOf('http://localhost/index.html'),
+      );
+
+      expect(response.statusCode, HttpStatus.notFound);
+    });
+  });
+
+  group('ShelfIoServerImpl.start / stop', () {
+    late LogCapture logs;
+    late HttpClient client;
+
+    setUp(() {
+      logs = LogCapture()..start();
+      client = HttpClient();
+    });
+
+    tearDown(() {
+      client.close(force: true);
+      logs.stop();
+    });
+
+    const AppLocalWebServer server = AppLocalWebServer.reader;
+
+    /// A server whose every bind lands on a port the system picks, recording
+    /// in [binds] the address and port it was asked for and the port it got.
+    ShelfIoServerImpl serverBindingAnyPort(List<_ShelfIoBind> binds) {
+      return ShelfIoServerImpl(
+        serve: (Handler handler, Object address, int port) async {
+          final HttpServer bound = await shelf_io.serve(handler, address, 0);
+          binds.add(
+            _ShelfIoBind(address: address, port: port, boundPort: bound.port),
+          );
+          return bound;
+        },
+      );
+    }
+
+    Future<HttpClientResponse> get(int port, String path) async {
+      return (await client.get(server.host, port, path)).close();
+    }
+
+    test('start binds where the server is named and answers by the '
+        'routes', () async {
+      final List<_ShelfIoBind> binds = <_ShelfIoBind>[];
+      final ShelfIoServerImpl source = serverBindingAnyPort(binds);
+
+      await source.start(server, <
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'a': (WebServerRequestEntity _) async =>
+            const WebServerResponseEntity(body: 'hello'),
+      });
+      addTearDown(() => source.stop(server));
+
+      final _ShelfIoBind bind = binds.single;
+      expect(bind.address, server.host);
+      expect(bind.port, server.port);
+      final HttpClientResponse response = await get(bind.boundPort, '/a');
+      expect(response.statusCode, HttpStatus.ok);
+      expect(await utf8.decodeStream(response), 'hello');
+      expect(
+        logs.containsInfo('Shelf io: Server started on port 8080.'),
+        isTrue,
+      );
+    });
+
+    test('stop closes the server once, and a second stop finds nothing to '
+        'close', () async {
+      final List<_ShelfIoBind> binds = <_ShelfIoBind>[];
+      final ShelfIoServerImpl source = serverBindingAnyPort(binds);
+      await source.start(
+        server,
+        <
+          String,
+          Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+        >{},
+      );
+
+      await source.stop(server);
+      await source.stop(server);
+
+      await expectLater(
+        get(binds.single.boundPort, '/a'),
+        throwsA(isA<SocketException>()),
+      );
+      expect(
+        logs.messages.where(
+          (String message) =>
+              message == 'Shelf io: Server on port 8080 stopped.',
+        ),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('WebServerResponseEntity', () {
+    // Built from parameters: a const call is folded at compile time, so its
+    // constructor never runs and two equal constants are identical before
+    // `props` is read; a const failure below 400 fails to compile instead.
+    WebServerResponseEntity servedWith(
+      Object body, [
+      Map<String, Object>? headers,
+    ]) => WebServerResponseEntity(body: body, headers: headers);
+    WebServerResponseEntity failedWith(int status, [Object body = '']) =>
+        WebServerResponseEntity.failed(status: status, body: body);
+
+    test('a served response is 200', () {
+      expect(servedWith('').status, HttpStatus.ok);
+    });
+
+    test('a refused response below 400 is a programming error', () {
+      expect(
+        () => failedWith(HttpStatus.badRequest - 1),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+
+    test('a refused response may be 400 itself', () {
+      expect(failedWith(HttpStatus.badRequest).status, HttpStatus.badRequest);
+    });
+
+    test('two responses are equal when status, body and headers are', () {
+      expect(
+        servedWith('a', <String, Object>{'h': 'v'}),
+        servedWith('a', <String, Object>{'h': 'v'}),
+      );
+      expect(servedWith('a'), isNot(servedWith('b')));
+      expect(
+        servedWith('a'),
+        isNot(servedWith('a', <String, Object>{'h': 'v'})),
+      );
+      expect(
+        failedWith(HttpStatus.badRequest, 'a'),
+        isNot(failedWith(HttpStatus.notFound, 'a')),
+      );
+    });
+  });
+}
+
+/// One bind a [ShelfIoServerImpl] asked for, and the port it got. The port is
+/// read while the server is bound: a closed `HttpServer` has none.
+class _ShelfIoBind {
+  const _ShelfIoBind({
+    required this.address,
+    required this.port,
+    required this.boundPort,
+  });
+
+  final Object address;
+  final int port;
+  final int boundPort;
+}
