@@ -72,12 +72,18 @@ does not run `build_runner` for a git dependency; CI fails when they are stale.
 
 ## Releases
 
-Pushing a tag `v<semver>` (it must equal `version` in `package.json`) runs the
-Release workflow. It builds and tests the page, then publishes:
+A release is a change of `version` in `package.json` merged into `main`; nobody
+pushes a tag. Once CI passes on a push to `main`, the Release workflow reads
+that version, and when it has no GitHub Release yet the workflow builds and
+tests the page, then publishes:
 
 - the tag `dart-v<semver>`, the Dart package an app depends on, and
-- a GitHub Release with `renderer-dist.tar.gz` (the contents of `dist/`) and
+- the tag `v<semver>` on the same commit, with a GitHub Release holding
+  `renderer-dist.tar.gz` (the contents of `dist/`) and
   `renderer-corpora.tar.gz` (the contents of `test/fixtures/`).
+
+A push that leaves the version as it is releases nothing. To finish a release
+whose run failed half way, run the Release workflow by hand on `main`.
 
 The page and the Dart package share the one version: the release writes it
 into the package's `pubspec.yaml`, whose committed `version` stays `0.0.0`.
@@ -103,8 +109,8 @@ files through the dependency's root directory.
 
 A tag is never moved or overwritten: pub caches a git dependency by commit, so
 a moved tag would break every lock file that holds it. If a tag exists with
-other content, the workflow fails; release a new version instead. A rerun of a
-failed job finishes the work when the tag already holds the same content.
+other content, the workflow fails; release a new version instead. A rerun
+finishes the work when the tag already holds the same content.
 
 To try a change in an app before a release, run `npm run build:dart` and point
 a `path:` override at the package:
@@ -115,7 +121,8 @@ dependency_overrides:
     path: ../NovelGlide-Renderer/dart
 ```
 
-`scripts/publish-dart-tag.sh <semver>` is the script the workflow runs, and
+`scripts/publish-dart-tag.sh <semver>` is the script the workflow runs for
+the Dart tag, and
 `scripts/stage-dart-package.sh` lays the package out for it; their headers say
 how the commit takes its identity and what they refuse.
 
