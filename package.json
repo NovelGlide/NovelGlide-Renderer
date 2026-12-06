@@ -1,0 +1,77 @@
+{
+  "name": "novel-glide-renderer",
+  "version": "1.0.0",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22.3.0"
+  },
+  "scripts": {
+    "test": "jest",
+    "mutation": "node scripts/mutation.mjs",
+    "test:lint-rules": "node --test 'eslint-rules/test/*.test.js'",
+    "lint": "npm run test:lint-rules && eslint src/",
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "build": "webpack --config webpack.config.js --mode=production",
+    "build:debug": "webpack --config webpack.config.js --mode=development",
+    "dev": "webpack-dev-server --config webpack.config.js --mode=development",
+    "dev_local_only": "webpack-dev-server --config webpack.config.js --mode=development --host 127.0.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "description": "EPUB rendering engine for a WebView.",
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@babel/preset-env": "^7.26.0",
+    "@babel/preset-typescript": "^7.26.0",
+    "@babel/register": "^7.25.9",
+    "@eslint/compat": "^2.0.3",
+    "@eslint/eslintrc": "^3.3.5",
+    "@eslint/js": "^9.39.4",
+    "@kai-tw/eslint-config": "github:kai-tw/eslint-config#v0.2.0",
+    "@stryker-mutator/core": "^10.0.0",
+    "@stryker-mutator/jest-runner": "^10.0.0",
+    "@types/jest": "^30.0.0",
+    "babel-jest": "^30.3.0",
+    "babel-loader": "^9.2.1",
+    "copy-webpack-plugin": "^14.0.0",
+    "css-loader": "^7.1.2",
+    "eslint": "^9.39.4",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-config-airbnb-typescript": "^18.0.0",
+    "eslint-plugin-import": "^2.32.0",
+    "globals": "^17.4.0",
+    "html-webpack-plugin": "^5.6.0",
+    "jest": "^30.3.0",
+    "jest-environment-jsdom": "^30.3.0",
+    "mini-css-extract-plugin": "^2.9.1",
+    "pinyin-pro": "3.28.1",
+    "pug": "^3.0.3",
+    "read-excel-file": "9.2.0",
+    "sass": "^1.77.8",
+    "sass-loader": "^16.0.1",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.56.1",
+    "webpack": "^5.93.0",
+    "webpack-cli": "^5.1.4",
+    "webpack-dev-server": "^5.0.4"
+  },
+  "dependencies": {
+    "@sglkc/kuromoji": "1.1.0",
+    "awilix": "14.0.1",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "eslint-config-airbnb-base": {
+      "eslint": "$eslint"
+    },
+    "eslint-config-airbnb-typescript": {
+      "eslint": "$eslint",
+      "@typescript-eslint/eslint-plugin": "^8.0.0",
+      "@typescript-eslint/parser": "^8.0.0"
+    },
+    "fast-uri": "^3.1.2"
+  }
+}

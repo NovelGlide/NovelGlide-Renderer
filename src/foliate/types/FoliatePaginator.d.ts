@@ -1,0 +1,53 @@
+declare module '@foliate/paginator.js' {
+    export class Paginator extends HTMLElement {
+        static observedAttributes: string[];
+
+        sections: unknown[];
+
+        bookDir: string;
+
+        open(book: import('./FoliateBook').FoliateBook): void;
+
+        goTo(target: import('./FoliateGoToOptions').FoliateGoToOptions): Promise<void>;
+
+        prev(distance?: number): Promise<void>;
+
+        next(distance?: number): Promise<void>;
+
+        setStyles(styles: string | [string, string]): void;
+
+        getContents(): import('./FoliateLoadedContent').FoliateLoadedContent[];
+
+        scrollToAnchor(anchor: unknown, select?: boolean): Promise<void>;
+
+        focusView(): void;
+
+        destroy(): void;
+
+        /** Re-render the current view (e.g. after changing column-count attributes). */
+        render(): void;
+
+        /** Scroll by (dx, dy) pixels within the paginator container bounds. */
+        scrollBy(options?: ScrollToOptions): void;
+
+        scrollBy(dx: number, dy: number): void;
+
+        page: number;
+
+        pages: number;
+
+        size: number;
+
+        start: number;
+
+        scrolled: boolean;
+
+        atStart: boolean;
+
+        atEnd: boolean;
+
+        setAttribute(name: string, value: string): void;
+
+        removeAttribute(name: string): void;
+    }
+}

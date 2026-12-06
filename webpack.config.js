@@ -1,0 +1,206 @@
+const CopyWebpackPlugin = require('copy-webpack-plugin');
+const HtmlWebpackPlugin = require('html-webpack-plugin');
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const webpack = require('webpack');
+const path = require('path');
+
+const bookContentSassPath = path.resolve(__dirname, 'src', 'sass', 'book-content.sass');
+
+module.exports = (evn, argv) => {
+    let config = {
+        context: path.resolve(__dirname, 'src', 'app'),
+        entry: './index.js',
+        devtool: false,
+        resolve: {
+            alias: {
+                '@src': path.resolve(__dirname, 'src'),
+                '@foliate': path.resolve(__dirname, 'foliate-js'),
+            },
+            extensions: ['.tsx', '.ts', '.js'],
+        },
+        output: {
+            path: path.resolve(__dirname, 'dist'),
+            filename: 'index.js',
+            clean: {
+                keep: /\.gitkeep$/,
+            },
+        },
+        target: ['web', 'es2020'],
+        module: {
+            parser: {
+                javascript: {
+                    // Inline dynamic imports so everything stays in one bundle.
+                    dynamicImportMode: 'eager',
+                },
+            },
+            rules: [
+                {
+                    test: /\.(s[ac])|(c)ss$/i,
+                    exclude: bookContentSassPath,
+                    use: [MiniCssExtractPlugin.loader, "css-loader", "sass-loader"]
+                },
+                // The section documents' stylesheet: main.css styles only the
+                // outer page, so its compiled CSS is imported as text and
+                // broadcast into every section with the reader's styles.
+                {
+                    test: bookContentSassPath,
+                    type: 'asset/source',
+                    use: 'sass-loader',
+                },
+                {
+                    test: /\.ts$/,
+                    use: 'babel-loader',
+                },
+                {
+                    test: /\.js$/,
+                    include: [
+                        path.resolve(__dirname, 'src'),
+                        path.resolve(__dirname, 'foliate-js'),
+                    ],
+                    use: 'babel-loader',
+                }
+            ],
+        },
+        plugins: [
+            // Bundle the CJK reading-aid dictionaries as static assets under
+            // dict/ of the build output. They are NOT inlined into index.js — the
+            // reading-aid service fetches them lazily (only when a reading is
+            // first needed) same-origin from the host page's `dict/` route,
+            // so non-CJK readers never pay the cost in the base bundle.
+            //   • kuromoji IPADIC (`.dat.gz`, ~17 MB) — Japanese furigana.
+            //   • zhuyin_reading_map.txt — the 大陸 Hanyu-Pinyin reading map
+            //     (CC-CEDICT numbered-pinyin), a committed build INPUT.
+            //   • taiwan_reading_map.txt — the 台灣 注音 reading map (教育部簡編本),
+            //     a committed build INPUT.
+            //   • the notices of the three, so every copy of the data carries them.
+            new CopyWebpackPlugin({
+                patterns: [
+                    {
+                        from: path.resolve(
+                            __dirname, 'node_modules', '@sglkc', 'kuromoji', 'dict',
+                        ),
+                        to: 'dict',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'zhuyin_reading_map.txt',
+                        ),
+                        to: 'dict/zhuyin_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_reading_map.txt',
+                        ),
+                        to: 'dict/taiwan_reading_map.txt',
+                    },
+                    // Notices travel with the data they cover, in the same dict/
+                    // folder, under names that cannot collide.
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'NOTICE-zhuyin_reading_map.md',
+                        ),
+                        to: 'dict/NOTICE-zhuyin_reading_map.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'NOTICE-taiwan_reading_map.md',
+                        ),
+                        to: 'dict/NOTICE-taiwan_reading_map.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'node_modules', '@sglkc', 'kuromoji',
+                            'NOTICE.md',
+                        ),
+                        to: 'dict/NOTICE-kuromoji.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'node_modules', '@sglkc', 'kuromoji',
+                            'LICENSE-2.0.txt',
+                        ),
+                        to: 'dict/LICENSE-2.0-kuromoji.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'foliate-js', 'LICENSE'),
+                        to: 'licenses/LICENSE-foliate-js.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'node_modules', 'awilix', 'LICENSE.md'),
+                        to: 'licenses/LICENSE-awilix.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'node_modules', 'zod', 'LICENSE'),
+                        to: 'licenses/LICENSE-zod.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'node_modules', 'async', 'LICENSE'),
+                        to: 'licenses/LICENSE-async.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'node_modules', 'doublearray', 'LICENSE.txt'),
+                        to: 'licenses/LICENSE-doublearray.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'node_modules', 'fflate', 'LICENSE'),
+                        to: 'licenses/LICENSE-fflate.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'LICENSE'),
+                        to: 'LICENSE',
+                        toType: 'file',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'NOTICE.md'),
+                        to: 'NOTICE.md',
+                    },
+                ],
+            }),
+            // Exclude format parsers and features we don't need (EPUB-only).
+            new webpack.IgnorePlugin({
+                resourceRegExp: /\.\/(pdf|mobi|fb2|comic-book|fixed-layout|dict|tts)\.js$/,
+                contextRegExp: /foliate-js/,
+            }),
+            // zip.js too: the book is read one entry at a time from the reader
+            // server, which holds each entry to its limit; unzipped in the page,
+            // it would be held to none.
+            new webpack.IgnorePlugin({
+                resourceRegExp: /\.\/vendor\/(fflate|pdfjs|zip)/,
+                contextRegExp: /foliate-js/,
+            }),
+            new HtmlWebpackPlugin({
+                title: 'NovelGlide',
+                filename: 'index.html',
+                template: 'index.html',
+                viewport: 'width=device-width, initial-scale=1.0',
+                minify: true,
+            }),
+            new MiniCssExtractPlugin({ filename: 'main.css' }),
+        ],
+        optimization: {
+            splitChunks: false,
+        },
+        performance: {
+            maxEntrypointSize: 1024000,
+            maxAssetSize: 1024000,
+            // The copied kuromoji `.dat.gz` dictionary files are large by
+            // nature and fetched lazily, not part of the entrypoint — keep
+            // the budget hint focused on the JS bundle.
+            assetFilter: (assetFilename) => !assetFilename.startsWith('dict/'),
+        },
+    };
+
+    if (argv.mode === "development") {
+        config.plugins.unshift(new CopyWebpackPlugin({
+            patterns: [
+                {from: path.resolve(__dirname, 'src', 'book.epub'), to: 'book.epub', noErrorOnMissing: true}
+            ]
+        }));
+    }
+
+    return config;
+};

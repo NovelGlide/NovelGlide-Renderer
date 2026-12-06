@@ -1,0 +1,19 @@
+import { FoliateBlobRegistry } from '@src/foliate/runners/FoliateBlobRegistry';
+
+/**
+ * The `FoliateBlobRegistry` a test builds the reader with: jsdom has no
+ * `URL.createObjectURL`, so nothing is installed, and each test seeds the
+ * `Blob` that [getMock] answers for a `blob:` URL.
+ */
+export class FakeFoliateBlobRegistry extends FoliateBlobRegistry {
+    /** What `get` answers; reads `undefined` for a URL the test did not seed. */
+    readonly getMock = jest.fn<Blob | undefined, [string]>();
+
+    install(): void {}
+
+    installIframeSrcdocPolyfill(): void {}
+
+    get(url: string): Blob | undefined {
+        return this.getMock(url);
+    }
+}

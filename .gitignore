@@ -1,0 +1,8 @@
+node_modules
+dist
+src/*.epub
+.DS_Store
+.idea/**
+src/book.epub
+.stryker-tmp/
+reports/

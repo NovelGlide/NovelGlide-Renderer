@@ -1,0 +1,39 @@
+import { ReadingAidLookupLanguageEnum } from '@src/reading-aid/entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
+import { ReadingAidWordEntity } from '@src/reading-aid/entities/ReadingAidWordEntity';
+
+import type { FakeFlutterChannel } from './FakeFlutterChannel';
+import { createPlainReadingAidService } from './PlainReadingAidService';
+
+/**
+ * The `ReadingAidService` a `LookupService` test hands over: a real one, so
+ * which characters can be looked up (`isLookupCharacter`) is the reading
+ * aid's own answer, whose word finding (`findWordAtAsync`) a test decides.
+ * Until it does, every tap finds the one Han character under the finger as a
+ * Chinese word with no reading.
+ */
+export class LookupReadingAid {
+    readonly service: ReadingAidService;
+
+    /** Answers each `findWordAtAsync` the lookup makes. */
+    readonly findWord: jest.SpyInstance<Promise<ReadingAidWordEntity | null>, [string, number]>;
+
+    constructor(flutterChannel: FakeFlutterChannel) {
+        this.service = createPlainReadingAidService(flutterChannel);
+        this.findWord = jest.spyOn(this.service, 'findWordAtAsync');
+        this.findLoneCharacter();
+    }
+
+    /** Every tap finds the single character under the finger, as a Chinese word. */
+    findLoneCharacter(): void {
+        this.findWord.mockImplementation(async (text: string, offset: number) => new ReadingAidWordEntity(
+            ReadingAidLookupLanguageEnum.Zh,
+            offset,
+            1,
+            text[offset],
+            '',
+            [],
+            [],
+        ));
+    }
+}

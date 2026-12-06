@@ -1,0 +1,141 @@
+[
+  {
+    "name": "cjk sentences with closing quotes",
+    "text": "今天天氣很好。「你要去哪裡？」他問。我說：「去書店！」然後就走了。",
+    "pieces": [
+      "今天天氣很好。",
+      "「你要去哪裡？」",
+      "他問。",
+      "我說：「去書店！」",
+      "然後就走了。"
+    ]
+  },
+  {
+    "name": "japanese sentences, a closer after the end mark stays with it",
+    "text": "吾輩は猫である。「行こう。」と彼は言った。名前はまだ無い。",
+    "pieces": [
+      "吾輩は猫である。",
+      "「行こう。」",
+      "と彼は言った。",
+      "名前はまだ無い。"
+    ]
+  },
+  {
+    "name": "english sentence ends . ! ? before a space or the end",
+    "text": "It is late. Who is there? Nobody! Go home... now.",
+    "pieces": [
+      "It is late.",
+      "Who is there?",
+      "Nobody!",
+      "Go home...",
+      "now."
+    ]
+  },
+  {
+    "name": "an ascii dot inside a number or a word does not end a sentence",
+    "text": "Pi is 3.14 and e is 2.71. See e.g.x here. Done.",
+    "pieces": [
+      "Pi is 3.14 and e is 2.71.",
+      "See e.g.x here.",
+      "Done."
+    ]
+  },
+  {
+    "name": "an ascii end mark before a closing quote ends the sentence and keeps the quote",
+    "text": "He said, \"Go.\" Then he left. (Really!) Yes.",
+    "pieces": [
+      "He said, \"Go.\"",
+      "Then he left.",
+      "(Really!)",
+      "Yes."
+    ]
+  },
+  {
+    "name": "a line break always ends a sentence, with or without an end mark",
+    "text": "第一章\n今天天氣很好。明天\nChapter 1\nCall me Ishmael. Some",
+    "pieces": [
+      "第一章",
+      "今天天氣很好。",
+      "明天",
+      "Chapter 1",
+      "Call me Ishmael.",
+      "Some"
+    ]
+  },
+  {
+    "name": "no comma split: a long sentence stays one piece",
+    "text": "春天來了，花開了，鳥叫了，大家都很高興，一起出門去玩，玩到天黑才回家，回到家以後媽媽已經煮好了飯。",
+    "pieces": [
+      "春天來了，花開了，鳥叫了，大家都很高興，一起出門去玩，玩到天黑才回家，回到家以後媽媽已經煮好了飯。"
+    ]
+  },
+  {
+    "name": "tab, vertical tab, form feed, carriage return and U+0085 become a space",
+    "text": "a\tb。c\u000bd。e\u000cf。g\r\nh。i\u0085j。",
+    "pieces": [
+      "a b。",
+      "c d。",
+      "e f。",
+      "g",
+      "h。",
+      "i j。"
+    ]
+  },
+  {
+    "name": "other C0 and C1 controls are removed",
+    "text": "你\u0001好\u001f。再\u0080見\u009f。",
+    "pieces": [
+      "你好。",
+      "再見。"
+    ]
+  },
+  {
+    "name": "private-use characters and U+FFFE / U+FFFF are removed",
+    "text": "你好。a￾b￿c。",
+    "pieces": [
+      "你好。",
+      "abc。"
+    ]
+  },
+  {
+    "name": "a sentence left empty after cleaning is dropped",
+    "text": "\u0001。\n好。",
+    "pieces": [
+      "好。"
+    ]
+  },
+  {
+    "name": "sentences with no letter or digit are dropped",
+    "text": "◇◆◇\n今天天氣很好。\n……。\n* * *\n――\n再見。",
+    "pieces": [
+      "今天天氣很好。",
+      "再見。"
+    ]
+  },
+  {
+    "name": "symbols inside a sentence stay",
+    "text": "★ 他來了！\n※注意：門開著。",
+    "pieces": [
+      "★ 他來了！",
+      "※注意：門開著。"
+    ]
+  },
+  {
+    "name": "a sentence of digits only is kept",
+    "text": "1984。\n3.",
+    "pieces": [
+      "1984。",
+      "3."
+    ]
+  },
+  {
+    "name": "a text of symbols only sends nothing",
+    "text": "◇◆◇\n……。\n* * *",
+    "pieces": []
+  },
+  {
+    "name": "an empty or blank text sends nothing",
+    "text": " \n\t\n  ",
+    "pieces": []
+  }
+]

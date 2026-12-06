@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails on a high/critical advisory against a production dependency.
+      # Keep "dependencies" limited to what ships in the bundle; build-time
+      # tools belong under devDependencies.
+      - name: Audit production dependencies
+        run: npm run audit
+
+      - name: Lint
+        run: npm run lint
+
+      # The build comes before jest: the tests load the built output.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+  # One job, no sharding. Pull requests run the changed-lines gate; a manual
+  # run mutates every source file once so the cloud run time can be measured.
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # Stryker runs cold: stryker.config.mjs has no incremental mode.
+      - name: Mutants on changed lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git clean -fdxq -- .stryker-tmp reports
+          npm run mutation -- --base "origin/$BASE_REF" --min 100
+
+      # Measurement only: never blocks anything, and the duration lands in the
+      # job summary.
+      - name: Full mutation run
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          git clean -fdxq -- .stryker-tmp reports
+          started=$SECONDS
+          status=0
+          npm run mutation -- --mutate 'src/**/*.ts' --min 0 || status=$?
+          elapsed=$((SECONDS - started))
+          {
+            echo "### Full mutation run"
+            echo "- Duration: ${elapsed}s"
+            echo "- Exit status: ${status}"
+          } >> "$GITHUB_STEP_SUMMARY"

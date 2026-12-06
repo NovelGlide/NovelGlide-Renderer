@@ -1,0 +1,37 @@
+html, body
+  margin: 0
+  padding: 0
+  width: 100vw
+  height: 100vh
+  background: transparent
+  overflow: hidden
+  touch-action: none
+
+#app
+  width: inherit
+  height: inherit
+  overflow: hidden
+  position: relative
+
+foliate-view
+  width: 100%
+  height: 100%
+  position: absolute
+  top: 0
+  left: 0
+
+foliate-view[data-slot="prev"]
+  transform: translateX(-100%)
+
+foliate-view[data-slot="next"]
+  transform: translateX(100%)
+
+// Moved off-screen only: hiding it would hide its text from the reads that
+// judge what is shown by its computed style.
+foliate-view[data-slot="temporary"]
+  transform: translateX(100%)
+
+// Off-screen, not hidden, for the same reason as a temporary view: the reads
+// of a voice's section judge what is shown by its computed style.
+foliate-view[data-slot="voice"]
+  transform: translateX(100%)

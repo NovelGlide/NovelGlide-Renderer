@@ -1,0 +1,338 @@
+/**
+ * The room `ReadingAidService` reserves for its readings: the root classes
+ * `reader-reading-aid` (pinyin / furigana above) and `reader-reading-aid-zhuyin`
+ * (zhuyin on the right), chosen per document from the document's own writing
+ * mode and only while the aid is on. Driven through the real bridge route
+ * (`setReadingAid`) and the once-per-document load hook (`applySpacingOnLoad`);
+ * the reader is a fake that toggles the class like the real one and counts the
+ * layout settle timers it is asked to start.
+ */
+
+jest.mock('@sglkc/kuromoji', () => ({ builder: jest.fn() }));
+
+jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
+
+import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
+
+import { FakeFlutterChannel } from '../support/FakeFlutterChannel';
+import { FakeLoadedContent } from '../support/FakeLoadedContent';
+
+const flutterChannel = new FakeFlutterChannel();
+
+const ABOVE = 'reader-reading-aid';
+const RIGHT = 'reader-reading-aid-zhuyin';
+
+/** The renderer of a view that shows no book: it lists no content until a test sets some. */
+class FakeRenderer {
+    readonly getContents = jest.fn().mockReturnValue([]);
+}
+
+/** A view that holds no book. */
+class FakeView {
+    readonly book = null;
+    readonly renderer = new FakeRenderer();
+}
+
+/** The bridge the aid reads: no book, the view above, and a spy for each call the aid makes of it. */
+class FakeReader {
+    readonly view = new FakeView();
+    readonly getAllLoadedContents = jest.fn(() => loaded);
+    readonly applyRootClass = jest.fn((target: Document, name: string, isOn: boolean) => {
+        target.documentElement.classList.toggle(name, isOn);
+    });
+    readonly startLayoutSettleTimer = jest.fn();
+}
+
+let frame: HTMLIFrameElement | null = null;
+let doc: Document;
+let getComputedStyleSpy: jest.Mock;
+let loaded: FakeLoadedContent[];
+let reader: FakeReader;
+
+/** A document with a real window whose style read is observable. */
+function makeDoc(writingMode: string): void {
+    frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    doc = frame.contentDocument as Document;
+    getComputedStyleSpy = jest.fn().mockReturnValue({ writingMode });
+    Object.assign(frame.contentWindow!, { getComputedStyle: getComputedStyleSpy });
+}
+
+function buildReadingAidService(): ReadingAidService {
+    return new ReadingAidService({ flutterChannel, foliateBridge: reader as never });
+}
+
+/** Sends the `setReadingAid` bridge message the Flutter side sends. */
+function sendReadingAid(data: object): void {
+    flutterChannel.receive('setReadingAid', data);
+}
+
+function hasClass(target: Document, name: string): boolean {
+    return target.documentElement.classList.contains(name);
+}
+
+beforeEach(() => {
+    loaded = [];
+    reader = new FakeReader();
+});
+
+afterEach(() => {
+    frame?.remove();
+    frame = null;
+});
+
+describe('ReadingAidService — reading-aid spacing classes', () => {
+    // Aid on: classes follow the doc's own writing mode.
+    it.each([
+        ['horizontal, pinyin', 'horizontal-tb', 'hanyuPinyin', true, false],
+        ['vertical, pinyin', 'vertical-rl', 'hanyuPinyin', true, false],
+        ['horizontal, zhuyin', 'horizontal-tb', 'taiwanZhuyin', false, true],
+        ['vertical, zhuyin', 'vertical-rl', 'taiwanZhuyin', true, false],
+    ])('aid on, %s: root classes follow the doc own writing mode',
+        (_name, writingMode, zhReadingMode, above, right) => {
+            makeDoc(writingMode);
+            buildReadingAidService();
+            loaded = [new FakeLoadedContent(doc, 0)];
+
+            sendReadingAid({ enabled: true, zhReadingMode, language: 'chinese' });
+
+            expect(getComputedStyleSpy).toHaveBeenCalledWith(doc.body);
+            expect(hasClass(doc, ABOVE)).toBe(above);
+            expect(hasClass(doc, RIGHT)).toBe(right);
+        }
+    );
+
+    it('aid on: a doc loading later reads its own style and gets its classes', () => {
+        const service = buildReadingAidService();
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+        makeDoc('horizontal-tb');
+
+        service.applySpacingOnLoad(doc);
+
+        expect(getComputedStyleSpy).toHaveBeenCalledWith(doc.body);
+        expect(hasClass(doc, RIGHT)).toBe(true);
+        expect(hasClass(doc, ABOVE)).toBe(false);
+    });
+
+    it('aid switched from on to off: both classes are removed from a loaded doc', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+        expect(hasClass(doc, ABOVE)).toBe(true);
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+
+        expect(hasClass(doc, ABOVE)).toBe(false);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+    });
+
+    it('aid off: the next spacing pass clears the classes a doc was given '
+        + 'while the aid was on', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+        expect(hasClass(doc, RIGHT)).toBe(true);
+        // The aid goes off while the doc is not among the loaded ones, so the
+        // doc keeps its reserve until the next spacing pass.
+        loaded = [];
+        sendReadingAid({ enabled: false, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+        expect(hasClass(doc, RIGHT)).toBe(true);
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'taiwanZhuyin', language: 'japanese' });
+
+        expect(hasClass(doc, ABOVE)).toBe(false);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+    });
+
+    it('a doc without a body is left alone', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+        expect(hasClass(doc, ABOVE)).toBe(true);
+        // Aid off, so a pass that reached this doc would clear ABOVE.
+        loaded = [];
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+        loaded = [new FakeLoadedContent(doc, 0)];
+        doc.body.remove();
+        getComputedStyleSpy.mockClear();
+
+        expect(() => service.applySpacingOnLoad(doc)).not.toThrow();
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(getComputedStyleSpy).not.toHaveBeenCalled();
+        expect(hasClass(doc, ABOVE)).toBe(true);
+    });
+
+    it('aid on, doc without a window: no throw, treated as horizontal', () => {
+        const detached = document.implementation.createHTMLDocument();
+        buildReadingAidService();
+        loaded = [{ doc: detached, index: 0 }];
+
+        expect(() => sendReadingAid({
+            enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese',
+        })).not.toThrow();
+
+        expect(detached.defaultView).toBeNull();
+        expect(hasClass(detached, RIGHT)).toBe(true);
+        expect(hasClass(detached, ABOVE)).toBe(false);
+    });
+
+    it('aid off, loading a doc does not read its style; both classes off', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidService();
+
+        service.applySpacingOnLoad(doc);
+
+        expect(getComputedStyleSpy).not.toHaveBeenCalled();
+        expect(hasClass(doc, ABOVE)).toBe(false);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+    });
+
+    it('aid off, a spacing pass does not read the doc style', () => {
+        makeDoc('vertical-rl');
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(getComputedStyleSpy).not.toHaveBeenCalled();
+        expect(hasClass(doc, ABOVE)).toBe(false);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+    });
+
+    it('a doc loading with a reserve starts no layout settle', () => {
+        const service = buildReadingAidService();
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+        makeDoc('horizontal-tb');
+
+        service.applySpacingOnLoad(doc);
+
+        expect(hasClass(doc, ABOVE)).toBe(true);
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+});
+
+describe('ReadingAidService — a changed reserve lays the page out again', () => {
+    /** Aid on for a loaded doc of the given writing mode, settle count reset. */
+    function startAid(writingMode: string, zhReadingMode: string): void {
+        makeDoc(writingMode);
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+        sendReadingAid({ enabled: true, zhReadingMode, language: 'chinese' });
+        reader.startLayoutSettleTimer.mockClear();
+    }
+
+    it('the spacing mode changing (above to right) starts one layout settle', () => {
+        startAid('horizontal-tb', 'hanyuPinyin');
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+
+        expect(reader.startLayoutSettleTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('switching the aid on (off to above) starts one layout settle', () => {
+        makeDoc('horizontal-tb');
+        buildReadingAidService();
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+
+        expect(reader.startLayoutSettleTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('switching the aid off (above to off) starts one layout settle', () => {
+        startAid('horizontal-tb', 'hanyuPinyin');
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+
+        expect(reader.startLayoutSettleTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('a doc without a body is not laid out again, so no settle starts', () => {
+        startAid('horizontal-tb', 'hanyuPinyin');
+        doc.body.remove();
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('pinyin to zhuyin in vertical text (same spacing mode) starts none', () => {
+        startAid('vertical-rl', 'hanyuPinyin');
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('a language change with the same spacing mode starts none', () => {
+        startAid('horizontal-tb', 'hanyuPinyin');
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('a tone-sandhi change with the same spacing mode starts none', () => {
+        startAid('horizontal-tb', 'taiwanZhuyin');
+
+        sendReadingAid({
+            enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese', toneSandhi: false,
+        });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('the aid staying off on a doc that never had a reserve starts none', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidService();
+        service.applySpacingOnLoad(doc);
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('a doc the spacing never reached before, given no reserve, starts none', () => {
+        // No load for this doc, so the service has no record of it.
+        makeDoc('horizontal-tb');
+        buildReadingAidService();
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: false, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+
+    it('a doc the spacing never reached before, given a reserve, starts one '
+        + 'layout settle', () => {
+        makeDoc('horizontal-tb');
+        buildReadingAidService();
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'chinese' });
+        reader.startLayoutSettleTimer.mockClear();
+        loaded = [new FakeLoadedContent(doc, 0)];
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(reader.startLayoutSettleTimer).toHaveBeenCalledTimes(1);
+        expect(hasClass(doc, ABOVE)).toBe(true);
+    });
+
+    it('a spacing pass with the mode every doc already has starts none', () => {
+        startAid('horizontal-tb', 'hanyuPinyin');
+
+        sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
+
+        expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+});
