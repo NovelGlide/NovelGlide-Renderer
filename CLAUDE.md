@@ -5,7 +5,8 @@ application's WebView and talks to the host over a JSON bridge. It builds to
 `dist/`. The code is the reference for routes, services and flows; this file
 holds what the code cannot tell you. Other docs:
 
-- `README.md`: what the repo is, install, build, test, licence.
+- `README.md`: what the repo is, install, build, test, releases (what a
+  `v<semver>` tag publishes and how a consumer pins it), licence.
 - `docs/architecture.md`: folders, names, import direction and the four lint
   rules that hold them.
 - `docs/testing.md`: how the tests, the lint-rule tests and mutation testing run.
