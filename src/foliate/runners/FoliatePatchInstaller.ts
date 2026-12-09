@@ -1,9 +1,16 @@
+import { FoliateFixedLayoutOverlayMounter } from './FoliateFixedLayoutOverlayMounter';
 import type { FoliateStaleColumnizePatcher } from './FoliateStaleColumnizePatcher';
+import type { FoliateBook } from '../types/FoliateBook';
 import type { FoliateLoadedContent } from '../types/FoliateLoadedContent';
 
 interface FoliatePaginatorElement extends HTMLElement {
     render(): void;
     setStyles(styles: string | [string, string]): void;
+    getContents(): FoliateLoadedContent[];
+}
+
+interface FoliateFixedLayoutElement extends HTMLElement {
+    open(book: FoliateBook): void;
     getContents(): FoliateLoadedContent[];
 }
 
@@ -19,6 +26,7 @@ export interface FoliatePatchInstallerDependencies {
  */
 export class FoliatePatchInstaller {
     private readonly _foliateStaleColumnizePatcher: FoliateStaleColumnizePatcher;
+    private readonly _fixedLayoutOverlayMounter = new FoliateFixedLayoutOverlayMounter();
 
     constructor({ foliateStaleColumnizePatcher }: FoliatePatchInstallerDependencies) {
         this._foliateStaleColumnizePatcher = foliateStaleColumnizePatcher;
@@ -99,6 +107,39 @@ export class FoliatePatchInstaller {
             styles: string | [string, string],
         ): void {
             FoliatePatchInstaller._setStylesWithGuardedCallbacks(this, setFoliateStyles, styles);
+        };
+    }
+
+    /**
+     * Gives foliate's `FixedLayout` the overlayer it lacks (gotcha #43):
+     * `open` starts answering each page's load as the paginator does, and
+     * `getContents` lists each section with its `index` and `overlayer`, which
+     * foliate's own leaves out. Everything the reader draws over the text
+     * reads them from there. See `FoliateFixedLayoutOverlayMounter`.
+     */
+    installFixedLayoutOverlayer(): void {
+        const fixedLayout: CustomElementConstructor | undefined = customElements.get('foliate-fxl');
+        if (fixedLayout === undefined) {
+            // FixedLayout not registered (webpack tree-shook the define) — nothing to patch.
+            return;
+        }
+
+        const proto: FoliateFixedLayoutElement = fixedLayout.prototype as FoliateFixedLayoutElement;
+        const mounter: FoliateFixedLayoutOverlayMounter = this._fixedLayoutOverlayMounter;
+        const openFoliate: (book: FoliateBook) => void = proto.open;
+        proto.open = function openAndMountOverlayers(
+            this: FoliateFixedLayoutElement,
+            book: FoliateBook,
+        ): void {
+            // `View.open` attached its own listeners before it calls this, so
+            // the view hears a load before the overlayer is answered for it.
+            mounter.watch(this);
+            openFoliate.call(this, book);
+        };
+        proto.getContents = function getContentsWithOverlayers(
+            this: FoliateFixedLayoutElement,
+        ): FoliateLoadedContent[] {
+            return mounter.listContents(this);
         };
     }
 

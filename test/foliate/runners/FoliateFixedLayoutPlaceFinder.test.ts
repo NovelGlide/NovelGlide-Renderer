@@ -1,3 +1,5 @@
+import type { View } from '@foliate/view.js';
+
 import { FoliateFixedLayoutPlaceFinder } from '@src/foliate/runners/FoliateFixedLayoutPlaceFinder';
 import type { FoliateBook } from '@src/foliate/types/FoliateBook';
 import { FakeBookSection } from '../../support/FakeBookSection';
@@ -50,11 +52,11 @@ describe('FoliateFixedLayoutPlaceFinder', () => {
     function buildRenderer(
         placeOfSection: (SectionPlace | undefined)[],
         index: number,
-    ): FakeFixedLayout {
+    ): View['renderer'] {
         const renderer = document.createElement('fake-fixed-layout') as FakeFixedLayout;
         renderer.index = index;
         renderer.placeOfSection = placeOfSection;
-        return renderer;
+        return renderer as never;
     }
 
     /** Every section on its own spread, centred: a book shown a page at a time. */

@@ -16,8 +16,10 @@ export class FoliateFixedLayoutChapterFinder {
      */
     async findChapterStartsAsync(book: FoliateBook): Promise<number[]> {
         const sectionIds = book.sections.map((section) => section.id);
-        const findIndexAsync = this._findSectionIndexAsync.bind(this, book, sectionIds);
-        const indexes = await Promise.all(this._flatten(book.toc ?? []).map(findIndexAsync));
+        const items = this._flatten(book.toc ?? []);
+        const indexes = await Promise.all(
+            items.map((item) => this._findSectionIndexAsync(book, sectionIds, item)),
+        );
         const starts = new Set(indexes.filter((index) => index >= 0));
         return Array.from(starts).sort((a, b) => a - b);
     }

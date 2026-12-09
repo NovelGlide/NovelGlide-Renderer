@@ -3,7 +3,8 @@ declare module '@foliate/fixed-layout.js' {
      * foliate's renderer of a pre-paginated book (`<foliate-fxl>`): one page, or
      * two side by side as a spread, each a section document in a frame scaled
      * to fit. It lays no text out, so it has no pages, no column count and no
-     * overlayer: `getContents()` holds each frame's `doc` and no `index`.
+     * overlayer of its own: foliate's `getContents()` holds each frame's `doc`
+     * and no `index` or `overlayer`, which `FoliatePatchInstaller` gives it.
      */
     export class FixedLayout extends HTMLElement {
         /** The section in view: the one on the side the last move landed on. */
