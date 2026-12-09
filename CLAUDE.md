@@ -472,7 +472,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     out. They go when the voice moves past them, when one of the three slots
     comes to hold the same section, and all at once on
     `readAloudClearHighlight` (`releaseVoiceSections`); pausing keeps them.
-    `swapToSectionAsync` brings one into viewport as it stands. They are in
+    `swapToSectionAsync` brings one into viewport as it stands. A fixed-layout
+    book keeps none (`followVoiceSection` records nothing there, #43). They are in
     `_listAllSlots()`, so every style, column-count and inline-size broadcast,
     root-class toggle and `getAllLoadedContents` pass includes them: up to
     two more documents in memory, re-laid out on each layout change, and two
@@ -530,11 +531,46 @@ entry, give a new one the next number, and delete entries for code that's gone.
       page loads) are attached. Font size, line height, colour, justification,
       `applyStyleOnLoad` and the reading aid's spacing write nothing; a
       document with no `body` (an SVG page) reports no book script.
-    - **Still standing down:** no slot is preloaded or kept for a voice, and no
-      cached setting or stylesheet reaches the renderer; `setMaxColumnCount` /
-      `setMaxInlineSize` start no layout settle; the start page is not realigned
-      (#13) or re-columnized (#23); read-aloud answers `readAloudSentencesFailed`
-      and a highlight or follow does nothing; the reading aid draws nothing.
+    - **Read-aloud works.** Sentences, the highlight and the follow run as on
+      a reflowed page (no fixed-layout branch in `src/read-aloud/`); a page is
+      one section, so a sentence never crosses a page and `readAloudPageTurns`
+      answers no turns. A page with only pictures has no sentences and an
+      empty turn, not a failure. The page reported is always the spread's
+      first page, whichever side it was entered from:
+      `FoliatePatchInstaller.installFixedLayoutArrivalSide` wraps
+      `FixedLayout.prototype.goToSpread` and swaps in the start side (right in
+      a `rtl` book, else left), because `#spreads` is private and
+      `FixedLayout.index`, `relocate`'s CFI, `setState.startCfi` and the chapter
+      fields all hang on the side the spread was entered from. Jumping by CFI
+      to a spread's second page therefore reports its first. It leans on
+      foliate's `goToSpread(index, side, reason)` and on `open()` filling the
+      start side first: recheck it when the submodule moves.
+    - **The neighbours are preloaded.** The previous and next spreads each have
+      a slot (`FoliatePreloadCoordinator`), refilled after every page turn,
+      keyed by the spread's smallest section index (`FoliateFixedLayoutSpreadFinder`;
+      every `sectionIndex` the coordinator stores is such a key, and a section
+      index from outside goes through `_slotKeyOf` first; only reading a
+      document and `renderer.goTo` take the plain index). Each document of a
+      slot loads and replays as in the active view. A turn swaps the slot in
+      (`_tryCrossSectionSwapAsync`, no `renderer.render()` on `FixedLayout`:
+      the swap replays the view's last location as `relocate`), in the
+      direction the book's `dir` gives (`_findSwapDirection`: a `rtl` book
+      turns left to the next page), not `_isVerticalRl`. A change of shape
+      (one page or two) drops both slots. A section that falls in no spread
+      (consecutive `page-spread-center` sections in paired view, a foliate
+      defect) is stepped over by the finder, and the code never throws on it.
+      The speed was measured in Chromium, not on a real WebView. A direction
+      the consumer overrides is not handled specially: a turn follows the
+      book's own `dir`, as for a reflowed book.
+    - **No voice slot** (#41): `followVoiceSection` records nothing, so what
+      the voice reads past the neighbours is read in a temporary view
+      (`FoliateFixedLayoutShaper.showAlone`).
+    - **Still standing down:** the reading aid draws nothing (by decision, a
+      fixed-layout page draws no readings) and its zhuyin reserve is off
+      (`isDrawingZhuyinInDocument` is false, so a mark reaches over no column);
+      no cached setting or stylesheet reaches the renderer;
+      `setMaxColumnCount` / `setMaxInlineSize` start no layout settle; the
+      start page is not realigned (#13) or re-columnized (#23).
       `FoliateChapterResizeWatcher` skips a document with no `body`.
     A spine item that is a bare JPEG or PNG is a document the browser writes,
     with its own `<meta name="viewport" content="width=device-width…">`;

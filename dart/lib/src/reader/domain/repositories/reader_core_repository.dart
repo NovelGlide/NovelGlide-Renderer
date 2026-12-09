@@ -29,13 +29,13 @@ abstract class ReaderCoreRepository {
   /// once [init] or [reload] has completed; false before, and again while a
   /// [reload] is under way.
   ///
-  /// The renderer stands down what needs reflowed text on such a book: the
-  /// font size, line height, colour and justification do nothing, the always-
-  /// spread option does nothing, highlights, text selection, word lookup,
-  /// footnote sheets, the reading aid and image taps are off, a whole-book
-  /// search finds its results but marks none, and [getReadAloudSentences]
-  /// fails with [ReaderSectionTextException]. An app can hide those controls
-  /// on it. Every page is one chapter page: `chapterTotalPage` is 1.
+  /// What needs reflowed text does nothing on such a book: the font size, line
+  /// height, colour and justification settings, and the reading aid (it draws
+  /// no readings). An app can hide those controls on it. Read-aloud, highlights,
+  /// text selection, word lookup, footnote sheets, search marks and image taps
+  /// work on the pages that have text or images. A page is a spread, and
+  /// `chapterTotalPage` counts the spreads of the chapter the table of contents
+  /// marks.
   bool get isFixedLayout;
 
   Future<void> goto({String? pageIdentifier, EpubCfi? cfi});
