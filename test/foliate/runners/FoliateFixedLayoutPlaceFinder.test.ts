@@ -24,7 +24,8 @@ class FakePageFrame {
 class FakeFixedLayout extends HTMLElement {
     index = 0;
 
-    spreadOfSection: number[] = [];
+    /** The spread number of each section; undefined for a section no spread holds. */
+    spreadOfSection: (number | undefined)[] = [];
 
     getSpreadOf(section: FakeBookSection): { index: number; side: string } | undefined {
         const index = this.spreadOfSection[Number(section.id)];
@@ -43,6 +44,20 @@ class FakeFixedLayout extends HTMLElement {
             return parent;
         }));
     }
+
+    /**
+     * Fills the shadow root with a frame for each of [frames], each straight
+     * in the root: an element whose parent is a shadow root has no
+     * `parentElement`.
+     */
+    showBareFrames(frames: FakePageFrame[]): void {
+        const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+        root.replaceChildren(...frames.map((frame) => {
+            const iframe = document.createElement('iframe');
+            iframe.style.display = frame.isFrameHidden ? 'none' : 'block';
+            return iframe;
+        }));
+    }
 }
 
 customElements.define('fake-fixed-layout', FakeFixedLayout);
@@ -56,7 +71,11 @@ describe('FoliateFixedLayoutPlaceFinder', () => {
     }
 
     /** A renderer showing section [index] of the sections [spreadOfSection] lays out in spreads. */
-    function buildRenderer(spreadOfSection: number[], index: number, frames: FakePageFrame[]): FakeFixedLayout {
+    function buildRenderer(
+        spreadOfSection: (number | undefined)[],
+        index: number,
+        frames: FakePageFrame[],
+    ): FakeFixedLayout {
         const renderer = document.createElement('fake-fixed-layout') as FakeFixedLayout;
         renderer.index = index;
         renderer.spreadOfSection = spreadOfSection;
@@ -115,6 +134,17 @@ describe('FoliateFixedLayoutPlaceFinder', () => {
         });
     });
 
+    describe('a section no spread holds', () => {
+        it('is neither end of the book, and asking for it does not throw', () => {
+            // Section 1 is on screen but the renderer places only sections 0 and 2.
+            const renderer = buildRenderer([0, undefined, 1], 1, TWO_PAGES);
+
+            const place = finder.findPlace(renderer as never, buildBook([0, 0, 1]));
+
+            expect(place).toMatchObject({ isAtStart: false, isAtEnd: false, pageCount: 2 });
+        });
+    });
+
     describe('a spread shown a page at a time', () => {
         it('is the start of the book on the first page of its first spread', () => {
             const place = finder.findPlace(buildRenderer(SPREADS, 0, ONE_PAGE) as never, buildBook(SPREADS));
@@ -164,6 +194,15 @@ describe('FoliateFixedLayoutPlaceFinder', () => {
             const frames = [new FakePageFrame(), new FakePageFrame(false, true)];
 
             const place = finder.findPlace(buildRenderer(SPREADS, 0, frames) as never, buildBook(SPREADS));
+
+            expect(place?.pageCount).toBe(1);
+        });
+
+        it('count a frame with no parent element by its own display', () => {
+            const renderer = buildRenderer(SPREADS, 0, TWO_PAGES);
+            renderer.showBareFrames([new FakePageFrame(), new FakePageFrame(true)]);
+
+            const place = finder.findPlace(renderer as never, buildBook(SPREADS));
 
             expect(place?.pageCount).toBe(1);
         });
