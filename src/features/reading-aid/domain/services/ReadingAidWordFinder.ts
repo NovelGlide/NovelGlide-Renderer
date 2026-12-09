@@ -1,7 +1,7 @@
 import type { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidFuriganaAligner } from './ReadingAidFuriganaAligner';
 import type { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
-import type { ReadingAidZhReadingDataSource } from '../../data/data_sources/ReadingAidZhReadingDataSource';
+import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
 import type { ReadingAidKuromojiTokenEntity } from '../entities/ReadingAidKuromojiTokenEntity';
 import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
@@ -24,7 +24,7 @@ export class ReadingAidWordFinder {
      * character is still a valid dictionary headword.
      */
     findChineseWord(
-        finder: ReadingAidZhReadingDataSource,
+        finder: ReadingAidZhReadingFinder,
         text: string,
         offset: number,
     ): ReadingAidWordEntity {
@@ -86,7 +86,7 @@ export class ReadingAidWordFinder {
      * Per-character display-ready readings, index-aligned 1:1 with [text]
      * (one entry per UTF-16 unit, `''` where a unit has none).
      */
-    private _findReadingPerChar(finder: ReadingAidZhReadingDataSource, text: string): string[] {
+    private _findReadingPerChar(finder: ReadingAidZhReadingFinder, text: string): string[] {
         const readings = Array.from({ length: text.length }, () => '');
         for (const group of finder.findReadingGroups(text, true)) {
             for (const reading of group.readings) {

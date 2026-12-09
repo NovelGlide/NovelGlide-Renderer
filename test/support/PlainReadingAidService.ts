@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
@@ -13,7 +14,7 @@ export function createPlainReadingAidService(
     flutterChannelDataSource: FakeFlutterChannel = new FakeFlutterChannel(),
 ): ReadingAidService {
     return new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
         foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
     });
 }

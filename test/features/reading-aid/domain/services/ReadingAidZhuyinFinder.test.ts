@@ -15,7 +15,7 @@
 
 import * as fs from 'fs';
 
-import type { ReadingAidZhReadingDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
 import {
     makePolyMap, makeZhuyinFinder, makeZhuyinPolyMap, listReadingsOf, writeMapText,
 } from '../../../../support/ReadingFinderFixtures';
@@ -33,7 +33,7 @@ describe('ReadingAidZhuyinFinder', () => {
     describe('readingsFor — five polyphonic words, TaiwanZhuyin mode '
         + '(decision-table + mode correctness)', () => {
 
-        let readingFinder: ReadingAidZhReadingDataSource;
+        let readingFinder: ReadingAidZhReadingFinder;
 
         beforeAll(async () => {
 
@@ -130,7 +130,7 @@ describe('ReadingAidZhuyinFinder', () => {
 
         const mapText = fs.readFileSync(resolveRepoPath(TAIWAN_READING_MAP_PATH), 'utf-8');
 
-        let readingFinder: ReadingAidZhReadingDataSource;
+        let readingFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
             readingFinder = await makeZhuyinFinder(mapText);
         });
@@ -373,7 +373,7 @@ describe('ReadingAidZhuyinFinder', () => {
 
         const zhuyinMapText = fs.readFileSync(resolveRepoPath(TAIWAN_READING_MAP_PATH), 'utf-8');
 
-        let zhuyinFinder: ReadingAidZhReadingDataSource;
+        let zhuyinFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
             zhuyinFinder = await makeZhuyinFinder(zhuyinMapText);
         });
@@ -415,7 +415,7 @@ describe('ReadingAidZhuyinFinder', () => {
 
         const poyinMapText = fs.readFileSync(resolveRepoPath(TAIWAN_READING_MAP_PATH), 'utf-8');
 
-        let poyinFinder: ReadingAidZhReadingDataSource;
+        let poyinFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
             poyinFinder = await makeZhuyinFinder(poyinMapText);
         });
@@ -615,7 +615,7 @@ describe('ReadingAidZhuyinFinder', () => {
 
         const realMapText = fs.readFileSync(resolveRepoPath(TAIWAN_READING_MAP_PATH), 'utf-8');
 
-        let realFinder: ReadingAidZhReadingDataSource;
+        let realFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
             realFinder = await makeZhuyinFinder(realMapText);
         });

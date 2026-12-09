@@ -1,37 +1,38 @@
-import type { ReadingAidReadingFinder } from '../../domain/services/ReadingAidReadingFinder';
-import type { ReadingAidToneReader } from '../../domain/services/ReadingAidToneReader';
-import { ReadingAidReadingEntity } from '../../domain/entities/ReadingAidReadingEntity';
-import { ReadingAidTableLoadException } from '../../domain/exceptions/ReadingAidTableLoadException';
-import { ReadingAidReadingGroupEntity } from '../../domain/entities/ReadingAidReadingGroupEntity';
-import { READING_AID_HAN_PATTERN } from '../../domain/services/ReadingAidScriptPattern';
-import type { ReadingAidZhWordMatchEntity } from '../../domain/entities/ReadingAidZhWordMatchEntity';
-import { ReadingAidToneSandhiRule } from '../../domain/services/ReadingAidToneSandhiRule';
-import { ReadingAidZhWordMatcher } from '../../domain/services/ReadingAidZhWordMatcher';
+import type { ReadingAidReadingFinder } from './ReadingAidReadingFinder';
+import type { ReadingAidToneReader } from './ReadingAidToneReader';
+import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
+import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
+import { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
+import { READING_AID_HAN_PATTERN } from './ReadingAidScriptPattern';
+import type { ReadingAidZhWordMatchEntity } from '../entities/ReadingAidZhWordMatchEntity';
+import { ReadingAidToneSandhiRule } from './ReadingAidToneSandhiRule';
+import type { ReadingAidZhWordMatcher } from './ReadingAidZhWordMatcher';
 
 /**
- * What the two Chinese Finders share: load one reading table served
- * same-origin from the reader server's `dict/` route (CSP `connect-src
- * 'self'`), match text against it, apply the 一/不 tone sandhi and give one
+ * What the two Chinese Finders share: load one reading table through the
+ * dictionary repository, match text against it, apply the 一/不 tone sandhi and give one
  * group of one reading per Han character that has a reading. They differ in
  * which table they load, how it writes tone and how a stored syllable is shown.
  */
-export abstract class ReadingAidZhReadingDataSource
+export abstract class ReadingAidZhReadingFinder
 implements ReadingAidReadingFinder<ReadingAidZhWordMatcher> {
+    private readonly _dictionaryRepository: ReadingAidDictionaryRepository;
     private readonly _tablePath: string;
     private readonly _toneSandhiRule: ReadingAidToneSandhiRule;
     private _matcher: ReadingAidZhWordMatcher | null = null;
 
-    protected constructor(tablePath: string, toneReader: ReadingAidToneReader) {
+    protected constructor(
+        dictionaryRepository: ReadingAidDictionaryRepository,
+        tablePath: string,
+        toneReader: ReadingAidToneReader,
+    ) {
+        this._dictionaryRepository = dictionaryRepository;
         this._tablePath = tablePath;
         this._toneSandhiRule = new ReadingAidToneSandhiRule(toneReader);
     }
 
-    async loadTableAsync(): Promise<ReadingAidZhWordMatcher> {
-        const response = await fetch(this._tablePath);
-        if (!response.ok) {
-            throw new ReadingAidTableLoadException(this._tablePath);
-        }
-        return ReadingAidZhWordMatcher.createFromMapText(await response.text());
+    loadTableAsync(): Promise<ReadingAidZhWordMatcher> {
+        return this._dictionaryRepository.loadZhWordMatcherAsync(this._tablePath);
     }
 
     receiveTable(table: ReadingAidZhWordMatcher): void {

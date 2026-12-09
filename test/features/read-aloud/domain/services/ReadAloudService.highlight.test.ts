@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 const mockFollow = jest.fn();
 const mockFollowAnchor = jest.fn();
 
@@ -297,7 +298,7 @@ class FakeReader {
     /** The real `TextMarkService` over [foliateReaderRepository], built once for this reader. */
     listTextMarksOver(foliateReaderRepository: FakeReaderBridge): TextMarkService {
         if (this._textMarkService === null) {
-            const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never });
+            const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
             this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         }
         return this._textMarkService;

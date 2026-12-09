@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for `ReadingAidWordFinder`
  * (src/features/reading-aid/domain/services/ReadingAidWordFinder.ts) — the word a tap
@@ -29,7 +30,7 @@ async function makeJapaneseFinder(
     tokens: Record<string, ReadingAidKuromojiTokenEntity[]>,
 ): Promise<ReadingAidFuriganaFinder> {
     dictionaries.serveKuromoji((text) => tokens[text] ?? []);
-    const finder = new ReadingAidFuriganaFinder();
+    const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
     await loadFinderAsync(finder);
     return finder;
 }
@@ -58,7 +59,7 @@ describe('ReadingAidWordFinder', () => {
         });
 
         it('with no table, the tapped character alone, with no reading at all', () => {
-            const word = new ReadingAidWordFinder().findChineseWord(new ReadingAidPinyinFinder(), '行a', 1);
+            const word = new ReadingAidWordFinder().findChineseWord(new ReadingAidPinyinFinder(new ReadingAidDictionaryRepositoryImpl()), '行a', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
                 ReadingAidLookupLanguageEnum.Zh, 1, 1, 'a', '', [], [],

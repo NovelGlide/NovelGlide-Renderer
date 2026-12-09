@@ -1,6 +1,7 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
- * Unit tests for what `ReadingAidZhReadingDataSource`
- * (src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource.ts) gives the
+ * Unit tests for what `ReadingAidZhReadingFinder`
+ * (src/features/reading-aid/domain/services/ReadingAidZhReadingFinder.ts) gives the
  * tap-to-lookup, through the two Finders that extend it: the word of the
  * table at a tapped offset, and none before a table was received. Their
  * readings are in `ReadingAidZhuyinFinder.test.ts` and
@@ -12,10 +13,10 @@ import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/service
 import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 import { makePinyinFinder, makeZhuyinFinder } from '../../../../support/ReadingFinderFixtures';
 
-describe('ReadingAidZhReadingDataSource — findToken', () => {
+describe('ReadingAidZhReadingFinder — findToken', () => {
     it.each([
-        ['zhuyin', () => new ReadingAidZhuyinFinder()],
-        ['pinyin', () => new ReadingAidPinyinFinder()],
+        ['zhuyin', () => new ReadingAidZhuyinFinder(new ReadingAidDictionaryRepositoryImpl())],
+        ['pinyin', () => new ReadingAidPinyinFinder(new ReadingAidDictionaryRepositoryImpl())],
     ])('the %s Finder with no table found no word, and does not fail', (_name, makeFinder) => {
         const finder = makeFinder();
 

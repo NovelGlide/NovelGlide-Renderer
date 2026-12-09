@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for `ReadingAidFuriganaFinder`
  * (src/features/reading-aid/domain/services/ReadingAidFuriganaFinder.ts) — the
@@ -40,7 +41,7 @@ async function makeFinder(words: KuromojiWord[]): Promise<ReadingAidFuriganaFind
     dictionaries.serveKuromoji(() => words.map(
         (word) => new ReadingAidKuromojiTokenEntity(word.surface, word.surface, word.reading),
     ));
-    const finder = new ReadingAidFuriganaFinder();
+    const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
     await loadFinderAsync(finder);
     return finder;
 }
@@ -195,7 +196,7 @@ describe('ReadingAidFuriganaFinder', () => {
     });
 
     it('before a table was received there are no morphemes and no groups', () => {
-        const finder = new ReadingAidFuriganaFinder();
+        const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
 
         expect(finder.tokenize('漢字')).toEqual([]);
         expect(finder.findReadingGroups('漢字', true)).toEqual([]);
@@ -204,7 +205,7 @@ describe('ReadingAidFuriganaFinder', () => {
     it('a dictionary kuromoji cannot build rejects with an error that names it', async () => {
         dictionaries.failKuromoji();
 
-        await expect(new ReadingAidFuriganaFinder().loadTableAsync()).rejects.toMatchObject({
+        await expect(new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl()).loadTableAsync()).rejects.toMatchObject({
             name: 'ReadingAidTableLoadException',
             message: 'The reading table kuromoji dictionary could not be loaded',
         });

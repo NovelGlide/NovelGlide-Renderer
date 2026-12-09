@@ -1,6 +1,8 @@
-import * as CFI from '@foliate/epubcfi.js';
-import { ReadAloudCfiTextPositionEntity } from '../../domain/entities/ReadAloudCfiTextPositionEntity';
+import { ReadAloudCfiTextPositionEntity } from '../entities/ReadAloudCfiTextPositionEntity';
 import type { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
+
+/** A CFI as foliate writes it, the path inside `epubcfi(…)`. */
+const CFI_PATTERN = /^epubcfi\((.*)\)$/;
 
 /**
  * Writes the CFI of a character in a section's text, the same string
@@ -18,7 +20,7 @@ import type { BookTextPositionEntity } from '../../../../core/book-text/domain/e
  * document element, and an element's `id` is written in brackets with
  * foliate's escaping.
  */
-export class ReadAloudBlockCfiDataSource {
+export class ReadAloudBlockCfiWriter {
     /** The path of each element whose sibling list has been read; held as long as the instance. */
     private readonly _elementPaths = new Map<Node, string>();
 
@@ -35,7 +37,17 @@ export class ReadAloudBlockCfiDataSource {
         }
         const { path, chunkOffset } = this._textPositions
             .get(node) as ReadAloudCfiTextPositionEntity;
-        return CFI.joinIndir(this._baseCfi, `${path}:${chunkOffset + offset}`);
+        return this._joinIndirection(`${path}:${chunkOffset + offset}`);
+    }
+
+    /**
+     * [localPath] after the section's CFI, past an indirection step: foliate's
+     * `joinIndir` (`foliate-js/epubcfi.js`), which unwraps each part from
+     * `epubcfi(…)`, joins them with `!` and wraps the whole again.
+     */
+    private _joinIndirection(localPath: string): string {
+        const base = CFI_PATTERN.exec(this._baseCfi)?.[1] ?? this._baseCfi;
+        return `epubcfi(${base}!${localPath})`;
     }
 
     private _findPath(element: Element): string {

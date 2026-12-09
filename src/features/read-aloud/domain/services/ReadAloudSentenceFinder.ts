@@ -11,7 +11,7 @@ import type { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSe
 import { ReadAloudSentencesFailedEntity } from '../../domain/entities/ReadAloudSentencesFailedEntity';
 import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
+import { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
 import { ReadAloudReplyBuildException } from '../exceptions/ReadAloudReplyBuildException';
 import { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
 import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
@@ -29,7 +29,7 @@ import type { BookTextBlockEntity } from '../../../../core/book-text/domain/enti
 type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = (
     doc: Document,
     blocks: readonly BookTextBlockEntity[],
-    cfiWriter: ReadAloudBlockCfiDataSource,
+    cfiWriter: ReadAloudBlockCfiWriter,
     points: readonly Range[],
 ) => TReply;
 
@@ -147,7 +147,7 @@ export class ReadAloudSentenceFinder {
 
     private _createSentences(
         blocks: readonly BookTextBlockEntity[],
-        cfiWriter: ReadAloudBlockCfiDataSource,
+        cfiWriter: ReadAloudBlockCfiWriter,
     ): ReadAloudSectionSentenceCutter {
         return new ReadAloudSectionSentenceCutter(blocks, cfiWriter, this._splitter, this._cleaner);
     }
@@ -171,7 +171,7 @@ export class ReadAloudSentenceFinder {
             console.warn(`${route}: no section named by the href`);
             return new ReadAloudSentencesFailedEntity(requestId);
         }
-        const cfiWriter = new ReadAloudBlockCfiDataSource(view.getCFI(index));
+        const cfiWriter = new ReadAloudBlockCfiWriter(view.getCFI(index));
         try {
             const anchors = cfis.map((cfi) => view.resolveCFI(cfi).anchor);
             return await this._foliateReaderRepository.readLaidOutSectionAsync(
@@ -209,7 +209,7 @@ export class ReadAloudSentenceFinder {
         book: View['book'],
         index: number,
         points: readonly Range[],
-        cfiWriter: ReadAloudBlockCfiDataSource,
+        cfiWriter: ReadAloudBlockCfiWriter,
         buildReply: ReadAloudSectionReplyBuilder<TReply>,
     ): Promise<TReply> {
         try {

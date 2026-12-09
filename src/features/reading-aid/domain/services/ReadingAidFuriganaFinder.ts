@@ -1,44 +1,35 @@
-import kuromoji, { type KuromojiLibraryTokenizer } from '@sglkc/kuromoji';
-
 import type { ReadingAidReadingFinder } from './ReadingAidReadingFinder';
 import { ReadingAidFuriganaAligner } from './ReadingAidFuriganaAligner';
 import type { ReadingAidKuromojiTokenEntity } from '../entities/ReadingAidKuromojiTokenEntity';
-import { ReadingAidKuromojiDataSource } from '../../data/data_sources/ReadingAidKuromojiDataSource';
+import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
+import type { ReadingAidTokenizerRepository } from '../repositories/ReadingAidTokenizerRepository';
 import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import { READING_AID_HAN_PATTERN } from './ReadingAidScriptPattern';
-import { ReadingAidTableLoadException } from '../exceptions/ReadingAidTableLoadException';
 import { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
 
 /**
- * The furigana of Japanese text, from the kuromoji IPADIC dictionary
- * (~17 MB), fetched same-origin from the reader server's `dict/` route
- * (CSP `connect-src 'self'`). The table is the tokenizer built from it.
+ * The furigana of Japanese text, from the kuromoji IPADIC dictionary the
+ * dictionary repository loads. The table is the tokenizer built from it.
  *
  * One group per kanji-bearing word that has a reading, in text order: its
  * `readings` are one per kanji run (the whole word's when it does not split),
  * its `wholeReading` the reading of the whole word.
  */
 export class ReadingAidFuriganaFinder
-implements ReadingAidReadingFinder<ReadingAidKuromojiDataSource> {
+implements ReadingAidReadingFinder<ReadingAidTokenizerRepository> {
     private readonly _aligner = new ReadingAidFuriganaAligner();
-    private _tokenizer: ReadingAidKuromojiDataSource | null = null;
+    private readonly _dictionaryRepository: ReadingAidDictionaryRepository;
+    private _tokenizer: ReadingAidTokenizerRepository | null = null;
 
-    loadTableAsync(): Promise<ReadingAidKuromojiDataSource> {
-        return new Promise<ReadingAidKuromojiDataSource>((resolve, reject) => {
-            kuromoji.builder({ dicPath: 'dict' }).build((
-                err: unknown,
-                library: KuromojiLibraryTokenizer,
-            ) => {
-                if (err || !library) {
-                    reject(new ReadingAidTableLoadException('kuromoji dictionary'));
-                    return;
-                }
-                resolve(new ReadingAidKuromojiDataSource(library));
-            });
-        });
+    constructor(dictionaryRepository: ReadingAidDictionaryRepository) {
+        this._dictionaryRepository = dictionaryRepository;
     }
 
-    receiveTable(table: ReadingAidKuromojiDataSource): void {
+    loadTableAsync(): Promise<ReadingAidTokenizerRepository> {
+        return this._dictionaryRepository.loadJapaneseTokenizerAsync();
+    }
+
+    receiveTable(table: ReadingAidTokenizerRepository): void {
         this._tokenizer = table;
     }
 

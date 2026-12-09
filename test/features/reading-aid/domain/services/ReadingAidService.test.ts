@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 /**
  * Unit tests for `ReadingAidService` (src/features/reading-aid/domain/services/ReadingAidService.ts).
@@ -52,7 +53,7 @@ import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTex
 import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
 import { ReadingAidService, type ReadingAidServiceDependencies } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/ReadingAidFuriganaFinder';
-import { ReadingAidZhReadingDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource';
+import { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { ReadingAidSpacingModeEnum } from '@src/features/reading-aid/domain/entities/ReadingAidSpacingModeEnum';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -132,7 +133,7 @@ class FakeReadingAidBridge {
 
 /** What the container hands `ReadingAidService`: [foliateReaderRepository] and the fake channel. */
 function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidBridge): ReadingAidServiceDependencies {
-    return { readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never };
+    return { readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never };
 }
 // `measureReadingWidth` is canvas-backed (`ReadingAidDrawMeasurer.ts`); jsdom has
 // no canvas (`getContext('2d')` returns null — see the real-function override below), so the REAL
@@ -1388,7 +1389,7 @@ describe('ReadingAidService', () => {
             appendGlobalTextNode('字'.repeat(2000));
             appendGlobalTextNode('山川');
             patchRangeGetClientRects(document);
-            const findReadingGroups = jest.spyOn(ReadingAidZhReadingDataSource.prototype, 'findReadingGroups');
+            const findReadingGroups = jest.spyOn(ReadingAidZhReadingFinder.prototype, 'findReadingGroups');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
             new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
@@ -1406,7 +1407,7 @@ describe('ReadingAidService', () => {
             appendGlobalTextNode('Hello world');
             appendGlobalTextNode('字');
             patchRangeGetClientRects(document);
-            const zhGroups = jest.spyOn(ReadingAidZhReadingDataSource.prototype, 'findReadingGroups');
+            const zhGroups = jest.spyOn(ReadingAidZhReadingFinder.prototype, 'findReadingGroups');
             const furiganaGroups = jest.spyOn(ReadingAidFuriganaFinder.prototype, 'findReadingGroups');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);

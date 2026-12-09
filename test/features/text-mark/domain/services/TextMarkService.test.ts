@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
@@ -79,7 +80,7 @@ const flutterChannelDataSource = new FakeFlutterChannel();
 /** A real reading aid over [reader]. */
 function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService {
     const foliateReaderRepository = reader as any;
-    return new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository });
+    return new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository });
 }
 
 /** The service over [reader], painting through a real painter and a real reading aid. */

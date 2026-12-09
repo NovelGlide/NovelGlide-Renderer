@@ -1,7 +1,7 @@
 import { ReadAloudElementRangeEntity } from '../../domain/entities/ReadAloudElementRangeEntity';
 import { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudElementRangesEntity';
 import { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
-import type { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
+import type { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
 import { ReadAloudBlockTextSliceEntity } from '../entities/ReadAloudBlockTextSliceEntity';
 import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
@@ -30,7 +30,7 @@ export class ReadAloudSectionTextMeasurer {
     constructor(
         private readonly _doc: Document,
         private readonly _blocks: readonly BookTextBlockEntity[],
-        private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
+        private readonly _cfiWriter: ReadAloudBlockCfiWriter,
         private readonly _cleaner: ReadAloudTextCleaner,
     ) {}
 

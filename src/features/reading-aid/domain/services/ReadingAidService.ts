@@ -19,10 +19,11 @@ import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRe
 import { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
 import { ReadingAidPinyinFinder } from './ReadingAidPinyinFinder';
 import type { ReadingAidReadingFinder } from './ReadingAidReadingFinder';
-import type { ReadingAidZhReadingDataSource } from '../../data/data_sources/ReadingAidZhReadingDataSource';
+import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
 import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
 import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
+import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
 import { ReadingAidZhuyinFinder } from './ReadingAidZhuyinFinder';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
@@ -82,6 +83,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
 /** What the container hands a `ReadingAidService`. */
 export interface ReadingAidServiceDependencies {
     readonly readingAidHostRepository: ReadingAidHostRepository;
+    readonly readingAidDictionaryRepository: ReadingAidDictionaryRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -118,11 +120,11 @@ export class ReadingAidService {
 
     // One Finder per notation, each loading its own table: 教育部 for Zhuyin, CC-CEDICT
     // for Pinyin, kuromoji for Furigana.
-    private readonly _zhuyinFinder = new ReadingAidZhuyinFinder();
+    private readonly _zhuyinFinder: ReadingAidZhuyinFinder;
 
-    private readonly _pinyinFinder = new ReadingAidPinyinFinder();
+    private readonly _pinyinFinder: ReadingAidPinyinFinder;
 
-    private readonly _furiganaFinder = new ReadingAidFuriganaFinder();
+    private readonly _furiganaFinder: ReadingAidFuriganaFinder;
 
     // The word a tap falls in, from the tables the Finders above hold.
     private readonly _wordFinder = new ReadingAidWordFinder();
@@ -176,9 +178,13 @@ export class ReadingAidService {
 
     constructor({
         readingAidHostRepository,
+        readingAidDictionaryRepository,
         foliateReaderRepository,
     }: ReadingAidServiceDependencies) {
         this._readingAidHostRepository = readingAidHostRepository;
+        this._zhuyinFinder = new ReadingAidZhuyinFinder(readingAidDictionaryRepository);
+        this._pinyinFinder = new ReadingAidPinyinFinder(readingAidDictionaryRepository);
+        this._furiganaFinder = new ReadingAidFuriganaFinder(readingAidDictionaryRepository);
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidLanguageResolver = new ReadingAidLanguageResolver(foliateReaderRepository);
         readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
@@ -700,7 +706,7 @@ export class ReadingAidService {
         }
     }
 
-    private _findZhFinder(notation: ReadingAidNotationEnum): ReadingAidZhReadingDataSource {
+    private _findZhFinder(notation: ReadingAidNotationEnum): ReadingAidZhReadingFinder {
         return notation === ReadingAidNotationEnum.Pinyin
             ? this._pinyinFinder
             : this._zhuyinFinder;

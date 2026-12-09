@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for what `ReadingAidService` answers a tap-to-lookup:
  * `findWordAtAsync(text, offset)` (the word a tap falls in, in the language of
@@ -48,7 +49,7 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 function makeReadingAidService(language: string | undefined): ReadingAidService {
     const foliateReaderRepository = new FakeLanguageBridge(language);
     return new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
         foliateReaderRepository: foliateReaderRepository as never,
     });
 }

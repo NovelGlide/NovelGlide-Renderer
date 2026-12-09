@@ -14,7 +14,7 @@
 
 import * as fs from 'fs';
 
-import type { ReadingAidZhReadingDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
 import {
     makePinyinFinder, makePolyMap, listReadingsOf, writeMapText,
 } from '../../../../support/ReadingFinderFixtures';
@@ -171,7 +171,7 @@ describe('ReadingAidPinyinFinder', () => {
     describe('readingsFor — five polyphonic words, HanyuPinyin mode '
         + '(decision-table)', () => {
 
-        let readingFinder: ReadingAidZhReadingDataSource;
+        let readingFinder: ReadingAidZhReadingFinder;
 
         beforeAll(async () => {
 
@@ -704,7 +704,7 @@ describe('ReadingAidPinyinFinder', () => {
 
         const pinyinMapText = fs.readFileSync(resolveRepoPath(ZHUYIN_READING_MAP_PATH), 'utf-8');
 
-        let pinyinFinder: ReadingAidZhReadingDataSource;
+        let pinyinFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
             pinyinFinder = await makePinyinFinder(pinyinMapText);
         });

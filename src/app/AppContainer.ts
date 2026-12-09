@@ -31,6 +31,7 @@ import { ReaderDocumentLoadedService } from '../features/reader/domain/services/
 import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
 import { ReaderPageChangedService } from '../features/reader/domain/services/ReaderPageChangedService';
 import { ReadingAidService } from '../features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidDictionaryRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
@@ -75,6 +76,7 @@ export interface AppCradle {
     readonly lookupHostRepository: LookupHostRepositoryImpl;
     readonly readingAidService: ReadingAidService;
     readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
+    readonly readingAidDictionaryRepository: ReadingAidDictionaryRepositoryImpl;
     readonly searchService: SearchService;
     readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
@@ -131,6 +133,7 @@ export class AppContainer {
             lookupHostRepository: asClass(LookupHostRepositoryImpl).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
             readingAidHostRepository: asClass(ReadingAidHostRepositoryImpl).singleton(),
+            readingAidDictionaryRepository: asClass(ReadingAidDictionaryRepositoryImpl).singleton(),
             searchService: asClass(SearchService).singleton(),
             searchHostRepository: asClass(SearchHostRepositoryImpl).singleton(),
             textMarkService: asClass(TextMarkService).singleton(),

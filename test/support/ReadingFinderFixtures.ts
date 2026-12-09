@@ -1,7 +1,8 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidPinyinFinder';
 import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhuyinFinder';
 import type { ReadingAidReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidReadingFinder';
-import type { ReadingAidZhReadingDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
 import {
     FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from './FakeReadingDictionaries';
@@ -44,14 +45,14 @@ async function loadServedAsync<TTable>(
 
 /** A zhuyin Finder that has loaded [mapText] as the 教育部 table. */
 export async function makeZhuyinFinder(mapText: string): Promise<ReadingAidZhuyinFinder> {
-    const finder = new ReadingAidZhuyinFinder();
+    const finder = new ReadingAidZhuyinFinder(new ReadingAidDictionaryRepositoryImpl());
     await loadServedAsync(finder, ZHUYIN_TABLE_PATH, mapText);
     return finder;
 }
 
 /** A pinyin Finder that has loaded [mapText] as the CC-CEDICT table. */
 export async function makePinyinFinder(mapText: string): Promise<ReadingAidPinyinFinder> {
-    const finder = new ReadingAidPinyinFinder();
+    const finder = new ReadingAidPinyinFinder(new ReadingAidDictionaryRepositoryImpl());
     await loadServedAsync(finder, PINYIN_TABLE_PATH, mapText);
     return finder;
 }
@@ -61,7 +62,7 @@ export async function makePinyinFinder(mapText: string): Promise<ReadingAidPinyi
  * groups of a Chinese text (one reading per character) read back as the
  * per-character array the readings were pinned as.
  */
-export function listReadingsOf(finder: ReadingAidZhReadingDataSource, text: string, isToneSandhiOn = true): string[] {
+export function listReadingsOf(finder: ReadingAidZhReadingFinder, text: string, isToneSandhiOn = true): string[] {
     const readings = Array.from({ length: text.length }, () => '');
     for (const group of finder.findReadingGroups(text, isToneSandhiOn)) {
         for (const reading of group.readings) {

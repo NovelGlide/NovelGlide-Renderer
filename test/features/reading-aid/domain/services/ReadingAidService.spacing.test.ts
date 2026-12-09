@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * The room `ReadingAidService` reserves for its readings: the root classes
  * `reader-reading-aid` (pinyin / furigana above) and `reader-reading-aid-zhuyin`
@@ -60,7 +61,7 @@ function makeDoc(writingMode: string): void {
 }
 
 function buildReadingAidService(): ReadingAidService {
-    return new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: reader as never });
+    return new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: reader as never });
 }
 
 /** Sends the `setReadingAid` bridge message the Flutter side sends. */

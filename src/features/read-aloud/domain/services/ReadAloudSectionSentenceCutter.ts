@@ -1,7 +1,7 @@
 import { ReadAloudSentenceBeforeEntity } from '../../domain/entities/ReadAloudSentenceBeforeEntity';
 import { ReadAloudSentenceEntity } from '../../domain/entities/ReadAloudSentenceEntity';
 import { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentencesEntity';
-import type { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
+import type { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
 import { ReadAloudBlockSentencesEntity } from '../entities/ReadAloudBlockSentencesEntity';
 import { ReadAloudSentencePlaceEntity } from '../entities/ReadAloudSentencePlaceEntity';
 import type { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
@@ -25,7 +25,7 @@ export class ReadAloudSectionSentenceCutter {
     private readonly _blockReader = new BookTextBlockReader();
     constructor(
         private readonly _blocks: readonly BookTextBlockEntity[],
-        private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
+        private readonly _cfiWriter: ReadAloudBlockCfiWriter,
         private readonly _splitter: ReadAloudSentenceSplitter,
         private readonly _cleaner: ReadAloudTextCleaner,
     ) {}

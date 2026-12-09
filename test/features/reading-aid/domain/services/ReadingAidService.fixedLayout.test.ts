@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * `ReadingAidService` over a fixed-layout (pre-paginated) book: it draws no
  * reading on any page, whatever the toggle, the mode, the page turn or the
@@ -86,7 +87,7 @@ function buildSvgPage(index: number): FakeLoadedContent<SpyOverlayer> {
 
 /** The aid over [bridge], on, in [mode], with its first pass done. */
 async function startAidAsync(bridge: FakeShownBridge, mode: string): Promise<ReadingAidService> {
-    const service = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: bridge as never });
+    const service = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: bridge as never });
     flutterChannelDataSource.receive('setReadingAid', { enabled: true, zhReadingMode: mode, language: 'auto', toneSandhi: true });
     await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
     return service;

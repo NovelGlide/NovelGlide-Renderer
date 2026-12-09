@@ -1,12 +1,13 @@
 import type { KuromojiLibraryTokenizer } from '@sglkc/kuromoji';
 
 import { ReadingAidKuromojiTokenEntity } from '../../domain/entities/ReadingAidKuromojiTokenEntity';
+import type { ReadingAidTokenizerRepository } from '../../domain/repositories/ReadingAidTokenizerRepository';
 
 /**
  * Wraps `@sglkc/kuromoji`'s tokenizer. The library names its token fields in
  * snake_case, a format it owns: this is the one place those names appear.
  */
-export class ReadingAidKuromojiDataSource {
+export class ReadingAidTokenizerRepositoryImpl implements ReadingAidTokenizerRepository {
     private readonly _libraryTokenizer: KuromojiLibraryTokenizer;
 
     constructor(libraryTokenizer: KuromojiLibraryTokenizer) {

@@ -1,3 +1,4 @@
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for the book script `ReadingAidService` reports to Flutter
  * (`setBookScript`, from `reportBookScript`): the service is the only one that
@@ -41,7 +42,7 @@ class ScriptReporter {
     constructor(language: unknown = undefined) {
         const foliateReaderRepository = makeFoliateBridgeWithLanguage(language);
         this._service = new ReadingAidService({
-            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
             foliateReaderRepository: foliateReaderRepository as never,
         });
     }
@@ -80,7 +81,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
 
     it('a page with no body, as a fixed-layout page of one SVG picture, has no text and the book language decides', () => {
         const service = new ReadingAidService({
-            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
             foliateReaderRepository: makeFoliateBridgeWithLanguage('zh-TW') as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
@@ -92,7 +93,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
 
     it('a page with no body in a book that names no language is of an unknown script', () => {
         const service = new ReadingAidService({
-            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
             foliateReaderRepository: makeFoliateBridgeWithLanguage() as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
