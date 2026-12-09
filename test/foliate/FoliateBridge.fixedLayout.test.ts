@@ -634,7 +634,7 @@ describe('a fixed-layout book', () => {
             renderer.getContents.mockReturnValue([{ doc, index: 0 }]);
         }
 
-        it.skip('[S3] answers a request for the sentences of a page with no text as an empty window, not as failed (not implemented yet)', async () => {
+        it('[S3] answers a request for the sentences of a page with no text as an empty window, not as failed', async () => {
             const renderer = openAsFixedLayout();
             showBlankPageOfSectionZero(renderer);
             await page.graph.flutter.sendMainAsync({});

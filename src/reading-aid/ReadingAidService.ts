@@ -234,7 +234,7 @@ export class ReadingAidService {
      * draw, not kept.
      */
     get isDrawingZhuyinInDocument(): boolean {
-        return this._isEnabled && this._isZhuyinOverChinese;
+        return this._isEnabled && !this._foliateBridge.isFixedLayout && this._isZhuyinOverChinese;
     }
 
     /**
@@ -399,7 +399,9 @@ export class ReadingAidService {
         activeIndex: number,
         page: number,
     ): void {
-        if (!this._isEnabled || this._isSuspended) {
+        // A fixed-layout page is shown as the book drew it: no reading is drawn
+        // over it, whatever its pages are (gotcha #43).
+        if (!this._isEnabled || this._isSuspended || this._foliateBridge.isFixedLayout) {
             return;
         }
         const pageKey = `${activeIndex}:${page}`;

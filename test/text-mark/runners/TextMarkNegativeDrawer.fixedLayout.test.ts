@@ -84,11 +84,11 @@ describe('the read-aloud mark and the zhuyin of the reading aid', () => {
         tearDownLayout();
     });
 
-    it.skip('[S15] a fixed-layout page with zhuyin on: the mark covers the sentence\'s characters only, its right edge not reaching the column after the last one (not implemented yet)', () => {
+    it('[S15] a fixed-layout page with zhuyin on: the mark covers the sentence\'s characters only, its right edge not reaching the column after the last one', () => {
         expect(readRightEdgeOfMark(true)).toBeCloseTo(SENTENCE.length * CHARACTER_PX + OUTSET, 1);
     });
 
-    it.skip('[S15] a page of a reflowed book laid out with no letter spacing, zhuyin on, as the control: the mark reaches over the zhuyin column after the last character (not implemented yet)', () => {
+    it('[S15] a page of a reflowed book laid out with no letter spacing, zhuyin on, as the control: the mark reaches over the zhuyin column after the last character', () => {
         expect(readRightEdgeOfMark(false)).toBeGreaterThan(SENTENCE.length * CHARACTER_PX + OUTSET);
     });
 });

@@ -428,7 +428,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             return [route as string, JSON.parse(JSON.stringify(data)) as Record<string, unknown>];
         }
 
-        it.skip('[S1] the sentences of the page in view come from its first character (not implemented yet)', async () => {
+        it('[S1] the sentences of the page in view come from its first character', async () => {
             layOutPages((index) => `第${index}頁甲。第${index}頁乙。`);
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.None);
             giveViewsCfiSupport();
@@ -439,7 +439,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect((data.sentences as Array<{ text: string }>).map((sentence) => sentence.text)[0]).toBe('第0頁甲。');
         });
 
-        it.skip('[S2] the right page of a pair, the left being a picture, is read from its first character in the same view (not implemented yet)', async () => {
+        it('[S2] the right page of a pair, the left being a picture, is read from its first character in the same view', async () => {
             layOutPages((index) => (index === 1 ? null : `第${index}頁。`));
             await openAtAsync(1);
             giveViewsCfiSupport();
@@ -452,10 +452,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(page.views).toHaveLength(viewsBefore);
         });
 
-        it.skip.each([
+        it.each([
             ['[S3] a page that is only a picture', false],
             ['[F1] a page whose file was refused, which is answered as a blank page', true],
-        ])('%s: no sentences, and the reply is not a failure (not implemented yet)', async (_name, isRefused) => {
+        ])('%s: no sentences, and the reply is not a failure', async (_name, isRefused) => {
             layOutPages((index) => (index === 2 ? null : `第${index}頁。`));
             await openAtAsync(1);
             giveViewsCfiSupport();
@@ -481,10 +481,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([page.views.length, findShownSection()]).toEqual([viewsBefore, 1]);
         });
 
-        it.skip.each([
+        it.each([
             ['[S11] a page past the neighbours', 6],
             ['[F3] a page before the neighbours', 0],
-        ])('%s is read in a view laid out for the read and let go, and the spread in view stays (not implemented yet)', async (_name, section) => {
+        ])('%s is read in a view laid out for the read and let go, and the spread in view stays', async (_name, section) => {
             layOutPages((index) => `第${index}頁。`);
             await openAtAsync(3);
             giveViewsCfiSupport();
@@ -499,7 +499,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
                 .toEqual(['active', 'next', 'prev']);
         });
 
-        it.skip('[B5] reading page after page past the neighbours, again and again, keeps only the three slots (not implemented yet)', async () => {
+        it('[B5] reading page after page past the neighbours, again and again, keeps only the three slots', async () => {
             layOutPages((index) => `第${index}頁。`);
             await openAtAsync(3);
             giveViewsCfiSupport();
@@ -514,7 +514,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
                 .toEqual(['active', 'next', 'prev']);
         });
 
-        it.skip('[B1] a book of one page is read as it always was (not implemented yet)', async () => {
+        it('[B1] a book of one page is read as it always was', async () => {
             layOutPages((index) => `第${index}頁。`);
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 1);
             giveViewsCfiSupport();

@@ -115,10 +115,10 @@ describe('ReadingAidService over a fixed-layout book', () => {
         jest.restoreAllMocks();
     });
 
-    it.skip.each([
+    it.each([
         ['zhuyin', 'taiwanZhuyin'],
         ['pinyin', 'hanyuPinyin'],
-    ])('[S5] %s mode: no page of a spread is drawn on at load, on a page change, or after the mode changes, and no error goes to the host (not implemented yet)', async (_name, mode) => {
+    ])('[S5] %s mode: no page of a spread is drawn on at load, on a page change, or after the mode changes, and no error goes to the host', async (_name, mode) => {
         const pages = [buildTextPage(1), buildTextPage(2)];
         const bridge = new FakeShownBridge(true, pages);
         const service = await startAidAsync(bridge, mode);
@@ -134,7 +134,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         expect(listSentRoutes()).not.toContain('onReadingAidError');
     });
 
-    it.skip('[S5] switching it off and on again draws nothing either, and the layout of no page is changed (not implemented yet)', async () => {
+    it('[S5] switching it off and on again draws nothing either, and the layout of no page is changed', async () => {
         const pages = [buildTextPage(1)];
         const bridge = new FakeShownBridge(true, pages);
         await startAidAsync(bridge, 'taiwanZhuyin');
@@ -146,7 +146,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         expect([countDrawings(pages), bridge.applyRootClass.mock.calls.length]).toEqual([0, 0]);
     });
 
-    it.skip('[B6] a spread with a page that is an SVG with no body draws nothing on either page, and sends no error (not implemented yet)', async () => {
+    it('[B6] a spread with a page that is an SVG with no body draws nothing on either page, and sends no error', async () => {
         const pages = [buildSvgPage(1), buildTextPage(2)];
         const bridge = new FakeShownBridge(true, pages);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
@@ -159,14 +159,14 @@ describe('ReadingAidService over a fixed-layout book', () => {
         expect(listSentRoutes()).not.toContain('onReadingAidError');
     });
 
-    it.skip('[S5] the zhuyin the mark would reach over is not drawn: the aid does not say it draws zhuyin (not implemented yet)', async () => {
+    it('[S5] the zhuyin the mark would reach over is not drawn: the aid does not say it draws zhuyin', async () => {
         const bridge = new FakeShownBridge(true, [buildTextPage(1)]);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
 
         expect(service.isDrawingZhuyinInDocument).toBe(false);
     });
 
-    it.skip('[S5] a reflowed book, as the control, is drawn on and says it draws zhuyin (not implemented yet)', async () => {
+    it('[S5] a reflowed book, as the control, is drawn on and says it draws zhuyin', async () => {
         const pages = [buildTextPage(0)];
         const bridge = new FakeShownBridge(false, pages);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
