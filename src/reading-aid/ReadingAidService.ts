@@ -509,6 +509,11 @@ export class ReadingAidService {
      * again.
      */
     private _applySpacingToLoadedDocuments(): void {
+        // A fixed-layout page is not text to draw readings over, and gives no
+        // room for them: it is shown as the book drew it (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
         let isAnyChanged = false;
         for (const { doc } of this._foliateBridge.getAllLoadedContents()) {
             if (this._applySpacingToDocument(doc)) {

@@ -49,6 +49,12 @@ export class ReaderActiveSectionLoadedRunner implements FoliateActiveSectionLoad
         // section now in view.
         this._textStyleService.applyStyleToLoadedDocuments();
         this._bookOpenService.reportChapterLoadFailure(index);
+        // A fixed-layout page has no overlayer for the highlights and the
+        // reading aid, no note to open a sheet for and no text to judge a
+        // script from (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
 
         // Attach the highlight + footnote listeners to the active view
         // (and only the active view). Both calls are idempotent — a

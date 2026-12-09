@@ -396,6 +396,8 @@ export class FoliatePaginatorFake {
  * {@link createFoliateViewFake}.
  */
 export class FoliateViewFake extends HTMLElement {
+    // foliate-js `View.isFixedLayout` is false until a pre-paginated book opens.
+    isFixedLayout = false;
     book: FoliateBookFake | null = null;
     renderer: FoliatePaginatorFake | null = null;
     lastLocation: unknown = null;

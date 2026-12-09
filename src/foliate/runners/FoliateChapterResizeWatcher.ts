@@ -24,7 +24,13 @@ export class FoliateChapterResizeWatcher {
      */
     watch(doc: Document): void {
         this._observer?.disconnect();
+        this._observer = null;
         this._recordedBox = null;
+        // A fixed-layout page of an SVG has no `body`: the page draws at a
+        // fixed size, and there is no reflow to tell.
+        if (doc.body === null) {
+            return;
+        }
         this._observer = new ResizeObserver(this._recordReport.bind(this));
         this._observer.observe(doc.body);
     }

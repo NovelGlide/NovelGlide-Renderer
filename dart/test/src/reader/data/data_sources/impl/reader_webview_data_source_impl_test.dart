@@ -327,6 +327,98 @@ void main() {
       },
     );
 
+    // TC-WVDS-FXL-1 [Scenario]: the renderer says in `loadDone` whether the book
+    // is fixed-layout, and the data source keeps it for the repository.
+    test(
+      'TC-WVDS-FXL-1 [Scenario]: loadDone carrying isFixedLayout: true makes '
+      'the data source report a fixed-layout book',
+      () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+
+        final Future<void> future = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        sendMessage('loadDone', <String, dynamic>{'isFixedLayout': true});
+        await future;
+
+        expect(dataSource.isFixedLayout, isTrue);
+      },
+    );
+
+    // TC-WVDS-FXL-2 [Equivalence]: a reflowable book, and a renderer that sends
+    // no payload at all, are not fixed-layout.
+    test(
+      'TC-WVDS-FXL-2 [Equivalence]: loadDone with isFixedLayout: false, or with '
+      'no payload, leaves the book reflowable',
+      () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+
+        final Future<void> reflowable = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        sendMessage('loadDone', <String, dynamic>{'isFixedLayout': false});
+        await reflowable;
+        final bool isFalseSaid = dataSource.isFixedLayout;
+
+        final Future<void> older = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        sendMessage('loadDone');
+        await older;
+
+        expect(<bool>[isFalseSaid, dataSource.isFixedLayout], <bool>[
+          false,
+          false,
+        ]);
+      },
+    );
+
+    // TC-WVDS-FXL-3 [State transition]: the next page load starts with no
+    // answer, so a fixed-layout book's flag never outlives its page.
+    test(
+      'TC-WVDS-FXL-3 [State]: starting the next loadPage forgets what the last '
+      'book said',
+      () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+        final Future<void> first = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        sendMessage('loadDone', <String, dynamic>{'isFixedLayout': true});
+        await first;
+
+        final Future<void> second = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        final bool isFixedWhileLoading = dataSource.isFixedLayout;
+        sendMessage('loadDone');
+        await second;
+
+        expect(isFixedWhileLoading, isFalse);
+      },
+    );
+
+    // TC-WVDS-FXL-4 [FMEA]: a late loadDone after the render failed is dropped
+    // whole, its payload included.
+    test(
+      'TC-WVDS-FXL-4 [FMEA]: a late loadDone after loadFailed does not set the '
+      'flag',
+      () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+        final Future<void> future = dataSource.loadPage(
+          Uri.parse('http://localhost:8080/a'),
+        );
+        sendMessage('loadFailed');
+        await expectLater(
+          future,
+          throwsA(isA<ReaderRenderFailedException>()),
+        );
+
+        sendMessage('loadDone', <String, dynamic>{'isFixedLayout': true});
+
+        expect(dataSource.isFixedLayout, isFalse);
+      },
+    );
+
     // TC-WVDS-2 [Scenario / FMEA]: loadFailed completes the loadPage future
     // with ReaderRenderFailedException (the initial-open failure contract
     // a caller's first open catches).

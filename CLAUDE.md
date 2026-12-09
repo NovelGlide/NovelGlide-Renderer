@@ -130,7 +130,8 @@ four lint rules hold them. This section holds how the container wires the page.
 Messages are `{route, data}` through `FlutterChannel`; the routes are the
 `register('…')` and `send('…')` calls. Startup order: Flutter injects
 `window.appApi` → `AppContainer` registers every route → `connect()` →
-`channelReady` → Flutter sends `setSpreadMode`, then `main` (#26–#28).
+`channelReady` → Flutter sends `setSpreadMode`, then `main` (#26–#28). The
+`loadDone` that ends it carries `{isFixedLayout}` (#43).
 
 The Flutter end is `dart/`: `ReaderWebViewDataSourceImpl` sends and receives
 every message, the DTOs and converters under `dart/lib/src/reader/data/` give
@@ -482,3 +483,41 @@ entry, give a new one the next number, and delete entries for code that's gone.
     too. `LookupService` looks up only a text node that
     `BookTextBlockReader.isVisibleOnPage` passes and no `inert` ancestor
     holds; any other tap is a tap on empty space.
+43. **A fixed-layout (pre-paginated) book is shown by `FixedLayout`, which is no
+    paginator.** foliate's `View.open` picks `foliate-fxl` when
+    `book.rendition.layout` is `pre-paginated`, so the bundle must hold
+    `fixed-layout.js` (`app/index.js` imports it once; the webpack
+    `IgnorePlugin` no longer drops it) and `FoliateBridge` must not import it
+    (it registers its element when evaluated, and `jest.resetModules()` would
+    define it twice): `FoliateFixedLayoutPlaceFinder` tells it by `getSpreadOf`.
+    `FixedLayout` has no pages, columns, `#container`, overlayer, writing
+    mode, `atStart` or `setStyles`, and its spread is a pair of iframes, one
+    of them an SVG with no `body` when a spine item is a picture. So with
+    `FoliateBridge.isFixedLayout` (`view.isFixedLayout`) set: `setState` says
+    1 / 1 pages, the start and end from the spread
+    (`FoliateFixedLayoutPlaceFinder`), `bookFraction` 1 on the last spread
+    (foliate reports where the section starts), `actualColumnCount` the
+    frames on screen and `canSpread` false; no slot is preloaded or kept for
+    a voice, no cached setting or stylesheet reaches the renderer,
+    `setMaxColumnCount` / `setMaxInlineSize` start no layout settle, and the
+    start page is not realigned (#13) or re-columnized (#23). A loaded
+    document gets the swipe blocker and nothing else: no image tap (#18),
+    selection, lookup (#42), text style, reading aid, highlight, footnote
+    (`ReaderDocumentLoadedRunner`, `ReaderActiveSectionLoadedRunner`); font
+    size, line height, colour and justification write nothing; a search
+    result is only a place to go to (no overlayer to wait for); a request for
+    sentences is answered `readAloudSentencesFailed`, a highlight or follow
+    does nothing; `FoliateChapterResizeWatcher` skips a document with no
+    `body`. A spine item that is a bare JPEG or PNG is a document the browser
+    writes, with its own `<meta name="viewport" content="width=device-width…">`;
+    foliate's `getViewport` reads that before the image's size, gets NaN, and
+    draws a small cropped strip, so `FoliateImageDocumentViewportRepairer` takes
+    the meta out in the `load` event, which foliate dispatches before it reads
+    the size (found with IDPF's `haruko-jpeg`; an inline `<img>` page with its
+    own viewport meta never had it). `loadDone {isFixedLayout}` tells Dart, whose
+    `ReaderCoreRepository.isFixedLayout` an app reads to hide those controls.
+    Not covered: a book mixing layouts (foliate's `rendition.layout` is the
+    book's, not the section's: such a book opens in the paginator and
+    `loadDone` says `isFixedLayout: false`, as IDPF's `cole-voyage-of-life`
+    does), a zoom route, and iOS opening a spine item that is a bare JPEG or
+    SVG through the `srcdoc` swap (#17), which is unchecked on a device.

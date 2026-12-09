@@ -1,3 +1,4 @@
+import type { FoliateBridge } from '../../foliate/FoliateBridge';
 import type { FoliateDocumentLoadedListener } from '../../foliate/runners/FoliateDocumentLoadedListener';
 import type { HighlightService } from '../../highlight/HighlightService';
 import type { ImageTapService } from '../../image-tap/ImageTapService';
@@ -8,6 +9,7 @@ import type { TextStyleService } from '../../text-style/TextStyleService';
 
 /** What the container hands a `ReaderDocumentLoadedRunner`. */
 export interface ReaderDocumentLoadedRunnerDependencies {
+    readonly foliateBridge: FoliateBridge;
     readonly pageNavigationService: PageNavigationService;
     readonly imageTapService: ImageTapService;
     readonly highlightService: HighlightService;
@@ -23,6 +25,7 @@ export interface ReaderDocumentLoadedRunnerDependencies {
  * room, both before the first layout.
  */
 export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener {
+    private readonly _foliateBridge: FoliateBridge;
     private readonly _pageNavigationService: PageNavigationService;
     private readonly _imageTapService: ImageTapService;
     private readonly _highlightService: HighlightService;
@@ -31,6 +34,7 @@ export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener
     private readonly _readingAidService: ReadingAidService;
 
     constructor({
+        foliateBridge,
         pageNavigationService,
         imageTapService,
         highlightService,
@@ -38,6 +42,7 @@ export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener
         textStyleService,
         readingAidService,
     }: ReaderDocumentLoadedRunnerDependencies) {
+        this._foliateBridge = foliateBridge;
         this._pageNavigationService = pageNavigationService;
         this._imageTapService = imageTapService;
         this._highlightService = highlightService;
@@ -48,6 +53,14 @@ export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener
 
     onDocumentLoaded(doc: Document): void {
         this._pageNavigationService.attachSwipeBlocker(doc);
+        // A fixed-layout page is a picture or a drawn page, not text laid out
+        // by the reader: a tap on it is the reader's (a page turn, the
+        // controls), never a picture to open or a word to look up, and there is
+        // no overlayer to select into, no text style to write and no room to
+        // reserve (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
         this._imageTapService.attachToDoc(doc);
         this._highlightService.attachSelectionListener(doc);
         this._lookupService.attachTapListener(doc);

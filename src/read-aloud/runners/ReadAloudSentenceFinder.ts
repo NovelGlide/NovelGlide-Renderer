@@ -166,6 +166,13 @@ export class ReadAloudSentenceFinder {
         buildReply: ReadAloudSectionReplyBuilder<TReply>,
     ): Promise<TReply | ReadAloudSentencesFailedDto> {
         const { view } = this._foliateBridge;
+        // A fixed-layout book has no text flow to read, and a section laid out
+        // for the read would be a second renderer of it with nowhere to paint
+        // the sentence: answered as failed, as an unreadable section is, so
+        // Dart goes on and does not wait (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return new ReadAloudSentencesFailedDto(requestId);
+        }
         const index = this._sectionHrefResolver.findSectionIndex(view.book.sections, sectionHref);
         if (index === null) {
             console.warn(`${route}: no section named by the href`);

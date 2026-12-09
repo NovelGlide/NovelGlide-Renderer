@@ -641,6 +641,9 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<String> get onImageClick => _dataSource.onImageClick;
 
   @override
+  bool get isFixedLayout => _dataSource.isFixedLayout;
+
+  @override
   Stream<bool> get onSetWritingMode => _dataSource.onSetWritingMode;
 
   @override

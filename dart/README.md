@@ -34,6 +34,15 @@ app can do: read one entry of the open book's archive), and call
 snapshot repositories for that book. The package registers nothing in a
 service locator: you wire it.
 
+A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
+the same way and is shown page by page as its author drew it. The core
+repository's `isFixedLayout` says so once `init` has completed. On such a book
+the font size, line height, colour, justification and always-spread settings
+do nothing, highlights, text selection, word lookup, footnote sheets, the
+reading aid and image taps are off, and read-aloud has no text to read
+(`getReadAloudSentences` throws `ReaderSectionTextException`), so an app can
+hide those controls. Every page counts as one chapter page.
+
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 

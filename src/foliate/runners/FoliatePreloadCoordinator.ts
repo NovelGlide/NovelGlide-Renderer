@@ -122,7 +122,7 @@ export class FoliatePreloadCoordinator {
     public broadcastStyles(css: string): void {
         this._latestStyles = css;
         for (const slot of this._listAllSlots()) {
-            if (slot.view.renderer) {
+            if (this._hasPaginator(slot)) {
                 slot.view.renderer.setStyles(css);
             }
         }
@@ -189,7 +189,7 @@ export class FoliatePreloadCoordinator {
     public broadcastColumnCount(count: number): void {
         this._latestColumnCount = count;
         for (const slot of this._listAllSlots()) {
-            if (slot.view.renderer) {
+            if (this._hasPaginator(slot)) {
                 slot.view.renderer.setAttribute('max-column-count', String(count));
                 slot.view.renderer.render();
             }
@@ -205,7 +205,7 @@ export class FoliatePreloadCoordinator {
     public broadcastMaxInlineSize(pixels: string): void {
         this._latestMaxInlineSize = pixels;
         for (const slot of this._listAllSlots()) {
-            if (slot.view.renderer) {
+            if (this._hasPaginator(slot)) {
                 slot.view.renderer.setAttribute('max-inline-size', pixels);
                 slot.view.renderer.render();
             }
@@ -225,8 +225,8 @@ export class FoliatePreloadCoordinator {
      * at this pre-`load` point).
      */
     private _applyCachedSettings(slot: FoliatePreloadSlotEntity): void {
+        if (!this._hasPaginator(slot)) return;
         const { renderer } = slot.view;
-        if (!renderer) return;
         if (this._latestStyles !== null) {
             renderer.setStyles(this._latestStyles);
         }
@@ -251,6 +251,16 @@ export class FoliatePreloadCoordinator {
      */
     public applyCachedSettingsToActiveView(): void {
         this._applyCachedSettings(this._activeSlot);
+    }
+
+    /**
+     * Whether [slot]'s view has a paginator to broadcast the book stylesheet,
+     * the column count and the column width to. Not an IDLE slot, which has
+     * no renderer yet, and not a view of a fixed-layout book: its
+     * `FixedLayout` lays out no column and takes no stylesheet (gotcha #43).
+     */
+    private _hasPaginator(slot: FoliatePreloadSlotEntity): boolean {
+        return Boolean(slot.view.renderer) && !slot.view.isFixedLayout;
     }
 
     /**

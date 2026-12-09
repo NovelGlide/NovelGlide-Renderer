@@ -69,6 +69,9 @@ export class FakeFoliateViewElement extends HTMLElement {
 
     renderer: FakeFoliateRenderer | null = null;
 
+    // foliate-js `View.isFixedLayout` is false until a pre-paginated book opens.
+    isFixedLayout = false;
+
     book: FakeEmptyBook = new FakeEmptyBook();
 
     lastLocation: unknown = null;

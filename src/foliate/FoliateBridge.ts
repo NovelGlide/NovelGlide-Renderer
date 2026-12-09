@@ -1,6 +1,8 @@
 import { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import { FoliateChapterResizeWatcher } from './runners/FoliateChapterResizeWatcher';
+import { FoliateFixedLayoutPlaceFinder } from './runners/FoliateFixedLayoutPlaceFinder';
+import { FoliateImageDocumentViewportRepairer } from './runners/FoliateImageDocumentViewportRepairer';
 import type { FoliateStaleColumnizePatcher } from './runners/FoliateStaleColumnizePatcher';
 import { FoliateContainerSizeEntity } from './entities/FoliateContainerSizeEntity';
 import type { FoliateGoToTargetEntity } from './entities/FoliateGoToTargetEntity';
@@ -89,6 +91,15 @@ export class FoliateBridge {
     /** `_onLink` bound once: adding the same function again is a no-op. */
     private readonly _onLinkEvent: EventListener;
     private readonly _textNodeMeasurer = new FoliateTextNodeMeasurer();
+    private readonly _fixedLayoutPlaceFinder = new FoliateFixedLayoutPlaceFinder();
+    private readonly _imageDocumentViewportRepairer = new FoliateImageDocumentViewportRepairer();
+
+    /**
+     * How many pages a fixed-layout book shows on screen (1 or 2), as of the
+     * last relocate; stays 1 for a book that is not. A paginator's column
+     * count is read from its container instead (`getActualColumnCount`).
+     */
+    private _fixedLayoutPageCount: number = 1;
 
     /**
      * `#container` resize observer for the ACTIVE view.
@@ -202,6 +213,16 @@ export class FoliateBridge {
      */
     public get view(): View {
         return this._coordinator.activeView;
+    }
+
+    /**
+     * Whether the open book is a fixed-layout one (gotcha #43): foliate shows
+     * it with `FixedLayout` and not the paginator, so it has no pages, no text
+     * columns and no overlayer, and the features built on those stand down.
+     * False until a book opens.
+     */
+    public get isFixedLayout(): boolean {
+        return this.view.isFixedLayout;
     }
 
     /** The document of the section in view; null until the first one loads. */
@@ -326,10 +347,13 @@ export class FoliateBridge {
         // active section was laid out for a narrower width than the current
         // container. Runs before the page-changed listener's pass over the new page, so
         // what it draws lands on the corrected geometry. Lives in
-        // FoliateStaleColumnizePatcher (remove with it).
-        this._foliateStaleColumnizePatcher.recolumnizeActiveIfStale(
-            this.view, detail.section?.current, this._isVerticalRl,
-        );
+        // FoliateStaleColumnizePatcher (remove with it). A fixed-layout page
+        // has no columns to be stale.
+        if (!this.isFixedLayout) {
+            this._foliateStaleColumnizePatcher.recolumnizeActiveIfStale(
+                this.view, detail.section?.current, this._isVerticalRl,
+            );
+        }
 
         this._pageChangedListener?.onPageChanged();
     }
@@ -358,7 +382,16 @@ export class FoliateBridge {
         // their iframe.
         if (!this._handledDocs.has(doc)) {
             this._handledDocs.add(doc);
-            this._normalizeSvgAspectRatio(doc);
+            if (this.isFixedLayout) {
+                // A fixed-layout page is shown as the book drew it: its `none`
+                // is the author's, not the stretch #12 works around. A bare
+                // image gets the browser's viewport meta taken out here, inside
+                // foliate's own `load`, before foliate reads the page's size
+                // from the document (gotcha #43).
+                this._imageDocumentViewportRepairer.repair(doc);
+            } else {
+                this._normalizeSvgAspectRatio(doc);
+            }
             this._documentLoadedListener?.onDocumentLoaded(doc);
         }
 
@@ -401,7 +434,11 @@ export class FoliateBridge {
     private _observeContainer(): void {
         this._disconnectContainerObserver();
 
-        const container = this.view.renderer.shadowRoot?.getElementById('container');
+        // A fixed-layout renderer has no `#container`: its pages sit straight
+        // in its own box, which `:host` sizes to the whole view.
+        const container = this.isFixedLayout
+            ? this.view.renderer
+            : this.view.renderer.shadowRoot?.getElementById('container');
         if (!container) {
             // Permanent failure, not a transient miss: without the container we
             // can never emit `layoutSettled`, so every post-resize cache reseed
@@ -519,7 +556,8 @@ export class FoliateBridge {
         // lands the section's leading edge in the wrong axis/direction and leaves
         // the paginator unable to advance — forward page turns fail. The vertical
         // first page does not exhibit the cover-off-center symptom, so skip it.
-        if (!this.view.renderer.atStart || this._isVerticalRl) {
+        // A fixed-layout page is not a column of a scrolled section.
+        if (this.isFixedLayout || !this.view.renderer.atStart || this._isVerticalRl) {
             return;
         }
         // Defensive: a throw here (e.g. renderer torn down by a fast
@@ -595,6 +633,10 @@ export class FoliateBridge {
      * count instead of trusting the requested spread mode.
      */
     public getActualColumnCount(): number {
+        // A fixed-layout book has pages, not columns: the pages on screen.
+        if (this.isFixedLayout) {
+            return this._fixedLayoutPageCount;
+        }
         const renderer = this.view.renderer as HTMLElement;
         const { shadowRoot } = renderer;
         if (!shadowRoot) {
@@ -636,6 +678,12 @@ export class FoliateBridge {
      * `setState` after layout will report the correct value.
      */
     public get canRenderSpread(): boolean | null {
+        // A fixed-layout book shows a spread when its own `rendition:spread`
+        // and the screen's shape say so, whatever the reader asks for: the
+        // always-spread option does nothing there, so it is reported off.
+        if (this.isFixedLayout) {
+            return false;
+        }
         const renderer = this.view.renderer as HTMLElement;
         const { shadowRoot } = renderer;
         if (!shadowRoot) {
@@ -658,8 +706,38 @@ export class FoliateBridge {
         return Math.ceil(containerWidth / maxInlineSize) >= SPREAD_COLUMN_COUNT;
     }
 
+    /**
+     * Where a fixed-layout book is. It has no pages to count: the spread in
+     * view is one page of one, so the book's ends are what `atStart` and
+     * `atEnd` tell. Nothing is preloaded either: `FixedLayout` loads the
+     * spread it shows, and a preload slot would hold a second renderer of the
+     * same book for nothing.
+     */
+    private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
+        this._chapterCurrentPage = 1;
+        this._chapterTotalPage = 1;
+        const place = this._fixedLayoutPlaceFinder.findPlace(this.view.renderer, this.view.book);
+        if (place === null) {
+            return new FoliatePositionEntity(detail, 1, 1, false, false);
+        }
+        this._fixedLayoutPageCount = place.pageCount;
+        this._isAtEnd = place.isAtEnd;
+        // foliate reports where the spread's section starts, so the last
+        // spread would never read as the end of the book.
+        return new FoliatePositionEntity(
+            place.isAtEnd ? { ...detail, fraction: 1 } : detail,
+            1,
+            1,
+            place.isAtStart,
+            place.isAtEnd,
+        );
+    }
+
     private _syncPosition(detail: RelocateDetail): FoliatePositionEntity {
         this._currentCfi = detail.cfi;
+        if (this.isFixedLayout) {
+            return this._syncFixedLayoutPosition(detail);
+        }
 
         // Derive page info from the paginator. The relocate event fires
         // after layout, so page/pages are consistent at this point.
@@ -831,6 +909,9 @@ export class FoliateBridge {
     private async _tryCrossSectionSwapAsync(
         direction: FoliateTurnDirectionEnum,
     ): Promise<boolean> {
+        // No slot holds a section of a fixed-layout book: `FixedLayout` turns
+        // between its spreads itself.
+        if (this.isFixedLayout) return false;
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
         const isAtEdge = isForward
             ? this._chapterCurrentPage >= this._chapterTotalPage
@@ -1093,8 +1174,9 @@ export class FoliateBridge {
         this._coordinator.broadcastColumnCount(count);
         // Flutter sends this before `main` (gotchas 26–28), while foliate has
         // not set the view's renderer yet (it does in `open`): nothing is laid
-        // out, so no settle starts. `setMaxInlineSize` guards the same way.
-        if (this.view.renderer) {
+        // out, so no settle starts. `setMaxInlineSize` guards the same way. A
+        // fixed-layout book lays out no column: nothing to settle either.
+        if (this.view.renderer && !this.isFixedLayout) {
             this.startLayoutSettleTimer();
         }
     }
@@ -1113,7 +1195,7 @@ export class FoliateBridge {
         this._coordinator.broadcastMaxInlineSize(String(pixels));
         // Flutter may send this before `main`, while the view has no renderer
         // and nothing is laid out: no settle starts (as in `setMaxColumnCount`).
-        if (this.view.renderer) {
+        if (this.view.renderer && !this.isFixedLayout) {
             this.startLayoutSettleTimer();
         }
     }
@@ -1122,6 +1204,11 @@ export class FoliateBridge {
      * Detect writing mode from the loaded document and tell the writing-mode listener.
      */
     private _detectWritingMode(doc: Document): void {
+        // A fixed-layout page is a drawing, not a flow of text: its turns
+        // follow the book's page direction, and an SVG page has no `body`.
+        if (this.isFixedLayout) {
+            return;
+        }
         // The same expression is in `TextMarkNegativeDrawer` and `ReadingAidService`.
         const isVertical = doc.defaultView
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';

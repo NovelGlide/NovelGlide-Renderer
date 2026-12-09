@@ -102,6 +102,13 @@ export class SearchService {
         // Cancel any pending retry from a previous navigation.
         this._cancelPendingRetry();
 
+        // A fixed-layout page has no overlayer to draw the match on: a result
+        // is only a place to go to there, and waiting for an overlayer that
+        // never comes would retry for nothing (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
+
         // Revert the previous current match back to outline.
         if (this._currentCfi) {
             console.log('[SearchService] Reverting previous highlight, cfi:', this._currentCfi);

@@ -64,6 +64,12 @@ export class TextStyleService {
      * recalculates styles early when it runs between two writes.
      */
     applyStyleToLoadedDocuments(): void {
+        // A fixed-layout page is shown as the book drew it: no stylesheet
+        // reads these variables, and an SVG page has no `body` to judge
+        // the colour from (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
         const fontColor = this._chooseFontColor();
         for (const { doc } of this._foliateBridge.getAllLoadedContents()) {
             this._writeVariablesOnDocument(doc, fontColor);
@@ -111,6 +117,9 @@ export class TextStyleService {
             return;
         }
         this._isJustified = isJustified;
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
         this._foliateBridge.broadcastRootClass(JUSTIFIED_ROOT_CLASS, isJustified);
         if (this._foliateBridge.view.renderer) {
             this._foliateBridge.startLayoutSettleTimer();
@@ -125,7 +134,7 @@ export class TextStyleService {
      */
     private _relayoutAfterDrag(): void {
         this.applyStyleToLoadedDocuments();
-        if (this._foliateBridge.view.renderer) {
+        if (this._foliateBridge.view.renderer && !this._foliateBridge.isFixedLayout) {
             this._readingAidService.handleBaseStyleChanging();
             this._foliateBridge.startLayoutSettleTimer();
         }

@@ -107,7 +107,7 @@ export class ReaderGraph {
         this.columnLayoutService = new ColumnLayoutService({ flutterChannel, foliateBridge });
 
         this.readerDocumentLoadedRunner = new ReaderDocumentLoadedRunner({
-            pageNavigationService, imageTapService, highlightService, lookupService, textStyleService, readingAidService,
+            foliateBridge, pageNavigationService, imageTapService, highlightService, lookupService, textStyleService, readingAidService,
         });
         this.readerActiveSectionLoadedRunner = new ReaderActiveSectionLoadedRunner({
             foliateBridge, textStyleService, bookOpenService, highlightService, footnoteService, readingAidService,

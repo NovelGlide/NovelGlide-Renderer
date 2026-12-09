@@ -29,6 +29,10 @@ class _StreamlessMockProxy extends Mock implements _StreamlessSurface {}
 
 class MockReaderWebViewDataSource extends _StreamlessMockProxy
     implements ReaderWebViewDataSource {
+  /// What the renderer's `loadDone` said of the book.
+  @override
+  bool isFixedLayout = false;
+
   /// The renderer's bootstrap-ready signal (replaces the retired
   /// `onPageFinished` gate) — broadcast, not a completer, because a page
   /// reload re-fires it and must re-bootstrap.
