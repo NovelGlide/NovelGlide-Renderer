@@ -1,3 +1,4 @@
+import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 /**
@@ -31,8 +32,8 @@ import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories
  * unavailable tokenizer, and the kana vs Han classification.
  *
  * **Note on PointerEvent / caretRangeFromPoint:** jsdom does not implement
- * either. Tests invoke the private handler methods `_onPointerDown` and
- * `_onPointerUp` directly (via type assertion), and stub
+ * either. Tests hand the service the taps its repository reads (`pressLookup` and
+ * `releaseLookup`, test/support/LookupTaps.ts), and stub
  * `caretRangeFromPoint` on the document when the full lookup path needs
  * to run. This approach follows the pattern used by existing service tests.
  *
@@ -70,7 +71,7 @@ const findWord = readingAid.findWord;
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupDependencies(foliateReaderRepository: FakeLookupReaderRepository): LookupServiceDependencies {
-    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() };
+    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, lookupDocumentRepository: buildLookupDocumentRepository() };
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -179,8 +180,8 @@ function invokeHandlers(
     const upX = opts.moved ? x + 20 : x;
     const upY = y;
     const target = opts.target ?? doc.body;
-    (service as any)._onPointerDown(new FakePointer(x, y, target));
-    (service as any)._onPointerUp(doc, new FakePointer(upX, upY, target));
+    pressLookup(service, new FakePointer(x, y, target));
+    releaseLookup(service, doc, new FakePointer(upX, upY, target));
 }
 
 // ── Test suite ────────────────────────────────────────────────────────────
@@ -338,8 +339,8 @@ describe('LookupService', () => {
             const caretSpy = jest.fn().mockReturnValue(null);
             (doc as any).caretRangeFromPoint = caretSpy;
 
-            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
-            (service as any)._onPointerUp(doc, { clientX: 58, clientY: 50, target: doc.body });
+            pressLookup(service, { clientX: 50, clientY: 50 });
+            releaseLookup(service, doc, { clientX: 58, clientY: 50, target: doc.body });
             await Promise.resolve();
 
             expect(caretSpy).toHaveBeenCalled();
@@ -358,8 +359,8 @@ describe('LookupService', () => {
             const caretSpy = jest.fn().mockReturnValue(null);
             (doc as any).caretRangeFromPoint = caretSpy;
 
-            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
-            (service as any)._onPointerUp(doc, { clientX: 57, clientY: 50, target: doc.body });
+            pressLookup(service, { clientX: 50, clientY: 50 });
+            releaseLookup(service, doc, { clientX: 57, clientY: 50, target: doc.body });
             await Promise.resolve();
 
             // The tap check passed → the handler reached caretRangeFromPoint.
@@ -859,9 +860,9 @@ describe('LookupService', () => {
             invokeHandlers(service, doc);
             await settle();
 
-            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
+            pressLookup(service, { clientX: 50, clientY: 50 });
             clearRoute()();
-            (service as any)._onPointerUp(doc, { clientX: 50, clientY: 50 });
+            releaseLookup(service, doc, { clientX: 50, clientY: 50 });
             await settle();
 
             expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
@@ -1391,8 +1392,8 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
         const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
 
-        (service as any)._onPointerDown(new FakePointer(50, 50, doc.body));
-        (service as any)._onPointerUp(doc, new FakePointer(50 + dx, 50 + dy, doc.body));
+        pressLookup(service, new FakePointer(50, 50, doc.body));
+        releaseLookup(service, doc, new FakePointer(50 + dx, 50 + dy, doc.body));
         await settleAsync();
 
         expect(listWordTapped()).toHaveLength(isLookedUp ? 1 : 0);
@@ -1524,8 +1525,8 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         });
         const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
         const tapDownAsync = async (doc: Document): Promise<void> => {
-            (service as any)._onPointerDown(new FakePointer(50, 50, doc.body));
-            (service as any)._onPointerUp(doc, new FakePointer(50, 70, doc.body));
+            pressLookup(service, new FakePointer(50, 50, doc.body));
+            releaseLookup(service, doc, new FakePointer(50, 70, doc.body));
             await settleAsync();
         };
 

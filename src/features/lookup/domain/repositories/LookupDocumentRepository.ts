@@ -1,0 +1,41 @@
+import type { LookupTapEntity } from '../entities/LookupTapEntity';
+import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
+import type { LookupWordPlaceEntity } from '../entities/LookupWordPlaceEntity';
+import type { LookupTapListener } from './LookupTapListener';
+
+/** A section document's side of tap-to-lookup: its pointers, selection and tapped text. */
+export interface LookupDocumentRepository {
+    /** Tells [listener] of each `pointerdown` and `pointerup` in [doc]. */
+    listenTaps(doc: Document, listener: LookupTapListener): void;
+
+    /** Whether [doc] holds a selection that is not collapsed: a drag-to-select. */
+    hasSelection(doc: Document): boolean;
+
+    /**
+     * Whether the tap landed on an element that acts on a tap by itself (a
+     * link, a summary, a form control…), whose own action takes it.
+     */
+    isOnControl(tap: LookupTapEntity): boolean;
+
+    /**
+     * The character under the tap when it falls in text the reader can see
+     * there (gotcha #42); null for a tap on empty space.
+     */
+    findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null;
+
+    /** Takes away the selection the platform made for the tap in [doc]. */
+    clearSelection(doc: Document): void;
+
+    /**
+     * Where the [length] characters from [start] of [point]'s text node are,
+     * their box scaled by [scale] (the frame's, gotcha #43) into the
+     * WebView's viewport; null when they have no box.
+     */
+    findWordPlace(
+        doc: Document,
+        point: LookupTextPointEntity,
+        start: number,
+        length: number,
+        scale: number,
+    ): LookupWordPlaceEntity | null;
+}

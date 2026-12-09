@@ -1,3 +1,4 @@
+import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 jest.mock('@sglkc/kuromoji', () => ({
@@ -20,7 +21,7 @@ const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupDependencies(foliateReaderRepository: FakeLookupReaderRepository): LookupServiceDependencies {
-    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() };
+    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, lookupDocumentRepository: buildLookupDocumentRepository() };
 }
 
 /**
@@ -66,8 +67,8 @@ function tap(service: LookupService, doc: Document, data: string): void {
         return range;
     });
     const event = { clientX: 50, clientY: 50, target: tapped.parentElement };
-    (service as any)._onPointerDown(event);
-    (service as any)._onPointerUp(doc, event);
+    pressLookup(service, event);
+    releaseLookup(service, doc, event);
 }
 
 async function settle(): Promise<void> {
@@ -146,8 +147,8 @@ describe('LookupService — only text the reader can see is looked up', () => {
         const service = new LookupService(buildLookupDependencies(buildFoliateReaderRepository(doc)));
         const event = { clientX: 50, clientY: 50, target: figure.firstElementChild };
 
-        (service as any)._onPointerDown(event);
-        (service as any)._onPointerUp(doc, event);
+        pressLookup(service, event);
+        releaseLookup(service, doc, event);
         await settle();
 
         expect(mockSend).not.toHaveBeenCalled();

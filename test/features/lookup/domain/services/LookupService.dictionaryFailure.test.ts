@@ -1,3 +1,4 @@
+import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 /**
  * A tap whose dictionary cannot be loaded, through the real `LookupService`
@@ -61,15 +62,15 @@ class TappableText {
             lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: foliateReaderRepository as never,
             readingAidService: createPlainReadingAidService(flutterChannelDataSource),
-            bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(),
+            lookupDocumentRepository: buildLookupDocumentRepository(),
         });
     }
 
     /** Taps the first character and waits for the lookup to finish. */
     async tapAsync(): Promise<void> {
         const event = { clientX: 50, clientY: 50, target: this._doc.body };
-        (this._service as any)._onPointerDown(event);
-        (this._service as any)._onPointerUp(this._doc, event);
+        pressLookup(this._service, event);
+        releaseLookup(this._service, this._doc, event);
         for (let tick = 0; tick < 5; tick += 1) {
             await new Promise<void>((r) => setTimeout(r, 0));
         }

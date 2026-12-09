@@ -1,0 +1,213 @@
+import type {
+    BookTextDocumentRepository,
+} from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
+import { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
+import { LookupTapEntity } from '../../domain/entities/LookupTapEntity';
+import { LookupTextPointEntity } from '../../domain/entities/LookupTextPointEntity';
+import { LookupWordPlaceEntity } from '../../domain/entities/LookupWordPlaceEntity';
+import type { LookupDocumentRepository } from '../../domain/repositories/LookupDocumentRepository';
+import type { LookupTapListener } from '../../domain/repositories/LookupTapListener';
+import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
+
+/**
+ * Elements a tap acts on by itself, so it is never a lookup. A link:
+ * foliate's `#handleLinks` (view.js) takes the click on the closest
+ * `a[href]`, its own selector, and opens a footnote or follows the link. A
+ * details' summary folds or unfolds it, a label works its control, and a
+ * button, form field or media player with controls takes the tap as the
+ * browser's own (HTML's interactive content). The open body of a details is
+ * text like any other.
+ */
+const TAPPED_CONTROL_SELECTOR = [
+    'a[href]',
+    'details > summary',
+    'button',
+    'label',
+    'input',
+    'select',
+    'textarea',
+    'audio[controls]',
+    'video[controls]',
+].join(', ');
+
+/** The fields of a pointer event a tap is read from. */
+export interface LookupPointerEventFields {
+    readonly clientX: number;
+    readonly clientY: number;
+    readonly target?: EventTarget | null;
+}
+
+/** What the container hands a `LookupDocumentRepositoryImpl`. */
+export interface LookupDocumentRepositoryImplDependencies {
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
+}
+
+/** Reads taps, carets and word boxes from a section document's DOM and layout. */
+export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
+
+    constructor({ bookTextDocumentRepository }: LookupDocumentRepositoryImplDependencies) {
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
+    }
+
+    listenTaps(doc: Document, listener: LookupTapListener): void {
+        doc.addEventListener('pointerdown', (event) => listener.onTapStart(this.readTapStart(event)));
+        doc.addEventListener('pointerup', (event) => listener.onTapEnd(this.readTapEnd(doc, event)));
+    }
+
+    /** The `pointerdown` [event] as a pointer. */
+    readTapStart(event: LookupPointerEventFields): LookupPointerEntity {
+        return new LookupPointerEntity(event.clientX, event.clientY);
+    }
+
+    /** The `pointerup` [event] in [doc] as a tap. */
+    readTapEnd(doc: Document, event: LookupPointerEventFields): LookupTapEntity {
+        return new LookupTapEntity(doc, event.clientX, event.clientY, event.target ?? null);
+    }
+
+    hasSelection(doc: Document): boolean {
+        const sel = doc.getSelection();
+        return !!sel && !sel.isCollapsed;
+    }
+
+    isOnControl(tap: LookupTapEntity): boolean {
+        return (tap.target as Element).closest(TAPPED_CONTROL_SELECTOR) !== null;
+    }
+
+    findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null {
+        const caret = this._findVisibleTextCaret(tap.doc, tap.x, tap.y);
+        if (!caret) {
+            return null;
+        }
+        // _findVisibleTextCaret only hands out a caret inside a Text node.
+        const node = caret.startContainer as Text;
+        const offset = this._findCharOffsetAtPoint(tap.doc, node, caret.startOffset, tap.x, tap.y);
+        return new LookupTextPointEntity(node, offset, node.data);
+    }
+
+    clearSelection(doc: Document): void {
+        doc.getSelection()?.removeAllRanges();
+    }
+
+    findWordPlace(
+        doc: Document,
+        point: LookupTextPointEntity,
+        start: number,
+        length: number,
+        scale: number,
+    ): LookupWordPlaceEntity | null {
+        const range = doc.createRange();
+        range.setStart(point.node, start);
+        range.setEnd(point.node, start + length);
+        const domRect = range.getBoundingClientRect();
+        if (domRect.width === 0 && domRect.height === 0) {
+            return null;
+        }
+        return new LookupWordPlaceEntity(range, this._convertToTopLevelRect(doc, domRect, scale));
+    }
+
+    /**
+     * The caret under the finger when it falls in text the reader can see
+     * there; a tap on any other is a tap on empty space. The caret falls in
+     * the text nearest the finger on its line, painted or not; text under
+     * `inert` shows, but HTML takes it out of every interaction.
+     */
+    private _findVisibleTextCaret(doc: Document, x: number, y: number): Range | null {
+        const caret = this._findCaretRangeFromPoint(doc, x, y);
+        if (!caret) {
+            return null;
+        }
+        const node = caret.startContainer;
+        if (node.nodeType !== Node.TEXT_NODE
+            || !this._bookTextDocumentRepository.isVisibleOnPage(node as Text)
+            || node.parentElement!.closest('[inert]') !== null) {
+            return null;
+        }
+        return caret;
+    }
+
+    /**
+     * Map the iframe-local range rect to the top-level WebView viewport by
+     * adding the section iframe's own position. In paginated column layout
+     * the iframe spans ALL columns inside a scrolling container, so the
+     * iframe-local rect is column-shifted (often off-screen) relative to
+     * what's visible; `frameElement`'s rect (same-origin) reflects that
+     * scroll + offset. A fixed-layout frame is drawn scaled to fit (gotcha
+     * #43), and the rect is in the document's own pixels, so it is scaled
+     * the same way. Flutter then adds the WebView's global origin. Falls
+     * back to the raw rect if the frame element is unreachable.
+     */
+    private _convertToTopLevelRect(
+        doc: Document,
+        domRect: DOMRect,
+        scale: number,
+    ): LookupRectEntity {
+        const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
+        const originX = frameRect?.left ?? 0;
+        const originY = frameRect?.top ?? 0;
+        return new LookupRectEntity(
+            originX + domRect.left * scale,
+            originY + domRect.top * scale,
+            domRect.width * scale,
+            domRect.height * scale,
+        );
+    }
+
+    /**
+     * Caret hit-test. `caretRangeFromPoint` is the WebKit / Blink standard
+     * (both engine families this app ships on); `caretPositionFromPoint`
+     * is the spec name some engines expose instead, used as a fallback.
+     */
+    private _findCaretRangeFromPoint(doc: Document, x: number, y: number): Range | null {
+        const docWithCaret: LookupCaretDocument = doc;
+        if (typeof docWithCaret.caretRangeFromPoint === 'function') {
+            return docWithCaret.caretRangeFromPoint(x, y);
+        }
+        if (typeof docWithCaret.caretPositionFromPoint === 'function') {
+            const pos = docWithCaret.caretPositionFromPoint(x, y);
+            if (!pos) {
+                return null;
+            }
+            const range = doc.createRange();
+            // Only the start is read; a start past the new range's end moves the end too.
+            range.setStart(pos.offsetNode, pos.offset);
+            return range;
+        }
+        return null;
+    }
+
+    /**
+     * The offset of the character under (x, y), given the caret the hit-test
+     * returned. `caretRangeFromPoint` answers with the nearest caret
+     * boundary, so a point on the far half of a glyph (right half across a
+     * line, lower half in vertical-rl) puts the caret AFTER that glyph: the
+     * character before the caret is the tapped one when one of its boxes
+     * holds the point. A point in neither glyph (the gap between lines) keeps
+     * the character after the caret. Works in UTF-16 units, like the rest of
+     * this file.
+     */
+    private _findCharOffsetAtPoint(
+        doc: Document,
+        node: Text,
+        caretOffset: number,
+        x: number,
+        y: number,
+    ): number {
+        if (caretOffset === 0) {
+            return caretOffset;
+        }
+        const before = doc.createRange();
+        before.setStart(node, caretOffset - 1);
+        before.setEnd(node, caretOffset);
+        const isBeforeTapped = Array.from(before.getClientRects())
+            .some((rect) => this._isPointInRect(x, y, rect));
+        return isBeforeTapped ? caretOffset - 1 : caretOffset;
+    }
+
+    // Edges count as inside, so a point on the line two glyphs share goes to the
+    // one before the caret.
+    private _isPointInRect(x: number, y: number, rect: DOMRect): boolean {
+        return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+}

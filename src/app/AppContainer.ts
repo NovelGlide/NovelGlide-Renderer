@@ -2,6 +2,7 @@ import {
     asClass, createContainer, InjectionMode,
 } from 'awilix/browser';
 
+import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 import { PageNavigationSwipeRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
@@ -85,6 +86,7 @@ export interface AppCradle {
     readonly imageTapImageRepository: ImageTapImageRepositoryImpl;
     readonly lookupService: LookupService;
     readonly lookupHostRepository: LookupHostRepositoryImpl;
+    readonly lookupDocumentRepository: LookupDocumentRepositoryImpl;
     readonly readingAidService: ReadingAidService;
     readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
     readonly readingAidDictionaryRepository: ReadingAidDictionaryRepositoryImpl;
@@ -150,6 +152,7 @@ export class AppContainer {
             imageTapImageRepository: asClass(ImageTapImageRepositoryImpl).singleton(),
             lookupService: asClass(LookupService).singleton(),
             lookupHostRepository: asClass(LookupHostRepositoryImpl).singleton(),
+            lookupDocumentRepository: asClass(LookupDocumentRepositoryImpl).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
             readingAidHostRepository: asClass(ReadingAidHostRepositoryImpl).singleton(),
             readingAidDictionaryRepository: asClass(ReadingAidDictionaryRepositoryImpl).singleton(),

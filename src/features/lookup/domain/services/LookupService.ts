@@ -1,12 +1,15 @@
 import { Overlayer } from '@foliate/overlayer.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
-import { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
+import type { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupTapEntity } from '../entities/LookupTapEntity';
+import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
+import type { LookupDocumentRepository } from '../repositories/LookupDocumentRepository';
+import type { LookupTapListener } from '../repositories/LookupTapListener';
 import type { LookupHostRepository } from '../repositories/LookupHostRepository';
-import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
 
 // Overlayer key for the transient tap-to-lookup selection highlight. A single
 // fixed key means each tap's `overlayer.add` replaces the previous highlight
@@ -19,33 +22,12 @@ const LOOKUP_HIGHLIGHT_KEY = 'lookup-highlight';
 // pixels are a different distance on the screen.
 const TAP_SLOP_PX = 8;
 
-/**
- * Elements a tap acts on by itself, so it is never a lookup. A link:
- * foliate's `#handleLinks` (view.js) takes the click on the closest
- * `a[href]`, its own selector, and opens a footnote or follows the link. A
- * details' summary folds or unfolds it, a label works its control, and a
- * button, form field or media player with controls takes the tap as the
- * browser's own (HTML's interactive content). The open body of a details is
- * text like any other.
- */
-const TAPPED_CONTROL_SELECTOR = [
-    'a[href]',
-    'details > summary',
-    'button',
-    'label',
-    'input',
-    'select',
-    'textarea',
-    'audio[controls]',
-    'video[controls]',
-].join(', ');
-
 /** What the container hands a `LookupService`. */
 export interface LookupServiceDependencies {
     readonly lookupHostRepository: LookupHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
-    readonly bookTextDocumentRepository: BookTextDocumentRepository;
+    readonly lookupDocumentRepository: LookupDocumentRepository;
 }
 
 /**
@@ -64,12 +46,12 @@ export interface LookupServiceDependencies {
  * is the reading aid's (kuromoji for Japanese, the reading map of the book's
  * script for Chinese word segmentation; `connect-src 'self'`).
  */
-export class LookupService {
+export class LookupService implements LookupTapListener {
     private readonly _lookupHostRepository: LookupHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
-    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
+    private readonly _lookupDocumentRepository: LookupDocumentRepository;
 
     /** Documents already wired with the tap listener (attach-once). */
     private _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -106,9 +88,9 @@ export class LookupService {
         lookupHostRepository,
         foliateReaderRepository,
         readingAidService,
-        bookTextDocumentRepository,
+        lookupDocumentRepository,
     }: LookupServiceDependencies) {
-        this._bookTextDocumentRepository = bookTextDocumentRepository;
+        this._lookupDocumentRepository = lookupDocumentRepository;
         this._lookupHostRepository = lookupHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
@@ -125,20 +107,19 @@ export class LookupService {
             return;
         }
         this._attachedDocs.add(doc);
-        doc.addEventListener('pointerdown', this._onPointerDown.bind(this));
-        doc.addEventListener('pointerup', this._onPointerUp.bind(this, doc));
+        this._lookupDocumentRepository.listenTaps(doc, this);
     }
 
-    private _onPointerDown(e: PointerEvent): void {
-        this._pointerDownX = e.clientX;
-        this._pointerDownY = e.clientY;
+    onTapStart(pointer: LookupPointerEntity): void {
+        this._pointerDownX = pointer.x;
+        this._pointerDownY = pointer.y;
         this._isTapStartedWithLookupOpen = this._isLookupOpen;
     }
 
-    private _onPointerUp(doc: Document, e: PointerEvent): void {
+    onTapEnd(tap: LookupTapEntity): void {
         // Tap check: ignore when text is selected (drag-to-select), or when
         // the pointer moved appreciably since pointerdown (scroll / swipe).
-        if (this._hasSelection(doc) || this._hasPointerMoved(doc, e)) {
+        if (this._lookupDocumentRepository.hasSelection(tap.doc) || this._hasPointerMoved(tap)) {
             return;
         }
 
@@ -156,31 +137,22 @@ export class LookupService {
 
         // A tap on a control belongs to the control: the `click` that ends
         // this same tap does its own action, and a lookup would open over it.
-        if ((e.target as Element).closest(TAPPED_CONTROL_SELECTOR) !== null) {
+        if (this._lookupDocumentRepository.isOnControl(tap)) {
             return;
         }
 
         // Resolve the caret under the finger; bail when there's no text node
         // or the tapped character is not CJK Han / kana.
-        const caret = this._findVisibleTextCaret(doc, e);
-        if (!caret) {
+        const point = this._lookupDocumentRepository.findTappedText(tap);
+        if (!point) {
             return;
         }
-        this._startLookupAtCaret(doc, caret, e);
+        this._startLookupAt(tap.doc, point);
     }
 
-    private _startLookupAtCaret(doc: Document, caret: Range, e: PointerEvent): void {
-        // _findVisibleTextCaret only hands out a caret inside a Text node.
-        const node = caret.startContainer as Text;
-        const offset = this._findCharOffsetAtPoint(
-            doc,
-            node,
-            caret.startOffset,
-            e.clientX,
-            e.clientY,
-        );
+    private _startLookupAt(doc: Document, point: LookupTextPointEntity): void {
         // charAt gives '' past the end of the line, which is no lookup character.
-        if (!this._readingAidService.isLookupCharacter(node.data.charAt(offset))) {
+        if (!this._readingAidService.isLookupCharacter(point.text.charAt(point.offset))) {
             return;
         }
 
@@ -189,7 +161,7 @@ export class LookupService {
         // popover isn't fighting selection handles / the iOS magnifier. The
         // CFI/rect Range built downstream is detached and never added to the
         // selection, so this only removes the platform's own tap selection.
-        doc.getSelection()?.removeAllRanges();
+        this._lookupDocumentRepository.clearSelection(doc);
 
         // Abort the tap before this one and claim a controller, so the async
         // resolution of the older tap can detect it was superseded before it
@@ -198,39 +170,14 @@ export class LookupService {
         const controller = new AbortController();
         this._tapController = controller;
 
-        this._paintHighlightAndSendWordTappedAsync(doc, node, offset, controller.signal)
+        this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
             .catch(() => this._onLookupError());
     }
 
-    private _hasSelection(doc: Document): boolean {
-        const sel = doc.getSelection();
-        return !!sel && !sel.isCollapsed;
-    }
-
-    private _hasPointerMoved(doc: Document, e: PointerEvent): boolean {
-        const scale = this._foliateReaderRepository.readFrameScale(doc);
-        return Math.abs(e.clientX - this._pointerDownX) * scale > TAP_SLOP_PX
-            || Math.abs(e.clientY - this._pointerDownY) * scale > TAP_SLOP_PX;
-    }
-
-    /**
-     * The caret under the finger when it falls in text the reader can see
-     * there; a tap on any other is a tap on empty space. The caret falls in
-     * the text nearest the finger on its line, painted or not; text under
-     * `inert` shows, but HTML takes it out of every interaction.
-     */
-    private _findVisibleTextCaret(doc: Document, e: PointerEvent): Range | null {
-        const caret = this._findCaretRangeFromPoint(doc, e.clientX, e.clientY);
-        if (!caret) {
-            return null;
-        }
-        const node = caret.startContainer;
-        if (node.nodeType !== Node.TEXT_NODE
-            || !this._bookTextDocumentRepository.isVisibleOnPage(node as Text)
-            || node.parentElement!.closest('[inert]') !== null) {
-            return null;
-        }
-        return caret;
+    private _hasPointerMoved(tap: LookupTapEntity): boolean {
+        const scale = this._foliateReaderRepository.readFrameScale(tap.doc);
+        return Math.abs(tap.x - this._pointerDownX) * scale > TAP_SLOP_PX
+            || Math.abs(tap.y - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
 
     /**
@@ -242,25 +189,27 @@ export class LookupService {
      */
     private async _paintHighlightAndSendWordTappedAsync(
         doc: Document,
-        node: Text,
-        offset: number,
+        point: LookupTextPointEntity,
         signal: AbortSignal,
     ): Promise<void> {
         // The word under the tap, in the language it is looked up in, with its
         // readings: the host shows them (they come from the reading map /
         // tokenizer). Still only EPUB-derived strings the user already sees.
-        const word = await this._readingAidService.findWordAtAsync(node.data, offset);
+        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
         if (!word) {
             return;
         }
 
-        // Build a read-only Range over the token's character span — used for
-        // BOTH the CFI and the anchor rect. The content DOM is never mutated.
-        const range = doc.createRange();
-        range.setStart(node, word.start);
-        range.setEnd(node, word.start + word.length);
-        const domRect = range.getBoundingClientRect();
-        if (domRect.width === 0 && domRect.height === 0) {
+        // A read-only Range over the token's character span, used for BOTH
+        // the CFI and the anchor rect. The content DOM is never mutated.
+        const place = this._lookupDocumentRepository.findWordPlace(
+            doc,
+            point,
+            word.start,
+            word.length,
+            this._foliateReaderRepository.readFrameScale(doc),
+        );
+        if (!place) {
             return;
         }
 
@@ -269,7 +218,7 @@ export class LookupService {
         if (!content) {
             return;
         }
-        const cfi = this._foliateReaderRepository.view.getCFI(content.index, range);
+        const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
         if (!cfi) {
             return;
         }
@@ -288,11 +237,11 @@ export class LookupService {
         // so it maps iframe→screen coordinates correctly. Cleared on popover
         // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
         this._clearHighlight();
-        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, place.range, Overlayer.highlight, {
             color: this._highlightColor,
         });
 
-        this._sendWordTapped(doc, domRect, cfi, word);
+        this._sendWordTapped(place.rect, cfi, word);
     }
 
     private _findContentOf(doc: Document) {
@@ -307,8 +256,7 @@ export class LookupService {
      * repackagings of the same word the user sees in the popover head.
      */
     private _sendWordTapped(
-        doc: Document,
-        domRect: DOMRect,
+        rect: LookupRectEntity,
         cfi: string,
         word: ReadingAidWordEntity,
     ): void {
@@ -316,89 +264,8 @@ export class LookupService {
         this._lookupHostRepository.sendWordTapped(
             word,
             cfi,
-            this._convertToTopLevelRect(doc, domRect),
+            rect,
         );
-    }
-
-    /**
-     * Map the iframe-local range rect to the top-level WebView viewport by
-     * adding the section iframe's own position. In paginated column layout
-     * the iframe spans ALL columns inside a scrolling container, so the
-     * iframe-local rect is column-shifted (often off-screen) relative to
-     * what's visible; `frameElement`'s rect (same-origin) reflects that
-     * scroll + offset. A fixed-layout frame is drawn scaled to fit (gotcha
-     * #43), and the rect is in the document's own pixels, so it is scaled
-     * the same way. Flutter then adds the WebView's global origin. Falls
-     * back to the raw rect if the frame element is unreachable.
-     */
-    private _convertToTopLevelRect(doc: Document, domRect: DOMRect): LookupRectEntity {
-        const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
-        const originX = frameRect?.left ?? 0;
-        const originY = frameRect?.top ?? 0;
-        const scale = this._foliateReaderRepository.readFrameScale(doc);
-        return new LookupRectEntity(
-            originX + domRect.left * scale,
-            originY + domRect.top * scale,
-            domRect.width * scale,
-            domRect.height * scale,
-        );
-    }
-
-    /**
-     * Caret hit-test. `caretRangeFromPoint` is the WebKit / Blink standard
-     * (both engine families this app ships on); `caretPositionFromPoint`
-     * is the spec name some engines expose instead, used as a fallback.
-     */
-    private _findCaretRangeFromPoint(doc: Document, x: number, y: number): Range | null {
-        const docWithCaret: LookupCaretDocument = doc;
-        if (typeof docWithCaret.caretRangeFromPoint === 'function') {
-            return docWithCaret.caretRangeFromPoint(x, y);
-        }
-        if (typeof docWithCaret.caretPositionFromPoint === 'function') {
-            const pos = docWithCaret.caretPositionFromPoint(x, y);
-            if (!pos) {
-                return null;
-            }
-            const range = doc.createRange();
-            // Only the start is read; a start past the new range's end moves the end too.
-            range.setStart(pos.offsetNode, pos.offset);
-            return range;
-        }
-        return null;
-    }
-
-    /**
-     * The offset of the character under (x, y), given the caret the hit-test
-     * returned. `caretRangeFromPoint` answers with the nearest caret
-     * boundary, so a point on the far half of a glyph (right half across a
-     * line, lower half in vertical-rl) puts the caret AFTER that glyph: the
-     * character before the caret is the tapped one when one of its boxes
-     * holds the point. A point in neither glyph (the gap between lines) keeps
-     * the character after the caret. Works in UTF-16 units, like the rest of
-     * this file.
-     */
-    private _findCharOffsetAtPoint(
-        doc: Document,
-        node: Text,
-        caretOffset: number,
-        x: number,
-        y: number,
-    ): number {
-        if (caretOffset === 0) {
-            return caretOffset;
-        }
-        const before = doc.createRange();
-        before.setStart(node, caretOffset - 1);
-        before.setEnd(node, caretOffset);
-        const isBeforeTapped = Array.from(before.getClientRects())
-            .some((rect) => this._isPointInRect(x, y, rect));
-        return isBeforeTapped ? caretOffset - 1 : caretOffset;
-    }
-
-    // Edges count as inside, so a point on the line two glyphs share goes to the
-    // one before the caret.
-    private _isPointInRect(x: number, y: number, rect: DOMRect): boolean {
-        return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
     }
 
     private _onLookupError(): void {
