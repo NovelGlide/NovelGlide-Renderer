@@ -1,11 +1,11 @@
 import {
     buildFixedLayoutBook,
-    FixedLayoutRendererFake,
+    FakeTurningFixedLayoutRenderer,
     PageDirectionEnum,
     PageSpreadPlacementEnum,
     SpreadGroupingEnum,
-    type FixedLayoutBookFake,
-} from '../../../../support/FixedLayoutViewFake';
+    type FakeFixedLayoutBook,
+} from '../../../../support/FakeFixedLayoutView';
 
 /**
  * `FoliateFixedLayoutSpreadDataSource`: which key a spread has (the smallest
@@ -41,8 +41,8 @@ async function buildFinderAsync(): Promise<{
 }
 
 /** A renderer that has opened [book]. */
-function openRenderer(book: FixedLayoutBookFake): FixedLayoutRendererFake {
-    const renderer = document.createElement('foliate-fxl') as FixedLayoutRendererFake;
+function openRenderer(book: FakeFixedLayoutBook): FakeTurningFixedLayoutRenderer {
+    const renderer = document.createElement('foliate-fxl') as FakeTurningFixedLayoutRenderer;
     renderer.attach(null as never, book);
     return renderer;
 }

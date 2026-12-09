@@ -30,44 +30,44 @@ export enum PageSpreadPlacementEnum {
 }
 
 /** A spine item of a fixed-layout book: its id (its position as a string) and where its markup puts it in a spread. */
-export class FixedLayoutSectionFake extends FakeBookSection {
+export class FakeFixedLayoutSection extends FakeBookSection {
     constructor(id: string, readonly pageSpread: PageSpreadPlacementEnum | null = null) {
         super(id);
     }
 }
 
 /** The pages a spread holds, by the section each side shows. */
-export class FixedLayoutSpreadFake {
-    left?: FixedLayoutSectionFake;
+export class FakeFixedLayoutSpread {
+    left?: FakeFixedLayoutSection;
 
-    right?: FixedLayoutSectionFake;
+    right?: FakeFixedLayoutSection;
 
-    center?: FixedLayoutSectionFake;
+    center?: FakeFixedLayoutSection;
 }
 
 /** The `rendition` a fixed-layout book carries; the reader sets `spread` before a view opens it. */
-export class FixedLayoutRenditionFake {
+export class FakeFixedLayoutRendition {
     constructor(public spread: SpreadGroupingEnum) {}
 
     readonly layout = 'pre-paginated';
 }
 
 /** A fixed-layout book as a view opens it, one new book per view as the entry loader builds one. */
-export class FixedLayoutBookFake {
+export class FakeFixedLayoutBook {
     readonly toc: unknown[] = [];
 
-    readonly rendition = new FixedLayoutRenditionFake(SpreadGroupingEnum.None);
+    readonly rendition = new FakeFixedLayoutRendition(SpreadGroupingEnum.None);
 
-    constructor(readonly sections: FixedLayoutSectionFake[], readonly dir: PageDirectionEnum) {}
+    constructor(readonly sections: FakeFixedLayoutSection[], readonly dir: PageDirectionEnum) {}
 }
 
 /** Where a section sits in the spreads, as `getSpreadOf` answers. */
-export class FixedLayoutPlaceFake {
+export class FakeFixedLayoutPlace {
     constructor(readonly index: number, readonly side: SpreadSideEnum) {}
 }
 
 /** The `detail` of a `relocate` the renderer reports. */
-export class FixedLayoutRelocationFake {
+export class FakeFixedLayoutRelocation {
     readonly section: { current: number; total: number };
 
     readonly tocItem: { href: string };
@@ -84,7 +84,7 @@ export function buildFixedLayoutCfi(index: number): string {
 }
 
 /**
- * A document of a section: blank unless [FixedLayoutRendererFake.createDocument]
+ * A document of a section: blank unless [FakeTurningFixedLayoutRenderer.createDocument]
  * gives it one.
  */
 function buildBlankDocument(): Document {
@@ -100,19 +100,19 @@ function buildBlankDocument(): Document {
  * prototype of that element reaches it. It has no `page`, `pages`, `render` or
  * `setStyles` of a paginator's worth.
  */
-export class FixedLayoutRendererFake extends HTMLElement {
+export class FakeTurningFixedLayoutRenderer extends HTMLElement {
     rtl = false;
 
-    book: FixedLayoutBookFake | null = null;
+    book: FakeFixedLayoutBook | null = null;
 
     readonly setStyles = jest.fn();
 
     /** Gives section [index] its document when its page is shown; every renderer, a slot's included, asks this one. */
     static documentFactory: (index: number) => Document = buildBlankDocument;
 
-    private _view: FixedLayoutViewFake | null = null;
+    private _view: FakeFixedLayoutView | null = null;
 
-    private _spreads: FixedLayoutSpreadFake[] = [];
+    private _spreads: FakeFixedLayoutSpread[] = [];
 
     private _spreadIndex = -1;
 
@@ -121,12 +121,12 @@ export class FixedLayoutRendererFake extends HTMLElement {
     private _frames: FakeLoadedContent[] = [];
 
     /** Has the renderer report to [view] and show [book]'s spreads, as `View.open` does. */
-    attach(view: FixedLayoutViewFake, book: FixedLayoutBookFake): void {
+    attach(view: FakeFixedLayoutView, book: FakeFixedLayoutBook): void {
         this._view = view;
         this.book = book;
         this.rtl = book.dir === PageDirectionEnum.Rtl;
         this._spreads = book.rendition.spread === SpreadGroupingEnum.None
-            ? book.sections.map((section) => Object.assign(new FixedLayoutSpreadFake(), { center: section }))
+            ? book.sections.map((section) => Object.assign(new FakeFixedLayoutSpread(), { center: section }))
             : this._groupIntoPairs(book.sections);
     }
 
@@ -135,7 +135,7 @@ export class FixedLayoutRendererFake extends HTMLElement {
         const spread = this._spreads[this._spreadIndex];
         const section = spread?.center ?? (this._side === SpreadSideEnum.Left
             ? spread?.left ?? spread?.right : spread?.right ?? spread?.left);
-        return this.book!.sections.indexOf(section as FixedLayoutSectionFake);
+        return this.book!.sections.indexOf(section as FakeFixedLayoutSection);
     }
 
     /** The side of the spread the renderer stands on. */
@@ -144,17 +144,17 @@ export class FixedLayoutRendererFake extends HTMLElement {
     }
 
     /** Where [section] sits; `undefined` for a section no spread holds. */
-    getSpreadOf(section: FixedLayoutSectionFake): FixedLayoutPlaceFake | undefined {
+    getSpreadOf(section: FakeFixedLayoutSection): FakeFixedLayoutPlace | undefined {
         for (let index = 0; index < this._spreads.length; index++) {
             const { left, right, center } = this._spreads[index];
             if (left === section) {
-                return new FixedLayoutPlaceFake(index, SpreadSideEnum.Left);
+                return new FakeFixedLayoutPlace(index, SpreadSideEnum.Left);
             }
             if (right === section) {
-                return new FixedLayoutPlaceFake(index, SpreadSideEnum.Right);
+                return new FakeFixedLayoutPlace(index, SpreadSideEnum.Right);
             }
             if (center === section) {
-                return new FixedLayoutPlaceFake(index, SpreadSideEnum.Center);
+                return new FakeFixedLayoutPlace(index, SpreadSideEnum.Center);
             }
         }
         return undefined;
@@ -177,12 +177,12 @@ export class FixedLayoutRendererFake extends HTMLElement {
         await Promise.resolve();
         const spread = this._spreads[index];
         const shown = spread.center === undefined
-            ? [spread.left, spread.right].filter((section): section is FixedLayoutSectionFake => section !== undefined)
+            ? [spread.left, spread.right].filter((section): section is FakeFixedLayoutSection => section !== undefined)
             : [spread.center];
         this._side = spread.center === undefined ? this._chooseSide(spread, side) : SpreadSideEnum.Center;
         this._frames = shown.map((section) => {
             const sectionIndex = this.book!.sections.indexOf(section);
-            return new FakeLoadedContent(FixedLayoutRendererFake.documentFactory(sectionIndex), sectionIndex, new FakeOverlayer());
+            return new FakeLoadedContent(FakeTurningFixedLayoutRenderer.documentFactory(sectionIndex), sectionIndex, new FakeOverlayer());
         });
         this._frames.forEach((frame) => this._view!.dispatchEvent(new CustomEvent('load', {
             detail: { doc: frame.doc, index: frame.index },
@@ -203,7 +203,7 @@ export class FixedLayoutRendererFake extends HTMLElement {
             return;
         }
         // foliate destructures what `getSpreadOf` gives: a section in no spread throws here.
-        const { index, side } = this.getSpreadOf(section) as FixedLayoutPlaceFake;
+        const { index, side } = this.getSpreadOf(section) as FakeFixedLayoutPlace;
         await this.goToSpread(index, side);
     }
 
@@ -215,7 +215,7 @@ export class FixedLayoutRendererFake extends HTMLElement {
         await this.goToSpread(this._spreadIndex - 1, this.rtl ? SpreadSideEnum.Left : SpreadSideEnum.Right, 'page');
     }
 
-    private _chooseSide(spread: FixedLayoutSpreadFake, side: SpreadSideEnum): SpreadSideEnum {
+    private _chooseSide(spread: FakeFixedLayoutSpread, side: SpreadSideEnum): SpreadSideEnum {
         if (spread.left === undefined) {
             return SpreadSideEnum.Right;
         }
@@ -225,7 +225,7 @@ export class FixedLayoutRendererFake extends HTMLElement {
     private _report(reason: string): void {
         const index = this.index;
         const detail = Object.assign(
-            new FixedLayoutRelocationFake(index, buildFixedLayoutCfi(index), 0, this.book!.sections.length),
+            new FakeFixedLayoutRelocation(index, buildFixedLayoutCfi(index), 0, this.book!.sections.length),
             { reason },
         );
         this._view!.lastLocation = detail;
@@ -233,13 +233,13 @@ export class FixedLayoutRendererFake extends HTMLElement {
     }
 
     /** foliate's `open()` for `rendition.spread` other than `none`, line for line. */
-    private _groupIntoPairs(sections: FixedLayoutSectionFake[]): FixedLayoutSpreadFake[] {
+    private _groupIntoPairs(sections: FakeFixedLayoutSection[]): FakeFixedLayoutSpread[] {
         const isRtl = this.rtl;
-        const spreads: FixedLayoutSpreadFake[] = [new FixedLayoutSpreadFake()];
+        const spreads: FakeFixedLayoutSpread[] = [new FakeFixedLayoutSpread()];
         sections.forEach((section, i) => {
             const last = spreads[spreads.length - 1];
-            const newSpread = (): FixedLayoutSpreadFake => {
-                const spread = new FixedLayoutSpreadFake();
+            const newSpread = (): FakeFixedLayoutSpread => {
+                const spread = new FakeFixedLayoutSpread();
                 spreads.push(spread);
                 return spread;
             };
@@ -274,28 +274,28 @@ export class FixedLayoutRendererFake extends HTMLElement {
 }
 
 if (customElements.get('foliate-fxl') === undefined) {
-    customElements.define('foliate-fxl', FixedLayoutRendererFake);
+    customElements.define('foliate-fxl', FakeTurningFixedLayoutRenderer);
 }
 
 /**
  * A `<foliate-view>` standing in for foliate's, once it has opened a
- * fixed-layout book: its renderer is a {@link FixedLayoutRendererFake}, its
+ * fixed-layout book: its renderer is a {@link FakeTurningFixedLayoutRenderer}, its
  * `goLeft` and `goRight` turn as foliate's view does (left is the next page of
  * a right-to-left book), and the `load` and `relocate` events reach it as the
  * `View` relays them.
  */
-export class FixedLayoutViewFake extends FakeFoliateViewElement {
+export class FakeFixedLayoutView extends FakeFoliateViewElement {
     constructor() {
         super();
         this.isFixedLayout = true;
     }
 
     /** The renderer [open] made, kept with its own type. */
-    private _layout: FixedLayoutRendererFake | null = null;
+    private _layout: FakeTurningFixedLayoutRenderer | null = null;
 
-    readonly open = jest.fn(async (book: FixedLayoutBookFake) => {
+    readonly open = jest.fn(async (book: FakeFixedLayoutBook) => {
         this.book = book as never;
-        const renderer = document.createElement('foliate-fxl') as FixedLayoutRendererFake;
+        const renderer = document.createElement('foliate-fxl') as FakeTurningFixedLayoutRenderer;
         renderer.attach(this, book);
         this._layout = renderer;
         this.renderer = renderer as never;
@@ -316,7 +316,7 @@ export class FixedLayoutViewFake extends FakeFoliateViewElement {
     readonly goRight = jest.fn(() => (this.findLayout().rtl ? this.findLayout().prev() : this.findLayout().next()));
 
     /** The renderer, which exists once a book is opened. */
-    findLayout(): FixedLayoutRendererFake {
+    findLayout(): FakeTurningFixedLayoutRenderer {
         if (this._layout === null) {
             throw new Error('the fixed-layout view has no renderer before a book is opened');
         }
@@ -327,12 +327,12 @@ export class FixedLayoutViewFake extends FakeFoliateViewElement {
 const FIXED_LAYOUT_VIEW_TAG = 'fake-fixed-layout-view';
 
 if (customElements.get(FIXED_LAYOUT_VIEW_TAG) === undefined) {
-    customElements.define(FIXED_LAYOUT_VIEW_TAG, FixedLayoutViewFake);
+    customElements.define(FIXED_LAYOUT_VIEW_TAG, FakeFixedLayoutView);
 }
 
-/** A new {@link FixedLayoutViewFake}, made with [createElement] (the real one, not a test's spy). */
-export function createFixedLayoutViewFake(createElement: (tag: string) => HTMLElement): FixedLayoutViewFake {
-    return createElement(FIXED_LAYOUT_VIEW_TAG) as FixedLayoutViewFake;
+/** A new {@link FakeFixedLayoutView}, made with [createElement] (the real one, not a test's spy). */
+export function createFakeFixedLayoutView(createElement: (tag: string) => HTMLElement): FakeFixedLayoutView {
+    return createElement(FIXED_LAYOUT_VIEW_TAG) as FakeFixedLayoutView;
 }
 
 /** A book of [count] plain spine items, named by their position, grouped as [grouping] says. */
@@ -341,11 +341,11 @@ export function buildFixedLayoutBook(
     dir: PageDirectionEnum,
     grouping: SpreadGroupingEnum,
     placements: Array<PageSpreadPlacementEnum | null> = [],
-): FixedLayoutBookFake {
+): FakeFixedLayoutBook {
     const sections = Array.from({ length: count }, (_, index) => (
-        new FixedLayoutSectionFake(String(index), placements[index] ?? null)
+        new FakeFixedLayoutSection(String(index), placements[index] ?? null)
     ));
-    const book = new FixedLayoutBookFake(sections, dir);
+    const book = new FakeFixedLayoutBook(sections, dir);
     book.rendition.spread = grouping;
     return book;
 }

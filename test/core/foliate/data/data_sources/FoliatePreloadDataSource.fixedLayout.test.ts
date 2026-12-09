@@ -9,13 +9,13 @@ import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSl
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import {
     buildFixedLayoutBook,
-    createFixedLayoutViewFake,
+    createFakeFixedLayoutView,
     PageDirectionEnum,
     PageSpreadPlacementEnum,
     SpreadGroupingEnum,
     SpreadSideEnum,
-    type FixedLayoutViewFake,
-} from '../../../../support/FixedLayoutViewFake';
+    type FakeFixedLayoutView,
+} from '../../../../support/FakeFixedLayoutView';
 
 /**
  * Seven plain pages in pairs, left to right: the cover alone, then 1+2, 3+4
@@ -29,14 +29,14 @@ const CENTER_PLACEMENTS = [null, PageSpreadPlacementEnum.Center, PageSpreadPlace
 /** The slot roles a coordinator keeps; the voice is not among them on a fixed-layout book. */
 const SLOT_ROLES = ['active', 'next', 'prev'];
 
-let createdViews: FixedLayoutViewFake[] = [];
+let createdViews: FakeFixedLayoutView[] = [];
 
 const originalCreateElement = document.createElement.bind(document);
 jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     if (tag !== 'foliate-view') {
         return originalCreateElement(tag);
     }
-    const view = createFixedLayoutViewFake(originalCreateElement);
+    const view = createFakeFixedLayoutView(originalCreateElement);
     createdViews.push(view);
     return view;
 });
@@ -51,8 +51,8 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
     let warn: jest.SpyInstance;
 
     /** The view in the slot [role]. */
-    function findSlotView(role: FoliateSlotRoleEnum): FixedLayoutViewFake {
-        return container.querySelector(`[data-slot="${role}"]`) as FixedLayoutViewFake;
+    function findSlotView(role: FoliateSlotRoleEnum): FakeFixedLayoutView {
+        return container.querySelector(`[data-slot="${role}"]`) as FakeFixedLayoutView;
     }
 
     /** The `data-slot` of every view the container holds, sorted. */
@@ -61,7 +61,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
     }
 
     /** The sections whose documents [view] shows. */
-    function listShownSections(view: FixedLayoutViewFake): number[] {
+    function listShownSections(view: FakeFixedLayoutView): number[] {
         return view.findLayout().getContents().map((content) => content.index);
     }
 
@@ -77,7 +77,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         const build = (): ReturnType<typeof buildFixedLayoutBook> => buildFixedLayoutBook(
             count, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, placements,
         );
-        coordinator.setBookOpener(async () => build());
+        coordinator.setBookOpener(async () => build() as never);
         const active = findSlotView(FoliateSlotRoleEnum.Active);
         await active.open(build());
         const layout = active.findLayout();
@@ -271,7 +271,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         it('[F2] its slot is given up with one warning, and nothing is taken over from it', async () => {
             coordinator.setBookOpener(async () => buildFixedLayoutBook(
                 PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both,
-            ));
+            ) as never);
             const active = findSlotView(FoliateSlotRoleEnum.Active);
             await active.open(buildFixedLayoutBook(PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both));
             await active.findLayout().goToSpread(2, SpreadSideEnum.Left);

@@ -1,21 +1,9 @@
+import type { FixedLayout } from '@foliate/fixed-layout.js';
+import type { Paginator } from '@foliate/paginator.js';
+
 import { FoliateFixedLayoutOverlayDataSource } from './FoliateFixedLayoutOverlayDataSource';
 import type { FoliateStaleColumnizeDataSource } from './FoliateStaleColumnizeDataSource';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
-
-interface FoliatePaginatorElement extends HTMLElement {
-    render(): void;
-    setStyles(styles: string | [string, string]): void;
-    getContents(): FoliateLoadedContent[];
-}
-
-interface FoliateFixedLayoutElement extends HTMLElement {
-    getContents(): FoliateLoadedContent[];
-}
-
-interface FoliateFixedLayoutSpreadElement extends HTMLElement {
-    rtl: boolean;
-    goToSpread(index: number, side: string, reason?: string): Promise<unknown>;
-}
 
 /** What the container hands a `FoliatePatchDataSource`. */
 export interface FoliatePatchDataSourceDependencies {
@@ -80,10 +68,10 @@ export class FoliatePatchDataSource {
             return;
         }
 
-        const proto: FoliatePaginatorElement = paginator.prototype as FoliatePaginatorElement;
+        const proto: Paginator = paginator.prototype as Paginator;
         const stalePatcher: FoliateStaleColumnizeDataSource = this._foliateStaleColumnizeDataSource;
         const renderFoliate: () => void = proto.render;
-        proto.render = function renderUnlessBodyIsNull(this: FoliatePaginatorElement): void {
+        proto.render = function renderUnlessBodyIsNull(this: Paginator): void {
             // gotcha #16: skip a re-layout whose section doc has no body yet —
             // foliate would deref null `body.style` and throw. Permanent crash
             // guard (stays even if the gotcha #23 patch is removed).
@@ -106,7 +94,7 @@ export class FoliatePatchDataSource {
         // comment on `_setStylesWithGuardedCallbacks` and in CLAUDE.md gotcha #25.
         const setFoliateStyles: (styles: string | [string, string]) => void = proto.setStyles;
         proto.setStyles = function setStylesAndGuardCallbacks(
-            this: FoliatePaginatorElement,
+            this: Paginator,
             styles: string | [string, string],
         ): void {
             FoliatePatchDataSource._setStylesWithGuardedCallbacks(this, setFoliateStyles, styles);
@@ -132,11 +120,11 @@ export class FoliatePatchDataSource {
             return;
         }
 
-        const proto: FoliateFixedLayoutElement = fixedLayout.prototype as FoliateFixedLayoutElement;
+        const proto: FixedLayout = fixedLayout.prototype as FixedLayout;
         const mounter: FoliateFixedLayoutOverlayDataSource = this._fixedLayoutOverlayMounter;
         const dispatchFoliate: (event: Event) => boolean = proto.dispatchEvent;
         proto.dispatchEvent = function dispatchAfterMountingOverlayer(
-            this: FoliateFixedLayoutElement,
+            this: FixedLayout,
             event: Event,
         ): boolean {
             if (event.type === 'load') {
@@ -145,7 +133,7 @@ export class FoliatePatchDataSource {
             return dispatchFoliate.call(this, event);
         };
         proto.getContents = function getContentsWithOverlayers(
-            this: FoliateFixedLayoutElement,
+            this: FixedLayout,
         ): FoliateLoadedContent[] {
             return mounter.listContents(this);
         };
@@ -169,10 +157,10 @@ export class FoliatePatchDataSource {
             return;
         }
 
-        const proto = fixedLayout.prototype as FoliateFixedLayoutSpreadElement;
+        const proto = fixedLayout.prototype as FixedLayout;
         const goToFoliateSpread = proto.goToSpread;
         proto.goToSpread = function goToSpreadOnFirstPage(
-            this: FoliateFixedLayoutSpreadElement,
+            this: FixedLayout,
             index: number,
             side: string,
             reason?: string,
@@ -195,7 +183,7 @@ export class FoliatePatchDataSource {
      * only while the view is still live.
      */
     private static _setStylesWithGuardedCallbacks(
-        paginator: FoliatePaginatorElement,
+        paginator: Paginator,
         setFoliateStyles: (styles: string | [string, string]) => void,
         styles: string | [string, string],
     ): void {
@@ -219,7 +207,7 @@ export class FoliatePatchDataSource {
     }
 
     private static _findFontsReady(
-        paginator: FoliatePaginatorElement,
+        paginator: Paginator,
     ): Promise<FontFaceSet> | undefined {
         return paginator.getContents()[0]?.doc?.fonts?.ready;
     }
@@ -228,7 +216,7 @@ export class FoliatePatchDataSource {
      * `getContents()` is empty exactly when `#view` is null — the liveness
      * proxy for both guards.
      */
-    private static _isViewLive(paginator: FoliatePaginatorElement): boolean {
+    private static _isViewLive(paginator: Paginator): boolean {
         return paginator.getContents()[0]?.doc != null;
     }
 
@@ -238,7 +226,7 @@ export class FoliatePatchDataSource {
      * contextual type (loose lib signature under noImplicitAny).
      */
     private static _guardAnimationFrame(
-        paginator: FoliatePaginatorElement,
+        paginator: Paginator,
         requestFrame: typeof window.requestAnimationFrame,
     ): void {
         window.requestAnimationFrame = (onFrame) => requestFrame.call(
@@ -260,7 +248,7 @@ export class FoliatePatchDataSource {
      * per read) just makes this a no-op — safe degradation, not a new failure.
      */
     private static _guardFontsReady(
-        paginator: FoliatePaginatorElement,
+        paginator: Paginator,
         fontsReady: Promise<FontFaceSet>,
     ): () => void {
         const callNativeThen = fontsReady.then;

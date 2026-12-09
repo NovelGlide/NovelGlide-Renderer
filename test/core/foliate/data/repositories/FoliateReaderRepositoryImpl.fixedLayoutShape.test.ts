@@ -285,7 +285,7 @@ describe('how a fixed-layout book groups its pages', () => {
             container.id = 'container';
             host.attachShadow({ mode: 'open' }).appendChild(container);
             document.body.appendChild(host);
-            view.renderer = Object.assign(view.renderer, { shadowRoot: host.shadowRoot });
+            view.renderer.shadowRoot = host.shadowRoot;
             await page.graph.flutter.sendMainAsync({});
             page.loadSectionInView(page.createSectionDocument(), 0);
             const measure = jest.spyOn(view, 'getBoundingClientRect');

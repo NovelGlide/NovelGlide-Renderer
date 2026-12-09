@@ -8,12 +8,12 @@ import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sou
 import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import {
     buildFixedLayoutBook,
-    createFixedLayoutViewFake,
+    createFakeFixedLayoutView,
     PageDirectionEnum,
     SpreadGroupingEnum,
     SpreadSideEnum,
-    type FixedLayoutViewFake,
-} from '../../../../support/FixedLayoutViewFake';
+    type FakeFixedLayoutView,
+} from '../../../../support/FakeFixedLayoutView';
 
 /** Seven plain pages in pairs, left to right: the keys of the spreads are 0, 1, 3 and 5. */
 const PAIRED_PAGE_COUNT = 7;
@@ -21,7 +21,7 @@ const PAIRED_PAGE_COUNT = 7;
 const originalCreateElement = document.createElement.bind(document);
 jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     return tag === 'foliate-view'
-        ? createFixedLayoutViewFake(originalCreateElement)
+        ? createFakeFixedLayoutView(originalCreateElement)
         : originalCreateElement(tag);
 });
 
@@ -37,8 +37,8 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
     let coordinator: FoliatePreloadDataSource;
 
     /** The view in the slot [role]. */
-    function findSlotView(role: FoliateSlotRoleEnum): FixedLayoutViewFake {
-        return container.querySelector(`[data-slot="${role}"]`) as FixedLayoutViewFake;
+    function findSlotView(role: FoliateSlotRoleEnum): FakeFixedLayoutView {
+        return container.querySelector(`[data-slot="${role}"]`) as FakeFixedLayoutView;
     }
 
     /** The `data-slot` of every view the container holds, sorted. */
@@ -52,7 +52,7 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
 
     /** The active view shows the spread of section 1, both neighbours preloaded. */
     async function openFixedLayoutAsync(): Promise<void> {
-        coordinator.setBookOpener(async () => buildPairedBook());
+        coordinator.setBookOpener(async () => buildPairedBook() as never);
         const active = findSlotView(FoliateSlotRoleEnum.Active);
         await active.open(buildPairedBook());
         const layout = active.findLayout();
@@ -85,7 +85,7 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
         jest.restoreAllMocks();
         jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
             return tag === 'foliate-view'
-                ? createFixedLayoutViewFake(originalCreateElement)
+                ? createFakeFixedLayoutView(originalCreateElement)
                 : originalCreateElement(tag);
         });
     });
@@ -121,11 +121,11 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
             await openFixedLayoutAsync();
             coordinator.setTemporaryBookOpener(async () => buildFixedLayoutBook(
                 PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.None,
-            ));
+            ) as never);
             let shown: number[] = [];
 
             await coordinator.readLaidOutSectionAsync(5, () => {
-                const temporary = container.querySelector('[data-slot="temporary"]') as FixedLayoutViewFake;
+                const temporary = container.querySelector('[data-slot="temporary"]') as FakeFixedLayoutView;
                 shown = temporary.findLayout().getContents().map((content) => content.index);
             });
 
@@ -137,7 +137,7 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
             let shown: number[] = [];
 
             await coordinator.readLaidOutSectionAsync(5, () => {
-                const temporary = container.querySelector('[data-slot="temporary"]') as FixedLayoutViewFake;
+                const temporary = container.querySelector('[data-slot="temporary"]') as FakeFixedLayoutView;
                 shown = temporary.findLayout().getContents().map((content) => content.index);
             });
 

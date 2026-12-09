@@ -6,7 +6,9 @@ import type { FakeBookSection } from './FakeBookSection';
  * section on screen ([index]), and the spread and side each section is in
  * ([spreadOfSection] and [sideOfSection], by the section's position), which is
  * all the reader reads of it. It has no `page`, `pages` or `atStart` of a
- * paginator's worth: the reader must not need them.
+ * paginator's worth: the reader must not need them. It answers from a table
+ * and moves nowhere; `FakeTurningFixedLayoutRenderer` (`FakeFixedLayoutView.ts`)
+ * builds the spreads and turns them as foliate does, for the tests of turning.
  */
 export class FakeFixedLayoutRenderer extends FakeFoliateRenderer {
     /** The section on screen. */

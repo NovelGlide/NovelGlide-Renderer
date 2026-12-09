@@ -12,15 +12,15 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 import {
     buildFixedLayoutBook,
     buildFixedLayoutCfi,
-    createFixedLayoutViewFake,
-    FixedLayoutRendererFake,
+    createFakeFixedLayoutView,
+    FakeTurningFixedLayoutRenderer,
     PageDirectionEnum,
     PageSpreadPlacementEnum,
     SpreadGroupingEnum,
     SpreadSideEnum,
-    type FixedLayoutBookFake,
-    type FixedLayoutViewFake,
-} from '../../../../support/FixedLayoutViewFake';
+    type FakeFixedLayoutBook,
+    type FakeFixedLayoutView,
+} from '../../../../support/FakeFixedLayoutView';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionBridge';
 import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/FakeLayout';
@@ -48,7 +48,7 @@ import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/Foli
  * (a section in no spread, a preload that stalls, a shape change under it).
  */
 describe('a fixed-layout book as a reflowed one is', () => {
-    const page = new ReaderPage(createFixedLayoutViewFake);
+    const page = new ReaderPage(createFakeFixedLayoutView);
     const PAGE_COUNT = 7;
     const LAYOUT_CLASS_SHEET: FakeSheet = {};
     /** Three chapters over the pairs: sections 0-2, 3 and 4-6, so the spread 3+4 straddles two. */
@@ -66,18 +66,18 @@ describe('a fixed-layout book as a reflowed one is', () => {
     });
 
     afterEach(() => {
-        FixedLayoutRendererFake.documentFactory = () => document.implementation.createHTMLDocument('');
+        FakeTurningFixedLayoutRenderer.documentFactory = () => document.implementation.createHTMLDocument('');
         page.tearDown();
         tearDownLayout();
     });
 
     /** The view that holds the slot [role] now. */
-    function findViewIn(role: string): FixedLayoutViewFake {
-        return page.views.find((view) => view.getAttribute('data-slot') === role && view.isConnected) as FixedLayoutViewFake;
+    function findViewIn(role: string): FakeFixedLayoutView {
+        return page.views.find((view) => view.getAttribute('data-slot') === role && view.isConnected) as FakeFixedLayoutView;
     }
 
     /** The fixed-layout renderer of the view in viewport. */
-    function findLayout(): FixedLayoutRendererFake {
+    function findLayout(): FakeTurningFixedLayoutRenderer {
         return (findViewIn('active')).findLayout();
     }
 
@@ -97,7 +97,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         dir: PageDirectionEnum,
         count: number,
         placements: Array<PageSpreadPlacementEnum | null> = [],
-    ): FixedLayoutBookFake {
+    ): FakeFixedLayoutBook {
         const book = buildFixedLayoutBook(count, dir, SpreadGroupingEnum.None, placements);
         return Object.assign(book, {
             toc: CHAPTER_STARTS.map((start) => ({ label: `c${start}`, href: String(start) })),
@@ -454,7 +454,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         /** Section [index]'s page: the text [textOf] gives it, or no text at all. */
         function layOutPages(textOf: (index: number) => string | null): void {
             const docs = new Map<number, Document>();
-            FixedLayoutRendererFake.documentFactory = (index) => {
+            FakeTurningFixedLayoutRenderer.documentFactory = (index) => {
                 if (!docs.has(index)) {
                     const text = textOf(index);
                     docs.set(index, layOut(text === null ? '<img>' : `<p id="a">${text}</p>`, TEXT_SHEET).doc);

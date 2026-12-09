@@ -1,3 +1,4 @@
+import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { buildReadAloudService } from '../../../../support/ReadAloudServiceBuilder';
 import { ReportedErrors } from '../../../../support/ReportedErrors';
 
@@ -28,7 +29,7 @@ class FakeFailingRenderer {
 
     constructor(private readonly _error: Error) {}
 
-    readonly getContents = jest.fn(() => {
+    readonly getContents = jest.fn((): FakeLoadedContent[] => {
         if (this.isReadingFails) {
             throw this._error;
         }

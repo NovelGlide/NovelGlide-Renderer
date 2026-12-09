@@ -6,6 +6,9 @@ export class FakeEmptyBook {
 
     readonly dir = 'ltr';
 
+    /** No layout of its own, so a reflowed book; a fixed-layout fake gives `pre-paginated` and its spread. */
+    rendition: { layout?: string; spread?: string } = {};
+
     constructor(readonly sections: FakeBookSection[] = []) {}
 }
 

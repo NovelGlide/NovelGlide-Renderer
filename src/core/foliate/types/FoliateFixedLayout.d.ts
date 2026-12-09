@@ -14,5 +14,14 @@ declare module '@foliate/fixed-layout.js' {
         getSpreadOf(
             section: import('./FoliateSection').FoliateSection,
         ): import('./FoliateFixedLayoutSpreadPlace').FoliateFixedLayoutSpreadPlace | undefined;
+
+        /** Whether the book reads right to left, so a spread's first page is its right one. */
+        readonly rtl: boolean;
+
+        /** Shows spread [index], arriving on [side]. */
+        goToSpread(index: number, side: string, reason?: string): Promise<unknown>;
+
+        /** The frames on screen, one per page of the spread. */
+        getContents(): import('./FoliateLoadedContent').FoliateLoadedContent[];
     }
 }
