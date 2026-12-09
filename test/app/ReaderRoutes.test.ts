@@ -13,7 +13,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
 const mockRenderer = new FakeFoliateRenderer();
 
 // `FoliatePreloadDataSource` creates 3 `<foliate-view>` instances per
-// reader: active (first), prev (second), next (third). Bridge handlers
+// reader: active (first), prev (second), next (third). FoliateReaderRepositoryImpl handlers
 // (`main`, `goto`, `prevPage`, `nextPage`, etc.) route through
 // `coordinator.activeView`, which delegates to the FIRST slot. Tests must
 // assert against that active slot specifically — `mockView` (kept for
@@ -75,7 +75,7 @@ import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextM
 import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FakeFlutterChannel } from '../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../support/FakeFlutterChannelDataSource';
 import { FlutterRouteCaller } from '../support/FlutterRouteCaller';
 import { ReaderGraph } from '../support/ReaderGraph';
 import { loadBookContentCss, removeCssComments } from '../support/BookContentCss';
@@ -170,7 +170,7 @@ class FakeLaidOutChapter {
 }
 
 /// The active view is the FIRST `<foliate-view>` the coordinator creates.
-/// Bridge methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
+/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
 /// `init`, `resolveNavigation`) all route to this slot via
 /// `coordinator.activeView` → `FoliateReaderRepositoryImpl.view` (a getter, not a field).
 function findActiveView(): FakeFoliateViewElement {
@@ -300,7 +300,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         // text-mark service's (CLAUDE.md §Services).
         describe('the page colour is not the reader\'s', () => {
             it('leaves Flutter\'s page colour route to the text-mark service', () => {
-                const channel = new FakeFlutterChannel();
+                const channel = new FakeFlutterChannelDataSource();
                 graph.buildRouteServices(channel);
                 const routes = channel.registerMock.mock.calls.map((call: unknown[]) => call[0]);
 
@@ -308,7 +308,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
 
             it('holds no page colour of its own', () => {
-                for (const service of graph.buildRouteServices(new FakeFlutterChannel())) {
+                for (const service of graph.buildRouteServices(new FakeFlutterChannelDataSource())) {
                     expect(['pageColor', '_pageColor', 'setPageColor'].filter((member) => member in service)).toEqual([]);
                 }
             });
@@ -326,7 +326,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             + 'never fetching the book itself', async () => {
             await flutter.sendMainAsync({});
 
-            // Bridge handlers route through `coordinator.activeView`,
+            // FoliateReaderRepositoryImpl handlers route through `coordinator.activeView`,
             // which is the first slot the coordinator created.
             expect(findActiveView().open).toHaveBeenCalledWith(loaderBook);
             expect(global.fetch).not.toHaveBeenCalled();

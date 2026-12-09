@@ -27,7 +27,7 @@ class FakeLookupView {
  * The foliate bridge `LookupService` reads: a view whose paginator holds
  * [contents], and whose `getCFI` gives the same CFI for every position.
  */
-export class FakeLookupBridge {
+export class FakeLookupReaderRepository {
     readonly view: FakeLookupView;
 
     constructor(contents: FakeLoadedContent[] = [], cfi: string = 'epubcfi(/6/4!/4/2/1:0)') {

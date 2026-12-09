@@ -22,7 +22,7 @@ class FakeResolvingView {
 }
 
 /** A bridge whose page move rejects with [error]. */
-class FakeRejectingFollowBridge {
+class FakeRejectingFollowReaderRepository {
     readonly view = new FakeResolvingView();
 
     readonly getAllLoadedContents = jest.fn().mockReturnValue([]);
@@ -49,7 +49,7 @@ describe('ReadAloudService — errors the page follow rejects with', () => {
 
     it('narrationFollowCfi whose page move rejects: the rejection is reported', async () => {
         const error = new Error('page move failed');
-        buildReadAloudService(reported.flutterChannelDataSource, new FakeRejectingFollowBridge(error) as never);
+        buildReadAloudService(reported.flutterChannelDataSource, new FakeRejectingFollowReaderRepository(error) as never);
 
         reported.flutterChannelDataSource.receive('narrationFollowCfi', { cfi: 'epubcfi(/6/4!/4/2/1:0)' });
         await reported.settleAsync();

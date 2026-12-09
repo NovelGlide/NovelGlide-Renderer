@@ -2,9 +2,9 @@ import { SearchHostRepositoryImpl } from '@src/features/search/data/repositories
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { SearchService } from '@src/features/search/domain/services/SearchService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
 
 /** foliate's renderer of the open book, which shows no section. */
@@ -24,16 +24,16 @@ class FakeView {
 }
 
 /** The bridge that holds the open book's view. */
-class FakeFoliateBridge {
+class FakeFoliateReaderRepository {
     readonly view = new FakeView();
 }
 
 describe('SearchService', () => {
-    let foliateReaderRepository: FakeFoliateBridge;
+    let foliateReaderRepository: FakeFoliateReaderRepository;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        foliateReaderRepository = new FakeFoliateBridge();
+        foliateReaderRepository = new FakeFoliateReaderRepository();
     });
 
     describe('constructor', () => {

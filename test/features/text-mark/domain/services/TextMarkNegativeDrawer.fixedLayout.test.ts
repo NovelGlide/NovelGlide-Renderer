@@ -8,7 +8,7 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextMarkNegativeDrawer } from '@src/features/text-mark/domain/services/TextMarkNegativeDrawer';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { buildTextNode, layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
@@ -25,7 +25,7 @@ import { NEGATIVE_MARK_OUTSET_PX as OUTSET, readNegativeShapes } from '../../../
  * switched on after the page was laid out).
  */
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const dictionaries = new FakeReadingDictionaries();
 
 const CHARACTER_PX = 10;
@@ -38,7 +38,7 @@ class FakeChineseBook {
 }
 
 /** What the aid reads of the reader: the book, whether it is fixed-layout, and the stubs of what reserves room. */
-class FakeKindOfBookBridge {
+class FakeKindOfBookReaderRepository {
     readonly view: { book: FakeChineseBook; renderer: { getContents: () => FakeLoadedContent[] } };
 
     readonly applyRootClass = jest.fn();
@@ -55,7 +55,7 @@ class FakeKindOfBookBridge {
 /** The right edge of the one box the mark over the whole sentence is drawn with, with the aid in zhuyin mode on a book of the given kind. */
 function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const service = new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: new FakeKindOfBookBridge(isFixedLayout) as never,
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: new FakeKindOfBookReaderRepository(isFixedLayout) as never,
     });
     flutterChannelDataSource.receive('setReadingAid', {
         enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'zh', toneSandhi: true,

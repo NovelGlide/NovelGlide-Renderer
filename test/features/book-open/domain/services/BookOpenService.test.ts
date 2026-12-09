@@ -10,7 +10,7 @@ import { BookOpenHostRepositoryImpl } from '@src/features/book-open/data/reposit
 import { BookOpenService } from '@src/features/book-open/domain/services/BookOpenService';
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
@@ -39,7 +39,7 @@ describe('BookOpenService', () => {
 
     it('registers the main route and no other', () => {
         const { foliateReaderRepository, readAloudService, pageNavigationService } = page.graph;
-        const channel = new FakeFlutterChannel();
+        const channel = new FakeFlutterChannelDataSource();
 
         new BookOpenService({ bookOpenHostRepository: new BookOpenHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository, readAloudService, pageNavigationService });
 

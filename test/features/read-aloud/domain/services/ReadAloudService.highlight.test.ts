@@ -20,7 +20,7 @@ import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/reposit
 import * as CFI from '@foliate/epubcfi.js';
 
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { buildReadAloudServiceMarking } from '../../../../support/ReadAloudServiceBuilder';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
@@ -31,7 +31,7 @@ import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTex
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
-import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionBridge';
+import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionReaderRepository';
 import { type FakeOverlayerMark } from '../../../../support/FakeOverlayerMark';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
@@ -105,7 +105,7 @@ import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../..
  * - a settled relayout follows the element again and measures it again.
  */
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockRegister = flutterChannelDataSource.registerMock;
 const mockSend = flutterChannelDataSource.sendMock;
 
@@ -233,7 +233,7 @@ class FakeReaderRenderer {
 }
 
 /** The reader API a service is built over: the view, the documents loaded, and the voice's sections. */
-class FakeReaderBridge {
+class FakeReaderReaderRepository {
     readonly findPageIndexOfRect = jest.fn((rect: DOMRect) => Math.floor(rect.left / PAGE_WIDTH));
 
     readonly view: FakeReaderView;
@@ -289,14 +289,14 @@ class FakeReader {
     }
 
     /** The reader API the service, and the real `TextMarkService` it marks the text through, are built over. */
-    buildApi(): FakeReaderBridge {
-        const foliateReaderRepository = new FakeReaderBridge(this);
+    buildApi(): FakeReaderReaderRepository {
+        const foliateReaderRepository = new FakeReaderReaderRepository(this);
         readerByApi.set(foliateReaderRepository, this);
         return foliateReaderRepository;
     }
 
     /** The real `TextMarkService` over [foliateReaderRepository], built once for this reader. */
-    listTextMarksOver(foliateReaderRepository: FakeReaderBridge): TextMarkService {
+    listTextMarksOver(foliateReaderRepository: FakeReaderReaderRepository): TextMarkService {
         if (this._textMarkService === null) {
             const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
             this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
@@ -309,13 +309,13 @@ class FakeReader {
 const readerByApi = new WeakMap<object, FakeReader>();
 
 /** Builds the service over [foliateReaderRepository], which the reader built, with the real `TextMarkService` and the reader's finder. It registers its routes when built. */
-function buildReadAloudServiceOverApi(foliateReaderRepository: FakeReaderBridge): ReadAloudService {
+function buildReadAloudServiceOverApi(foliateReaderRepository: FakeReaderReaderRepository): ReadAloudService {
     const reader = readerByApi.get(foliateReaderRepository) as FakeReader;
     return buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, reader.listTextMarksOver(foliateReaderRepository), reader.readableFinder);
 }
 
 /** A page change over [foliateReaderRepository]: the reader draws the marks in the documents it loaded since. */
-function changePage(foliateReaderRepository: FakeReaderBridge): void {
+function changePage(foliateReaderRepository: FakeReaderReaderRepository): void {
     (readerByApi.get(foliateReaderRepository) as FakeReader).listTextMarksOver(foliateReaderRepository).drawInNewlyLoadedDocuments();
 }
 

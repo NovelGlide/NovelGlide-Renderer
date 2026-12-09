@@ -35,23 +35,15 @@ snapshot repositories for that book. The package registers nothing in a
 service locator: you wire it.
 
 A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
-the same way and is shown page by page as its author drew it. The core
-repository's `isFixedLayout` says so once `init` has completed. On such a book
-the font size, line height, colour and justification settings do nothing, so
-an app can hide those controls. One page or two side by side follows the
-column count the app asks for, as for a reflowed book, and a page is a spread:
-the page numbers `setState` reports count spreads within the chapter the table
-of contents marks. Highlights, text selection, word lookup, footnote sheets,
-search marks and image taps work on the pages that have text or images.
-Read-aloud works (`getReadAloudSentences`, the highlight and the follow): a
-page is one sentence source, a page with only pictures has no sentences, and
-the page `setState` reports is always a spread's first page, whichever side it
-was entered from. A page turn lands on a preloaded neighbouring spread when it
-has loaded, as in a reflowed book, in the direction the book's own page
-direction gives; a direction an app overrides is not read specially. What does
-nothing on a fixed-layout book: the font size, line height, colour and
-justification settings, and the reading aid (it draws no pinyin, zhuyin or
-kana). Preloading was measured in Chromium, not on a device's web view.
+the same way and is shown page by page as its author drew it. One page or two
+side by side follows the column count the app asks for, as for a reflowed
+book, and a page is a spread: the page numbers `setState` reports count
+spreads within the chapter the table of contents marks, and always name a
+spread's first page. Highlights, text selection, word lookup, footnote
+sheets, search marks, image taps and read-aloud work on the pages that have
+text or images (a page with only pictures has no sentences). The font size,
+line height, colour and justification settings and the reading aid do
+nothing on such a book; the package does not report the layout.
 
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.

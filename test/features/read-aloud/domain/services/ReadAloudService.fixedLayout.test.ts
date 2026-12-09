@@ -7,10 +7,10 @@ import { BookTextReadableService } from '@src/core/book-text/domain/services/Boo
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { buildReadAloudService, buildReadAloudServiceMarking } from '../../../../support/ReadAloudServiceBuilder';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
-import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionBridge';
+import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionReaderRepository';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
@@ -30,7 +30,7 @@ import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
  * shown).
  */
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
 const mockRegister = flutterChannelDataSource.registerMock;
 
@@ -46,7 +46,7 @@ class FakeSpineSection {
 }
 
 /** The reader the service is built over. */
-class FakeSpreadBridge {
+class FakeSpreadReaderRepository {
     readonly isFixedLayout = true;
 
     readonly findPageIndexOfRect = jest.fn(() => 0);
@@ -122,10 +122,10 @@ describe('ReadAloudService over a fixed-layout spread', () => {
     });
 
     /** The service, with the real mark service, over a spread of both pages, the reader standing at [shown]. */
-    function buildServiceOverSpread(shown: number): [FakeSpreadBridge, FakeLoadedContent<FakeOverlayer>, FakeLoadedContent<FakeOverlayer>] {
+    function buildServiceOverSpread(shown: number): [FakeSpreadReaderRepository, FakeLoadedContent<FakeOverlayer>, FakeLoadedContent<FakeOverlayer>] {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
-        const foliateReaderRepository = new FakeSpreadBridge([left, right], shown);
+        const foliateReaderRepository = new FakeSpreadReaderRepository([left, right], shown);
         const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
         const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextReadableService());
@@ -153,7 +153,7 @@ describe('ReadAloudService over a fixed-layout spread', () => {
     it('[S13] the section in view is the one the reader says it stands at, not the first document it holds', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
-        const foliateReaderRepository = new FakeSpreadBridge([right, left], LEFT_SECTION);
+        const foliateReaderRepository = new FakeSpreadReaderRepository([right, left], LEFT_SECTION);
 
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportCurrentSection();
 

@@ -10,7 +10,7 @@ import { TextMarkService } from '@src/features/text-mark/domain/services/TextMar
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
@@ -75,7 +75,7 @@ class FakeTextMarkReader {
     }
 }
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
 /** A real reading aid over [reader]. */
 function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService {

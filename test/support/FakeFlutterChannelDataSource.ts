@@ -7,7 +7,7 @@ import { FlutterChannelDataSource } from '@src/core/flutter/data/data_sources/Fl
  * which routes it listens to. Nothing reaches `window.appApi` unless the test
  * calls `setChannel`.
  */
-export class FakeFlutterChannel extends FlutterChannelDataSource {
+export class FakeFlutterChannelDataSource extends FlutterChannelDataSource {
     /** Called with the arguments of every `send`, exactly as the service passed them. */
     readonly sendMock = jest.fn();
 

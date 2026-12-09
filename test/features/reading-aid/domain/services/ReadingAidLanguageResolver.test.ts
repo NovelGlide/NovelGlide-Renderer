@@ -27,32 +27,32 @@ import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/e
 import { ReadingAidLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLanguageEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
-import { FakeLanguageBridge } from '../../../../support/FakeLanguageBridge';
+import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 
 // A factory for a minimal foliate bridge that exposes just the fields
 // ReadingAidLanguageResolver consumes: `view.book?.metadata?.language`.
-function makeFoliateBridgeWithLanguage(language: unknown = undefined): FakeLanguageBridge {
-    return new FakeLanguageBridge(language);
+function makeFoliateReaderRepositoryWithLanguage(language: unknown = undefined): FakeLanguageReaderRepository {
+    return new FakeLanguageReaderRepository(language);
 }
 
 /** A view of a book that names a language, and counts how many times the book is read. */
 class ReadCountingView {
     readCount = 0;
 
-    private readonly _book: FakeLanguageBridge['view']['book'];
+    private readonly _book: FakeLanguageReaderRepository['view']['book'];
 
     constructor(language: unknown) {
-        this._book = new FakeLanguageBridge(language).view.book;
+        this._book = new FakeLanguageReaderRepository(language).view.book;
     }
 
-    get book(): FakeLanguageBridge['view']['book'] {
+    get book(): FakeLanguageReaderRepository['view']['book'] {
         this.readCount += 1;
         return this._book;
     }
 }
 
 /** A bridge whose view counts how many times its book is read. */
-class ReadCountingBridge {
+class ReadCountingReaderRepository {
     readonly view: ReadCountingView;
 
     constructor(language: unknown) {
@@ -70,7 +70,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('language="japanese" always resolves to "ja" regardless '
             + 'of book dc:language', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh-Hant');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh-Hant');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
             resolver.setLanguage(ReadingAidLanguageEnum.Japanese);
 
@@ -79,7 +79,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('language="chinese" always resolves to "zh" regardless '
             + 'of book dc:language', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('ja');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('ja');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
             resolver.setLanguage(ReadingAidLanguageEnum.Chinese);
 
@@ -95,14 +95,14 @@ describe('ReadingAidLanguageResolver', () => {
         //              array form, array with ja first}.
 
         it('"ja" → "ja" (exact match — most common JP tag)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('ja');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('ja');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
         });
 
         it('"ja-JP" → "ja" (BCP-47 subtag, startsWith("ja"))', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('ja-JP');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('ja-JP');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
@@ -110,7 +110,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('"JA" → "ja" (uppercase — function lowercases before '
             + 'startsWith check)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('JA');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('JA');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
@@ -119,28 +119,28 @@ describe('ReadingAidLanguageResolver', () => {
         it('"jp" → "ja" (non-standard jp prefix covered by '
             + 'startsWith("jp") branch — mutation pin: removing that branch '
             + 'would make this resolve to "zh")', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('jp');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('jp');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
         });
 
         it('"zh" → "zh" (Chinese)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
         });
 
         it('"zh-Hant" → "zh" (Traditional Chinese BCP-47)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh-Hant');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh-Hant');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
         });
 
         it('"zh-CN" → "zh" (Simplified Chinese)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh-CN');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh-CN');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
@@ -148,7 +148,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('"en" → "zh" (non-CJK language defaults to Chinese, '
             + '預設 ZH)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('en');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('en');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
@@ -156,7 +156,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('empty string "" → "zh" (absent / malformed tag '
             + 'defaults to Chinese)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
@@ -165,7 +165,7 @@ describe('ReadingAidLanguageResolver', () => {
         it('null book (no dc:language) → "zh" (boundary: '
             + 'foliateReaderRepository.view.book is null)', () => {
             // view.book is null when no EPUB is loaded.
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage();
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage();
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
@@ -173,14 +173,14 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('dc:language as array ["ja", "en"] → "ja" '
             + '(epub.js may return an array; first entry is used)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage(['ja', 'en']);
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage(['ja', 'en']);
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
         });
 
         it('dc:language as array ["zh-Hant"] → "zh"', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage(['zh-Hant']);
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage(['zh-Hant']);
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh);
@@ -194,7 +194,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('calling resolveLanguage twice returns the same value '
             + 'and the view.book property is only read once (cache hit)', () => {
-            const foliateReaderRepository = new ReadCountingBridge('ja');
+            const foliateReaderRepository = new ReadCountingReaderRepository('ja');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             resolver.resolveLanguage();
@@ -212,7 +212,7 @@ describe('ReadingAidLanguageResolver', () => {
         it('setLanguage to a different value clears the cached '
             + 'resolution so the next resolveLanguage re-computes', () => {
             // Start with 'auto' + a ZH book → resolves to 'zh'.
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             const first = resolver.resolveLanguage();
@@ -226,7 +226,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('setLanguage with the same value is a no-op — '
             + '_resolvedLanguage is NOT cleared (idempotence)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             resolver.setLanguage(ReadingAidLanguageEnum.Auto); // already 'auto' (default)
@@ -242,7 +242,7 @@ describe('ReadingAidLanguageResolver', () => {
 
         it('sequence auto→japanese→chinese produces the expected '
             + 'language at each step (multi-step state-transition)', () => {
-            const foliateReaderRepository = makeFoliateBridgeWithLanguage('zh');
+            const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage('zh');
             const resolver = new ReadingAidLanguageResolver(foliateReaderRepository as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Zh); // auto → zh
@@ -259,7 +259,7 @@ describe('ReadingAidLanguageResolver', () => {
 
     describe('resolveLanguage — a jp-prefixed tag that does not end in jp', () => {
         it('"jpn" → "ja" (the jp prefix alone is enough)', () => {
-            const resolver = new ReadingAidLanguageResolver(makeFoliateBridgeWithLanguage('jpn') as never);
+            const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage('jpn') as never);
 
             expect(resolver.resolveLanguage()).toBe(ReadingAidLookupLanguageEnum.Ja);
         });
@@ -270,7 +270,7 @@ describe('ReadingAidLanguageResolver', () => {
             ['zhuyin', ReadingAidNotationEnum.Zhuyin],
             ['pinyin', ReadingAidNotationEnum.Pinyin],
         ])('has no notation to annotate it with, whichever Chinese one is on (%s)', (_name, mode) => {
-            const resolver = new ReadingAidLanguageResolver(makeFoliateBridgeWithLanguage('zh') as never);
+            const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage('zh') as never);
 
             expect(resolver.resolveNotation('abc 123', mode)).toBeNull();
             expect(resolver.resolveNotation('', mode)).toBeNull();
@@ -281,7 +281,7 @@ describe('ReadingAidLanguageResolver', () => {
         it.each(['zh-Hant', 'zh-TW', 'zh-HK', 'zh-MO'])(
             '"%s" is traditional even when the section holds a simplified-only character',
             (tag) => {
-                const resolver = new ReadingAidLanguageResolver(makeFoliateBridgeWithLanguage(tag) as never);
+                const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage(tag) as never);
 
                 expect(resolver.detectBookScript('这')).toBe(ReadingAidBookScriptEnum.Hant);
             },
@@ -290,7 +290,7 @@ describe('ReadingAidLanguageResolver', () => {
         it.each(['zh-Hans', 'zh-CN', 'zh-SG', 'zh-MY'])(
             '"%s" is simplified even when the section holds only characters both scripts share',
             (tag) => {
-                const resolver = new ReadingAidLanguageResolver(makeFoliateBridgeWithLanguage(tag) as never);
+                const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage(tag) as never);
 
                 expect(resolver.detectBookScript('漢字')).toBe(ReadingAidBookScriptEnum.Hans);
             },

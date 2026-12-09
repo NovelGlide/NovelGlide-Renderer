@@ -22,13 +22,13 @@ jest.mock('@foliate/overlayer.js', () => ({
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const dictionaries = new FakeReadingDictionaries();
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -57,7 +57,7 @@ class FakeShownView {
 }
 
 /** The reader API the aid reads: the view, whether the book is fixed-layout, and the stubs of what reserves room. */
-class FakeShownBridge {
+class FakeShownReaderRepository {
     readonly view: FakeShownView;
 
     readonly applyRootClass = jest.fn();
@@ -86,7 +86,7 @@ function buildSvgPage(index: number): FakeLoadedContent<SpyOverlayer> {
 }
 
 /** The aid over [bridge], on, in [mode], with its first pass done. */
-async function startAidAsync(bridge: FakeShownBridge, mode: string): Promise<ReadingAidService> {
+async function startAidAsync(bridge: FakeShownReaderRepository, mode: string): Promise<ReadingAidService> {
     const service = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: bridge as never });
     flutterChannelDataSource.receive('setReadingAid', { enabled: true, zhReadingMode: mode, language: 'auto', toneSandhi: true });
     await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
@@ -122,7 +122,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         ['pinyin', 'hanyuPinyin'],
     ])('[S5] %s mode: no page of a spread is drawn on at load, on a page change, or after the mode changes, and no error goes to the host', async (_name, mode) => {
         const pages = [buildTextPage(1), buildTextPage(2)];
-        const bridge = new FakeShownBridge(true, pages);
+        const bridge = new FakeShownReaderRepository(true, pages);
         const service = await startAidAsync(bridge, mode);
 
         service.annotateActive(bridge.view as never, pages[0].doc);
@@ -138,7 +138,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
 
     it('[S5] switching it off and on again draws nothing either, and the layout of no page is changed', async () => {
         const pages = [buildTextPage(1)];
-        const bridge = new FakeShownBridge(true, pages);
+        const bridge = new FakeShownReaderRepository(true, pages);
         await startAidAsync(bridge, 'taiwanZhuyin');
 
         flutterChannelDataSource.receive('setReadingAid', { enabled: false, zhReadingMode: 'taiwanZhuyin', language: 'auto', toneSandhi: true });
@@ -150,7 +150,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
 
     it('[B6] a spread with a page that is an SVG with no body draws nothing on either page, and sends no error', async () => {
         const pages = [buildSvgPage(1), buildTextPage(2)];
-        const bridge = new FakeShownBridge(true, pages);
+        const bridge = new FakeShownReaderRepository(true, pages);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
 
         service.annotateActive(bridge.view as never, pages[1].doc);
@@ -166,7 +166,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         ['a reflowed', false, 1],
     ])('[S5] a page of %s book that loads while the aid is on is given room for readings %i time(s)', async (_name, isFixedLayout, count) => {
         const pages = [buildTextPage(1)];
-        const bridge = new FakeShownBridge(isFixedLayout, pages);
+        const bridge = new FakeShownReaderRepository(isFixedLayout, pages);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
         bridge.applyRootClass.mockClear();
 
@@ -176,7 +176,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
     });
 
     it('[S5] the zhuyin the mark would reach over is not drawn: the aid does not say it draws zhuyin', async () => {
-        const bridge = new FakeShownBridge(true, [buildTextPage(1)]);
+        const bridge = new FakeShownReaderRepository(true, [buildTextPage(1)]);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
 
         expect(service.isDrawingZhuyinInDocument).toBe(false);
@@ -184,7 +184,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
 
     it('[S5] a reflowed book, as the control, is drawn on and says it draws zhuyin', async () => {
         const pages = [buildTextPage(0)];
-        const bridge = new FakeShownBridge(false, pages);
+        const bridge = new FakeShownReaderRepository(false, pages);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
 
         service.annotateActive(bridge.view as never, pages[0].doc);

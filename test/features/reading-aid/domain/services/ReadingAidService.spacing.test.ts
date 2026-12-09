@@ -16,10 +16,10 @@ jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
 const ABOVE = 'reader-reading-aid';
 const RIGHT = 'reader-reading-aid-zhuyin';

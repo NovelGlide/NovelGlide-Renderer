@@ -1,12 +1,12 @@
 import type { FoliateCfiTarget } from '@src/core/foliate/types/FoliateCfiTarget';
 import { buildReadAloudService } from '../../../../support/ReadAloudServiceBuilder';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
 import { layOut, tearDownLayout, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
 /**
  * The chapter of the read-aloud test book that hides text:
@@ -28,7 +28,7 @@ const CHAPTER = '<p id="seen">這一句看得到。</p>'
     + '<p id="squeezed" class="squeezed">擠進一個像素。</p>'
     + '<p id="last">最後這一句看得到。</p>';
 
-/** What a test gives {@link buildFoliateBridge}. */
+/** What a test gives {@link buildFoliateReaderRepository}. */
 class FakeApiConfig {
     constructor(
         /** The view in viewport first, then the slots. */
@@ -91,7 +91,7 @@ class FakeFollowView {
 }
 
 /** A reader API whose page moves of a voice go through the bridge's own follower. */
-class FakeFollowBridge {
+class FakeFollowReaderRepository {
     readonly view: FakeFollowView;
 
     readonly isPageMoving = false;
@@ -136,8 +136,8 @@ class FakeFollowBridge {
 }
 
 /** A reader API over [config]. */
-function buildFoliateBridge(config: FakeApiConfig): FakeFollowBridge {
-    return new FakeFollowBridge(config);
+function buildFoliateReaderRepository(config: FakeApiConfig): FakeFollowReaderRepository {
+    return new FakeFollowReaderRepository(config);
 }
 
 /** Flutter asks the reader to show [cfi]; resolves once every page move that follows has settled. */
@@ -166,7 +166,7 @@ describe('ReadAloudService following text no page shows', () => {
     // page stays.
     it('[defect] after the transparent paragraph, the paragraph moved out of the layout leaves the page where it is', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync('1#clear');
@@ -181,7 +181,7 @@ describe('ReadAloudService following text no page shows', () => {
         ['squeezed into a box too small to see', 'squeezed'],
     ])('text %s does not bring back a page the reader turned away', async (_label, id) => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync(`1#${id}`);
@@ -194,7 +194,7 @@ describe('ReadAloudService following text no page shows', () => {
         ['the next sentence that shows', 'last'],
     ])('%s brings back a page the reader turned away', async (_label, id) => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync(`1#${id}`);
@@ -206,7 +206,7 @@ describe('ReadAloudService following text no page shows', () => {
     it('text moved out of the layout in a section a slot has laid out does not turn there', async () => {
         const shown = layOut('<p id="before">上一章。</p>', SHEET);
         const next = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig(
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig(
             [new FakeLoadedContent(shown.doc, 0), new FakeLoadedContent(next.doc, 1)],
             isOnShownPage,
         ));
@@ -221,7 +221,7 @@ describe('ReadAloudService following text no page shows', () => {
         const shown = layOut('<p id="before">上一章。</p>', SHEET);
         const windowless = document.implementation.createHTMLDocument('section');
         windowless.body.innerHTML = CHAPTER;
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig(
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig(
             [new FakeLoadedContent(shown.doc, 0), new FakeLoadedContent(windowless, 1)],
             isOnShownPage,
         ));
@@ -234,7 +234,7 @@ describe('ReadAloudService following text no page shows', () => {
 
     it('judges the first character a position names in a section document, whose nodes are the frame\'s own', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
         const probe = jest.spyOn(doc.defaultView!.Range.prototype, 'setEnd');
 
@@ -251,7 +251,7 @@ describe('ReadAloudService following a position that starts in an element', () =
 
     it('turns to a paragraph a position names by the element itself, whose start has no characters to narrow', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
         foliateReaderRepository.view.resolveCFI = () => new FakeElementItselfTarget(1, 'last');
         buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 

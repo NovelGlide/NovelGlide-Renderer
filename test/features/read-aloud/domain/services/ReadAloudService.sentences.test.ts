@@ -1,7 +1,7 @@
 import * as CFI from '@foliate/epubcfi.js';
 
 import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentencesEntity';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
 import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/ReadAloudSentenceSplitter';
@@ -10,8 +10,8 @@ import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSigna
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
 import {
-    FakeLaidOutSectionBridge, FakeLinklessSpineBook, FakeSpineSection,
-} from '../../../../support/FakeLaidOutSectionBridge';
+    FakeLaidOutSectionReaderRepository, FakeLinklessSpineBook, FakeSpineSection,
+} from '../../../../support/FakeLaidOutSectionReaderRepository';
 import {
     layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle,
 } from '../../../../support/FakeLayout';
@@ -53,11 +53,11 @@ import {
  * Builds the service over [foliateReaderRepository]. It registers its routes when built, and the
  * tests reach it through them.
  */
-function buildReadAloudServiceOver(foliateReaderRepository: FakeLaidOutSectionBridge): void {
+function buildReadAloudServiceOver(foliateReaderRepository: FakeLaidOutSectionReaderRepository): void {
     buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
 }
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockRegister = flutterChannelDataSource.registerMock;
 const mockSend = flutterChannelDataSource.sendMock;
 
@@ -99,13 +99,13 @@ function layOutSectionDoc(bodyHtml: string): Document {
  * A reader API over [SECTIONS] whose `readLaidOutSectionAsync` hands a read
  * the document [layOutAsync] gives for the section, or rejects as it does.
  */
-function buildFoliateBridge(layOutAsync: (index: number) => Promise<Document>): FakeLaidOutSectionBridge {
-    return new FakeLaidOutSectionBridge(new FakeLinklessSpineBook(SECTIONS), layOutAsync);
+function buildFoliateReaderRepository(layOutAsync: (index: number) => Promise<Document>): FakeLaidOutSectionReaderRepository {
+    return new FakeLaidOutSectionReaderRepository(new FakeLinklessSpineBook(SECTIONS), layOutAsync);
 }
 
 /** A reader API whose section [INDEX] is [doc]; every other section fails to lay out. */
-function buildFoliateBridgeWith(doc: Document): FakeLaidOutSectionBridge {
-    return buildFoliateBridge(async (index) => {
+function buildFoliateReaderRepositoryWith(doc: Document): FakeLaidOutSectionReaderRepository {
+    return buildFoliateReaderRepository(async (index) => {
         if (index !== INDEX) {
             throw new Error('section could not be laid out');
         }
@@ -115,7 +115,7 @@ function buildFoliateBridgeWith(doc: Document): FakeLaidOutSectionBridge {
 
 /** Builds the service over [doc] as section [INDEX]. */
 function serve(doc: Document): void {
-    buildReadAloudServiceOver(buildFoliateBridgeWith(doc));
+    buildReadAloudServiceOver(buildFoliateReaderRepositoryWith(doc));
 }
 
 function findHandler(route: string): (data: unknown) => void {
@@ -263,7 +263,7 @@ describe('ReadAloudService — readAloudSentences from the section start', () =>
             + '<p>He <b>came</b> home. She <a href="#x">left</a> early.</p>',
         );
         const other = layOutSectionDoc('<p>Another section.</p>');
-        buildReadAloudServiceOver(buildFoliateBridge(async (index) => (index === INDEX ? doc : other)));
+        buildReadAloudServiceOver(buildFoliateReaderRepository(async (index) => (index === INDEX ? doc : other)));
 
         askSentences(buildRequestFromSectionStart('r-1', 10));
 
@@ -772,7 +772,7 @@ describe('ReadAloudService — failures and malformed requests', () => {
         ['readAloudSentences', (requestId) => buildRequestFromSectionStart(requestId, 1)],
         ['readAloudSentenceBefore', (requestId) => buildRequestBefore(requestId, null)],
     ])('answers %s on a section that cannot be laid out as failed, with a warning', async (route, buildRequest) => {
-        buildReadAloudServiceOver(buildFoliateBridge(async () => { throw new Error('section could not be laid out'); }));
+        buildReadAloudServiceOver(buildFoliateReaderRepository(async () => { throw new Error('section could not be laid out'); }));
 
         findHandler(route)(buildRequest('r-1'));
 
@@ -853,7 +853,7 @@ describe('ReadAloudService — overlapping requests', () => {
         const slow = layOutSectionDoc('<p>Slow section.</p>');
         const fast = layOutSectionDoc('<p>Fast section.</p>');
         const slowSectionSignal = new SharedSignalEntity();
-        buildReadAloudServiceOver(buildFoliateBridge(async (index) => {
+        buildReadAloudServiceOver(buildFoliateReaderRepository(async (index) => {
             if (index === 0) {
                 await slowSectionSignal.promise;
                 return slow;
@@ -1073,7 +1073,7 @@ describe('ReadAloudService — empty replies and unknown sections', () => {
         ['readAloudSentences', (requestId) => ({ ...buildRequestFromSectionStart(requestId, 1), sectionHref: 'OEBPS/missing.xhtml' })],
         ['readAloudSentenceBefore', (requestId) => ({ ...buildRequestBefore(requestId, null), sectionHref: 'OEBPS/missing.xhtml' })],
     ])('answers %s for a section href the book does not have as failed, with a warning', async (route, buildRequest) => {
-        const foliateReaderRepository = buildFoliateBridgeWith(layOutSectionDoc('<p>One.</p>'));
+        const foliateReaderRepository = buildFoliateReaderRepositoryWith(layOutSectionDoc('<p>One.</p>'));
         buildReadAloudServiceOver(foliateReaderRepository);
 
         findHandler(route)(buildRequest('r-1'));
@@ -1090,7 +1090,7 @@ describe('ReadAloudService — empty replies and unknown sections', () => {
         ['readAloudSentenceBefore', (requestId) => buildRequestBefore(requestId, null)],
     ])('warns on %s that the section was unreadable, with the cause', async (route, buildRequest) => {
         const cause = new Error('section could not be laid out');
-        buildReadAloudServiceOver(buildFoliateBridge(async () => { throw cause; }));
+        buildReadAloudServiceOver(buildFoliateReaderRepository(async () => { throw cause; }));
 
         findHandler(route)(buildRequest('r-1'));
         await waitForReplyAsync('r-1');
@@ -1310,7 +1310,7 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
     it('answers no sentence for each of five end chapters of only images, each laid out for its read', async () => {
         const ids = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'];
         const laidOut: number[] = [];
-        const foliateReaderRepository = buildFoliateBridge(async (index) => {
+        const foliateReaderRepository = buildFoliateReaderRepository(async (index) => {
             laidOut.push(index);
             return layOutSectionDoc(`<p><img alt=""/></p><p class="gone">ad ${index}</p>`);
         });
@@ -1332,7 +1332,7 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
 
     it('reads the laid-out document, never the parsed one', async () => {
         const laidOut = layOutSectionDoc('<p>laid out</p>');
-        const foliateReaderRepository = buildFoliateBridgeWith(laidOut);
+        const foliateReaderRepository = buildFoliateReaderRepositoryWith(laidOut);
         const createDocument = jest.fn(async () => layOutSectionDoc('<p>parsed, never sent</p>'));
         foliateReaderRepository.view.book.sections = SECTIONS.map(({ id }) => new FakeSpineSection(id, createDocument));
         buildReadAloudServiceOver(foliateReaderRepository);
@@ -1346,7 +1346,7 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
 
     it('finds a section whose file name foliate keeps escaped', async () => {
         const doc = layOutSectionDoc('<p>q</p>');
-        const foliateReaderRepository = buildFoliateBridge(async () => doc);
+        const foliateReaderRepository = buildFoliateReaderRepository(async () => doc);
         foliateReaderRepository.view.book.sections = [new FakeSpineSection('OEBPS/q%26a.xhtml')];
         buildReadAloudServiceOver(foliateReaderRepository);
 

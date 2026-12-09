@@ -43,13 +43,13 @@ jest.mock('@foliate/footnotes.js', () => {
 
 import { FootnoteHostRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteHostRepositoryImpl';
 import { FootnoteHandler } from '@foliate/footnotes.js';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
 import type { FoliateHrefTarget } from '@src/core/foliate/types/FoliateHrefTarget';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
 const OPS = 'http://www.idpf.org/2007/ops';
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
 
 /** The fake handler the service under test created. */

@@ -1,4 +1,4 @@
-import type { FakeFlutterChannel } from './FakeFlutterChannel';
+import type { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 
 /**
  * Flutter sending to the page: calls the callback a service registered for a
@@ -9,7 +9,7 @@ import type { FakeFlutterChannel } from './FakeFlutterChannel';
  * so a test names the route, never the service that holds it.
  */
 export class FlutterRouteCaller {
-    constructor(private readonly _flutterChannelDataSource: FakeFlutterChannel) {}
+    constructor(private readonly _flutterChannelDataSource: FakeFlutterChannelDataSource) {}
 
     /** The route Flutter opens a book with; [data] is what Flutter sends, `{}` for none. */
     sendMainAsync(data: unknown = {}): Promise<void> {

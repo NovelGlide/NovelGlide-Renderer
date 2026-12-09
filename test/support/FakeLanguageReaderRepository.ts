@@ -26,7 +26,7 @@ class FakeLanguageView {
  * lookup consumes, `view.book?.metadata?.language`: the language [language]
  * names as the book's `dc:language`; none for undefined.
  */
-export class FakeLanguageBridge {
+export class FakeLanguageReaderRepository {
     readonly view: FakeLanguageView;
 
     constructor(language: unknown = undefined) {

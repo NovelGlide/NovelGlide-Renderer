@@ -1,10 +1,10 @@
 import { ImageTapImageRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
 import { ImageTapHostRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { firePointer } from '../../../../support/FirePointer';
 import { waitUntilAsync } from '../../../../support/WaitUntil';
-import { FakeFoliateBlobRegistry } from '../../../../support/FakeFoliateBlobRegistry';
+import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDataSource';
 
 /**
  * `ImageTapService`: which gestures on a picture open it in the host's
@@ -42,14 +42,14 @@ async function settleAsync(isOpened?: () => boolean): Promise<void> {
 }
 
 describe('ImageTapService', () => {
-    let channel: FakeFlutterChannel;
-    let registry: FakeFoliateBlobRegistry;
+    let channel: FakeFlutterChannelDataSource;
+    let registry: FakeFoliateBlobDataSource;
     let service: ImageTapService;
     let image: HTMLImageElement;
 
     beforeEach(() => {
-        channel = new FakeFlutterChannel();
-        registry = new FakeFoliateBlobRegistry();
+        channel = new FakeFlutterChannelDataSource();
+        registry = new FakeFoliateBlobDataSource();
         registry.getMock.mockReturnValue(new Blob(['png-bytes'], { type: 'image/png' }));
         service = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }), foliateReaderRepository: FIXED_LAYOUT_BOOK });
         document.body.innerHTML = '<img id="pic" src="blob:http://x/one">';

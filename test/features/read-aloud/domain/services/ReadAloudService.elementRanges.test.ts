@@ -2,12 +2,12 @@ import * as CFI from '@foliate/epubcfi.js';
 
 import type { ReadAloudElementRangeEntity } from '@src/features/read-aloud/domain/entities/ReadAloudElementRangeEntity';
 import type { ReadAloudSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceEntity';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
 import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
-import { FakeLaidOutSectionBridge, FakeSpineBook, FakeSpineSection } from '../../../../support/FakeLaidOutSectionBridge';
+import { FakeLaidOutSectionReaderRepository, FakeSpineBook, FakeSpineSection } from '../../../../support/FakeLaidOutSectionReaderRepository';
 import {
     layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle,
 } from '../../../../support/FakeLayout';
@@ -45,7 +45,7 @@ import {
  *   the other read-aloud requests are.
  */
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockRegister = flutterChannelDataSource.registerMock;
 const mockSend = flutterChannelDataSource.sendMock;
 
@@ -91,13 +91,13 @@ function layOutSectionDoc(bodyHtml: string): Document {
  * A reader API over [SECTIONS] whose `readLaidOutSectionAsync` hands a read
  * the document [layOutAsync] gives for the section, or rejects as it does.
  */
-function buildFoliateBridge(layOutAsync: (index: number) => Promise<Document>): FakeLaidOutSectionBridge {
-    return new FakeLaidOutSectionBridge(new FakeSpineBook(SECTIONS), layOutAsync);
+function buildFoliateReaderRepository(layOutAsync: (index: number) => Promise<Document>): FakeLaidOutSectionReaderRepository {
+    return new FakeLaidOutSectionReaderRepository(new FakeSpineBook(SECTIONS), layOutAsync);
 }
 
 /** Builds the service over [doc] as section [INDEX]; every other section fails to lay out. */
-function serve(doc: Document): FakeLaidOutSectionBridge {
-    const foliateReaderRepository = buildFoliateBridge(async (index) => {
+function serve(doc: Document): FakeLaidOutSectionReaderRepository {
+    const foliateReaderRepository = buildFoliateReaderRepository(async (index) => {
         if (index !== INDEX) {
             throw new Error('section could not be laid out');
         }
@@ -322,7 +322,7 @@ describe('ReadAloudService — readAloudElementRanges against readAloudSentences
     it('reads a section that is not on screen, by its href, and writes its own CFIs', async () => {
         const onScreen = layOutSectionDoc('<p id="a">On screen.</p>');
         const offScreen = layOutSectionDoc('<p id="a">Off screen.</p>');
-        const foliateReaderRepository = buildFoliateBridge(async (index) => (index === 2 ? offScreen : onScreen));
+        const foliateReaderRepository = buildFoliateReaderRepository(async (index) => (index === 2 ? offScreen : onScreen));
         buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
 
         const ranges = await askElementRangesAsync(['a'], 'OEBPS/ch2.xhtml');

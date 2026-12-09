@@ -1,8 +1,8 @@
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 
-import { FakeBooklessFoliateBridge } from './FakeBooklessFoliateBridge';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
+import { FakeBooklessFoliateReaderRepository } from './FakeBooklessFoliateReaderRepository';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from './PlainReadingAidService';
 
 /**
@@ -13,8 +13,8 @@ import { createPlainReadingAidService } from './PlainReadingAidService';
 export class FakeTextMarkService extends TextMarkService {
     constructor() {
         super({
-            textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource: new FakeFlutterChannel() }),
-            foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
+            textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource: new FakeFlutterChannelDataSource() }),
+            foliateReaderRepository: new FakeBooklessFoliateReaderRepository() as never,
             readingAidService: createPlainReadingAidService(),
         });
         jest.spyOn(this, 'setLayerRanges').mockImplementation(() => undefined);

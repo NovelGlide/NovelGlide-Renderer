@@ -49,7 +49,7 @@ class FakeFailingView {
 }
 
 /** A bridge over a view that throws [error] when asked for the page in view once told to. */
-class FakeFailingBridge {
+class FakeFailingReaderRepository {
     readonly view: FakeFailingView;
 
     readonly getAllLoadedContents = jest.fn().mockReturnValue([]);
@@ -80,11 +80,11 @@ class FakeFailingBridge {
 
 describe('ReadAloudService — errors the answer rejects with', () => {
     let error: Error;
-    let bridge: FakeFailingBridge;
+    let bridge: FakeFailingReaderRepository;
 
     /** The service, its view throwing `error` when asked for the page in view once told to. */
     function buildReadAloudServiceOver(): void {
-        bridge = new FakeFailingBridge(error);
+        bridge = new FakeFailingReaderRepository(error);
         buildReadAloudService(reported.flutterChannelDataSource, bridge as never);
     }
 

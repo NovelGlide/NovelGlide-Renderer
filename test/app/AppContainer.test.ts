@@ -20,13 +20,13 @@ jest.mock('awilix/browser', () => {
 // The real bridge, noting the moment it is built.
 jest.mock('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl', () => {
     const actual = jest.requireActual('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl');
-    class RecordingFoliateBridge extends actual.FoliateReaderRepositoryImpl {
+    class RecordingFoliateReaderRepository extends actual.FoliateReaderRepositoryImpl {
         constructor(...args: unknown[]) {
             mockStartupOrder.push('FoliateReaderRepositoryImpl');
             super(...args);
         }
     }
-    return { ...actual, FoliateReaderRepositoryImpl: RecordingFoliateBridge };
+    return { ...actual, FoliateReaderRepositoryImpl: RecordingFoliateReaderRepository };
 });
 
 import * as fs from 'fs';

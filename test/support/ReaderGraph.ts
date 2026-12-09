@@ -32,14 +32,14 @@ import { ReadingAidService } from '@src/features/reading-aid/domain/services/Rea
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
-import { FakeFoliateBlobRegistry } from './FakeFoliateBlobRegistry';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
+import { FakeFoliateBlobDataSource } from './FakeFoliateBlobDataSource';
 import { FlutterRouteCaller } from './FlutterRouteCaller';
 
 /**
  * The reader's parts built by hand, each with the `<Class>Dependencies` the
- * container hands it, over a `FakeFlutterChannel` and a
- * `FakeFoliateBlobRegistry`: the five reader services, the four
+ * container hands it, over a `FakeFlutterChannelDataSource` and a
+ * `FakeFoliateBlobDataSource`: the five reader services, the four
  * `reader/` runners, and the services they call (`ReadAloudService` builds its own
  * runners), one of each, with no Awilix in between. The seven foliate listeners are set the way `AppContainer.start()`
  * sets them, before anything connects. Build it in `beforeEach`, after the
@@ -47,12 +47,12 @@ import { FlutterRouteCaller } from './FlutterRouteCaller';
  * bridge reads `#app` when built.
  */
 export class ReaderGraph {
-    readonly flutterChannelDataSource = new FakeFlutterChannel();
+    readonly flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
     /** Flutter sending to the routes the services registered on `flutterChannelDataSource`. */
     readonly flutter = new FlutterRouteCaller(this.flutterChannelDataSource);
 
-    readonly foliateBlobDataSource = new FakeFoliateBlobRegistry();
+    readonly foliateBlobDataSource = new FakeFoliateBlobDataSource();
 
     readonly foliateStaleColumnizeDataSource = new FoliateStaleColumnizeDataSource();
 
@@ -150,7 +150,7 @@ export class ReaderGraph {
     }
 
     /** The five services Flutter's routes were once one class, built again over [flutterChannelDataSource], so a test reads the routes they alone register. */
-    buildRouteServices(flutterChannelDataSource: FakeFlutterChannel): object[] {
+    buildRouteServices(flutterChannelDataSource: FakeFlutterChannelDataSource): object[] {
         const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService } = this;
         return [
             new BookOpenService({ bookOpenHostRepository: new BookOpenHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readAloudService, pageNavigationService }),

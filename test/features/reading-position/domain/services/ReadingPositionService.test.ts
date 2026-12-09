@@ -9,7 +9,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
 import { ReadingPositionHostRepositoryImpl } from '@src/features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
@@ -37,7 +37,7 @@ describe('ReadingPositionService', () => {
     }
 
     it('registers no route: it only tells Flutter', () => {
-        const channel = new FakeFlutterChannel();
+        const channel = new FakeFlutterChannelDataSource();
 
         new ReadingPositionService({ readingPositionHostRepository: new ReadingPositionHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository: page.graph.foliateReaderRepository });
 

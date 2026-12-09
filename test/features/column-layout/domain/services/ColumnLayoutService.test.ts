@@ -8,7 +8,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
 
 import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
 import { ColumnLayoutHostRepositoryImpl } from '@src/features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
@@ -39,7 +39,7 @@ describe('ColumnLayoutService', () => {
     }
 
     it('registers setSpreadMode and setMaxInlineSize, and no other route', () => {
-        const channel = new FakeFlutterChannel();
+        const channel = new FakeFlutterChannelDataSource();
 
         new ColumnLayoutService({
             columnLayoutHostRepository: new ColumnLayoutHostRepositoryImpl({ flutterChannelDataSource: channel }),

@@ -64,7 +64,7 @@ export class FakeSpineView {
  * A reader API over a spine whose `readLaidOutSectionAsync` hands a read the
  * document [layOutAsync] gives for the section, or rejects as it does.
  */
-export class FakeLaidOutSectionBridge {
+export class FakeLaidOutSectionReaderRepository {
     readonly view: FakeSpineView;
 
     readonly readLaidOutSectionAsync = jest.fn(

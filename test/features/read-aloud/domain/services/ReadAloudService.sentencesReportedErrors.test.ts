@@ -45,7 +45,7 @@ class FakeThrowingCfiView {
 }
 
 /** A bridge over a view whose `getCFI` throws [error]. */
-class FakeThrowingCfiBridge {
+class FakeThrowingCfiReaderRepository {
     readonly view: FakeThrowingCfiView;
 
     readonly readLaidOutSectionAsync = jest.fn();
@@ -67,7 +67,7 @@ describe('ReadAloudService — errors an answer rejects with', () => {
 
     it.each(REQUESTS)('%s whose section position cannot be written: the rejection is reported', async (route, request) => {
         const error = new Error('getCFI failed');
-        buildReadAloudService(reported.flutterChannelDataSource, new FakeThrowingCfiBridge(error) as never);
+        buildReadAloudService(reported.flutterChannelDataSource, new FakeThrowingCfiReaderRepository(error) as never);
 
         reported.flutterChannelDataSource.receive(route, request);
         await reported.settleAsync();

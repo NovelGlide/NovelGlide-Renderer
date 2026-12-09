@@ -22,7 +22,7 @@ import {
     type FakeFixedLayoutView,
 } from '../../../../support/FakeFixedLayoutView';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
-import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionBridge';
+import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionReaderRepository';
 import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/FakeLayout';
 import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';

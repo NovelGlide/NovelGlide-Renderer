@@ -7,6 +7,6 @@ class FakeBooklessView {
  * The bridge of a page nobody opened a book on: a service built over it answers
  * only what needs no book, and reads nothing from the view.
  */
-export class FakeBooklessFoliateBridge {
+export class FakeBooklessFoliateReaderRepository {
     readonly view = new FakeBooklessView();
 }

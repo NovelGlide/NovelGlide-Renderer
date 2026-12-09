@@ -65,7 +65,7 @@ class PagedBookView {
 }
 
 /** The bridge over a paged book: every page move goes through the book's queue, a voice's through the bridge's own follower. */
-export class PagedBookBridge {
+export class PagedBookReaderRepository {
     readonly view: PagedBookView;
 
     isRectOnCurrentPage?: (rect: unknown) => boolean;
@@ -240,8 +240,8 @@ export class PagedBookFake {
     }
 
     /** The bridge / foliate view surface the services under test read. */
-    buildApi(): PagedBookBridge {
-        return new PagedBookBridge(this);
+    buildApi(): PagedBookReaderRepository {
+        return new PagedBookReaderRepository(this);
     }
 
     /** Whether a page move is under way. */

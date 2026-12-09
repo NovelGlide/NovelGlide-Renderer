@@ -2,8 +2,8 @@ import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/da
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
-import { FakeBooklessFoliateBridge } from './FakeBooklessFoliateBridge';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
+import { FakeBooklessFoliateReaderRepository } from './FakeBooklessFoliateReaderRepository';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 
 /**
  * A real `ReadingAidService` over a book with no language and no view of its
@@ -11,10 +11,10 @@ import { FakeFlutterChannel } from './FakeFlutterChannel';
  * characters can be looked up, where a zhuyin column sits).
  */
 export function createPlainReadingAidService(
-    flutterChannelDataSource: FakeFlutterChannel = new FakeFlutterChannel(),
+    flutterChannelDataSource: FakeFlutterChannelDataSource = new FakeFlutterChannelDataSource(),
 ): ReadingAidService {
     return new ReadingAidService({
         readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-        foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
+        foliateReaderRepository: new FakeBooklessFoliateReaderRepository() as never,
     });
 }

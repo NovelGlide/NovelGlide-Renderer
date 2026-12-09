@@ -1,12 +1,12 @@
 import type { FoliateCfiTarget } from '@src/core/foliate/types/FoliateCfiTarget';
 import { buildReadAloudService } from '../../../../support/ReadAloudServiceBuilder';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
 const mockRegister = flutterChannelDataSource.registerMock;
 
@@ -45,7 +45,7 @@ function collectSent(route: string): any[] {
     return mockSend.mock.calls.filter((c: unknown[]) => c[0] === route).map((c) => c[1]);
 }
 
-/** What a test gives {@link buildFoliateBridge}; every field has a default. */
+/** What a test gives {@link buildFoliateReaderRepository}; every field has a default. */
 class FakeApiConfig {
     sections: FakeSection[] = [];
 
@@ -113,7 +113,7 @@ class FakeFollowView {
 }
 
 /** A reader API whose page moves of a voice go through the bridge's own follower. */
-class FakeFollowBridge {
+class FakeFollowReaderRepository {
     readonly view: FakeFollowView;
 
     readonly getAllLoadedContents: jest.Mock;
@@ -165,17 +165,17 @@ class FakeFollowBridge {
  * A reader API whose page of any character comes from the config's layout:
  * page 0 is the visible one.
  */
-function buildFoliateBridge(config: FakeApiConfig): FakeFollowBridge {
+function buildFoliateReaderRepository(config: FakeApiConfig): FakeFollowReaderRepository {
     const layout: Layout = config.layout;
     Range.prototype.getBoundingClientRect = function rectOf(this: Range): DOMRect {
         const page = layout(this.startContainer, this.startOffset);
         return new DOMRect(page * PAGE, 0, 10, 10);
     };
-    return new FakeFollowBridge(config);
+    return new FakeFollowReaderRepository(config);
 }
 
 /** Builds the service over [foliateReaderRepository], which registers the routes the tests send through. */
-function buildReadAloudServiceOver(foliateReaderRepository: FakeFollowBridge): void {
+function buildReadAloudServiceOver(foliateReaderRepository: FakeFollowReaderRepository): void {
     buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 }
 
@@ -186,7 +186,7 @@ describe('ReadAloudService — spine, follow by CFI', () => {
 
     describe('readAloudSpine', () => {
         it('answers every spine section in order, by file name, marking the non-linear ones', () => {
-            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
+            const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig({
                 sections: [
                     new FakeSection('OEBPS/cover.xhtml'),
                     new FakeSection('OEBPS/notes.xhtml', 'no'),
@@ -221,8 +221,8 @@ describe('ReadAloudService — spine, follow by CFI', () => {
             return node.textContent === 'aaaa' ? 0 : 1;
         }
 
-        function createFollowingService(): FakeFollowBridge {
-            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
+        function createFollowingService(): FakeFollowReaderRepository {
+            const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig({
                 sections: [new FakeSection('a'), new FakeSection('b'), new FakeSection('c'), new FakeSection('d')],
                 contents: [new FakeLoadedContent(doc, 0)],
                 layout: findPageOf,
@@ -278,7 +278,7 @@ describe('ReadAloudService — spine, follow by CFI', () => {
         });
 
         it('navigates when nothing is laid out', async () => {
-            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({ sections: [new FakeSection('a')], contents: [], cfis }));
+            const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig({ sections: [new FakeSection('a')], contents: [], cfis }));
             buildReadAloudServiceOver(foliateReaderRepository);
 
             findHandler('narrationFollowCfi')({ cfi: 'onScreen' });
@@ -335,7 +335,7 @@ describe('ReadAloudService — spine, follow by CFI', () => {
         });
 
         it('judges a position at the very end of its text by the position itself', async () => {
-            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
+            const foliateReaderRepository = buildFoliateReaderRepository(new FakeApiConfig({
                 sections: [new FakeSection('a')],
                 contents: [new FakeLoadedContent(doc, 0)],
                 layout: () => 1,

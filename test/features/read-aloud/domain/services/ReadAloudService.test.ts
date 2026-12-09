@@ -1,5 +1,5 @@
 import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudService, buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
@@ -71,7 +71,7 @@ class FakeView {
  * The part of the reader the read-aloud routes reach: a book of one section
  * with a table of contents of no entry, shown in the one document the view holds.
  */
-class FakeSectionBridge {
+class FakeSectionReaderRepository {
     readonly doc = document.implementation.createHTMLDocument('section');
 
     readonly view: unknown;
@@ -119,12 +119,12 @@ async function flushAsync(): Promise<void> {
 }
 
 describe('ReadAloudService', () => {
-    let flutterChannelDataSource: FakeFlutterChannel;
-    let bridge: FakeSectionBridge;
+    let flutterChannelDataSource: FakeFlutterChannelDataSource;
+    let bridge: FakeSectionReaderRepository;
 
     beforeEach(() => {
-        flutterChannelDataSource = new FakeFlutterChannel();
-        bridge = new FakeSectionBridge();
+        flutterChannelDataSource = new FakeFlutterChannelDataSource();
+        bridge = new FakeSectionReaderRepository();
     });
 
     afterEach(() => {

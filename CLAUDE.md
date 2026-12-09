@@ -58,8 +58,8 @@ code cannot tell you. Other docs:
 ## Hard constraints
 
 - `foliate-js` is a git submodule: an edit there never ships. Patch foliate
-  from our bundle: prototype wraps in `FoliatePatchInstaller.ts`,
-  `FoliateBlobRegistry.ts` or `FoliateStaleColumnizePatcher.ts`.
+  from our bundle: prototype wraps in `FoliatePatchDataSource.ts`,
+  `FoliateBlobDataSource.ts` or `FoliateStaleColumnizeDataSource.ts`.
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
   through `TextMarkService` (§Marks over the text) instead.
@@ -79,47 +79,60 @@ code cannot tell you. Other docs:
 debug output and may drop them in a release build. Only `console.error` is
 meant to be reported off the device, so a diagnostic needed off-device uses
 it, and never carries book text or a file name (see `SECURITY.md`). Log
-through `console.*`; only `FlutterLogForwarder.ts` calls the log routes
-directly. Before the channel is set, `FlutterChannel.send` drops the message
-and never logs it: `FlutterLogForwarder` routes `console.*` into `send`, so
+through `console.*`; only `FlutterLogDataSource.ts` calls the log routes
+directly. Before the channel is set, `FlutterChannelDataSource.send` drops the message
+and never logs it: `FlutterLogDataSource` routes `console.*` into `send`, so
 logging there would recurse. Until then a `console.error` reaches only the
 device's native console.
 
 ## Services
 
 The folders, names and import directions are in `docs/architecture.md`; the
-four lint rules hold them. This section holds how the container wires the page.
+four lint rules hold them. Every module has its own `domain/` and `data/`, as
+in the Flutter app: a Service reaches the host, foliate or a dictionary only
+through an interface in `domain/repositories/`. This section holds how the
+container wires the page.
 
 - `index.js` runs `new AppContainer().start()` and nothing else. `start()`
   creates one Awilix container (`awilix/browser`, `InjectionMode.PROXY`,
   `strict: true`) and registers every part as a singleton under its class name
-  in lowerCamelCase. The names are string literals, never `Class.name`: the
-  production bundle shortens class names. Order: the foliate patches and
-  `FoliateBlobRegistry` first (before any view is built), then the parts that
-  register `FlutterChannel` routes, then the bridge's seven listeners, then
-  `FlutterLogForwarder.install()`, then `flutterChannel.connect()`.
-- A class takes one `*Dependencies` object (`{ flutterChannel, foliateBridge }`)
-  and the container fills it from the cradle; a part names what it needs and
-  never resolves anything itself. A runner a Service builds with `new` takes
-  its dependencies as listed parameters instead, no object.
-- `FoliateBridge` talks to foliate only: the view and its preload slots,
-  opening a book, page turns and jumps, position, geometry, the time a
-  re-layout takes to settle and the patches foliate needs. It knows no Flutter
-  message and imports no feature Service, `FlutterChannel`, `ImageTapService`,
-  `BookTextReadableFinder` or `ReadingAidLanguageResolver`
-  (`test/foliate/FoliateBridge.imports.test.ts`).
-- The bridge tells one listener per moment, seven setters (`setDocumentLoadedListener`,
-  `setActiveSectionLoadedListener`, `setWritingModeListener`,
-  `setPositionListener`, `setPageChangedListener`, `setPaintConfirmedListener`,
-  `setLayoutSettledListener`); each moment has exactly one listener, which
-  does the work in the order the moments give (`reader/runners/`, and
-  `ReadingPositionService` for writing mode, position and paint). A moment
-  never gains a second listener.
-- Shared base folders and `reader/` hold no state of a feature: a value named
-  after a feature, and the route that sets it, belong to that feature's
-  Service. A Service reaches a document through the bridge's feature-free
-  members (`applyRootClass`, `startLayoutSettleTimer`, `getAllLoadedContents`):
-  the reading aid keeps each document's reserve (`reader-reading-aid`,
+  in lowerCamelCase; an implementation is registered under its interface's
+  name (`foliateReaderRepository` is a `FoliateReaderRepositoryImpl`). The
+  names are string literals, never `Class.name`: the production bundle shortens
+  class names. Order: the foliate patches and `FoliateBlobDataSource` first
+  (before any view is built), then the Services, whose host repositories
+  register the routes, then the seven foliate listeners, then
+  `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
+- A class takes one `*Dependencies` object
+  (`{ lookupHostRepository, foliateReaderRepository }`) and the container fills
+  it from the cradle; a part names what it needs and never resolves anything
+  itself. A part a Service builds with `new` takes its dependencies as listed
+  parameters instead, no object. Do not add a part for a step of a Service:
+  it goes in the Service, or a role-named class in `domain/services/`.
+- Each feature that talks to the host has a `<Prefix>HostRepository` and its
+  `<Prefix>HostRepositoryImpl`: the routes it registers (`listen…`, a
+  malformed payload warned of and dropped) and the messages it sends
+  (`send…`), with the DTOs in `data/data_transfer_objects/` mapping each
+  payload to an entity. A Service never names a route.
+- `FoliateReaderRepository` (`core/foliate/`) is foliate's side: the view and
+  its preload slots, opening a book, page turns and jumps, position,
+  geometry, the time a re-layout takes to settle and the patches foliate
+  needs, behind `FoliateReaderRepositoryImpl` and its data sources. `core/`
+  imports no feature (`module-boundary`), so it knows no Flutter message and
+  no Service.
+- The repository tells one listener per moment, seven setters
+  (`setDocumentLoadedListener`, `setActiveSectionLoadedListener`,
+  `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
+  `setPaintConfirmedListener`, `setLayoutSettledListener`); each moment has
+  exactly one listener, which does the work in the order the moments give
+  (`features/reader/`'s four Services, and `ReadingPositionService` for
+  writing mode, position and paint). A moment never gains a second listener.
+- `core/` and `features/reader/` hold no state of a feature: a value named
+  after a feature, the route that sets it, and a rule of a feature (what a
+  fixed-layout page does without, #43) belong to that feature's Service. A
+  Service reaches a document through the repository's feature-free members
+  (`applyRootClass`, `startLayoutSettleTimer`, `getAllLoadedContents`): the
+  reading aid keeps each document's reserve (`reader-reading-aid`,
   `reader-reading-aid-zhuyin`) and sets the classes itself.
 - `window.communicationService` is the host's convention (the host calls `receive`
   on it); who may read and write the `window` members is in
@@ -127,11 +140,11 @@ four lint rules hold them. This section holds how the container wires the page.
 
 ## JS-Flutter bridge
 
-Messages are `{route, data}` through `FlutterChannel`; the routes are the
-`register('…')` and `send('…')` calls. Startup order: Flutter injects
-`window.appApi` → `AppContainer` registers every route → `connect()` →
-`channelReady` → Flutter sends `setSpreadMode`, then `main` (#26–#28). The
-`loadDone` that ends it carries `{isFixedLayout}` (#43).
+Messages are `{route, data}` through `FlutterChannelDataSource`; the routes
+are the `register('…')` and `send('…')` calls in the `*HostRepositoryImpl`
+files. Startup order: Flutter injects `window.appApi` → `AppContainer`
+registers every route → `connect()` → `channelReady` → Flutter sends
+`setSpreadMode`, then `main` (#26–#28), ended by `loadDone`.
 
 The Flutter end is `dart/`: `ReaderWebViewDataSourceImpl` sends and receives
 every message, the DTOs and converters under `dart/lib/src/reader/data/` give
@@ -265,8 +278,8 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   no code builds a rule. `main.sass` styles only the outer page and cannot
   reach the section iframes, so webpack hands this file over as CSS text
   (`asset/source`, kept out of `main.css`). Its text never changes:
-  `FoliateBridge` hands it to foliate once, through
-  `FoliatePreloadCoordinator.broadcastStyles`, whose cache gives it to views opened
+  `FoliateReaderRepositoryImpl` hands it to foliate once, through
+  `FoliatePreloadDataSource.broadcastStyles`, whose cache gives it to views opened
   later. What changes is a variable on each document's root, as an inline
   style, with no fallback in the rules: `TextStyleService` writes
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
@@ -280,7 +293,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
 - What counts as a footnote body is written in two places: the hand-written
   selectors in `book-content.sass` (after its `@namespace`, which CSS takes
   only before every rule) that hide it, and `BookTextEpubMarkerReader`'s table that answers
-  `isFootnoteBody`. `test/book-text/runners/BookTextEpubMarkerReader.test.ts` holds the two together.
+  `isFootnoteBody`. `test/core/book-text/domain/services/BookTextEpubMarkerReader.test.ts` holds the two together.
 - The page colour belongs to `TextMarkService`, the only thing that needs it
   inside the WebView: the WebView is transparent, Flutter paints the page
   behind it, and a blend never reaches past the WebView, so without it a book
@@ -308,7 +321,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
 
 ## Vertical writing mode
 
-`FoliateBridge._isVerticalRl` drives every axis swap: page visibility, visible
+`FoliateReaderRepositoryImpl._isVerticalRl` drives every axis swap: page visibility, visible
 start offset, page-break offsets and scroll lock use top/bottom and
 `scrollHeight` / `scrollTop` in vertical-rl. New geometry code must swap too.
 
@@ -317,9 +330,9 @@ start offset, page-break offsets and scroll lock use top/bottom and
 Numbered because code comments cite them: keep a number when you edit its
 entry, give a new one the next number, and delete entries for code that's gone.
 
-1. **Shadow DOM is forced open** (`FoliatePatchInstaller.installShadowDomOpenMode`),
+1. **Shadow DOM is forced open** (`FoliatePatchDataSource.installShadowDomOpenMode`),
    which scroll lock and #8 depend on. Don't add another patch or revert it.
-2. **WebKit auto-scrolls the paginator during text selection**; `FoliateBridge`'s
+2. **WebKit auto-scrolls the paginator during text selection**; `FoliateReaderRepositoryImpl`'s
    scroll lock resets it while a `Range` selection is active.
 4. **One section per view.** `getContents()` returns one entry; other
    sections' annotations are re-added on `create-overlay`.
@@ -346,21 +359,21 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `'unsafe-inline'`; `blob:` / `data:` allowed for img, font, media, frame.
 16. **`Paginator.render()` meets a null `doc.body`** while a preload slot is
     loading. `installPaginatorGuard` skips that re-layout (the initial layout
-    runs separately) and hands it to `FoliateStaleColumnizePatcher` to replay.
+    runs separately) and hands it to `FoliateStaleColumnizeDataSource` to replay.
 17. **iOS WKWebView loads a `blob:` iframe as an empty document** (no `load`,
-    no CSP event), so the reader hangs. `FoliateBlobRegistry`'s WebKit-only polyfill
+    no CSP event), so the reader hangs. `FoliateBlobDataSource`'s WebKit-only polyfill
     swaps `src` for `srcdoc` read from the registered `Blob`. Never
     `fetch(blob:)`: CSP blocks it. On-device debugging goes through
     `ios-webkit-debug-proxy`, whose commands must be wrapped in
     `Target.sendMessageToTarget`.
 18. **Tap-to-open-image:** select both `img` and SVG `image`; iOS sends no
     `click` on non-interactive elements, so listen to `pointerup` with a
-    movement guard; read bytes from `FoliateBlobRegistry`, never `fetch(blob:)`;
+    movement guard; read bytes from `FoliateBlobDataSource`, never `fetch(blob:)`;
     check iframe elements with `localName`, not `instanceof`.
 23. / 24. **A preload slot columnized before the width settled keeps a stale
     column width** after it becomes active (a swap is a CSS transform, and a
     narration `goTo` navigates in place — neither fires the `ResizeObserver`).
-    `FoliateStaleColumnizePatcher` re-renders when the section's stride differs from
+    `FoliateStaleColumnizeDataSource` re-renders when the section's stride differs from
     `renderer.size` on a section change. It is removable: grep `[gotcha-23]`
     for its seams.
 25. **`Paginator.setStyles()` schedules a rAF repaint and a `fonts.ready`
@@ -373,13 +386,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `setSpreadMode` before `main`, and `BookOpenService` applies the cached settings
     between `open()` and `goTo`, so the first section lays out in the right
     column count.
-29. **rAF is suspended while the page is hidden**; `FoliateBridge.waitForPaintCommitAsync`
+29. **rAF is suspended while the page is hidden**; `FoliateReaderRepositoryImpl.waitForPaintCommitAsync`
     returns at once when `document.hidden`, or `paintConfirmed` stalls.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
-    order. Every move of the view in viewport through `FoliateBridge` — page
+    order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
     turns, voice follows and jumps (`gotoAsync`, in-text links) — runs in
     its page-move lock, released once the view lands. Every move a voice
-    makes to follow what it reads goes through `FoliateBridge.followVoiceAsync`:
+    makes to follow what it reads goes through `FoliateReaderRepositoryImpl.followVoiceAsync`:
     one at a time, a later one taking over, and turned again only when the
     reader's own turn lands after it. `isPageMoving` counts turns and
     follows, not jumps.
@@ -389,7 +402,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `test/fixtures/section_href/corpus.json`.
 32. **The book is read one entry at a time.** Never hand `view.open` a File,
     Blob or URL (foliate would unzip it all in the page); build it with
-    `FoliateBookEntryLoader.openBookAsync()`, one `EPUB` per view. Loader rules
+    `FoliateBookEntryDataSource.openBookAsync()`, one `EPUB` per view. Loader rules
     foliate relies on: `getSize` is synchronous; a missing entry loads as
     `null`, not a throw; an entry the listing lacks is still requested;
     `loadBlob` with no type gives an empty-typed `Blob`, as zip.js did.
@@ -406,13 +419,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `LookupService` samples "popover open" at `pointerdown` and sends
     `onLookupDismissRequested` instead of looking up.
 37. **A whole-book search always ends in a message**: `setSearchResultList`
-    or `searchFailed`. `FoliateBookEntryLoader` aborts requests after 30 s with an
+    or `searchFailed`. `FoliateBookEntryDataSource` aborts requests after 30 s with an
     `AbortController` (`AbortSignal.timeout` needs iOS 16).
 38. **iOS text autosizing inflates the font**; `book-content.sass` sets
     `-webkit-text-size-adjust: 100% !important` on `html`.
 39. **The read text depends on the layout, as a screen reader's does.**
     The read-aloud sentences, element ranges and highlight take it from one
-    decision, the one `BookTextReadableFinder` (`bookTextReadableFinder` in the cradle,
+    decision, the one `BookTextReadableService` (`bookTextReadableService` in the cradle,
     one per page), on the section's laid-out document. A text node is read unless markup skips it
     (`BookTextBlockReader.isSkipped`: ruby, script-like tags, `hidden`,
     `aria-hidden`, `inert`, inline `display:none`, a closed `<details>` past
@@ -447,7 +460,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     Only the target's markup tells, so a judgement first resolves the
     document's links through `BookTextNoteLinkFinder`, which finds each target
     with `BookTextHrefTargetFinder`, the same lookup `FootnoteService` makes. The
-    answer depends only on the book's files, so `BookTextReadableFinder`
+    answer depends only on the book's files, so `BookTextReadableService`
     keeps one finder for the page (one book open) and each href is looked up
     once, across judgements and `layoutSettled`; a link inside a note is not
     looked up. Only a
@@ -462,7 +475,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     mid-load waits off-screen for that load to end, and once the file is read
     nothing left in a first load fails, so one whose first load failed has no
     `#view` and is only removed. All of it lives in
-    `FoliatePreloadCoordinator._disposeSlotView`.
+    `FoliatePreloadDataSource._disposeSlotView`.
 41. **Voice slots are whole sections kept for read-aloud.** While a voice
     reads (`followVoiceSection`, from every highlight), the coordinator keeps
     its section and the one after it laid out off-screen
@@ -484,106 +497,60 @@ entry, give a new one the next number, and delete entries for code that's gone.
     too. `LookupService` looks up only a text node that
     `BookTextBlockReader.isVisibleOnPage` passes and no `inert` ancestor
     holds; any other tap is a tap on empty space.
-43. **A fixed-layout (pre-paginated) book is shown by `FixedLayout`, which is no
-    paginator.** foliate's `View.open` picks `foliate-fxl` when
-    `book.rendition.layout` is `pre-paginated`, so the bundle must hold
-    `fixed-layout.js` (`app/index.js` imports it once; the webpack
-    `IgnorePlugin` no longer drops it) and `FoliateBridge` must not import it
-    (it registers its element when evaluated, and `jest.resetModules()` would
-    define it twice): `FoliateFixedLayoutPlaceFinder` tells it by `getSpreadOf`.
-    `FixedLayout` has no pages, columns, `#container`, writing mode, `atStart`
-    or `setStyles`, its `getContents()` holds `{doc}` and no `index` or
-    `overlayer`, and its spread is a pair of iframes, one of them an SVG with no
-    `body` when a spine item is a picture. What the bridge does about it, with
-    `FoliateBridge.isFixedLayout` (`view.isFixedLayout`) set:
-    - **Shape.** The reader chooses one page or a pair, never the book
-      (`FoliateFixedLayoutShaper`): a pair when `setMaxColumnCount` asked for two
-      and the container passes the paginator's own width test, whatever the
-      book's `rendition.spread` says; `canSpread` is that test. `FixedLayout.open`
-      builds its spreads once from `rendition.spread`, so a change of the request
-      or of the width closes the view and opens the book again in the new shape
-      on the same section (`_reshapeFixedLayoutAsync`, a jump under the page-move
-      lock).
-    - **`setState` keeps its fields.** The page is the spread, a pair counting as
-      one; the chapter is the run of sections the table of contents marks
-      (`FoliateFixedLayoutChapterFinder`), counted in spreads; `bookFraction` is
-      1 on the last spread (foliate reports where the section starts);
-      `actualColumnCount` is the frames on screen.
-    - **The overlayer is ours.** `FixedLayout` never asks `View` for one, so
-      `FoliateFixedLayoutOverlayMounter` (installed by `FoliatePatchInstaller` as
-      a wrap of the element's `dispatchEvent` and `getContents`) dispatches
-      `create-overlayer` before any `load` listener hears the event, puts the SVG
-      in the frame's wrapper and fits its `viewBox` to the frame's scaled size on
-      each change of the frame's `style`. The SVG has no transform of its own,
-      so `TextMarkService`'s blend still inverts the text under it (checked in
-      Chromium with the frame at scale 0.75).
-    - **Scale.** The iframe is scaled by a CSS `transform`; pointer coordinates
-      and range rects are in the frame's own px, so a distance in screen px is
-      the scale times it (`SharedFrameScaleReader`). Image tap and lookup judge
-      their slop in screen px and lookup's popover rect is scaled.
-    - **Per-document features run as on a reflowed page**, except what writes a
-      text style: swipe blocker, image tap (#18: on a fixed-layout book a tap needs a primary pointer, a
-      hold under 500 ms and a move within 10 screen px, so a swipe, a long press
-      and a second finger open nothing; a reflowable book keeps #18's rule, a
-      movement guard only, with the same slop read in screen px, scale 1), selection, lookup (#42), highlights
-      (restored on every loaded page), search marks, and the footnote sheet
-      (its temporary view opens the book through
-      `FoliateFixedLayoutShaper.showAlone`, a one-page shape, so only the note's
-      page loads) are attached. Font size, line height, colour, justification,
-      `applyStyleOnLoad` and the reading aid's spacing write nothing; a
-      document with no `body` (an SVG page) reports no book script.
-    - **Read-aloud works.** Sentences, the highlight and the follow run as on
-      a reflowed page (no fixed-layout branch in `src/read-aloud/`); a page is
-      one section, so a sentence never crosses a page and `readAloudPageTurns`
-      answers no turns. A page with only pictures has no sentences and an
-      empty turn, not a failure. The page reported is always the spread's
-      first page, whichever side it was entered from:
-      `FoliatePatchInstaller.installFixedLayoutArrivalSide` wraps
-      `FixedLayout.prototype.goToSpread` and swaps in the start side (right in
-      a `rtl` book, else left), because `#spreads` is private and
-      `FixedLayout.index`, `relocate`'s CFI, `setState.startCfi` and the chapter
-      fields all hang on the side the spread was entered from. Jumping by CFI
-      to a spread's second page therefore reports its first. It leans on
-      foliate's `goToSpread(index, side, reason)` and on `open()` filling the
-      start side first: recheck it when the submodule moves.
-    - **The neighbours are preloaded.** The previous and next spreads each have
-      a slot (`FoliatePreloadCoordinator`), refilled after every page turn,
-      keyed by the spread's smallest section index (`FoliateFixedLayoutSpreadFinder`;
-      every `sectionIndex` the coordinator stores is such a key, and a section
-      index from outside goes through `_slotKeyOf` first; only reading a
-      document and `renderer.goTo` take the plain index). Each document of a
-      slot loads and replays as in the active view. A turn swaps the slot in
-      (`_tryCrossSectionSwapAsync`, no `renderer.render()` on `FixedLayout`:
-      the swap replays the view's last location as `relocate`), in the
-      direction the book's `dir` gives (`_findSwapDirection`: a `rtl` book
-      turns left to the next page), not `_isVerticalRl`. A change of shape
-      (one page or two) drops both slots. A section that falls in no spread
-      (consecutive `page-spread-center` sections in paired view, a foliate
-      defect) is stepped over by the finder, and the code never throws on it.
-      The speed was measured in Chromium, not on a real WebView. A direction
-      the consumer overrides is not handled specially: a turn follows the
-      book's own `dir`, as for a reflowed book.
-    - **No voice slot** (#41): `followVoiceSection` records nothing, so what
-      the voice reads past the neighbours is read in a temporary view
-      (`FoliateFixedLayoutShaper.showAlone`).
-    - **Still standing down:** the reading aid draws nothing (by decision, a
-      fixed-layout page draws no readings) and its zhuyin reserve is off
-      (`isDrawingZhuyinInDocument` is false, so a mark reaches over no column);
-      no cached setting or stylesheet reaches the renderer;
-      the setters `setMaxColumnCount` / `setMaxInlineSize` start no layout
-      settle themselves (a regroup they cause does, once it has finished); the
-      start page is not realigned (#13) or re-columnized (#23).
-      `FoliateChapterResizeWatcher` skips a document with no `body`.
-    A spine item that is a bare JPEG or PNG is a document the browser writes,
-    with its own `<meta name="viewport" content="width=device-width…">`;
-    foliate's `getViewport` reads that before the image's size, gets NaN, and
-    draws a small cropped strip, so `FoliateImageDocumentViewportRepairer` takes
-    the meta out in the `load` event, which foliate dispatches before it reads
-    the size (found with IDPF's `haruko-jpeg`; an inline `<img>` page with its
-    own viewport meta never had it). `loadDone {isFixedLayout}` tells Dart, whose
-    `ReaderCoreRepository.isFixedLayout` an app reads to hide those controls.
-    Not covered: a book mixing layouts (foliate's `rendition.layout` is the
-    book's, not the section's: such a book opens in the paginator and
-    `loadDone` says `isFixedLayout: false`, as IDPF's `cole-voyage-of-life`
-    does), a zoom route, and iOS opening a spine item that is a bare JPEG or
-    SVG through the `srcdoc` swap (#17), which is unchecked on a device.
+43. **A fixed-layout (pre-paginated) book is shown by foliate's `FixedLayout`,
+    which is no paginator.** foliate's `View.open` picks `foliate-fxl` when
+    `book.rendition.layout` is `pre-paginated`, so the bundle holds
+    `fixed-layout.js` (`app/index.js` imports it once; `core/` must not, as it
+    registers its element when evaluated and `jest.resetModules()` would
+    define it twice). `FixedLayout` has no pages, columns, `#container`,
+    writing mode, `atStart`, `setStyles` or overlayer; its `getContents()` holds
+    `{doc}` only; a spread is a pair of frames scaled by a CSS `transform`, one
+    of them an SVG with no `body` when a spine item is a picture.
+    `FoliateReaderRepository.isFixedLayout` (`view.isFixedLayout`) tells it.
+    - **`core/foliate/` makes it look like a paginator.** The reader chooses one
+      page or a pair, never the book (`FoliateFixedLayoutShapeDataSource`): a
+      pair when `setMaxColumnCount` asked for two and the width passes the
+      paginator's own test; a change closes the view and opens the book again
+      in the new shape on the same section (`_reshapeFixedLayoutAsync`, under
+      the page-move lock). `setState` keeps its fields: the page is the spread,
+      the chapter the run of sections the table of contents marks
+      (`FoliateFixedLayoutChapterDataSource`), `bookFraction` 1 on the last
+      spread (`FoliateFixedLayoutSpreadDataSource.findPlace`).
+      `FoliateFixedLayoutOverlayDataSource` (installed by
+      `FoliatePatchDataSource` as a wrap of `dispatchEvent` and `getContents`)
+      gives each frame an overlayer before any `load` listener hears of it and
+      fits its `viewBox` to the frame's scaled size; the SVG has no transform,
+      so `TextMarkService`'s blend still inverts the text. A spread always
+      reports its first page (`installFixedLayoutArrivalSide` wraps
+      `goToSpread` with the start side: right in a `rtl` book), as `index`,
+      the CFI and the chapter hang on the side it was entered from; recheck it
+      when the submodule moves. The previous and next spreads are preloaded,
+      keyed by the spread's smallest section index (every `sectionIndex`
+      `FoliatePreloadDataSource` stores is such a key), and a turn swaps the
+      slot in the direction the book's `dir` gives; a change of shape drops
+      both. No voice slot (#41): the voice reads past the neighbours in a
+      temporary view (`showAlone`). No start-page realign (#13) or
+      re-columnize (#23); the column setters start no layout settle of their
+      own.
+    - **Each feature keeps its own rule.** Pointer coordinates and range rects
+      are in the frame's px, so a distance in screen px is the scale times it
+      (`SharedFrameScaleReader`). Image tap (#18) needs a primary pointer, a
+      hold under 500 ms and a move within 10 screen px on a fixed-layout page
+      (`ImageTapService`); text style writes no variable
+      (`TextStyleService`); the reading aid draws nothing and opens no
+      reserve (`ReadingAidService`, so a mark reaches over no zhuyin column);
+      the footnote's temporary view shows the note's page alone and takes every
+      note as shown, as no stylesheet reaches the page. Selection, lookup,
+      highlights, search, the swipe blocker and read-aloud run as on a
+      reflowed page: a page is one section, so a sentence never crosses one
+      and `readAloudPageTurns` answers no turns.
+    - **A bare JPEG or PNG spine item** is a document the browser writes, with
+      its own `<meta name="viewport" content="width=device-width…">`; foliate
+      reads that before the image's size, gets NaN and draws a cropped strip,
+      so `FoliateImageViewportDataSource` takes the meta out in the `load`
+      event (found with IDPF's `haruko-jpeg`).
+    - **Not covered:** a book mixing layouts (foliate's `rendition.layout` is
+      the book's, so it opens in the paginator, as IDPF's `cole-voyage-of-life`
+      does), a zoom route, and iOS opening a bare JPEG or SVG spine item
+      through the `srcdoc` swap (#17), unchecked on a device. The host is told
+      nothing of the layout: `loadDone` carries no payload.

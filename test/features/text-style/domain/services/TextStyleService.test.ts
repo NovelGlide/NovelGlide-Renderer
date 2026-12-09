@@ -9,7 +9,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
 import { TextStyleHostRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
@@ -44,7 +44,7 @@ describe('TextStyleService', () => {
     }
 
     it('registers setFontColor, setFontSize, setLineHeight and setJustified, and no other route', () => {
-        const channel = new FakeFlutterChannel();
+        const channel = new FakeFlutterChannelDataSource();
 
         new TextStyleService({
             textStyleHostRepository: new TextStyleHostRepositoryImpl({ flutterChannelDataSource: channel }),

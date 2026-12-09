@@ -3,22 +3,22 @@ jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
 import { LookupService, type LookupServiceDependencies } from '@src/features/lookup/domain/services/LookupService';
-import { FakeLookupBridge } from '../../../../support/FakeLookupBridge';
+import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
 
 /** The reading aid the service asks which character can be looked up; every tap finds the one character under the finger. */
 const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
-function buildLookupDependencies(foliateReaderRepository: FakeLookupBridge): LookupServiceDependencies {
+function buildLookupDependencies(foliateReaderRepository: FakeLookupReaderRepository): LookupServiceDependencies {
     return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
 }
 
@@ -48,8 +48,8 @@ function layOutSection(html: string): Document {
     return doc;
 }
 
-function buildFoliateBridge(doc: Document): FakeLookupBridge {
-    return new FakeLookupBridge([new FakeLoadedContent(doc, 0, new SpyOverlayer())]);
+function buildFoliateReaderRepository(doc: Document): FakeLookupReaderRepository {
+    return new FakeLookupReaderRepository([new FakeLoadedContent(doc, 0, new SpyOverlayer())]);
 }
 
 /**
@@ -95,7 +95,7 @@ describe('LookupService — only text the reader can see is looked up', () => {
     ])('a tap on text under %s is a tap on empty space: nothing is sent',
         async (_label: string, html: string) => {
             const doc = layOutSection(html);
-            const service = new LookupService(buildLookupDependencies(buildFoliateBridge(doc)));
+            const service = new LookupService(buildLookupDependencies(buildFoliateReaderRepository(doc)));
 
             tap(service, doc, '甲');
             await settle();
@@ -111,7 +111,7 @@ describe('LookupService — only text the reader can see is looked up', () => {
         ['text before a visibility: hidden span on its line', '<p>甲<span class="invisible">壞二</span></p>'],
     ])('a tap on %s looks it up', async (_label: string, html: string) => {
         const doc = layOutSection(html);
-        const service = new LookupService(buildLookupDependencies(buildFoliateBridge(doc)));
+        const service = new LookupService(buildLookupDependencies(buildFoliateReaderRepository(doc)));
 
         tap(service, doc, '甲');
         await settle();
@@ -122,7 +122,7 @@ describe('LookupService — only text the reader can see is looked up', () => {
     it('a tap on hidden text while the popover is open closes it, '
         + 'as a tap on empty space does', async () => {
         const doc = layOutSection('<p>乙</p><p class="clear">甲</p>');
-        const service = new LookupService(buildLookupDependencies(buildFoliateBridge(doc)));
+        const service = new LookupService(buildLookupDependencies(buildFoliateReaderRepository(doc)));
         tap(service, doc, '乙');
         await settle();
         mockSend.mockClear();
@@ -142,7 +142,7 @@ describe('LookupService — only text the reader can see is looked up', () => {
             range.setStart(figure, 0);
             return range;
         });
-        const service = new LookupService(buildLookupDependencies(buildFoliateBridge(doc)));
+        const service = new LookupService(buildLookupDependencies(buildFoliateReaderRepository(doc)));
         const event = { clientX: 50, clientY: 50, target: figure.firstElementChild };
 
         (service as any)._onPointerDown(event);

@@ -33,13 +33,13 @@ import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
-import { FakeLanguageBridge } from '../../../../support/FakeLanguageBridge';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 import {
     FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from '../../../../support/FakeReadingDictionaries';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const dictionaries = new FakeReadingDictionaries();
 
 // 注音 as stored for 教育部, and numbered pinyin as stored for CC-CEDICT.
@@ -47,7 +47,7 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 
 /** The reading aid over a book of [language], the way the container builds it. */
 function makeReadingAidService(language: string | undefined): ReadingAidService {
-    const foliateReaderRepository = new FakeLanguageBridge(language);
+    const foliateReaderRepository = new FakeLanguageReaderRepository(language);
     return new ReadingAidService({
         readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
         foliateReaderRepository: foliateReaderRepository as never,

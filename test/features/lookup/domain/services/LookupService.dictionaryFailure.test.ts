@@ -14,13 +14,13 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
-import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
-import { FakeLookupBridge } from '../../../../support/FakeLookupBridge';
+import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
-const flutterChannelDataSource = new FakeFlutterChannel();
+const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const dictionaries = new FakeReadingDictionaries();
 
 /** How many errors had been sent each time `onWordTapped` went out. */
@@ -55,7 +55,7 @@ class TappableText {
                 return range;
             },
         });
-        const foliateReaderRepository = new FakeLookupBridge([new FakeLoadedContent(this._doc, 0)]);
+        const foliateReaderRepository = new FakeLookupReaderRepository([new FakeLoadedContent(this._doc, 0)]);
         this._service = new LookupService({
             lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: foliateReaderRepository as never,
