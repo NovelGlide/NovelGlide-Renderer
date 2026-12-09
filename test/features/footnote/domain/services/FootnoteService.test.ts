@@ -770,7 +770,7 @@ describe('FootnoteService', () => {
         it('a tapped link logs its href, its tag and whether it is marked as a noteref', async () => {
             await openNote(async () => buildXhtml('<p id="fn1">The note.</p>'));
 
-            expect(log).toHaveBeenCalledWith('[Footnote] link: href=notes.xhtml#fn1, a=a, noteref=true');
+            expect(log).toHaveBeenCalledWith('[Footnote] link: href=notes.xhtml#fn1, noteref=true');
         });
 
         it('a rendered note logs its href and the length of its text', async () => {

@@ -1,17 +1,11 @@
 import type { View } from '@foliate/view.js';
 
-import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
-import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
-import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
-import { FootnoteTextLineEntity } from '../entities/FootnoteTextLineEntity';
 import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
+import type { FootnoteNoteListener } from '../repositories/FootnoteNoteListener';
 import type { FootnoteNoteRepository } from '../repositories/FootnoteNoteRepository';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
-
-/** Computed `white-space` values under which a page shows the text as written. */
-const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 
 /** What the container hands a `FootnoteService`. */
 export interface FootnoteServiceDependencies {
@@ -31,7 +25,7 @@ export interface FootnoteServiceDependencies {
  * Non-footnote links are left unhandled and fall through to the
  * default `goTo` navigation in view.js.
  */
-export class FootnoteService {
+export class FootnoteService implements FootnoteNoteListener {
     private readonly _footnoteHostRepository: FootnoteHostRepository;
 
     private readonly _footnoteNoteRepository: FootnoteNoteRepository;
@@ -82,11 +76,10 @@ export class FootnoteService {
         if (this._attachedViews.has(view)) return;
         this._attachedViews.add(view);
         console.log('[Footnote] attachToView');
-        view.addEventListener('link', this._onLink.bind(this));
+        this._footnoteNoteRepository.listenLinks(view, this._onLink.bind(this));
         if (!this._isHandlerAttached) {
             this._isHandlerAttached = true;
-            this._footnoteNoteRepository.listenBeforeRender(this._onBeforeRender.bind(this));
-            this._footnoteNoteRepository.listenRender(this._onRenderAsync.bind(this));
+            this._footnoteNoteRepository.listenNotes(this);
         }
     }
 
@@ -99,7 +92,6 @@ export class FootnoteService {
         // a superscript would jump to a footnote the page does not show.
         this._bookTextDocumentRepository.copyPlainTypeIntoNamespace(a);
         console.log(`[Footnote] link: href=${detail.href}, `
-            + `a=${a.tagName}, `
             + `noteref=${this._bookTextDocumentRepository.hasMarker(a, BookTextEpubMarkerKindEnum.Noteref)}`);
         const result = this._footnoteNoteRepository.openNote(this._view.book, e);
         if (result) {
@@ -117,33 +109,8 @@ export class FootnoteService {
         }
     }
 
-    // The handler creates a temporary <foliate-view> that must be in
-    // the DOM for its iframe lifecycle to work on Android WebView.
-    private _onBeforeRender(e: Event): void {
-        const tempView = (e as CustomEvent<FoliateFootnoteBeforeRenderDetail>).detail.view;
-        tempView.style.display = 'none';
-        document.body.appendChild(tempView);
-        console.log('[Footnote] before-render: appended temp view to DOM');
-    }
-
-    private async _onRenderAsync(e: Event): Promise<void> {
-        // footnotes.js extracts the target element's contents into
-        // doc.body via range.extractContents(), so detail.target is
-        // now empty.  Read from the paginator's iframe document via
-        // getContents(), and do it BEFORE removing the view from the
-        // DOM (removal detaches the iframe and nulls its document).
-        // foliate's `render` carries the href of the note it rendered.
-        const { href, view } = (e as CustomEvent<FoliateFootnoteRenderDetail>).detail;
+    async onNoteReadAsync(href: string, text: string): Promise<void> {
         try {
-            // A missing piece throws a TypeError, which the catch below
-            // reports like any other failure to read the note. The note's
-            // section is the one it sits in: a fixed-layout spread holds a
-            // second page beside it, which may come first.
-            const sectionIndex = view.resolveNavigation(href)?.index;
-            const contents = view.renderer.getContents();
-            const content = contents.find((each) => each.index === sectionIndex) ?? contents[0];
-            const { doc } = content as FoliateLoadedContent;
-            const text = this._readLaidOutText(doc.body);
             console.log(`[Footnote] render: href=${href}, textLength=${text.length}`);
             if (!text) {
                 // An empty note is the book's content, not a fault: it stays
@@ -155,60 +122,16 @@ export class FootnoteService {
             const isTargetOnPage = await this._isTargetOnPageAsync(this._view.book, href);
             this._footnoteHostRepository.sendFootnoteContent(href, text, isTargetOnPage);
         } catch (err: unknown) {
-            // foliate dispatches `render` without awaiting this listener, so a
-            // throw would vanish and leave the open sheet loading for good.
-            // Only the error's name: its message may quote the book.
-            console.error(`[Footnote] render failed: ${err instanceof Error ? err.name : typeof err}`);
-            this._footnoteHostRepository.sendFootnoteContentFailed(href);
-        } finally {
-            // Detach after the current event dispatch finishes, avoiding
-            // getComputedStyle / defaultView errors in the paginator.
-            setTimeout(() => view.remove(), 0);
+            this.onNoteReadFailed(href, err);
         }
     }
 
-    /**
-     * [body]'s text as a page lays it out: each block, cut by tag as
-     * `BookTextBlockDataSource` cuts the read text, and each `<br>` start a line;
-     * a run of whitespace reads as one space, with none at a line's ends,
-     * except under {@link PRESERVED_WHITE_SPACE}, shown as written; blank
-     * lines are dropped. Not `innerText`: the note's view is hidden, so its
-     * document is never laid out. Every text node is kept, footnote bodies
-     * included, which `BookTextBlockDataSource.collect` leaves out of the read text.
-     */
-    private _readLaidOutText(body: HTMLElement): string {
-        const lines: FootnoteTextLineEntity[] = [];
-        // The open line; null before the first text, after a `<br>` and at a
-        // new block, so the next text opens a line.
-        let line: FootnoteTextLineEntity | null = null;
-        let block: Element | null = null;
-        const walker = body.ownerDocument.createTreeWalker(
-            body,
-            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-        );
-        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if (node.nodeType === Node.TEXT_NODE) {
-                const text = node as Text;
-                const container = this._bookTextDocumentRepository.findContainer(text);
-                if (container !== block) {
-                    line = null;
-                    block = container;
-                }
-                if (line === null) {
-                    line = new FootnoteTextLineEntity();
-                    lines.push(line);
-                }
-                // A text node's parent is an element: the walk starts at [body].
-                if (PRESERVED_WHITE_SPACE.has(getComputedStyle(text.parentElement!).whiteSpace)) {
-                    line.appendPreserved(text.data);
-                } else {
-                    line.appendCollapsible(text.data);
-                }
-            } else if ((node as Element).localName === 'br') {
-                line = null;
-            }
-        }
-        return lines.map((each) => each.text).filter((each) => each.trim() !== '').join('\n');
+    onNoteReadFailed(href: string, error: unknown): void {
+        // foliate dispatches `render` without awaiting its listener, so a
+        // throw would vanish and leave the open sheet loading for good.
+        // Only the error's name: its message may quote the book.
+        console.error(`[Footnote] render failed: ${error instanceof Error ? error.name : typeof error}`);
+        this._footnoteHostRepository.sendFootnoteContentFailed(href);
     }
 
     /**

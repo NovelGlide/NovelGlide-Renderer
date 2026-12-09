@@ -1,23 +1,128 @@
 import { FootnoteHandler } from '@foliate/footnotes.js';
 import type { View } from '@foliate/view.js';
 
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { FoliateFixedLayoutShapeDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutShapeDataSource';
+import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
+import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
+import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
+import { FootnoteTextLineEntity } from '../../domain/entities/FootnoteTextLineEntity';
+import type { FootnoteNoteListener } from '../../domain/repositories/FootnoteNoteListener';
 import type { FootnoteNoteRepository } from '../../domain/repositories/FootnoteNoteRepository';
+
+/** Computed `white-space` values under which a page shows the text as written. */
+const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 
 /** foliate's one `FootnoteHandler`, for the page. */
 export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
     private readonly _handler = new FootnoteHandler();
     private readonly _fixedLayoutShaper = new FoliateFixedLayoutShapeDataSource();
+    private readonly _blockDataSource = new BookTextBlockDataSource();
 
-    listenBeforeRender(onBeforeRender: (event: Event) => void): void {
-        this._handler.addEventListener('before-render', onBeforeRender);
+    listenLinks(view: View, onLink: (event: Event) => void): void {
+        view.addEventListener('link', onLink);
     }
 
-    listenRender(onRender: (event: Event) => Promise<void>): void {
-        this._handler.addEventListener('render', onRender);
+    listenNotes(listener: FootnoteNoteListener): void {
+        this._handler.addEventListener('before-render', (event: Event) => this._onBeforeRender(event));
+        this._handler.addEventListener('render', (event: Event) => this._onRender(event, listener));
     }
 
     openNote(book: View['book'], linkEvent: Event): Promise<void> | null {
         return this._handler.handle(this._fixedLayoutShaper.showAlone(book), linkEvent) ?? null;
+    }
+
+    // The handler creates a temporary <foliate-view> that must be in
+    // the DOM for its iframe lifecycle to work on Android WebView.
+    private _onBeforeRender(e: Event): void {
+        const tempView = (e as CustomEvent<FoliateFootnoteBeforeRenderDetail>).detail.view;
+        tempView.style.display = 'none';
+        document.body.appendChild(tempView);
+        console.log('[Footnote] before-render: appended temp view to DOM');
+    }
+
+    private _onRender(e: Event, listener: FootnoteNoteListener): void {
+        // foliate's `render` carries the href of the note it rendered.
+        const { href, view } = (e as CustomEvent<FoliateFootnoteRenderDetail>).detail;
+        let text: string;
+        try {
+            text = this._readNote(view, href);
+        } catch (err: unknown) {
+            listener.onNoteReadFailed(href, err);
+            this._removeLater(view);
+            return;
+        }
+        listener.onNoteReadAsync(href, text)
+            .finally(() => this._removeLater(view))
+            .catch(() => undefined);
+    }
+
+    /**
+     * The text of the note [href] names in [view]. footnotes.js extracts the
+     * target element's contents into doc.body via range.extractContents(), so
+     * the event's target is now empty: read from the paginator's iframe
+     * document via getContents(), BEFORE the view leaves the DOM (removal
+     * detaches the iframe and nulls its document). A missing piece throws a
+     * TypeError. The note's section is the one it sits in: a fixed-layout
+     * spread holds a second page beside it, which may come first.
+     */
+    private _readNote(view: View, href: string): string {
+        const sectionIndex = view.resolveNavigation(href)?.index;
+        const contents = view.renderer.getContents();
+        const content = contents.find((each) => each.index === sectionIndex) ?? contents[0];
+        const { doc } = content as FoliateLoadedContent;
+        return this._readLaidOutText(doc.body);
+    }
+
+    /**
+     * Takes [view] away after the current event dispatch finishes, avoiding
+     * getComputedStyle / defaultView errors in the paginator.
+     */
+    private _removeLater(view: View): void {
+        setTimeout(() => view.remove(), 0);
+    }
+
+    /**
+     * [body]'s text as a page lays it out: each block, cut by tag as
+     * `BookTextBlockDataSource` cuts the read text, and each `<br>` start a line;
+     * a run of whitespace reads as one space, with none at a line's ends,
+     * except under {@link PRESERVED_WHITE_SPACE}, shown as written; blank
+     * lines are dropped. Not `innerText`: the note's view is hidden, so its
+     * document is never laid out. Every text node is kept, footnote bodies
+     * included, which `BookTextBlockDataSource.collect` leaves out of the read text.
+     */
+    private _readLaidOutText(body: HTMLElement): string {
+        const lines: FootnoteTextLineEntity[] = [];
+        // The open line; null before the first text, after a `<br>` and at a
+        // new block, so the next text opens a line.
+        let line: FootnoteTextLineEntity | null = null;
+        let block: Element | null = null;
+        const walker = body.ownerDocument.createTreeWalker(
+            body,
+            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        );
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                const text = node as Text;
+                const container = this._blockDataSource.findContainer(text);
+                if (container !== block) {
+                    line = null;
+                    block = container;
+                }
+                if (line === null) {
+                    line = new FootnoteTextLineEntity();
+                    lines.push(line);
+                }
+                // A text node's parent is an element: the walk starts at [body].
+                if (PRESERVED_WHITE_SPACE.has(getComputedStyle(text.parentElement!).whiteSpace)) {
+                    line.appendPreserved(text.data);
+                } else {
+                    line.appendCollapsible(text.data);
+                }
+            } else if ((node as Element).localName === 'br') {
+                line = null;
+            }
+        }
+        return lines.map((each) => each.text).filter((each) => each.trim() !== '').join('\n');
     }
 }

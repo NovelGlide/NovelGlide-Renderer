@@ -1,18 +1,21 @@
 import type { View } from '@foliate/view.js';
 
+import type { FootnoteNoteListener } from './FootnoteNoteListener';
+
 /**
  * Opens a footnote in a temporary view of the book and reads it there
  * (foliate's `FootnoteHandler`). The view shows the note's section alone, so
  * a fixed-layout book is opened a page at a time (gotcha #43).
  */
 export interface FootnoteNoteRepository {
-    /**
-     * Calls [onBeforeRender] with the `before-render` event, before the temporary view lays out.
-     */
-    listenBeforeRender(onBeforeRender: (event: Event) => void): void;
+    /** Calls [onLink] with each `link` event of [view]: a link tapped in its text. */
+    listenLinks(view: View, onLink: (event: Event) => void): void;
 
-    /** Calls [onRender] with the `render` event, once the note is laid out. */
-    listenRender(onRender: (event: Event) => Promise<void>): void;
+    /**
+     * Tells [listener] of each note laid out in the temporary view, read as
+     * a page lays it out, and takes the view away afterwards.
+     */
+    listenNotes(listener: FootnoteNoteListener): void;
 
     /**
      * Opens the note the `link` event [linkEvent] of [book] leads to; null
