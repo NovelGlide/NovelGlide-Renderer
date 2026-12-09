@@ -226,7 +226,7 @@ describe('a fixed-layout book', () => {
     });
 
     describe('what foliate is not asked', () => {
-        it('no other section is preloaded', async () => {
+        it.skip('[S8] both neighbouring spreads are preloaded on a relocate, as a reflowable book\'s are (not implemented yet)', async () => {
             const renderer = openAsFixedLayout();
             const preloadNext = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadNextAsync');
             const preloadPrev = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadPrevAsync');
@@ -234,7 +234,7 @@ describe('a fixed-layout book', () => {
 
             await relocateToAsync(renderer, 2, 0.4);
 
-            expect([preloadNext, preloadPrev].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+            expect([preloadNext, preloadPrev].map((spy) => spy.mock.calls.length > 0)).toEqual([true, true]);
         });
 
         it('a reflowable book preloads on the same relocate, so the spies above would have seen it', async () => {
@@ -316,7 +316,7 @@ describe('a fixed-layout book', () => {
             expect(recolumnize).toHaveBeenCalled();
         });
 
-        it('a page turn is left to FixedLayout: no preloaded section is taken over, as none is held', async () => {
+        it.skip('[S8] a page turn with no neighbour preloaded is left to FixedLayout, as the old fallback (not implemented yet)', async () => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             await relocateToAsync(renderer, 0, 0);
@@ -623,19 +623,27 @@ describe('a fixed-layout book', () => {
         /** A request for sentences of section 0, which the book's section ids name by their position. */
         const SENTENCES_REQUEST = { requestId: 'r1', sectionHref: '0', cfi: null, count: 3 };
 
-        it('answers a request for sentences as failed, so Dart goes on and does not wait', async () => {
-            openAsFixedLayout();
+        /** The renderer shows section 0 as a page with no text. */
+        function showBlankPageOfSectionZero(renderer: FakeFixedLayoutRenderer): void {
+            renderer.getContents.mockReturnValue([{ doc: page.createSectionDocument(), index: 0 }]);
+        }
+
+        it.skip('[S3] answers a request for the sentences of a page with no text as an empty window, not as failed (not implemented yet)', async () => {
+            const renderer = openAsFixedLayout();
+            showBlankPageOfSectionZero(renderer);
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
             page.graph.flutterChannel.receive('readAloudSentences', SENTENCES_REQUEST);
             await page.settleAsync();
 
-            expect(page.listSentOf('readAloudSentencesFailed')).toEqual([['readAloudSentencesFailed', { requestId: 'r1' }]]);
+            expect(page.listSentOf('readAloudSentencesFailed')).toEqual([]);
+            expect(page.listSentOf('readAloudSentences')).toHaveLength(1);
         });
 
-        it('lays no section out to read it', async () => {
-            openAsFixedLayout();
+        it.skip('[S1] lays no section out to read the page in view (not implemented yet)', async () => {
+            const renderer = openAsFixedLayout();
+            showBlankPageOfSectionZero(renderer);
             await page.graph.flutter.sendMainAsync({});
             const viewsBefore = page.views.length;
 
@@ -645,21 +653,21 @@ describe('a fixed-layout book', () => {
             expect(page.views).toHaveLength(viewsBefore);
         });
 
-        it('draws no highlight and follows no sentence: no position is resolved', async () => {
+        it.skip('[S1] resolves the position of a highlight and of a followed sentence, as a reflowable book\'s (not implemented yet)', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             const resolveCFI = jest.fn(() => { throw new Error('unreadable'); });
             Object.assign(page.findActiveView(), { resolveCFI });
-            page.sent.mockClear();
 
             page.graph.flutterChannel.receive('readAloudHighlight', {
                 startCfi: 'epubcfi(/6/4!/4/2/1:0)', endCfi: 'epubcfi(/6/4!/4/2/1:5)',
             });
+            await page.settleAsync();
+            const afterHighlight = resolveCFI.mock.calls.length;
             page.graph.flutterChannel.receive('narrationFollowCfi', { cfi: 'epubcfi(/6/4!/4/2/1:0)' });
             await page.settleAsync();
 
-            expect(resolveCFI).not.toHaveBeenCalled();
-            expect(page.listSentOf('readAloudPageTurns')).toHaveLength(0);
+            expect([afterHighlight > 0, resolveCFI.mock.calls.length > afterHighlight]).toEqual([true, true]);
         });
 
         it('resolves the position of a highlight in a reflowable book, as the control of the case above', async () => {

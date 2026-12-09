@@ -37,6 +37,14 @@ export class ReaderPage {
 
     private _graph: ReaderGraph | null = null;
 
+    /** [createView] makes each `<foliate-view>`; the default stand-in has the paginator, a fixed-layout test gives one over `foliate-fxl`. */
+    constructor(
+        private readonly _createView: (
+            createElement: (tag: string) => HTMLElement,
+            renderer: FakeFoliateRenderer,
+        ) => FakeFoliateViewElement = createFakeFoliateView,
+    ) {}
+
     /** The reader's parts, built by [setUp]. */
     get graph(): ReaderGraph {
         if (this._graph === null) {
@@ -146,7 +154,7 @@ export class ReaderPage {
             if (tag !== 'foliate-view') {
                 return originalCreateElement(tag);
             }
-            const element = createFakeFoliateView(originalCreateElement, this.renderer);
+            const element = this._createView(originalCreateElement, this.renderer);
             this.views.push(element);
             return element;
         });
