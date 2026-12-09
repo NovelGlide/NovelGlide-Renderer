@@ -9,6 +9,7 @@ export interface FirePointerFields {
  * Fires a pointer event of [type] at ([x], [y]) on [target]. jsdom has no
  * `PointerEvent`, so it is a `MouseEvent` of the pointer type given the
  * fields a browser's carries: by default the first finger, id 1, at time 0.
+ * Returns the event, so a test can read whether a listener took it over.
  */
 export function firePointer(
     target: Element,
@@ -16,7 +17,7 @@ export function firePointer(
     x: number,
     y: number,
     { pointerId = 1, isPrimary = true, timeStamp = 0 }: FirePointerFields = {},
-): void {
+): MouseEvent {
     const event = new MouseEvent(type, {
         clientX: x, clientY: y, bubbles: true, cancelable: true,
     });
@@ -26,4 +27,5 @@ export function firePointer(
         timeStamp: { value: timeStamp },
     });
     target.dispatchEvent(event);
+    return event;
 }

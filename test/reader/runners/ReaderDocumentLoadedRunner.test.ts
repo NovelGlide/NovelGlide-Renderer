@@ -6,6 +6,7 @@ jest.mock('@src/foliate/runners/FoliateBookEntryLoader', () => ({
     FoliateBookEntryLoader: { fetchAsync: jest.fn() },
 }));
 
+import { ImageTapService } from '@src/image-tap/ImageTapService';
 import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
 import { ReaderPage } from '../../support/ReaderPage';
 
@@ -86,6 +87,28 @@ describe('ReaderDocumentLoadedRunner', () => {
         page.loadSectionIn(page.views[2], doc, 1);
 
         expect(added).toEqual(LISTENERS_IN_ORDER);
+    });
+
+    it('the image tap is told the book is fixed-layout when the view says so', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.findActiveView().isFixedLayout = true;
+        const attach = jest.spyOn(ImageTapService.prototype, 'attachToDoc');
+        const { doc } = createDocumentWithImage();
+
+        page.loadSectionInView(doc);
+
+        expect(attach).toHaveBeenCalledWith(doc, true);
+    });
+
+    it('the image tap is told the book is reflowable when the view says so', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.findActiveView().isFixedLayout = false;
+        const attach = jest.spyOn(ImageTapService.prototype, 'attachToDoc');
+        const { doc } = createDocumentWithImage();
+
+        page.loadSectionInView(doc);
+
+        expect(attach).toHaveBeenCalledWith(doc, false);
     });
 
     it('a document is set up once, however often it is reported loaded', async () => {

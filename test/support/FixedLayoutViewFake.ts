@@ -290,10 +290,14 @@ export class FixedLayoutViewFake extends FakeFoliateViewElement {
         this.isFixedLayout = true;
     }
 
+    /** The renderer [open] made, kept with its own type. */
+    private _layout: FixedLayoutRendererFake | null = null;
+
     readonly open = jest.fn(async (book: FixedLayoutBookFake) => {
         this.book = book as never;
         const renderer = document.createElement('foliate-fxl') as FixedLayoutRendererFake;
         renderer.attach(this, book);
+        this._layout = renderer;
         this.renderer = renderer as never;
     });
 
@@ -313,7 +317,10 @@ export class FixedLayoutViewFake extends FakeFoliateViewElement {
 
     /** The renderer, which exists once a book is opened. */
     findLayout(): FixedLayoutRendererFake {
-        return this.renderer as unknown as FixedLayoutRendererFake;
+        if (this._layout === null) {
+            throw new Error('the fixed-layout view has no renderer before a book is opened');
+        }
+        return this._layout;
     }
 }
 
