@@ -1,3 +1,4 @@
+import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
@@ -57,7 +58,7 @@ class FakeKindOfBookReaderRepository {
 /** The right edge of the one box the mark over the whole sentence is drawn with, with the aid in zhuyin mode on a book of the given kind. */
 function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const service = new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: new FakeKindOfBookReaderRepository(isFixedLayout) as never,
+        readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: new FakeKindOfBookReaderRepository(isFixedLayout) as never,
     });
     flutterChannelDataSource.receive('setReadingAid', {
         enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'zh', toneSandhi: true,

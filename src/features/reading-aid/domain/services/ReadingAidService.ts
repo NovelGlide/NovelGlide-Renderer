@@ -1,5 +1,6 @@
 import type { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View } from '@foliate/view.js';
+import type { ReadingAidDocumentRepository } from '../repositories/ReadingAidDocumentRepository';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadingAidLanguageResolver } from './reading-aid/ReadingAidLanguageResolver';
@@ -80,6 +81,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
 
 /** What the container hands a `ReadingAidService`. */
 export interface ReadingAidServiceDependencies {
+    readonly readingAidDocumentRepository: ReadingAidDocumentRepository;
     readonly readingAidHostRepository: ReadingAidHostRepository;
     readonly readingAidDictionaryRepository: ReadingAidDictionaryRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
@@ -105,6 +107,7 @@ export interface ReadingAidServiceDependencies {
  * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
  */
 export class ReadingAidService {
+    private readonly _readingAidDocumentRepository: ReadingAidDocumentRepository;
     private readonly _readingAidHostRepository: ReadingAidHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
@@ -171,12 +174,14 @@ export class ReadingAidService {
     private readonly _readingsAddedListeners: Array<(doc: Document) => void> = [];
 
     constructor({
+        readingAidDocumentRepository,
         readingAidHostRepository,
         readingAidDictionaryRepository,
         foliateReaderRepository,
         readingAidDrawingRepository,
         bookTextDocumentRepository,
     }: ReadingAidServiceDependencies) {
+        this._readingAidDocumentRepository = readingAidDocumentRepository;
         this._readingAidHostRepository = readingAidHostRepository;
         this._readingAidDrawingRepository = readingAidDrawingRepository;
         this._bookTextDocumentRepository = bookTextDocumentRepository;
@@ -220,7 +225,7 @@ export class ReadingAidService {
             return ReadingAidSpacingModeEnum.Off;
         }
         // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawDataSource`.
-        if (doc.defaultView?.getComputedStyle(doc.body).writingMode === 'vertical-rl') {
+        if (this._readingAidDocumentRepository.readWritingMode(doc) === 'vertical-rl') {
             return ReadingAidSpacingModeEnum.Above;
         }
         return this._isZhuyinOverChinese
@@ -295,7 +300,7 @@ export class ReadingAidService {
         // a text-node walk excluding script/style if it ever surfaces.
         // A fixed-layout page of one picture is an SVG document with no body.
         const script = this._readingAidLanguageResolver
-            .detectBookScript(doc.body?.textContent);
+            .detectBookScript(this._readingAidDocumentRepository.readBodyText(doc));
         if (script === ReadingAidBookScriptEnum.Unknown && this._reportedBookScript !== null) {
             return;
         }
@@ -550,7 +555,7 @@ export class ReadingAidService {
     private _applySpacingToDocument(doc: Document): boolean {
         // Preload race guard: a mid-navigation slot can expose a body-less doc
         // (Gotcha #16); its own load applies once the body is present.
-        if (!doc.body) {
+        if (!this._readingAidDocumentRepository.hasBody(doc)) {
             return false;
         }
 
@@ -598,7 +603,7 @@ export class ReadingAidService {
 
             // Release the vertical edge reserve (the draw pass re-applies it when
             // the aid is on + vertical). Harmless no-op where it was never set.
-            doc.documentElement.style.removeProperty('padding-block-start');
+            this._readingAidDocumentRepository.releaseVerticalEdge(doc);
         }
         this._pageKeyByDoc = new WeakMap();
         this._drawRecordByDoc = new WeakMap();
@@ -607,8 +612,7 @@ export class ReadingAidService {
     private async _annotateDocAsync(doc: Document, overlayer: Overlayer): Promise<void> {
         // The overlayer (the same layer highlights draw on) is passed in by the
         // caller so this works for any loaded slot, not only the active view.
-        const writingMode = doc.defaultView
-            ?.getComputedStyle(doc.body).writingMode ?? '';
+        const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
         this._reserveVerticalEdge(doc, writingMode);
 
         // Collect text nodes up front so the (lazy) tables can be awaited once
@@ -639,7 +643,7 @@ export class ReadingAidService {
      */
     private _reserveVerticalEdge(doc: Document, writingMode: string): void {
         if (writingMode === 'vertical-rl') {
-            doc.documentElement.style.setProperty('padding-block-start', VERTICAL_EDGE_RESERVE, 'important');
+            this._readingAidDocumentRepository.reserveVerticalEdge(doc, VERTICAL_EDGE_RESERVE);
         }
     }
 
@@ -651,7 +655,7 @@ export class ReadingAidService {
      * reading beside hidden, transparent or clipped text floats alone.
      */
     private _collectVisibleTextNodes(doc: Document): Text[] {
-        return this._collectTextNodes(doc)
+        return this._readingAidDocumentRepository.listTextNodes(doc)
             .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
                 && this._bookTextDocumentRepository.isVisibleOnPage(node));
     }
@@ -735,18 +739,6 @@ export class ReadingAidService {
         }
     }
 
-    private _collectTextNodes(doc: Document): Text[] {
-        const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-        const nodes: Text[] = [];
-        // SHOW_TEXT hands the walker text nodes only.
-        let node = walker.nextNode() as Text | null;
-        while (node) {
-            nodes.push(node);
-            node = walker.nextNode() as Text | null;
-        }
-        return nodes;
-    }
-
     /**
      * Draw readings for the groups of one text node. The resolver picks the
      * node's notation (kana, or Han in a Japanese book, is furigana; other Han
@@ -821,7 +813,8 @@ export class ReadingAidService {
         }
         const runs = this._buildRuns(node.data, group.readings, whole);
         const surface = node.data.slice(whole.start, whole.start + whole.length);
-        const isFit = this._isEachRunWithinBudget(runs, surface, this._readBaseFontSize(node));
+        const baseFontSize = this._readingAidDocumentRepository.readTextStyle(node).fontSize;
+        const isFit = this._isEachRunWithinBudget(runs, surface, baseFontSize);
         return isFit ? group.readings : [whole];
     }
 
@@ -933,34 +926,6 @@ export class ReadingAidService {
             || extentStart < previousEnd;
     }
 
-    // The base glyph font-size for the budget proxy — the same annotate-time
-    // computed-style capture _drawToken performs at draw time.
-    private _readBaseFontSize(node: Text): number {
-        return this._parseFontSizePx(this._getComputedStyle(node));
-    }
-
-    private _getComputedStyle(node: Text): CSSStyleDeclaration | null {
-        const parent = node.parentElement;
-        return parent
-            ? node.ownerDocument.defaultView?.getComputedStyle(parent) ?? null
-            : null;
-    }
-
-    /** The font size of [style] in px; 0 when there is no style. */
-    private _parseFontSizePx(style: CSSStyleDeclaration | null): number {
-        return style === null ? 0 : this._parsePx(style.fontSize);
-    }
-
-    /** The letter spacing of [style] in px; 0 when there is no style. */
-    private _parseLetterSpacingPx(style: CSSStyleDeclaration | null): number {
-        return style === null ? 0 : this._parsePx(style.letterSpacing);
-    }
-
-    /** A computed length in px; 0 when it is not a number. */
-    private _parsePx(value: string): number {
-        return parseFloat(value) || 0;
-    }
-
     /**
      * Anchor a reading to a character span and hand it to the overlayer.
      * Returns true when an overlay was added. The `Range` is read-only
@@ -975,17 +940,13 @@ export class ReadingAidService {
         index: number,
         ctx: ReadingAidDrawContextEntity,
     ): boolean {
-        const doc = node.ownerDocument;
-
         // The range is handed to the overlayer, which keeps it and re-reads
         // `getClientRects()` on every `redraw()` (reflow / spread toggle) to
         // reposition the reading — so it must NOT be detached here. It only
         // ever reads the character span; the content DOM is never mutated.
-        const range = doc.createRange();
-        range.setStart(node, reading.start);
-        range.setEnd(node, reading.start + reading.length);
-        const rects = range.getClientRects();
-        if (rects.length === 0) {
+        const range = this._readingAidDocumentRepository
+            .buildReadingRange(node, reading.start, reading.length);
+        if (range === null) {
             return false;
         }
 
@@ -998,8 +959,8 @@ export class ReadingAidService {
         // NOT recovered from `rect.height ÷ ratio`: in vertical writing a
         // multi-char token's rect can break per-character or whole, which mis-sized
         // the reading 2× / 0.5×.
-        const parentStyle = this._getComputedStyle(node);
-        const fontSizePx = this._parseFontSizePx(parentStyle);
+        const parentStyle = this._readingAidDocumentRepository.readTextStyle(node);
+        const fontSizePx = parentStyle.fontSize;
 
         const key = `${READING_KEY_PREFIX}${index}`;
         const drawFn = notation === ReadingAidNotationEnum.Zhuyin
@@ -1010,12 +971,12 @@ export class ReadingAidService {
             // Match the base glyph's rendered color so readings track the reader's
             // text color (light in dark mode) and any EPUB-custom color — the SVG
             // overlay otherwise defaults to black, invisible on a dark background.
-            color: parentStyle?.color,
+            color: parentStyle.color,
             // Trailing letter-spacing width — lets the zhuyin column anchor from
             // the glyph's RIGHT edge (rect.right − this), which the first CJK glyph
             // after an English run needs (it carries leading space, so rect.left no
             // longer marks the glyph's left edge).
-            letterSpacing: this._parseLetterSpacingPx(parentStyle),
+            letterSpacing: parentStyle.letterSpacing,
             writingMode: ctx.writingMode,
             baseFontSize: fontSizePx,
         });

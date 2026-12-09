@@ -2,6 +2,7 @@ import {
     asClass, createContainer, InjectionMode,
 } from 'awilix/browser';
 
+import { ReadingAidDocumentRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
@@ -91,6 +92,7 @@ export interface AppCradle {
     readonly lookupDocumentRepository: LookupDocumentRepositoryImpl;
     readonly readingAidService: ReadingAidService;
     readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
+    readonly readingAidDocumentRepository: ReadingAidDocumentRepositoryImpl;
     readonly readingAidDictionaryRepository: ReadingAidDictionaryRepositoryImpl;
     readonly readingAidDrawingRepository: ReadingAidDrawingRepositoryImpl;
     readonly searchService: SearchService;
@@ -158,6 +160,7 @@ export class AppContainer {
             lookupDocumentRepository: asClass(LookupDocumentRepositoryImpl).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
             readingAidHostRepository: asClass(ReadingAidHostRepositoryImpl).singleton(),
+            readingAidDocumentRepository: asClass(ReadingAidDocumentRepositoryImpl).singleton(),
             readingAidDictionaryRepository: asClass(ReadingAidDictionaryRepositoryImpl).singleton(),
             readingAidDrawingRepository: asClass(ReadingAidDrawingRepositoryImpl).singleton(),
             searchService: asClass(SearchService).singleton(),
