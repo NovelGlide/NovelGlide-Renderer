@@ -52,10 +52,6 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
         return this._blockDataSource.isVisibleOnPage(node);
     }
 
-    findContainer(node: Node): Element {
-        return this._blockDataSource.findContainer(node);
-    }
-
     hasMarker(element: Element, kind: BookTextEpubMarkerKindEnum): boolean {
         return this._epubMarkerDataSource.has(element, kind);
     }

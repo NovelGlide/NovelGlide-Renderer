@@ -370,6 +370,36 @@ describe('HighlightService — a selection that ends', () => {
             .toEqual([['[Highlight] selection dismissed (was active)']]);
     });
 
+    it('adding a highlight takes the selection away in each document shown', () => {
+        doc.getSelection()?.selectAllChildren(doc.body);
+
+        receive('addHighlight', {
+            id: 'h-1', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
+        });
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+    });
+
+    it('Flutter\'s clearSelection takes the selection away in each document shown', () => {
+        doc.getSelection()?.selectAllChildren(doc.body);
+
+        receive('clearSelection', undefined);
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+    });
+
+    it('a document foliate has unloaded (no doc) is passed over when the selection is cleared', () => {
+        doc.getSelection()?.selectAllChildren(doc.body);
+        view.renderer.getContents.mockReturnValue([{ index: 1, doc: undefined }, { index: 2, doc }]);
+
+        receive('clearSelection', undefined);
+        receive('addHighlight', {
+            id: 'h-2', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
+        });
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+    });
+
     it('a document with no selection at all is a dropped one', () => {
         // A document with no window has no selection, as foliate's unloaded section has none.
         const windowless = document.implementation.createHTMLDocument('windowless');

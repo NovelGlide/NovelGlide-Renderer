@@ -222,6 +222,49 @@ describe('FootnoteService', () => {
         log.mockRestore();
     });
 
+    describe('attaching to a view', () => {
+        /** A service attached to a fresh view of a book with an empty notes file. */
+        function attachNew(): { service: FootnoteService; view: EventTarget } {
+            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const view = findViewOf(buildBookOf(async () => buildXhtml('')));
+            service.attachToView(view as never);
+            return { service, view };
+        }
+
+        it('the same view attached twice listens once: a footnote tap opens the panel once', () => {
+            const { service, view } = attachNew();
+            service.attachToView(view as never);
+            const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
+
+            tap(view, chapter.querySelector('a') as Element, 'notes.xhtml#fn1');
+
+            expect(listMessages('footnoteClick')).toHaveLength(1);
+            expect(log.mock.calls.filter(([message]) => message === '[Footnote] attachToView')).toHaveLength(1);
+        });
+
+        it('a link foliate takes as a footnote is logged as intercepted', () => {
+            const { view } = attachNew();
+            const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
+
+            tap(view, chapter.querySelector('a') as Element, 'notes.xhtml#fn1');
+
+            expect(log).toHaveBeenCalledWith('[Footnote] handler intercepted (footnote detected)');
+            expect(log).not.toHaveBeenCalledWith('[Footnote] not a footnote, falling through');
+        });
+
+        it('a link foliate does not take falls through: logged, and no panel opens', () => {
+            const { view } = attachNew();
+            findHandlerOf().result = undefined;
+            const chapter = buildXhtml('<p>Text<a href="ch2.xhtml">next</a>.</p>');
+
+            tap(view, chapter.querySelector('a') as Element, 'ch2.xhtml');
+
+            expect(log).toHaveBeenCalledWith('[Footnote] not a footnote, falling through');
+            expect(log).not.toHaveBeenCalledWith('[Footnote] handler intercepted (footnote detected)');
+            expect(listMessages('footnoteClick')).toEqual([]);
+        });
+    });
+
     describe('the tapped link, before foliate decides whether it opens the panel', () => {
         it('a link with only a plain epub:type="noteref" carries it in the OPS namespace when handle() runs', () => {
             const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });

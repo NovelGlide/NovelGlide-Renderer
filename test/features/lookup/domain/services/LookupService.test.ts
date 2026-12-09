@@ -469,6 +469,36 @@ describe('LookupService', () => {
             return new TappedText(doc, textNode);
         }
 
+        it('a word with no box on the page: nothing is sent, not even an error', async () => {
+            findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ'));
+            const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('食べる');
+            doc.body.appendChild(textNode);
+            // The caret lands in the text, but the word's range has a
+            // zero-size box: it is laid out nowhere.
+            const originalCreateRange = doc.createRange.bind(doc);
+            jest.spyOn(doc, 'createRange').mockImplementation((): Range => {
+                const range = originalCreateRange();
+                (range as any).getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 0, 0);
+                return range;
+            });
+            (doc as any).caretRangeFromPoint = (): Range => {
+                const range = doc.createRange();
+                range.setStart(textNode, 0);
+                return range;
+            };
+            foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(findWord).toHaveBeenCalled();
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+            expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+        });
+
         it('a Japanese word: its surface, language and whole-word reading '
             + 'are sent, with no per-character reading', async () => {
             findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ'));

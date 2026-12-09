@@ -66,22 +66,24 @@ export class ReadingPositionService implements
     /**
      * The titles from the top of the table of contents down to the entry
      * whose href is [href], joined with ` > `; `null` when none has it. The
-     * default [breadcrumb] and [level] are the search's own state, shared by
-     * every level it recurses into.
+     * default [trail] (each level's latest title, by level, in level order)
+     * and [level] are the search's own state, shared by every level it
+     * recurses into: a level deeper than the match keeps the title it last
+     * held, as the search has always answered.
      */
     private _findBreadcrumb(
         chapterList: Array<FoliateTocItem>,
         href: string,
-        breadcrumb: Array<string> = [],
+        trail: Map<number, string> = new Map(),
         level: number = 0,
     ): string | null {
         for (const chapter of chapterList) {
-            breadcrumb[level] = chapter.label.trim();
+            trail.set(level, chapter.label.trim());
             if (chapter.href === href) {
-                return breadcrumb.join(' > ');
+                return [...trail.values()].join(' > ');
             }
             const result = chapter.subitems
-                ? this._findBreadcrumb(chapter.subitems, href, breadcrumb, level + 1)
+                ? this._findBreadcrumb(chapter.subitems, href, trail, level + 1)
                 : null;
             if (result) {
                 return result;

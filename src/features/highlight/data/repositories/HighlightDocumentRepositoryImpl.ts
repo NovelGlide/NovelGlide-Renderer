@@ -41,15 +41,12 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         }
         const range = sel.getRangeAt(0);
 
-        // A collapsed range at the start of the selection, for its start CFI.
-        const startRange = doc.createRange();
-        startRange.setStart(range.startContainer, range.startOffset);
-        startRange.setEnd(range.startContainer, range.startOffset);
-
-        // A collapsed range at the end of the selection, for its end CFI.
-        const endRange = doc.createRange();
-        endRange.setStart(range.endContainer, range.endOffset);
-        endRange.setEnd(range.endContainer, range.endOffset);
+        // A collapsed range at each end of the selection, for its CFIs; the
+        // selection's own range is left as the reader made it.
+        const startRange = range.cloneRange();
+        startRange.collapse(true);
+        const endRange = range.cloneRange();
+        endRange.collapse(false);
 
         return new HighlightSelectionEntity(sel.toString().trim(), startRange, endRange);
     }

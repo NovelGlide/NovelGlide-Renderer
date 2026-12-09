@@ -104,6 +104,23 @@ describe('ReadAloudBlockCfiDataSource', () => {
         expectParity(parseAs(XHTML, html));
     });
 
+    // foliate's `joinIndir` unwraps a part only when the whole of it is
+    // `epubcfi(…)`; any other part is joined as it is.
+    it.each([
+        ['a bare path', '/6/8'],
+        ['text before the wrapper', 'x' + buildSectionCfi(3)],
+        ['text after the wrapper', buildSectionCfi(3) + 'x'],
+    ])('joins a section CFI that is %s as foliate does', (_label, base) => {
+        const doc = parseAs(XHTML, '<p>a</p><p>b</p>');
+        const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const writer = new ReadAloudBlockCfiDataSource(base);
+
+        blocks.forEach((block) => {
+            const position = blockReader.readBlock(block).positions[0];
+            expect(writer.writeCfi(position)).toBe(buildFoliateCfiAt(base, position.node, position.offset));
+        });
+    });
+
     it('matches view.getCFI for blocks asked out of document order on one instance', () => {
         const doc = parseAs(XHTML, '<div> <!--c-->\n<p>a</p> x <p id="k">b</p><div><p>c</p></div></div><p>d</p>');
         const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());

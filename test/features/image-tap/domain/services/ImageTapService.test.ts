@@ -176,6 +176,38 @@ describe('ImageTapService', () => {
             expect(channel.sendMock).not.toHaveBeenCalled();
         });
 
+        it('a swipe is left to the page: the pointerup goes on to the page turn and is not prevented', () => {
+            const pageUp = jest.fn();
+            document.body.addEventListener('pointerup', pageUp);
+
+            firePointer(image, 'pointerdown', 10, 10);
+            const up = firePointer(image, 'pointerup', 90, 10, { timeStamp: 50 });
+
+            expect(up.defaultPrevented).toBe(false);
+            expect(pageUp).toHaveBeenCalledTimes(1);
+        });
+
+        it('a long press is left to the platform: its pointerup is not prevented', () => {
+            const pageUp = jest.fn();
+            document.body.addEventListener('pointerup', pageUp);
+
+            firePointer(image, 'pointerdown', 10, 10, { timeStamp: 1000 });
+            const up = firePointer(image, 'pointerup', 10, 10, { timeStamp: 1900 });
+
+            expect(up.defaultPrevented).toBe(false);
+            expect(pageUp).toHaveBeenCalledTimes(1);
+        });
+
+        it('a pointerup with no pointerdown before it is left to the page', () => {
+            const pageUp = jest.fn();
+            document.body.addEventListener('pointerup', pageUp);
+
+            const up = firePointer(image, 'pointerup', 10, 10, { timeStamp: 50 });
+
+            expect(up.defaultPrevented).toBe(false);
+            expect(pageUp).toHaveBeenCalledTimes(1);
+        });
+
         it('a pointerup with no pointerdown before it opens nothing', async () => {
             firePointer(image, 'pointerup', 10, 10, { timeStamp: 50 });
             await settleAsync();

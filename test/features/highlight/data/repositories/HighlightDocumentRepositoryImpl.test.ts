@@ -1,0 +1,155 @@
+import type { View } from '@foliate/view.js';
+
+import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
+import { HighlightEntity } from '@src/features/highlight/domain/entities/HighlightEntity';
+import type { HighlightAnnotationListener } from '@src/features/highlight/domain/repositories/HighlightAnnotationListener';
+import { FakeAnnotationView } from '../../../../support/FakeAnnotationView';
+
+const CFI = 'epubcfi(/6/4!/4/2/1:0)';
+const END_CFI = 'epubcfi(/6/4!/4/2/1:9)';
+
+/** A section document in a frame, so it has a selection of its own, holding [html]. */
+function buildFrameDocument(html: string): Document {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument as Document;
+    doc.body.innerHTML = html;
+    return doc;
+}
+
+/** A listener that draws [highlight] for every annotation. */
+function buildListener(highlight: HighlightEntity | null): HighlightAnnotationListener {
+    return {
+        onSectionOverlayCreated: jest.fn(),
+        findHighlightToDraw: jest.fn(() => highlight),
+        onAnnotationTapped: jest.fn(),
+    };
+}
+
+describe('HighlightDocumentRepositoryImpl', () => {
+    const repository = new HighlightDocumentRepositoryImpl();
+
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    describe('readSelection', () => {
+        it('a selection across two nodes: its text, and a collapsed range at each of its ends', () => {
+            const doc = buildFrameDocument('<p>甲乙<b>丙丁</b></p>');
+            const first = doc.querySelector('p')!.firstChild as Text;
+            const second = doc.querySelector('b')!.firstChild as Text;
+            const range = doc.createRange();
+            range.setStart(first, 1);
+            range.setEnd(second, 1);
+            doc.getSelection()!.addRange(range);
+
+            const selection = repository.readSelection(doc)!;
+
+            expect(selection.text).toBe('乙丙');
+            expect([selection.start.startContainer, selection.start.startOffset]).toEqual([first, 1]);
+            expect(selection.start.collapsed).toBe(true);
+            expect([selection.end.startContainer, selection.end.startOffset]).toEqual([second, 1]);
+            expect(selection.end.collapsed).toBe(true);
+        });
+
+        it('the selection the reader made is left as it was', () => {
+            const doc = buildFrameDocument('<p>甲乙丙</p>');
+            doc.getSelection()!.selectAllChildren(doc.body);
+
+            repository.readSelection(doc);
+
+            expect(doc.getSelection()!.isCollapsed).toBe(false);
+            expect(doc.getSelection()!.toString()).toBe('甲乙丙');
+        });
+
+        it('no selection, a collapsed one, or one holding no range is none', () => {
+            const doc = buildFrameDocument('<p>甲乙丙</p>');
+            expect(repository.readSelection(doc)).toBeNull();
+
+            doc.getSelection()!.collapse(doc.querySelector('p')!.firstChild, 1);
+            expect(repository.readSelection(doc)).toBeNull();
+
+            // A selection an engine reports as not collapsed while it holds no range.
+            const empty = { getSelection: () => ({ isCollapsed: false, rangeCount: 0 }) } as unknown as Document;
+            expect(repository.readSelection(empty)).toBeNull();
+
+            expect(repository.readSelection(document.implementation.createHTMLDocument(''))).toBeNull();
+        });
+    });
+
+    it('clearSelection takes the selection away', () => {
+        const doc = buildFrameDocument('<p>甲乙丙</p>');
+        doc.getSelection()!.selectAllChildren(doc.body);
+
+        repository.clearSelection(doc);
+
+        expect(doc.getSelection()!.rangeCount).toBe(0);
+    });
+
+    describe('drawing an annotation foliate asks for', () => {
+        const highlight = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', 'underline');
+
+        /** Has [view] ask for the annotation keyed [CFI] in [doc] over [range]; returns its `draw`. */
+        function askToDraw(view: FakeAnnotationView, doc: Document | null, range: Range | null): jest.Mock {
+            const draw = jest.fn();
+            view.dispatchEvent(new CustomEvent('draw-annotation', {
+                detail: { draw, annotation: { value: CFI }, doc, range },
+            }));
+            return draw;
+        }
+
+        it('an annotation that is no highlight any more is not drawn', () => {
+            const view = new FakeAnnotationView();
+            repository.listenAnnotations(view as unknown as View, buildListener(null));
+
+            expect(askToDraw(view, null, null)).not.toHaveBeenCalled();
+        });
+
+        it('a highlight reaching past its start node is drawn to its end CFI', () => {
+            const doc = buildFrameDocument('<p>甲乙<b>丙丁</b></p>');
+            const first = doc.querySelector('p')!.firstChild as Text;
+            const second = doc.querySelector('b')!.firstChild as Text;
+            const end = doc.createRange();
+            end.setStart(second, 2);
+            const anchor = jest.fn(() => end);
+            const view = new FakeAnnotationView({ anchor });
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+            const range = doc.createRange();
+            range.setStart(first, 0);
+            range.setEnd(first, 1);
+
+            const draw = askToDraw(view, doc, range);
+
+            expect(view.resolveNavigation).toHaveBeenCalledWith(END_CFI);
+            expect(anchor).toHaveBeenCalledWith(doc);
+            expect([range.endContainer, range.endOffset]).toEqual([second, 2]);
+            expect(draw).toHaveBeenCalledWith(expect.any(Function), { color: '#ff0' });
+        });
+
+        it('with no document the range is drawn as given: the end is not looked for in one', () => {
+            const anchor = jest.fn();
+            const view = new FakeAnnotationView({ anchor });
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+
+            const draw = askToDraw(view, null, null);
+
+            expect(anchor).not.toHaveBeenCalled();
+            expect(draw).toHaveBeenCalledTimes(1);
+        });
+
+        it('an end CFI that resolves to nothing leaves the range as given', () => {
+            const doc = buildFrameDocument('<p>甲乙</p>');
+            const text = doc.querySelector('p')!.firstChild as Text;
+            const view = new FakeAnnotationView(null);
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+            const range = doc.createRange();
+            range.setStart(text, 0);
+            range.setEnd(text, 1);
+
+            const draw = askToDraw(view, doc, range);
+
+            expect([range.endContainer, range.endOffset]).toEqual([text, 1]);
+            expect(draw).toHaveBeenCalledTimes(1);
+        });
+    });
+});

@@ -29,9 +29,6 @@ export interface BookTextDocumentRepository {
     /** Whether [node] is text the reader can see on the page, read or not (gotcha #42). */
     isVisibleOnPage(node: Text): boolean;
 
-    /** The block [node] is laid out in, as the read text is cut by tag. */
-    findContainer(node: Node): Element;
-
     /**
      * Whether [element] carries the marker [kind] (`epub:type` with or
      * without the namespace, or `role`).

@@ -1,3 +1,4 @@
+import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
@@ -1365,6 +1366,28 @@ describe('ReadAloudService highlighting — the layout settled', () => {
         expect(cutBlocks).not.toHaveBeenCalled();
         expect(foliateReaderRepository.findPageIndexOfRect).not.toHaveBeenCalled();
         expect(collectPageTurns()).toHaveLength(2);
+    });
+
+    it('measures only the sentence that replaced one while it followed, never the one replaced', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const service = buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = await highlightSecondSentenceAsync(content);
+        // From before the remeasure: the new sentence's follow takes over the
+        // held one (gotcha #30), so the replaced one may return at any point.
+        const measure = jest.spyOn(ReadAloudHighlightRepositoryImpl.prototype, 'measurePageTurnsAsync');
+        const release = holdNextFollow();
+
+        const remeasuring = service.remeasureAsync();
+        sendHighlight(writeCfiAt(node, 8), writeCfiAt(node, 11));
+        await waitForPageTurnsAsync(2);
+        release();
+        await remeasuring;
+        await flushAsync();
+
+        expect(measure).toHaveBeenCalled();
+        expect(measure.mock.calls.map(([sentence]) => sentence.highlight.startCfi))
+            .toEqual(measure.mock.calls.map(() => writeCfiAt(node, 8)));
+        measure.mockRestore();
     });
 
     it('does not measure a sentence cleared while it followed once the follow returns', async () => {

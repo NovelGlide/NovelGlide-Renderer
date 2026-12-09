@@ -260,3 +260,18 @@ describe('FoliateReaderRepositoryImpl scroll lock over a document that has no se
         expect(uncaught).toEqual([]);
     });
 });
+
+/** `FoliateReaderRepositoryImpl` before a book was opened through its entry loader. */
+describe('FoliateReaderRepositoryImpl before a book is opened through its entries', () => {
+    const page = new ReaderPage();
+
+    beforeEach(() => page.setUp());
+
+    afterEach(() => page.tearDown());
+
+    it('findChapterLoadFailure answers null: no load has been refused', () => {
+        page.findActiveView().book = new FakeEmptyBook([new FakeBookSection('a.xhtml')]);
+
+        expect(page.graph.foliateReaderRepository.findChapterLoadFailure(0)).toBeNull();
+    });
+});
