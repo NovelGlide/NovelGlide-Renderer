@@ -1,11 +1,18 @@
 import type { FixedLayout } from '@foliate/fixed-layout.js';
 import type { View } from '@foliate/view.js';
 
+import { FoliateFixedLayoutPlaceEntity } from '../../domain/entities/FoliateFixedLayoutPlaceEntity';
 import type { FoliateBook } from '../../types/FoliateBook';
 
+/** What `FixedLayout.getSpreadOf` calls the side of a page that stands on its own. */
+const CENTER_SIDE = 'center';
+
 /**
- * Tells which spread a section of a fixed-layout book is in and which spread
- * comes before or after one, from `getSpreadOf` alone. A spread is named by
+ * The spreads of a fixed-layout book, which foliate's `FixedLayout` answers
+ * for one section at a time (`getSpreadOf`) and says nothing more of: no page
+ * count, no chapter, no sense of the book's ends. This tells which spread a
+ * section is in, which spread comes before or after one, and where the spread
+ * in view sits in its chapter and in the book. A spread is named by
  * its key, the smallest index of the sections it holds: the section on its
  * first page, whichever side that page is on.
  *
@@ -27,7 +34,7 @@ export class FoliateFixedLayoutSpreadDataSource {
         book: FoliateBook,
         sectionIndex: number,
     ): number | null {
-        if (!this._isFixedLayout(renderer)) {
+        if (!this._isFixedLayoutRenderer(renderer)) {
             return null;
         }
         const spreadIndex = this._findSpreadIndex(renderer, book, sectionIndex);
@@ -50,7 +57,7 @@ export class FoliateFixedLayoutSpreadDataSource {
         dir: 1 | -1,
     ): number | null {
         const key = this.findKey(renderer, book, sectionIndex);
-        if (key === null || !this._isFixedLayout(renderer)) {
+        if (key === null || !this._isFixedLayoutRenderer(renderer)) {
             return null;
         }
         const start = dir === 1 ? this._findLastSection(renderer, book, key) : key;
@@ -62,6 +69,47 @@ export class FoliateFixedLayoutSpreadDataSource {
             }
         }
         return null;
+    }
+
+    /**
+     * The place of [renderer]'s spread in [book]; null when [renderer] is not
+     * a fixed-layout one. [chapterStarts] is the index of each chapter's first
+     * section, ascending; none makes the whole book one chapter. Only valid
+     * once a spread has been shown: `FixedLayout.index` reads a spread that
+     * does not exist before.
+     */
+    findPlace(
+        renderer: View['renderer'],
+        book: FoliateBook,
+        chapterStarts: number[],
+    ): FoliateFixedLayoutPlaceEntity | null {
+        if (!this._isFixedLayoutRenderer(renderer)) {
+            return null;
+        }
+        const { sections } = book;
+        const sectionIndex = renderer.index;
+        const here = renderer.getSpreadOf(sections[sectionIndex]);
+        const spreadIndex = here?.index ?? 0;
+        const bookLastSpreadIndex = this._findSpreadIndex(renderer, book, sections.length - 1) ?? 0;
+
+        // The chapter holds the sections from the last start at or before the
+        // one in view up to the section before the next start.
+        const firstSection = chapterStarts.filter((start) => start <= sectionIndex).pop() ?? 0;
+        const nextFirstSection = chapterStarts.find((start) => start > sectionIndex)
+            ?? sections.length;
+        const firstSpreadIndex = this._findSpreadIndex(renderer, book, firstSection) ?? 0;
+        const lastSpreadIndex = this._findSpreadIndex(renderer, book, nextFirstSection - 1) ?? 0;
+
+        const isPair = here !== undefined && here.side !== CENTER_SIDE;
+        return new FoliateFixedLayoutPlaceEntity(
+            sectionIndex,
+            spreadIndex === 0,
+            spreadIndex === bookLastSpreadIndex,
+            isPair ? 2 : 1,
+            spreadIndex - firstSpreadIndex + 1,
+            lastSpreadIndex - firstSpreadIndex + 1,
+            (spreadIndex + 1) / (bookLastSpreadIndex + 1),
+        );
     }
 
     /** The last section of the spread keyed [key]: [key], or the next when it shares the spread. */
@@ -85,8 +133,13 @@ export class FoliateFixedLayoutSpreadDataSource {
         return section === undefined ? null : renderer.getSpreadOf(section)?.index ?? null;
     }
 
-    /** Whether [renderer] is foliate's `FixedLayout`, as `FoliateFixedLayoutPlaceDataSource` tells. */
-    private _isFixedLayout(renderer: View['renderer']): renderer is View['renderer'] & FixedLayout {
+    /**
+     * Whether [renderer] is foliate's `FixedLayout`, told by the one thing the
+     * paginator has not: the spreads it answers for. Not `instanceof`: that
+     * would import `fixed-layout.js` here, which registers its element when
+     * it is evaluated (gotcha #43).
+     */
+    private _isFixedLayoutRenderer(renderer: View['renderer']): renderer is View['renderer'] & FixedLayout {
         return 'getSpreadOf' in renderer;
     }
 }

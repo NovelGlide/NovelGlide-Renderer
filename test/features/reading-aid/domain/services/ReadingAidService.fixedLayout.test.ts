@@ -161,6 +161,20 @@ describe('ReadingAidService over a fixed-layout book', () => {
         expect(listSentRoutes()).not.toContain('onReadingAidError');
     });
 
+    it.each([
+        ['a fixed-layout', true, 0],
+        ['a reflowed', false, 1],
+    ])('[S5] a page of %s book that loads while the aid is on is given room for readings %i time(s)', async (_name, isFixedLayout, count) => {
+        const pages = [buildTextPage(1)];
+        const bridge = new FakeShownBridge(isFixedLayout, pages);
+        const service = await startAidAsync(bridge, 'taiwanZhuyin');
+        bridge.applyRootClass.mockClear();
+
+        service.applySpacingOnLoad(pages[0].doc);
+
+        expect(bridge.applyRootClass.mock.calls.filter((call: unknown[]) => call[2] === true)).toHaveLength(count);
+    });
+
     it('[S5] the zhuyin the mark would reach over is not drawn: the aid does not say it draws zhuyin', async () => {
         const bridge = new FakeShownBridge(true, [buildTextPage(1)]);
         const service = await startAidAsync(bridge, 'taiwanZhuyin');

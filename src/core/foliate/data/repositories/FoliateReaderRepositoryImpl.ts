@@ -3,7 +3,7 @@ import { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import { FoliateChapterResizeDataSource } from '../data_sources/FoliateChapterResizeDataSource';
 import { FoliateFixedLayoutChapterDataSource } from '../data_sources/FoliateFixedLayoutChapterDataSource';
-import { FoliateFixedLayoutPlaceDataSource } from '../data_sources/FoliateFixedLayoutPlaceDataSource';
+import { FoliateFixedLayoutSpreadDataSource } from '../data_sources/FoliateFixedLayoutSpreadDataSource';
 import { FoliateFixedLayoutShapeDataSource } from '../data_sources/FoliateFixedLayoutShapeDataSource';
 import { FoliateImageViewportDataSource } from '../data_sources/FoliateImageViewportDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
@@ -99,7 +99,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** `_onLink` bound once: adding the same function again is a no-op. */
     private readonly _onLinkEvent: EventListener;
     private readonly _textNodeMeasurer = new FoliateTextNodeDataSource();
-    private readonly _fixedLayoutPlaceFinder = new FoliateFixedLayoutPlaceDataSource();
+    private readonly _fixedLayoutSpreadDataSource = new FoliateFixedLayoutSpreadDataSource();
     private readonly _fixedLayoutChapterFinder = new FoliateFixedLayoutChapterDataSource();
     private readonly _fixedLayoutShaper = new FoliateFixedLayoutShapeDataSource();
     private readonly _imageDocumentViewportRepairer = new FoliateImageViewportDataSource();
@@ -840,7 +840,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * both neighbours are kept preloaded from where it lands.
      */
     private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
-        const place = this._fixedLayoutPlaceFinder.findPlace(
+        const place = this._fixedLayoutSpreadDataSource.findPlace(
             this.view.renderer, this.view.book, this._fixedLayoutChapterStarts,
         );
         if (place === null) {

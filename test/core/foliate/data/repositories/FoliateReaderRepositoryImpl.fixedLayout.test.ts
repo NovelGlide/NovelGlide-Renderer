@@ -386,7 +386,7 @@ describe('a fixed-layout book', () => {
     });
 
     describe('a section document as it loads', () => {
-        it('has the listeners of a reflowable book, an image tap, a selection and a lookup, but no text style and no room for the reading aid', async () => {
+        it('has the listeners of a reflowable book, an image tap, a selection and a lookup, but takes no text style', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             const listeners = [
@@ -395,15 +395,12 @@ describe('a fixed-layout book', () => {
                 jest.spyOn(HighlightService.prototype, 'attachSelectionListener'),
                 jest.spyOn(LookupService.prototype, 'attachTapListener'),
             ];
-            const writesLayout = [
-                jest.spyOn(TextStyleService.prototype, 'applyStyleOnLoad'),
-                jest.spyOn(ReadingAidService.prototype, 'applySpacingOnLoad'),
-            ];
+            const doc = page.createSectionDocument();
 
-            page.loadSectionInView(page.createSectionDocument(), 0);
+            page.loadSectionInView(doc, 0);
 
             expect(listeners.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1]);
-            expect(writesLayout.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+            expect(doc.documentElement.style.getPropertyValue('--reader-font-size')).toBe('');
         });
 
         it('has every listener of a reflowable book attached when the book is one', async () => {
@@ -421,7 +418,7 @@ describe('a fixed-layout book', () => {
             expect(others.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1, 1]);
         });
 
-        it('attaches the highlight and the footnote to the view in viewport, and tells the script of the book, but draws no reading', async () => {
+        it('attaches the highlight and the footnote to the view in viewport, and tells the script of the book', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             const attached = [
@@ -429,12 +426,10 @@ describe('a fixed-layout book', () => {
                 jest.spyOn(FootnoteService.prototype, 'attachToView'),
                 jest.spyOn(ReadingAidService.prototype, 'reportBookScript'),
             ];
-            const annotate = jest.spyOn(ReadingAidService.prototype, 'annotateActive');
 
             page.loadSectionInView(page.createSectionDocument(), 0);
 
             expect(attached.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
-            expect(annotate).not.toHaveBeenCalled();
         });
 
         it('has the highlight, footnote and reading aid attached to a reflowable book\'s view', async () => {

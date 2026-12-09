@@ -1,3 +1,4 @@
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SharedFrameScaleReader } from '../../../../core/shared/domain/services/SharedFrameScaleReader';
 import { ImageTapOriginEntity } from '../entities/ImageTapOriginEntity';
 import type { ImageTapHostRepository } from '../repositories/ImageTapHostRepository';
@@ -18,6 +19,7 @@ const TAP_MAX_HOLD_MS = 500;
 export interface ImageTapServiceDependencies {
     readonly imageTapHostRepository: ImageTapHostRepository;
     readonly imageTapImageRepository: ImageTapImageRepository;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -45,6 +47,7 @@ export interface ImageTapServiceDependencies {
 export class ImageTapService {
     private readonly _imageTapHostRepository: ImageTapHostRepository;
     private readonly _imageTapImageRepository: ImageTapImageRepository;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Section docs already wired with the pointer listeners (attach-once). */
@@ -59,18 +62,18 @@ export class ImageTapService {
      */
     private readonly _tapOriginMap: Map<number, ImageTapOriginEntity> = new Map();
 
-    constructor({ imageTapHostRepository, imageTapImageRepository }: ImageTapServiceDependencies) {
+    constructor({ imageTapHostRepository, imageTapImageRepository, foliateReaderRepository }: ImageTapServiceDependencies) {
         this._imageTapHostRepository = imageTapHostRepository;
         this._imageTapImageRepository = imageTapImageRepository;
+        this._foliateReaderRepository = foliateReaderRepository;
     }
 
     /**
      * Wire the tap listeners for one section document. Idempotent per Document.
-     * [isFixedLayout] is whether the document belongs to a fixed-layout book
-     * (gotcha #43): only then do the one-finger and hold rules apply; a
-     * reflowable book keeps gotcha #18's rule, a movement guard alone.
+     * Only a fixed-layout book (gotcha #43) takes the one-finger and hold
+     * rules; a reflowable book keeps gotcha #18's rule, a movement guard alone.
      */
-    attachToDoc(doc: Document, isFixedLayout: boolean): void {
+    attachToDoc(doc: Document): void {
         if (this._attachedDocs.has(doc)) {
             return;
         }
@@ -81,15 +84,15 @@ export class ImageTapService {
             ...doc.getElementsByTagName('image'),
         ];
         for (const image of images) {
-            image.addEventListener('pointerdown', this._onPointerDown.bind(this, isFixedLayout));
-            image.addEventListener('pointerup', this._onPointerUp.bind(this, image, isFixedLayout));
+            image.addEventListener('pointerdown', this._onPointerDown.bind(this));
+            image.addEventListener('pointerup', this._onPointerUp.bind(this, image));
             image.addEventListener('pointercancel', this._onPointerCancel.bind(this));
         }
     }
 
-    private _onPointerDown(isFixedLayout: boolean, event: Event): void {
+    private _onPointerDown(event: Event): void {
         const pointer: PointerEvent = event as PointerEvent;
-        if (isFixedLayout && !pointer.isPrimary) {
+        if (this._foliateReaderRepository.isFixedLayout && !pointer.isPrimary) {
             // A second finger: a pinch or a two-finger swipe, not a tap, and
             // it ends the first finger's tap too.
             this._tapOriginMap.clear();
@@ -101,7 +104,7 @@ export class ImageTapService {
         );
     }
 
-    private _onPointerUp(image: Element, isFixedLayout: boolean, event: Event): void {
+    private _onPointerUp(image: Element, event: Event): void {
         const pointer: PointerEvent = event as PointerEvent;
         const origin = this._tapOriginMap.get(pointer.pointerId);
         this._tapOriginMap.delete(pointer.pointerId);
@@ -118,7 +121,7 @@ export class ImageTapService {
             // Movement exceeded the tap threshold (a page-turn drag) — don't open.
             return;
         }
-        if (isFixedLayout && pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
+        if (this._foliateReaderRepository.isFixedLayout && pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
             // Held down: a long press is the platform's own, not a tap.
             return;
         }

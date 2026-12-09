@@ -106,6 +106,7 @@ export class ReaderGraph {
         this.imageTapService = new ImageTapService({
             imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource }),
             imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource }),
+            foliateReaderRepository,
         });
         this.readAloudService = new ReadAloudService({
             readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, textMarkService, bookTextReadableService,
@@ -127,7 +128,7 @@ export class ReaderGraph {
         });
 
         this.readerDocumentLoadedService = new ReaderDocumentLoadedService({
-            foliateReaderRepository, pageNavigationService, imageTapService, highlightService, lookupService, textStyleService, readingAidService,
+            pageNavigationService, imageTapService, highlightService, lookupService, textStyleService, readingAidService,
         });
         this.readerActiveSectionLoadedService = new ReaderActiveSectionLoadedService({
             foliateReaderRepository, textStyleService, bookOpenService, highlightService, footnoteService, readingAidService,

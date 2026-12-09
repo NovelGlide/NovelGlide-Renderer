@@ -84,6 +84,18 @@ describe('TextStyleService', () => {
         expect(readRootVariable(doc, '--reader-theme-font-color')).toBe(FONT_COLOR);
     });
 
+    it('a page of a fixed-layout book that loads takes no value: it is shown as the book drew it', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.findActiveView().isFixedLayout = true;
+        page.graph.flutter.sendSetFontSize(21);
+        const doc = page.createSectionDocument();
+
+        page.loadSectionIn(page.views[1], doc);
+
+        expect(readRootVariable(doc, '--reader-font-size')).toBe('');
+        expect(doc.documentElement.classList.contains('reader-justified')).toBe(false);
+    });
+
     it('starts from 16px, line height 1.5 and the colour "unset"', async () => {
         await page.graph.flutter.sendMainAsync({});
         const doc = page.createSectionDocument();

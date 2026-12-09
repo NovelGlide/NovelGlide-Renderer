@@ -65,12 +65,6 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
         // Dart needs it before the aid is enabled — and is idempotent per book.
         this._readingAidService.reportBookScript(doc);
 
-        // A fixed-layout page is not laid out in pages the reading aid
-        // draws one at a time (gotcha #43).
-        if (this._foliateReaderRepository.isFixedLayout) {
-            return;
-        }
-
         // Reading-aid overlay pass for the active section. No-op when the
         // aid is off; idempotent per Document via the service's WeakSet.
         // Draws phonetic readings onto foliate's SVG overlay layer only —

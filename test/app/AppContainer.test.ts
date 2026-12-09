@@ -292,7 +292,7 @@ describe('AppContainer', () => {
             const img = doc.createElement('img');
             img.setAttribute('src', 'blob:the-registry');
             doc.body.appendChild(img);
-            container.resolve('imageTapService').attachToDoc(doc, false);
+            container.resolve('imageTapService').attachToDoc(doc);
             postedMessages.mockClear();
 
             firePointer(img, 'pointerdown', 5, 5);

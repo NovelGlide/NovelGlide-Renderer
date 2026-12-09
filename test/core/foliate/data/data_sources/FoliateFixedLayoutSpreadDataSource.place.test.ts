@@ -1,11 +1,11 @@
 import type { View } from '@foliate/view.js';
 
-import { FoliateFixedLayoutPlaceDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutPlaceDataSource';
+import { FoliateFixedLayoutSpreadDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutSpreadDataSource';
 import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 
 /**
- * `FoliateFixedLayoutPlaceDataSource`: where the spread of a fixed-layout book in
+ * `FoliateFixedLayoutSpreadDataSource.findPlace`: where the spread of a fixed-layout book in
  * view sits, which foliate's `FixedLayout` does not say.
  *
  * The renderer is a stand-in with the two things the finder reads: `index`
@@ -39,8 +39,8 @@ class FakeFixedLayout extends HTMLElement {
 
 customElements.define('fake-fixed-layout', FakeFixedLayout);
 
-describe('FoliateFixedLayoutPlaceDataSource', () => {
-    const finder = new FoliateFixedLayoutPlaceDataSource();
+describe('FoliateFixedLayoutSpreadDataSource.findPlace', () => {
+    const finder = new FoliateFixedLayoutSpreadDataSource();
 
     /** A book of [count] sections, named by their position. */
     function buildBook(count: number): FoliateBook {

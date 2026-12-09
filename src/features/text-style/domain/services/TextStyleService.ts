@@ -48,9 +48,14 @@ export class TextStyleService {
      * load time — covers preload / future-section docs that open after the
      * last broadcast. The bridge owns the slots' docs; this service owns the
      * state, read live here. Before the document's first layout, so the
-     * section never lays out in the book's own font size first.
+     * section never lays out in the book's own font size first. A
+     * fixed-layout page is shown as the book drew it, and takes nothing
+     * (gotcha #43).
      */
     applyStyleOnLoad(doc: Document): void {
+        if (this._foliateReaderRepository.isFixedLayout) {
+            return;
+        }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
     }

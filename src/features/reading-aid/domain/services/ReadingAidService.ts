@@ -499,9 +499,13 @@ export class ReadingAidService {
     /**
      * Gives a document the room its readings need as it loads, before its
      * first layout, so no layout settle starts. A later document is chosen
-     * by its own writing mode, in a mixed-orientation book.
+     * by its own writing mode, in a mixed-orientation book. A fixed-layout
+     * page gives no room for readings (gotcha #43).
      */
     applySpacingOnLoad(doc: Document): void {
+        if (this._foliateReaderRepository.isFixedLayout) {
+            return;
+        }
         this._applySpacingToDocument(doc);
     }
 

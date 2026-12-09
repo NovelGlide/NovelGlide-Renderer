@@ -89,26 +89,18 @@ describe('ReaderDocumentLoadedService', () => {
         expect(added).toEqual(LISTENERS_IN_ORDER);
     });
 
-    it('the image tap is told the book is fixed-layout when the view says so', async () => {
+    it.each([
+        ['fixed-layout', true],
+        ['reflowed', false],
+    ])('the image tap is handed the document alone in a %s book: it asks the layout itself', async (_name, isFixedLayout) => {
         await page.graph.flutter.sendMainAsync({});
-        page.findActiveView().isFixedLayout = true;
+        page.findActiveView().isFixedLayout = isFixedLayout;
         const attach = jest.spyOn(ImageTapService.prototype, 'attachToDoc');
         const { doc } = createDocumentWithImage();
 
         page.loadSectionInView(doc);
 
-        expect(attach).toHaveBeenCalledWith(doc, true);
-    });
-
-    it('the image tap is told the book is reflowable when the view says so', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        page.findActiveView().isFixedLayout = false;
-        const attach = jest.spyOn(ImageTapService.prototype, 'attachToDoc');
-        const { doc } = createDocumentWithImage();
-
-        page.loadSectionInView(doc);
-
-        expect(attach).toHaveBeenCalledWith(doc, false);
+        expect(attach.mock.calls).toEqual([[doc]]);
     });
 
     it('a document is set up once, however often it is reported loaded', async () => {
