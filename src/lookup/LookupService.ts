@@ -5,6 +5,7 @@ import { BookTextBlockReader } from '../book-text/runners/BookTextBlockReader';
 import type { FlutterChannel } from '../flutter/FlutterChannel';
 import type { ReadingAidService } from '../reading-aid/ReadingAidService';
 import type { ReadingAidWordEntity } from '../reading-aid/entities/ReadingAidWordEntity';
+import { SharedFrameScaleReader } from '../shared/SharedFrameScaleReader';
 import { LookupRectDto } from './dto/LookupRectDto';
 import { LookupWordTappedDto } from './dto/LookupWordTappedDto';
 import type { LookupCaretDocument } from './types/LookupCaretDocument';
@@ -14,8 +15,10 @@ import type { LookupCaretDocument } from './types/LookupCaretDocument';
 // (Overlayer.add removes a duplicate key first).
 const LOOKUP_HIGHLIGHT_KEY = 'lookup-highlight';
 
-// Max pointer movement (CSS px) between pointerdown and pointerup that still
-// counts as a tap rather than a drag / scroll.
+// Max pointer movement (screen px) between pointerdown and pointerup that
+// still counts as a tap rather than a drag / scroll. In screen pixels: a
+// fixed-layout page is drawn scaled to fit (gotcha #43), so the document's own
+// pixels are a different distance on the screen.
 const TAP_SLOP_PX = 8;
 
 /**
@@ -68,6 +71,7 @@ export class LookupService {
     private readonly _readingAidService: ReadingAidService;
 
     private readonly _blockReader = new BookTextBlockReader();
+    private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Documents already wired with the tap listener (attach-once). */
     private _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -134,7 +138,7 @@ export class LookupService {
     private _onPointerUp(doc: Document, e: PointerEvent): void {
         // Tap check: ignore when text is selected (drag-to-select), or when
         // the pointer moved appreciably since pointerdown (scroll / swipe).
-        if (this._hasSelection(doc) || this._hasPointerMoved(e)) {
+        if (this._hasSelection(doc) || this._hasPointerMoved(doc, e)) {
             return;
         }
 
@@ -203,9 +207,10 @@ export class LookupService {
         return !!sel && !sel.isCollapsed;
     }
 
-    private _hasPointerMoved(e: PointerEvent): boolean {
-        return Math.abs(e.clientX - this._pointerDownX) > TAP_SLOP_PX
-            || Math.abs(e.clientY - this._pointerDownY) > TAP_SLOP_PX;
+    private _hasPointerMoved(doc: Document, e: PointerEvent): boolean {
+        const scale = this._frameScaleReader.readScale(doc);
+        return Math.abs(e.clientX - this._pointerDownX) * scale > TAP_SLOP_PX
+            || Math.abs(e.clientY - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
 
     /**
@@ -325,18 +330,21 @@ export class LookupService {
      * the iframe spans ALL columns inside a scrolling container, so the
      * iframe-local rect is column-shifted (often off-screen) relative to
      * what's visible; `frameElement`'s rect (same-origin) reflects that
-     * scroll + offset. Flutter then adds the WebView's global origin. Falls
+     * scroll + offset. A fixed-layout frame is drawn scaled to fit (gotcha
+     * #43), and the rect is in the document's own pixels, so it is scaled
+     * the same way. Flutter then adds the WebView's global origin. Falls
      * back to the raw rect if the frame element is unreachable.
      */
     private _convertToTopLevelRect(doc: Document, domRect: DOMRect): LookupRectDto {
         const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
         const originX = frameRect?.left ?? 0;
         const originY = frameRect?.top ?? 0;
+        const scale = this._frameScaleReader.readScale(doc);
         return new LookupRectDto(
-            originX + domRect.left,
-            originY + domRect.top,
-            domRect.width,
-            domRect.height,
+            originX + domRect.left * scale,
+            originY + domRect.top * scale,
+            domRect.width * scale,
+            domRect.height * scale,
         );
     }
 

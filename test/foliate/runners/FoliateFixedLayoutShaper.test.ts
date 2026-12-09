@@ -84,6 +84,60 @@ describe('FoliateFixedLayoutShaper', () => {
         });
     });
 
+    describe('showAlone', () => {
+        /** A book with a private field and a method that reads it, as foliate's `EPUB` keeps its state. */
+        class PrivateStateBook {
+            readonly sections: unknown[] = [];
+
+            readonly dir = 'ltr';
+
+            rendition: object | undefined = { layout: 'pre-paginated', spread: 'both', viewport: 'width=1,height=2' };
+
+            #secret = 'private state';
+
+            get secret(): string {
+                return this.#secret;
+            }
+
+            resolveHref(href: string): string {
+                return `${this.#secret}:${href}`;
+            }
+        }
+
+        function showAloneBook(book: PrivateStateBook): FoliateBook {
+            return shaper.showAlone(book as never);
+        }
+
+        it('gives a fixed-layout book a spread of one page, with the rest of its rendition', () => {
+            const book = showAloneBook(new PrivateStateBook());
+
+            expect(book.rendition).toEqual({ layout: 'pre-paginated', spread: 'none', viewport: 'width=1,height=2' });
+        });
+
+        it('does not change the book itself, which its own view keeps its spreads from', () => {
+            const original = new PrivateStateBook();
+
+            showAloneBook(original).rendition;
+
+            expect(original.rendition).toEqual({ layout: 'pre-paginated', spread: 'both', viewport: 'width=1,height=2' });
+        });
+
+        it('reads every other property from the book: plain values, getters and methods that use its private state', () => {
+            const book = showAloneBook(new PrivateStateBook());
+
+            expect(book.dir).toBe('ltr');
+            expect(book.sections).toEqual([]);
+            expect((book as never as PrivateStateBook).secret).toBe('private state');
+            expect(book.resolveHref('a.xhtml')).toBe('private state:a.xhtml');
+        });
+
+        it('leaves a reflowed book as it is, the very same object', () => {
+            const reflowed = { rendition: { layout: 'reflowable' }, sections: [] } as never as FoliateBook;
+
+            expect(shaper.showAlone(reflowed)).toBe(reflowed);
+        });
+    });
+
     describe('isFixedLayoutBook', () => {
         it('tells a pre-paginated book from one that is not', () => {
             expect(shaper.isFixedLayoutBook({ rendition: { layout: 'pre-paginated' } } as never)).toBe(true);

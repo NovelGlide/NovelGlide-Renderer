@@ -68,4 +68,29 @@ export class FoliateFixedLayoutShaper {
         }
         book.rendition = { ...book.rendition, spread: shape };
     }
+
+    /**
+     * [book] as a view opens it to show one section on its own: every page a
+     * spread of its own, whatever the shape the reader's view was opened with.
+     * A note's temporary view loads the note's page only, so a spread there
+     * would load its neighbour too, and a `load` for each. The book is the
+     * same one (it is not copied: foliate keeps private state on it), seen
+     * through a view that gives `rendition` another spread. A reflowed book
+     * is returned as it is.
+     */
+    showAlone(book: FoliateBook): FoliateBook {
+        if (!this.isFixedLayoutBook(book)) {
+            return book;
+        }
+        return new Proxy(book, {
+            get(target: FoliateBook, key: string | symbol): unknown {
+                if (key === 'rendition') {
+                    return { ...target.rendition, spread: FoliateFixedLayoutShapeEnum.Single };
+                }
+                // A getter reads its private state, and a method too, through the book itself.
+                const value: unknown = Reflect.get(target, key, target);
+                return typeof value === 'function' ? value.bind(target) : value;
+            },
+        });
+    }
 }

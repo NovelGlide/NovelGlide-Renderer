@@ -1,6 +1,5 @@
 import { FoliateFixedLayoutOverlayMounter } from './FoliateFixedLayoutOverlayMounter';
 import type { FoliateStaleColumnizePatcher } from './FoliateStaleColumnizePatcher';
-import type { FoliateBook } from '../types/FoliateBook';
 import type { FoliateLoadedContent } from '../types/FoliateLoadedContent';
 
 interface FoliatePaginatorElement extends HTMLElement {
@@ -10,7 +9,6 @@ interface FoliatePaginatorElement extends HTMLElement {
 }
 
 interface FoliateFixedLayoutElement extends HTMLElement {
-    open(book: FoliateBook): void;
     getContents(): FoliateLoadedContent[];
 }
 
@@ -111,11 +109,16 @@ export class FoliatePatchInstaller {
     }
 
     /**
-     * Gives foliate's `FixedLayout` the overlayer it lacks (gotcha #43):
-     * `open` starts answering each page's load as the paginator does, and
+     * Gives foliate's `FixedLayout` the overlayer it lacks (gotcha #43): each
+     * page it loads is given one before anyone hears of the load, and
      * `getContents` lists each section with its `index` and `overlayer`, which
      * foliate's own leaves out. Everything the reader draws over the text
      * reads them from there. See `FoliateFixedLayoutOverlayMounter`.
+     *
+     * It is `dispatchEvent` that is wrapped, not a listener added: the view
+     * and a footnote's temporary view read `getContents()` in their own `load`
+     * listeners, which a listener of ours, added after theirs, would answer
+     * too late.
      */
     installFixedLayoutOverlayer(): void {
         const fixedLayout: CustomElementConstructor | undefined = customElements.get('foliate-fxl');
@@ -126,15 +129,15 @@ export class FoliatePatchInstaller {
 
         const proto: FoliateFixedLayoutElement = fixedLayout.prototype as FoliateFixedLayoutElement;
         const mounter: FoliateFixedLayoutOverlayMounter = this._fixedLayoutOverlayMounter;
-        const openFoliate: (book: FoliateBook) => void = proto.open;
-        proto.open = function openAndMountOverlayers(
+        const dispatchFoliate: (event: Event) => boolean = proto.dispatchEvent;
+        proto.dispatchEvent = function dispatchAfterMountingOverlayer(
             this: FoliateFixedLayoutElement,
-            book: FoliateBook,
-        ): void {
-            // `View.open` attached its own listeners before it calls this, so
-            // the view hears a load before the overlayer is answered for it.
-            mounter.watch(this);
-            openFoliate.call(this, book);
+            event: Event,
+        ): boolean {
+            if (event.type === 'load') {
+                mounter.mount(this, event);
+            }
+            return dispatchFoliate.call(this, event);
         };
         proto.getContents = function getContentsWithOverlayers(
             this: FoliateFixedLayoutElement,

@@ -2,6 +2,7 @@ import { FootnoteHandler } from '@foliate/footnotes.js';
 import { View } from '@foliate/view.js';
 
 import type { FlutterChannel } from '../flutter/FlutterChannel';
+import { FoliateFixedLayoutShaper } from '../foliate/runners/FoliateFixedLayoutShaper';
 import type { FoliateFootnoteBeforeRenderDetail } from '../foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLinkDetail } from '../foliate/types/FoliateLinkDetail';
@@ -41,6 +42,7 @@ export class FootnoteService {
     private _view!: View;
     private readonly _epubMarkerReader = new BookTextEpubMarkerReader();
     private readonly _blockReader = new BookTextBlockReader();
+    private readonly _fixedLayoutShaper = new FoliateFixedLayoutShaper();
 
     /**
      * Views that have already had the per-view `link` listener attached.
@@ -98,7 +100,9 @@ export class FootnoteService {
         console.log(`[Footnote] link: href=${detail.href}, `
             + `a=${a.tagName}, `
             + `noteref=${this._epubMarkerReader.has(a, BookTextEpubMarkerKindEnum.Noteref)}`);
-        const result = this._handler.handle(this._view.book, e);
+        // The note's temporary view shows its section alone, so a fixed-layout
+        // book is handed over opened a page at a time (gotcha #43).
+        const result = this._handler.handle(this._fixedLayoutShaper.showAlone(this._view.book), e);
         if (result) {
             console.log('[Footnote] handler intercepted (footnote detected)');
             // The sheet opens now and shows its loading state until the
@@ -133,8 +137,13 @@ export class FootnoteService {
         const { href, view } = (e as CustomEvent<FoliateFootnoteRenderDetail>).detail;
         try {
             // A missing piece throws a TypeError, which the catch below
-            // reports like any other failure to read the note.
-            const { doc } = view.renderer.getContents()[0] as FoliateLoadedContent;
+            // reports like any other failure to read the note. The note's
+            // section is the one it sits in: a fixed-layout spread holds a
+            // second page beside it, which may come first.
+            const sectionIndex = view.resolveNavigation(href)?.index;
+            const contents = view.renderer.getContents();
+            const content = contents.find((each) => each.index === sectionIndex) ?? contents[0];
+            const { doc } = content as FoliateLoadedContent;
             const text = this._readLaidOutText(doc.body);
             console.log(`[Footnote] render: href=${href}, textLength=${text.length}`);
             if (!text) {
@@ -206,11 +215,17 @@ export class FootnoteService {
     /**
      * Whether the note [href] names is still shown on the page: false when the
      * target, or an element around it, holds a footnote's content, which the
-     * content stylesheet hides. The target is found apart from any view, as
-     * foliate has moved it out of its ancestors in the view it renders the
-     * note in by the time it fires `render`.
+     * content stylesheet hides (a fixed-layout book is not given it). The
+     * target is found apart from any view, as foliate has moved it out of its
+     * ancestors in the view it renders the note in by the time it fires
+     * `render`.
      */
     private async _isTargetOnPageAsync(book: View['book'], href: string): Promise<boolean> {
+        // No stylesheet reaches a fixed-layout page (gotcha #43), so the book
+        // shows every note where it drew it.
+        if (this._view.isFixedLayout) {
+            return true;
+        }
         // No element named, as an href with no fragment (the section's start),
         // leaves the reader somewhere the page shows.
         const target = await new BookTextHrefTargetFinder(book).findAsync(href);

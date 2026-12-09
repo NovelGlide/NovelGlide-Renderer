@@ -258,6 +258,23 @@ describe('HighlightService — restoring, loading and removing', () => {
         expect(view.addAnnotation).not.toHaveBeenCalled();
     });
 
+    it('a fixed-layout spread holds two sections: each gets the highlights that resolve to it when the view is attached', () => {
+        const view = new FakeAnnotationView({ index: 1 });
+        view.resolveNavigation.mockImplementation((cfi: string) => ({ index: cfi === CFI ? 1 : 2 }));
+        view.renderer.getContents.mockReturnValue([{ index: 1 }, { index: 2 }]);
+        const service = new HighlightService({ flutterChannel, foliateBridge: new FakeAnnotationBridge(view) as any });
+        receive('addHighlight', FIRST);
+        receive('addHighlight', SECOND);
+        view.addAnnotation.mockClear();
+
+        service.attachToView(view);
+
+        expect(view.addAnnotation.mock.calls).toEqual([
+            [{ value: CFI, color: COLOR, style: 'highlight' }],
+            [{ value: OTHER_CFI, color: COLOR, style: 'highlight' }],
+        ]);
+    });
+
     it('loading highlights logs how many arrived', () => {
         new HighlightService({ flutterChannel, foliateBridge: new FakeAnnotationBridge(makeView()) as any });
 

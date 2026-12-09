@@ -9,7 +9,7 @@ import { FoliateFixedLayoutOverlayMounter } from '@src/foliate/runners/FoliateFi
  *
  * Techniques: equivalence partitioning (a page with its frame, a frame with
  * no parent, a document with no frame), state transition (loaded, laid out,
- * laid out again), error guessing (watched twice, a renderer with no shadow
+ * laid out again), error guessing (a renderer with no shadow
  * root, a frame not yet sized).
  */
 
@@ -78,16 +78,15 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         return { page, frame };
     }
 
-    /** The renderer's `load` for [frame]'s document, as section [index]. */
+    /** What the renderer does as it dispatches its `load` for [frame]'s document, as section [index]. */
     function load(frame: HTMLIFrameElement, index: number): void {
-        renderer.dispatchEvent(new CustomEvent('load', {
+        mounter.mount(renderer, new CustomEvent('load', {
             detail: { doc: frame.contentDocument, index },
         }));
     }
 
     describe('a section loads', () => {
-        it('is asked for an overlayer by the renderer\'s `create-overlayer`, for its document and index', () => {
-            mounter.watch(renderer);
+        it('asks the renderer for an overlayer with `create-overlayer`, for its document and index', () => {
             const { frame } = addPage();
 
             load(frame, 3);
@@ -96,7 +95,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('mounts the overlayer\'s SVG in the page the frame sits in, which holds it', () => {
-            mounter.watch(renderer);
             const { page, frame } = addPage();
 
             load(frame, 3);
@@ -106,7 +104,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('gives each page of a spread its own overlayer and index', () => {
-            mounter.watch(renderer);
             const left = addPage();
             const right = addPage();
 
@@ -118,28 +115,9 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
             expect(overlayers.get(5)!.element.parentElement).toBe(right.page);
         });
 
-        it('asks once however often the renderer is watched', () => {
-            mounter.watch(renderer);
-            mounter.watch(renderer);
-            const { frame } = addPage();
-
-            load(frame, 1);
-
-            expect(requests).toHaveLength(1);
-        });
-
-        it('asks nothing for a renderer it does not watch', () => {
-            const { frame } = addPage();
-
-            load(frame, 1);
-
-            expect(requests).toEqual([]);
-        });
-
         it('asks nothing for a document that is in no frame', () => {
-            mounter.watch(renderer);
 
-            renderer.dispatchEvent(new CustomEvent('load', {
+            mounter.mount(renderer, new CustomEvent('load', {
                 detail: { doc: document.implementation.createHTMLDocument('detached'), index: 0 },
             }));
 
@@ -149,7 +127,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
 
     describe('what the renderer lists', () => {
         it('has each mounted section with its document, index and overlayer', () => {
-            mounter.watch(renderer);
             const left = addPage();
             const right = addPage();
             load(left.frame, 4);
@@ -162,7 +139,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('leaves out a page that has no section, as the blank side of a spread has none', () => {
-            mounter.watch(renderer);
             const loaded = addPage();
             addPage();
             load(loaded.frame, 2);
@@ -171,14 +147,12 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('leaves out a page whose section is still loading', () => {
-            mounter.watch(renderer);
             addPage();
 
             expect(mounter.listContents(renderer)).toEqual([]);
         });
 
         it('lists a section whose frame sits straight in the shadow root, though it mounts nothing', () => {
-            mounter.watch(renderer);
             // A frame in a shadow root has no parent element; jsdom loads none
             // there, so the document and frame are stand-ins.
             const frame = { parentElement: null, style: { width: '', height: '' } };
@@ -187,7 +161,7 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
                 [{ contentDocument: doc }] as never as NodeListOf<Element>,
             );
 
-            renderer.dispatchEvent(new CustomEvent('load', { detail: { doc, index: 6 } }));
+            mounter.mount(renderer, new CustomEvent('load', { detail: { doc, index: 6 } }));
 
             expect(mounter.listContents(renderer).map((content) => content.index)).toEqual([6]);
             expect(overlayers.get(6)!.element.parentNode).toBeNull();
@@ -203,7 +177,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
 
     describe('the overlayer follows the page\'s size', () => {
         it('has a viewBox of the frame\'s own size, so what it draws is scaled with the page', () => {
-            mounter.watch(renderer);
             const { frame } = addPage();
             frame.style.width = '600px';
             frame.style.height = '800px';
@@ -214,7 +187,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('draws what it holds again, as it was read at another size', () => {
-            mounter.watch(renderer);
             const { frame } = addPage();
 
             load(frame, 0);
@@ -223,7 +195,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('waits for a size before it has a viewBox', () => {
-            mounter.watch(renderer);
             const { frame } = addPage();
 
             load(frame, 0);
@@ -235,7 +206,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
             ['no height', '600px', ''],
             ['no width', '', '800px'],
         ])('waits for both sides of the size: %s', (_name, width, height) => {
-            mounter.watch(renderer);
             const { frame } = addPage();
             frame.style.width = width;
             frame.style.height = height;
@@ -246,7 +216,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('is fitted again, and draws again, each time the renderer lays the frame out', async () => {
-            mounter.watch(renderer);
             const { frame } = addPage();
             load(frame, 0);
             const overlayer = overlayers.get(0)!;
@@ -261,7 +230,6 @@ describe('FoliateFixedLayoutOverlayMounter', () => {
         });
 
         it('is not fitted again for a change of something else on the frame', async () => {
-            mounter.watch(renderer);
             const { frame } = addPage();
             load(frame, 0);
             const overlayer = overlayers.get(0)!;

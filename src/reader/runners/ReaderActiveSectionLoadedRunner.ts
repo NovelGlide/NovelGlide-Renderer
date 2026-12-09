@@ -49,12 +49,6 @@ export class ReaderActiveSectionLoadedRunner implements FoliateActiveSectionLoad
         // section now in view.
         this._textStyleService.applyStyleToLoadedDocuments();
         this._bookOpenService.reportChapterLoadFailure(index);
-        // A fixed-layout page has no overlayer for the highlights and the
-        // reading aid, no note to open a sheet for and no text to judge a
-        // script from (gotcha #43).
-        if (this._foliateBridge.isFixedLayout) {
-            return;
-        }
 
         // Attach the highlight + footnote listeners to the active view
         // (and only the active view). Both calls are idempotent — a
@@ -70,6 +64,12 @@ export class ReaderActiveSectionLoadedRunner implements FoliateActiveSectionLoad
         // resolve the 'auto' reading mode. Runs regardless of the aid toggle —
         // Dart needs it before the aid is enabled — and is idempotent per book.
         this._readingAidService.reportBookScript(doc);
+
+        // A fixed-layout page is not laid out in pages the reading aid
+        // draws one at a time (gotcha #43).
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
 
         // Reading-aid overlay pass for the active section. No-op when the
         // aid is off; idempotent per Document via the service's WeakSet.

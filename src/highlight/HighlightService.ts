@@ -108,9 +108,9 @@ export class HighlightService {
         // listener to catch it). Without this, highlights would be
         // missing on the freshly-swapped-in view until something else
         // forced a section reload.
-        const contents = view.renderer.getContents();
-        if (contents[0]) {
-            this._restoreSection(view, contents[0].index);
+        // One section in a reflowed view; a fixed-layout spread holds two.
+        for (const { index } of view.renderer.getContents()) {
+            this._restoreSection(view, index);
         }
     }
 

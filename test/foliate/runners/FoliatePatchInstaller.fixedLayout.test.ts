@@ -1,16 +1,17 @@
 import { FoliatePatchInstaller } from '@src/foliate/runners/FoliatePatchInstaller';
-import type { FoliateBook } from '@src/foliate/types/FoliateBook';
 
 /**
  * `FoliatePatchInstaller.installFixedLayoutOverlayer`: the two wraps that give
  * foliate's `FixedLayout` an overlayer, through the real
  * `FoliateFixedLayoutOverlayMounter`. `view.js` never registers
  * `foliate-fxl` by itself (`app/index.js` imports it once), so the test
- * defines its own stand-in, whose `open` and `getContents` are foliate's:
- * `getContents` lists each frame's `doc` and nothing else.
+ * defines its own stand-in, whose `getContents` is foliate's: it lists each
+ * frame's `doc` and nothing else.
  *
  * Techniques: equivalence partitioning (an element not registered, one
- * registered), state transition (opened, section loaded, listed).
+ * registered; the `load` event and any other), state transition (nothing
+ * loaded, a page loaded, listed), decision table (what a listener of the
+ * `load` itself reads, by whether it was added before the patch or after).
  */
 class FakeStaleColumnizePatcher {}
 
@@ -28,13 +29,7 @@ describe('FoliatePatchInstaller.installFixedLayoutOverlayer', () => {
     });
 
     describe('when foliate-fxl is registered', () => {
-        const openedBooks: FoliateBook[] = [];
-
         class FakeFixedLayout extends HTMLElement {
-            open(book: FoliateBook): void {
-                openedBooks.push(book);
-            }
-
             getContents(): { doc: Document }[] {
                 return Array.from(this.shadowRoot!.querySelectorAll('iframe'), (frame) => ({
                     doc: frame.contentDocument!,
@@ -48,9 +43,9 @@ describe('FoliatePatchInstaller.installFixedLayoutOverlayer', () => {
         });
 
         let renderer: FakeFixedLayout;
+        let frame: HTMLIFrameElement;
 
         beforeEach(() => {
-            openedBooks.length = 0;
             renderer = document.createElement('foliate-fxl') as FakeFixedLayout;
             // jsdom loads no iframe inside a shadow tree, so the "shadow root"
             // is a plain element of the renderer's light DOM.
@@ -58,41 +53,76 @@ describe('FoliatePatchInstaller.installFixedLayoutOverlayer', () => {
             renderer.append(pages);
             Object.defineProperty(renderer, 'shadowRoot', { value: pages });
             document.body.append(renderer);
+            frame = document.createElement('iframe');
+            const page = document.createElement('div');
+            page.append(frame);
+            pages.append(page);
         });
 
         afterEach(() => {
             renderer.remove();
         });
 
-        it('opens the book as foliate does', () => {
-            const book = { sections: [] } as never as FoliateBook;
-
-            renderer.open(book);
-
-            expect(openedBooks).toEqual([book]);
-        });
-
-        it('lists a section that loads after the book opens with its index and an overlayer', () => {
-            renderer.open({ sections: [] } as never as FoliateBook);
-            const frame = document.createElement('iframe');
-            const page = document.createElement('div');
-            page.append(frame);
-            renderer.shadowRoot!.append(page);
-            const overlayer = { element: document.createElementNS('http://www.w3.org/2000/svg', 'svg'), redraw: jest.fn() };
+        /** What `View` does when the renderer asks for an overlayer: makes one and attaches it. */
+        function answerOverlayerRequests(): { element: SVGSVGElement; redraw: jest.Mock } {
+            const overlayer = {
+                element: document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+                redraw: jest.fn(),
+            };
             renderer.addEventListener('create-overlayer', (event) => {
                 (event as CustomEvent).detail.attach(overlayer);
             });
+            return overlayer;
+        }
 
-            renderer.dispatchEvent(new CustomEvent('load', { detail: { doc: frame.contentDocument, index: 2 } }));
+        function loadSection(index: number): void {
+            renderer.dispatchEvent(new CustomEvent('load', { detail: { doc: frame.contentDocument, index } }));
+        }
+
+        it('lists a section that loaded with its index and an overlayer', () => {
+            const overlayer = answerOverlayerRequests();
+
+            loadSection(2);
 
             expect(renderer.getContents()).toEqual([{ doc: frame.contentDocument, index: 2, overlayer }]);
         });
 
-        it('lists no section a book that was never opened has loaded', () => {
-            const frame = document.createElement('iframe');
-            renderer.shadowRoot!.append(frame);
+        it('has the section mounted before a listener of the load itself reads it, as a footnote\'s view does', () => {
+            const overlayer = answerOverlayerRequests();
+            // Added after the patch, as `View`'s own listeners are: it still hears the load second.
+            const readByListener: unknown[] = [];
+            renderer.addEventListener('load', () => {
+                readByListener.push(...renderer.getContents());
+            });
+
+            loadSection(4);
+
+            expect(readByListener).toEqual([{ doc: frame.contentDocument, index: 4, overlayer }]);
+        });
+
+        it('lists no section before one has loaded', () => {
+            answerOverlayerRequests();
 
             expect(renderer.getContents()).toEqual([]);
+        });
+
+        it('leaves other events as foliate dispatches them: nothing is asked for', () => {
+            const asked = jest.fn();
+            renderer.addEventListener('create-overlayer', asked);
+            const heard = jest.fn();
+            renderer.addEventListener('relocate', heard);
+
+            renderer.dispatchEvent(new CustomEvent('relocate', { detail: { doc: frame.contentDocument, index: 1 } }));
+
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(asked).not.toHaveBeenCalled();
+        });
+
+        it('answers a dispatch as the platform does: false for a cancelled event, true otherwise', () => {
+            renderer.addEventListener('link', (event) => event.preventDefault());
+
+            expect(renderer.dispatchEvent(new CustomEvent('link', { cancelable: true }))).toBe(false);
+            expect(renderer.dispatchEvent(new CustomEvent('other', { cancelable: true }))).toBe(true);
         });
     });
 });

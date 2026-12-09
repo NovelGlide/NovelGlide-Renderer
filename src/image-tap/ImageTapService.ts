@@ -1,11 +1,19 @@
 import type { FoliateBlobRegistry } from '../foliate/runners/FoliateBlobRegistry';
 import type { FlutterChannel } from '../flutter/FlutterChannel';
+import { SharedFrameScaleReader } from '../shared/SharedFrameScaleReader';
 import { ImageTapClickDto } from './dto/ImageTapClickDto';
 import { ImageTapOriginEntity } from './entities/ImageTapOriginEntity';
 
-// Max pointer movement (CSS px) between pointerdown and pointerup that still
-// counts as a tap rather than a page-turn drag.
+// Max pointer movement (screen px) between pointerdown and pointerup that
+// still counts as a tap rather than a page-turn drag. In screen pixels, not
+// the document's: a fixed-layout page is scaled to fit (gotcha #43), so the
+// same finger travel is more or fewer of its pixels.
 const TAP_SLOP_PX = 10;
+
+// How long a finger may stay down and still tap. Held longer it is a long
+// press: the platform's own (select the text under it, a picture's menu), not
+// a request to open the picture. The platform's long press is 500 ms.
+const TAP_MAX_HOLD_MS = 500;
 
 /** What the container hands a `ImageTapService`. */
 export interface ImageTapServiceDependencies {
@@ -28,10 +36,16 @@ export interface ImageTapServiceDependencies {
  * URL — the URL path is uniform for `<img>`/`<image>` and preserves the original
  * encoding (canvas.drawImage cannot size an SVGImageElement and risks a tainted-
  * canvas failure on WebKit). See CLAUDE.md gotcha #18.
+ *
+ * Only a tap opens the picture: one finger, held under {@link TAP_MAX_HOLD_MS}
+ * and moved under {@link TAP_SLOP_PX} (as the screen shows it, whatever scale
+ * a fixed-layout page is drawn at). A swipe is the page turn, a long press is
+ * the platform's own, and a second finger makes a pinch: none opens it.
  */
 export class ImageTapService {
     private readonly _flutterChannel: FlutterChannel;
     private readonly _foliateBlobRegistry: FoliateBlobRegistry;
+    private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Section docs already wired with the pointer listeners (attach-once). */
     private readonly _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -72,9 +86,15 @@ export class ImageTapService {
 
     private _onPointerDown(event: Event): void {
         const pointer: PointerEvent = event as PointerEvent;
+        if (!pointer.isPrimary) {
+            // A second finger: a pinch or a two-finger swipe, not a tap, and
+            // it ends the first finger's tap too.
+            this._tapOriginMap.clear();
+            return;
+        }
         this._tapOriginMap.set(
             pointer.pointerId,
-            new ImageTapOriginEntity(pointer.clientX, pointer.clientY),
+            new ImageTapOriginEntity(pointer.clientX, pointer.clientY, pointer.timeStamp),
         );
     }
 
@@ -88,8 +108,15 @@ export class ImageTapService {
         if (origin === undefined) {
             return;
         }
-        if (Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y) > TAP_SLOP_PX) {
+        const scale: number = this._frameScaleReader.readScale(image.ownerDocument);
+        const travel: number = scale
+            * Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y);
+        if (travel > TAP_SLOP_PX) {
             // Movement exceeded the tap threshold (a page-turn drag) — don't open.
+            return;
+        }
+        if (pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
+            // Held down: a long press is the platform's own, not a tap.
             return;
         }
 

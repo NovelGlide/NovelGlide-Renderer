@@ -33,6 +33,7 @@ import * as fs from 'fs';
 import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
+import { firePointer } from '../support/FirePointer';
 
 /**
  * `src/app/AppContainer.ts`: the one Awilix container the page builds its
@@ -269,8 +270,8 @@ describe('AppContainer', () => {
             container.resolve('imageTapService').attachToDoc(doc);
             postedMessages.mockClear();
 
-            img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-            img.dispatchEvent(new MouseEvent('pointerup', { clientX: 5, clientY: 5 }));
+            firePointer(img, 'pointerdown', 5, 5);
+            firePointer(img, 'pointerup', 5, 5);
             await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
 
             const imageClicks = postedMessages.mock.calls

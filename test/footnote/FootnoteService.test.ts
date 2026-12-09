@@ -21,6 +21,9 @@ jest.mock('@foliate/footnotes.js', () => {
         /** The tapped link's namespaced `epub:type`, read when `handle()` is called. */
         typeAtHandle: Array<string | null> = [];
 
+        /** The book each `handle()` call was given. */
+        booksAtHandle: unknown[] = [];
+
         result: Promise<void> | undefined = Promise.resolve();
 
         constructor() {
@@ -28,7 +31,8 @@ jest.mock('@foliate/footnotes.js', () => {
             FakeFootnoteHandler.instances.push(this);
         }
 
-        handle(_book: unknown, e: CustomEvent): Promise<void> | undefined {
+        handle(book: unknown, e: CustomEvent): Promise<void> | undefined {
+            this.booksAtHandle.push(book);
             this.typeAtHandle.push(e.detail.a.getAttributeNS(OPS_NS, 'type'));
             return this.result;
         }
@@ -94,7 +98,7 @@ class FakeNotesSection {
 
 /** A view the service attaches to: it fires the events a foliate view does, and holds a book. */
 class FakeBookView extends EventTarget {
-    constructor(readonly book: unknown) {
+    constructor(readonly book: unknown, readonly isFixedLayout: boolean = false) {
         super();
     }
 }
@@ -124,9 +128,9 @@ function buildBookOf(section: () => Promise<Document>): FakeNotesBook {
     return new FakeNotesBook(section);
 }
 
-/** A view the service attaches to, holding [book]. */
-function findViewOf(book: unknown): FakeBookView {
-    return new FakeBookView(book);
+/** A view the service attaches to, holding [book]; a fixed-layout one when [isFixedLayout]. */
+function findViewOf(book: unknown, isFixedLayout: boolean = false): FakeBookView {
+    return new FakeBookView(book, isFixedLayout);
 }
 
 /** Fires the `link` event foliate's view fires when a link is tapped. */
@@ -134,9 +138,19 @@ function tap(view: EventTarget, a: Element, href: string): void {
     view.dispatchEvent(new CustomEvent('link', { detail: { a, href }, cancelable: true }));
 }
 
-/** A temporary view in the page, as the service appends it, whose renderer answers [getContents]. */
-function findTempViewOf(getContents: () => unknown[]): HTMLElement {
-    const view = Object.assign(document.createElement('div'), { renderer: new FakeTempRenderer(getContents) });
+/**
+ * A temporary view in the page, as the service appends it, whose renderer
+ * answers [getContents]; [resolveNavigation] says which section an href is in
+ * (the first, unless a test says otherwise).
+ */
+function findTempViewOf(
+    getContents: () => unknown[],
+    resolveNavigation: (href: string) => { index: number } | undefined = () => ({ index: 0 }),
+): HTMLElement {
+    const view = Object.assign(document.createElement('div'), {
+        renderer: new FakeTempRenderer(getContents),
+        resolveNavigation,
+    });
     document.body.appendChild(view);
     return view;
 }
@@ -177,10 +191,10 @@ function listFootnoteContents(): unknown[] {
     return listMessages('footnoteContent');
 }
 
-/** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]. */
-async function openNote(notes: () => Promise<Document>): Promise<unknown[]> {
+/** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]; a fixed-layout book when [isFixedLayout]. */
+async function openNote(notes: () => Promise<Document>, isFixedLayout: boolean = false): Promise<unknown[]> {
     const service = new FootnoteService({ flutterChannel });
-    const view = findViewOf(buildBookOf(notes));
+    const view = findViewOf(buildBookOf(notes), isFixedLayout);
     service.attachToView(view);
     const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
     tap(view, chapter.querySelector('a') as Element, 'notes.xhtml#fn1');
@@ -286,6 +300,14 @@ describe('FootnoteService', () => {
             ));
 
             expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+        });
+
+        it('a target marked as a footnote in a fixed-layout book is on the page: no stylesheet hides it there', async () => {
+            const sent = await openNote(async () => buildXhtml(
+                '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
+            ), true);
+
+            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('a target marked with a plain epub:type="footnote", its section parsed as HTML: not on the page', async () => {
@@ -437,6 +459,39 @@ describe('FootnoteService', () => {
             } finally {
                 error.mockRestore();
             }
+        });
+
+        describe('a fixed-layout spread holds a second page beside the note\'s', () => {
+            /** Fires `render` for a temporary view holding two pages: a neighbour first, then the note's. */
+            async function renderSpread(
+                resolveNavigation: (href: string) => { index: number } | undefined,
+            ): Promise<void> {
+                const service = new FootnoteService({ flutterChannel });
+                service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>')), true));
+                const neighbour = buildHtml('<p>The neighbour page.</p>');
+                const notes = buildHtml('<p>The note.</p>');
+                fireRender('notes.xhtml#fn1', findTempViewOf(
+                    () => [new FakeLoadedContent(neighbour, 4), new FakeLoadedContent(notes, 5)],
+                    resolveNavigation,
+                ));
+                await flush();
+            }
+
+            it('reads the page the note is in, not the first of the spread', async () => {
+                await renderSpread(() => ({ index: 5 }));
+
+                expect(listFootnoteContents()).toEqual([
+                    { text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true },
+                ]);
+            });
+
+            it('reads the first page when the note\'s section cannot be told', async () => {
+                await renderSpread(() => undefined);
+
+                expect(listFootnoteContents()).toEqual([
+                    { text: 'The neighbour page.', href: 'notes.xhtml#fn1', isTargetOnPage: true },
+                ]);
+            });
         });
 
         it('getContents() throws: footnoteContentFailed with its href, only the error\'s name is logged, and the temporary view is still removed', async () => {
@@ -646,6 +701,34 @@ describe('FootnoteService', () => {
             expect(listMessages('footnoteClick')).toEqual([]);
             expect(listMessages('footnoteContent')).toEqual([]);
             expect(listMessages('footnoteContentFailed')).toEqual([]);
+        });
+    });
+
+    describe('the book the handler is given', () => {
+        /** Taps a note's number in a view whose book is [book]; returns the book `handle()` was given. */
+        function tapNoteIn(book: FakeNotesBook): any {
+            const service = new FootnoteService({ flutterChannel });
+            const view = findViewOf(book);
+            service.attachToView(view);
+            const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
+            tap(view, chapter.querySelector('a') as Element, 'notes.xhtml#fn1');
+            return findHandlerOf().booksAtHandle[0];
+        }
+
+        it('is the view\'s own book for a reflowed one', () => {
+            const book = buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'));
+
+            expect(tapNoteIn(book)).toBe(book);
+        });
+
+        it('is the same book opened a page at a time for a fixed-layout one: the note\'s view loads one section', () => {
+            const book = buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'));
+            Object.assign(book, { rendition: { layout: 'pre-paginated', spread: 'both' } });
+
+            const given = tapNoteIn(book);
+
+            expect(given.rendition).toEqual({ layout: 'pre-paginated', spread: 'none' });
+            expect(given.sections).toBe(book.sections);
         });
     });
 

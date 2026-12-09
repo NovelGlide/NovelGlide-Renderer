@@ -43,20 +43,26 @@ export class FoliateFixedLayoutOverlayMounter {
     /** The sections loaded and given an overlayer, by their document. */
     private readonly _mounted: WeakMap<Document, MountedSection> = new WeakMap();
 
-    /** The renderers already listened to: `open` may be called again on one. */
-    private readonly _watched: WeakSet<HTMLElement> = new WeakSet();
-
     /**
-     * Starts giving the pages [renderer] loads an overlayer. Called when the
-     * renderer opens a book, after `View` has attached its own listeners, so
-     * that `View` has told its listeners of the load before this answers it.
+     * Gives the page [loadEvent] says loaded an overlayer, the way the
+     * paginator asks for one: with a `create-overlayer` event on [renderer],
+     * which `View` answers. Called as the renderer dispatches the `load`,
+     * before its listeners hear it, so a listener that reads `getContents()`
+     * finds the page there with its overlayer.
      */
-    watch(renderer: HTMLElement): void {
-        if (this._watched.has(renderer)) {
+    mount(renderer: HTMLElement, loadEvent: Event): void {
+        const { doc, index } = (loadEvent as CustomEvent<FixedLayoutLoadDetail>).detail;
+        const frame = doc.defaultView?.frameElement ?? null;
+        if (frame === null) {
             return;
         }
-        this._watched.add(renderer);
-        renderer.addEventListener('load', this._onLoad.bind(this, renderer));
+        renderer.dispatchEvent(new CustomEvent('create-overlayer', {
+            detail: {
+                doc,
+                index,
+                attach: this._attach.bind(this, frame as HTMLIFrameElement, doc, index),
+            },
+        }));
     }
 
     /**
@@ -73,22 +79,7 @@ export class FoliateFixedLayoutOverlayMounter {
         });
     }
 
-    private _onLoad(renderer: HTMLElement, event: Event): void {
-        const { doc, index } = (event as CustomEvent<FixedLayoutLoadDetail>).detail;
-        const frame = doc.defaultView?.frameElement ?? null;
-        if (frame === null) {
-            return;
-        }
-        renderer.dispatchEvent(new CustomEvent('create-overlayer', {
-            detail: {
-                doc,
-                index,
-                attach: this._mount.bind(this, frame as HTMLIFrameElement, doc, index),
-            },
-        }));
-    }
-
-    private _mount(
+    private _attach(
         frame: HTMLIFrameElement,
         doc: Document,
         index: number,

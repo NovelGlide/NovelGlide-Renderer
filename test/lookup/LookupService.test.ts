@@ -713,8 +713,9 @@ describe('LookupService', () => {
                 configurable: true,
                 value: {
                     frameElement: {
+                        clientWidth: 300,
                         getBoundingClientRect: (): DOMRect =>
-                            new DOMRect(100, 200),
+                            new DOMRect(100, 200, 300, 400),
                     },
                 },
             });
@@ -1455,6 +1456,61 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             rect: { x: 10, y: 20, width: 30, height: 15 },
         }));
+    });
+
+    it('a fixed-layout page drawn at half size sends the rect as the screen shows it: '
+        + 'the local rect scaled, then moved by the frame\'s own position', async () => {
+        const foliateBridge = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateBridge, '漢', 0);
+        // A frame whose 600 px layout is drawn 300 px wide, at (100, 200).
+        Object.defineProperty(doc, 'defaultView', {
+            configurable: true,
+            value: {
+                frameElement: {
+                    clientWidth: 600,
+                    getBoundingClientRect: (): DOMRect => new DOMRect(100, 200, 300, 400),
+                },
+            },
+        });
+        foliateBridge.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateBridge));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        // The local rect is (10, 20, 30, 15): halved, then moved by (100, 200).
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            rect: { x: 105, y: 210, width: 15, height: 7.5 },
+        }));
+    });
+
+    it('a finger that travels 20 document px is a tap on a page drawn at a third of its size '
+        + '(7 screen px) and a drag on a page drawn at its size', async () => {
+        const foliateBridge = makeMinimalFoliateBridge();
+        const buildFrame = (boxWidth: number): object => ({
+            clientWidth: 600,
+            getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
+        });
+
+        const shrunk = buildTappableDoc(foliateBridge, '漢', 0).doc;
+        Object.defineProperty(shrunk, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(200) },
+        });
+        foliateBridge.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(shrunk, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateBridge));
+        invokeHandlers(service, shrunk, PointerOptions.buildMovedTap());
+        await settleAsync();
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
+
+        mockSend.mockClear();
+        const unscaled = buildTappableDoc(foliateBridge, '漢', 0).doc;
+        Object.defineProperty(unscaled, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(600) },
+        });
+        foliateBridge.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(unscaled, 0)]);
+        invokeHandlers(service, unscaled, PointerOptions.buildMovedTap());
+        await settleAsync();
+        expect(mockSend).not.toHaveBeenCalled();
     });
 
     it('a browser that answers the tap with a caret position (not a range) is looked up at that position', async () => {

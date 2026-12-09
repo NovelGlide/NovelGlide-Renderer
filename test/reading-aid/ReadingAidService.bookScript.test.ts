@@ -77,6 +77,30 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
         expect(listSentScripts()).toEqual([script]);
     });
 
+    it('a page with no body, as a fixed-layout page of one SVG picture, has no text and the book language decides', () => {
+        const service = new ReadingAidService({
+            flutterChannel,
+            foliateBridge: makeFoliateBridgeWithLanguage('zh-TW') as never,
+        });
+        const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
+
+        service.reportBookScript(picturePage);
+
+        expect(listSentScripts()).toEqual(['hant']);
+    });
+
+    it('a page with no body in a book that names no language is of an unknown script', () => {
+        const service = new ReadingAidService({
+            flutterChannel,
+            foliateBridge: makeFoliateBridgeWithLanguage() as never,
+        });
+        const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
+
+        service.reportBookScript(picturePage);
+
+        expect(listSentScripts()).toEqual(['unknown']);
+    });
+
     it('pins the base Han range U+3400–U+FAFF: no dc:language and a section '
         + 'of only Hangul syllables (한국어) is sent as hant', () => {
         new ScriptReporter().load('한국어');

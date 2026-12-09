@@ -1,0 +1,318 @@
+import { ImageTapService } from '@src/image-tap/ImageTapService';
+import { FakeFlutterChannel } from '../support/FakeFlutterChannel';
+import { firePointer } from '../support/FirePointer';
+import { FakeFoliateBlobRegistry } from '../support/FakeFoliateBlobRegistry';
+
+/**
+ * `ImageTapService`: which gestures on a picture open it in the host's
+ * viewer. A tap does (one finger, held briefly, moved little). A swipe is the
+ * page turn, a long press the platform's own, and a second finger a pinch:
+ * none of those open it. How far a finger moved is judged on the screen, so a
+ * fixed-layout page drawn at 0.5 counts twice the document's pixels.
+ *
+ * jsdom has no `PointerEvent`: the events are `MouseEvent`s of the pointer
+ * types, given the pointer fields the service reads.
+ *
+ * Techniques: equivalence partitioning (tap, swipe, long press, pinch),
+ * boundary value (the slop and the hold limit), decision table (element kind
+ * by source kind), error guessing (a missing blob, a failed fetch).
+ */
+
+/** Lets the async send (blob, then the file reader) run to its end. */
+async function settleAsync(): Promise<void> {
+    await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+    });
+}
+
+describe('ImageTapService', () => {
+    let channel: FakeFlutterChannel;
+    let registry: FakeFoliateBlobRegistry;
+    let service: ImageTapService;
+    let image: HTMLImageElement;
+
+    beforeEach(() => {
+        channel = new FakeFlutterChannel();
+        registry = new FakeFoliateBlobRegistry();
+        registry.getMock.mockReturnValue(new Blob(['png-bytes'], { type: 'image/png' }));
+        service = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+        document.body.innerHTML = '<img id="pic" src="blob:http://x/one">';
+        image = document.getElementById('pic') as HTMLImageElement;
+        service.attachToDoc(document);
+    });
+
+    afterEach(() => {
+        document.body.replaceChildren();
+        jest.restoreAllMocks();
+    });
+
+    /** A finger down at (10, 10) then up [dx] along x after [ms]. */
+    async function tap(dx: number = 0, ms: number = 50): Promise<void> {
+        firePointer(image, 'pointerdown', 10, 10, { timeStamp: 1000 });
+        firePointer(image, 'pointerup', 10 + dx, 10, { timeStamp: 1000 + ms });
+        await settleAsync();
+    }
+
+    describe('a tap', () => {
+        it('opens the picture: the bytes go to the host as a data URL', async () => {
+            await tap();
+
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+            expect(channel.sendMock).toHaveBeenCalledWith('imageClick', expect.objectContaining({
+                src: expect.stringMatching(/^data:image\/png;base64,/),
+            }));
+        });
+
+        it('takes the tap away from what is under the picture', () => {
+            const up = jest.fn();
+            document.body.addEventListener('pointerup', up);
+
+            firePointer(image, 'pointerdown', 10, 10);
+            firePointer(image, 'pointerup', 10, 10, { timeStamp: 50 });
+
+            expect(up).not.toHaveBeenCalled();
+        });
+
+        it('may move as far as the slop, and no further (10 screen px)', async () => {
+            await tap(10);
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+
+            channel.sendMock.mockClear();
+            await tap(10.5);
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('may be held as long as the limit, and no longer (500 ms)', async () => {
+            await tap(0, 500);
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+
+            channel.sendMock.mockClear();
+            await tap(0, 501);
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a gesture that is not a tap', () => {
+        it('a swipe over the picture is the page turn: nothing opens', async () => {
+            await tap(80);
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('a swipe along y is judged by the distance, not the x alone', async () => {
+            firePointer(image, 'pointerdown', 10, 10);
+            firePointer(image, 'pointerup', 10, 40, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('a long press leaves the picture closed', async () => {
+            await tap(0, 900);
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('a second finger makes a pinch: neither finger opens it', async () => {
+            firePointer(image, 'pointerdown', 10, 10, { pointerId: 1 });
+            firePointer(image, 'pointerdown', 30, 10, { pointerId: 2, isPrimary: false });
+            firePointer(image, 'pointerup', 10, 10, { pointerId: 1, timeStamp: 50 });
+            firePointer(image, 'pointerup', 30, 10, { pointerId: 2, isPrimary: false, timeStamp: 50 });
+            await settleAsync();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('a tap after a pinch opens it again', async () => {
+            firePointer(image, 'pointerdown', 10, 10, { pointerId: 1 });
+            firePointer(image, 'pointerdown', 30, 10, { pointerId: 2, isPrimary: false });
+            firePointer(image, 'pointerup', 10, 10, { pointerId: 1, timeStamp: 50 });
+            firePointer(image, 'pointerup', 30, 10, { pointerId: 2, isPrimary: false, timeStamp: 50 });
+
+            await tap();
+
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('a touch the system cancels (a swipe it took for scrolling) opens nothing, even when its pointer id comes up again', async () => {
+            firePointer(image, 'pointerdown', 10, 10);
+            firePointer(image, 'pointercancel', 10, 10);
+            firePointer(image, 'pointerup', 10, 10, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('a pointerup with no pointerdown before it opens nothing', async () => {
+            firePointer(image, 'pointerup', 10, 10, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('on a page drawn at another scale', () => {
+        /** A document in a frame whose box is [boxWidth] wide for a layout width of 600. */
+        function buildScaledDocument(boxWidth: number): Document {
+            const frame = document.createElement('iframe');
+            document.body.append(frame);
+            Object.defineProperty(frame, 'clientWidth', { value: 600 });
+            jest.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ width: boxWidth } as DOMRect);
+            const doc = frame.contentDocument!;
+            doc.body.innerHTML = '<img id="scaled" src="blob:http://x/scaled">';
+            return doc;
+        }
+
+        async function tapScaledOnce(doc: Document, dx: number): Promise<void> {
+            const scaled = doc.getElementById('scaled')!;
+            firePointer(scaled, 'pointerdown', 10, 10);
+            firePointer(scaled, 'pointerup', 10 + dx, 10, { timeStamp: 50 });
+            await settleAsync();
+        }
+
+        it('judges the slop on the screen: a page shrunk to a third lets a finger travel three times the pixels', async () => {
+            const doc = buildScaledDocument(200);
+            service.attachToDoc(doc);
+
+            await tapScaledOnce(doc, 30);
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+
+            channel.sendMock.mockClear();
+            await tapScaledOnce(doc, 31);
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('judges the slop on the screen: a page grown to double lets a finger travel half the pixels', async () => {
+            const doc = buildScaledDocument(1200);
+            service.attachToDoc(doc);
+
+            await tapScaledOnce(doc, 5);
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+
+            channel.sendMock.mockClear();
+            await tapScaledOnce(doc, 6);
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('which pictures it listens to', () => {
+        it('wires a document once, however often it is attached', async () => {
+            service.attachToDoc(document);
+            service.attachToDoc(document);
+
+            await tap();
+
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens an SVG image by its href, as a calibre cover holds the picture', async () => {
+            document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><image id="svgpic" href="blob:http://x/svg"/></svg>';
+            const svgImage = document.getElementById('svgpic') as unknown as Element;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+
+            firePointer(svgImage, 'pointerdown', 10, 10);
+            firePointer(svgImage, 'pointerup', 10, 10, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(registry.getMock).toHaveBeenCalledWith('blob:http://x/svg');
+            expect(channel.sendMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens an SVG image by its xlink:href, as an older book writes it', async () => {
+            document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image id="svgpic" xlink:href="blob:http://x/xlink"/></svg>';
+            const svgImage = document.getElementById('svgpic') as unknown as Element;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+
+            firePointer(svgImage, 'pointerdown', 10, 10);
+            firePointer(svgImage, 'pointerup', 10, 10, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(registry.getMock).toHaveBeenCalledWith('blob:http://x/xlink');
+        });
+
+        it('opens nothing for an SVG image with no href', async () => {
+            document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><image id="svgpic"/></svg>';
+            const svgImage = document.getElementById('svgpic') as unknown as Element;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+
+            firePointer(svgImage, 'pointerdown', 10, 10);
+            firePointer(svgImage, 'pointerup', 10, 10, { timeStamp: 50 });
+            await settleAsync();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+
+        it('opens nothing for an img with no source', async () => {
+            document.body.innerHTML = '<img id="pic">';
+            image = document.getElementById('pic') as HTMLImageElement;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+
+            await tap();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('when the bytes cannot be read', () => {
+        it('opens nothing and says why on the device, for a blob the registry never held', async () => {
+            registry.getMock.mockReturnValue(undefined);
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+            await tap();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('not in registry'));
+        });
+
+        it('fetches a same-origin source that is no blob and sends what it answers', async () => {
+            document.body.innerHTML = '<img id="pic" src="http://localhost/pic.png">';
+            image = document.getElementById('pic') as HTMLImageElement;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+            const fetchMock = jest.fn().mockResolvedValue({
+                ok: true,
+                blob: () => Promise.resolve(new Blob(['fetched'], { type: 'image/jpeg' })),
+            });
+            global.fetch = fetchMock;
+
+            await tap();
+
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost/pic.png');
+            expect(channel.sendMock).toHaveBeenCalledWith('imageClick', expect.objectContaining({
+                src: expect.stringMatching(/^data:image\/jpeg;base64,/),
+            }));
+        });
+
+        it('opens nothing for a fetch that answers an error', async () => {
+            document.body.innerHTML = '<img id="pic" src="http://localhost/missing.png">';
+            image = document.getElementById('pic') as HTMLImageElement;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+            global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404 });
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+            await tap();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('404'));
+        });
+
+        it('keeps the page turning when the capture throws: it only warns', async () => {
+            document.body.innerHTML = '<img id="pic" src="http://localhost/boom.png">';
+            image = document.getElementById('pic') as HTMLImageElement;
+            const fresh = new ImageTapService({ flutterChannel: channel, foliateBlobRegistry: registry });
+            fresh.attachToDoc(document);
+            global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+            await tap();
+
+            expect(channel.sendMock).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('Image capture failed'));
+        });
+    });
+});

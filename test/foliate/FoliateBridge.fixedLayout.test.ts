@@ -379,22 +379,24 @@ describe('a fixed-layout book', () => {
     });
 
     describe('a section document as it loads', () => {
-        it('only has the swipe blocker attached: a tap is the reader\'s, never an image or a word', async () => {
+        it('has the listeners of a reflowable book, an image tap, a selection and a lookup, but no text style and no room for the reading aid', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
-            const swipeBlocker = jest.spyOn(PageNavigationService.prototype, 'attachSwipeBlocker');
-            const others = [
+            const listeners = [
+                jest.spyOn(PageNavigationService.prototype, 'attachSwipeBlocker'),
                 jest.spyOn(ImageTapService.prototype, 'attachToDoc'),
                 jest.spyOn(HighlightService.prototype, 'attachSelectionListener'),
                 jest.spyOn(LookupService.prototype, 'attachTapListener'),
+            ];
+            const writesLayout = [
                 jest.spyOn(TextStyleService.prototype, 'applyStyleOnLoad'),
                 jest.spyOn(ReadingAidService.prototype, 'applySpacingOnLoad'),
             ];
 
             page.loadSectionInView(page.createSectionDocument(), 0);
 
-            expect(swipeBlocker).toHaveBeenCalledTimes(1);
-            expect(others.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0, 0]);
+            expect(listeners.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1]);
+            expect(writesLayout.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
         });
 
         it('has every listener of a reflowable book attached when the book is one', async () => {
@@ -412,19 +414,20 @@ describe('a fixed-layout book', () => {
             expect(others.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1, 1]);
         });
 
-        it('attaches no highlight, footnote or reading aid to the view in viewport', async () => {
+        it('attaches the highlight and the footnote to the view in viewport, and tells the script of the book, but draws no reading', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
-            const spies = [
+            const attached = [
                 jest.spyOn(HighlightService.prototype, 'attachToView'),
                 jest.spyOn(FootnoteService.prototype, 'attachToView'),
                 jest.spyOn(ReadingAidService.prototype, 'reportBookScript'),
-                jest.spyOn(ReadingAidService.prototype, 'annotateActive'),
             ];
+            const annotate = jest.spyOn(ReadingAidService.prototype, 'annotateActive');
 
             page.loadSectionInView(page.createSectionDocument(), 0);
 
-            expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0]);
+            expect(attached.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
+            expect(annotate).not.toHaveBeenCalled();
         });
 
         it('has the highlight, footnote and reading aid attached to a reflowable book\'s view', async () => {
@@ -569,20 +572,8 @@ describe('a fixed-layout book', () => {
             });
         }
 
-        it('a search result is only a place to go to: no overlayer is looked for to draw it on', async () => {
+        it('a search result is looked up to draw it, on the overlayer its page has', async () => {
             openAsFixedLayout();
-            await page.graph.flutter.sendMainAsync({});
-            buildSearchService();
-            const { resolveNavigation } = page.findActiveView();
-            resolveNavigation.mockClear();
-
-            page.graph.flutterChannel.receive('setCurrentSearchResult', 'epubcfi(/6/4!/4)');
-            await page.settleAsync();
-
-            expect(resolveNavigation).not.toHaveBeenCalled();
-        });
-
-        it('a search result of a reflowable book is looked up to draw it, as the control of the case above', async () => {
             await page.graph.flutter.sendMainAsync({});
             buildSearchService();
             const { resolveNavigation } = page.findActiveView();

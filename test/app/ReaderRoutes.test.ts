@@ -96,6 +96,7 @@ import {
     splitFootnoteBodySelector,
 } from '../support/FootnoteCss';
 import { SpyOverlayer } from '../support/SpyOverlayer';
+import { firePointer } from '../support/FirePointer';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import type { ReadingPositionStateDto } from '@src/reading-position/dto/ReadingPositionStateDto';
 import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
@@ -1969,8 +1970,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         }
 
         function tap(el: Element): void {
-            el.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-            el.dispatchEvent(new MouseEvent('pointerup', { clientX: 6, clientY: 6 }));
+            firePointer(el, 'pointerdown', 5, 5);
+            firePointer(el, 'pointerup', 6, 6);
         }
 
         it(
@@ -2074,8 +2075,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockSend.mockClear();
                 mockGet.mockClear();
 
-                img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 0, clientY: 0 }));
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 80, clientY: 80 }));
+                firePointer(img, 'pointerdown', 0, 0);
+                firePointer(img, 'pointerup', 80, 80);
                 await flush();
 
                 expect(mockGet).not.toHaveBeenCalled();
@@ -2101,9 +2102,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockSend.mockClear();
                 mockGet.mockClear();
 
-                img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-                img.dispatchEvent(new MouseEvent('pointercancel'));
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 5, clientY: 5 }));
+                firePointer(img, 'pointerdown', 5, 5);
+                firePointer(img, 'pointercancel', 5, 5);
+                firePointer(img, 'pointerup', 5, 5);
                 await flush();
 
                 expect(mockGet).not.toHaveBeenCalled();
@@ -2132,7 +2133,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                 tap(img);
                 await flush();
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 6, clientY: 6 }));
+                firePointer(img, 'pointerup', 6, 6);
                 await flush();
 
                 expect(mockGet).toHaveBeenCalledTimes(1);

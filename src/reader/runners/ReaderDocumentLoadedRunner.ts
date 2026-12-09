@@ -53,17 +53,16 @@ export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener
 
     onDocumentLoaded(doc: Document): void {
         this._pageNavigationService.attachSwipeBlocker(doc);
-        // A fixed-layout page is a picture or a drawn page, not text laid out
-        // by the reader: a tap on it is the reader's (a page turn, the
-        // controls), never a picture to open or a word to look up, and there is
-        // no overlayer to select into, no text style to write and no room to
-        // reserve (gotcha #43).
-        if (this._foliateBridge.isFixedLayout) {
-            return;
-        }
         this._imageTapService.attachToDoc(doc);
         this._highlightService.attachSelectionListener(doc);
         this._lookupService.attachTapListener(doc);
+        // A fixed-layout page is shown as the book drew it: no text style to
+        // write and no room to reserve for the reading aid (gotcha #43). It
+        // keeps the listeners above, and the services behind them work on its
+        // overlayer and its scaled frame as on any page.
+        if (this._foliateBridge.isFixedLayout) {
+            return;
+        }
         this._textStyleService.applyStyleOnLoad(doc);
         // The reading aid reserves its room on a doc as it loads, before
         // the first layout, so no layout settle is started.
