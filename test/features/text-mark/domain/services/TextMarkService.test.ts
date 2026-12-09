@@ -3,7 +3,7 @@ import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/rep
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/services/SharedSvgNamespace';
+import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/entities/SharedSvgNamespace';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';

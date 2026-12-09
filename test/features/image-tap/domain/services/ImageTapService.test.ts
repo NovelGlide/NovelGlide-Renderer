@@ -1,3 +1,4 @@
+import { FoliateFrameScaleDataSource } from '@src/core/foliate/data/data_sources/FoliateFrameScaleDataSource';
 import { ImageTapImageRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
 import { ImageTapHostRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
@@ -28,8 +29,17 @@ import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDa
  * short fixed wait, which a slow runner can only make a false pass, never a failure.
  */
 /** The reader of a fixed-layout book and of a reflowed one: only `isFixedLayout` is read. */
-const FIXED_LAYOUT_BOOK = { isFixedLayout: true } as never;
-const REFLOWED_BOOK = { isFixedLayout: false } as never;
+/** A reader repository over a book of the given layout, reading frame scales as the real one does. */
+function buildReaderRepository(isFixedLayout: boolean): never {
+    const frameScaleDataSource = new FoliateFrameScaleDataSource();
+    return {
+        isFixedLayout,
+        readFrameScale: (doc: Document): number => frameScaleDataSource.readScale(doc),
+    } as never;
+}
+
+const FIXED_LAYOUT_BOOK = buildReaderRepository(true);
+const REFLOWED_BOOK = buildReaderRepository(false);
 
 async function settleAsync(isOpened?: () => boolean): Promise<void> {
     if (isOpened) {

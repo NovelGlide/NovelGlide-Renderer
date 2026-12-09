@@ -1,7 +1,7 @@
 import type { ReadingAidReadingDrawer } from './ReadingAidReadingDrawer';
 import { ReadingAidDrawMeasurer } from './ReadingAidDrawMeasurer';
 import { ReadingAidInkOverhangEntity } from '../entities/ReadingAidInkOverhangEntity';
-import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/services/SharedSvgNamespace';
+import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
 /** The `writing-mode` a reading of vertical text is drawn in, whichever way the columns run. */
 const VERTICAL_READING_WRITING_MODE = 'vertical-rl';

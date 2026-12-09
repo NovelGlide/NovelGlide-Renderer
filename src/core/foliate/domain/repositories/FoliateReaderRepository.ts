@@ -54,6 +54,17 @@ export interface FoliateReaderRepository {
     /** Whether the open book is a fixed-layout one (gotcha #43); false until a book opens. */
     readonly isFixedLayout: boolean;
 
+    /**
+     * How much the frame [doc] sits in is scaled on screen: what [doc] reports
+     * in its own px (a pointer's `clientX`, a range's rects) is that many
+     * screen px. 1 on a paginator's frame; a fixed-layout page is scaled to
+     * fit (gotcha #43).
+     */
+    readFrameScale(doc: Document): number;
+
+    /** The file name, as the host names it, of the table-of-contents href [tocHref] (gotcha #31). */
+    readTocFileName(tocHref: string): string;
+
     /** The document of the section in view; null until the first one loads. */
     readonly currentContentDoc: Document | null;
 

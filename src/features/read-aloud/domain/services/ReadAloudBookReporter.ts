@@ -4,7 +4,7 @@ import { ReadAloudSpineSectionEntity } from '../../domain/entities/ReadAloudSpin
 import { ReadAloudTocEntity } from '../../domain/entities/ReadAloudTocEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
-import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
+import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * What the renderer knows about the book for the Dart read-aloud service,
@@ -21,7 +21,7 @@ import { SharedSectionHrefResolver } from '../../../../core/shared/domain/servic
  *   active spine section's container-relative file name, so the host
  *   can begin narration at the chapter the reader is on.
  *   `sectionHref` is `book.sections[i].id`
- *   decoded by {@link SharedSectionHrefResolver}.
+ *   decoded by {@link FoliateSectionHrefDataSource}.
  */
 export class ReadAloudBookReporter {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
@@ -29,7 +29,7 @@ export class ReadAloudBookReporter {
     /** Last section href handed out — dedup the section-change report. */
     private _lastReportedSectionHref: string | null = null;
 
-    private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
+    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
     constructor(foliateReaderRepository: FoliateReaderRepository) {
         this._foliateReaderRepository = foliateReaderRepository;

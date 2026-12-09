@@ -1,4 +1,4 @@
-import type { FoliateSection } from '../../../foliate/types/FoliateSection';
+import type { FoliateSection } from '../../types/FoliateSection';
 /**
  * `%XX` escapes of the URI-reserved characters `# $ & + , / : ; = ? @` — the
  * only escapes `decodeURI` leaves in place.
@@ -24,7 +24,7 @@ const RESERVED_ESCAPE = /%(?:2[346BCF]|3[ABDF]|40)/gi;
  *   before any two hex digits is decoded too (`100%41.xhtml` reads as
  *   `100A.xhtml`). A section id has been through it once and keeps that name.
  */
-export class SharedSectionHrefResolver {
+export class FoliateSectionHrefDataSource {
     /** The file name a foliate section id (`book.sections[i].id`) names. */
     readSectionFileName(sectionId: string): string {
         return sectionId.replace(RESERVED_ESCAPE, (escape) => decodeURIComponent(escape));

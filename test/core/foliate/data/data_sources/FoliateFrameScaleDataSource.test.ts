@@ -1,7 +1,7 @@
-import { SharedFrameScaleReader } from '@src/core/shared/domain/services/SharedFrameScaleReader';
+import { FoliateFrameScaleDataSource } from '@src/core/foliate/data/data_sources/FoliateFrameScaleDataSource';
 
 /**
- * `SharedFrameScaleReader`: the scale of the frame a document sits in.
+ * `FoliateFrameScaleDataSource`: the scale of the frame a document sits in.
  * jsdom lays nothing out, so the frame's two widths are set by hand: its
  * layout width (`clientWidth`) and its box on screen
  * (`getBoundingClientRect`, which a CSS transform scales).
@@ -9,8 +9,8 @@ import { SharedFrameScaleReader } from '@src/core/shared/domain/services/SharedF
  * Techniques: equivalence partitioning (scaled down, scaled up, unscaled, no
  * frame), boundary value (a frame with no width).
  */
-describe('SharedFrameScaleReader', () => {
-    const reader = new SharedFrameScaleReader();
+describe('FoliateFrameScaleDataSource', () => {
+    const reader = new FoliateFrameScaleDataSource();
 
     /** A document in a frame whose layout width is [clientWidth] and whose box is [boxWidth] wide. */
     function buildDocument(clientWidth: number, boxWidth: number): Document {

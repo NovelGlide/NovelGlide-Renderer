@@ -1,5 +1,5 @@
 import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
-import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/services/SharedSvgNamespace';
+import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/entities/SharedSvgNamespace';
 import { ReadingAidAboveDrawer } from '@src/features/reading-aid/domain/services/ReadingAidAboveDrawer';
 import { FakeTextMetrics } from '../../../../support/FakeTextMetrics';
 import { buildRectList } from '../../../../support/FakeLayout';

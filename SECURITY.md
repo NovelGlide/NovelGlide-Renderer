@@ -18,7 +18,7 @@ hostile:
   no inline script, no `eval` or `new Function`, no WASM, and every fetch is
   same-origin.
 - A book is read one archive entry at a time, never unzipped in the page, and a
-  file name that crosses the bridge goes through `SharedSectionHrefResolver`.
+  file name that crosses the bridge goes through `FoliateSectionHrefDataSource`.
 
 ## Upstream advisories
 

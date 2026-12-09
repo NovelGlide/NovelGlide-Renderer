@@ -13,7 +13,8 @@ import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTarget
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
-import { SharedSectionHrefResolver } from '../../../shared/domain/services/SharedSectionHrefResolver';
+import { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
+import { FoliateFrameScaleDataSource } from '../data_sources/FoliateFrameScaleDataSource';
 import { FoliateTextNodeDataSource } from '../data_sources/FoliateTextNodeDataSource';
 import { FoliateVoicePageDataSource } from '../data_sources/FoliateVoicePageDataSource';
 import { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
@@ -91,7 +92,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     private _isVerticalRl: boolean = false;
 
-    private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
+    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
+    private readonly _frameScaleDataSource = new FoliateFrameScaleDataSource();
 
     /** What reads the open book's entries; set by `openBookAsync`, before any section loads. */
     private _bookEntryLoader: FoliateBookEntryDataSource | null = null;
@@ -260,6 +262,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * and word lookup work.
      * False until a book opens.
      */
+    public readFrameScale(doc: Document): number {
+        return this._frameScaleDataSource.readScale(doc);
+    }
+
+    public readTocFileName(tocHref: string): string {
+        return this._sectionHrefResolver.readTocFileName(tocHref);
+    }
+
     public get isFixedLayout(): boolean {
         return this.view.isFixedLayout;
     }

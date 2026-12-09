@@ -15,7 +15,7 @@ import { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
 import { ReadAloudReplyBuildError } from '../exceptions/ReadAloudReplyBuildError';
 import { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
 import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
-import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
+import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { ReadAloudSectionSentenceCutter } from './ReadAloudSectionSentenceCutter';
 import { ReadAloudSectionTextMeasurer } from './ReadAloudSectionTextMeasurer';
 import type { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
@@ -59,7 +59,7 @@ export class ReadAloudSentenceFinder {
     private readonly _splitter = new ReadAloudSentenceSplitter();
 
     private readonly _cleaner = new ReadAloudTextCleaner();
-    private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
+    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
     constructor(
         foliateReaderRepository: FoliateReaderRepository,

@@ -6,7 +6,7 @@
  * rects) is that many times a screen pixel. The paginator's frame is never
  * scaled: its scale is 1.
  */
-export class SharedFrameScaleReader {
+export class FoliateFrameScaleDataSource {
     /**
      * The scale of the frame [doc] is in: its box on screen over its own
      * layout size. 1 for a document in no frame, and for a frame with no size

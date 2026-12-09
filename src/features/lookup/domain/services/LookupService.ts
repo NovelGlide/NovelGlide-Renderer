@@ -4,7 +4,6 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
-import { SharedFrameScaleReader } from '../../../../core/shared/domain/services/SharedFrameScaleReader';
 import { LookupRectEntity } from '../entities/LookupRectEntity';
 import type { LookupHostRepository } from '../repositories/LookupHostRepository';
 import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
@@ -70,7 +69,6 @@ export class LookupService {
     private readonly _readingAidService: ReadingAidService;
 
     private readonly _blockReader = new BookTextBlockReader();
-    private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Documents already wired with the tap listener (attach-once). */
     private _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -207,7 +205,7 @@ export class LookupService {
     }
 
     private _hasPointerMoved(doc: Document, e: PointerEvent): boolean {
-        const scale = this._frameScaleReader.readScale(doc);
+        const scale = this._foliateReaderRepository.readFrameScale(doc);
         return Math.abs(e.clientX - this._pointerDownX) * scale > TAP_SLOP_PX
             || Math.abs(e.clientY - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
@@ -334,7 +332,7 @@ export class LookupService {
         const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
         const originX = frameRect?.left ?? 0;
         const originY = frameRect?.top ?? 0;
-        const scale = this._frameScaleReader.readScale(doc);
+        const scale = this._foliateReaderRepository.readFrameScale(doc);
         return new LookupRectEntity(
             originX + domRect.left * scale,
             originY + domRect.top * scale,

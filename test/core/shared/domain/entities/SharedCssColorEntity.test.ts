@@ -1,14 +1,12 @@
-import { SharedColorTransparencyDetector } from '@src/core/shared/domain/services/SharedColorTransparencyDetector';
+import { SharedCssColorEntity } from '@src/core/shared/domain/entities/SharedCssColorEntity';
 
-describe('SharedColorTransparencyDetector.isTransparent', () => {
-    const detector = new SharedColorTransparencyDetector();
-
+describe('SharedCssColorEntity.isFullyTransparent', () => {
     it.each([
         'rgba(0, 0, 0, 0)',
         'rgba(12, 200, 7, 0)',
         'rgba(12,200,7,0)',
     ])('%s is fully transparent', (color) => {
-        expect(detector.isTransparent(color)).toBe(true);
+        expect(new SharedCssColorEntity(color).isFullyTransparent).toBe(true);
     });
 
     it.each([
@@ -18,6 +16,10 @@ describe('SharedColorTransparencyDetector.isTransparent', () => {
         ['text after the colour', 'rgba(0, 0, 0, 0) x'],
         ['the name of a colour', 'transparent'],
     ])('%s is not fully transparent', (_label, color) => {
-        expect(detector.isTransparent(color)).toBe(false);
+        expect(new SharedCssColorEntity(color).isFullyTransparent).toBe(false);
+    });
+
+    it('keeps the value it was given', () => {
+        expect(new SharedCssColorEntity('rgb(1, 2, 3)').value).toBe('rgb(1, 2, 3)');
     });
 });

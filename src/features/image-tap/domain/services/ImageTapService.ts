@@ -1,5 +1,4 @@
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { SharedFrameScaleReader } from '../../../../core/shared/domain/services/SharedFrameScaleReader';
 import { ImageTapOriginEntity } from '../entities/ImageTapOriginEntity';
 import type { ImageTapHostRepository } from '../repositories/ImageTapHostRepository';
 import type { ImageTapImageRepository } from '../repositories/ImageTapImageRepository';
@@ -48,7 +47,6 @@ export class ImageTapService {
     private readonly _imageTapHostRepository: ImageTapHostRepository;
     private readonly _imageTapImageRepository: ImageTapImageRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Section docs already wired with the pointer listeners (attach-once). */
     private readonly _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -118,7 +116,7 @@ export class ImageTapService {
         if (origin === undefined) {
             return;
         }
-        const scale: number = this._frameScaleReader.readScale(image.ownerDocument);
+        const scale: number = this._foliateReaderRepository.readFrameScale(image.ownerDocument);
         const travel: number = scale
             * Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y);
         if (travel > TAP_SLOP_PX) {

@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 
-import { SharedSectionHrefResolver } from '@src/core/shared/domain/services/SharedSectionHrefResolver';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { resolveRepoPath } from '../../../../support/RepoPath';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 
-const sectionHrefResolver = new SharedSectionHrefResolver();
+const sectionHrefResolver = new FoliateSectionHrefDataSource();
 
 interface CorpusCase {
     id: string;
@@ -39,7 +39,7 @@ function buildFoliateTocHref(manifestHref: string, fragment: string): string {
     return decodeURI(buildFoliateSectionId(manifestHref)) + fragment;
 }
 
-describe('SharedSectionHrefResolver', () => {
+describe('FoliateSectionHrefDataSource', () => {
     describe('shared corpus: a foliate section id and the Dart file name are one name', () => {
         const sections = corpus.cases.map((c) => ({ id: buildFoliateSectionId(c.manifestHref) }));
 

@@ -1,6 +1,6 @@
 import type { View } from '@foliate/view.js';
 
-import { SharedSectionHrefResolver } from '../../../shared/domain/services/SharedSectionHrefResolver';
+import { FoliateSectionHrefDataSource } from '../../../foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * Finds the element an href inside the book names, in its section's document
@@ -11,7 +11,7 @@ import { SharedSectionHrefResolver } from '../../../shared/domain/services/Share
  */
 export class BookTextHrefTargetFinder {
     private readonly _documents = new Map<number, Promise<Document | null>>();
-    private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
+    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
     constructor(private readonly _book: View['book']) {}
 

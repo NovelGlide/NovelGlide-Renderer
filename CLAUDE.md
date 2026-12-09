@@ -66,7 +66,7 @@ code cannot tell you. Other docs:
 - Untrusted EPUB text is never written as HTML (`innerHTML`,
   `<foreignObject>`) and never sent over the bridge by the reading aid.
 - Every file name crossing the bridge, either way, goes through
-  `SharedSectionHrefResolver` (#31).
+  `FoliateSectionHrefDataSource` (#31).
 - Narration audio plays natively in the host; the renderer only paints the
   highlight. Never add `<audio>` playback to the WebView.
 - No `as unknown as T` double casts; fix the type at its source.
@@ -227,7 +227,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   (`rt` / `rp` / `rtc`) give no element the attribute, and an element whose
   computed colour is fully transparent gets none, as the theme's colour
   would show what the book hid; "fully transparent" is
-  alpha 0 whatever the red, green and blue, judged by `SharedColorTransparencyDetector`, which `TextMarkPainter` and
+  alpha 0 whatever the red, green and blue, judged by `SharedCssColorEntity`, which `TextMarkPainter` and
   `TextStyleService` (for a section's own background) both ask. A stroke and its paint order are
   inherited, so `[data-ng-read-aloud-text] *` sets the stroke width to 0,
   written before the attribute's rule of the same weight, which then wins
@@ -398,7 +398,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     follows, not jumps.
 31. **foliate keys files by `decodeURI`**, which keeps `%23 %26 %3F …` as the
     book wrote them, while the host uses the fully decoded name. Compare through
-    `SharedSectionHrefResolver`, never decode a host name again; the shared corpus is
+    `FoliateSectionHrefDataSource`, never decode a host name again; the shared corpus is
     `test/fixtures/section_href/corpus.json`.
 32. **The book is read one entry at a time.** Never hand `view.open` a File,
     Blob or URL (foliate would unzip it all in the page); build it with
@@ -534,7 +534,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       own.
     - **Each feature keeps its own rule.** Pointer coordinates and range rects
       are in the frame's px, so a distance in screen px is the scale times it
-      (`SharedFrameScaleReader`). Image tap (#18) needs a primary pointer, a
+      (`FoliateFrameScaleDataSource`). Image tap (#18) needs a primary pointer, a
       hold under 500 ms and a move within 10 screen px on a fixed-layout page
       (`ImageTapService`); text style writes no variable
       (`TextStyleService`); the reading aid draws nothing and opens no

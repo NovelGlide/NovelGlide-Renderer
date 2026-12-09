@@ -1,7 +1,7 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
-import { SharedColorTransparencyDetector } from '../../../../core/shared/domain/services/SharedColorTransparencyDetector';
+import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
@@ -54,7 +54,6 @@ export const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  */
 export class TextMarkPainter {
     private readonly _readingAidService: ReadingAidService;
-    private readonly _colorTransparencyDetector = new SharedColorTransparencyDetector();
 
     constructor(readingAidService: ReadingAidService) {
         this._readingAidService = readingAidService;
@@ -90,9 +89,9 @@ export class TextMarkPainter {
             drawing.findElementsHoldingText()
                 // Text a book hides with a transparent colour would show in
                 // the theme's.
-                .filter((element) => !this._colorTransparencyDetector.isTransparent(
+                .filter((element) => !new SharedCssColorEntity(
                     view.getComputedStyle(element).color,
-                ))
+                ).isFullyTransparent)
                 .forEach((element) => element.toggleAttribute(textAttributeName, true));
             hasMark = true;
         });

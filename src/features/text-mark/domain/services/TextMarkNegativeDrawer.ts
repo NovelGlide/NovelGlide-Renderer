@@ -1,7 +1,7 @@
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
-import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/services/SharedSvgNamespace';
+import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
 /**
  * The part of [piece] outside [box], cut the way the document's lines run:

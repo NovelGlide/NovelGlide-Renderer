@@ -1,7 +1,7 @@
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
-import { SharedColorTransparencyDetector } from '../../../../core/shared/domain/services/SharedColorTransparencyDetector';
+import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 
 /** What the container hands a `TextStyleService`. */
 export interface TextStyleServiceDependencies {
@@ -22,7 +22,6 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
 export class TextStyleService {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
-    private readonly _colorTransparencyDetector = new SharedColorTransparencyDetector();
 
     private _fontColor: string = 'unset';
     private _fontSize: number = 16;
@@ -171,8 +170,7 @@ export class TextStyleService {
                 ?.getComputedStyle(currentContentDoc.body);
             if (computedStyle) {
                 const { backgroundColor, backgroundImage } = computedStyle;
-                const hasSolidBackground = !this._colorTransparencyDetector
-                    .isTransparent(backgroundColor)
+                const hasSolidBackground = !new SharedCssColorEntity(backgroundColor).isFullyTransparent
                     && backgroundImage === 'none';
                 if (hasSolidBackground) {
                     return 'inherit';

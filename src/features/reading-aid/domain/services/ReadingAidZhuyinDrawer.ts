@@ -1,4 +1,4 @@
-import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/services/SharedSvgNamespace';
+import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 import type { ReadingAidReadingDrawer } from './ReadingAidReadingDrawer';
 import { ReadingAidZhuyinSplitter, ZHUYIN_NEUTRAL_TONE } from './ReadingAidZhuyinSplitter';
 

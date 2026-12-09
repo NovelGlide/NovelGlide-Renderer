@@ -5,7 +5,6 @@ import type { FoliatePositionEntity } from '../../../../core/foliate/domain/enti
 import type { FoliatePaintConfirmedListener } from '../../../../core/foliate/domain/repositories/FoliatePaintConfirmedListener';
 import type { FoliatePositionListener } from '../../../../core/foliate/domain/repositories/FoliatePositionListener';
 import type { FoliateWritingModeListener } from '../../../../core/foliate/domain/repositories/FoliateWritingModeListener';
-import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
 import { ReadingPositionBreadcrumbBuilder } from './ReadingPositionBreadcrumbBuilder';
 
 /** What the container hands a `ReadingPositionService`. */
@@ -26,7 +25,6 @@ export class ReadingPositionService implements
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private readonly _breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
-    private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
     constructor({
         readingPositionHostRepository,
@@ -55,7 +53,7 @@ export class ReadingPositionService implements
             // The TOC entry's file name — the form Dart names chapters by. A
             // TOC entry that links nowhere carries a null href.
             typeof tocItem?.href === 'string'
-                ? this._sectionHrefResolver.readTocFileName(tocItem.href)
+                ? this._foliateReaderRepository.readTocFileName(tocItem.href)
                 : '',
             position.chapterCurrentPage,
             position.chapterTotalPage,
