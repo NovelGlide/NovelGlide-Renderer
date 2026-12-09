@@ -53,7 +53,7 @@ export class ReaderDocumentLoadedRunner implements FoliateDocumentLoadedListener
 
     onDocumentLoaded(doc: Document): void {
         this._pageNavigationService.attachSwipeBlocker(doc);
-        this._imageTapService.attachToDoc(doc);
+        this._imageTapService.attachToDoc(doc, this._foliateBridge.isFixedLayout);
         this._highlightService.attachSelectionListener(doc);
         this._lookupService.attachTapListener(doc);
         // A fixed-layout page is shown as the book drew it: no text style to

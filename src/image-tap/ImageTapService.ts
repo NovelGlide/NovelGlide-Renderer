@@ -37,10 +37,11 @@ export interface ImageTapServiceDependencies {
  * encoding (canvas.drawImage cannot size an SVGImageElement and risks a tainted-
  * canvas failure on WebKit). See CLAUDE.md gotcha #18.
  *
- * Only a tap opens the picture: one finger, held under {@link TAP_MAX_HOLD_MS}
- * and moved under {@link TAP_SLOP_PX} (as the screen shows it, whatever scale
- * a fixed-layout page is drawn at). A swipe is the page turn, a long press is
- * the platform's own, and a second finger makes a pinch: none opens it.
+ * Only a tap opens the picture: moved under {@link TAP_SLOP_PX} (as the
+ * screen shows it, whatever scale a fixed-layout page is drawn at). A swipe is
+ * the page turn. On a fixed-layout book the tap is also one finger, held under
+ * {@link TAP_MAX_HOLD_MS}: a long press is the platform's own and a second
+ * finger makes a pinch. A reflowable book has the movement guard alone.
  */
 export class ImageTapService {
     private readonly _flutterChannel: FlutterChannel;
@@ -66,8 +67,11 @@ export class ImageTapService {
 
     /**
      * Wire the tap listeners for one section document. Idempotent per Document.
+     * [isFixedLayout] is whether the document belongs to a fixed-layout book
+     * (gotcha #43): only then do the one-finger and hold rules apply; a
+     * reflowable book keeps gotcha #18's rule, a movement guard alone.
      */
-    attachToDoc(doc: Document): void {
+    attachToDoc(doc: Document, isFixedLayout: boolean): void {
         if (this._attachedDocs.has(doc)) {
             return;
         }
@@ -78,15 +82,15 @@ export class ImageTapService {
             ...doc.getElementsByTagName('image'),
         ];
         for (const image of images) {
-            image.addEventListener('pointerdown', this._onPointerDown.bind(this));
-            image.addEventListener('pointerup', this._onPointerUp.bind(this, image));
+            image.addEventListener('pointerdown', this._onPointerDown.bind(this, isFixedLayout));
+            image.addEventListener('pointerup', this._onPointerUp.bind(this, image, isFixedLayout));
             image.addEventListener('pointercancel', this._onPointerCancel.bind(this));
         }
     }
 
-    private _onPointerDown(event: Event): void {
+    private _onPointerDown(isFixedLayout: boolean, event: Event): void {
         const pointer: PointerEvent = event as PointerEvent;
-        if (!pointer.isPrimary) {
+        if (isFixedLayout && !pointer.isPrimary) {
             // A second finger: a pinch or a two-finger swipe, not a tap, and
             // it ends the first finger's tap too.
             this._tapOriginMap.clear();
@@ -98,7 +102,7 @@ export class ImageTapService {
         );
     }
 
-    private _onPointerUp(image: Element, event: Event): void {
+    private _onPointerUp(image: Element, isFixedLayout: boolean, event: Event): void {
         const pointer: PointerEvent = event as PointerEvent;
         const origin = this._tapOriginMap.get(pointer.pointerId);
         this._tapOriginMap.delete(pointer.pointerId);
@@ -115,7 +119,7 @@ export class ImageTapService {
             // Movement exceeded the tap threshold (a page-turn drag) — don't open.
             return;
         }
-        if (pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
+        if (isFixedLayout && pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
             // Held down: a long press is the platform's own, not a tap.
             return;
         }
