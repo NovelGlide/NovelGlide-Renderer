@@ -14,7 +14,7 @@ import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../..
 import { FakeReadingAidService } from '../../../../support/FakeReadingAidService';
 
 /**
- * `TextMarkDrawingRepositoryImpl` (`src/features/text-mark/domain/services/TextMarkDrawingRepositoryImpl.ts`) painting one
+ * `TextMarkDrawingRepositoryImpl` (`src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl.ts`) painting one
  * layer of marks over the text of one section document, or erasing it.
  *
  * There is one way to paint, the same on Android and iOS: each
@@ -148,7 +148,7 @@ function readMarkedTexts(content: FakeLoadedContent<FakeOverlayer>): string[] {
 
 /** Paints [ranges] as the read-aloud layer of [content]. */
 function paintReadAloudLayer(
-    painter: TextMarkDrawingRepositoryImpl,
+    painter: TextMarkPainter,
     ranges: readonly TextMarkRangeEntity[],
     content: FakeLoadedContent<FakeOverlayer>,
 ): void {
@@ -163,7 +163,7 @@ function paintReadAloudLayer(
 
 /** Erases the read-aloud layer, painted from [ranges], from [content]. */
 function eraseReadAloudLayer(
-    painter: TextMarkDrawingRepositoryImpl,
+    painter: TextMarkPainter,
     ranges: readonly TextMarkRangeEntity[],
     content: FakeLoadedContent<FakeOverlayer>,
 ): void {

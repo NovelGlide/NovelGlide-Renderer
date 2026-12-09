@@ -1,3 +1,4 @@
+import { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/domain/entities/TextMarkReadingAidAreasEntity';
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
@@ -69,7 +70,13 @@ function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const range = section.doc.createRange();
     range.setStart(node, 0);
     range.setEnd(node, SENTENCE.length);
-    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, service);
+    const readingAidAreas = new TextMarkReadingAidAreasEntity(
+        () => service.isDrawingZhuyinInDocument,
+        (doc) => service.findAboveReadingBoxes(doc),
+        (glyphBox, baseFontSize, letterSpacing) => service
+            .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
+    );
+    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, readingAidAreas);
     const overlayer = new Overlayer();
     const start = range.cloneRange();
     start.collapse(true);
