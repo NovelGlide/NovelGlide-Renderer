@@ -36,6 +36,7 @@ ruleTester.run('novel-glide/layer-direction', rule, {
         { filename: REPOSITORY, code: "import type { LookupRectEntity } from '../entities/LookupRectEntity';" },
         { filename: REPOSITORY, code: "import type { LookupTapListener } from './LookupTapListener';" },
         // data/ reaches domain/ and its own data/.
+        { filename: IMPL, code: "import type { LookupTapListener } from '../../domain/repositories/LookupTapListener';" },
         { filename: IMPL, code: "import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';" },
         { filename: IMPL, code: "import type { LookupHostRepository } from '../../domain/repositories/LookupHostRepository';" },
         { filename: IMPL, code: "import { LookupCaretDataSource } from '../data_sources/LookupCaretDataSource';" },
@@ -59,6 +60,10 @@ ruleTester.run('novel-glide/layer-direction', rule, {
         { filename: 'src/sass/x.ts', code: "import { X } from '../features/lookup/data/repositories/X';" },
     ],
     invalid: [
+        // data/ never imports a Service: a repository holds no rule of a feature.
+        { filename: IMPL, code: "import type { LookupService } from '../../domain/services/LookupService';", errors: [{ messageId: 'dataImportsService' }] },
+        { filename: DATA_SOURCE, code: "import { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';", errors: [{ messageId: 'dataImportsService' }] },
+        { filename: DTO, code: "type S = import('../../domain/services/LookupService').LookupService;", errors: [{ messageId: 'dataImportsService' }] },
         // domain/ imports data/, its own module or another, types included.
         { filename: SERVICE, code: "import { LookupHostRepositoryImpl } from '../../data/repositories/LookupHostRepositoryImpl';", errors: [{ messageId: 'domainImportsData' }] },
         { filename: SERVICE, code: "import type { LookupRectDto } from '../../data/data_transfer_objects/LookupRectDto';", errors: [{ messageId: 'domainImportsData' }] },

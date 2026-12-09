@@ -96,8 +96,11 @@ export default {
                 const globalScope = context.sourceCode.getScope(program);
                 for (const reference of globalScope.through) {
                     const { name } = reference.identifier;
+                    // `typeof document` in a type names the global's type, not its value.
+                    const isInTypeQuery = reference.identifier.parent?.type === 'TSTypeQuery';
                     const isValue = reference.isValueReference !== false
-                        && reference.isTypeReference !== true;
+                        && reference.isTypeReference !== true
+                        && !isInTypeQuery;
                     if (isValue && DOM_GLOBAL_SET.has(name)) {
                         context.report({ node: reference.identifier, messageId: 'domGlobal', data: { name } });
                     }
