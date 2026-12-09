@@ -49,7 +49,7 @@ jest.mock('@foliate/overlayer.js', () => ({
 
 import kuromoji from '@sglkc/kuromoji';
 
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
 import { ReadingAidService, type ReadingAidServiceDependencies } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/ReadingAidFuriganaFinder';
@@ -1455,7 +1455,7 @@ describe('ReadingAidService', () => {
 
         it('a section document with no window: a reading is still drawn, with a base font size and letter spacing of 0', async () => {
             // A text node the layout shows sits in a document with a window; this one is taken as shown.
-            jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+            jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             const windowless = document.implementation.createHTMLDocument('windowless');
             windowless.body.appendChild(windowless.createTextNode('学校'));
@@ -3113,7 +3113,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         });
 
         it('a section document with no window: its overlay is told no writing mode', async () => {
-            jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+            jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             const windowless = document.implementation.createHTMLDocument('windowless');
             windowless.body.appendChild(windowless.createTextNode('漢'));
             const originalCreateRange = windowless.createRange.bind(windowless);

@@ -1,7 +1,7 @@
 import { Overlayer } from '@foliate/overlayer.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import { LookupRectEntity } from '../entities/LookupRectEntity';
@@ -45,6 +45,7 @@ export interface LookupServiceDependencies {
     readonly lookupHostRepository: LookupHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
 }
 
 /**
@@ -68,7 +69,7 @@ export class LookupService {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
 
     /** Documents already wired with the tap listener (attach-once). */
     private _attachedDocs: WeakSet<Document> = new WeakSet();
@@ -105,7 +106,9 @@ export class LookupService {
         lookupHostRepository,
         foliateReaderRepository,
         readingAidService,
+        bookTextDocumentRepository,
     }: LookupServiceDependencies) {
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
         this._lookupHostRepository = lookupHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
@@ -223,7 +226,7 @@ export class LookupService {
         }
         const node = caret.startContainer;
         if (node.nodeType !== Node.TEXT_NODE
-            || !this._blockReader.isVisibleOnPage(node as Text)
+            || !this._bookTextDocumentRepository.isVisibleOnPage(node as Text)
             || node.parentElement!.closest('[inert]') !== null) {
             return null;
         }

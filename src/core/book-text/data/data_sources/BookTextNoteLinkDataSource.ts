@@ -1,8 +1,8 @@
 import type { View } from '@foliate/view.js';
 
-import { BookTextHrefTargetFinder } from './BookTextHrefTargetFinder';
-import { BookTextEpubMarkerReader } from './BookTextEpubMarkerReader';
-import { BookTextEpubMarkerKindEnum } from '../entities/BookTextEpubMarkerKindEnum';
+import { BookTextHrefTargetDataSource } from './BookTextHrefTargetDataSource';
+import { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
+import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 
 /** Markers whose element is a note. */
 const NOTE_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
@@ -27,7 +27,7 @@ const NOTE_HOLDER_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
  * opened book: one finder lives as long as the page, which the Dart reader
  * loads fresh for every book open.
  */
-export class BookTextNoteLinkFinder {
+export class BookTextNoteLinkDataSource {
     /**
      * Whether each href, resolved against the book, leads to a note; the
      * promise is kept from the start, so lookups of one href share it.
@@ -35,7 +35,7 @@ export class BookTextNoteLinkFinder {
      * with, and goes with the page.
      */
     private readonly _leadsToNoteByHref = new Map<string, Promise<boolean>>();
-    private readonly _epubMarkerReader = new BookTextEpubMarkerReader();
+    private readonly _epubMarkerReader = new BookTextEpubMarkerDataSource();
 
     /**
      * The links of [doc], the laid-out document of section [sectionIndex] of
@@ -51,7 +51,7 @@ export class BookTextNoteLinkFinder {
         const section = book.sections[sectionIndex];
         // One finder for the hrefs looked up now, so a file several of them
         // lead into is parsed once.
-        const targets = new BookTextHrefTargetFinder(book);
+        const targets = new BookTextHrefTargetDataSource(book);
         const links = Array.from(doc.querySelectorAll('a[href]')).filter((link) => (
             !this._epubMarkerReader.has(link, BookTextEpubMarkerKindEnum.Noteref)
             && !this._isPartOfNote(link)
@@ -65,7 +65,7 @@ export class BookTextNoteLinkFinder {
         return new Set(links.filter((_, index) => leadsToNoteOfEach[index]));
     }
 
-    private _isNoteTargetAsync(targets: BookTextHrefTargetFinder, href: string): Promise<boolean> {
+    private _isNoteTargetAsync(targets: BookTextHrefTargetDataSource, href: string): Promise<boolean> {
         let leadsToNote = this._leadsToNoteByHref.get(href);
         if (leadsToNote === undefined) {
             leadsToNote = this._isTargetPartOfNoteAsync(targets, href);
@@ -75,7 +75,7 @@ export class BookTextNoteLinkFinder {
     }
 
     private async _isTargetPartOfNoteAsync(
-        targets: BookTextHrefTargetFinder,
+        targets: BookTextHrefTargetDataSource,
         href: string,
     ): Promise<boolean> {
         const target = await targets.findAsync(href);

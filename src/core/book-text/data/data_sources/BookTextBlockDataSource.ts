@@ -1,12 +1,12 @@
-import { BookTextEpubMarkerReader } from './BookTextEpubMarkerReader';
-import { BookTextEpubMarkerKindEnum } from '../entities/BookTextEpubMarkerKindEnum';
-import { BookTextBlockEntity } from '../entities/BookTextBlockEntity';
-import { BookTextGapEntity } from '../entities/BookTextGapEntity';
-import { BookTextOpenBlockEntity } from '../entities/BookTextOpenBlockEntity';
-import { BookTextPositionEntity } from '../entities/BookTextPositionEntity';
-import { BookTextReadingEntity } from '../entities/BookTextReadingEntity';
-import { BookTextRunEntity } from '../entities/BookTextRunEntity';
-import { BookTextViewportRectEntity } from '../entities/BookTextViewportRectEntity';
+import { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
+import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
+import { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
+import { BookTextGapEntity } from '../../domain/entities/BookTextGapEntity';
+import { BookTextOpenBlockEntity } from '../../domain/entities/BookTextOpenBlockEntity';
+import { BookTextPositionEntity } from '../../domain/entities/BookTextPositionEntity';
+import { BookTextReadingEntity } from '../../domain/entities/BookTextReadingEntity';
+import { BookTextRunEntity } from '../../domain/entities/BookTextRunEntity';
+import { BookTextViewportRectEntity } from '../../domain/entities/BookTextViewportRectEntity';
 
 /** One code unit of whitespace, as `\s` in `String.prototype.replace` reads it. */
 const WHITESPACE = /\s/;
@@ -78,15 +78,15 @@ const INLINE_TAGS: ReadonlySet<string> = new Set([
  * order, and decides which text nodes are read at all: a node is left out under
  * ruby readings, script-like tags, `hidden`, `aria-hidden="true"`, `inert`,
  * inline `display: none`, a closed `<details>` past its first `<summary>`, and
- * the {@link SKIPPED_MARKERS} read through {@link BookTextEpubMarkerReader}. {@link isShown}
+ * the {@link SKIPPED_MARKERS} read through {@link BookTextEpubMarkerDataSource}. {@link isShown}
  * reads the layout, as a screen reader does; {@link collect} reads only the
  * markup, and leaves out the nodes its caller says are not shown and the
  * links its caller says lead to a note. Both voices
- * take their text through `BookTextReadableService`, which joins the two.
+ * take their text through `BookTextDocumentRepositoryImpl`, which joins the two.
  * {@link isVisibleOnPage} asks only whether text can be seen, read or not.
  */
-export class BookTextBlockReader {
-    private readonly _epubMarkerReader = new BookTextEpubMarkerReader();
+export class BookTextBlockDataSource {
+    private readonly _epubMarkerReader = new BookTextEpubMarkerDataSource();
 
     /**
      * The blocks of [doc] that carry readable text, in document order. Blocks

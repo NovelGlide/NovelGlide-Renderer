@@ -615,10 +615,10 @@ describe('the reader behind Flutter\'s routes', () => {
             startPage();
             await openAtAsync(4, 2);
             const { ReadingAidService } = require('@src/features/reading-aid/domain/services/ReadingAidService');
-            const { BookTextReadableService } = require('@src/core/book-text/domain/services/BookTextReadableService');
+            const { BookTextDocumentRepositoryImpl } = require('@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl');
             const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
             const aidSettles = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-            const forgets = jest.spyOn(BookTextReadableService.prototype, 'forgetJudgements');
+            const forgets = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements');
             const remeasures = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
             postMessage.mockClear();
 
@@ -651,9 +651,9 @@ describe('the reader behind Flutter\'s routes', () => {
         it('both read-aloud services read through the one service that forgets on a settled layout', async () => {
             startPage();
             await openAtAsync(4, 2);
-            const { BookTextReadableService } = require('@src/core/book-text/domain/services/BookTextReadableService');
-            const reads = jest.spyOn(BookTextReadableService.prototype, 'listBlocksAsync');
-            const forgets = jest.spyOn(BookTextReadableService.prototype, 'forgetJudgements');
+            const { BookTextDocumentRepositoryImpl } = require('@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl');
+            const reads = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'listBlocksAsync');
+            const forgets = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements');
             send('readAloudSentences', { requestId: 'r1', sectionHref: buildSectionIdOf(4), cfi: null, count: 2 });
             await jest.advanceTimersByTimeAsync(100);
             const readsBySentences = reads.mock.calls.length;
@@ -729,11 +729,11 @@ describe('the reader behind Flutter\'s routes', () => {
 
         it('tapping a Han character looks the word up', async () => {
             startPage();
-            const { BookTextBlockReader } = require('@src/core/book-text/domain/services/BookTextBlockReader');
+            const { BookTextBlockDataSource } = require('@src/core/book-text/data/data_sources/BookTextBlockDataSource');
             const { FakeReadingDictionaries } = require('../support/FakeReadingDictionaries');
             const dictionaries = new FakeReadingDictionaries();
             dictionaries.install();
-            jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+            jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             await openAtAsync(4, 2);
             const doc = findDocInView();
             const paragraph = doc.getElementById('p2')!;

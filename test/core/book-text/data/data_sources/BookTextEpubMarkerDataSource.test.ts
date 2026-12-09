@@ -1,4 +1,4 @@
-// `BookTextEpubMarkerReader` reads which kind of note, notes container, page break or pull
+// `BookTextEpubMarkerDataSource` reads which kind of note, notes container, page break or pull
 // quote an element is marked as, in the three forms a book's markup reaches
 // the renderer: `epub:type` in the OPS namespace (a section parsed as XHTML),
 // `epub:type` as a plain attribute name (a section parsed as HTML, as on iOS,
@@ -13,7 +13,7 @@ import {
 } from '../../../../support/FootnoteCss';
 import { BookTextEpubMarkerTokensEntity } from '@src/core/book-text/domain/entities/BookTextEpubMarkerTokensEntity';
 import { BookTextEpubMarkerKindEnum } from '@src/core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
-import { BookTextEpubMarkerReader, TOKENS_BY_KIND } from '@src/core/book-text/domain/services/BookTextEpubMarkerReader';
+import { BookTextEpubMarkerDataSource, TOKENS_BY_KIND } from '@src/core/book-text/data/data_sources/BookTextEpubMarkerDataSource';
 import { loadBookContentCss, removeCssComments } from '../../../../support/BookContentCss';
 
 const OPS = 'http://www.idpf.org/2007/ops';
@@ -42,9 +42,9 @@ const forms: Array<[string, (bodyHtml: string) => Element]> = [
     ['parsed as HTML', findInHtml],
 ];
 
-describe('BookTextEpubMarkerReader.isFootnoteBody', () => {
+describe('BookTextEpubMarkerDataSource.isFootnoteBody', () => {
     it.each(forms)('an <aside epub:type="footnote"> %s is a footnote body', (_label, parse) => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             parse('<aside id="t" epub:type="footnote"><p>Note.</p></aside>'),
         )).toBe(true);
     });
@@ -56,17 +56,17 @@ describe('BookTextEpubMarkerReader.isFootnoteBody', () => {
             'application/xhtml+xml',
         );
 
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(doc.getElementById('t'))).toBe(true);
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(doc.getElementById('t'))).toBe(true);
     });
 
     it.each(forms)('an element %s with only role="doc-footnote" is a footnote body', (_label, parse) => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             parse('<aside id="t" role="doc-footnote">Note.</aside>'),
         )).toBe(true);
     });
 
     it.each(forms)('footnote among several epub:type values %s is a footnote body', (_label, parse) => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             parse('<div id="t" epub:type="chapter-note footnote">Note.</div>'),
         )).toBe(true);
     });
@@ -74,17 +74,17 @@ describe('BookTextEpubMarkerReader.isFootnoteBody', () => {
     it.each(forms)('<a epub:type="noteref footnote"> %s is a marker, not a footnote body', (_label, parse) => {
         const element = parse('<p>Text<a id="t" epub:type="noteref footnote" href="#n1">1</a>.</p>');
 
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(element)).toBe(false);
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(element)).toBe(false);
     });
 
     it('role="doc-footnote doc-noteref" is a marker, not a footnote body', () => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             findInXhtml('<a id="t" role="doc-noteref doc-footnote" href="#n1">1</a>'),
         )).toBe(false);
     });
 
     it.each(forms)('a container marked only epub:type="footnotes" %s is not a footnote body', (_label, parse) => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             parse('<section id="t" epub:type="footnotes"><p id="fn1">Note.</p></section>'),
         )).toBe(false);
     });
@@ -97,23 +97,23 @@ describe('BookTextEpubMarkerReader.isFootnoteBody', () => {
         ['pullquote', '<aside id="t" epub:type="pullquote">q</aside>'],
         ['note', '<aside id="t" epub:type="note">n</aside>'],
     ])('%s is not a footnote body', (_label, html) => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(findInXhtml(html))).toBe(false);
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(findInXhtml(html))).toBe(false);
     });
 
     it('an element with no marker is not a footnote body', () => {
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(findInXhtml('<p id="t">Plain note.</p>'))).toBe(false);
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(findInXhtml('<p id="t">Plain note.</p>'))).toBe(false);
     });
 
     it('a paragraph inside a footnote is not itself marked: the marker is on its ancestor', () => {
         // FootnoteService looks at the ancestors too (see FootnoteService.test.ts);
         // the element-level answer reads only the element.
-        expect(new BookTextEpubMarkerReader().isFootnoteBody(
+        expect(new BookTextEpubMarkerDataSource().isFootnoteBody(
             findInXhtml('<div epub:type="footnote"><p id="t">Note.</p></div>'),
         )).toBe(false);
     });
 });
 
-describe('BookTextEpubMarkerReader.has', () => {
+describe('BookTextEpubMarkerDataSource.has', () => {
     // [kind name, markup in each of the forms the kind is written in]
     const cases: Array<[string, string, string]> = [
         ['Noteref', 'epub:type', 'noteref'],
@@ -134,7 +134,7 @@ describe('BookTextEpubMarkerReader.has', () => {
     ];
 
     it.each(cases)('reads %s from %s="%s", parsed as XHTML and as HTML', (kind, attr, value) => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
         const html = `<span id="t" ${attr}="${value}">x</span>`;
 
         expect(epubMarkerReader.has(findInXhtml(html), BookTextEpubMarkerKindEnum[kind])).toBe(true);
@@ -146,14 +146,14 @@ describe('BookTextEpubMarkerReader.has', () => {
         ['Endnote', 'endnotes'],
         ['Endnote', 'rearnotes'],
     ])('a %s container (epub:type="%s") is not that kind', (kind, value) => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
 
         expect(epubMarkerReader.has(findInXhtml(`<section id="t" epub:type="${value}">x</section>`), BookTextEpubMarkerKindEnum[kind]))
             .toBe(false);
     });
 
     it('an element with no epub:type and no role has no kind', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
         const element = findInXhtml('<p id="t">x</p>');
 
         for (const kind of ['Noteref', 'Footnote', 'Endnote', 'EndnoteCollection', 'FootnoteCollection', 'Pagebreak', 'Pullquote']) {
@@ -162,14 +162,14 @@ describe('BookTextEpubMarkerReader.has', () => {
     });
 
     it('an endnote is not read as a footnote, nor a footnote as an endnote', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
 
         expect(epubMarkerReader.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.Footnote)).toBe(false);
         expect(epubMarkerReader.has(findInXhtml('<aside id="t" epub:type="footnote">n</aside>'), BookTextEpubMarkerKindEnum.Endnote)).toBe(false);
     });
 
     it('an endnotes container or a footnote is not a footnotes container', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
 
         expect(epubMarkerReader.has(findInXhtml('<section id="t" epub:type="endnotes">x</section>'),
             BookTextEpubMarkerKindEnum.FootnoteCollection)).toBe(false);
@@ -178,7 +178,7 @@ describe('BookTextEpubMarkerReader.has', () => {
     });
 
     it('an endnote is not an endnotes container, and a footnotes container is not one either', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
 
         expect(epubMarkerReader.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.EndnoteCollection))
             .toBe(false);
@@ -187,10 +187,10 @@ describe('BookTextEpubMarkerReader.has', () => {
     });
 });
 
-describe('BookTextEpubMarkerReader.copyPlainTypeIntoNamespace', () => {
+describe('BookTextEpubMarkerDataSource.copyPlainTypeIntoNamespace', () => {
     it('an element that already has the namespaced epub:type keeps it, even when its plain one '
         + 'says otherwise', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
         const element = findInHtml('<a id="t" epub:type="footnote" href="notes.xhtml#fn1">1</a>');
         element.setAttributeNS(OPS, 'epub:type', 'noteref');
 
@@ -208,7 +208,7 @@ enum MarkerAttributeEnum {
     Role = 'role',
 }
 
-/** Every attribute `BookTextEpubMarkerReader` reads a marker from. */
+/** Every attribute `BookTextEpubMarkerDataSource` reads a marker from. */
 const MARKER_ATTRIBUTES: readonly MarkerAttributeEnum[] = [
     MarkerAttributeEnum.NamespacedType,
     MarkerAttributeEnum.PlainType,
@@ -292,13 +292,13 @@ function createMarkedElement(
     return element;
 }
 
-// What `BookTextEpubMarkerReader` reads as a footnote body and what the book-content
+// What `BookTextEpubMarkerDataSource` reads as a footnote body and what the book-content
 // stylesheet hides are written in two places. jsdom cannot say what the
 // stylesheet selects: `Element.matches` throws on its namespaced selectors
 // (`epub|type`) and its cascade ignores a rule holding one. So for each way a
-// book writes a footnote, the element is checked against `BookTextEpubMarkerReader` and the
+// book writes a footnote, the element is checked against `BookTextEpubMarkerDataSource` and the
 // stylesheet is checked for a rule on that way's selector.
-describe('the stylesheet hides every footnote BookTextEpubMarkerReader reads', () => {
+describe('the stylesheet hides every footnote BookTextEpubMarkerDataSource reads', () => {
     /** The prefix the stylesheet's opening `@namespace` binds the OPS namespace to. */
     function readStylesheetPrefix(): string {
         return findOpsPrefixOf(`${removeCssComments(loadBookContentCss()).trimStart().split(';')[0]};`);
@@ -309,11 +309,11 @@ describe('the stylesheet hides every footnote BookTextEpubMarkerReader reads', (
         return findFootnoteRules(loadBookContentCss()).map((rule) => splitFootnoteBodySelector(rule.selector));
     }
 
-    it.each(MARKER_ATTRIBUTES)('a footnote written in %s is a footnote body to BookTextEpubMarkerReader, and the stylesheet hides it',
+    it.each(MARKER_ATTRIBUTES)('a footnote written in %s is a footnote body to BookTextEpubMarkerDataSource, and the stylesheet hides it',
         (attribute) => {
             const selector = buildAttributeSelector(attribute, readStylesheetPrefix(), findFootnoteValue(attribute));
 
-            expect(new BookTextEpubMarkerReader().isFootnoteBody(createMarkedElement(attribute))).toBe(true);
+            expect(new BookTextEpubMarkerDataSource().isFootnoteBody(createMarkedElement(attribute))).toBe(true);
             expect(readFootnoteRuleParts().map((parts) => parts.target)).toContain(selector);
             for (const rule of findFootnoteRules(loadBookContentCss())) {
                 expect(rule.declarations).toBe('display: none !important;');
@@ -339,7 +339,7 @@ describe('the stylesheet hides every footnote BookTextEpubMarkerReader reads', (
                 noterefAttribute, prefix, findNoterefValue(noterefAttribute));
             const footnoteRuleParts = readFootnoteRuleParts().filter((parts) => parts.target === footnoteSelector);
 
-            expect(new BookTextEpubMarkerReader().isFootnoteBody(createMarkedElement(footnoteAttribute, noterefAttribute)))
+            expect(new BookTextEpubMarkerDataSource().isFootnoteBody(createMarkedElement(footnoteAttribute, noterefAttribute)))
                 .toBe(false);
             expect(footnoteRuleParts.length).toBeGreaterThan(0);
             for (const parts of footnoteRuleParts) {
@@ -347,15 +347,15 @@ describe('the stylesheet hides every footnote BookTextEpubMarkerReader reads', (
             }
         });
 
-    it('BookTextEpubMarkerReader holds no stylesheet text of its own', () => {
-        const epubMarkerReader = new BookTextEpubMarkerReader();
+    it('BookTextEpubMarkerDataSource holds no stylesheet text of its own', () => {
+        const epubMarkerReader = new BookTextEpubMarkerDataSource();
 
-        expect('cssNamespaceRule' in BookTextEpubMarkerReader).toBe(false);
-        expect('footnoteBodySelectors' in BookTextEpubMarkerReader).toBe(false);
+        expect('cssNamespaceRule' in BookTextEpubMarkerDataSource).toBe(false);
+        expect('footnoteBodySelectors' in BookTextEpubMarkerDataSource).toBe(false);
     });
 });
 
-describe('BookTextEpubMarkerReader token table', () => {
+describe('BookTextEpubMarkerDataSource token table', () => {
     const kinds = (Object.values(BookTextEpubMarkerKindEnum) as unknown[])
         .filter((value): value is number => typeof value === 'number');
 

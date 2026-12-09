@@ -25,9 +25,9 @@ import { ReadingAidService } from '@src/features/reading-aid/domain/services/Rea
 import { buildReadAloudServiceMarking } from '../../../../support/ReadAloudServiceBuilder';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
@@ -278,7 +278,7 @@ class FakeReader {
     active: FakeLoadedContent<FakeOverlayer> | null;
 
     // The one finder the reader reads through; a new one for each reader.
-    readonly readableFinder = new BookTextReadableService();
+    readonly readableFinder = new BookTextDocumentRepositoryImpl();
 
     private _textMarkService: TextMarkService | null = null;
 
@@ -832,7 +832,7 @@ describe('ReadAloudService highlighting', () => {
             layOutPages(content.doc, () => 0);
             // Reading a block builds a position per character; a long chapter
             // read from its first block makes a late sentence take seconds.
-            const readBlock = jest.spyOn(BookTextBlockReader.prototype, 'readBlock');
+            const readBlock = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
             try {
                 // 庚 starts mid-block, so no earlier block can hold its first
                 // character (unlike a sentence opening a block, whose start is

@@ -6,7 +6,7 @@ import { ReadAloudBlockSentencesEntity } from '../entities/ReadAloudBlockSentenc
 import { ReadAloudSentencePlaceEntity } from '../entities/ReadAloudSentencePlaceEntity';
 import type { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
 import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
@@ -22,7 +22,7 @@ import { BookTextPositionEntity } from '../../../../core/book-text/domain/entiti
  * characters by {@link ReadAloudTextPointLocator}.
  */
 export class ReadAloudSectionSentenceCutter {
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _blockReader = new BookTextBlockDataSource();
     constructor(
         private readonly _blocks: readonly BookTextBlockEntity[],
         private readonly _cfiWriter: ReadAloudBlockCfiWriter,

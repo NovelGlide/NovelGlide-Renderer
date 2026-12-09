@@ -53,7 +53,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'foliatePatchDataSource',
     'foliateStaleColumnizeDataSource',
     'foliateBlobDataSource',
-    'bookTextReadableService',
+    'bookTextDocumentRepository',
     'highlightService',
     'lookupService',
     'footnoteService',

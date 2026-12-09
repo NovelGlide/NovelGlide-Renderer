@@ -68,9 +68,9 @@ import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/ent
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
@@ -2740,7 +2740,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 + 'and layoutSettled sent last',
                 async () => {
                     handleLayoutSettled = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-                    forgetJudgements = jest.spyOn(graph.bookTextReadableService, 'forgetJudgements');
+                    forgetJudgements = jest.spyOn(graph.bookTextDocumentRepository, 'forgetJudgements');
                     remeasure = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
 
                     flutter.sendSetFontSize(23);
@@ -2815,9 +2815,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             it('the read text is judged again on the new layout', async () => {
                 const local: FakeSheet = { late: new FakeStyle() };
                 const { doc } = layOutSection('<p>kept</p><p class="late">later hidden</p>', local);
-                const blockReader = new BookTextBlockReader();
+                const blockReader = new BookTextBlockDataSource();
                 async function readAsync(): Promise<string[]> {
-                    const blocks = await graph.bookTextReadableService.listBlocksAsync(doc, UNLINKED_BOOK, 0);
+                    const blocks = await graph.bookTextDocumentRepository.listBlocksAsync(doc, UNLINKED_BOOK, 0);
                     return blocks.map((block) => blockReader.readBlock(block).text);
                 }
                 expect(await readAsync()).toEqual(['kept', 'later hidden']);
@@ -2959,7 +2959,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     const chapter = await loadChapterAsync();
                     await waitUntilSettledAsync();
                     handleLayoutSettled = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-                    forgetJudgements = jest.spyOn(graph.bookTextReadableService, 'forgetJudgements');
+                    forgetJudgements = jest.spyOn(graph.bookTextDocumentRepository, 'forgetJudgements');
                     remeasure = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
 
                     await relayOutAsync(chapter, reflowed);

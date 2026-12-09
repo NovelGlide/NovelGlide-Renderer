@@ -1,7 +1,7 @@
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { layOut, tearDownLayout, buildTextNode, listTextNodesOf, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
 
-const blockReader = new BookTextBlockReader();
+const blockReader = new BookTextBlockDataSource();
 
 /**
  * The API shape these tests assume, each a one-line change here:
@@ -15,7 +15,7 @@ function collect(doc: Document, shown: ReadonlySet<Text>) {
     return blockReader.collect(doc, shown, new Set());
 }
 
-/** A document that is not attached to a view, as in `BookTextBlockReader.test.ts`. */
+/** A document that is not attached to a view, as in `BookTextBlockDataSource.test.ts`. */
 function parse(bodyHtml: string): Document {
     return new DOMParser().parseFromString(
         `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${bodyHtml}</body></html>`,
@@ -51,7 +51,7 @@ function listPlacesOf(doc: Document, shown: ReadonlySet<Text>): string[][] {
  * `FakeLayout`, which answers per node from the sheet each test writes; no
  * assertion rests on jsdom's own layout.
  */
-describe('BookTextBlockReader.isShown — on a laid-out section', () => {
+describe('BookTextBlockDataSource.isShown — on a laid-out section', () => {
     const sheet: FakeSheet = {
         gone: new FakeStyle({ display: 'none' }),
         invisible: new FakeStyle({ visibility: 'hidden' }),
@@ -139,7 +139,7 @@ describe('BookTextBlockReader.isShown — on a laid-out section', () => {
     });
 });
 
-describe('BookTextBlockReader.collect — with the shown text nodes', () => {
+describe('BookTextBlockDataSource.collect — with the shown text nodes', () => {
     it('reads a section with every node shown as it did before laid-out text', () => {
         // The expected text and places are what `collect(doc)` gave before
         // this change, on the same markup.
@@ -203,7 +203,7 @@ describe('BookTextBlockReader.collect — with the shown text nodes', () => {
  * Whether read text has a place on a page, as a voice following it asks:
  * every rect comes from `FakeLayout`.
  */
-describe('BookTextBlockReader.isPlacedOffEveryPage — on a laid-out section', () => {
+describe('BookTextBlockDataSource.isPlacedOffEveryPage — on a laid-out section', () => {
     const sheet: FakeSheet = {
         clear: new FakeStyle({ opacity: '0' }),
         away: new FakeStyle({ offPage: true }),
@@ -256,7 +256,7 @@ describe('BookTextBlockReader.isPlacedOffEveryPage — on a laid-out section', (
     });
 });
 
-describe('BookTextBlockReader.isPlacedOffEveryPage — a range with several boxes', () => {
+describe('BookTextBlockDataSource.isPlacedOffEveryPage — a range with several boxes', () => {
     const sheet: FakeSheet = {
         window: new FakeStyle({ overflow: 'hidden', box: new FakeBox(20, 10) }),
         wrapped: new FakeStyle({ lines: 2 }),

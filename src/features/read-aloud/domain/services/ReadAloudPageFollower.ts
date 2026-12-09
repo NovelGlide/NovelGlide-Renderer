@@ -3,7 +3,7 @@ import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entitie
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 import { ReadAloudFollowTargetEntity } from '../entities/ReadAloudFollowTargetEntity';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 
 /**
  * Brings the page to what read-aloud reads: the first character of a CFI or of
@@ -14,7 +14,7 @@ import { BookTextBlockReader } from '../../../../core/book-text/domain/services/
 export class ReadAloudPageFollower {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _blockReader = new BookTextBlockDataSource();
 
     constructor(foliateReaderRepository: FoliateReaderRepository) {
         this._foliateReaderRepository = foliateReaderRepository;

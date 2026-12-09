@@ -4,7 +4,7 @@ import {
 
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
-import { BookTextReadableService } from '../core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '../core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
 import { ColumnLayoutHostRepositoryImpl } from '../features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/FlutterChannelDataSource';
@@ -51,7 +51,7 @@ export interface AppCradle {
     readonly foliatePatchDataSource: FoliatePatchDataSource;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
-    readonly bookTextReadableService: BookTextReadableService;
+    readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
     readonly bookOpenService: BookOpenService;
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
@@ -109,7 +109,7 @@ export class AppContainer {
             foliatePatchDataSource: asClass(FoliatePatchDataSource).singleton(),
             foliateStaleColumnizeDataSource: asClass(FoliateStaleColumnizeDataSource).singleton(),
             foliateBlobDataSource: asClass(FoliateBlobDataSource).singleton(),
-            bookTextReadableService: asClass(BookTextReadableService).singleton(),
+            bookTextDocumentRepository: asClass(BookTextDocumentRepositoryImpl).singleton(),
             bookOpenService: asClass(BookOpenService).singleton(),
             bookOpenHostRepository: asClass(BookOpenHostRepositoryImpl).singleton(),
             pageNavigationService: asClass(PageNavigationService).singleton(),

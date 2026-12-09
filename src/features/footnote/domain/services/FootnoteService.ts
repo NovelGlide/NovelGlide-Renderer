@@ -4,13 +4,11 @@ import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
-import { BookTextHrefTargetFinder } from '../../../../core/book-text/domain/services/BookTextHrefTargetFinder';
-import { BookTextEpubMarkerReader } from '../../../../core/book-text/domain/services/BookTextEpubMarkerReader';
 import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
 import { FootnoteTextLineEntity } from '../entities/FootnoteTextLineEntity';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
 import type { FootnoteNoteRepository } from '../repositories/FootnoteNoteRepository';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 
 /** Computed `white-space` values under which a page shows the text as written. */
 const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
@@ -19,6 +17,7 @@ const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 export interface FootnoteServiceDependencies {
     readonly footnoteHostRepository: FootnoteHostRepository;
     readonly footnoteNoteRepository: FootnoteNoteRepository;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
 }
 
 /**
@@ -37,8 +36,6 @@ export class FootnoteService {
 
     private readonly _footnoteNoteRepository: FootnoteNoteRepository;
     private _view!: View;
-    private readonly _epubMarkerReader = new BookTextEpubMarkerReader();
-    private readonly _blockReader = new BookTextBlockReader();
 
     /**
      * Views that have already had the per-view `link` listener attached.
@@ -59,8 +56,15 @@ export class FootnoteService {
      */
     private _isHandlerAttached: boolean = false;
 
-    constructor({ footnoteHostRepository, footnoteNoteRepository }: FootnoteServiceDependencies) {
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
+
+    constructor({
+        footnoteHostRepository,
+        footnoteNoteRepository,
+        bookTextDocumentRepository,
+    }: FootnoteServiceDependencies) {
         this._footnoteHostRepository = footnoteHostRepository;
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
         this._footnoteNoteRepository = footnoteNoteRepository;
     }
 
@@ -93,10 +97,10 @@ export class FootnoteService {
         // a plain attribute, and foliate decides whether the link opens the
         // sheet from the namespaced one; without it, a `noteref` that is not
         // a superscript would jump to a footnote the page does not show.
-        this._epubMarkerReader.copyPlainTypeIntoNamespace(a);
+        this._bookTextDocumentRepository.copyPlainTypeIntoNamespace(a);
         console.log(`[Footnote] link: href=${detail.href}, `
             + `a=${a.tagName}, `
-            + `noteref=${this._epubMarkerReader.has(a, BookTextEpubMarkerKindEnum.Noteref)}`);
+            + `noteref=${this._bookTextDocumentRepository.hasMarker(a, BookTextEpubMarkerKindEnum.Noteref)}`);
         const result = this._footnoteNoteRepository.openNote(this._view.book, e);
         if (result) {
             console.log('[Footnote] handler intercepted (footnote detected)');
@@ -165,12 +169,12 @@ export class FootnoteService {
 
     /**
      * [body]'s text as a page lays it out: each block, cut by tag as
-     * `BookTextBlockReader` cuts the read text, and each `<br>` start a line;
+     * `BookTextBlockDataSource` cuts the read text, and each `<br>` start a line;
      * a run of whitespace reads as one space, with none at a line's ends,
      * except under {@link PRESERVED_WHITE_SPACE}, shown as written; blank
      * lines are dropped. Not `innerText`: the note's view is hidden, so its
      * document is never laid out. Every text node is kept, footnote bodies
-     * included, which `BookTextBlockReader.collect` leaves out of the read text.
+     * included, which `BookTextBlockDataSource.collect` leaves out of the read text.
      */
     private _readLaidOutText(body: HTMLElement): string {
         const lines: FootnoteTextLineEntity[] = [];
@@ -185,7 +189,7 @@ export class FootnoteService {
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             if (node.nodeType === Node.TEXT_NODE) {
                 const text = node as Text;
-                const container = this._blockReader.findContainer(text);
+                const container = this._bookTextDocumentRepository.findContainer(text);
                 if (container !== block) {
                     line = null;
                     block = container;
@@ -223,12 +227,6 @@ export class FootnoteService {
         }
         // No element named, as an href with no fragment (the section's start),
         // leaves the reader somewhere the page shows.
-        const target = await new BookTextHrefTargetFinder(book).findAsync(href);
-        for (let element = target; element !== null; element = element.parentElement) {
-            if (this._epubMarkerReader.isFootnoteBody(element)) {
-                return false;
-            }
-        }
-        return true;
+        return !(await this._bookTextDocumentRepository.isInFootnoteBodyAsync(book, href));
     }
 }

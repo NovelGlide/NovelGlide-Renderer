@@ -1,3 +1,4 @@
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 /**
  * A tap whose dictionary cannot be loaded, through the real `LookupService`
  * and the real `ReadingAidService` it asks: the error is sent in
@@ -12,7 +13,7 @@ jest.mock('@sglkc/kuromoji', () => ({
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 import kuromoji from '@sglkc/kuromoji';
 
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
@@ -60,6 +61,7 @@ class TappableText {
             lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: foliateReaderRepository as never,
             readingAidService: createPlainReadingAidService(flutterChannelDataSource),
+            bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(),
         });
     }
 
@@ -80,7 +82,7 @@ beforeEach(() => {
     dictionaries.install();
     dictionaries.clearTables();
     jest.mocked(kuromoji.builder).mockReset();
-    jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+    jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     flutterChannelDataSource.sendMock.mockImplementation((route: string) => {
         if (route === 'onWordTapped') {

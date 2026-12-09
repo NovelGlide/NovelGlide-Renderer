@@ -18,7 +18,7 @@ import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
 import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { ReadAloudSectionSentenceCutter } from './ReadAloudSectionSentenceCutter';
 import { ReadAloudSectionTextMeasurer } from './ReadAloudSectionTextMeasurer';
-import type { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 
 /**
@@ -35,7 +35,7 @@ type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = 
 
 /**
  * Answers Dart's requests about the text read aloud, cut from a section's
- * laid-out document and its read text as `BookTextReadableService` judges
+ * laid-out document and its read text as `BookTextDocumentRepository` judges
  * it: the sentences, each with the CFI of its first character and of the
  * place after its last, and where an element's read text lies. Each method
  * gives what `ReadAloudService` sends back, under the request's own
@@ -54,7 +54,7 @@ type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = 
  */
 export class ReadAloudSentenceFinder {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _bookTextReadableService: BookTextReadableService;
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
 
     private readonly _splitter = new ReadAloudSentenceSplitter();
 
@@ -63,10 +63,10 @@ export class ReadAloudSentenceFinder {
 
     constructor(
         foliateReaderRepository: FoliateReaderRepository,
-        bookTextReadableService: BookTextReadableService,
+        bookTextDocumentRepository: BookTextDocumentRepository,
     ) {
         this._foliateReaderRepository = foliateReaderRepository;
-        this._bookTextReadableService = bookTextReadableService;
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
     }
 
     findSentencesAsync(
@@ -218,7 +218,7 @@ export class ReadAloudSentenceFinder {
         try {
             return buildReply(
                 doc,
-                await this._bookTextReadableService.listBlocksAsync(doc, book, index),
+                await this._bookTextDocumentRepository.listBlocksAsync(doc, book, index),
                 cfiWriter,
                 points,
             );

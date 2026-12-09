@@ -1,6 +1,6 @@
-import { BookTextEpubMarkerAttributeEntity } from '../entities/BookTextEpubMarkerAttributeEntity';
-import { BookTextEpubMarkerKindEnum } from '../entities/BookTextEpubMarkerKindEnum';
-import { BookTextEpubMarkerTokensEntity } from '../entities/BookTextEpubMarkerTokensEntity';
+import { BookTextEpubMarkerAttributeEntity } from '../../domain/entities/BookTextEpubMarkerAttributeEntity';
+import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
+import { BookTextEpubMarkerTokensEntity } from '../../domain/entities/BookTextEpubMarkerTokensEntity';
 
 /** The EPUB structural-semantics namespace `epub:type` lives in. */
 const OPS_NAMESPACE = 'http://www.idpf.org/2007/ops';
@@ -46,7 +46,7 @@ const ATTRIBUTES: readonly BookTextEpubMarkerAttributeEntity[] = [
  * footnote bodies by selectors written by hand, so a change to the footnote
  * or noteref values or attributes here needs the same change there.
  */
-export class BookTextEpubMarkerReader {
+export class BookTextEpubMarkerDataSource {
     /** Whether [element] itself, apart from its ancestors, is marked as [kind]. */
     has(element: Element, kind: BookTextEpubMarkerKindEnum): boolean {
         const tokens = TOKENS_BY_KIND[kind];

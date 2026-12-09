@@ -6,7 +6,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
     FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
 }));
 
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReaderPage } from '../../../../support/ReaderPage';
@@ -44,7 +44,7 @@ describe('ReaderLayoutSettledService', () => {
         page.sent.mockClear();
         const heard: string[] = [];
         jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled').mockImplementation(() => { heard.push('readings'); });
-        jest.spyOn(BookTextReadableService.prototype, 'forgetJudgements').mockImplementation(() => { heard.push('forget'); });
+        jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements').mockImplementation(() => { heard.push('forget'); });
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync').mockImplementation(async () => {
             heard.push('measure');
         });
@@ -98,7 +98,7 @@ describe('ReaderLayoutSettledService', () => {
 
     it('a settle that fails to measure again still drops the judgements first', async () => {
         await page.graph.flutter.sendMainAsync({});
-        const forgets = jest.spyOn(BookTextReadableService.prototype, 'forgetJudgements');
+        const forgets = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements');
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
             .mockRejectedValue(new TypeError('a bug of our own'));
 

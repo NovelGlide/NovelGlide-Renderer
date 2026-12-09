@@ -1,11 +1,11 @@
 import type { View } from '@foliate/view.js';
 
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { LinkedBookFile, openLinkedBookAsync } from '../../../../support/LinkedBookFake';
 
-const blockReader = new BookTextBlockReader();
+const blockReader = new BookTextBlockDataSource();
 
 /*
  * A link that is not marked as a footnote reference is not read when the
@@ -40,7 +40,7 @@ async function readChapterOneAsync(
 /** The read text of each block of section 0 of [book], laid out from [bodyHtml]. */
 async function readLaidOutAsync(book: View['book'], bodyHtml: string): Promise<string[]> {
     const { doc } = layOut(bodyHtml);
-    const blocks = await new BookTextReadableService().listBlocksAsync(doc, book, 0);
+    const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(doc, book, 0);
     return blocks.map((block) => blockReader.readBlock(block).text);
 }
 
@@ -49,7 +49,7 @@ afterEach(() => {
     tearDownLayout();
 });
 
-describe('BookTextReadableService — a link that leads to a note', () => {
+describe('BookTextDocumentRepositoryImpl — a link that leads to a note', () => {
     it('leaves out a link to a note marked as a footnote in the same chapter', async () => {
         const body = '<p>正文一。<sup><a href="#fn1">1</a></sup>正文二。</p>'
             + '<aside epub:type="footnote" id="fn1"><p>腳註。</p></aside>';
@@ -138,7 +138,7 @@ describe('BookTextReadableService — a link that leads to a note', () => {
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         await readableFinder.listBlocksAsync(layOut(body).doc, book, 0);
 
         // Another laid-out document of the chapter, as a preload slot's.
@@ -152,7 +152,7 @@ describe('BookTextReadableService — a link that leads to a note', () => {
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         const { doc } = layOut(body);
         await readableFinder.listBlocksAsync(doc, book, 0);
 
@@ -167,7 +167,7 @@ describe('BookTextReadableService — a link that leads to a note', () => {
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
 
         const both = await Promise.all([
             readableFinder.listBlocksAsync(layOut(body).doc, book, 0),

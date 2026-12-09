@@ -1,4 +1,4 @@
-import type { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { ReadAloudElementRangesRequestEntity } from '../entities/ReadAloudElementRangesRequestEntity';
@@ -19,7 +19,7 @@ export interface ReadAloudServiceDependencies {
     readonly readAloudHostRepository: ReadAloudHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly textMarkService: TextMarkService;
-    readonly bookTextReadableService: BookTextReadableService;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
 }
 
 /**
@@ -55,19 +55,19 @@ export class ReadAloudService {
         readAloudHostRepository,
         foliateReaderRepository,
         textMarkService,
-        bookTextReadableService,
+        bookTextDocumentRepository,
     }: ReadAloudServiceDependencies) {
         this._readAloudHostRepository = readAloudHostRepository;
         this._readAloudSentenceFinder = new ReadAloudSentenceFinder(
             foliateReaderRepository,
-            bookTextReadableService,
+            bookTextDocumentRepository,
         );
         this._readAloudPageFollower = new ReadAloudPageFollower(foliateReaderRepository);
         this._readAloudHighlightPainter = new ReadAloudHighlightPainter(
             foliateReaderRepository,
             textMarkService,
             this._readAloudPageFollower,
-            bookTextReadableService,
+            bookTextDocumentRepository,
         );
         this._readAloudBookReporter = new ReadAloudBookReporter(foliateReaderRepository);
 

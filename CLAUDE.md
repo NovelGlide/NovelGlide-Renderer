@@ -182,7 +182,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   of the range it holds, so a mark over the text would take the tap meant
   for a reader highlight under it.
 - The drawing leaves out what is no text on the page: nodes under ruby's
-  `rt` / `rp` / `rtc` (`BookTextBlockReader.isUnderRubyReading`, narrower than
+  `rt` / `rp` / `rtc` (`BookTextBlockDataSource.isUnderRubyReading`, narrower than
   `isSkipped`, which also drops `aria-hidden` text, footnote markers, `svg`
   and `math`), nodes `isShown` rejects, and the parts an ancestor cuts away
   (`findUncutArea`, then `isTooSlimToSee`); inverting a place with no glyph
@@ -235,7 +235,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   past its text on every side, half the stroke, so the stroke is inverted
   with the glyph; a box too slim to hold a character is dropped before it
   reaches out, or it would invert a band of empty page. Reaching out must not
-  invert a ruby reading or a picture beside the text (`BookTextBlockReader.isPicture`;
+  invert a ruby reading or a picture beside the text (`BookTextBlockDataSource.isPicture`;
   an `svg`'s own text is a part of its picture, `isUnderSvg`, and is neither
   drawn nor stroked), so their boxes are cut out of each box
   (`BookTextViewportRectEntity.splitAroundInRows`, or `splitAroundInColumns` in a
@@ -292,8 +292,8 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   read-aloud stroke.
 - What counts as a footnote body is written in two places: the hand-written
   selectors in `book-content.sass` (after its `@namespace`, which CSS takes
-  only before every rule) that hide it, and `BookTextEpubMarkerReader`'s table that answers
-  `isFootnoteBody`. `test/core/book-text/domain/services/BookTextEpubMarkerReader.test.ts` holds the two together.
+  only before every rule) that hide it, and `BookTextEpubMarkerDataSource`'s table that answers
+  `isFootnoteBody`. `test/core/book-text/domain/services/BookTextEpubMarkerDataSource.test.ts` holds the two together.
 - The page colour belongs to `TextMarkService`, the only thing that needs it
   inside the WebView: the WebView is transparent, Flutter paints the page
   behind it, and a blend never reaches past the WebView, so without it a book
@@ -425,17 +425,17 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `-webkit-text-size-adjust: 100% !important` on `html`.
 39. **The read text depends on the layout, as a screen reader's does.**
     The read-aloud sentences, element ranges and highlight take it from one
-    decision, the one `BookTextReadableService` (`bookTextReadableService` in the cradle,
+    decision, the one `BookTextDocumentRepositoryImpl` (`bookTextReadableService` in the cradle,
     one per page), on the section's laid-out document. A text node is read unless markup skips it
-    (`BookTextBlockReader.isSkipped`: ruby, script-like tags, `hidden`,
+    (`BookTextBlockDataSource.isSkipped`: ruby, script-like tags, `hidden`,
     `aria-hidden`, `inert`, inline `display:none`, a closed `<details>` past
     its first `<summary>`, footnote markers, footnote and endnote bodies, endnotes
     and footnotes containers, page-break markers, pull quotes), it sits in a link
     that leads to a note though not marked `noteref`, or the layout hides it
-    (`BookTextBlockReader.isShown`: no box, `visibility` not `visible`, or under
+    (`BookTextBlockDataSource.isShown`: no box, `visibility` not `visible`, or under
     `content-visibility: hidden`); transparent, off-page and clipped text is
     read. A voice following such text keeps the page where it is when the
-    text has no place on any page (`BookTextBlockReader.isPlacedOffEveryPage`:
+    text has no place on any page (`BookTextBlockDataSource.isPlacedOffEveryPage`:
     moved out of the layout, clipped to nothing): foliate turns to the page a
     box's left edge falls on, and one left of the section lands on the blank
     page before it. A document is judged and cut once per settled layout: every
@@ -453,14 +453,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `doc.fonts.ready` (a loaded font re-expands the layout) and runs in 5 ms
     slices, but measures the rest at once while `document.hidden`, whose
     timers are throttled. Every marker is read through
-    `BookTextEpubMarkerReader` (`epub:type` with or without the namespace, and `role`). A
+    `BookTextEpubMarkerDataSource` (`epub:type` with or without the namespace, and `role`). A
     link leads to a note when the element its href names, in this section or
     another, is marked footnote / endnote, sits inside one, or sits inside an
     endnotes / footnotes container (the container itself is not a note).
     Only the target's markup tells, so a judgement first resolves the
-    document's links through `BookTextNoteLinkFinder`, which finds each target
-    with `BookTextHrefTargetFinder`, the same lookup `FootnoteService` makes. The
-    answer depends only on the book's files, so `BookTextReadableService`
+    document's links through `BookTextNoteLinkDataSource`, which finds each target
+    with `BookTextHrefTargetDataSource`, the same lookup `FootnoteService` makes. The
+    answer depends only on the book's files, so `BookTextDocumentRepositoryImpl`
     keeps one finder for the page (one book open) and each href is looked up
     once, across judgements and `layoutSettled`; a link inside a note is not
     looked up. Only a
@@ -495,7 +495,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `caretRangeFromPoint` gives the caret nearest the finger on its line,
     in transparent, `visibility: hidden`, clipped, off-page or `inert` text
     too. `LookupService` looks up only a text node that
-    `BookTextBlockReader.isVisibleOnPage` passes and no `inert` ancestor
+    `BookTextBlockDataSource.isVisibleOnPage` passes and no `inert` ancestor
     holds; any other tap is a tap on empty space.
 43. **A fixed-layout (pre-paginated) book is shown by foliate's `FixedLayout`,
     which is no paginator.** foliate's `View.open` picks `foliate-fxl` when

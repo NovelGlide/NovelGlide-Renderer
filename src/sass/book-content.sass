@@ -11,8 +11,8 @@
 
 // A footnote's content is shown only in the footnote sheet; `!important` keeps
 // a book's own `display` from bringing it back on the page. These are the
-// markers BookTextEpubMarkerReader.isFootnoteBody reads as a footnote body, each leaving out
-// a footnote reference however it is written; test/book-text/runners/BookTextEpubMarkerReader.test.ts
+// markers BookTextEpubMarkerDataSource.isFootnoteBody reads as a footnote body, each leaving out
+// a footnote reference however it is written; test/book-text/runners/BookTextEpubMarkerDataSource.test.ts
 // holds the two lists together. One rule per selector, so a selector an engine
 // cannot parse drops only its own rule.
 [epub|type~="footnote"]:not([epub|type~="noteref"]):not([epub\:type~="noteref"]):not([role~="doc-noteref"])

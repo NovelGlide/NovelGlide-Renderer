@@ -1,4 +1,4 @@
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
@@ -76,7 +76,7 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
  * across the whole box, and the characters in it go with it.
  */
 export class TextMarkNegativeDrawer {
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _blockReader = new BookTextBlockDataSource();
     private readonly _range: Range;
 
     private readonly _readingAidService: ReadingAidService;

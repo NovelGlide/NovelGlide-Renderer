@@ -3,9 +3,9 @@ import * as CFI from '@foliate/epubcfi.js';
 import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentencesEntity';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/ReadAloudSentenceSplitter';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
@@ -29,7 +29,7 @@ import {
  *
  * A tag in a test name names the behaviour it pins:
  * - the section is the one its href names; an unknown href is answered as failed.
- * - the read blocks are the ones `BookTextReadableService` judges.
+ * - the read blocks are the ones `BookTextDocumentRepositoryImpl` judges.
  * - each block is split on its own: no sentence spans two blocks.
  * - startCfi is a sentence's first character, endCfi the place after its last.
  * - with no position (cfi null): the section's first sentences, readFromOffset 0.
@@ -54,7 +54,7 @@ import {
  * tests reach it through them.
  */
 function buildReadAloudServiceOver(foliateReaderRepository: FakeLaidOutSectionReaderRepository): void {
-    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
+    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextDocumentRepository);
 }
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -62,7 +62,7 @@ const mockRegister = flutterChannelDataSource.registerMock;
 const mockSend = flutterChannelDataSource.sendMock;
 
 /** The readable-text finder the service under test is built with; each case gets a fresh one. */
-let bookTextReadableService: BookTextReadableService;
+let bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
 
 /** The book's spine; a section's href is its file name. */
 const SECTIONS = [
@@ -246,7 +246,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(() => {
     // The readable-text finder is one per page; each case judges afresh.
-    bookTextReadableService = new BookTextReadableService();
+    bookTextDocumentRepository = new BookTextDocumentRepositoryImpl();
     jest.clearAllMocks();
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -755,7 +755,7 @@ describe('ReadAloudService — failures and malformed requests', () => {
 
     /** Makes judging a document's read blocks reject with [programmingError]. */
     function failJudgingWith(programmingError: TypeError): void {
-        jest.spyOn(BookTextReadableService.prototype, 'listBlocksAsync').mockRejectedValue(programmingError);
+        jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'listBlocksAsync').mockRejectedValue(programmingError);
     }
 
     it('answers a section href the book does not have as failed', async () => {
@@ -922,9 +922,9 @@ describe('ReadAloudService — the sentences are the ones the splitter cuts', ()
 
     it('the same sentences as the splitter cuts from each block\'s reading text', async () => {
         const doc = layOutSectionDoc(BODY);
-        const blocks = await new BookTextReadableService().listBlocksAsync(doc, UNLINKED_BOOK, INDEX);
+        const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(doc, UNLINKED_BOOK, INDEX);
         const splitter = new ReadAloudSentenceSplitter();
-        const blockReader = new BookTextBlockReader();
+        const blockReader = new BookTextBlockDataSource();
 
         const cut = blocks.flatMap(
             (block) => splitter.split(blockReader.readBlock(block).text).map(({ text }) => text),

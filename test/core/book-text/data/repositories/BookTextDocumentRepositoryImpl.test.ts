@@ -1,7 +1,7 @@
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
-import { BookTextNoteLinkFinder } from '@src/core/book-text/domain/services/BookTextNoteLinkFinder';
-import { BookTextShownTextJudge } from '@src/core/book-text/domain/services/BookTextShownTextJudge';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { BookTextNoteLinkDataSource } from '@src/core/book-text/data/data_sources/BookTextNoteLinkDataSource';
+import { BookTextShownTextDataSource } from '@src/core/book-text/data/data_sources/BookTextShownTextDataSource';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { BookTextBlockEntity } from '@src/core/book-text/domain/entities/BookTextBlockEntity';
 import { layOut, setPageHidden, tearDownLayout, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
@@ -20,7 +20,7 @@ const sheet: FakeSheet = {
     clipped: new FakeStyle({ clip: 'rect(0px, 0px, 0px, 0px)' }),
 };
 
-const blockReader = new BookTextBlockReader();
+const blockReader = new BookTextBlockDataSource();
 
 /** The text a voice reads from each of [blocks], in order. */
 function readTextsOf(blocks: readonly BookTextBlockEntity[]): string[] {
@@ -28,7 +28,7 @@ function readTextsOf(blocks: readonly BookTextBlockEntity[]): string[] {
 }
 
 /** The read text of each block [s] cuts from [doc]. */
-async function readTextsAsync(readableFinder: BookTextReadableService, doc: Document): Promise<string[]> {
+async function readTextsAsync(readableFinder: BookTextDocumentRepositoryImpl, doc: Document): Promise<string[]> {
     return readTextsOf(await readableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0));
 }
 
@@ -75,7 +75,7 @@ function probeFirstYield(section: FakeLaidOutSection): YieldProbe {
 
 afterEach(tearDownLayout);
 
-describe('BookTextReadableService — which text is read', () => {
+describe('BookTextDocumentRepositoryImpl — which text is read', () => {
     it('reads what a screen reader reads on the laid-out section', async () => {
         const { doc } = layOut(
             '<p>kept</p><p class="gone">display none</p><p class="invisible">visibility hidden</p>'
@@ -84,7 +84,7 @@ describe('BookTextReadableService — which text is read', () => {
             sheet,
         );
 
-        expect(await readTextsAsync(new BookTextReadableService(), doc)).toEqual(['kept', 'transparent', 'off the page', 'clipped']);
+        expect(await readTextsAsync(new BookTextDocumentRepositoryImpl(), doc)).toEqual(['kept', 'transparent', 'off the page', 'clipped']);
     });
 
     it('leaves out a closed <details> but its summary, content-visibility: hidden and inert', async () => {
@@ -96,18 +96,18 @@ describe('BookTextReadableService — which text is read', () => {
             sheet,
         );
 
-        expect(await readTextsAsync(new BookTextReadableService(), doc)).toEqual(['譯註', 'open', 'open body']);
+        expect(await readTextsAsync(new BookTextDocumentRepositoryImpl(), doc)).toEqual(['譯註', 'open', 'open body']);
     });
 
     it('reads a section that hides nothing as its parsed document reads', async () => {
         const { doc } = layOut('<h1>Title</h1><p>One <em>two</em><br>three</p>', sheet);
 
-        expect(await readTextsAsync(new BookTextReadableService(), doc)).toEqual(['Title', 'One two\nthree']);
+        expect(await readTextsAsync(new BookTextDocumentRepositoryImpl(), doc)).toEqual(['Title', 'One two\nthree']);
     });
 
     it('gives the sentences and the highlight the same blocks of one document', async () => {
         const { doc } = layOut('<p>one</p><p class="gone">x</p><p>two</p>', sheet);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
 
         const first = await readableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0);
         const second = await readableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0);
@@ -123,18 +123,18 @@ describe('BookTextReadableService — which text is read', () => {
             + '<p class="invisible">invisible</p>',
             sheet,
         );
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
 
         expect(await readableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0)).toEqual([]);
         expect(await readTextsAsync(readableFinder, doc)).toEqual([]);
     });
 });
 
-describe('BookTextReadableService — one judgement per document', () => {
+describe('BookTextDocumentRepositoryImpl — one judgement per document', () => {
     it('keeps the first judgement of a document when asked again', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
         const { doc } = layOut('<p>one</p><p class="late">two</p>', local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         const first = await readTextsAsync(readableFinder, doc);
 
         // The style changes after the first reading; the document's cached
@@ -148,7 +148,7 @@ describe('BookTextReadableService — one judgement per document', () => {
     it('judges another document on its own', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
         const first = layOut('<p>one</p><p class="late">two</p>', local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         await readableFinder.listBlocksAsync(first.doc, UNLINKED_BOOK, 0);
 
         local.late.display = 'none';
@@ -158,13 +158,13 @@ describe('BookTextReadableService — one judgement per document', () => {
     });
 });
 
-describe('BookTextReadableService — when and how it measures', () => {
+describe('BookTextDocumentRepositoryImpl — when and how it measures', () => {
     it('waits for the fonts before judging what is shown', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
         const section = layOut('<p>one</p><p class="late">two</p>', local, FakeLayoutOptions.buildPendingFonts());
         let settled = false;
         async function readUntilSettledAsync(): Promise<string[]> {
-            const texts = await readTextsAsync(new BookTextReadableService(), section.doc);
+            const texts = await readTextsAsync(new BookTextDocumentRepositoryImpl(), section.doc);
             settled = true;
             return texts;
         }
@@ -185,7 +185,7 @@ describe('BookTextReadableService — when and how it measures', () => {
         const section = layOut(buildManyParagraphs(500), sheet);
         const probe = probeFirstYield(section);
 
-        const blocks = await new BookTextReadableService().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
+        const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
 
         expect(blocks).toHaveLength(500);
         expect(probe.seen).not.toBeNull();
@@ -197,7 +197,7 @@ describe('BookTextReadableService — when and how it measures', () => {
         setPageHidden(section.doc, true);
         const probe = probeFirstYield(section);
 
-        const blocks = await new BookTextReadableService().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
+        const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
 
         expect(blocks).toHaveLength(500);
         // The task queued at the first read ran only after the last one.
@@ -220,7 +220,7 @@ describe('BookTextReadableService — when and how it measures', () => {
             spend(0.1);
         };
 
-        const blocks = await new BookTextReadableService().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
+        const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
         await waitNextTaskAsync();
 
         expect(blocks).toHaveLength(500);
@@ -229,11 +229,11 @@ describe('BookTextReadableService — when and how it measures', () => {
     });
 });
 
-describe('BookTextReadableService — forgetting every judgement when the layout settles', () => {
+describe('BookTextDocumentRepositoryImpl — forgetting every judgement when the layout settles', () => {
     it('judges a document again on the first listBlocksAsync after forgetJudgements', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
         const { doc } = layOut('<p>one</p><p class="late">two</p>', local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         expect(await readTextsAsync(readableFinder, doc)).toEqual(['one', 'two']);
 
         // A new style hides the second paragraph, and the layout settles.
@@ -247,7 +247,7 @@ describe('BookTextReadableService — forgetting every judgement when the layout
         const local: FakeSheet = { late: new FakeStyle() };
         const first = layOut('<p>one</p><p class="late">two</p>', local);
         const second = layOut('<p>three</p><p class="late">four</p>', local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         await readableFinder.listBlocksAsync(first.doc, UNLINKED_BOOK, 0);
         await readableFinder.listBlocksAsync(second.doc, UNLINKED_BOOK, 0);
 
@@ -261,7 +261,7 @@ describe('BookTextReadableService — forgetting every judgement when the layout
     it('keeps the new judgement until it is forgotten again', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
         const { doc } = layOut('<p>one</p><p class="late">two</p>', local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         await readableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0);
         local.late.display = 'none';
         readableFinder.forgetJudgements();
@@ -277,7 +277,7 @@ describe('BookTextReadableService — forgetting every judgement when the layout
 
     it('judges a document as usual when forgetJudgements came before any judgement', async () => {
         const local: FakeSheet = { late: new FakeStyle() };
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
 
         readableFinder.forgetJudgements();
         const { doc } = layOut('<p>one</p><p class="late">two</p>', local);
@@ -289,7 +289,7 @@ describe('BookTextReadableService — forgetting every judgement when the layout
         const local: FakeSheet = { late: new FakeStyle() };
         // The fonts are still loading, so the cut started here is still waiting.
         const section = layOut('<p>one</p><p class="late">two</p>', local, FakeLayoutOptions.buildPendingFonts());
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         const started = readableFinder.listBlocksAsync(section.doc, UNLINKED_BOOK, 0);
 
         readableFinder.forgetJudgements();
@@ -307,12 +307,12 @@ describe('BookTextReadableService — forgetting every judgement when the layout
         const html = '<p>one</p><p class="late">two</p>';
         // How many reads measuring every node takes, the cut left out.
         const reference = layOut(html, { late: new FakeStyle() });
-        await new BookTextShownTextJudge(
-            reference.doc, new BookTextNoteLinkFinder(), UNLINKED_BOOK, 0,
+        await new BookTextShownTextDataSource(
+            reference.doc, new BookTextNoteLinkDataSource(), UNLINKED_BOOK, 0,
         ).measureInSlicesAsync();
         const local: FakeSheet = { late: new FakeStyle() };
         const section = layOut(html, local);
-        const readableFinder = new BookTextReadableService();
+        const readableFinder = new BookTextDocumentRepositoryImpl();
         // The layout settles again right after the last node is measured,
         // before the blocks are cut: `two` is hidden from now on.
         section.onMeasure = () => {

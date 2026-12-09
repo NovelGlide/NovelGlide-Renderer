@@ -1,10 +1,10 @@
 import { ReadAloudBlockCfiWriter } from '@src/features/read-aloud/domain/services/ReadAloudBlockCfiWriter';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { BookTextBlockEntity } from '@src/core/book-text/domain/entities/BookTextBlockEntity';
 import { listEveryTextNodeOf } from '../../../../support/EveryTextNode';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 
-const blockReader = new BookTextBlockReader();
+const blockReader = new BookTextBlockDataSource();
 
 /** The section's own CFI, as `view.getCFI(index)` gives it without a range. */
 const BASE = buildSectionCfi(3);

@@ -1,4 +1,4 @@
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudService, buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
@@ -140,7 +140,7 @@ describe('ReadAloudService', () => {
 
     it('sends the 5 read-aloud messages and no other, each from the one class', async () => {
         const service = buildReadAloudService(flutterChannelDataSource, bridge as never);
-        jest.spyOn(BookTextReadableService.prototype, 'listBlocksAsync').mockResolvedValue([]);
+        jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'listBlocksAsync').mockResolvedValue([]);
 
         flutterChannelDataSource.receive('readAloudSpine', undefined);
         service.handleBookOpened();
@@ -156,8 +156,8 @@ describe('ReadAloudService', () => {
         expect([...sent].sort()).toEqual([...READ_ALOUD_MESSAGES]);
     });
 
-    it('the sentence finder and the highlight painter read the text through the one BookTextReadableService the service was given', async () => {
-        const finder = new BookTextReadableService();
+    it('the sentence finder and the highlight painter read the text through the one BookTextDocumentRepositoryImpl the service was given', async () => {
+        const finder = new BookTextDocumentRepositoryImpl();
         const readsBlocks = jest.spyOn(finder, 'listBlocksAsync').mockResolvedValue([]);
         buildReadAloudServiceReading(flutterChannelDataSource, bridge as never, finder);
 

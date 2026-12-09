@@ -26,7 +26,7 @@ import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEnt
 import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
 import { ReadingAidZhuyinFinder } from './ReadingAidZhuyinFinder';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
 
 /**
@@ -109,7 +109,7 @@ export class ReadingAidService {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
 
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _blockReader = new BookTextBlockDataSource();
     // The one canvas measuring context of the page's readings, shared by the
     // service and the above drawer.
     private readonly _measurer = new ReadingAidDrawMeasurer();

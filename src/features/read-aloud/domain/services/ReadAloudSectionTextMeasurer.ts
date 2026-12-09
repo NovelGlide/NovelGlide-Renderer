@@ -4,7 +4,7 @@ import { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOff
 import type { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
 import { ReadAloudBlockTextSliceEntity } from '../entities/ReadAloudBlockTextSliceEntity';
 import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
@@ -23,7 +23,7 @@ import type { BookTextReadingEntity } from '../../../../core/book-text/domain/en
  * it from the place's own position on.
  */
 export class ReadAloudSectionTextMeasurer {
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _blockReader = new BookTextBlockDataSource();
     /** Each block's read text once it has been read, by block index; held for the one request. */
     private readonly _readingMap = new Map<number, BookTextReadingEntity>();
 

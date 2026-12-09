@@ -3,13 +3,13 @@ import { ReadAloudPageTurnEntity } from '../../domain/entities/ReadAloudPageTurn
 import { ReadAloudPageTurnsEntity } from '../../domain/entities/ReadAloudPageTurnsEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
-import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
 import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
 import type { ReadAloudPageFollower } from './ReadAloudPageFollower';
-import { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
@@ -40,8 +40,8 @@ export class ReadAloudHighlightPainter {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _textMarkService: TextMarkService;
     private readonly _readAloudPageFollower: ReadAloudPageFollower;
-    private readonly _bookTextReadableService: BookTextReadableService;
-    private readonly _blockReader = new BookTextBlockReader();
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
+    private readonly _blockReader = new BookTextBlockDataSource();
 
     private _sentence: ReadAloudHighlightedSentenceEntity | null = null;
 
@@ -56,12 +56,12 @@ export class ReadAloudHighlightPainter {
         foliateReaderRepository: FoliateReaderRepository,
         textMarkService: TextMarkService,
         readAloudPageFollower: ReadAloudPageFollower,
-        bookTextReadableService: BookTextReadableService,
+        bookTextDocumentRepository: BookTextDocumentRepository,
     ) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._textMarkService = textMarkService;
         this._readAloudPageFollower = readAloudPageFollower;
-        this._bookTextReadableService = bookTextReadableService;
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
     }
 
     /**
@@ -254,7 +254,7 @@ export class ReadAloudHighlightPainter {
     ): Promise<ReadAloudPageTurnsEntity> {
         const { highlight } = sentence;
         const range = this._findMarkedRange(sentence);
-        const blocks = await this._bookTextReadableService.listBlocksAsync(
+        const blocks = await this._bookTextDocumentRepository.listBlocksAsync(
             doc,
             this._foliateReaderRepository.view.book,
             range.sectionIndex,

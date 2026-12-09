@@ -1,9 +1,9 @@
 import type { View } from '@foliate/view.js';
 
-import type { BookTextNoteLinkFinder } from './BookTextNoteLinkFinder';
-import { BookTextBlockReader } from './BookTextBlockReader';
+import type { BookTextNoteLinkDataSource } from './BookTextNoteLinkDataSource';
+import { BookTextBlockDataSource } from './BookTextBlockDataSource';
 import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignalEntity';
-import type { BookTextBlockEntity } from '../entities/BookTextBlockEntity';
+import type { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
 
 /**
  * How long one slice of measuring holds the thread before it yields: a long
@@ -13,12 +13,12 @@ const MEASURE_SLICE_MS = 5;
 
 /**
  * Which text nodes of one laid-out section document are read: shown, by
- * {@link BookTextBlockReader.isShown}, and not skipped, and the blocks cut from
+ * {@link BookTextBlockDataSource.isShown}, and not skipped, and the blocks cut from
  * them. Each node is measured once; the walk passes skipped markup by, and
  * its position is how far the judgement has got.
  */
-export class BookTextShownTextJudge {
-    private readonly _blockReader = new BookTextBlockReader();
+export class BookTextShownTextDataSource {
+    private readonly _blockReader = new BookTextBlockDataSource();
     private readonly _shown = new Set<Text>();
 
     private readonly _unmeasured: TreeWalker;
@@ -35,7 +35,7 @@ export class BookTextShownTextJudge {
      */
     constructor(
         doc: Document,
-        private readonly _noteLinkFinder: BookTextNoteLinkFinder,
+        private readonly _noteLinkFinder: BookTextNoteLinkDataSource,
         private readonly _book: View['book'],
         private readonly _sectionIndex: number,
     ) {

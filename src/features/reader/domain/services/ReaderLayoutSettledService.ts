@@ -1,4 +1,4 @@
-import type { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateLayoutSettledListener } from '../../../../core/foliate/domain/repositories/FoliateLayoutSettledListener';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
@@ -9,7 +9,7 @@ import type { ReadingPositionService } from '../../../reading-position/domain/se
 export interface ReaderLayoutSettledServiceDependencies {
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
-    readonly bookTextReadableService: BookTextReadableService;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
     readonly readAloudService: ReadAloudService;
     readonly readingPositionService: ReadingPositionService;
 }
@@ -24,27 +24,27 @@ export interface ReaderLayoutSettledServiceDependencies {
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
-    private readonly _bookTextReadableService: BookTextReadableService;
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
     private readonly _readAloudService: ReadAloudService;
     private readonly _readingPositionService: ReadingPositionService;
 
     constructor({
         foliateReaderRepository,
         readingAidService,
-        bookTextReadableService,
+        bookTextDocumentRepository,
         readAloudService,
         readingPositionService,
     }: ReaderLayoutSettledServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
-        this._bookTextReadableService = bookTextReadableService;
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
         this._readAloudService = readAloudService;
         this._readingPositionService = readingPositionService;
     }
 
     async onLayoutSettledAsync(): Promise<void> {
         this._readingAidService.handleLayoutSettled();
-        this._bookTextReadableService.forgetJudgements();
+        this._bookTextDocumentRepository.forgetJudgements();
         try {
             await this._readAloudService.remeasureAsync();
         } finally {

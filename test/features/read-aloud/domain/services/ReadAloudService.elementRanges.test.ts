@@ -4,8 +4,8 @@ import type { ReadAloudElementRangeEntity } from '@src/features/read-aloud/domai
 import type { ReadAloudSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceEntity';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { FakeLaidOutSectionReaderRepository, FakeSpineBook, FakeSpineSection } from '../../../../support/FakeLaidOutSectionReaderRepository';
 import {
@@ -50,7 +50,7 @@ const mockRegister = flutterChannelDataSource.registerMock;
 const mockSend = flutterChannelDataSource.sendMock;
 
 /** The readable-text finder the service under test is built with; each case gets a fresh one. */
-let bookTextReadableService: BookTextReadableService;
+let bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
 
 /** The book's spine; a section's href is its file name. */
 const SECTIONS = [
@@ -103,7 +103,7 @@ function serve(doc: Document): FakeLaidOutSectionReaderRepository {
         }
         return doc;
     });
-    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
+    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextDocumentRepository);
     return foliateReaderRepository;
 }
 
@@ -195,7 +195,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(() => {
     // The readable-text finder is one per page; each case judges afresh.
-    bookTextReadableService = new BookTextReadableService();
+    bookTextDocumentRepository = new BookTextDocumentRepositoryImpl();
     jest.clearAllMocks();
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -311,7 +311,7 @@ describe('ReadAloudService — readAloudElementRanges against readAloudSentences
         serve(layOutSectionDoc(
             '<p id="a"><span id="s1">One.</span> <span id="s2">Two.</span> <span id="s3">Three.</span></p>',
         ));
-        const readBlock = jest.spyOn(BookTextBlockReader.prototype, 'readBlock');
+        const readBlock = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         const ranges = await askElementRangesAsync(['s1', 's2', 's3']);
 
@@ -323,7 +323,7 @@ describe('ReadAloudService — readAloudElementRanges against readAloudSentences
         const onScreen = layOutSectionDoc('<p id="a">On screen.</p>');
         const offScreen = layOutSectionDoc('<p id="a">Off screen.</p>');
         const foliateReaderRepository = buildFoliateReaderRepository(async (index) => (index === 2 ? offScreen : onScreen));
-        buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
+        buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextDocumentRepository);
 
         const ranges = await askElementRangesAsync(['a'], 'OEBPS/ch2.xhtml');
 

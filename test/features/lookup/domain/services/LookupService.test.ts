@@ -1,3 +1,4 @@
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 /**
  * Unit tests for `LookupService` (src/features/lookup/domain/services/LookupService.ts).
@@ -37,7 +38,7 @@ import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories
  *
  * **Note on visibility:** these documents are not laid out, so every tapped
  * text node is taken as one the reader can see
- * (`BookTextBlockReader.isVisibleOnPage` stubbed to true). Taps on hidden
+ * (`BookTextBlockDataSource.isVisibleOnPage` stubbed to true). Taps on hidden
  * text are pinned on a laid-out section in
  * `LookupService.hiddenText.test.ts`.
  */
@@ -50,7 +51,7 @@ import { LookupService, type LookupServiceDependencies } from '@src/features/loo
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
@@ -69,7 +70,7 @@ const findWord = readingAid.findWord;
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupDependencies(foliateReaderRepository: FakeLookupReaderRepository): LookupServiceDependencies {
-    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
+    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() };
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -247,7 +248,7 @@ describe('LookupService', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
         // Default: every tap finds the one character under the finger.
         readingAid.findLoneCharacter();
     });
@@ -1163,7 +1164,7 @@ describe('LookupService', () => {
 describe('LookupService: a tap that is not on CJK text leaves the page as it is', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
         readingAid.findLoneCharacter();
     });
 
@@ -1210,7 +1211,7 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
 describe('LookupService: what a tap does at the edge of what it can read', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
         readingAid.findLoneCharacter();
     });
 
@@ -1317,7 +1318,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
 describe('LookupService: the start state, the tap slop, the range and the clean-up of a lookup', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
         readingAid.findLoneCharacter();
     });
 

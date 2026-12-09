@@ -9,7 +9,7 @@ import { FoliateSectionHrefDataSource } from '../../../foliate/data/data_sources
  * Each section is parsed once per finder, and a finder lives for one
  * question about the book, so it holds at most one document per section.
  */
-export class BookTextHrefTargetFinder {
+export class BookTextHrefTargetDataSource {
     private readonly _documents = new Map<number, Promise<Document | null>>();
     private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 

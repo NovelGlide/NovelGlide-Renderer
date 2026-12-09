@@ -1,9 +1,9 @@
-import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { BookTextBlockEntity } from '@src/core/book-text/domain/entities/BookTextBlockEntity';
 import type { BookTextPositionEntity } from '@src/core/book-text/domain/entities/BookTextPositionEntity';
 import { listEveryTextNodeOf } from '../../../../support/EveryTextNode';
 
-const blockReader = new BookTextBlockReader();
+const blockReader = new BookTextBlockDataSource();
 
 /** A document that is not attached to a view, like the one `createDocument` parses. */
 function parse(bodyHtml: string): Document {
@@ -28,7 +28,7 @@ function listTextsOf(doc: Document): string[] {
     return blockReader.collect(doc, listEveryTextNodeOf(doc), new Set()).map((block) => blockReader.readBlock(block).text);
 }
 
-describe('BookTextBlockReader — tag vocabulary', () => {
+describe('BookTextBlockDataSource — tag vocabulary', () => {
     const inlineTags = [
         'a', 'abbr', 'b', 'bdi', 'bdo', 'big', 'cite', 'code', 'data', 'del', 'dfn',
         'em', 'font', 'i', 'ins', 'kbd', 'label', 'mark', 'q', 'rb', 's',
@@ -80,7 +80,7 @@ describe('BookTextBlockReader — tag vocabulary', () => {
     });
 });
 
-describe('BookTextBlockReader', () => {
+describe('BookTextBlockDataSource', () => {
     describe('collect', () => {
         it('returns one block per paragraph, in reading order', () => {
             const doc = parse('<h1>Title</h1><p>First.</p><p>Second.</p>');
@@ -255,7 +255,7 @@ describe('BookTextBlockReader', () => {
     });
 });
 
-describe('BookTextBlockReader — offsets into the read text', () => {
+describe('BookTextBlockDataSource — offsets into the read text', () => {
     /** The text [range] selects. */
     function readTextOfRange(range: Range | null): string | null {
         return range === null ? null : range.toString();
@@ -342,7 +342,7 @@ class BlockWithEmptyText {
     constructor(readonly block: BookTextBlockEntity, readonly empty: Text) {}
 }
 
-describe('BookTextBlockReader — a <br> before an empty text node', () => {
+describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
     /** `<p>a<br/>{empty text}b</p>`, the empty node being a bare Text. */
     function buildBlockWithEmptyTextAfterBr(): BlockWithEmptyText {
         const doc = parse('<p>a<br/>b</p>');
@@ -419,7 +419,7 @@ describe('BookTextBlockReader — a <br> before an empty text node', () => {
     });
 });
 
-describe('BookTextBlockReader — buildRangeBetween', () => {
+describe('BookTextBlockDataSource — buildRangeBetween', () => {
     it('selects across a <br> the text on both sides of it', () => {
         const positions = readPositionsOfFirstBlock(parse('<p>First line<br/>Second line</p>'));
 
@@ -442,7 +442,7 @@ describe('BookTextBlockReader — buildRangeBetween', () => {
 // the footnote markers a book names (epub:type noteref,
 // role doc-noteref), ruby readings and aria-hidden text are not read by either
 // voice, and a position counts the text left after they are taken out.
-describe('BookTextBlockReader — footnote markers', () => {
+describe('BookTextBlockDataSource — footnote markers', () => {
     const OPS = 'http://www.idpf.org/2007/ops';
 
     /** A document parsed as XHTML, with the `epub` prefix declared as a book's is. */
@@ -831,7 +831,7 @@ describe('BookTextBlockReader — footnote markers', () => {
     });
 });
 
-describe('BookTextBlockReader — a <br> before the first text node', () => {
+describe('BookTextBlockDataSource — a <br> before the first text node', () => {
     it('reads the text after it as the block\'s first node, with no rest', () => {
         const doc = parse('<p><br/>a</p>');
 
@@ -848,7 +848,7 @@ describe('BookTextBlockReader — a <br> before the first text node', () => {
     });
 });
 
-describe('BookTextBlockReader — a gap followed by zero-length text nodes', () => {
+describe('BookTextBlockDataSource — a gap followed by zero-length text nodes', () => {
     /** One `<p>` holding [parts] in order: a string is a text node, a function builds an element. */
     function readBlockOf(...parts: Array<string | ((doc: Document) => Node)>): BookTextBlockEntity {
         const doc = parse('<p></p>');
@@ -939,7 +939,7 @@ describe('BookTextBlockReader — a gap followed by zero-length text nodes', () 
 
 // A block records its first text node and, for each later one, the gap before
 // it, so the two can never drift apart.
-describe('BookTextBlockReader — first and rest over random documents', () => {
+describe('BookTextBlockDataSource — first and rest over random documents', () => {
     /** A small deterministic generator, so a failing document can be replayed. */
     function buildRandom(seed: number): () => number {
         let state = seed;
@@ -1000,7 +1000,7 @@ describe('BookTextBlockReader — first and rest over random documents', () => {
 // footnote and endnote bodies, whatever sits in an endnotes
 // container, page-break markers and pull quotes the book marks are not read;
 // what the book does not mark is read.
-describe('BookTextBlockReader — notes, page breaks and pull quotes', () => {
+describe('BookTextBlockDataSource — notes, page breaks and pull quotes', () => {
     const OPS = 'http://www.idpf.org/2007/ops';
 
     function parseEpub(bodyHtml: string): Document {
@@ -1200,7 +1200,7 @@ describe('BookTextBlockReader — notes, page breaks and pull quotes', () => {
     });
 });
 
-describe('BookTextBlockReader.isSkipped — what a screen reader leaves out regardless of layout', () => {
+describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out regardless of layout', () => {
     /** The first text node of [doc] whose data is [data]. */
     function findNodeOf(doc: Document, data: string): Text {
         const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
@@ -1286,7 +1286,7 @@ function findTextNode(doc: Document, data: string): Text {
 // the readings a book writes (ruby's rt, rp and rtc) are not
 // inverted by the read-aloud mark; everything else that is text is, the text
 // `isSkipped` leaves out of the read text included.
-describe('BookTextBlockReader.isUnderRubyReading — the readings a book writes over its text', () => {
+describe('BookTextBlockDataSource.isUnderRubyReading — the readings a book writes over its text', () => {
     it('text under rt, rp and rtc, and under an element inside them, is under a reading', () => {
         const doc = parse(
             '<p><ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby>'
@@ -1332,7 +1332,7 @@ describe('BookTextBlockReader.isUnderRubyReading — the readings a book writes 
 // an image, a video, a player or another document, not text; an svg's own
 // text is drawn by the picture, while every other picture's fallback text is
 // text like any other.
-describe('BookTextBlockReader.isPicture, isUnderSvg and findPicturesUnder — what the read-aloud mark takes for a picture', () => {
+describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder — what the read-aloud mark takes for a picture', () => {
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 

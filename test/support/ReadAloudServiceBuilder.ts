@@ -1,5 +1,5 @@
 import { ReadAloudHostRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
-import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import type { FlutterChannelDataSource } from '@src/core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
@@ -9,40 +9,40 @@ import { FakeTextMarkService } from './FakeTextMarkService';
 /**
  * A `ReadAloudService` built the way the container builds it, with the
  * `ReadAloudServiceDependencies` it is handed, over a `FakeTextMarkService`
- * and a new `BookTextReadableService`. It registers its 8 routes when built.
+ * and a new `BookTextDocumentRepositoryImpl`. It registers its 8 routes when built.
  */
 export function buildReadAloudService(
     flutterChannelDataSource: FlutterChannelDataSource,
     foliateReaderRepository: FoliateReaderRepositoryImpl,
 ): ReadAloudService {
-    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository, new BookTextReadableService());
+    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository, new BookTextDocumentRepositoryImpl());
 }
 
-/** As {@link buildReadAloudService}, over the [bookTextReadableService] a test reads and spies on. */
+/** As {@link buildReadAloudService}, over the [bookTextDocumentRepository] a test reads and spies on. */
 export function buildReadAloudServiceReading(
     flutterChannelDataSource: FlutterChannelDataSource,
     foliateReaderRepository: FoliateReaderRepositoryImpl,
-    bookTextReadableService: BookTextReadableService,
+    bookTextDocumentRepository: BookTextDocumentRepositoryImpl,
 ): ReadAloudService {
     return buildReadAloudServiceMarking(
         flutterChannelDataSource,
         foliateReaderRepository,
         new FakeTextMarkService(),
-        bookTextReadableService,
+        bookTextDocumentRepository,
     );
 }
 
-/** As {@link buildReadAloudService}, over the [textMarkService] a test draws through and the [bookTextReadableService] it reads through. */
+/** As {@link buildReadAloudService}, over the [textMarkService] a test draws through and the [bookTextDocumentRepository] it reads through. */
 export function buildReadAloudServiceMarking(
     flutterChannelDataSource: FlutterChannelDataSource,
     foliateReaderRepository: FoliateReaderRepositoryImpl,
     textMarkService: TextMarkService,
-    bookTextReadableService: BookTextReadableService,
+    bookTextDocumentRepository: BookTextDocumentRepositoryImpl,
 ): ReadAloudService {
     return new ReadAloudService({
         readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
         foliateReaderRepository,
         textMarkService,
-        bookTextReadableService,
+        bookTextDocumentRepository,
     });
 }
