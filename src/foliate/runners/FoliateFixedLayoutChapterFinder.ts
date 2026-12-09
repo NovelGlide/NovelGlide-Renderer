@@ -15,8 +15,11 @@ export class FoliateFixedLayoutChapterFinder {
      * of contents has no chapter start, which makes the whole book one chapter.
      */
     async findChapterStartsAsync(book: FoliateBook): Promise<number[]> {
+        if (!book.toc) {
+            return [];
+        }
         const sectionIds = book.sections.map((section) => section.id);
-        const items = this._flatten(book.toc ?? []);
+        const items = this._flatten(book.toc);
         const indexes = await Promise.all(
             items.map((item) => this._findSectionIndexAsync(book, sectionIds, item)),
         );
@@ -31,9 +34,11 @@ export class FoliateFixedLayoutChapterFinder {
         item: FoliateTocItem,
     ): Promise<number> {
         // An entry that links nowhere carries a null href.
-        const target = typeof item.href === 'string' ? await book.splitTOCHref?.(item.href) : null;
-        const [id] = target ?? [];
-        return id === undefined ? -1 : sectionIds.indexOf(id);
+        if (typeof item.href !== 'string') {
+            return -1;
+        }
+        const target = await book.splitTOCHref?.(item.href);
+        return target ? sectionIds.indexOf(target[0]) : -1;
     }
 
     /** [items] and every entry below them, in reading order. */

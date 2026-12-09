@@ -288,7 +288,7 @@ export class ReadingAidService {
         // a text-node walk excluding script/style if it ever surfaces.
         // A fixed-layout page of one picture is an SVG document with no body.
         const script = this._readingAidLanguageResolver
-            .detectBookScript(doc.body?.textContent ?? '');
+            .detectBookScript(doc.body?.textContent);
         if (script === ReadingAidBookScriptEnum.Unknown && this._reportedBookScript !== null) {
             return;
         }

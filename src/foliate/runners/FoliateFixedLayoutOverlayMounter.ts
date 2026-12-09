@@ -71,11 +71,15 @@ export class FoliateFixedLayoutOverlayMounter {
      * no section (the blank side of a spread), is not among them.
      */
     listContents(renderer: HTMLElement): FoliateLoadedContent[] {
-        const frames = Array.from(renderer.shadowRoot?.querySelectorAll('iframe') ?? []);
-        return frames.flatMap((frame) => {
-            const doc = frame.contentDocument;
-            const mounted = doc === null ? undefined : this._mounted.get(doc);
-            return doc === null || mounted === undefined ? [] : [{ doc, ...mounted }];
+        const { shadowRoot } = renderer;
+        if (shadowRoot === null) {
+            return [];
+        }
+        return Array.from(shadowRoot.querySelectorAll('iframe')).flatMap((frame) => {
+            // A frame with no document (a page still loading) finds nothing in a WeakMap.
+            const doc = frame.contentDocument!;
+            const mounted = this._mounted.get(doc);
+            return mounted === undefined ? [] : [{ doc, ...mounted }];
         });
     }
 

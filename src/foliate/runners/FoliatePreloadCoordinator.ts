@@ -420,7 +420,9 @@ export class FoliatePreloadCoordinator {
     ): Promise<boolean> {
         const newActive = this._findReadySlot(
             [this._nextSlot, this._prevSlot, ...this._voiceSlots],
-            sectionIndex === null ? null : this._slotKeyOf(sectionIndex),
+            // No section (past either end of the book) has no key: it finds no
+            // spread, so the key is null, which no READY slot holds.
+            this._slotKeyOf(sectionIndex!),
         );
         if (newActive === null) return false;
         await this._swapAsync(newActive);

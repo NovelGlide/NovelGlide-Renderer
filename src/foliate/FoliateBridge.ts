@@ -126,7 +126,7 @@ export class FoliateBridge {
      * The index of each chapter's first section of the open fixed-layout
      * book; none for a book with no table of contents.
      */
-    private _fixedLayoutChapterStarts: number[] = [];
+    private _fixedLayoutChapterStarts!: number[];
 
     /** The column count `setMaxColumnCount` last set; null before Flutter has set one. */
     private _requestedColumnCount: number | null = null;
@@ -1031,7 +1031,7 @@ export class FoliateBridge {
         if (this.isFixedLayout) {
             return this._coordinator.swapToSectionAsync(
                 this._coordinator.findAdjacentSectionIndex(isForward ? 1 : -1),
-                () => 0,
+                null,
             );
         }
         const isAtEdge = isForward

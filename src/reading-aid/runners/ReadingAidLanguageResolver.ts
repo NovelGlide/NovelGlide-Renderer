@@ -113,9 +113,9 @@ export class ReadingAidLanguageResolver {
      * Detection: read foliate's parsed `dc:language` first — `zh-Hant`/`zh-TW`/…
      * → `'hant'`, `zh-Hans`/`zh-CN`/`zh-SG`/… → `'hans'`. A bare/absent `zh`
      * samples [sectionText]'s Han text for a simplified-only character →
-     * `'hans'` if found, else `'hant'`. No Han at all → `'unknown'`.
+     * `'hans'` if found, else `'hant'`. No Han at all, or no text → `'unknown'`.
      */
-    detectBookScript(sectionText: string): ReadingAidBookScriptEnum {
+    detectBookScript(sectionText: string | null | undefined): ReadingAidBookScriptEnum {
         // dc:language script subtag wins when present.
         return this._detectScriptOfLanguageTag(this._readBookLanguageTag())
             ?? this._detectScriptOfText(sectionText);
@@ -146,7 +146,11 @@ export class ReadingAidLanguageResolver {
      * section text. No Han at all → unknown; a simplified-only char → hans;
      * else hant (the safe default).
      */
-    private _detectScriptOfText(sectionText: string): ReadingAidBookScriptEnum {
+    private _detectScriptOfText(sectionText: string | null | undefined): ReadingAidBookScriptEnum {
+        // A page with no body (a fixed-layout page of one picture) has no text.
+        if (!sectionText) {
+            return ReadingAidBookScriptEnum.Unknown;
+        }
         let hasSeenHan = false;
         for (const ch of sectionText) {
             if (SIMPLIFIED_ONLY_CHARS.has(ch)) {
