@@ -65,7 +65,10 @@ export class BookTextNoteLinkDataSource {
         return new Set(links.filter((_, index) => leadsToNoteOfEach[index]));
     }
 
-    private _isNoteTargetAsync(targets: BookTextHrefTargetDataSource, href: string): Promise<boolean> {
+    private _isNoteTargetAsync(
+        targets: BookTextHrefTargetDataSource,
+        href: string,
+    ): Promise<boolean> {
         let leadsToNote = this._leadsToNoteByHref.get(href);
         if (leadsToNote === undefined) {
             leadsToNote = this._isTargetPartOfNoteAsync(targets, href);

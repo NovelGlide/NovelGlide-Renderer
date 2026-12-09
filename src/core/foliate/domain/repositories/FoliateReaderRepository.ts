@@ -62,7 +62,7 @@ export interface FoliateReaderRepository {
      */
     readFrameScale(doc: Document): number;
 
-    /** The file name, as the host names it, of the table-of-contents href [tocHref] (gotcha #31). */
+    /** The host's file name for the table-of-contents href [tocHref] (gotcha #31). */
     readTocFileName(tocHref: string): string;
 
     /** The document of the section in view; null until the first one loads. */

@@ -2,7 +2,10 @@ import type { ReadAloudCurrentSectionEntity } from '../entities/ReadAloudCurrent
 import type { ReadAloudSpineEntity } from '../entities/ReadAloudSpineEntity';
 import type { ReadAloudTocEntity } from '../entities/ReadAloudTocEntity';
 
-/** What read-aloud tells the host of the open book: its chapters, reading order and the section in view. */
+/**
+ * What read-aloud tells the host of the open book: its chapters, its reading
+ * order and the section in view.
+ */
 export interface ReadAloudBookRepository {
     /** Forgets the section reported last, so a fresh book reports its first. */
     resetBook(): void;

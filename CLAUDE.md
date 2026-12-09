@@ -108,7 +108,13 @@ container wires the page.
   it from the cradle; a part names what it needs and never resolves anything
   itself. A part a Service builds with `new` takes its dependencies as listed
   parameters instead, no object. Do not add a part for a step of a Service:
-  it goes in the Service, or a role-named class in `domain/services/`.
+  it goes in the Service. `domain/services/` holds only Services; pure
+  logic a Service builds (language rules, sentence splitting) is a
+  role-named class in `domain/services/<module>/`, and anything that touches
+  the DOM, the layout, drawing or foliate's book goes behind a repository
+  (`BookTextDocumentRepository`, `ReadAloudTextRepository`,
+  `ReadAloudHighlightRepository`, `ReadingAidDrawingRepository`,
+  `TextMarkDrawingRepository`), its pieces in `data/data_sources/`.
 - Each feature that talks to the host has a `<Prefix>HostRepository` and its
   `<Prefix>HostRepositoryImpl`: the routes it registers (`listen…`, a
   malformed payload warned of and dropped) and the messages it sends
@@ -293,7 +299,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
 - What counts as a footnote body is written in two places: the hand-written
   selectors in `book-content.sass` (after its `@namespace`, which CSS takes
   only before every rule) that hide it, and `BookTextEpubMarkerDataSource`'s table that answers
-  `isFootnoteBody`. `test/core/book-text/domain/services/BookTextEpubMarkerDataSource.test.ts` holds the two together.
+  `isFootnoteBody`. `test/core/book-text/data/data_sources/BookTextEpubMarkerDataSource.test.ts` holds the two together.
 - The page colour belongs to `TextMarkService`, the only thing that needs it
   inside the WebView: the WebView is transparent, Flutter paints the page
   behind it, and a blend never reaches past the WebView, so without it a book
@@ -425,7 +431,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `-webkit-text-size-adjust: 100% !important` on `html`.
 39. **The read text depends on the layout, as a screen reader's does.**
     The read-aloud sentences, element ranges and highlight take it from one
-    decision, the one `BookTextDocumentRepositoryImpl` (`bookTextReadableService` in the cradle,
+    decision, the one `BookTextDocumentRepositoryImpl` (`bookTextDocumentRepository` in the cradle,
     one per page), on the section's laid-out document. A text node is read unless markup skips it
     (`BookTextBlockDataSource.isSkipped`: ruby, script-like tags, `hidden`,
     `aria-hidden`, `inert`, inline `display:none`, a closed `<details>` past

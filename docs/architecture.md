@@ -28,14 +28,23 @@ waives them. The folders are written down here and nowhere else.
 | `domain/entities/` | Plain values the domain passes around; a class ends in `Entity`, an enum in `Enum` |
 | `domain/exceptions/` | The module's errors; a class ends in `Error` (the shared config's `require-error-suffix` asks it of every error class, so not `Exception` as in Dart) |
 | `domain/repositories/` | Interfaces only: what the domain needs of the world (the host, foliate, the dictionaries), ending in `Repository`, and the `Listener` interfaces a repository calls |
-| `domain/services/` | The logic: a module's `<Prefix>Service` and the parts it builds, named by role (`Finder`, `Painter`, `Drawer`, …), never with an ending another folder owns |
+| `domain/services/` | The module's Services only: each class ends in `Service`, with its `Dependencies` interface; nothing else is declared there |
+| `domain/services/<module>/` | Pure logic a Service builds with `new` (language rules, sentence splitting), in a folder named after its own module; a class is named by role (`Finder`, `Splitter`, …), never `Service` or an ending another folder owns. It reaches the world only through a repository interface it is handed, as a Service does |
 | `data/data_sources/` | What touches I/O or foliate directly; a class ends in `DataSource` |
 | `data/data_transfer_objects/` | The wire shapes of the host bridge, each parsing its payload and mapping to an entity; ends in `Dto` |
 | `data/repositories/` | The implementations, `<Name>RepositoryImpl` |
 | `types/` | `.d.ts` files only: shapes that are not ours (foliate-js, kuromoji, the host's `window.appApi`) |
 
 A module holds only the folders it needs; a file sits in one of them, never
-at a module's or a layer's root, never nested deeper.
+at a module's or a layer's root, never nested deeper (the one nested folder
+is `domain/services/<module>/`).
+
+What touches the DOM, measures the layout, draws or reads foliate's book
+and view is data: a repository interface in `domain/repositories/`, its
+`RepositoryImpl` in `data/repositories/`, and the pieces it builds in
+`data/data_sources/` (`BookTextDocumentRepository`,
+`ReadAloudHighlightRepository`, `ReadingAidDrawingRepository`,
+`TextMarkDrawingRepository`). A value or a constant is an entity.
 
 ## Names
 

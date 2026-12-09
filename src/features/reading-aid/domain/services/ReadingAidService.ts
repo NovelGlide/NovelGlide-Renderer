@@ -255,7 +255,9 @@ export class ReadingAidService {
         const record = this._drawRecordByDoc.get(doc);
         return record === undefined
             ? []
-            : this._readingAidDrawingRepository.findAboveReadingBoxesOf([...record.aboveReadingMap.values()]);
+            : this._readingAidDrawingRepository.findAboveReadingBoxesOf(
+                [...record.aboveReadingMap.values()],
+            );
     }
 
     /**
@@ -361,7 +363,11 @@ export class ReadingAidService {
         baseFontSize: number,
         letterSpacing: number,
     ): DOMRect {
-        return this._readingAidDrawingRepository.findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing);
+        return this._readingAidDrawingRepository.findZhuyinColumnBox(
+            glyphBox,
+            baseFontSize,
+            letterSpacing,
+        );
     }
 
     /**
@@ -876,7 +882,8 @@ export class ReadingAidService {
         if (fontSizePx <= 0) {
             return false;
         }
-        const tokenWidth = this._readingAidDrawingRepository.measureReadingWidth(surface, fontSizePx);
+        const tokenWidth = this._readingAidDrawingRepository
+            .measureReadingWidth(surface, fontSizePx);
         if (tokenWidth <= 0) {
             return false;
         }
@@ -888,7 +895,8 @@ export class ReadingAidService {
         let cursor = 0;
         let previousEnd = Number.NEGATIVE_INFINITY;
         for (const run of runs) {
-            const runWidth = this._readingAidDrawingRepository.measureReadingWidth(run.text, fontSizePx);
+            const runWidth = this._readingAidDrawingRepository
+                .measureReadingWidth(run.text, fontSizePx);
             if (run.reading) {
                 const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
                     run.reading,
@@ -1031,7 +1039,8 @@ export class ReadingAidService {
     }
 
     private _buildZhuyinDraw(): OverlayerDrawFn {
-        return (rects, options) => this._readingAidDrawingRepository.drawZhuyinReading(rects, options);
+        return (rects, options) => this._readingAidDrawingRepository
+            .drawZhuyinReading(rects, options);
     }
 
     /**

@@ -3,11 +3,16 @@ import { ReadingAidTextMeasureDataSource } from '../data_sources/ReadingAidTextM
 import { ReadingAidZhuyinDrawDataSource } from '../data_sources/ReadingAidZhuyinDrawDataSource';
 import type { ReadingAidDrawingRepository } from '../../domain/repositories/ReadingAidDrawingRepository';
 
-/** The reading aid's drawing, over one canvas measuring context shared by the measures and the above draw. */
+/**
+ * The reading aid's drawing, over one canvas measuring context shared by the
+ * measures and the above draw.
+ */
 export class ReadingAidDrawingRepositoryImpl implements ReadingAidDrawingRepository {
     private readonly _measureDataSource = new ReadingAidTextMeasureDataSource();
 
-    private readonly _aboveDrawDataSource = new ReadingAidAboveDrawDataSource(this._measureDataSource);
+    private readonly _aboveDrawDataSource = new ReadingAidAboveDrawDataSource(
+        this._measureDataSource,
+    );
 
     private readonly _zhuyinDrawDataSource = new ReadingAidZhuyinDrawDataSource();
 
@@ -24,7 +29,11 @@ export class ReadingAidDrawingRepositoryImpl implements ReadingAidDrawingReposit
     }
 
     findZhuyinColumnBox(glyphBox: DOMRect, baseFontSize: number, letterSpacing: number): DOMRect {
-        return this._zhuyinDrawDataSource.findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing);
+        return this._zhuyinDrawDataSource.findZhuyinColumnBox(
+            glyphBox,
+            baseFontSize,
+            letterSpacing,
+        );
     }
 
     measureReadingWidth(reading: string, fontSizePx: number): number {

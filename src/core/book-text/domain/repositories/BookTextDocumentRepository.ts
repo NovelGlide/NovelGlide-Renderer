@@ -32,7 +32,10 @@ export interface BookTextDocumentRepository {
     /** The block [node] is laid out in, as the read text is cut by tag. */
     findContainer(node: Node): Element;
 
-    /** Whether [element] carries the marker [kind] (`epub:type` with or without the namespace, or `role`). */
+    /**
+     * Whether [element] carries the marker [kind] (`epub:type` with or
+     * without the namespace, or `role`).
+     */
     hasMarker(element: Element, kind: BookTextEpubMarkerKindEnum): boolean;
 
     /**

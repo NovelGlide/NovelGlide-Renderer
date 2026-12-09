@@ -14,7 +14,9 @@ const ruleTester = new RuleTester({
 });
 
 const LOOKUP = 'src/features/lookup';
-const SERVICES = `${LOOKUP}/domain/services/LookupFoo.ts`;
+const SERVICE_ROOT = `${LOOKUP}/domain/services/LookupFoo.ts`;
+// The parts a Service builds, where names are free of the Service ending.
+const SERVICES = `${LOOKUP}/domain/services/lookup/LookupFoo.ts`;
 const ENTITIES = `${LOOKUP}/domain/entities/LookupFoo.ts`;
 const EXCEPTIONS = `${LOOKUP}/domain/exceptions/LookupFoo.ts`;
 const REPOSITORIES = `${LOOKUP}/domain/repositories/LookupFoo.ts`;
@@ -24,16 +26,18 @@ const IMPLS = `${LOOKUP}/data/repositories/LookupFoo.ts`;
 
 ruleTester.run('novel-glide/name-matches-folder', rule, {
     valid: [
-        // The module prefix, all four kinds, in domain/services/.
-        { filename: SERVICES, code: 'export class LookupService {}' },
-        { filename: SERVICES, code: 'export interface LookupServiceDependencies {}' },
+        // domain/services/: a Service, with its Dependencies, and a const.
+        { filename: SERVICE_ROOT, code: 'export class LookupService {}' },
+        { filename: SERVICE_ROOT, code: 'export interface LookupServiceDependencies {}' },
+        { filename: SERVICE_ROOT, code: 'export const LOOKUP_LIMIT = 1;' },
+        // domain/services/<module>/: the module prefix, all four kinds, named by role.
         { filename: SERVICES, code: 'export class LookupFinder {}' },
         { filename: SERVICES, code: 'export type LookupFoo = string;' },
         { filename: SERVICES, code: 'export enum LookupModeKind { A }' },
         { filename: SERVICES, code: 'export class Lookup {}' },
         // A module in core/ and a two-word module.
-        { filename: 'src/core/book-text/domain/services/BookTextBlockReader.ts', code: 'export class BookTextBlockReader {}' },
-        { filename: 'src/features/text-mark/domain/services/TextMarkPainter.ts', code: 'export class TextMarkPainter {}' },
+        { filename: 'src/core/book-text/domain/services/book-text/BookTextBlockReader.ts', code: 'export class BookTextBlockReader {}' },
+        { filename: 'src/features/text-mark/domain/services/TextMarkService.ts', code: 'export class TextMarkService {}' },
         // domain/entities/: Entity and Enum; an interface is free.
         { filename: ENTITIES, code: 'export class LookupRectEntity {}' },
         { filename: ENTITIES, code: 'export enum LookupModeEnum { A }' },
@@ -81,8 +85,8 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         // A folder outside the classification is not checked.
         { filename: 'src/sass/anything.ts', code: 'export class Whatever {}' },
         // The path counts from the last /src/, absolute or not.
-        { filename: `/work/${SERVICES}`, code: 'export class LookupService {}' },
-        { filename: `/work/src/clone/${SERVICES}`, code: 'export class LookupService {}' },
+        { filename: `/work/${SERVICE_ROOT}`, code: 'export class LookupService {}' },
+        { filename: `/work/src/clone/${SERVICE_ROOT}`, code: 'export class LookupService {}' },
     ],
     invalid: [
         // Prefix: each of the four kinds.
@@ -96,9 +100,15 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: 'src/features/text-mark/domain/services/TextMarkerFoo.ts', code: 'export class TextMarkerFoo {}', errors: 1 },
         // app/ names take App.
         { filename: 'src/app/AppContainer.ts', code: 'export class Container {}', errors: 1 },
-        // domain/services/: each ending another folder owns.
-        ...['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'].map((ending) => (
-            { filename: SERVICES, code: `export class LookupFoo${ending} {}`, errors: [{ messageId: 'serviceEnding' }] }
+        // domain/services/: a class not ending with Service, and every other kind.
+        { filename: SERVICE_ROOT, code: 'export class LookupFinder {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: SERVICE_ROOT, code: 'export class LookupFooEntity {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: SERVICE_ROOT, code: 'export interface LookupFoo {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: SERVICE_ROOT, code: 'export enum LookupFooEnum { A }', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: SERVICE_ROOT, code: 'export type LookupFoo = string;', errors: [{ messageId: 'kindNotAllowed' }] },
+        // domain/services/<module>/: Service and each ending another folder owns.
+        ...['Service', 'Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'].map((ending) => (
+            { filename: SERVICES, code: `export class LookupFoo${ending} {}`, errors: [{ messageId: 'servicePartEnding' }] }
         )),
         // domain/entities/: wrong ending for a class and an enum.
         { filename: ENTITIES, code: 'export class LookupFoo {}', errors: [{ messageId: 'nameEnding' }] },
@@ -128,6 +138,9 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
             `${LOOKUP}/domain/data_sources/LookupX.ts`,
             `${LOOKUP}/data/services/LookupX.ts`,
             `${LOOKUP}/domain/services/sub/LookupX.ts`,
+            `${LOOKUP}/domain/services/text-mark/LookupX.ts`,
+            `${LOOKUP}/domain/services/lookup/deeper/LookupX.ts`,
+            `${LOOKUP}/domain/entities/lookup/LookupX.ts`,
             `${LOOKUP}/types/sub/LookupX.d.ts`,
             'src/app/helpers/AppX.ts',
         ].map((filename) => ({ filename, code: 'export class X {}', errors: [{ messageId: 'misplaced' }] })),

@@ -81,7 +81,12 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
     ): BookTextShownTextDataSource {
         let judgement = this._judgements.get(doc);
         if (judgement === undefined) {
-            judgement = new BookTextShownTextDataSource(doc, this._noteLinkFinder, book, sectionIndex);
+            judgement = new BookTextShownTextDataSource(
+                doc,
+                this._noteLinkFinder,
+                book,
+                sectionIndex,
+            );
             this._judgements.set(doc, judgement);
         }
         return judgement;

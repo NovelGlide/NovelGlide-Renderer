@@ -8,8 +8,12 @@
 //   `require-error-suffix` asks it of every error class).
 // - `domain/repositories/`: an interface ends with `Repository` or
 //   `Listener`; no class (the implementation is in `data/repositories/`).
-// - `domain/services/`: a class does not end with an ending another
-//   folder owns.
+// - `domain/services/`: only a module's Services: a class ends with
+//   `Service`, and nothing but a class is declared there (a `const` or a
+//   function aside).
+// - `domain/services/<module>/`: the parts the module's Services build,
+//   named by role: a class ends with none of the endings another folder
+//   owns, nor with `Service`.
 // - `data/data_sources/`: a class ends with `DataSource`.
 // - `data/data_transfer_objects/`: a class or interface ends with `Dto`.
 // - `data/repositories/`: a class ends with `RepositoryImpl`.
@@ -41,6 +45,7 @@ import {
 } from './src-layout.js';
 
 const DEPENDENCIES_ENDING = 'Dependencies';
+const SERVICE_ENDING = 'Service';
 const OWNED_ENDINGS = ['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'];
 
 // What each kind folder asks of a name, by layer and kind: for each declared
@@ -48,6 +53,7 @@ const OWNED_ENDINGS = ['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'Re
 // a kind not allowed at all. A kind left out is free.
 const ENDINGS = {
     [DOMAIN_LAYER]: {
+        [SERVICES_KIND]: { class: [SERVICE_ENDING], interface: null, enum: null, type: null },
         [ENTITIES_KIND]: { class: ['Entity'], enum: ['Enum'] },
         [EXCEPTIONS_KIND]: { class: ['Error'] },
         [REPOSITORIES_KIND]: { class: null, interface: ['Repository', 'Listener'] },
@@ -150,7 +156,8 @@ export default {
         messages: {
             misplaced:
                 'A file sits in a layer\'s kind folder (`domain/{entities,exceptions,repositories,services}/`, '
-                + '`data/{data_sources,data_transfer_objects,repositories}/`), in `types/`, or straight in `app/`.',
+                + '`data/{data_sources,data_transfer_objects,repositories}/`), in `domain/services/<module>/`, '
+                + 'in `types/`, or straight in `app/`.',
             typesNeedDts:
                 '`types/` holds only `.d.ts` files.',
             namePrefix:
@@ -159,8 +166,9 @@ export default {
                 '`{{ name }}` in `{{ folder }}/` must end with {{ endings }}.',
             kindNotAllowed:
                 '`{{ folder }}/` holds no {{ kind }}: `{{ name }}` belongs in another folder.',
-            serviceEnding:
-                '`{{ name }}` in `domain/services/` must not end with `{{ ending }}`, which another folder owns.',
+            servicePartEnding:
+                '`{{ name }}` in `domain/services/<module>/` must not end with `{{ ending }}`: '
+                + 'a Service sits in `domain/services/`, and another folder owns every other ending.',
             exportForm:
                 'Export a declaration with `export` straight before it, '
                 + 'or a name declared in this file with `export { X }`; '
@@ -181,12 +189,19 @@ export default {
         const endings = from.layer === null ? {} : (ENDINGS[from.layer]?.[from.kind] ?? {});
         const folder = `${from.layer}/${from.kind}`;
 
+        function checkServicePartEnding(node, name, kind) {
+            if (kind !== 'class') {
+                return;
+            }
+            const ending = [...OWNED_ENDINGS, SERVICE_ENDING].find((owned) => name.endsWith(owned));
+            if (ending !== undefined) {
+                context.report({ node, messageId: 'servicePartEnding', data: { name, ending } });
+            }
+        }
+
         function checkEnding(node, name, kind) {
-            if (from.layer === DOMAIN_LAYER && from.kind === SERVICES_KIND && kind === 'class') {
-                const ending = OWNED_ENDINGS.find((owned) => name.endsWith(owned));
-                if (ending !== undefined) {
-                    context.report({ node, messageId: 'serviceEnding', data: { name, ending } });
-                }
+            if (from.isServicePart) {
+                checkServicePartEnding(node, name, kind);
                 return;
             }
             const allowed = endings[kind];

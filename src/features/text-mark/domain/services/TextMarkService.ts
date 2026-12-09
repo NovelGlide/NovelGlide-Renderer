@@ -188,7 +188,13 @@ export class TextMarkService {
             // A preloaded or voice document loaded since the last page change
             // is drawn in before a page change writes the colour there.
             this._writePageColorOnDocument(doc);
-            this._textMarkDrawingRepository.paintLayerInDocument(layer, marks.style, sectionRanges, doc, overlayer);
+            this._textMarkDrawingRepository.paintLayerInDocument(
+                layer,
+                marks.style,
+                sectionRanges,
+                doc,
+                overlayer,
+            );
             this._findOrCreateDrawnDocuments(layer).add(doc);
         }
     }

@@ -66,7 +66,15 @@ function classifyModule(parts) {
     }
     const kinds = KINDS_OF_LAYER[layer];
     if (parts.length === 5 && kinds !== undefined && kinds.includes(kind)) {
-        return { placement: PLACEMENT_KIND_FOLDER, layer, kind };
+        return { placement: PLACEMENT_KIND_FOLDER, layer, kind, isServicePart: false };
+    }
+    // The parts a module's Services build: `domain/services/<module>/`.
+    const isServicePartsFolder = parts.length === 6
+        && layer === DOMAIN_LAYER
+        && kind === SERVICES_KIND
+        && parts[4] === parts[1];
+    if (isServicePartsFolder) {
+        return { placement: PLACEMENT_KIND_FOLDER, layer, kind, isServicePart: true };
     }
     const isLayer = kinds !== undefined || layer === TYPES_FOLDER;
     return { placement: PLACEMENT_MISPLACED, layer: isLayer ? layer : null, kind: null };
@@ -75,6 +83,9 @@ function classifyModule(parts) {
 // Classifies a path under `src/`: its area (`app`, `core`, `features`, or
 // null), module (the folder below `core/` or `features/`; `app` for `app/`),
 // layer (`domain`, `data`, `types`, or null), kind folder and placement.
+// `domain/services/<module>/`, the folder named after its own module, is the
+// `services` kind folder too, with `isServicePart` set: the parts the
+// module's Services build. No other folder nests in a kind folder.
 export function classify(pathInSrc) {
     const parts = pathInSrc.split('/');
     const fileName = parts[parts.length - 1];

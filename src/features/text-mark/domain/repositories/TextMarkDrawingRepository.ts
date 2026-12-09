@@ -22,7 +22,10 @@ export interface TextMarkDrawingRepository {
         overlayer: Overlayer,
     ): void;
 
-    /** Takes [layer], painted from [ranges], off [doc] and its [overlayer] (null when it has none). */
+    /**
+     * Takes [layer], painted from [ranges], off [doc] and its [overlayer]
+     * (null when it has none).
+     */
     eraseLayerFromDocument(
         layer: TextMarkLayerEnum,
         ranges: readonly TextMarkRangeEntity[],

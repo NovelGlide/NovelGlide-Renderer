@@ -170,7 +170,8 @@ export class TextStyleService {
                 ?.getComputedStyle(currentContentDoc.body);
             if (computedStyle) {
                 const { backgroundColor, backgroundImage } = computedStyle;
-                const hasSolidBackground = !new SharedCssColorEntity(backgroundColor).isFullyTransparent
+                const background = new SharedCssColorEntity(backgroundColor);
+                const hasSolidBackground = !background.isFullyTransparent
                     && backgroundImage === 'none';
                 if (hasSolidBackground) {
                     return 'inherit';
