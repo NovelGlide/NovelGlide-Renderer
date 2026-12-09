@@ -1319,10 +1319,7 @@ void main() {
           final bool isReflowable = repo.isFixedLayout;
           mockDataSource.isFixedLayout = true;
 
-          expect(<bool>[isReflowable, repo.isFixedLayout], <bool>[
-            false,
-            true,
-          ]);
+          expect(<bool>[isReflowable, repo.isFixedLayout], <bool>[false, true]);
         },
       );
 

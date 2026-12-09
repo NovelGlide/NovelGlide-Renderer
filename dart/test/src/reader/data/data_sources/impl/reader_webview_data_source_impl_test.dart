@@ -366,10 +366,10 @@ void main() {
         sendMessage('loadDone');
         await older;
 
-        expect(<bool>[isFalseSaid, dataSource.isFixedLayout], <bool>[
-          false,
-          false,
-        ]);
+        expect(
+          <bool>[isFalseSaid, dataSource.isFixedLayout],
+          <bool>[false, false],
+        );
       },
     );
 
@@ -408,10 +408,7 @@ void main() {
           Uri.parse('http://localhost:8080/a'),
         );
         sendMessage('loadFailed');
-        await expectLater(
-          future,
-          throwsA(isA<ReaderRenderFailedException>()),
-        );
+        await expectLater(future, throwsA(isA<ReaderRenderFailedException>()));
 
         sendMessage('loadDone', <String, dynamic>{'isFixedLayout': true});
 
