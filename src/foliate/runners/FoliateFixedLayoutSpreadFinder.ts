@@ -54,12 +54,11 @@ export class FoliateFixedLayoutSpreadFinder {
             return null;
         }
         const start = dir === 1 ? this._findLastSection(renderer, book, key) : key;
-        for (let index = start + dir; index >= 0 && index < book.sections.length; index += dir) {
+        for (let index = start + dir; book.sections[index] !== undefined; index += dir) {
             if (this._findSpreadIndex(renderer, book, index) !== null) {
-                // The first section met past a spread's end is the first of
-                // the spread it is in going forward; going back it is the
-                // last, whose key its own pair gives.
-                return dir === 1 ? index : this.findKey(renderer, book, index);
+                // The first section met past the spread; its key is its own
+                // (going back it may be the second of its spread).
+                return this.findKey(renderer, book, index);
             }
         }
         return null;

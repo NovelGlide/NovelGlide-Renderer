@@ -597,7 +597,7 @@ export class FoliatePreloadCoordinator {
         // the new active (its real load fired during preload, filtered out
         // while it wasn't active). A spread holds two documents, each of
         // which needs its listeners.
-        for (const { doc, index } of view.renderer?.getContents() ?? []) {
+        for (const { doc, index } of view.renderer.getContents()) {
             view.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }));
         }
 
@@ -627,8 +627,6 @@ export class FoliatePreloadCoordinator {
         if (slot.state !== FoliateSlotStateEnum.Idle) return;
         const openBookAsync = this._openBookAsync;
         if (!openBookAsync) return;
-
-        if (!this._activeSlot.view.book) return;
 
         const targetIndex = this._findAdjacentKey(currentSectionIndex, dir);
         if (targetIndex === null) return;
