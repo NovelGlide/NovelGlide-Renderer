@@ -105,6 +105,30 @@ customElements.define = (name: string, constructor: CustomElementConstructor, op
     }
 };
 
+/**
+ * foliate's `FixedLayout` as the page finds it once `app/index.js` has imported it: the two
+ * methods the page's patches wrap, and nothing else. `goToSpread` answers the side it was asked
+ * for; `getContents` lists each frame's document. It is registered before the page starts, so the
+ * page's own import of foliate's `FixedLayout` finds the name taken and leaves it to the stand-in.
+ */
+class FakeFixedLayoutFrame {
+    constructor(readonly doc: Document) {}
+}
+
+class FakeFixedLayout extends HTMLElement {
+    rtl = false;
+
+    async goToSpread(_index: number, side: string): Promise<string> {
+        return side;
+    }
+
+    getContents(): FakeFixedLayoutFrame[] {
+        return Array.from(this.shadowRoot!.querySelectorAll('iframe'), (frame) => new FakeFixedLayoutFrame(frame.contentDocument!));
+    }
+}
+
+customElements.define('foliate-fxl', FakeFixedLayout);
+
 /** The part of Awilix's container options these tests read. */
 interface AwilixOptionsView {
     readonly injectionMode: string;
@@ -397,5 +421,54 @@ describe('AppContainer', () => {
         startPage();
 
         expect(mockStartupOrder.filter((step) => step === 'FoliateBridge')).toHaveLength(1);
+    });
+});
+
+describe('AppContainer with a fixed-layout book', () => {
+    const originalConsole = { log: console.log, warn: console.warn, error: console.error };
+    let renderer: FakeFixedLayout;
+    let frame: HTMLIFrameElement;
+
+    beforeEach(() => {
+        startPage();
+        renderer = document.createElement('foliate-fxl') as FakeFixedLayout;
+        // jsdom loads no iframe inside a shadow tree, so the "shadow root" is a plain element.
+        const pages = document.createElement('div');
+        renderer.append(pages);
+        Object.defineProperty(renderer, 'shadowRoot', { value: pages });
+        document.body.append(renderer);
+        frame = document.createElement('iframe');
+        pages.append(frame);
+    });
+
+    afterEach(() => {
+        renderer.remove();
+        Object.assign(console, originalConsole);
+        jest.restoreAllMocks();
+        document.getElementById('app')?.remove();
+        tearDownLayout();
+    });
+
+    it.each([
+        ['[B8] a left-to-right spread reached from the back', false, 'right', 'left'],
+        ['[B8] a right-to-left spread reached from the front', true, 'left', 'right'],
+    ])('%s: once the page has started, it opens on its first page', async (_name, rtl, asked, arrived) => {
+        renderer.rtl = rtl;
+
+        await expect(renderer.goToSpread(3, asked)).resolves.toBe(arrived);
+    });
+
+    it('[S5] once the page has started, a document foliate loads in a spread gets an overlayer', () => {
+        const overlayer = {
+            element: document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+            redraw: jest.fn(),
+        };
+        renderer.addEventListener('create-overlayer', (event) => {
+            (event as CustomEvent).detail.attach(overlayer);
+        });
+
+        renderer.dispatchEvent(new CustomEvent('load', { detail: { doc: frame.contentDocument, index: 2 } }));
+
+        expect(renderer.getContents()).toEqual([{ doc: frame.contentDocument, index: 2, overlayer }]);
     });
 });
