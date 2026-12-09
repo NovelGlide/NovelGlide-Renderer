@@ -1,3 +1,5 @@
+import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
@@ -14,7 +16,7 @@ export function createPlainReadingAidService(
     flutterChannelDataSource: FakeFlutterChannelDataSource = new FakeFlutterChannelDataSource(),
 ): ReadingAidService {
     return new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
         foliateReaderRepository: new FakeBooklessFoliateReaderRepository() as never,
     });
 }

@@ -1,3 +1,4 @@
+import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
@@ -126,7 +127,7 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
         const foliateReaderRepository = new FakeSpreadReaderRepository([left, right], shown);
-        const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
+        const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
         const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextDocumentRepositoryImpl());
         return [foliateReaderRepository, left, right];

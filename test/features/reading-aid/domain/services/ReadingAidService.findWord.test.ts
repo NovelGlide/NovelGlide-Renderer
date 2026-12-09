@@ -1,3 +1,5 @@
+import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for what `ReadingAidService` answers a tap-to-lookup:
@@ -49,7 +51,7 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 function makeReadingAidService(language: string | undefined): ReadingAidService {
     const foliateReaderRepository = new FakeLanguageReaderRepository(language);
     return new ReadingAidService({
-        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
         foliateReaderRepository: foliateReaderRepository as never,
     });
 }

@@ -1,8 +1,8 @@
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
-import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidPinyinFinder';
-import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhuyinFinder';
-import type { ReadingAidReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidReadingFinder';
-import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
+import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidPinyinFinder';
+import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinFinder';
+import type { ReadingAidReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidReadingFinder';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
     FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from './FakeReadingDictionaries';

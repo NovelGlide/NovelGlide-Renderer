@@ -2,31 +2,29 @@ import type { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { ReadingAidLanguageResolver } from './ReadingAidLanguageResolver';
+import { ReadingAidLanguageResolver } from './reading-aid/ReadingAidLanguageResolver';
 import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidLanguageEnum } from '../entities/ReadingAidLanguageEnum';
 import { ReadingAidNotationEnum } from '../entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
 import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
-import { ReadingAidWordFinder } from './ReadingAidWordFinder';
-import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from './ReadingAidScriptPattern';
-import { ReadingAidAboveDrawer } from './ReadingAidAboveDrawer';
-import { ReadingAidDrawMeasurer } from './ReadingAidDrawMeasurer';
-import { ReadingAidZhuyinDrawer } from './ReadingAidZhuyinDrawer';
+import { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
+import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
 import { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
-import { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
-import { ReadingAidPinyinFinder } from './ReadingAidPinyinFinder';
-import type { ReadingAidReadingFinder } from './ReadingAidReadingFinder';
-import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
+import { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
+import { ReadingAidPinyinFinder } from './reading-aid/ReadingAidPinyinFinder';
+import type { ReadingAidReadingFinder } from './reading-aid/ReadingAidReadingFinder';
+import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
 import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
 import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
-import { ReadingAidZhuyinFinder } from './ReadingAidZhuyinFinder';
-import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
+import { ReadingAidZhuyinFinder } from './reading-aid/ReadingAidZhuyinFinder';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
 
 /**
@@ -57,7 +55,7 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
 // highlight op — the overlay is shared with highlights.
 const MAX_READINGS_PER_PAGE = 2000;
 
-// Reading scale relative to the base glyph — mirrors ReadingAidAboveDrawer's draw
+// Reading scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
 // scale so the extent budget below measures what the draw will actually paint.
 const READING_SCALE = 0.55;
 
@@ -85,6 +83,8 @@ export interface ReadingAidServiceDependencies {
     readonly readingAidHostRepository: ReadingAidHostRepository;
     readonly readingAidDictionaryRepository: ReadingAidDictionaryRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
+    readonly readingAidDrawingRepository: ReadingAidDrawingRepository;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
 }
 
 /**
@@ -109,14 +109,8 @@ export class ReadingAidService {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
 
-    private readonly _blockReader = new BookTextBlockDataSource();
-    // The one canvas measuring context of the page's readings, shared by the
-    // service and the above drawer.
-    private readonly _measurer = new ReadingAidDrawMeasurer();
-
-    private readonly _aboveDrawer = new ReadingAidAboveDrawer(this._measurer);
-
-    private readonly _zhuyinDrawer = new ReadingAidZhuyinDrawer();
+    private readonly _readingAidDrawingRepository: ReadingAidDrawingRepository;
+    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
 
     // One Finder per notation, each loading its own table: 教育部 for Zhuyin, CC-CEDICT
     // for Pinyin, kuromoji for Furigana.
@@ -180,8 +174,12 @@ export class ReadingAidService {
         readingAidHostRepository,
         readingAidDictionaryRepository,
         foliateReaderRepository,
+        readingAidDrawingRepository,
+        bookTextDocumentRepository,
     }: ReadingAidServiceDependencies) {
         this._readingAidHostRepository = readingAidHostRepository;
+        this._readingAidDrawingRepository = readingAidDrawingRepository;
+        this._bookTextDocumentRepository = bookTextDocumentRepository;
         this._zhuyinFinder = new ReadingAidZhuyinFinder(readingAidDictionaryRepository);
         this._pinyinFinder = new ReadingAidPinyinFinder(readingAidDictionaryRepository);
         this._furiganaFinder = new ReadingAidFuriganaFinder(readingAidDictionaryRepository);
@@ -257,7 +255,7 @@ export class ReadingAidService {
         const record = this._drawRecordByDoc.get(doc);
         return record === undefined
             ? []
-            : this._aboveDrawer.findAboveReadingBoxesOf([...record.aboveReadingMap.values()]);
+            : this._readingAidDrawingRepository.findAboveReadingBoxesOf([...record.aboveReadingMap.values()]);
     }
 
     /**
@@ -355,7 +353,7 @@ export class ReadingAidService {
 
     /**
      * The box of the zhuyin column beside a character whose box is [glyphBox]:
-     * where `ReadingAidZhuyinDrawer` draws it, for the read-aloud mark to reach
+     * where `ReadingAidZhuyinDrawDataSource` draws it, for the read-aloud mark to reach
      * over.
      */
     findZhuyinColumnBox(
@@ -363,7 +361,7 @@ export class ReadingAidService {
         baseFontSize: number,
         letterSpacing: number,
     ): DOMRect {
-        return this._zhuyinDrawer.findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing);
+        return this._readingAidDrawingRepository.findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing);
     }
 
     /**
@@ -649,7 +647,7 @@ export class ReadingAidService {
     private _collectVisibleTextNodes(doc: Document): Text[] {
         return this._collectTextNodes(doc)
             .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
-                && this._blockReader.isVisibleOnPage(node));
+                && this._bookTextDocumentRepository.isVisibleOnPage(node));
     }
 
     /**
@@ -878,7 +876,7 @@ export class ReadingAidService {
         if (fontSizePx <= 0) {
             return false;
         }
-        const tokenWidth = this._measurer.measureReadingWidth(surface, fontSizePx);
+        const tokenWidth = this._readingAidDrawingRepository.measureReadingWidth(surface, fontSizePx);
         if (tokenWidth <= 0) {
             return false;
         }
@@ -890,9 +888,9 @@ export class ReadingAidService {
         let cursor = 0;
         let previousEnd = Number.NEGATIVE_INFINITY;
         for (const run of runs) {
-            const runWidth = this._measurer.measureReadingWidth(run.text, fontSizePx);
+            const runWidth = this._readingAidDrawingRepository.measureReadingWidth(run.text, fontSizePx);
             if (run.reading) {
-                const readingWidth = this._measurer.measureReadingWidth(
+                const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
                     run.reading,
                     fontSizePx * READING_SCALE,
                 );
@@ -1033,7 +1031,7 @@ export class ReadingAidService {
     }
 
     private _buildZhuyinDraw(): OverlayerDrawFn {
-        return (rects, options) => this._zhuyinDrawer.drawReading(rects, options);
+        return (rects, options) => this._readingAidDrawingRepository.drawZhuyinReading(rects, options);
     }
 
     /**
@@ -1047,7 +1045,7 @@ export class ReadingAidService {
         key: string,
     ): OverlayerDrawFn {
         return (rects, options) => {
-            const group = this._aboveDrawer.drawReading(rects, options);
+            const group = this._readingAidDrawingRepository.drawAboveReading(rects, options);
             aboveReadingMap.set(key, group);
             return group;
         };

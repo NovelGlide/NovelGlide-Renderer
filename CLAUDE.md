@@ -193,8 +193,8 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   its column sits in the spacing the aid opens after each character; in
   vertical text it sits right of the characters, so while
   `ReadingAidService.isDrawingZhuyinInDocument` holds, each box reaches over the
-  column `ReadingAidZhuyinDrawer.findZhuyinColumnBox` gives, the same one
-  `ReadingAidZhuyinDrawer.drawReading` draws in. The drawing asks on every draw: the answer changes with the aid's
+  column `ReadingAidZhuyinDrawDataSource.findZhuyinColumnBox` gives, the same one
+  `ReadingAidZhuyinDrawDataSource.drawReading` draws in. The drawing asks on every draw: the answer changes with the aid's
   switch and mode. The pinyin and kana the aid draws above the text (right
   of it in vertical text) sit in the line gap, but their descenders reach
   into the characters' box and the box reaches out past it (below), so
@@ -202,9 +202,9 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   the characters (they are never under the text, unlike a picture), its own
   line's and the next line's alike. The aid answers their boxes for the
   whole page (`ReadingAidService.findAboveReadingBoxes`, from the drawings
-  `ReadingAidAboveDrawer.drawReading` made, read by
-  `ReadingAidAboveDrawer.findAboveReadingBoxesOf`, one
-  `ReadingAidAboveDrawer.findAboveReadingBox` per drawing: the same
+  `ReadingAidAboveDrawDataSource.drawReading` made, read by
+  `ReadingAidAboveDrawDataSource.findAboveReadingBoxesOf`, one
+  `ReadingAidAboveDrawDataSource.findAboveReadingBox` per drawing: the same
   placing, not a second calculation), asked once per draw; a box is compared with
   each only once it meets their bounds. The zhuyin is not cut out.
 - Inverted text alone can fall short of contrast on a picture or a mid-tone

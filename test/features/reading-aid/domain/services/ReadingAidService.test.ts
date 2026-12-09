@@ -1,3 +1,5 @@
+import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 /**
@@ -50,10 +52,10 @@ jest.mock('@foliate/overlayer.js', () => ({
 import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
+import { ReadingAidTextMeasureDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidTextMeasureDataSource';
 import { ReadingAidService, type ReadingAidServiceDependencies } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/ReadingAidFuriganaFinder';
-import { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhReadingFinder';
+import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { ReadingAidSpacingModeEnum } from '@src/features/reading-aid/domain/entities/ReadingAidSpacingModeEnum';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -133,9 +135,9 @@ class FakeReadingAidReaderRepository {
 
 /** What the container hands `ReadingAidService`: [foliateReaderRepository] and the fake channel. */
 function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidReaderRepository): ReadingAidServiceDependencies {
-    return { readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never };
+    return { readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never };
 }
-// `measureReadingWidth` is canvas-backed (`ReadingAidDrawMeasurer.ts`); jsdom has
+// `measureReadingWidth` is canvas-backed (`ReadingAidTextMeasureDataSource.ts`); jsdom has
 // no canvas (`getContext('2d')` returns null — see the real-function override below), so the REAL
 // method always returns 0, which would make every mono-ruby budget check
 // short-circuit via `tokenWidth<=0` before ever exercising the extent walk.
@@ -145,11 +147,11 @@ function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidRead
 // method is kept here, before any spy exists, for the case that wants it.
 // Nothing in this file calls the draw functions (`overlayer.add` is itself a
 // mock that never invokes its drawFn argument).
-const actualMeasureReadingWidth = ReadingAidDrawMeasurer.prototype.measureReadingWidth;
+const actualMeasureReadingWidth = ReadingAidTextMeasureDataSource.prototype.measureReadingWidth;
 let mockMeasureReadingWidth: jest.SpyInstance;
 
 beforeEach(() => {
-    mockMeasureReadingWidth = jest.spyOn(ReadingAidDrawMeasurer.prototype, 'measureReadingWidth')
+    mockMeasureReadingWidth = jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
         .mockImplementation(() => NaN);
 });
 
@@ -1565,7 +1567,7 @@ describe('ReadingAidService', () => {
         // source comment above `_isEachRunWithinBudget`): CJK glyphs and kana
         // advance ~1em on either axis, so the horizontal `measureReadingWidth`
         // proxy's RATIOS are reused verbatim to bound vertical-rl extents —
-        // only the draw module (`ReadingAidAboveDrawer`) consults
+        // only the draw module (`ReadingAidAboveDrawDataSource`) consults
         // `options.writingMode` to orient the SVG text; the budget decision
         // itself never reads `ctx.writingMode` (confirmed by source read: no
         // `_chooseReadings` / `_isEachRunWithinBudget` parameter or body
@@ -2174,7 +2176,7 @@ describe('ReadingAidService', () => {
     // out the pinyin and kana the aid draws above the text (right of it,
     // vertically). Only the aid knows where it drew them, so it answers
     // with the box of each reading it draws in a document now, read from
-    // the drawing foliate holds (`ReadingAidAboveDrawer.findAboveReadingBox`).
+    // the drawing foliate holds (`ReadingAidAboveDrawDataSource.findAboveReadingBox`).
     //
     // The readings are drawn on foliate's own overlayer, on the page, so
     // each draw runs and stays connected. jsdom lays nothing out and has no
@@ -2562,7 +2564,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         dictionaries.install();
         dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
-        jest.spyOn(ReadingAidDrawMeasurer.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
@@ -2641,7 +2643,7 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
-        jest.spyOn(ReadingAidDrawMeasurer.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
@@ -2682,7 +2684,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         dictionaries.install();
         dictionaries.clearTables();
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        jest.spyOn(ReadingAidDrawMeasurer.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
