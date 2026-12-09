@@ -227,7 +227,7 @@ describe('a fixed-layout book', () => {
     });
 
     describe('what foliate is not asked', () => {
-        it.skip('[S8] both neighbouring spreads are preloaded on a relocate, as a reflowable book\'s are (not implemented yet)', async () => {
+        it('[S8] both neighbouring spreads are preloaded on a relocate, as a reflowable book\'s are', async () => {
             const renderer = openAsFixedLayout();
             const preloadNext = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadNextAsync');
             const preloadPrev = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadPrevAsync');

@@ -815,7 +815,8 @@ export class FoliateBridge {
      * contents marks, in the fields a reflowed book's pages fill: the page of
      * the chapter, how many it holds and how far into the book the page ends
      * (foliate reports where the spread's section starts, in bytes, which is
-     * no place in a run of pictures).
+     * no place in a run of pictures). Every page lands on another spread, so
+     * both neighbours are kept preloaded from where it lands.
      */
     private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
         const place = this._fixedLayoutPlaceFinder.findPlace(
@@ -829,6 +830,17 @@ export class FoliateBridge {
         this._chapterTotalPage = place.chapterTotalPage;
         this._fixedLayoutColumnCount = place.columnCount;
         this._isAtEnd = place.isAtEnd;
+        this._coordinator.notifyActiveSectionChanged(place.sectionIndex);
+        this._coordinator
+            .startPreloadPrevAsync(place.sectionIndex)
+            .catch((e) => {
+                console.warn('[Preload] spread prev trigger failed', e);
+            });
+        this._coordinator
+            .startPreloadNextAsync(place.sectionIndex)
+            .catch((e) => {
+                console.warn('[Preload] spread next trigger failed', e);
+            });
         return new FoliatePositionEntity(
             { ...detail, fraction: place.bookFraction },
             place.chapterCurrentPage,
@@ -1002,22 +1014,26 @@ export class FoliateBridge {
     }
 
     /**
-     * At the section's edge in reading [direction], takes over the section
-     * foliate's own turn goes to from its preload slot, landing where that
-     * turn lands: the first page going forward, the last going back
-     * (`paginator.#turnPage`). False when not at the edge or no slot holds
-     * that section READY: the caller turns through foliate, which lays it
-     * out again.
+     * Takes over the section foliate's own turn goes to in reading
+     * [direction] from its preload slot, landing where that turn lands: the
+     * first page going forward, the last going back (`paginator.#turnPage`).
+     * A reflowed book does it at the section's edge only; every turn of a
+     * fixed-layout book lands on another spread. False when not at the edge
+     * or no slot holds that section READY: the caller turns through foliate,
+     * which lays it out again.
      *
-     * Assumes ltr book direction. RTL is not handled yet.
+     * Assumes ltr book direction in a reflowed book. RTL is not handled yet.
      */
     private async _tryCrossSectionSwapAsync(
         direction: FoliateTurnDirectionEnum,
     ): Promise<boolean> {
-        // No slot holds a section of a fixed-layout book: `FixedLayout` turns
-        // between its spreads itself.
-        if (this.isFixedLayout) return false;
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
+        if (this.isFixedLayout) {
+            return this._coordinator.swapToSectionAsync(
+                this._coordinator.findAdjacentSectionIndex(isForward ? 1 : -1),
+                () => 0,
+            );
+        }
         const isAtEdge = isForward
             ? this._chapterCurrentPage >= this._chapterTotalPage
             : this._chapterCurrentPage <= 1;
@@ -1032,6 +1048,22 @@ export class FoliateBridge {
     }
 
     /**
+     * The reading direction a turn to the physical left or right goes in, the
+     * one `goLeft` / `goRight` take. A reflowed book turns the other way in
+     * vertical-rl text; a fixed-layout book, whose pages are never vertical
+     * text, in a book that declares right-to-left (`FixedLayout.next()` is
+     * its `goLeft`).
+     */
+    private _findSwapDirection(isPhysicalLeft: boolean): FoliateTurnDirectionEnum {
+        const isReadRightToLeft = this.isFixedLayout
+            ? this.view.book.dir === 'rtl'
+            : this._isVerticalRl;
+        return isPhysicalLeft === isReadRightToLeft
+            ? FoliateTurnDirectionEnum.Forward
+            : FoliateTurnDirectionEnum.Backward;
+    }
+
+    /**
      * Navigates to the previous page.
      */
     async turnPageLeftAsync(): Promise<void> {
@@ -1040,10 +1072,7 @@ export class FoliateBridge {
             // (RTL flow), so the preload swap must go forward to match it; in
             // horizontal-ltr it stays the physical-backward swap. Mismatching the
             // two makes the section-edge swap jump opposite to the in-section turn.
-            const swapDirection = this._isVerticalRl
-                ? FoliateTurnDirectionEnum.Forward
-                : FoliateTurnDirectionEnum.Backward;
-            if (!(await this._tryCrossSectionSwapAsync(swapDirection))) {
+            if (!(await this._tryCrossSectionSwapAsync(this._findSwapDirection(true)))) {
                 await this.view.goLeft();
             }
         });
@@ -1060,10 +1089,7 @@ export class FoliateBridge {
             // `goRight` is physical-right = the LOGICAL PREVIOUS page in
             // vertical-rl, so the preload swap must go backward to match it (see
             // turnPageLeftAsync). Horizontal-ltr keeps the physical-forward swap.
-            const swapDirection = this._isVerticalRl
-                ? FoliateTurnDirectionEnum.Backward
-                : FoliateTurnDirectionEnum.Forward;
-            if (!(await this._tryCrossSectionSwapAsync(swapDirection))) {
+            if (!(await this._tryCrossSectionSwapAsync(this._findSwapDirection(false)))) {
                 await this.view.goRight();
             }
         });
@@ -1346,6 +1372,7 @@ export class FoliateBridge {
             const { view } = this;
             this._fixedLayoutShape = shape;
             this._fixedLayoutShaper.apply(view.book, shape);
+            this._coordinator.discardNeighbourSlots();
             view.close();
             await view.open(view.book);
             await view.renderer.goTo(new FoliateGoToTargetEntity(sectionIndex, null));

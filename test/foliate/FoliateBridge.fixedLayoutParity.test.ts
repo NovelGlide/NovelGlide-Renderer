@@ -138,12 +138,12 @@ describe('a fixed-layout book as a reflowed one is', () => {
     }
 
     describe('the way a page turn goes', () => {
-        it.skip.each([
+        it.each([
             ['[C1] a left-to-right book, a turn to the physical left, takes the previous spread', PageDirectionEnum.Ltr, 'prev', 'prev', 1],
             ['[C2] a left-to-right book, a turn to the physical right, takes the next spread', PageDirectionEnum.Ltr, 'next', 'next', 5],
             ['[C3] a right-to-left book, a turn to the physical left, takes the next spread', PageDirectionEnum.Rtl, 'prev', 'next', 5],
             ['[C4] a right-to-left book, a turn to the physical right, takes the previous spread', PageDirectionEnum.Rtl, 'next', 'prev', 1],
-        ])('%s (not implemented yet)', async (_name, dir, route, slot, key) => {
+        ])('%s', async (_name, dir, route, slot, key) => {
             await openAtAsync(3, dir);
             const slotView = findViewIn(slot);
 
@@ -185,7 +185,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findLayout().index, findLayout().side]).toEqual([3, SpreadSideEnum.Right]);
         });
 
-        it.skip('[S8] a turn while the neighbour has not finished preloading shows it as foliate does, by the old goRight (not implemented yet)', async () => {
+        it('[S8] a turn while the neighbour has not finished preloading shows it as foliate does, by the old goRight', async () => {
             page.openBookAsync.mockImplementation(async () => buildBookOf(PageDirectionEnum.Ltr, PAGE_COUNT));
             ask(2);
             await page.graph.flutter.sendMainAsync({});
@@ -198,10 +198,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findViewIn('active'), active.goRight.mock.calls.length]).toEqual([active, 1]);
         });
 
-        it.skip.each([
+        it.each([
             ['[B2] before the first spread', 0, 'prev'],
             ['[B2] after the last spread', 5, 'next'],
-        ])('%s the turn changes no slot (not implemented yet)', async (_name, key, route) => {
+        ])('%s the turn changes no slot', async (_name, key, route) => {
             await openAtAsync(key);
             const active = findViewIn('active');
 
@@ -211,7 +211,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findViewIn('active'), findShownSection()]).toEqual([active, key]);
         });
 
-        it.skip('[S8] turning back at once after a turn shows the spread left, which is still held, with no reload (not implemented yet)', async () => {
+        it('[S8] turning back at once after a turn shows the spread left, which is still held, with no reload', async () => {
             await openAtAsync(3);
             const before = findViewIn('active');
             const opens = before.open.mock.calls.length;
@@ -297,7 +297,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
     });
 
     describe('a change of grouping under the preloaded spreads', () => {
-        it.skip('[B7] the slot that has the same key in both groupings is thrown away, and the page that comes is one page (not implemented yet)', async () => {
+        it('[B7] the slot that has the same key in both groupings is thrown away, and the page that comes is one page', async () => {
             await openAtAsync(1);
             ask(1);
             await settleRoundsAsync();
@@ -311,7 +311,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             ]);
         });
 
-        it.skip('[B3] a preload still on its way when the grouping changes leaves no slot of the old grouping (not implemented yet)', async () => {
+        it('[B3] a preload still on its way when the grouping changes leaves no slot of the old grouping', async () => {
             page.openBookAsync.mockImplementation(async () => buildBookOf(PageDirectionEnum.Ltr, PAGE_COUNT));
             ask(2);
             await page.graph.flutter.sendMainAsync({});
@@ -337,7 +337,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             ]);
         });
 
-        it.skip('[S6] the layout settles once, and the slots are built again in the new grouping (not implemented yet)', async () => {
+        it('[S6] the layout settles once, and the slots are built again in the new grouping', async () => {
             await openAtAsync(3);
             page.sent.mockClear();
 
@@ -367,7 +367,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(consoleError).not.toHaveBeenCalled();
         });
 
-        it.skip('[B9] read-aloud asking for it reads it in a view of its own and leaves the spread in view where it is (not implemented yet)', async () => {
+        it('[B9] read-aloud asking for it reads it in a view of its own and leaves the spread in view where it is', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
 
             const doc = await page.graph.foliateBridge.readLaidOutSectionAsync(1, (laidOut: Document) => laidOut);
@@ -469,7 +469,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(data).toMatchObject({ sentences: [], isSectionEnd: true });
         });
 
-        it.skip('[S10] the right page of the next spread is read from the preloaded view, with no view opened and no turn (not implemented yet)', async () => {
+        it('[S10] the right page of the next spread is read from the preloaded view, with no view opened and no turn', async () => {
             layOutPages((index) => `第${index}頁。`);
             await openAtAsync(1);
             giveViewsCfiSupport();
