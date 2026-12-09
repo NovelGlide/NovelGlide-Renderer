@@ -250,8 +250,11 @@ export class FoliateBridge {
 
     /**
      * Whether the open book is a fixed-layout one (gotcha #43): foliate shows
-     * it with `FixedLayout` and not the paginator, so it has no pages, no text
-     * columns and no overlayer, and the features built on those stand down.
+     * it with `FixedLayout` and not the paginator, so it has no pages and no
+     * text columns, so the features built on those (font settings, column
+     * layout, the reading aid's spacing) stand down. It has an overlayer, which
+     * `FoliateFixedLayoutOverlayMounter` gives it, so highlights, read-aloud
+     * and word lookup work.
      * False until a book opens.
      */
     public get isFixedLayout(): boolean {

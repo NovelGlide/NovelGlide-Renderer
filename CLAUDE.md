@@ -522,9 +522,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
       the scale times it (`SharedFrameScaleReader`). Image tap and lookup judge
       their slop in screen px and lookup's popover rect is scaled.
     - **Per-document features run as on a reflowed page**, except what writes a
-      text style: swipe blocker, image tap (#18: a tap needs a primary pointer, a
+      text style: swipe blocker, image tap (#18: on a fixed-layout book a tap needs a primary pointer, a
       hold under 500 ms and a move within 10 screen px, so a swipe, a long press
-      and a second finger open nothing), selection, lookup (#42), highlights
+      and a second finger open nothing; a reflowable book keeps #18's rule, a
+      movement guard only, with the same slop read in screen px, scale 1), selection, lookup (#42), highlights
       (restored on every loaded page), search marks, and the footnote sheet
       (its temporary view opens the book through
       `FoliateFixedLayoutShaper.showAlone`, a one-page shape, so only the note's
@@ -569,7 +570,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       fixed-layout page draws no readings) and its zhuyin reserve is off
       (`isDrawingZhuyinInDocument` is false, so a mark reaches over no column);
       no cached setting or stylesheet reaches the renderer;
-      `setMaxColumnCount` / `setMaxInlineSize` start no layout settle; the
+      the setters `setMaxColumnCount` / `setMaxInlineSize` start no layout
+      settle themselves (a regroup they cause does, once it has finished); the
       start page is not realigned (#13) or re-columnized (#23).
       `FoliateChapterResizeWatcher` skips a document with no `body`.
     A spine item that is a bare JPEG or PNG is a document the browser writes,
