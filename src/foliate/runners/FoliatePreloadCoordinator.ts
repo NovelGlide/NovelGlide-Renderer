@@ -7,6 +7,7 @@ import type { FoliateLoadedContent } from '@src/foliate/types/FoliateLoadedConte
 import type { FoliateSection } from '@src/foliate/types/FoliateSection';
 import { FoliateSlotRoleEnum } from '@src/foliate/entities/FoliateSlotRoleEnum';
 import { FoliateSlotStateEnum } from '@src/foliate/entities/FoliateSlotStateEnum';
+import { FoliateFixedLayoutSpreadFinder } from '@src/foliate/runners/FoliateFixedLayoutSpreadFinder';
 import type { FoliateStaleColumnizePatcher } from '@src/foliate/runners/FoliateStaleColumnizePatcher';
 import { SharedSignalEntity } from '@src/shared/entities/SharedSignalEntity';
 
@@ -20,6 +21,11 @@ import { SharedSignalEntity } from '@src/shared/entities/SharedSignalEntity';
  * bridge handlers, broadcasts the reader's settings to every slot but the
  * temporary view, and swaps a slot into viewport across a section's edge.
  *
+ * On a fixed-layout book the unit of a slot is a spread, and every
+ * `sectionIndex` the coordinator keeps is the key of one: the smallest index
+ * of the sections the spread holds (`FoliateFixedLayoutSpreadFinder`). A
+ * section index that comes from outside is turned into its key first.
+ *
  * The custom element registration guard for `<foliate-view>` lives in
  * `FoliateBridge`'s constructor — `FoliatePreloadCoordinator` assumes the element
  * is registered before its constructor runs.
@@ -27,6 +33,7 @@ import { SharedSignalEntity } from '@src/shared/entities/SharedSignalEntity';
 export class FoliatePreloadCoordinator {
     private readonly _container: HTMLElement;
     private readonly _foliateStaleColumnizePatcher: FoliateStaleColumnizePatcher;
+    private readonly _spreadFinder = new FoliateFixedLayoutSpreadFinder();
     private _activeSlot: FoliatePreloadSlotEntity;
     private _prevSlot: FoliatePreloadSlotEntity;
     private _nextSlot: FoliatePreloadSlotEntity;
@@ -324,23 +331,16 @@ export class FoliatePreloadCoordinator {
         // prev/next sectionIndex without a null leak. Without this, the
         // post-swap notifyActiveSectionChanged sees prev.sectionIndex
         // === null and invalidates the just-swapped slot.
-        this._activeSlot.sectionIndex = newSectionIndex;
+        const key = this._slotKeyOf(newSectionIndex);
+        this._activeSlot.sectionIndex = key;
         // Called on the active view's `relocate`, which foliate fires only
         // once a section is laid out.
         this._laidOutViews.add(this._activeSlot.view);
 
         const { book } = this._activeSlot.view;
         if (!book) return;
-        const expectedPrev = this._findAdjacentLinearIndex(
-            book.sections,
-            newSectionIndex,
-            -1,
-        );
-        const expectedNext = this._findAdjacentLinearIndex(
-            book.sections,
-            newSectionIndex,
-            1,
-        );
+        const expectedPrev = this._findAdjacentKey(key, -1);
+        const expectedNext = this._findAdjacentKey(key, 1);
         if (this._prevSlot.sectionIndex !== expectedPrev) {
             this._invalidateSlot(FoliateSlotRoleEnum.Prev);
         }
@@ -373,6 +373,17 @@ export class FoliatePreloadCoordinator {
     public releaseVoiceSections(): void {
         this._voiceSectionIndex = null;
         this._releaseUnneededVoiceSlots();
+    }
+
+    /**
+     * Lets go of the prev and next slots, loading or ready, and gives each
+     * role a fresh one. A fixed-layout view that groups its pages another way
+     * holds other spreads under the same keys, so what its neighbours hold is
+     * no longer what it expects; the next `relocate` preloads them again.
+     */
+    public discardNeighbourSlots(): void {
+        this._invalidateSlot(FoliateSlotRoleEnum.Prev);
+        this._invalidateSlot(FoliateSlotRoleEnum.Next);
     }
 
     private _invalidateSlot(role: FoliateSlotRoleEnum.Prev | FoliateSlotRoleEnum.Next): void {
@@ -409,7 +420,7 @@ export class FoliatePreloadCoordinator {
     ): Promise<boolean> {
         const newActive = this._findReadySlot(
             [this._nextSlot, this._prevSlot, ...this._voiceSlots],
-            sectionIndex,
+            sectionIndex === null ? null : this._slotKeyOf(sectionIndex),
         );
         if (newActive === null) return false;
         await this._swapAsync(newActive);
@@ -423,8 +434,7 @@ export class FoliatePreloadCoordinator {
      * past either end of the book.
      */
     public findAdjacentSectionIndex(dir: 1 | -1): number | null {
-        const { view, sectionIndex } = this._activeSlot;
-        return this._findAdjacentLinearIndex(view.book.sections, sectionIndex, dir);
+        return this._findAdjacentKey(this._activeSlot.sectionIndex, dir);
     }
 
     /**
@@ -463,9 +473,10 @@ export class FoliatePreloadCoordinator {
         if (doc === null) {
             return this._readInTemporaryViewAsync(index, read);
         }
-        const frame = doc.defaultView.frameElement;
+        // A document with no window has no frame to leave the page.
+        const frame = doc.defaultView?.frameElement ?? null;
         const result = await read(doc);
-        return frame.isConnected ? result : this._readInTemporaryViewAsync(index, read);
+        return frame?.isConnected === false ? this._readInTemporaryViewAsync(index, read) : result;
     }
 
     /**
@@ -504,7 +515,6 @@ export class FoliatePreloadCoordinator {
         const newIndex = newActive.sectionIndex;
         const isTurnBack = newActive === this._prevSlot;
         const isTurnForward = newActive === this._nextSlot;
-        const { sections } = oldActive.view.book;
         const swappedOut = new FoliatePreloadSlotEntity(
             oldActive.view,
             FoliateSlotStateEnum.Ready,
@@ -521,8 +531,8 @@ export class FoliatePreloadCoordinator {
         // assigning attributes in one job commits every transform change
         // in the same style recalc / paint cycle.
         newActive.view.setAttribute('data-slot', FoliateSlotRoleEnum.Active);
-        const prevIndex = this._findAdjacentLinearIndex(sections, newIndex, -1);
-        const nextIndex = this._findAdjacentLinearIndex(sections, newIndex, 1);
+        const prevIndex = this._findAdjacentKey(newIndex, -1);
+        const nextIndex = this._findAdjacentKey(newIndex, 1);
         const newPrevSlot = isTurnForward ? swappedOut : this._findReadySlot(candidates, prevIndex);
         const newNextSlot = isTurnBack ? swappedOut : this._findReadySlot(candidates, nextIndex);
         this._activeSlot = new FoliatePreloadSlotEntity(
@@ -542,11 +552,11 @@ export class FoliatePreloadCoordinator {
             }
         }
 
-        // Promote the new active: replay a synthetic `load` (so FoliateBridge's
-        // active-filtered listeners fire) and force a re-columnize whose own
-        // `relocate` delivers the setState. The new active was previously
-        // preloaded — its real foliate events fired then but were filtered out
-        // (it wasn't active).
+        // Promote the new active: replay a synthetic `load` for each of its
+        // documents (so FoliateBridge's active-filtered listeners fire) and
+        // its position as a `relocate`, which delivers the setState. The new
+        // active was previously preloaded — its real foliate events fired
+        // then but were filtered out (it wasn't active).
         this._dispatchSyntheticActiveEvents(newActive.view);
 
         // `startPreloadXAsync` already catches its own errors internally;
@@ -583,14 +593,21 @@ export class FoliatePreloadCoordinator {
     }
 
     private _dispatchSyntheticActiveEvents(view: View): void {
-        // Replay the `load` so FoliateBridge re-attaches to the new active (its real
-        // load fired during preload, filtered out while it wasn't active).
-        const contents = view.renderer?.getContents();
-        const doc = contents?.[0]?.doc;
-        if (doc) {
-            view.dispatchEvent(new CustomEvent('load', {
-                detail: { doc, index: contents[0].index },
-            }));
+        // Replay the `load` of each document so FoliateBridge re-attaches to
+        // the new active (its real load fired during preload, filtered out
+        // while it wasn't active). A spread holds two documents, each of
+        // which needs its listeners.
+        for (const { doc, index } of view.renderer?.getContents() ?? []) {
+            view.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }));
+        }
+
+        // A spread has no `render()` to force and no column to be stale
+        // (gotcha #43): its position is replayed as the `relocate` foliate
+        // sent when it landed. The active view then reports it once, as
+        // `goTo` onto the spread it already stands on sends none.
+        if (view.isFixedLayout) {
+            view.dispatchEvent(new CustomEvent('relocate', { detail: view.lastLocation }));
+            return;
         }
 
         // [gotcha-23] Force a re-columnize at the now-active container width — a
@@ -611,14 +628,9 @@ export class FoliatePreloadCoordinator {
         const openBookAsync = this._openBookAsync;
         if (!openBookAsync) return;
 
-        const activeBook = this._activeSlot.view.book;
-        if (!activeBook) return;
+        if (!this._activeSlot.view.book) return;
 
-        const targetIndex = this._findAdjacentLinearIndex(
-            activeBook.sections,
-            currentSectionIndex,
-            dir,
-        );
+        const targetIndex = this._findAdjacentKey(currentSectionIndex, dir);
         if (targetIndex === null) return;
 
         await this._preloadSectionAsync(slot, openBookAsync, targetIndex, dir);
@@ -777,8 +789,9 @@ export class FoliatePreloadCoordinator {
         }
         // A READY slot holding the section was read from already, so a slot
         // here holding it is still loading it.
+        const key = this._slotKeyOf(index);
         const slot = [this._prevSlot, this._nextSlot, ...this._voiceSlots]
-            .find((candidate) => candidate.sectionIndex === index) ?? this._startVoiceSlot(index);
+            .find((candidate) => candidate.sectionIndex === key) ?? this._startVoiceSlot(index);
         if (slot === null) return null;
         const { load } = slot;
         await load.done;
@@ -890,18 +903,21 @@ export class FoliatePreloadCoordinator {
      * image-decode cache (SVGImageElement has no `decode()` method).
      */
     private async _awaitImagesDecodedAsync(slot: FoliatePreloadSlotEntity): Promise<void> {
-        const contents = slot.view.renderer.getContents();
-        const doc = contents[0]?.doc;
-        if (!doc) return;
+        const promises = slot.view.renderer.getContents()
+            .flatMap((content) => this._startImageDecodes(content.doc));
+        if (promises.length === 0) return;
 
+        await Promise.all(promises);
+    }
+
+    /** Starts decoding the images of [doc], a document of a slot, and gives a promise for each. */
+    private _startImageDecodes(doc: Document): Array<Promise<unknown>> {
         const htmlImages = Array.from(
             doc.querySelectorAll<HTMLImageElement>('img'),
         );
         const svgImages = Array.from(
             doc.querySelectorAll<SVGImageElement>('image'),
         );
-        if (htmlImages.length === 0 && svgImages.length === 0) return;
-
         const promises: Promise<unknown>[] = htmlImages.map(
             (img) => img.decode().catch((e) => {
                 console.warn('[Preload] image decode failed', img.src, e);
@@ -921,7 +937,35 @@ export class FoliatePreloadCoordinator {
             }));
         });
 
-        await Promise.all(promises);
+        return promises;
+    }
+
+    /**
+     * The section a turn from [current] in [dir] goes to: on a fixed-layout
+     * book the key of the spread before or after the one [current] is in,
+     * on a reflowed one the nearest section in the reading order. `null`
+     * past either end of the book.
+     */
+    private _findAdjacentKey(current: number, dir: 1 | -1): number | null {
+        const { view } = this._activeSlot;
+        if (view.isFixedLayout) {
+            return this._spreadFinder.findNeighbourKey(view.renderer, view.book, current, dir);
+        }
+        return this._findAdjacentLinearIndex(view.book.sections, current, dir);
+    }
+
+    /**
+     * The key the slots know section [index] by: on a fixed-layout book the
+     * smallest index in the spread that holds it, [index] itself for a
+     * section no spread holds (no slot holds that one either) and on a
+     * reflowed book.
+     */
+    private _slotKeyOf(index: number): number {
+        const { view } = this._activeSlot;
+        if (!view.isFixedLayout) {
+            return index;
+        }
+        return this._spreadFinder.findKey(view.renderer, view.book, index) ?? index;
     }
 
     private _findAdjacentLinearIndex(

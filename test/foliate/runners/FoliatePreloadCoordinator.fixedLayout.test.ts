@@ -104,7 +104,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
     });
 
     describe('what the slots hold', () => {
-        it.skip('[S8] the neighbours of a spread in the middle are the spreads either side, each on its first page (not implemented yet)', async () => {
+        it('[S8] the neighbours of a spread in the middle are the spreads either side, each on its first page', async () => {
             await openAtAsync(3);
 
             expect([
@@ -115,7 +115,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [1, 2], [5, 6]]);
         });
 
-        it.skip('[S10] a section that is the right page of the spread in the next slot is read from that slot, and no view is opened (not implemented yet)', async () => {
+        it('[S10] a section that is the right page of the spread in the next slot is read from that slot, and no view is opened', async () => {
             await openAtAsync(1);
             const viewsBefore = createdViews.length;
             const nextView = findSlotView(FoliateSlotRoleEnum.Next);
@@ -127,7 +127,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(createdViews).toHaveLength(viewsBefore);
         });
 
-        it.skip('[S10] the right page of the spread in view is read from the view in viewport (not implemented yet)', async () => {
+        it('[S10] the right page of the spread in view is read from the view in viewport', async () => {
             await openAtAsync(1);
             const second = findSlotView(FoliateSlotRoleEnum.Active).findLayout().getContents().find((content) => content.index === 2)!;
             const viewsBefore = createdViews.length;
@@ -138,7 +138,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(createdViews).toHaveLength(viewsBefore);
         });
 
-        it.skip('[S2] the document of either page of the spread in view is the active document of its section, and a section on no shown page has none (not implemented yet)', async () => {
+        it('[S2] the document of either page of the spread in view is the active document of its section, and a section on no shown page has none', async () => {
             await openAtAsync(1);
             const [first, second] = findSlotView(FoliateSlotRoleEnum.Active).findLayout().getContents();
 
@@ -149,14 +149,14 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             ]).toEqual([true, true, null]);
         });
 
-        it.skip('[B1] a book of one spread preloads nothing, either way (not implemented yet)', async () => {
+        it('[B1] a book of one spread preloads nothing, either way', async () => {
             await openAtAsync(0, 1);
 
             expect([coordinator.getPrevSlotState(), coordinator.getNextSlotState()])
                 .toEqual([FoliateSlotStateEnum.Idle, FoliateSlotStateEnum.Idle]);
         });
 
-        it.skip('[B2] the last spread has no next slot and the first has no previous one (not implemented yet)', async () => {
+        it('[B2] the last spread has no next slot and the first has no previous one', async () => {
             await openAtAsync(6);
             const atEnd = [coordinator.getPrevSlotState(), coordinator.getNextSlotState()];
 
@@ -169,7 +169,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             ]);
         });
 
-        it.skip('[B9] the neighbours skip a section that is in no spread, and no slot holds it (not implemented yet)', async () => {
+        it('[B9] the neighbours skip a section that is in no spread, and no slot holds it', async () => {
             await openAtAsync(2, 5, CENTER_PLACEMENTS);
 
             expect([
@@ -180,7 +180,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [0], [3, 4]]);
         });
 
-        it.skip('[B9] from the spread before the gap, the next slot holds the spread after it (not implemented yet)', async () => {
+        it('[B9] from the spread before the gap, the next slot holds the spread after it', async () => {
             await openAtAsync(0, 5, CENTER_PLACEMENTS);
 
             expect(listShownSections(findSlotView(FoliateSlotRoleEnum.Next))).toEqual([2]);
@@ -188,7 +188,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
     });
 
     describe('taking a slot over', () => {
-        it.skip('[S8] the next spread comes into view as it stands, and the spread left is the previous slot at once (not implemented yet)', async () => {
+        it('[S8] the next spread comes into view as it stands, and the spread left is the previous slot at once', async () => {
             await openAtAsync(3);
             const before = findSlotView(FoliateSlotRoleEnum.Active);
             const next = findSlotView(FoliateSlotRoleEnum.Next);
@@ -203,7 +203,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             ]).toEqual([next, before, nextOpens]);
         });
 
-        it.skip('[S8] turning straight back brings in the view that was left, with no reload (not implemented yet)', async () => {
+        it('[S8] turning straight back brings in the view that was left, with no reload', async () => {
             await openAtAsync(3);
             const before = findSlotView(FoliateSlotRoleEnum.Active);
             const opens = before.open.mock.calls.length;
@@ -216,7 +216,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(before.open.mock.calls.length).toBe(opens);
         });
 
-        it.skip('[S14] standing on the second page of a spread, a turn forward and straight back bring in the same view, asked for by either page (not implemented yet)', async () => {
+        it('[S14] standing on the second page of a spread, a turn forward and straight back bring in the same view, asked for by either page', async () => {
             await openAtAsync(1);
             const before = findSlotView(FoliateSlotRoleEnum.Active);
             const opens = before.open.mock.calls.length;
@@ -231,7 +231,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(before.open.mock.calls.length).toBe(opens);
         });
 
-        it.skip('[S9] every document of the spread brought in loads again for the listeners of the view, both pages (not implemented yet)', async () => {
+        it('[S9] every document of the spread brought in loads again for the listeners of the view, both pages', async () => {
             await openAtAsync(1);
             const next = findSlotView(FoliateSlotRoleEnum.Next);
             const loaded: number[] = [];
@@ -244,7 +244,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(loaded.sort()).toEqual([3, 4]);
         });
 
-        it.skip('[F4] a spread has no render to force, and the position it stands at is reported once, as a relocate (not implemented yet)', async () => {
+        it('[F4] a spread has no render to force, and the position it stands at is reported once, as a relocate', async () => {
             await openAtAsync(1);
             const next = findSlotView(FoliateSlotRoleEnum.Next);
             const relocated: number[] = [];
@@ -257,7 +257,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
             expect(relocated).toEqual([3]);
         });
 
-        it.skip('a section no slot holds changes nothing (not implemented yet)', async () => {
+        it('a section no slot holds changes nothing', async () => {
             await openAtAsync(3);
             const active = findSlotView(FoliateSlotRoleEnum.Active);
 
@@ -268,7 +268,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
     });
 
     describe('a spread that fails to preload', () => {
-        it.skip('[F2] its slot is given up with one warning, and nothing is taken over from it (not implemented yet)', async () => {
+        it('[F2] its slot is given up with one warning, and nothing is taken over from it', async () => {
             coordinator.setBookOpener(async () => buildFixedLayoutBook(
                 PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both,
             ));
@@ -287,7 +287,7 @@ describe('FoliatePreloadCoordinator over a fixed-layout book', () => {
     });
 
     describe('no voice slot', () => {
-        it.skip('[B5] a voice following spread after spread, started and ended again and again, leaves only the three slots (not implemented yet)', async () => {
+        it('[B5] a voice following spread after spread, started and ended again and again, leaves only the three slots', async () => {
             await openAtAsync(1);
 
             for (const section of [3, 4, 5, 6, 3]) {
