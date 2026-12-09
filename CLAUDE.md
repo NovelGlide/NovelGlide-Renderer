@@ -490,26 +490,54 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `IgnorePlugin` no longer drops it) and `FoliateBridge` must not import it
     (it registers its element when evaluated, and `jest.resetModules()` would
     define it twice): `FoliateFixedLayoutPlaceFinder` tells it by `getSpreadOf`.
-    `FixedLayout` has no pages, columns, `#container`, overlayer, writing
-    mode, `atStart` or `setStyles`, and its spread is a pair of iframes, one
-    of them an SVG with no `body` when a spine item is a picture. So with
-    `FoliateBridge.isFixedLayout` (`view.isFixedLayout`) set: `setState` says
-    1 / 1 pages, the start and end from the spread
-    (`FoliateFixedLayoutPlaceFinder`), `bookFraction` 1 on the last spread
-    (foliate reports where the section starts), `actualColumnCount` the
-    frames on screen and `canSpread` false; no slot is preloaded or kept for
-    a voice, no cached setting or stylesheet reaches the renderer,
-    `setMaxColumnCount` / `setMaxInlineSize` start no layout settle, and the
-    start page is not realigned (#13) or re-columnized (#23). A loaded
-    document gets the swipe blocker and nothing else: no image tap (#18),
-    selection, lookup (#42), text style, reading aid, highlight, footnote
-    (`ReaderDocumentLoadedRunner`, `ReaderActiveSectionLoadedRunner`); font
-    size, line height, colour and justification write nothing; a search
-    result is only a place to go to (no overlayer to wait for); a request for
-    sentences is answered `readAloudSentencesFailed`, a highlight or follow
-    does nothing; `FoliateChapterResizeWatcher` skips a document with no
-    `body`. A spine item that is a bare JPEG or PNG is a document the browser
-    writes, with its own `<meta name="viewport" content="width=device-width…">`;
+    `FixedLayout` has no pages, columns, `#container`, writing mode, `atStart`
+    or `setStyles`, its `getContents()` holds `{doc}` and no `index` or
+    `overlayer`, and its spread is a pair of iframes, one of them an SVG with no
+    `body` when a spine item is a picture. What the bridge does about it, with
+    `FoliateBridge.isFixedLayout` (`view.isFixedLayout`) set:
+    - **Shape.** The reader chooses one page or a pair, never the book
+      (`FoliateFixedLayoutShaper`): a pair when `setMaxColumnCount` asked for two
+      and the container passes the paginator's own width test, whatever the
+      book's `rendition.spread` says; `canSpread` is that test. `FixedLayout.open`
+      builds its spreads once from `rendition.spread`, so a change of the request
+      or of the width closes the view and opens the book again in the new shape
+      on the same section (`_reshapeFixedLayoutAsync`, a jump under the page-move
+      lock).
+    - **`setState` keeps its fields.** The page is the spread, a pair counting as
+      one; the chapter is the run of sections the table of contents marks
+      (`FoliateFixedLayoutChapterFinder`), counted in spreads; `bookFraction` is
+      1 on the last spread (foliate reports where the section starts);
+      `actualColumnCount` is the frames on screen.
+    - **The overlayer is ours.** `FixedLayout` never asks `View` for one, so
+      `FoliateFixedLayoutOverlayMounter` (installed by `FoliatePatchInstaller` as
+      a wrap of the element's `dispatchEvent` and `getContents`) dispatches
+      `create-overlayer` before any `load` listener hears the event, puts the SVG
+      in the frame's wrapper and fits its `viewBox` to the frame's scaled size on
+      each change of the frame's `style`. The SVG has no transform of its own,
+      so `TextMarkService`'s blend still inverts the text under it (checked in
+      Chromium with the frame at scale 0.75).
+    - **Scale.** The iframe is scaled by a CSS `transform`; pointer coordinates
+      and range rects are in the frame's own px, so a distance in screen px is
+      the scale times it (`SharedFrameScaleReader`). Image tap and lookup judge
+      their slop in screen px and lookup's popover rect is scaled.
+    - **Per-document features run as on a reflowed page**, except what writes a
+      text style: swipe blocker, image tap (#18: a tap needs a primary pointer, a
+      hold under 500 ms and a move within 10 screen px, so a swipe, a long press
+      and a second finger open nothing), selection, lookup (#42), highlights
+      (restored on every loaded page), search marks, and the footnote sheet
+      (its temporary view opens the book through
+      `FoliateFixedLayoutShaper.showAlone`, a one-page shape, so only the note's
+      page loads) are attached. Font size, line height, colour, justification,
+      `applyStyleOnLoad` and the reading aid's spacing write nothing; a
+      document with no `body` (an SVG page) reports no book script.
+    - **Still standing down:** no slot is preloaded or kept for a voice, and no
+      cached setting or stylesheet reaches the renderer; `setMaxColumnCount` /
+      `setMaxInlineSize` start no layout settle; the start page is not realigned
+      (#13) or re-columnized (#23); read-aloud answers `readAloudSentencesFailed`
+      and a highlight or follow does nothing; the reading aid draws nothing.
+      `FoliateChapterResizeWatcher` skips a document with no `body`.
+    A spine item that is a bare JPEG or PNG is a document the browser writes,
+    with its own `<meta name="viewport" content="width=device-width…">`;
     foliate's `getViewport` reads that before the image's size, gets NaN, and
     draws a small cropped strip, so `FoliateImageDocumentViewportRepairer` takes
     the meta out in the `load` event, which foliate dispatches before it reads
