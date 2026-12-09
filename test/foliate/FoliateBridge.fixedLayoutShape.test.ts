@@ -272,5 +272,27 @@ describe('how a fixed-layout book groups its pages', () => {
 
             expect(page.findActiveView().close).not.toHaveBeenCalled();
         });
+
+        it.each([
+            ['a request for two columns', (): void => ask(2)],
+            ['a new column limit', (): void => page.graph.foliateBridge.setMaxInlineSize(640)],
+            ['a resize of the container', (): void => page.reportContainerSize(1000, 700)],
+        ])('does not read the container\'s width for a reflowed book on %s: no regroup is asked for', async (_name, change) => {
+            openAsReflowed();
+            const view = page.findActiveView();
+            const host = document.createElement('div');
+            const container = document.createElement('div');
+            container.id = 'container';
+            host.attachShadow({ mode: 'open' }).appendChild(container);
+            document.body.appendChild(host);
+            view.renderer = Object.assign(view.renderer, { shadowRoot: host.shadowRoot });
+            await page.graph.flutter.sendMainAsync({});
+            page.loadSectionInView(page.createSectionDocument(), 0);
+            const measure = jest.spyOn(view, 'getBoundingClientRect');
+            change();
+            await page.settleAsync();
+
+            expect(measure).not.toHaveBeenCalled();
+        });
     });
 });
