@@ -24,6 +24,10 @@ import {
 import { buildSectionCfi } from '../support/FoliateCfi';
 import { FakeResolvedCfi } from '../support/FakeLaidOutSectionBridge';
 import { layOut, tearDownLayout, type FakeSheet } from '../support/FakeLayout';
+import { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
+import { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
+import { FoliateVoicePageMoveError } from '@src/foliate/entities/FoliateVoicePageMoveError';
+import { ReadAloudPageFollower } from '@src/read-aloud/runners/ReadAloudPageFollower';
 import { FoliatePatchInstaller } from '@src/foliate/runners/FoliatePatchInstaller';
 
 /**
@@ -97,6 +101,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         return Object.assign(book, {
             toc: CHAPTER_STARTS.map((start) => ({ label: `c${start}`, href: String(start) })),
             splitTOCHref: async (href: string) => [href, ''],
+            resolveHref: (href: string) => ({ index: Number(href), anchor: () => 0 as const }),
         });
     }
 
@@ -222,7 +227,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findViewIn('active'), before.open.mock.calls.length, findShownSection()]).toEqual([before, opens, 3]);
         });
 
-        it.skip('[F4] the spread taken over tells Flutter its place once and throws nothing (not implemented yet)', async () => {
+        it('[F4] the spread taken over tells Flutter its place once and throws nothing', async () => {
             await openAtAsync(3);
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             page.sent.mockClear();
@@ -231,7 +236,8 @@ describe('a fixed-layout book as a reflowed one is', () => {
             await settleRoundsAsync();
 
             expect(page.listSentOf('setState')).toHaveLength(1);
-            expect(findLatestState()).toMatchObject({ chapterCurrentPage: 4, chapterTotalPage: 4 });
+            // Spread 5 is the second of the two spreads of the chapter of sections 4-6.
+            expect(findLatestState()).toMatchObject({ chapterCurrentPage: 2, chapterTotalPage: 2 });
             expect(consoleError).not.toHaveBeenCalled();
         });
     });
@@ -352,7 +358,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
     });
 
     describe('a section that is in no spread', () => {
-        it.skip('[B9] pages turn past it forward and back, with nothing thrown (not implemented yet)', async () => {
+        it('[B9] pages turn past it forward and back, with nothing thrown', async () => {
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
             const seen: number[] = [];
@@ -376,19 +382,33 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(findShownSection()).toBe(0);
         });
 
-        it.skip('[B9] a voice following into it leaves the screen where it is with one warning, and the page-move lock is free for the next turn (not implemented yet)', async () => {
+        it('[B9] a voice following into it is refused by the bridge, the screen stays and the page-move lock is free for the next turn', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
-            const warn = jest.spyOn(console, 'warn');
-            warn.mockClear();
+            const move = new FoliateVoiceMoveEntity(
+                {}, '1@x', new FoliateGoToTargetEntity(1, () => document.createRange()), 0, false, () => undefined,
+            );
 
-            await expect(page.graph.foliateBridge.followVoiceAsync({
-                key: '1@x', target: { index: 1, anchor: () => 0 },
-            } as never)).resolves.toBeUndefined();
+            await expect(page.graph.foliateBridge.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveError);
+            const shownAfterRefusal = findShownSection();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect(warn).toHaveBeenCalledTimes(1);
-            expect(findShownSection()).toBe(2);
+            expect([shownAfterRefusal, findShownSection(), page.graph.foliateBridge.isViewSettled]).toEqual([0, 2, true]);
+        });
+
+        it('[B9] the narration following into it logs one warning and says nothing to the reader, whose next turn goes on', async () => {
+            await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
+            const warn = jest.spyOn(console, 'warn');
+            warn.mockClear();
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+            await expect(new ReadAloudPageFollower(page.graph.foliateBridge)
+                .followAnchorAsync(1, () => document.createRange(), '1@x')).resolves.toBeUndefined();
+            await page.graph.flutter.sendNextPageAsync();
+            await settleRoundsAsync();
+
+            expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual(['[Narration] follow goTo failed']);
+            expect([findShownSection(), consoleError.mock.calls]).toEqual([2, []]);
         });
     });
 
@@ -524,19 +544,19 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([route, (data.sentences as Array<{ text: string }>)[0].text]).toEqual(['readAloudSentences', '第0頁。']);
         });
 
-        it.skip('[S4] the voice reaching the next spread brings the preloaded view in, and Flutter is told its page, end and position (not implemented yet)', async () => {
+        it('[S4] the voice reaching the next spread brings the preloaded view in, and Flutter is told its page, end and position', async () => {
             await openAtAsync(3);
             const next = findViewIn('next');
             page.sent.mockClear();
 
-            await page.graph.foliateBridge.followVoiceAsync({
-                key: '5@x', target: { index: 5, anchor: () => 0 },
-            } as never);
+            await page.graph.foliateBridge.followVoiceAsync(new FoliateVoiceMoveEntity(
+                {}, '5@x', new FoliateGoToTargetEntity(5, () => document.createRange()), 0, false, () => undefined,
+            ));
             await settleRoundsAsync();
 
             expect(findViewIn('active')).toBe(next);
             expect(findLatestState()).toMatchObject({
-                startCfi: buildFixedLayoutCfi(5), chapterCurrentPage: 4, chapterTotalPage: 4, atEnd: true,
+                startCfi: buildFixedLayoutCfi(5), chapterCurrentPage: 2, chapterTotalPage: 2, atEnd: true,
             });
         });
 

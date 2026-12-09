@@ -317,9 +317,11 @@ describe('a fixed-layout book', () => {
             expect(recolumnize).toHaveBeenCalled();
         });
 
-        it.skip('[S8] a page turn with no neighbour preloaded is left to FixedLayout, as the old fallback (not implemented yet)', async () => {
+        it('[S8] a page turn with no neighbour preloaded is left to FixedLayout, as the old fallback', async () => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
+            // The neighbour's preload never finishes, so there is nothing to swap in.
+            page.views[2].open.mockImplementationOnce(() => new Promise<void>(() => undefined));
             await relocateToAsync(renderer, 0, 0);
             const log = jest.spyOn(console, 'log');
             log.mockClear();
