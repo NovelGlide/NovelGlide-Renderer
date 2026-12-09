@@ -12,7 +12,7 @@ code cannot tell you. Other docs:
   (a `package.json` version bump merged into `main` releases itself once CI
   passes; what it publishes and how an app pins the Dart package), licence.
 - `dart/README.md`: how an app uses the Dart package.
-- `docs/architecture.md`: folders, names, import direction and the four lint
+- `docs/architecture.md`: folders, names, import direction and the five lint
   rules that hold them.
 - `docs/testing.md`: how the tests, the lint-rule tests and mutation testing run.
 - `SECURITY.md`: untrusted input, upstream advisories, what never reaches a log.
@@ -43,7 +43,7 @@ code cannot tell you. Other docs:
 - Dart package (`dart/`): `npm run build:dart` builds the page and copies
   `dist/` to `dart/renderer/` (gitignored), which its tests serve; then, in
   `dart/`, `flutter pub get`, `dart format`, `dart run dart_lints` (the shared
-  `dart_lints` rules, flags in `dart_lints.yaml`; the four ESLint rules do not
+  `dart_lints` rules, flags in `dart_lints.yaml`; the five ESLint rules do not
   reach it), `dart run build_runner build` and `flutter test`. Generated
   `*.freezed.dart` / `*.g.dart` files are committed (pub does not run
   `build_runner` for a git dependency) and CI fails when they are stale. Every
@@ -88,7 +88,7 @@ device's native console.
 ## Services
 
 The folders, names and import directions are in `docs/architecture.md`; the
-four lint rules hold them. Every module has its own `domain/` and `data/`, as
+five lint rules hold them. Every module has its own `domain/` and `data/`, as
 in the Flutter app: a Service reaches the host, foliate or a dictionary only
 through an interface in `domain/repositories/`. This section holds how the
 container wires the page.
@@ -109,12 +109,15 @@ container wires the page.
   itself. A part a Service builds with `new` takes its dependencies as listed
   parameters instead, no object. Do not add a part for a step of a Service:
   it goes in the Service. `domain/services/` holds only Services; pure
-  logic a Service builds (language rules, sentence splitting) is a
+  logic a Service builds (the reading aid's language rules and finders) is a
   role-named class in `domain/services/<module>/`, and anything that touches
-  the DOM, the layout, drawing or foliate's book goes behind a repository
-  (`BookTextDocumentRepository`, `ReadAloudTextRepository`,
-  `ReadAloudHighlightRepository`, `ReadingAidDrawingRepository`,
-  `TextMarkDrawingRepository`), its pieces in `data/data_sources/`.
+  the DOM, the layout, drawing, an event or foliate's book goes behind a
+  repository (the list is in `docs/architecture.md`), its pieces in
+  `data/data_sources/`; no `domain/` file touches the DOM
+  (`no-dom-in-domain`). A repository holds no Service (`layer-direction`):
+  an event comes back through a `Listener` interface the Service implements,
+  and what a drawing needs of another feature comes in as an entity the
+  Service builds (`TextMarkReadingAidAreasEntity`).
 - Each feature that talks to the host has a `<Prefix>HostRepository` and its
   `<Prefix>HostRepositoryImpl`: the routes it registers (`listen…`, a
   malformed payload warned of and dropped) and the messages it sends
@@ -201,7 +204,9 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   `ReadingAidService.isDrawingZhuyinInDocument` holds, each box reaches over the
   column `ReadingAidZhuyinDrawDataSource.findZhuyinColumnBox` gives, the same one
   `ReadingAidZhuyinDrawDataSource.drawReading` draws in. The drawing asks on every draw: the answer changes with the aid's
-  switch and mode. The pinyin and kana the aid draws above the text (right
+  switch and mode. It asks through the `TextMarkReadingAidAreasEntity`
+  `TextMarkService` builds over `ReadingAidService` and hands to every paint
+  and erase; the drawing holds no Service. The pinyin and kana the aid draws above the text (right
   of it in vertical text) sit in the line gap, but their descenders reach
   into the characters' box and the box reaches out past it (below), so
   each box has every one of them it meets cut out, however much it meets
@@ -287,11 +292,13 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   `FoliateReaderRepositoryImpl` hands it to foliate once, through
   `FoliatePreloadDataSource.broadcastStyles`, whose cache gives it to views opened
   later. What changes is a variable on each document's root, as an inline
-  style, with no fallback in the rules: `TextStyleService` writes
+  style, with no fallback in the rules: `TextStyleService` writes (through
+  `TextStyleDocumentRepository`)
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
   `--reader-font-color` and `--reader-theme-font-color` on every loaded
   document when one changes and on a document when it loads, before its
-  first layout; `TextMarkService` writes `--reader-page-color` (below). The
+  first layout; `TextMarkService` writes `--reader-page-color` (below,
+  through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view; the theme's font colour is always the theme's, for the

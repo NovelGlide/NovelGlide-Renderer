@@ -8,7 +8,7 @@ not by the rules below.
 `src/` follows the layering of the NovelGlide Flutter app: every module has
 its own `domain/` and `data/`, and the dependency runs
 `presentation → domain ← data` (the page has no presentation layer of its
-own: the host draws the controls). Four project lint rules in `eslint-rules/`
+own: the host draws the controls). Five project lint rules in `eslint-rules/`
 (tests in `eslint-rules/test/`, run by `npm run test:lint-rules`, which
 `npm run lint` runs first) hold it; no `eslint-disable` or config exception
 waives them. The folders are written down here and nowhere else.
@@ -39,12 +39,25 @@ A module holds only the folders it needs; a file sits in one of them, never
 at a module's or a layer's root, never nested deeper (the one nested folder
 is `domain/services/<module>/`).
 
-What touches the DOM, measures the layout, draws or reads foliate's book
-and view is data: a repository interface in `domain/repositories/`, its
-`RepositoryImpl` in `data/repositories/`, and the pieces it builds in
-`data/data_sources/` (`BookTextDocumentRepository`,
-`ReadAloudHighlightRepository`, `ReadingAidDrawingRepository`,
-`TextMarkDrawingRepository`). A value or a constant is an entity.
+What touches the DOM, measures the layout, draws, listens for an event or
+reads foliate's book and view is data: a repository interface in
+`domain/repositories/`, its `RepositoryImpl` in `data/repositories/`, and the
+pieces it builds in `data/data_sources/` (`BookTextDocumentRepository`,
+`ReadAloudHighlightRepository`, `ReadAloudTextRepository`,
+`ReadingAidDocumentRepository`, `ReadingAidDrawingRepository`,
+`TextMarkDrawingRepository`, `TextStyleDocumentRepository`,
+`LookupDocumentRepository`, `HighlightDocumentRepository`,
+`ImageTapImageRepository`, `FootnoteNoteRepository`,
+`PageNavigationSwipeRepository`). A Service keeps the rules and the state;
+the repository keeps none of either. An event reaches a Service through a
+`Listener` interface in `domain/repositories/` that the Service implements
+(`LookupTapListener`, `ImageTapPointerListener`, `FootnoteNoteListener`,
+`HighlightAnnotationListener`), handed entities read from the event, never
+the event's DOM. A value or a constant is an entity; an entity may carry a
+DOM object it was handed (a `Range`, a `Text`) for a repository to use, and
+functions a Service builds (`TextMarkReadingAidAreasEntity` hands the
+reading aid's answers to the text-mark drawing without the drawing holding
+`ReadingAidService`).
 
 ## Names
 
@@ -59,6 +72,15 @@ is free of the folder's ending.
 - `domain/` imports no `data/`, of any module, not even as a type. A Service
   reaches the host, foliate or a dictionary through a repository interface in
   `domain/repositories/`, and the container hands it the implementation.
+- `domain/` never touches the DOM, the layout or the browser: no value use
+  of a browser global (`document`, `window`, `getComputedStyle`, `Node`,
+  `DOMRect`, …) and no member only the DOM has (`createRange`,
+  `addEventListener`, `getBoundingClientRect`, `parentElement`, …). DOM types
+  are free: a domain file names them and passes on what it was handed.
+- `data/` imports no Service, of any module, not even as a type: a
+  repository depending on a Service means a rule sits in the wrong place.
+  What a repository needs from a Service comes in as an argument (an entity,
+  or a listener the Service implements).
 - `domain/entities/` and `domain/exceptions/` import no service or repository;
   a repository interface imports no service. `data/data_transfer_objects/`
   imports no data source or repository.
@@ -75,13 +97,14 @@ is free of the folder's ending.
   host calls `receive` on it) and `window.foliateReaderRepository` are read and
   written only in `app/`.
 
-## The four rules
+## The five rules
 
 | Rule | Blocks |
 |---|---|
 | `novel-glide/name-matches-folder` | A file outside the folders above; an exported class, interface, enum or type not starting with the module's Prefix; the endings of the table above; a `types/` file that is not `.d.ts`; an export form other than the two allowed below |
 | `novel-glide/module-boundary` | `core/` importing a feature; a module importing `app/`; a module importing another module's file outside its `domain/` and `types/`, except a `data/` file importing `core/`'s `data/` |
-| `novel-glide/layer-direction` | `domain/` importing `data/`; entities or exceptions importing a service or repository, a repository importing a service; a DTO importing a data source or repository; `domain/` importing a foliate value other than `@foliate/overlayer.js` |
+| `novel-glide/layer-direction` | `domain/` importing `data/`; `data/` importing a Service; entities or exceptions importing a service or repository, a repository importing a service; a DTO importing a data source or repository; `domain/` importing a foliate value other than `@foliate/overlayer.js` |
+| `novel-glide/no-dom-in-domain` | In `core/` and `features/` `domain/`: a value reference to a browser global (`typeof x` in a type is free), or a member in its list of members only the DOM has, reached as `.x` or `['x']` |
 | `novel-glide/flutter-channel-in-data` | `FlutterChannelDataSource` imported outside `data/` and `app/`; `window.communicationService` or `window.foliateReaderRepository` read or written outside `app/` |
 
 ### How a file is judged
@@ -126,6 +149,11 @@ is free of the folder's ending.
   are not looked at.
 - `layer-direction` looks at `domain/` and `data/` files only; its kind checks
   apply whichever module the target is in.
+- `no-dom-in-domain` leaves out members that ordinary values share (`style`,
+  `remove`, `contains`, `data`, `add`), so it cannot catch every DOM use: it
+  catches the ones no value of ours has. The two lists are in
+  `eslint-rules/no-dom-in-domain.js`; a local named like a global
+  (`const document = …`) is not the global.
 - The window half of `flutter-channel-in-data` blocks `.x`, `['x']` and
   destructuring (`const { communicationService } = window`) on `window` and
   `globalThis`. Other members (`window.appApi`, `addEventListener`) and a
