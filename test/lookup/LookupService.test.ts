@@ -1513,6 +1513,38 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         expect(mockSend).not.toHaveBeenCalled();
     });
 
+    it('a finger that travels 20 document px down is a tap on a page drawn at a third of its size '
+        + '(7 screen px) and a drag on a page drawn at its size', async () => {
+        const foliateBridge = makeMinimalFoliateBridge();
+        const buildFrame = (boxWidth: number): object => ({
+            clientWidth: 600,
+            getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
+        });
+        const service = new LookupService(buildLookupDependencies(foliateBridge));
+        const tapDownAsync = async (doc: Document): Promise<void> => {
+            (service as any)._onPointerDown(new FakePointer(50, 50, doc.body));
+            (service as any)._onPointerUp(doc, new FakePointer(50, 70, doc.body));
+            await settleAsync();
+        };
+
+        const shrunk = buildTappableDoc(foliateBridge, '漢', 0).doc;
+        Object.defineProperty(shrunk, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(200) },
+        });
+        foliateBridge.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(shrunk, 0)]);
+        await tapDownAsync(shrunk);
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
+
+        mockSend.mockClear();
+        const unscaled = buildTappableDoc(foliateBridge, '漢', 0).doc;
+        Object.defineProperty(unscaled, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(600) },
+        });
+        foliateBridge.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(unscaled, 0)]);
+        await tapDownAsync(unscaled);
+        expect(mockSend).not.toHaveBeenCalled();
+    });
+
     it('a browser that answers the tap with a caret position (not a range) is looked up at that position', async () => {
         const foliateBridge = makeMinimalFoliateBridge();
         const { doc, textNode } = buildTappableDoc(foliateBridge, '中文', 0);
