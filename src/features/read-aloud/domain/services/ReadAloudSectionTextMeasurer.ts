@@ -1,6 +1,6 @@
-import { ReadAloudElementRangeDto } from '../../data/data_transfer_objects/ReadAloudElementRangeDto';
-import { ReadAloudElementRangesDto } from '../../data/data_transfer_objects/ReadAloudElementRangesDto';
-import { ReadAloudOffsetInRangeDto } from '../../data/data_transfer_objects/ReadAloudOffsetInRangeDto';
+import { ReadAloudElementRangeEntity } from '../../domain/entities/ReadAloudElementRangeEntity';
+import { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudElementRangesEntity';
+import { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
 import type { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
 import { ReadAloudBlockTextSliceEntity } from '../entities/ReadAloudBlockTextSliceEntity';
 import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
@@ -38,8 +38,8 @@ export class ReadAloudSectionTextMeasurer {
     buildElementRangesReply(
         requestId: string,
         elementIds: readonly string[],
-    ): ReadAloudElementRangesDto {
-        return new ReadAloudElementRangesDto(
+    ): ReadAloudElementRangesEntity {
+        return new ReadAloudElementRangesEntity(
             requestId,
             elementIds.map((elementId) => this._findElementRange(elementId)),
         );
@@ -54,18 +54,18 @@ export class ReadAloudSectionTextMeasurer {
         start: Range,
         end: Range,
         point: Range,
-    ): ReadAloudOffsetInRangeDto {
+    ): ReadAloudOffsetInRangeEntity {
         // `compareBoundaryPoints` gives 1 exactly for a place after [end]; at
         // [end] itself either range counts the same.
         const until = point.compareBoundaryPoints(Range.START_TO_START, end) === 1 ? end : point;
-        return new ReadAloudOffsetInRangeDto(
+        return new ReadAloudOffsetInRangeEntity(
             requestId,
             this._countCleaned(this._sliceBetween(start, until)),
         );
     }
 
     /** Null when the section has no element [elementId], or none of its text is read. */
-    private _findElementRange(elementId: string): ReadAloudElementRangeDto | null {
+    private _findElementRange(elementId: string): ReadAloudElementRangeEntity | null {
         const element = this._doc.getElementById(elementId);
         if (element === null) {
             return null;
@@ -81,7 +81,7 @@ export class ReadAloudSectionTextMeasurer {
         const first = slices[0];
         const last = slices[slices.length - 1];
         const lastPosition = last.reading.positions[last.endOffset - 1];
-        return new ReadAloudElementRangeDto(
+        return new ReadAloudElementRangeEntity(
             elementId,
             this._cfiWriter.writeCfi(first.reading.positions[first.startOffset]),
             this._cfiWriter.writeCfi(

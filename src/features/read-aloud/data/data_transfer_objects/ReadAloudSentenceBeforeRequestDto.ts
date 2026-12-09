@@ -1,3 +1,4 @@
+import { ReadAloudSentenceBeforeRequestEntity } from '../../domain/entities/ReadAloudSentenceBeforeRequestEntity';
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
@@ -22,5 +23,10 @@ export class ReadAloudSentenceBeforeRequestDto {
             return null;
         }
         return new ReadAloudSentenceBeforeRequestDto(requestId, sectionHref, cfi);
+    }
+
+    /** The request as the domain reads it. */
+    toEntity(): ReadAloudSentenceBeforeRequestEntity {
+        return new ReadAloudSentenceBeforeRequestEntity(this.requestId, this.sectionHref, this.cfi);
     }
 }

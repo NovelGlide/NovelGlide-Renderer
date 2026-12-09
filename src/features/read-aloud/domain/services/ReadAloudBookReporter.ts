@@ -1,7 +1,7 @@
-import { ReadAloudCurrentSectionDto } from '../../data/data_transfer_objects/ReadAloudCurrentSectionDto';
-import { ReadAloudSpineDto } from '../../data/data_transfer_objects/ReadAloudSpineDto';
-import { ReadAloudSpineSectionDto } from '../../data/data_transfer_objects/ReadAloudSpineSectionDto';
-import { ReadAloudTocDto } from '../../data/data_transfer_objects/ReadAloudTocDto';
+import { ReadAloudCurrentSectionEntity } from '../../domain/entities/ReadAloudCurrentSectionEntity';
+import { ReadAloudSpineEntity } from '../../domain/entities/ReadAloudSpineEntity';
+import { ReadAloudSpineSectionEntity } from '../../domain/entities/ReadAloudSpineSectionEntity';
+import { ReadAloudTocEntity } from '../../domain/entities/ReadAloudTocEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
@@ -52,7 +52,7 @@ export class ReadAloudBookReporter {
      * takes the entry the reader labels its pages with; a section before the
      * first entry, or in a book with no TOC, is omitted.
      */
-    buildToc(): ReadAloudTocDto {
+    buildToc(): ReadAloudTocEntity {
         const { book } = this._foliateReaderRepository.view;
         const out: Record<string, string> = {};
 
@@ -82,7 +82,7 @@ export class ReadAloudBookReporter {
             }
         }
 
-        return new ReadAloudTocDto(out);
+        return new ReadAloudTocEntity(out);
     }
 
     /**
@@ -156,7 +156,7 @@ export class ReadAloudBookReporter {
      * caches the last value and, at narration start, begins at
      * the chapter it maps to.
      */
-    buildCurrentSection(): ReadAloudCurrentSectionDto | null {
+    buildCurrentSection(): ReadAloudCurrentSectionEntity | null {
         const index = this._foliateReaderRepository.findShownSectionIndex();
         if (index === null) {
             // Mid-navigation window with nothing laid out yet — the next
@@ -173,7 +173,7 @@ export class ReadAloudBookReporter {
         }
 
         this._lastReportedSectionHref = href;
-        return new ReadAloudCurrentSectionDto(href);
+        return new ReadAloudCurrentSectionEntity(href);
     }
 
     /**
@@ -183,13 +183,13 @@ export class ReadAloudBookReporter {
      * table of contents is no substitute: a chapter split across several
      * files is listed once, by its first.
      */
-    buildSpine(): ReadAloudSpineDto {
+    buildSpine(): ReadAloudSpineEntity {
         const sections = this._foliateReaderRepository.view.book.sections.map(
-            (section) => new ReadAloudSpineSectionDto(
+            (section) => new ReadAloudSpineSectionEntity(
                 this._sectionHrefResolver.readSectionFileName(section.id),
                 section.linear !== 'no',
             ),
         );
-        return new ReadAloudSpineDto(sections);
+        return new ReadAloudSpineEntity(sections);
     }
 }

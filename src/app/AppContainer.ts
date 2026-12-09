@@ -25,6 +25,7 @@ import { LookupHostRepositoryImpl } from '../features/lookup/data/repositories/L
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
 import { ReadAloudService } from '../features/read-aloud/domain/services/ReadAloudService';
+import { ReadAloudHostRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
 import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
 import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
@@ -79,6 +80,7 @@ export interface AppCradle {
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly readAloudService: ReadAloudService;
+    readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
 }
 
 /**
@@ -134,6 +136,7 @@ export class AppContainer {
             textMarkService: asClass(TextMarkService).singleton(),
             textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
             readAloudService: asClass(ReadAloudService).singleton(),
+            readAloudHostRepository: asClass(ReadAloudHostRepositoryImpl).singleton(),
         });
 
         // Global DOM / blob: URL patches — must run before any view is created or any

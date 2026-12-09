@@ -4,7 +4,7 @@
  * code units of the cleaned text, as an element range's `length` counts them;
  * 0 for a position at or before the range's start.
  */
-export class ReadAloudOffsetInRangeDto {
+export class ReadAloudOffsetInRangeEntity {
     constructor(
         readonly requestId: string,
         readonly offset: number,

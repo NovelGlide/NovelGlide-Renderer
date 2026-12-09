@@ -1,6 +1,6 @@
 import * as CFI from '@foliate/epubcfi.js';
 
-import type { ReadAloudSentencesDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudSentencesDto';
+import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentencesEntity';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
@@ -170,7 +170,7 @@ async function flushAsync(): Promise<void> {
 }
 
 /** The data of the `readAloudSentences` reply to [requestId]. */
-async function waitForSentencesAsync(requestId: string): Promise<ReadAloudSentencesDto> {
+async function waitForSentencesAsync(requestId: string): Promise<ReadAloudSentencesEntity> {
     const reply = await waitForReplyAsync(requestId);
     expect(reply.route).toBe('readAloudSentences');
     return reply.data;
@@ -906,7 +906,7 @@ describe('ReadAloudService — the sentences are the ones the splitter cuts', ()
         serve(layOutSectionDoc(BODY));
 
         const texts: string[] = [];
-        let reply: ReadAloudSentencesDto | null = null;
+        let reply: ReadAloudSentencesEntity | null = null;
         for (let window = 0; reply === null || !reply.isSectionEnd; window++) {
             const requestId = `r-${window}`;
             askSentences(reply === null

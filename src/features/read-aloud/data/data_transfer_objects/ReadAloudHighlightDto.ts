@@ -1,3 +1,4 @@
+import { ReadAloudHighlightEntity } from '../../domain/entities/ReadAloudHighlightEntity';
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
@@ -31,5 +32,10 @@ export class ReadAloudHighlightDto {
             return null;
         }
         return new ReadAloudHighlightDto(startCfi, endCfi, elementId);
+    }
+
+    /** The request as the domain reads it. */
+    toEntity(): ReadAloudHighlightEntity {
+        return new ReadAloudHighlightEntity(this.startCfi, this.endCfi, this.elementId);
     }
 }

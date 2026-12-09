@@ -1,3 +1,4 @@
+import { ReadAloudHostRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
@@ -105,7 +106,7 @@ export class ReaderGraph {
             imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource }),
         });
         this.readAloudService = new ReadAloudService({
-            flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextReadableService,
+            readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, textMarkService, bookTextReadableService,
         });
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 

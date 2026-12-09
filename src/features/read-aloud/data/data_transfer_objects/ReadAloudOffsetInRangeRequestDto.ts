@@ -1,3 +1,4 @@
+import { ReadAloudOffsetInRangeRequestEntity } from '../../domain/entities/ReadAloudOffsetInRangeRequestEntity';
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
@@ -27,5 +28,10 @@ export class ReadAloudOffsetInRangeRequestDto {
             return null;
         }
         return new ReadAloudOffsetInRangeRequestDto(requestId, sectionHref, startCfi, endCfi, cfi);
+    }
+
+    /** The request as the domain reads it. */
+    toEntity(): ReadAloudOffsetInRangeRequestEntity {
+        return new ReadAloudOffsetInRangeRequestEntity(this.requestId, this.sectionHref, this.startCfi, this.endCfi, this.cfi);
     }
 }

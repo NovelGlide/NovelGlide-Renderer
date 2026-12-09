@@ -1,6 +1,6 @@
-import type { ReadAloudHighlightDto } from '../../data/data_transfer_objects/ReadAloudHighlightDto';
-import { ReadAloudPageTurnDto } from '../../data/data_transfer_objects/ReadAloudPageTurnDto';
-import { ReadAloudPageTurnsDto } from '../../data/data_transfer_objects/ReadAloudPageTurnsDto';
+import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
+import { ReadAloudPageTurnEntity } from '../../domain/entities/ReadAloudPageTurnEntity';
+import { ReadAloudPageTurnsEntity } from '../../domain/entities/ReadAloudPageTurnsEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
@@ -18,10 +18,10 @@ import type { BookTextPositionEntity } from '../../../../core/book-text/domain/e
  * `TextMarkService`: a sentence, or the element the recorded voice reads, as the
  * negative of its text, and gives `ReadAloudService` where it goes on to a later page.
  *
- * - {@link highlightAsync} ({@link ReadAloudHighlightDto}): replaces any
+ * - {@link highlightAsync} ({@link ReadAloudHighlightEntity}): replaces any
  *   earlier highlight, brings the page to the sentence's first character
  *   (the element's, when it names one) and resolves to the
- *   `ReadAloudPageTurnsDto`, measured over the sentence or the whole
+ *   `ReadAloudPageTurnsEntity`, measured over the sentence or the whole
  *   element, or to null when it was replaced or cleared first. One that
  *   names the element marked already leaves the mark and the page as they
  *   are and is only answered; a sentence sent again is
@@ -70,7 +70,7 @@ export class ReadAloudHighlightPainter {
      * answer does. Resolves to that measure, or to null once it is settled
      * that none is wanted.
      */
-    async remeasureAsync(): Promise<ReadAloudPageTurnsDto | null> {
+    async remeasureAsync(): Promise<ReadAloudPageTurnsEntity | null> {
         const sentence = this._sentence;
         if (sentence === null) {
             return null;
@@ -95,7 +95,7 @@ export class ReadAloudHighlightPainter {
      * a page, once the page moved; to null when it was replaced or cleared
      * meanwhile, or is unreadable.
      */
-    async highlightAsync(highlight: ReadAloudHighlightDto): Promise<ReadAloudPageTurnsDto | null> {
+    async highlightAsync(highlight: ReadAloudHighlightEntity): Promise<ReadAloudPageTurnsEntity | null> {
         const sentence = this._resolveSentence(highlight);
         if (sentence !== null && this._isElementMarkedAlready(sentence)) {
             // Several sentences of one element: the mark and the page stay,
@@ -120,7 +120,7 @@ export class ReadAloudHighlightPainter {
      * position, or when they name two sections.
      */
     private _resolveSentence(
-        highlight: ReadAloudHighlightDto,
+        highlight: ReadAloudHighlightEntity,
     ): ReadAloudHighlightedSentenceEntity | null {
         const { view } = this._foliateReaderRepository;
         let start: ReturnType<typeof view.resolveCFI>;
@@ -179,7 +179,7 @@ export class ReadAloudHighlightPainter {
      */
     private async _answerOnArrivalAsync(
         sentence: ReadAloudHighlightedSentenceEntity,
-    ): Promise<ReadAloudPageTurnsDto | null> {
+    ): Promise<ReadAloudPageTurnsEntity | null> {
         await this._markArrival;
         // Replaced or cleared while the page moved: its measure is not wanted.
         if (!this._isCurrentSentence(sentence)) {
@@ -188,7 +188,7 @@ export class ReadAloudHighlightPainter {
         const doc = this._findActiveDocumentOf(sentence);
         if (doc === null) {
             const { startCfi, endCfi } = sentence.highlight;
-            return new ReadAloudPageTurnsDto(startCfi, endCfi, 0, []);
+            return new ReadAloudPageTurnsEntity(startCfi, endCfi, 0, []);
         }
         return this._measureCurrentAsync(sentence, doc);
     }
@@ -227,7 +227,7 @@ export class ReadAloudHighlightPainter {
     private async _measureCurrentAsync(
         sentence: ReadAloudHighlightedSentenceEntity,
         doc: Document,
-    ): Promise<ReadAloudPageTurnsDto | null> {
+    ): Promise<ReadAloudPageTurnsEntity | null> {
         const pageTurns = await this._measureAsync(sentence, doc);
         // Replaced or cleared while the blocks were cut.
         if (!this._isCurrentSentence(sentence)) {
@@ -249,7 +249,7 @@ export class ReadAloudHighlightPainter {
     private async _measureAsync(
         sentence: ReadAloudHighlightedSentenceEntity,
         doc: Document,
-    ): Promise<ReadAloudPageTurnsDto> {
+    ): Promise<ReadAloudPageTurnsEntity> {
         const { highlight } = sentence;
         const range = this._findMarkedRange(sentence);
         const blocks = await this._bookTextReadableService.listBlocksAsync(
@@ -275,7 +275,7 @@ export class ReadAloudHighlightPainter {
                 characters.push(positions[at]);
             }
         }
-        return new ReadAloudPageTurnsDto(
+        return new ReadAloudPageTurnsEntity(
             highlight.startCfi,
             highlight.endCfi,
             characters.length,
@@ -292,8 +292,8 @@ export class ReadAloudHighlightPainter {
     private _findPageTurns(
         sectionIndex: number,
         characters: BookTextPositionEntity[],
-    ): ReadAloudPageTurnDto[] {
-        const turns: ReadAloudPageTurnDto[] = [];
+    ): ReadAloudPageTurnEntity[] {
+        const turns: ReadAloudPageTurnEntity[] = [];
         let previousPage: number | null = null;
         characters.forEach((_, at) => {
             // Within the positions, so always a range.
@@ -306,7 +306,7 @@ export class ReadAloudHighlightPainter {
             if (previousPage !== null && page > previousPage) {
                 character.collapse(true);
                 const pageStartCfi = this._foliateReaderRepository.view.getCFI(sectionIndex, character);
-                turns.push(new ReadAloudPageTurnDto(at, pageStartCfi));
+                turns.push(new ReadAloudPageTurnEntity(at, pageStartCfi));
             }
             previousPage = page;
         });

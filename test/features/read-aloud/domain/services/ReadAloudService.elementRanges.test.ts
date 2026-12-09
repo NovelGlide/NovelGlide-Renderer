@@ -1,7 +1,7 @@
 import * as CFI from '@foliate/epubcfi.js';
 
-import type { ReadAloudElementRangeDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudElementRangeDto';
-import type { ReadAloudSentenceDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudSentenceDto';
+import type { ReadAloudElementRangeEntity } from '@src/features/read-aloud/domain/entities/ReadAloudElementRangeEntity';
+import type { ReadAloudSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceEntity';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextReadableService } from '@src/core/book-text/domain/services/BookTextReadableService';
@@ -149,7 +149,7 @@ function createRequestId(): string {
 async function askElementRangesAsync(
     elementIds: string[],
     sectionHref = HREF,
-): Promise<(ReadAloudElementRangeDto | null)[]> {
+): Promise<(ReadAloudElementRangeEntity | null)[]> {
     const requestId = createRequestId();
     findHandler('readAloudElementRanges')({ requestId, sectionHref, elementIds });
     const reply = await waitForReplyAsync(requestId);
@@ -158,7 +158,7 @@ async function askElementRangesAsync(
 }
 
 /** The sentences of section [INDEX] from its start. */
-async function askSentencesAsync(): Promise<ReadAloudSentenceDto[]> {
+async function askSentencesAsync(): Promise<ReadAloudSentenceEntity[]> {
     const requestId = createRequestId();
     findHandler('readAloudSentences')({
         requestId, sectionHref: HREF, cfi: null, count: 100,
@@ -186,7 +186,7 @@ function writeCfiAt(node: Node, offset: number, index = INDEX): string {
 }
 
 /** Whether [sentence] lies inside [range], by foliate's `compare`. */
-function isSentenceInside(sentence: ReadAloudSentenceDto, range: ReadAloudElementRangeDto): boolean {
+function isSentenceInside(sentence: ReadAloudSentenceEntity, range: ReadAloudElementRangeEntity): boolean {
     return CFI.compare(range.startCfi, sentence.startCfi) <= 0
         && CFI.compare(sentence.endCfi, range.endCfi) <= 0;
 }
@@ -217,7 +217,7 @@ describe('ReadAloudService — readAloudElementRanges against readAloudSentences
         const sentences = await askSentencesAsync();
         const ranges = await askElementRangesAsync(['title', 's1', 's2', 'p1', 'p2']);
 
-        const [title, s1, s2, p1, p2] = ranges as ReadAloudElementRangeDto[];
+        const [title, s1, s2, p1, p2] = ranges as ReadAloudElementRangeEntity[];
         expect(sentences.map((sentence) => sentence.text)).toEqual([
             'Chapter One', 'He came home.', 'She left.', 'He stayed.', 'Next one.', 'And the last.',
         ]);

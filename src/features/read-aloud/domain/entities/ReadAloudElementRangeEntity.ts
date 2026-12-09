@@ -5,7 +5,7 @@
  * how many read characters it holds, in UTF-16 code units of the cleaned
  * text, as a sentence's text and `readFromOffset` count them.
  */
-export class ReadAloudElementRangeDto {
+export class ReadAloudElementRangeEntity {
     constructor(
         readonly elementId: string,
         readonly startCfi: string,

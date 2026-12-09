@@ -4,7 +4,7 @@
  * units from its first character; [pageStartCfi] the position of that
  * character, the first of the sentence on the new page.
  */
-export class ReadAloudPageTurnDto {
+export class ReadAloudPageTurnEntity {
     constructor(
         readonly offset: number,
         readonly pageStartCfi: string,

@@ -1,4 +1,4 @@
-import type { ReadAloudHighlightDto } from '../../data/data_transfer_objects/ReadAloudHighlightDto';
+import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
 import type { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
 
 /**
@@ -7,7 +7,7 @@ import type { TextMarkRangeEntity } from '../../../text-mark/domain/entities/Tex
  */
 export class ReadAloudHighlightedSentenceEntity {
     constructor(
-        readonly highlight: ReadAloudHighlightDto,
+        readonly highlight: ReadAloudHighlightEntity,
         readonly range: TextMarkRangeEntity,
     ) {}
 }

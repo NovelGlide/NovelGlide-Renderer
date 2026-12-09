@@ -1,9 +1,9 @@
-import { ReadAloudPageTurnDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudPageTurnDto';
-import { ReadAloudPageTurnsDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudPageTurnsDto';
+import { ReadAloudPageTurnEntity } from '@src/features/read-aloud/domain/entities/ReadAloudPageTurnEntity';
+import { ReadAloudPageTurnsEntity } from '@src/features/read-aloud/domain/entities/ReadAloudPageTurnsEntity';
 import { readWireOf } from '../../../../support/WireJson';
 
 /**
- * `ReadAloudPageTurnsDto` (`src/features/read-aloud/data/data_transfer_objects/ReadAloudPageTurnsDto.ts`): the
+ * `ReadAloudPageTurnsEntity` (`src/features/read-aloud/domain/entities/ReadAloudPageTurnsEntity.ts`): the
  * `readAloudPageTurns` message the renderer sends once it has measured a
  * highlighted sentence.
  *
@@ -12,15 +12,15 @@ import { readWireOf } from '../../../../support/WireJson';
  *   measured and each page turn, key for key as Dart reads them.
  */
 
-describe('ReadAloudPageTurnsDto as sent to Flutter', () => {
+describe('ReadAloudPageTurnsEntity as sent to Flutter', () => {
     it('writes exactly the wire object, each turn a plain object', () => {
-        const message = new ReadAloudPageTurnsDto(
+        const message = new ReadAloudPageTurnsEntity(
             'epubcfi(/6/4!/4/2/1:0)',
             'epubcfi(/6/4!/4/2/1:11)',
             11,
             [
-                new ReadAloudPageTurnDto(4, 'epubcfi(/6/4!/4/2/1:4)'),
-                new ReadAloudPageTurnDto(8, 'epubcfi(/6/4!/4/2/1:8)'),
+                new ReadAloudPageTurnEntity(4, 'epubcfi(/6/4!/4/2/1:4)'),
+                new ReadAloudPageTurnEntity(8, 'epubcfi(/6/4!/4/2/1:8)'),
             ],
         );
 
@@ -36,7 +36,7 @@ describe('ReadAloudPageTurnsDto as sent to Flutter', () => {
     });
 
     it('writes nothing measured as a length of 0 and an empty list', () => {
-        const message = new ReadAloudPageTurnsDto('epubcfi(/6/4!/4/2/1:4)', 'epubcfi(/6/4!/4/2/1:4)', 0, []);
+        const message = new ReadAloudPageTurnsEntity('epubcfi(/6/4!/4/2/1:4)', 'epubcfi(/6/4!/4/2/1:4)', 0, []);
 
         expect(readWireOf(message)).toStrictEqual({
             startCfi: 'epubcfi(/6/4!/4/2/1:4)',
@@ -47,9 +47,9 @@ describe('ReadAloudPageTurnsDto as sent to Flutter', () => {
     });
 });
 
-describe('ReadAloudPageTurnDto as sent to Flutter', () => {
+describe('ReadAloudPageTurnEntity as sent to Flutter', () => {
     it('writes exactly the offset and the position of the page\'s first character', () => {
-        expect(readWireOf(new ReadAloudPageTurnDto(2, 'epubcfi(/6/4!/4/2/1:6)'))).toStrictEqual({
+        expect(readWireOf(new ReadAloudPageTurnEntity(2, 'epubcfi(/6/4!/4/2/1:6)'))).toStrictEqual({
             offset: 2,
             pageStartCfi: 'epubcfi(/6/4!/4/2/1:6)',
         });

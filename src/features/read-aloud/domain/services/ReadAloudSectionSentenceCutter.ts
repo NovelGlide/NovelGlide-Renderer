@@ -1,6 +1,6 @@
-import { ReadAloudSentenceBeforeDto } from '../../data/data_transfer_objects/ReadAloudSentenceBeforeDto';
-import { ReadAloudSentenceDto } from '../../data/data_transfer_objects/ReadAloudSentenceDto';
-import { ReadAloudSentencesDto } from '../../data/data_transfer_objects/ReadAloudSentencesDto';
+import { ReadAloudSentenceBeforeEntity } from '../../domain/entities/ReadAloudSentenceBeforeEntity';
+import { ReadAloudSentenceEntity } from '../../domain/entities/ReadAloudSentenceEntity';
+import { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentencesEntity';
 import type { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
 import { ReadAloudBlockSentencesEntity } from '../entities/ReadAloudBlockSentencesEntity';
 import { ReadAloudSentencePlaceEntity } from '../entities/ReadAloudSentencePlaceEntity';
@@ -41,18 +41,18 @@ export class ReadAloudSectionSentenceCutter {
         requestId: string,
         point: Range | null,
         count: number,
-    ): ReadAloudSentencesDto {
+    ): ReadAloudSentencesEntity {
         const start = point === null ? this._findFirstFrom(0) : this._findStartAt(point);
         if (start === null) {
-            return new ReadAloudSentencesDto(requestId, [], 0, false, true);
+            return new ReadAloudSentencesEntity(requestId, [], 0, false, true);
         }
-        const sentences: ReadAloudSentenceDto[] = [];
+        const sentences: ReadAloudSentenceEntity[] = [];
         let next: ReadAloudSentencePlaceEntity | null = start;
         while (next !== null && sentences.length < count) {
             sentences.push(this._buildSentence(next));
             next = this._findNext(next);
         }
-        return new ReadAloudSentencesDto(
+        return new ReadAloudSentencesEntity(
             requestId,
             sentences,
             point === null ? 0 : this._measureReadFromOffset(start, point),
@@ -66,14 +66,14 @@ export class ReadAloudSectionSentenceCutter {
      * [point] — the one ending at or before it, or the one running across
      * it — or the section's last sentence when [point] is null.
      */
-    buildSentenceBeforeReply(requestId: string, point: Range | null): ReadAloudSentenceBeforeDto {
+    buildSentenceBeforeReply(requestId: string, point: Range | null): ReadAloudSentenceBeforeEntity {
         const place = point === null
             ? this._findLastBefore(this._blocks.length)
             : this._findLastStartingBefore(point);
         if (place === null) {
-            return new ReadAloudSentenceBeforeDto(requestId, null, false);
+            return new ReadAloudSentenceBeforeEntity(requestId, null, false);
         }
-        return new ReadAloudSentenceBeforeDto(
+        return new ReadAloudSentenceBeforeEntity(
             requestId,
             this._buildSentence(place),
             this._isSectionFirst(place),
@@ -179,11 +179,11 @@ export class ReadAloudSectionSentenceCutter {
      * each of whose code units has its place in the DOM; the end is the place
      * after the last code unit.
      */
-    private _buildSentence(place: ReadAloudSentencePlaceEntity): ReadAloudSentenceDto {
+    private _buildSentence(place: ReadAloudSentencePlaceEntity): ReadAloudSentenceEntity {
         const { span } = place;
         const { positions } = place.block.reading;
         const last = positions[span.endOffset - 1];
-        return new ReadAloudSentenceDto(
+        return new ReadAloudSentenceEntity(
             span.text,
             this._cfiWriter.writeCfi(positions[span.startOffset]),
             this._cfiWriter.writeCfi(new BookTextPositionEntity(last.node, last.offset + 1)),

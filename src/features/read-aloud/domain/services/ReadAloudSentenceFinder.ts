@@ -1,15 +1,15 @@
 import type { View } from '@foliate/view.js';
 
-import type { ReadAloudElementRangesDto } from '../../data/data_transfer_objects/ReadAloudElementRangesDto';
-import type { ReadAloudElementRangesRequestDto } from '../../data/data_transfer_objects/ReadAloudElementRangesRequestDto';
-import type { ReadAloudOffsetInRangeDto } from '../../data/data_transfer_objects/ReadAloudOffsetInRangeDto';
-import type { ReadAloudOffsetInRangeRequestDto } from '../../data/data_transfer_objects/ReadAloudOffsetInRangeRequestDto';
-import type { ReadAloudSentenceBeforeDto } from '../../data/data_transfer_objects/ReadAloudSentenceBeforeDto';
-import type { ReadAloudSentenceBeforeRequestDto } from '../../data/data_transfer_objects/ReadAloudSentenceBeforeRequestDto';
-import type { ReadAloudSectionReplyDto } from '../../data/data_transfer_objects/ReadAloudSectionReplyDto';
-import type { ReadAloudSentencesDto } from '../../data/data_transfer_objects/ReadAloudSentencesDto';
-import { ReadAloudSentencesFailedDto } from '../../data/data_transfer_objects/ReadAloudSentencesFailedDto';
-import type { ReadAloudSentencesRequestDto } from '../../data/data_transfer_objects/ReadAloudSentencesRequestDto';
+import type { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudElementRangesEntity';
+import type { ReadAloudElementRangesRequestEntity } from '../entities/ReadAloudElementRangesRequestEntity';
+import type { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
+import type { ReadAloudOffsetInRangeRequestEntity } from '../entities/ReadAloudOffsetInRangeRequestEntity';
+import type { ReadAloudSentenceBeforeEntity } from '../../domain/entities/ReadAloudSentenceBeforeEntity';
+import type { ReadAloudSentenceBeforeRequestEntity } from '../entities/ReadAloudSentenceBeforeRequestEntity';
+import type { ReadAloudSectionReplyEntity } from '../../domain/entities/ReadAloudSectionReplyEntity';
+import type { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentencesEntity';
+import { ReadAloudSentencesFailedEntity } from '../../domain/entities/ReadAloudSentencesFailedEntity';
+import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
 import { ReadAloudReplyBuildException } from '../exceptions/ReadAloudReplyBuildException';
@@ -26,7 +26,7 @@ import type { BookTextBlockEntity } from '../../../../core/book-text/domain/enti
  * [cfiWriter] for that section, and the [points] the request's CFIs name in
  * [doc], in the request's order.
  */
-type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyDto> = (
+type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = (
     doc: Document,
     blocks: readonly BookTextBlockEntity[],
     cfiWriter: ReadAloudBlockCfiDataSource,
@@ -40,16 +40,16 @@ type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyDto> = (
  * place after its last, and where an element's read text lies. Each method
  * gives what `ReadAloudService` sends back, under the request's own
  * `requestId`, whatever else is in flight:
- * - {@link findSentencesAsync} ({@link ReadAloudSentencesRequestDto}):
- *   `ReadAloudSentencesDto`.
- * - {@link findSentenceBeforeAsync} ({@link ReadAloudSentenceBeforeRequestDto}):
- *   `ReadAloudSentenceBeforeDto`.
- * - {@link findElementRangesAsync} ({@link ReadAloudElementRangesRequestDto}):
- *   `ReadAloudElementRangesDto`.
- * - {@link findOffsetInRangeAsync} ({@link ReadAloudOffsetInRangeRequestDto}):
- *   `ReadAloudOffsetInRangeDto`.
+ * - {@link findSentencesAsync} ({@link ReadAloudSentencesRequestEntity}):
+ *   `ReadAloudSentencesEntity`.
+ * - {@link findSentenceBeforeAsync} ({@link ReadAloudSentenceBeforeRequestEntity}):
+ *   `ReadAloudSentenceBeforeEntity`.
+ * - {@link findElementRangesAsync} ({@link ReadAloudElementRangesRequestEntity}):
+ *   `ReadAloudElementRangesEntity`.
+ * - {@link findOffsetInRangeAsync} ({@link ReadAloudOffsetInRangeRequestEntity}):
+ *   `ReadAloudOffsetInRangeEntity`.
  *
- * Each gives `ReadAloudSentencesFailedDto` instead when the section cannot be
+ * Each gives `ReadAloudSentencesFailedEntity` instead when the section cannot be
  * read, and rejects only with what building the reply threw.
  */
 export class ReadAloudSentenceFinder {
@@ -67,10 +67,10 @@ export class ReadAloudSentenceFinder {
     }
 
     findSentencesAsync(
-        request: ReadAloudSentencesRequestDto,
+        request: ReadAloudSentencesRequestEntity,
     ): Promise<
-        ReadAloudSentencesDto
-        | ReadAloudSentencesFailedDto
+        ReadAloudSentencesEntity
+        | ReadAloudSentencesFailedEntity
     > {
         return this._answerAsync(
             'readAloudSentences',
@@ -87,10 +87,10 @@ export class ReadAloudSentenceFinder {
     }
 
     findSentenceBeforeAsync(
-        request: ReadAloudSentenceBeforeRequestDto,
+        request: ReadAloudSentenceBeforeRequestEntity,
     ): Promise<
-        ReadAloudSentenceBeforeDto
-        | ReadAloudSentencesFailedDto
+        ReadAloudSentenceBeforeEntity
+        | ReadAloudSentencesFailedEntity
     > {
         return this._answerAsync(
             'readAloudSentenceBefore',
@@ -106,10 +106,10 @@ export class ReadAloudSentenceFinder {
     }
 
     findElementRangesAsync(
-        request: ReadAloudElementRangesRequestDto,
+        request: ReadAloudElementRangesRequestEntity,
     ): Promise<
-        ReadAloudElementRangesDto
-        | ReadAloudSentencesFailedDto
+        ReadAloudElementRangesEntity
+        | ReadAloudSentencesFailedEntity
     > {
         return this._answerAsync(
             'readAloudElementRanges',
@@ -126,10 +126,10 @@ export class ReadAloudSentenceFinder {
     }
 
     findOffsetInRangeAsync(
-        request: ReadAloudOffsetInRangeRequestDto,
+        request: ReadAloudOffsetInRangeRequestEntity,
     ): Promise<
-        ReadAloudOffsetInRangeDto
-        | ReadAloudSentencesFailedDto
+        ReadAloudOffsetInRangeEntity
+        | ReadAloudSentencesFailedEntity
     > {
         return this._answerAsync(
             'readAloudOffsetInRange',
@@ -158,18 +158,18 @@ export class ReadAloudSentenceFinder {
      * [requestId] when it cannot be read; [route] names the request in the
      * log. Rejects only with what building the reply threw.
      */
-    private async _answerAsync<TReply extends ReadAloudSectionReplyDto>(
+    private async _answerAsync<TReply extends ReadAloudSectionReplyEntity>(
         route: string,
         requestId: string,
         sectionHref: string,
         cfis: readonly string[],
         buildReply: ReadAloudSectionReplyBuilder<TReply>,
-    ): Promise<TReply | ReadAloudSentencesFailedDto> {
+    ): Promise<TReply | ReadAloudSentencesFailedEntity> {
         const { view } = this._foliateReaderRepository;
         const index = this._sectionHrefResolver.findSectionIndex(view.book.sections, sectionHref);
         if (index === null) {
             console.warn(`${route}: no section named by the href`);
-            return new ReadAloudSentencesFailedDto(requestId);
+            return new ReadAloudSentencesFailedEntity(requestId);
         }
         const cfiWriter = new ReadAloudBlockCfiDataSource(view.getCFI(index));
         try {
@@ -194,7 +194,7 @@ export class ReadAloudSentenceFinder {
             // every request, so each is answered as failed and Dart goes on to
             // the next section.
             console.warn(`${route}: section unreadable`, e);
-            return new ReadAloudSentencesFailedDto(requestId);
+            return new ReadAloudSentencesFailedEntity(requestId);
         }
     }
 
@@ -204,7 +204,7 @@ export class ReadAloudSentenceFinder {
      * lets its document go once the read settles. What it throws leaves as a
      * {@link ReadAloudReplyBuildException}.
      */
-    private async _buildReplyAsync<TReply extends ReadAloudSectionReplyDto>(
+    private async _buildReplyAsync<TReply extends ReadAloudSectionReplyEntity>(
         doc: Document,
         book: View['book'],
         index: number,

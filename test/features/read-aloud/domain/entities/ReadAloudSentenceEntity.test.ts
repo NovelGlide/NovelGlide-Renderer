@@ -1,14 +1,14 @@
-import { ReadAloudSentenceDto } from '@src/features/read-aloud/data/data_transfer_objects/ReadAloudSentenceDto';
+import { ReadAloudSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceEntity';
 import { readWireOf } from '../../../../support/WireJson';
 
 /**
- * `ReadAloudSentenceDto` (`src/features/read-aloud/data/data_transfer_objects/ReadAloudSentenceDto.ts`): one
+ * `ReadAloudSentenceEntity` (`src/features/read-aloud/domain/entities/ReadAloudSentenceEntity.ts`): one
  * sentence of a `readAloudSentences` or `readAloudSentenceBefore` reply.
  */
 
-describe('ReadAloudSentenceDto as sent to Flutter', () => {
+describe('ReadAloudSentenceEntity as sent to Flutter', () => {
     it('writes exactly the text and both positions', () => {
-        const sentence = new ReadAloudSentenceDto(
+        const sentence = new ReadAloudSentenceEntity(
             '他問。',
             'epubcfi(/6/4!/4/2/1:0)',
             'epubcfi(/6/4!/4/2/1:3)',

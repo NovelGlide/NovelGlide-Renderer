@@ -1,4 +1,4 @@
-import { ReadAloudSentenceDto } from './ReadAloudSentenceDto';
+import { ReadAloudSentenceEntity } from './ReadAloudSentenceEntity';
 
 /**
  * `readAloudSentences {requestId, sentences, readFromOffset, isSectionStart,
@@ -8,10 +8,10 @@ import { ReadAloudSentenceDto } from './ReadAloudSentenceDto';
  * sentence is the section's first; [isSectionEnd] whether no sentence of the
  * section follows the last. An empty window is always the section's end.
  */
-export class ReadAloudSentencesDto {
+export class ReadAloudSentencesEntity {
     constructor(
         readonly requestId: string,
-        readonly sentences: readonly ReadAloudSentenceDto[],
+        readonly sentences: readonly ReadAloudSentenceEntity[],
         readonly readFromOffset: number,
         readonly isSectionStart: boolean,
         readonly isSectionEnd: boolean,

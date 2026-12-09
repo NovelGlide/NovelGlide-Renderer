@@ -1,3 +1,4 @@
+import { ReadAloudElementRangesRequestEntity } from '../../domain/entities/ReadAloudElementRangesRequestEntity';
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
@@ -22,5 +23,10 @@ export class ReadAloudElementRangesRequestDto {
             return null;
         }
         return new ReadAloudElementRangesRequestDto(requestId, sectionHref, elementIds);
+    }
+
+    /** The request as the domain reads it. */
+    toEntity(): ReadAloudElementRangesRequestEntity {
+        return new ReadAloudElementRangesRequestEntity(this.requestId, this.sectionHref, this.elementIds);
     }
 }
