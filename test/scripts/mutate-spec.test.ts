@@ -127,7 +127,7 @@ describe('parseChangedLineRanges', () => {
 describe('isMutableSource', () => {
     it.each([
         ['src/app/AppContainer.ts', true],
-        ['src/features/read-aloud/domain/services/ReadAloudSentenceFinder.ts', true],
+        ['src/features/read-aloud/domain/services/ReadAloudTextRepositoryImpl.ts', true],
         ['src/core/foliate/types/FoliateView.d.ts', false],
         ['src/app/index.js', false],
         ['test/app/AppContainer.test.ts', false],

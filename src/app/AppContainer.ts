@@ -26,6 +26,9 @@ import { LookupHostRepositoryImpl } from '../features/lookup/data/repositories/L
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
 import { ReadAloudService } from '../features/read-aloud/domain/services/ReadAloudService';
+import { ReadAloudBookRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudBookRepositoryImpl';
+import { ReadAloudHighlightRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
+import { ReadAloudTextRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudTextRepositoryImpl';
 import { ReadAloudHostRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
 import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
@@ -85,6 +88,9 @@ export interface AppCradle {
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
+    readonly readAloudTextRepository: ReadAloudTextRepositoryImpl;
+    readonly readAloudHighlightRepository: ReadAloudHighlightRepositoryImpl;
+    readonly readAloudBookRepository: ReadAloudBookRepositoryImpl;
 }
 
 /**
@@ -143,6 +149,9 @@ export class AppContainer {
             textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
             readAloudService: asClass(ReadAloudService).singleton(),
             readAloudHostRepository: asClass(ReadAloudHostRepositoryImpl).singleton(),
+            readAloudTextRepository: asClass(ReadAloudTextRepositoryImpl).singleton(),
+            readAloudHighlightRepository: asClass(ReadAloudHighlightRepositoryImpl).singleton(),
+            readAloudBookRepository: asClass(ReadAloudBookRepositoryImpl).singleton(),
         });
 
         // Global DOM / blob: URL patches — must run before any view is created or any

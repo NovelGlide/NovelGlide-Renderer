@@ -1,11 +1,11 @@
 import { ReadAloudElementRangeEntity } from '../../domain/entities/ReadAloudElementRangeEntity';
 import { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudElementRangesEntity';
 import { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
-import type { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
-import { ReadAloudBlockTextSliceEntity } from '../entities/ReadAloudBlockTextSliceEntity';
-import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
+import type { ReadAloudBlockCfiDataSource } from './ReadAloudBlockCfiDataSource';
+import { ReadAloudBlockTextSliceEntity } from '../../domain/entities/ReadAloudBlockTextSliceEntity';
+import type { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
+import { ReadAloudTextPointLocator } from '../../domain/services/read-aloud/ReadAloudTextPointLocator';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 import type { BookTextReadingEntity } from '../../../../core/book-text/domain/entities/BookTextReadingEntity';
@@ -22,7 +22,7 @@ import type { BookTextReadingEntity } from '../../../../core/book-text/domain/en
  * characters by {@link ReadAloudTextPointLocator}: a character counts as after
  * it from the place's own position on.
  */
-export class ReadAloudSectionTextMeasurer {
+export class ReadAloudTextMeasureDataSource {
     private readonly _blockReader = new BookTextBlockDataSource();
     /** Each block's read text once it has been read, by block index; held for the one request. */
     private readonly _readingMap = new Map<number, BookTextReadingEntity>();
@@ -30,7 +30,7 @@ export class ReadAloudSectionTextMeasurer {
     constructor(
         private readonly _doc: Document,
         private readonly _blocks: readonly BookTextBlockEntity[],
-        private readonly _cfiWriter: ReadAloudBlockCfiWriter,
+        private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
         private readonly _cleaner: ReadAloudTextCleaner,
     ) {}
 

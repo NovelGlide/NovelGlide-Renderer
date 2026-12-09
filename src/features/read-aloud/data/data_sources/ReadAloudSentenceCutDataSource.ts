@@ -1,13 +1,13 @@
 import { ReadAloudSentenceBeforeEntity } from '../../domain/entities/ReadAloudSentenceBeforeEntity';
 import { ReadAloudSentenceEntity } from '../../domain/entities/ReadAloudSentenceEntity';
 import { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentencesEntity';
-import type { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
-import { ReadAloudBlockSentencesEntity } from '../entities/ReadAloudBlockSentencesEntity';
-import { ReadAloudSentencePlaceEntity } from '../entities/ReadAloudSentencePlaceEntity';
-import type { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
-import type { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
+import type { ReadAloudBlockCfiDataSource } from './ReadAloudBlockCfiDataSource';
+import { ReadAloudBlockSentencesEntity } from '../../domain/entities/ReadAloudBlockSentencesEntity';
+import { ReadAloudSentencePlaceEntity } from '../../domain/entities/ReadAloudSentencePlaceEntity';
+import type { ReadAloudSentenceSplitter } from '../../domain/services/read-aloud/ReadAloudSentenceSplitter';
+import type { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
+import { ReadAloudTextPointLocator } from '../../domain/services/read-aloud/ReadAloudTextPointLocator';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
@@ -21,11 +21,11 @@ import { BookTextPositionEntity } from '../../../../core/book-text/domain/entiti
  * A position is a `Range` in the same document, placed among the read
  * characters by {@link ReadAloudTextPointLocator}.
  */
-export class ReadAloudSectionSentenceCutter {
+export class ReadAloudSentenceCutDataSource {
     private readonly _blockReader = new BookTextBlockDataSource();
     constructor(
         private readonly _blocks: readonly BookTextBlockEntity[],
-        private readonly _cfiWriter: ReadAloudBlockCfiWriter,
+        private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
         private readonly _splitter: ReadAloudSentenceSplitter,
         private readonly _cleaner: ReadAloudTextCleaner,
     ) {}

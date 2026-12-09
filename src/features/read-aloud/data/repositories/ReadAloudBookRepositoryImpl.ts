@@ -3,15 +3,21 @@ import { ReadAloudSpineEntity } from '../../domain/entities/ReadAloudSpineEntity
 import { ReadAloudSpineSectionEntity } from '../../domain/entities/ReadAloudSpineSectionEntity';
 import { ReadAloudTocEntity } from '../../domain/entities/ReadAloudTocEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { ReadAloudBookRepository } from '../../domain/repositories/ReadAloudBookRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
+
+/** What the container hands a `ReadAloudBookRepositoryImpl`. */
+export interface ReadAloudBookRepositoryImplDependencies {
+    readonly foliateReaderRepository: FoliateReaderRepository;
+}
 
 /**
  * What the renderer knows about the book for the Dart read-aloud service,
  * handed to `ReadAloudService` to send: the reading order, the chapter titles
  * and the section in view. Playback and the highlight live elsewhere: the
  * voices are played by the host, and the sentence highlight is painted by
- * `ReadAloudHighlightPainter`.
+ * `ReadAloudHighlightRepositoryImpl`.
  *
  * - {@link buildSpine}: `readAloudSpine {sections}`.
  * - {@link buildToc}: `narrationToc {sections}` — the book's TOC chapter titles
@@ -23,7 +29,7 @@ import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data
  *   `sectionHref` is `book.sections[i].id`
  *   decoded by {@link FoliateSectionHrefDataSource}.
  */
-export class ReadAloudBookReporter {
+export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     /** Last section href handed out — dedup the section-change report. */
@@ -31,7 +37,7 @@ export class ReadAloudBookReporter {
 
     private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
-    constructor(foliateReaderRepository: FoliateReaderRepository) {
+    constructor({ foliateReaderRepository }: ReadAloudBookRepositoryImplDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
     }
 

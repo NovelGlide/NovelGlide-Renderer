@@ -2,7 +2,7 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveError';
-import { ReadAloudFollowTargetEntity } from '../entities/ReadAloudFollowTargetEntity';
+import { ReadAloudFollowTargetEntity } from '../../domain/entities/ReadAloudFollowTargetEntity';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 
 /**
@@ -11,7 +11,7 @@ import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_so
  * voice the reader's page moves are made for, so a burst of follows lands one
  * navigation.
  */
-export class ReadAloudPageFollower {
+export class ReadAloudPageFollowDataSource {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private readonly _blockReader = new BookTextBlockDataSource();

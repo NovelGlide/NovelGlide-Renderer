@@ -1,17 +1,25 @@
-import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
+import type { ReadAloudHighlightEntity } from '../../domain/entities/ReadAloudHighlightEntity';
 import { ReadAloudPageTurnEntity } from '../../domain/entities/ReadAloudPageTurnEntity';
 import { ReadAloudPageTurnsEntity } from '../../domain/entities/ReadAloudPageTurnsEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
+import { ReadAloudHighlightedSentenceEntity } from '../../domain/entities/ReadAloudHighlightedSentenceEntity';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
+import { ReadAloudTextPointLocator } from '../../domain/services/read-aloud/ReadAloudTextPointLocator';
 import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
-import type { ReadAloudPageFollower } from './ReadAloudPageFollower';
+import { ReadAloudPageFollowDataSource } from '../data_sources/ReadAloudPageFollowDataSource';
+import type { ReadAloudHighlightRepository } from '../../domain/repositories/ReadAloudHighlightRepository';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
-import { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
+import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
+
+/** What the container hands a `ReadAloudHighlightRepositoryImpl`. */
+export interface ReadAloudHighlightRepositoryImplDependencies {
+    readonly foliateReaderRepository: FoliateReaderRepository;
+    readonly textMarkService: TextMarkService;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
+}
 
 /**
  * Marks what a read-aloud voice is reading, as the read-aloud layer of
@@ -36,10 +44,10 @@ import type { BookTextPositionEntity } from '../../../../core/book-text/domain/e
  * its text), but the pages the text spans do not: once the layout settles
  * they are measured again ({@link remeasureAsync}).
  */
-export class ReadAloudHighlightPainter {
+export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepository {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _textMarkService: TextMarkService;
-    private readonly _readAloudPageFollower: ReadAloudPageFollower;
+    private readonly _readAloudPageFollower: ReadAloudPageFollowDataSource;
     private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
     private readonly _blockReader = new BookTextBlockDataSource();
 
@@ -52,15 +60,14 @@ export class ReadAloudHighlightPainter {
      */
     private _markArrival: Promise<void> = Promise.resolve();
 
-    constructor(
-        foliateReaderRepository: FoliateReaderRepository,
-        textMarkService: TextMarkService,
-        readAloudPageFollower: ReadAloudPageFollower,
-        bookTextDocumentRepository: BookTextDocumentRepository,
-    ) {
+    constructor({
+        foliateReaderRepository,
+        textMarkService,
+        bookTextDocumentRepository,
+    }: ReadAloudHighlightRepositoryImplDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._textMarkService = textMarkService;
-        this._readAloudPageFollower = readAloudPageFollower;
+        this._readAloudPageFollower = new ReadAloudPageFollowDataSource(foliateReaderRepository);
         this._bookTextDocumentRepository = bookTextDocumentRepository;
     }
 
@@ -314,6 +321,14 @@ export class ReadAloudHighlightPainter {
             previousPage = page;
         });
         return turns;
+    }
+
+    followCfiAsync(cfi: string): Promise<void> {
+        return this._readAloudPageFollower.followCfiAsync(cfi);
+    }
+
+    stopFollowing(): void {
+        this._readAloudPageFollower.stopFollowing();
     }
 
     /**

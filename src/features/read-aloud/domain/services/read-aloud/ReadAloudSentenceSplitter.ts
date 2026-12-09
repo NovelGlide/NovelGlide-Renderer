@@ -1,4 +1,4 @@
-import { ReadAloudSentenceSpanEntity } from '../entities/ReadAloudSentenceSpanEntity';
+import { ReadAloudSentenceSpanEntity } from '../../entities/ReadAloudSentenceSpanEntity';
 import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
 
 const FULL_WIDTH_END_MARKS: ReadonlySet<string> = new Set(['。', '！', '？']);

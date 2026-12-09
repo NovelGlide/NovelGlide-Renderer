@@ -1,5 +1,5 @@
-import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
-import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
+import type { BookTextBlockEntity } from '../../../../../core/book-text/domain/entities/BookTextBlockEntity';
+import { BookTextPositionEntity } from '../../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
 /**
  * Where a DOM point falls among a section's read characters: how many of

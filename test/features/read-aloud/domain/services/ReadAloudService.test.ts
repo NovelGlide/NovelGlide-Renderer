@@ -10,9 +10,9 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
  * `ReadAloudService` (`src/features/read-aloud/domain/services/ReadAloudService.ts`): the one
  * class of `read-aloud/` that Flutter's routes reach and that sends to
  * Flutter. It takes the 8 read-aloud routes and sends the 5 read-aloud
- * messages; the runners it builds (`ReadAloudSentenceFinder`,
- * `ReadAloudHighlightPainter`, `ReadAloudBookReporter`,
- * `ReadAloudPageFollower`) only hand it what to send. What each route
+ * messages; the runners it builds (`ReadAloudTextRepositoryImpl`,
+ * `ReadAloudHighlightRepositoryImpl`, `ReadAloudBookRepositoryImpl`,
+ * `ReadAloudPageFollowDataSource`) only hand it what to send. What each route
  * answers is pinned by the `ReadAloudService.*.test.ts` files beside this one.
  */
 

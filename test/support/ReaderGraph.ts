@@ -1,5 +1,8 @@
 import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
+import { ReadAloudBookRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudBookRepositoryImpl';
+import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
+import { ReadAloudTextRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudTextRepositoryImpl';
 import { ReadAloudHostRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
@@ -109,7 +112,10 @@ export class ReaderGraph {
             foliateReaderRepository,
         });
         this.readAloudService = new ReadAloudService({
-            readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, textMarkService, bookTextDocumentRepository,
+            readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
+            readAloudTextRepository: new ReadAloudTextRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
+            readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({ foliateReaderRepository, textMarkService, bookTextDocumentRepository }),
+            readAloudBookRepository: new ReadAloudBookRepositoryImpl({ foliateReaderRepository }),
         });
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 

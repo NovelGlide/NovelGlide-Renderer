@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 
 import { ReadAloudSentenceSpanEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceSpanEntity';
-import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/ReadAloudSentenceSplitter';
-import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/ReadAloudTextCleaner';
-import { resolveRepoPath } from '../../../../support/RepoPath';
+import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudSentenceSplitter';
+import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudTextCleaner';
+import { resolveRepoPath } from '../../../../../support/RepoPath';
 
 /**
  * Unit tests for `ReadAloudSentenceSplitter`

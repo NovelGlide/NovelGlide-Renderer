@@ -1,24 +1,25 @@
 import type { View } from '@foliate/view.js';
 
 import type { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudElementRangesEntity';
-import type { ReadAloudElementRangesRequestEntity } from '../entities/ReadAloudElementRangesRequestEntity';
+import type { ReadAloudElementRangesRequestEntity } from '../../domain/entities/ReadAloudElementRangesRequestEntity';
 import type { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
-import type { ReadAloudOffsetInRangeRequestEntity } from '../entities/ReadAloudOffsetInRangeRequestEntity';
+import type { ReadAloudOffsetInRangeRequestEntity } from '../../domain/entities/ReadAloudOffsetInRangeRequestEntity';
 import type { ReadAloudSentenceBeforeEntity } from '../../domain/entities/ReadAloudSentenceBeforeEntity';
-import type { ReadAloudSentenceBeforeRequestEntity } from '../entities/ReadAloudSentenceBeforeRequestEntity';
+import type { ReadAloudSentenceBeforeRequestEntity } from '../../domain/entities/ReadAloudSentenceBeforeRequestEntity';
 import type { ReadAloudSectionReplyEntity } from '../../domain/entities/ReadAloudSectionReplyEntity';
 import type { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentencesEntity';
 import { ReadAloudSentencesFailedEntity } from '../../domain/entities/ReadAloudSentencesFailedEntity';
-import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
+import type { ReadAloudSentencesRequestEntity } from '../../domain/entities/ReadAloudSentencesRequestEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
-import { ReadAloudReplyBuildError } from '../exceptions/ReadAloudReplyBuildError';
-import { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
-import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
+import { ReadAloudBlockCfiDataSource } from '../data_sources/ReadAloudBlockCfiDataSource';
+import { ReadAloudReplyBuildError } from '../../domain/exceptions/ReadAloudReplyBuildError';
+import { ReadAloudSentenceSplitter } from '../../domain/services/read-aloud/ReadAloudSentenceSplitter';
+import { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
 import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
-import { ReadAloudSectionSentenceCutter } from './ReadAloudSectionSentenceCutter';
-import { ReadAloudSectionTextMeasurer } from './ReadAloudSectionTextMeasurer';
+import { ReadAloudSentenceCutDataSource } from '../data_sources/ReadAloudSentenceCutDataSource';
+import { ReadAloudTextMeasureDataSource } from '../data_sources/ReadAloudTextMeasureDataSource';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import type { ReadAloudTextRepository } from '../../domain/repositories/ReadAloudTextRepository';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 
 /**
@@ -29,7 +30,7 @@ import type { BookTextBlockEntity } from '../../../../core/book-text/domain/enti
 type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = (
     doc: Document,
     blocks: readonly BookTextBlockEntity[],
-    cfiWriter: ReadAloudBlockCfiWriter,
+    cfiWriter: ReadAloudBlockCfiDataSource,
     points: readonly Range[],
 ) => TReply;
 
@@ -52,7 +53,13 @@ type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyEntity> = 
  * Each gives `ReadAloudSentencesFailedEntity` instead when the section cannot be
  * read, and rejects only with what building the reply threw.
  */
-export class ReadAloudSentenceFinder {
+/** What the container hands a `ReadAloudTextRepositoryImpl`. */
+export interface ReadAloudTextRepositoryImplDependencies {
+    readonly foliateReaderRepository: FoliateReaderRepository;
+    readonly bookTextDocumentRepository: BookTextDocumentRepository;
+}
+
+export class ReadAloudTextRepositoryImpl implements ReadAloudTextRepository {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
 
@@ -61,10 +68,10 @@ export class ReadAloudSentenceFinder {
     private readonly _cleaner = new ReadAloudTextCleaner();
     private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
-    constructor(
-        foliateReaderRepository: FoliateReaderRepository,
-        bookTextDocumentRepository: BookTextDocumentRepository,
-    ) {
+    constructor({
+        foliateReaderRepository,
+        bookTextDocumentRepository,
+    }: ReadAloudTextRepositoryImplDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._bookTextDocumentRepository = bookTextDocumentRepository;
     }
@@ -119,7 +126,7 @@ export class ReadAloudSentenceFinder {
             request.requestId,
             request.sectionHref,
             [],
-            (doc, blocks, cfiWriter) => new ReadAloudSectionTextMeasurer(
+            (doc, blocks, cfiWriter) => new ReadAloudTextMeasureDataSource(
                 doc,
                 blocks,
                 cfiWriter,
@@ -139,7 +146,7 @@ export class ReadAloudSentenceFinder {
             request.requestId,
             request.sectionHref,
             [request.startCfi, request.endCfi, request.cfi],
-            (doc, blocks, cfiWriter, [start, end, point]) => new ReadAloudSectionTextMeasurer(
+            (doc, blocks, cfiWriter, [start, end, point]) => new ReadAloudTextMeasureDataSource(
                 doc,
                 blocks,
                 cfiWriter,
@@ -150,9 +157,9 @@ export class ReadAloudSentenceFinder {
 
     private _createSentences(
         blocks: readonly BookTextBlockEntity[],
-        cfiWriter: ReadAloudBlockCfiWriter,
-    ): ReadAloudSectionSentenceCutter {
-        return new ReadAloudSectionSentenceCutter(blocks, cfiWriter, this._splitter, this._cleaner);
+        cfiWriter: ReadAloudBlockCfiDataSource,
+    ): ReadAloudSentenceCutDataSource {
+        return new ReadAloudSentenceCutDataSource(blocks, cfiWriter, this._splitter, this._cleaner);
     }
 
     /**
@@ -174,7 +181,7 @@ export class ReadAloudSentenceFinder {
             console.warn(`${route}: no section named by the href`);
             return new ReadAloudSentencesFailedEntity(requestId);
         }
-        const cfiWriter = new ReadAloudBlockCfiWriter(view.getCFI(index));
+        const cfiWriter = new ReadAloudBlockCfiDataSource(view.getCFI(index));
         try {
             const anchors = cfis.map((cfi) => view.resolveCFI(cfi).anchor);
             return await this._foliateReaderRepository.readLaidOutSectionAsync(
@@ -212,7 +219,7 @@ export class ReadAloudSentenceFinder {
         book: View['book'],
         index: number,
         points: readonly Range[],
-        cfiWriter: ReadAloudBlockCfiWriter,
+        cfiWriter: ReadAloudBlockCfiDataSource,
         buildReply: ReadAloudSectionReplyBuilder<TReply>,
     ): Promise<TReply> {
         try {

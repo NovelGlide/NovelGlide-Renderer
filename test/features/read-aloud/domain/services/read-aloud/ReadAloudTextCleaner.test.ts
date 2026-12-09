@@ -1,4 +1,4 @@
-import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/ReadAloudTextCleaner';
+import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudTextCleaner';
 
 /**
  * Unit tests for `ReadAloudTextCleaner` (`src/features/read-aloud/domain/services/ReadAloudTextCleaner.ts`).

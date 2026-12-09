@@ -1,3 +1,6 @@
+import { ReadAloudBookRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudBookRepositoryImpl';
+import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
+import { ReadAloudTextRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudTextRepositoryImpl';
 import { ReadAloudHostRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import type { FlutterChannelDataSource } from '@src/core/flutter/data/data_sources/FlutterChannelDataSource';
@@ -41,8 +44,12 @@ export function buildReadAloudServiceMarking(
 ): ReadAloudService {
     return new ReadAloudService({
         readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
-        foliateReaderRepository,
-        textMarkService,
-        bookTextDocumentRepository,
+        readAloudTextRepository: new ReadAloudTextRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
+        readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({
+            foliateReaderRepository,
+            textMarkService,
+            bookTextDocumentRepository,
+        }),
+        readAloudBookRepository: new ReadAloudBookRepositoryImpl({ foliateReaderRepository }),
     });
 }

@@ -4,7 +4,7 @@ import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/e
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/ReadAloudSentenceSplitter';
+import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudSentenceSplitter';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';

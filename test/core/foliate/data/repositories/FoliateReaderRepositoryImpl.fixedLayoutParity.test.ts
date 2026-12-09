@@ -27,7 +27,7 @@ import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/Fake
 import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
-import { ReadAloudPageFollower } from '@src/features/read-aloud/domain/services/ReadAloudPageFollower';
+import { ReadAloudPageFollowDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudPageFollowDataSource';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 
@@ -438,7 +438,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             warn.mockClear();
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-            await expect(new ReadAloudPageFollower(page.graph.foliateReaderRepository)
+            await expect(new ReadAloudPageFollowDataSource(page.graph.foliateReaderRepository)
                 .followAnchorAsync(1, () => document.createRange(), '1@x')).resolves.toBeUndefined();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();

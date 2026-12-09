@@ -1,4 +1,4 @@
-import { ReadAloudCfiTextPositionEntity } from '../entities/ReadAloudCfiTextPositionEntity';
+import { ReadAloudCfiTextPositionEntity } from '../../domain/entities/ReadAloudCfiTextPositionEntity';
 import type { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
 /** A CFI as foliate writes it, the path inside `epubcfi(…)`. */
@@ -20,7 +20,7 @@ const CFI_PATTERN = /^epubcfi\((.*)\)$/;
  * document element, and an element's `id` is written in brackets with
  * foliate's escaping.
  */
-export class ReadAloudBlockCfiWriter {
+export class ReadAloudBlockCfiDataSource {
     /** The path of each element whose sibling list has been read; held as long as the instance. */
     private readonly _elementPaths = new Map<Node, string>();
 

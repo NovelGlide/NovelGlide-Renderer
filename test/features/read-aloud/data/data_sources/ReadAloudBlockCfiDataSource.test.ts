@@ -1,4 +1,4 @@
-import { ReadAloudBlockCfiWriter } from '@src/features/read-aloud/domain/services/ReadAloudBlockCfiWriter';
+import { ReadAloudBlockCfiDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudBlockCfiDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { BookTextBlockEntity } from '@src/core/book-text/domain/entities/BookTextBlockEntity';
 import { listEveryTextNodeOf } from '../../../../support/EveryTextNode';
@@ -53,19 +53,19 @@ function parseAs(type: typeof XHTML | typeof HTML, bodyHtml: string): Document {
 }
 
 /** The writer's CFI for the block's first read character, against foliate's for the same position. */
-function expectBlockCfi(writer: ReadAloudBlockCfiWriter, block: BookTextBlockEntity): void {
+function expectBlockCfi(writer: ReadAloudBlockCfiDataSource, block: BookTextBlockEntity): void {
     const position = blockReader.readBlock(block).positions[0];
     expect(writer.writeCfi(position)).toBe(buildFoliateCfiAt(BASE, position.node, position.offset));
 }
 
 function expectParity(doc: Document): void {
     const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-    const writer = new ReadAloudBlockCfiWriter(BASE);
+    const writer = new ReadAloudBlockCfiDataSource(BASE);
 
     blocks.forEach((block) => expectBlockCfi(writer, block));
 }
 
-describe('ReadAloudBlockCfiWriter', () => {
+describe('ReadAloudBlockCfiDataSource', () => {
     it.each([XHTML, HTML])('gives each block the CFI view.getCFI gives, in a %s document', (type) => {
         const next = buildRandom(type === XHTML ? 11 : 12);
         let compared = 0;
@@ -108,7 +108,7 @@ describe('ReadAloudBlockCfiWriter', () => {
         const doc = parseAs(XHTML, '<div> <!--c-->\n<p>a</p> x <p id="k">b</p><div><p>c</p></div></div><p>d</p>');
         const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
         expect(blocks.length).toBeGreaterThan(3);
-        const writer = new ReadAloudBlockCfiWriter(BASE);
+        const writer = new ReadAloudBlockCfiDataSource(BASE);
 
         [...blocks].reverse().concat(blocks).forEach((block) => expectBlockCfi(writer, block));
     });
@@ -128,7 +128,7 @@ describe('ReadAloudBlockCfiWriter', () => {
             },
         });
 
-        const writer = new ReadAloudBlockCfiWriter(BASE);
+        const writer = new ReadAloudBlockCfiDataSource(BASE);
         const cfis = texts.map((node) => writer.writeCfi({ node: node as Text, offset: 0 }));
 
         expect(reads).toBe(1);
@@ -153,7 +153,7 @@ describe('ReadAloudBlockCfiWriter', () => {
             });
         }
 
-        const writer = new ReadAloudBlockCfiWriter(BASE);
+        const writer = new ReadAloudBlockCfiDataSource(BASE);
         const cfis = blocks.map((block) => writer.writeCfi(blockReader.readBlock(block).positions[0]));
 
         expect(new Set(cfis).size).toBe(10000);
