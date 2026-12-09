@@ -1,7 +1,6 @@
 import { FootnoteHandler } from '@foliate/footnotes.js';
 import { View } from '@foliate/view.js';
 
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { FoliateFixedLayoutShapeDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutShapeDataSource';
 import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
@@ -12,16 +11,14 @@ import { BookTextEpubMarkerReader } from '../../../../core/book-text/domain/serv
 import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
 import { FootnoteTextLineEntity } from '../entities/FootnoteTextLineEntity';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
-import { FootnoteClickDto } from '../../data/data_transfer_objects/FootnoteClickDto';
-import { FootnoteContentDto } from '../../data/data_transfer_objects/FootnoteContentDto';
-import { FootnoteContentFailedDto } from '../../data/data_transfer_objects/FootnoteContentFailedDto';
+import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
 
 /** Computed `white-space` values under which a page shows the text as written. */
 const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 
 /** What the container hands a `FootnoteService`. */
 export interface FootnoteServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly footnoteHostRepository: FootnoteHostRepository;
 }
 
 /**
@@ -36,7 +33,7 @@ export interface FootnoteServiceDependencies {
  * default `goTo` navigation in view.js.
  */
 export class FootnoteService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _footnoteHostRepository: FootnoteHostRepository;
 
     private _handler: FootnoteHandler = new FootnoteHandler();
     private _view!: View;
@@ -63,8 +60,8 @@ export class FootnoteService {
      */
     private _isHandlerAttached: boolean = false;
 
-    constructor({ flutterChannelDataSource }: FootnoteServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ footnoteHostRepository }: FootnoteServiceDependencies) {
+        this._footnoteHostRepository = footnoteHostRepository;
     }
 
     /**
@@ -107,11 +104,11 @@ export class FootnoteService {
             console.log('[Footnote] handler intercepted (footnote detected)');
             // The sheet opens now and shows its loading state until the
             // content, or a failure, arrives for this href.
-            this._flutterChannelDataSource.send('footnoteClick', new FootnoteClickDto(href));
+            this._footnoteHostRepository.sendFootnoteClick(href);
             result.catch((err: unknown) => {
                 // Only the error's name: its message may quote the book.
                 console.warn(`[Footnote] handler error: ${err instanceof Error ? err.name : typeof err}`);
-                this._flutterChannelDataSource.send('footnoteContentFailed', new FootnoteContentFailedDto(href));
+                this._footnoteHostRepository.sendFootnoteContentFailed(href);
             });
         } else {
             console.log('[Footnote] not a footnote, falling through');
@@ -150,17 +147,17 @@ export class FootnoteService {
                 // An empty note is the book's content, not a fault: it stays
                 // on the device (only `console.error` is reported).
                 console.warn('[Footnote] render: empty text, not sending');
-                this._flutterChannelDataSource.send('footnoteContentFailed', new FootnoteContentFailedDto(href));
+                this._footnoteHostRepository.sendFootnoteContentFailed(href);
                 return;
             }
             const isTargetOnPage = await this._isTargetOnPageAsync(this._view.book, href);
-            this._flutterChannelDataSource.send('footnoteContent', new FootnoteContentDto(href, text, isTargetOnPage));
+            this._footnoteHostRepository.sendFootnoteContent(href, text, isTargetOnPage);
         } catch (err: unknown) {
             // foliate dispatches `render` without awaiting this listener, so a
             // throw would vanish and leave the open sheet loading for good.
             // Only the error's name: its message may quote the book.
             console.error(`[Footnote] render failed: ${err instanceof Error ? err.name : typeof err}`);
-            this._flutterChannelDataSource.send('footnoteContentFailed', new FootnoteContentFailedDto(href));
+            this._footnoteHostRepository.sendFootnoteContentFailed(href);
         } finally {
             // Detach after the current event dispatch finishes, avoiding
             // getComputedStyle / defaultView errors in the paginator.

@@ -6,6 +6,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
     FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
 }));
 
+import { SearchHostRepositoryImpl } from '@src/features/search/data/repositories/SearchHostRepositoryImpl';
 import { ReaderPage } from '../../../../support/ReaderPage';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
@@ -574,7 +575,7 @@ describe('a fixed-layout book', () => {
         /** The search service, which the reader's graph does not hold: it registers its routes when built. */
         function buildSearchService(): SearchService {
             return new SearchService({
-                flutterChannelDataSource: page.graph.flutterChannelDataSource, foliateReaderRepository: page.graph.foliateReaderRepository,
+                searchHostRepository: new SearchHostRepositoryImpl({ flutterChannelDataSource: page.graph.flutterChannelDataSource }), foliateReaderRepository: page.graph.foliateReaderRepository,
             });
         }
 

@@ -1,3 +1,4 @@
+import { FootnoteHostRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteHostRepositoryImpl';
 import { BookOpenHostRepositoryImpl } from '@src/features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { ImageTapImageRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
@@ -95,7 +96,7 @@ export class ReaderGraph {
         const { textMarkService } = this;
         this.highlightService = new HighlightService({ flutterChannelDataSource, foliateReaderRepository });
         this.lookupService = new LookupService({ flutterChannelDataSource, foliateReaderRepository, readingAidService });
-        this.footnoteService = new FootnoteService({ flutterChannelDataSource });
+        this.footnoteService = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }) });
         this.imageTapService = new ImageTapService({
             imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource }),
             imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource }),

@@ -14,6 +14,7 @@ import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/Foliate
 import { FoliatePatchDataSource } from '../core/foliate/data/data_sources/FoliatePatchDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
+import { FootnoteHostRepositoryImpl } from '../features/footnote/data/repositories/FootnoteHostRepositoryImpl';
 import { HighlightService } from '../features/highlight/domain/services/HighlightService';
 import { ImageTapService } from '../features/image-tap/domain/services/ImageTapService';
 import { ImageTapImageRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
@@ -30,6 +31,7 @@ import { ReadingAidService } from '../features/reading-aid/domain/services/Readi
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
+import { SearchHostRepositoryImpl } from '../features/search/data/repositories/SearchHostRepositoryImpl';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
@@ -59,6 +61,7 @@ export interface AppCradle {
     readonly readerPageChangedService: ReaderPageChangedService;
     readonly readerLayoutSettledService: ReaderLayoutSettledService;
     readonly footnoteService: FootnoteService;
+    readonly footnoteHostRepository: FootnoteHostRepositoryImpl;
     readonly highlightService: HighlightService;
     readonly imageTapService: ImageTapService;
     readonly imageTapHostRepository: ImageTapHostRepositoryImpl;
@@ -66,6 +69,7 @@ export interface AppCradle {
     readonly lookupService: LookupService;
     readonly readingAidService: ReadingAidService;
     readonly searchService: SearchService;
+    readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly readAloudService: ReadAloudService;
@@ -109,6 +113,7 @@ export class AppContainer {
             readerPageChangedService: asClass(ReaderPageChangedService).singleton(),
             readerLayoutSettledService: asClass(ReaderLayoutSettledService).singleton(),
             footnoteService: asClass(FootnoteService).singleton(),
+            footnoteHostRepository: asClass(FootnoteHostRepositoryImpl).singleton(),
             highlightService: asClass(HighlightService).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),
             imageTapHostRepository: asClass(ImageTapHostRepositoryImpl).singleton(),
@@ -116,6 +121,7 @@ export class AppContainer {
             lookupService: asClass(LookupService).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
             searchService: asClass(SearchService).singleton(),
+            searchHostRepository: asClass(SearchHostRepositoryImpl).singleton(),
             textMarkService: asClass(TextMarkService).singleton(),
             textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
             readAloudService: asClass(ReadAloudService).singleton(),

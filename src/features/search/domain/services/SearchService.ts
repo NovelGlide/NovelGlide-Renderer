@@ -4,32 +4,31 @@ import {
 } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import { SearchResultDto } from '../../data/data_transfer_objects/SearchResultDto';
-import { SearchResultListDto } from '../../data/data_transfer_objects/SearchResultListDto';
+import { SearchResultEntity } from '../entities/SearchResultEntity';
+import type { SearchHostRepository } from '../repositories/SearchHostRepository';
 
 const SEARCH_PREFIX = 'foliate-search:';
 
 /** What the container hands a `SearchService`. */
 export interface SearchServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly searchHostRepository: SearchHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 export class SearchService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _searchHostRepository: SearchHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _currentCfi: string | null = null;
     private _searchController: AbortController | null = null;
     private _pendingRetryTimer: number | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository }: SearchServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ searchHostRepository, foliateReaderRepository }: SearchServiceDependencies) {
+        this._searchHostRepository = searchHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
-        this._flutterChannelDataSource.register('searchInWholeBook', this.searchInWholeBookAsync.bind(this));
-        this._flutterChannelDataSource.register('clearSearch', this.clearSearch.bind(this));
-        this._flutterChannelDataSource.register('setCurrentSearchResult', this.setCurrentSearchResultAsync.bind(this));
+        searchHostRepository.listenSearchInWholeBook(this.searchInWholeBookAsync.bind(this));
+        searchHostRepository.listenClearSearch(this.clearSearch.bind(this));
+        searchHostRepository.listenCurrentSearchResult(this.setCurrentSearchResultAsync.bind(this));
     }
 
     /**
@@ -47,7 +46,7 @@ export class SearchService {
         const controller = new AbortController();
         this._searchController = controller;
         const { signal } = controller;
-        const results: SearchResultDto[] = [];
+        const results: SearchResultEntity[] = [];
 
         try {
             for await (const result of view.search({ query: q })) {
@@ -58,7 +57,7 @@ export class SearchService {
                     break;
                 }
                 for (const item of this._getSubitems(result)) {
-                    results.push(new SearchResultDto(item.cfi, this._joinExcerpt(item.excerpt)));
+                    results.push(new SearchResultEntity(item.cfi, this._joinExcerpt(item.excerpt)));
                 }
             }
         } catch (e) {
@@ -70,11 +69,11 @@ export class SearchService {
             // there: the Dart side reduces the message to its type name, and
             // the cause stays in the device console.
             console.error('[SearchService] whole-book search failed:', e);
-            this._flutterChannelDataSource.send('searchFailed');
+            this._searchHostRepository.sendSearchFailed();
             return;
         }
 
-        this._flutterChannelDataSource.send('setSearchResultList', new SearchResultListDto(results));
+        this._searchHostRepository.sendSearchResultList(results);
     }
 
     /** The matches a result carries; none for a progress report. */
