@@ -13,7 +13,7 @@ const ruleTester = new RuleTester({
     languageOptions: { parser, ecmaVersion: 'latest', sourceType: 'module' },
 });
 
-const FROM_LOOKUP = 'src/lookup/LookupService.ts';
+const FROM_LOOKUP = 'src/features/lookup/domain/services/LookupService.ts';
 const OTHER_RUNNER = '../highlight/runners/HighlightFoo';
 
 ruleTester.run('novel-glide/cross-folder-import', rule, {
@@ -21,7 +21,7 @@ ruleTester.run('novel-glide/cross-folder-import', rule, {
         // A feature folder reaches another's root Service and entities/.
         { filename: FROM_LOOKUP, code: "import { HighlightService } from '../highlight/HighlightService';" },
         { filename: FROM_LOOKUP, code: "import { HighlightFooEntity } from '../highlight/entities/HighlightFooEntity';" },
-        { filename: FROM_LOOKUP, code: "import { HighlightService } from '@src/highlight/HighlightService';" },
+        { filename: FROM_LOOKUP, code: "import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';" },
         // Its own folder is not "another folder".
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupBar } from './LookupBar';" },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupBar } from '../dto/LookupBar';" },
@@ -31,27 +31,27 @@ ruleTester.run('novel-glide/cross-folder-import', rule, {
         { filename: FROM_LOOKUP, code: "import { BookTextFoo } from '../book-text/runners/BookTextFoo';" },
         { filename: FROM_LOOKUP, code: "import { SharedFoo } from '../shared/SharedFoo';" },
         // Shared base folders reach each other.
-        { filename: 'src/foliate/FoliateBridge.ts', code: "import { FlutterFoo } from '../flutter/FlutterFoo';" },
+        { filename: 'src/core/foliate/data/repositories/FoliateReaderRepositoryImpl.ts', code: "import { FlutterFoo } from '../flutter/FlutterFoo';" },
         { filename: 'src/book-text/runners/BookTextFoo.ts', code: "import { SharedFoo } from '../../shared/SharedFoo';" },
         // app/ as the source reaches anything.
         { filename: 'src/app/AppContainer.ts', code: "import { HighlightFoo } from '../highlight/runners/HighlightFoo';" },
         { filename: 'src/app/AppContainer.ts', code: "import { ReaderFoo } from '../reader/runners/ReaderFoo';" },
         // reader/ as the source: another folder's root Service and entities/.
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: "import { LookupService } from '../../lookup/LookupService';" },
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: "import { LookupFooEntity } from '../../lookup/entities/LookupFooEntity';" },
+        { filename: 'src/features/reader/domain/services/ReaderPageChangedService.ts', code: "import { LookupService } from '../../lookup/LookupService';" },
+        { filename: 'src/features/reader/domain/services/ReaderPageChangedService.ts', code: "import { LookupFooEntity } from '../../lookup/entities/LookupFooEntity';" },
         // entities/ and dto/ reach entities/ of another folder and shared base.
         { filename: 'src/lookup/dto/LookupFooDto.ts', code: "import { HighlightFooEntity } from '../../highlight/entities/HighlightFooEntity';" },
         // Not under src/: foliate-js alias, npm packages, sass, foliate-js by path.
         { filename: FROM_LOOKUP, code: "import { Overlayer } from '@foliate/overlayer.js';" },
         { filename: FROM_LOOKUP, code: "import { Container } from 'awilix';" },
-        { filename: 'src/foliate/FoliateBridge.ts', code: "import '../sass/book-content.sass';" },
+        { filename: 'src/core/foliate/data/repositories/FoliateReaderRepositoryImpl.ts', code: "import '../sass/book-content.sass';" },
         { filename: FROM_LOOKUP, code: "import x from '../../foliate-js/view.js';" },
         // A folder outside the list is not a target.
         { filename: FROM_LOOKUP, code: "import x from '../sass/book-content.sass';" },
         // A .sass file is not checked, even inside a listed folder.
         { filename: FROM_LOOKUP, code: "import '../highlight/highlight.sass';" },
         // The path counts from the last /src/.
-        { filename: '/work/src/clone/src/lookup/LookupService.ts', code: "import { HighlightService } from '../highlight/HighlightService';" },
+        { filename: '/work/src/clone/src/features/lookup/domain/services/LookupService.ts', code: "import { HighlightService } from '../highlight/HighlightService';" },
     ],
     invalid: [
         // A feature folder imports another folder's non-Service, non-entities file.
@@ -68,10 +68,10 @@ ruleTester.run('novel-glide/cross-folder-import', rule, {
         { filename: FROM_LOOKUP, code: `async function f() { await import('${OTHER_RUNNER}'); }`, errors: 1 },
         { filename: FROM_LOOKUP, code: `let x: import('${OTHER_RUNNER}').HighlightFoo;`, errors: 1 },
         // reader/ as the source: another folder's runner.
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: "import { LookupFoo } from '../../lookup/runners/LookupFoo';", errors: 1 },
+        { filename: 'src/features/reader/domain/services/ReaderPageChangedService.ts', code: "import { LookupFoo } from '../../lookup/runners/LookupFoo';", errors: 1 },
         // A shared base folder reaches a feature folder, reader/ or app/.
-        { filename: 'src/foliate/FoliateBridge.ts', code: "import { LookupService } from '../lookup/LookupService';", errors: 1 },
-        { filename: 'src/flutter/FlutterChannel.ts', code: "import { ReaderFoo } from '../reader/runners/ReaderFoo';", errors: 1 },
+        { filename: 'src/core/foliate/data/repositories/FoliateReaderRepositoryImpl.ts', code: "import { LookupService } from '../lookup/LookupService';", errors: 1 },
+        { filename: 'src/core/flutter/data/data_sources/FlutterChannelDataSource.ts', code: "import { ReaderFoo } from '../reader/runners/ReaderFoo';", errors: 1 },
         { filename: 'src/book-text/runners/BookTextFoo.ts', code: "import { AppContainer } from '../../app/AppContainer';", errors: 1 },
         { filename: 'src/shared/SharedFoo.ts', code: "import { HighlightFooEntity } from '../highlight/entities/HighlightFooEntity';", errors: 1 },
         // entities/ and dto/ import a Service, import type included.
@@ -81,6 +81,6 @@ ruleTester.run('novel-glide/cross-folder-import', rule, {
         { filename: 'src/lookup/dto/LookupFooDto.ts', code: "import type { HighlightService } from '../../highlight/HighlightService';", errors: 1 },
         { filename: 'src/lookup/dto/LookupFooDto.ts', code: "import { LookupService } from '../LookupService';", errors: 1 },
         // The path counts from the last /src/.
-        { filename: '/work/src/clone/src/lookup/LookupService.ts', code: `import { HighlightFoo } from '${OTHER_RUNNER}';`, errors: 1 },
+        { filename: '/work/src/clone/src/features/lookup/domain/services/LookupService.ts', code: `import { HighlightFoo } from '${OTHER_RUNNER}';`, errors: 1 },
     ],
 });

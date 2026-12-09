@@ -2,7 +2,7 @@ import {
     FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement,
 } from './FakeFoliateViewElement';
 import { FakeBookSection } from './FakeBookSection';
-import { FoliateBookEntryLoader } from '@src/foliate/runners/FoliateBookEntryLoader';
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FakeLaidOutSize, FakeResizeObserverRegistry } from './FakeResizeObserver';
 import { FakeBookEntryLoader } from './FakeBookEntryLoader';
 import { ReaderGraph } from './ReaderGraph';
@@ -15,7 +15,7 @@ const EMPTY_BOOK = new FakeEmptyBook();
  * A page of the reader over stand-in foliate views: a `ReaderGraph` whose three
  * slots are `div`s carrying the view's methods as mocks, over one shared
  * stand-in paginator, and the entry loader answering "no chapter refused". The
- * test file mocks `@foliate/view.js` and `@src/foliate/runners/FoliateBookEntryLoader`
+ * test file mocks `@foliate/view.js` and `@src/core/foliate/data/data_sources/FoliateBookEntryDataSource`
  * (`jest.mock` is hoisted per file), calls [setUp] in `beforeEach` and
  * [tearDown] in `afterEach`, then drives Flutter's routes through
  * `graph.flutter` and foliate's events through [activeView].
@@ -55,7 +55,7 @@ export class ReaderPage {
 
     /** The messages sent to Flutter, as `send` was called with them. */
     get sent(): jest.Mock {
-        return this.graph.flutterChannel.sendMock;
+        return this.graph.flutterChannelDataSource.sendMock;
     }
 
     setUp(): void {
@@ -76,7 +76,7 @@ export class ReaderPage {
 
         this.openBookAsync.mockResolvedValue(EMPTY_BOOK);
         this.findChapterLoadFailure.mockReturnValue(null);
-        (FoliateBookEntryLoader.fetchAsync as jest.Mock).mockResolvedValue(new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure));
+        (FoliateBookEntryDataSource.fetchAsync as jest.Mock).mockResolvedValue(new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure));
 
         jest.useFakeTimers({ advanceTimers: 1 });
         this._graph = new ReaderGraph();

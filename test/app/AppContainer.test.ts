@@ -18,15 +18,15 @@ jest.mock('awilix/browser', () => {
 });
 
 // The real bridge, noting the moment it is built.
-jest.mock('@src/foliate/FoliateBridge', () => {
-    const actual = jest.requireActual('@src/foliate/FoliateBridge');
-    class RecordingFoliateBridge extends actual.FoliateBridge {
+jest.mock('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl', () => {
+    const actual = jest.requireActual('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl');
+    class RecordingFoliateBridge extends actual.FoliateReaderRepositoryImpl {
         constructor(...args: unknown[]) {
-            mockStartupOrder.push('FoliateBridge');
+            mockStartupOrder.push('FoliateReaderRepositoryImpl');
             super(...args);
         }
     }
-    return { ...actual, FoliateBridge: RecordingFoliateBridge };
+    return { ...actual, FoliateReaderRepositoryImpl: RecordingFoliateBridge };
 });
 
 import * as fs from 'fs';
@@ -47,13 +47,13 @@ import { waitUntilAsync } from '../support/WaitUntil';
 
 /** Every registration of the page: the class name in lowerCamelCase. */
 const EXPECTED_REGISTRATIONS: readonly string[] = [
-    'flutterChannel',
-    'flutterLogForwarder',
-    'foliateBridge',
-    'foliatePatchInstaller',
-    'foliateStaleColumnizePatcher',
-    'foliateBlobRegistry',
-    'bookTextReadableFinder',
+    'flutterChannelDataSource',
+    'flutterLogDataSource',
+    'foliateReaderRepositoryImpl',
+    'foliatePatchDataSource',
+    'foliateStaleColumnizeDataSource',
+    'foliateBlobDataSource',
+    'bookTextReadableService',
     'highlightService',
     'lookupService',
     'footnoteService',
@@ -66,10 +66,10 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'readingPositionService',
     'textStyleService',
     'columnLayoutService',
-    'readerDocumentLoadedRunner',
-    'readerActiveSectionLoadedRunner',
-    'readerPageChangedRunner',
-    'readerLayoutSettledRunner',
+    'readerDocumentLoadedService',
+    'readerActiveSectionLoadedService',
+    'readerPageChangedService',
+    'readerLayoutSettledService',
     'readAloudService',
 ];
 
@@ -180,43 +180,43 @@ function startPage(isBlobRegistryReal = false): StartedPage {
     mockStartupOrder.length = 0;
     mockContainers.length = 0;
     window.communicationService = undefined as never;
-    window.foliateBridge = undefined as never;
+    window.foliateReaderRepositoryImpl = undefined as never;
     const app = document.createElement('div');
     app.id = 'app';
     document.body.appendChild(app);
 
-    const { FlutterChannel } = require('@src/flutter/FlutterChannel');
+    const { FlutterChannelDataSource } = require('@src/core/flutter/data/data_sources/FlutterChannelDataSource');
     const registeredRoutes: string[] = [];
-    const register = FlutterChannel.prototype.register;
-    jest.spyOn(FlutterChannel.prototype, 'register').mockImplementation(
+    const register = FlutterChannelDataSource.prototype.register;
+    jest.spyOn(FlutterChannelDataSource.prototype, 'register').mockImplementation(
         function (this: unknown, route: string, callback: (data: unknown) => void) {
             registeredRoutes.push(route);
             register.call(this, route, callback);
         },
     );
-    const { FoliatePatchInstaller } = require('@src/foliate/runners/FoliatePatchInstaller');
-    jest.spyOn(FoliatePatchInstaller.prototype, 'installShadowDomOpenMode').mockImplementation(() => {
+    const { FoliatePatchDataSource } = require('@src/core/foliate/data/data_sources/FoliatePatchDataSource');
+    jest.spyOn(FoliatePatchDataSource.prototype, 'installShadowDomOpenMode').mockImplementation(() => {
         mockStartupOrder.push('installShadowDomOpenMode');
     });
-    jest.spyOn(FoliatePatchInstaller.prototype, 'installPaginatorGuard').mockImplementation(() => {
+    jest.spyOn(FoliatePatchDataSource.prototype, 'installPaginatorGuard').mockImplementation(() => {
         mockStartupOrder.push('installPaginatorGuard');
     });
-    const { FoliateBridge } = require('@src/foliate/FoliateBridge');
+    const { FoliateReaderRepositoryImpl } = require('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl');
     for (const setter of LISTENER_SETTERS) {
-        recordCall(FoliateBridge.prototype, setter);
+        recordCall(FoliateReaderRepositoryImpl.prototype, setter);
     }
-    const sendChannelReady = FlutterChannel.prototype.setChannel;
-    jest.spyOn(FlutterChannel.prototype, 'setChannel').mockImplementation(function (this: unknown, channel: never) {
+    const sendChannelReady = FlutterChannelDataSource.prototype.setChannel;
+    jest.spyOn(FlutterChannelDataSource.prototype, 'setChannel').mockImplementation(function (this: unknown, channel: never) {
         mockStartupOrder.push('channelReady');
         return sendChannelReady.call(this, channel);
     });
-    const { FoliateBlobRegistry } = require('@src/foliate/runners/FoliateBlobRegistry');
+    const { FoliateBlobDataSource } = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
     if (!isBlobRegistryReal) {
-        jest.spyOn(FoliateBlobRegistry.prototype, 'install').mockImplementation(() => {
-            mockStartupOrder.push('foliateBlobRegistry.install');
+        jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => {
+            mockStartupOrder.push('foliateBlobDataSource.install');
         });
-        jest.spyOn(FoliateBlobRegistry.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => {
-            mockStartupOrder.push('foliateBlobRegistry.installIframeSrcdocPolyfill');
+        jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => {
+            mockStartupOrder.push('foliateBlobDataSource.installIframeSrcdocPolyfill');
         });
     }
     const appApi = new FakeAppApi();
@@ -232,7 +232,7 @@ describe('AppContainer', () => {
     const originalConsole = { log: console.log, warn: console.warn, error: console.error };
 
     afterEach(() => {
-        // `FlutterLogForwarder` takes the console over for the page's life.
+        // `FlutterLogDataSource` takes the console over for the page's life.
         Object.assign(console, originalConsole);
         jest.restoreAllMocks();
         document.getElementById('app')?.remove();
@@ -332,8 +332,8 @@ describe('AppContainer', () => {
 
         for (const name of [
             'bookOpenService', 'pageNavigationService', 'readingPositionService', 'textStyleService',
-            'columnLayoutService', 'readerDocumentLoadedRunner', 'readerActiveSectionLoadedRunner',
-            'readerPageChangedRunner', 'readerLayoutSettledRunner',
+            'columnLayoutService', 'readerDocumentLoadedService', 'readerActiveSectionLoadedService',
+            'readerPageChangedService', 'readerLayoutSettledService',
         ]) {
             expect(container.cache.has(name)).toBe(true);
         }
@@ -368,11 +368,11 @@ describe('AppContainer', () => {
         expect(Object.keys(container.registrations)).not.toContain('readerApi');
     });
 
-    it('window.communicationService and window.foliateBridge are the container\'s instances', () => {
+    it('window.communicationService and window.foliateReaderRepositoryImpl are the container\'s instances', () => {
         const { container } = startPage();
 
-        expect(window.communicationService).toBe(container.resolve('flutterChannel'));
-        expect(window.foliateBridge).toBe(container.resolve('foliateBridge'));
+        expect(window.communicationService).toBe(container.resolve('flutterChannelDataSource'));
+        expect(window.foliateReaderRepositoryImpl).toBe(container.resolve('foliateReaderRepositoryImpl'));
     });
 
     it('a message Flutter sends through window.communicationService reaches the registered route', () => {
@@ -388,9 +388,9 @@ describe('AppContainer', () => {
     it('the blob registry module has no instance of its own: it exports the class alone', () => {
         jest.resetModules();
 
-        const registryModule = require('@src/foliate/runners/FoliateBlobRegistry');
+        const registryModule = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
 
-        expect(Object.keys(registryModule)).toEqual(['FoliateBlobRegistry']);
+        expect(Object.keys(registryModule)).toEqual(['FoliateBlobDataSource']);
     });
 
     it('resolves with PROXY injection', () => {
@@ -409,12 +409,12 @@ describe('AppContainer', () => {
     it('global patches are installed before the bridge is built', () => {
         startPage();
 
-        const bridgeAt = mockStartupOrder.indexOf('FoliateBridge');
+        const bridgeAt = mockStartupOrder.indexOf('FoliateReaderRepositoryImpl');
         expect(bridgeAt).toBeGreaterThan(-1);
         expect(mockStartupOrder.slice(0, bridgeAt)).toEqual(expect.arrayContaining([
             'installShadowDomOpenMode',
-            'foliateBlobRegistry.install',
-            'foliateBlobRegistry.installIframeSrcdocPolyfill',
+            'foliateBlobDataSource.install',
+            'foliateBlobDataSource.installIframeSrcdocPolyfill',
             'installPaginatorGuard',
         ]));
     });
@@ -422,7 +422,7 @@ describe('AppContainer', () => {
     it('the bridge is built once', () => {
         startPage();
 
-        expect(mockStartupOrder.filter((step) => step === 'FoliateBridge')).toHaveLength(1);
+        expect(mockStartupOrder.filter((step) => step === 'FoliateReaderRepositoryImpl')).toHaveLength(1);
     });
 });
 

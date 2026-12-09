@@ -1,6 +1,6 @@
 import * as CFI from '@foliate/epubcfi.js';
 
-import type { FoliateCfiTarget } from '@src/foliate/types/FoliateCfiTarget';
+import type { FoliateCfiTarget } from '@src/core/foliate/types/FoliateCfiTarget';
 import { buildSectionCfi } from './FoliateCfi';
 
 /** A spine section as foliate lists it: its href is its file name. */

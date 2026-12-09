@@ -1,8 +1,8 @@
-import { FoliateMutexEntity } from '@src/foliate/entities/FoliateMutexEntity';
-import type { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageFollower } from '@src/foliate/runners/FoliateVoicePageFollower';
+import { FoliateMutexEntity } from '@src/core/foliate/domain/entities/FoliateMutexEntity';
+import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
 import { FakeLoadedContent } from './FakeLoadedContent';
-import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
+import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 /** Where the reader is: a section and a page in it. */
 export class PagedBookPlace {
@@ -74,7 +74,7 @@ export class PagedBookBridge {
         return this._follower.followAsync(move);
     }
 
-    private readonly _follower = new FoliateVoicePageFollower(this as never);
+    private readonly _follower = new FoliateVoicePageDataSource(this as never);
 
     constructor(private readonly _book: PagedBookFake) {
         this.view = new PagedBookView(_book);

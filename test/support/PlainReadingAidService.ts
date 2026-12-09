@@ -1,4 +1,4 @@
-import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
+import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
 import { FakeBooklessFoliateBridge } from './FakeBooklessFoliateBridge';
 import { FakeFlutterChannel } from './FakeFlutterChannel';
@@ -9,10 +9,10 @@ import { FakeFlutterChannel } from './FakeFlutterChannel';
  * characters can be looked up, where a zhuyin column sits).
  */
 export function createPlainReadingAidService(
-    flutterChannel: FakeFlutterChannel = new FakeFlutterChannel(),
+    flutterChannelDataSource: FakeFlutterChannel = new FakeFlutterChannel(),
 ): ReadingAidService {
     return new ReadingAidService({
-        flutterChannel,
-        foliateBridge: new FakeBooklessFoliateBridge() as never,
+        flutterChannelDataSource,
+        foliateReaderRepositoryImpl: new FakeBooklessFoliateBridge() as never,
     });
 }

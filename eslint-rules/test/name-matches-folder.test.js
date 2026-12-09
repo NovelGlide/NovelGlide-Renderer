@@ -20,20 +20,20 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: 'src/lookup/runners/LookupFooRunner.ts', code: 'export interface LookupFooRunner {}' },
         { filename: 'src/lookup/runners/LookupFooRunner.ts', code: 'export type LookupFooRunner = string;' },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export class Lookup {}' },
-        { filename: 'src/text-mark/runners/TextMarkPainter.ts', code: 'export class TextMarkPainter {}' },
+        { filename: 'src/features/text-mark/domain/services/TextMarkPainter.ts', code: 'export class TextMarkPainter {}' },
         // Feature root: the Service and its Dependencies only.
-        { filename: 'src/lookup/LookupService.ts', code: 'export class LookupService {}' },
-        { filename: 'src/lookup/LookupService.ts', code: 'export interface LookupServiceDependencies {}' },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'export class LookupService {}' },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'export interface LookupServiceDependencies {}' },
         // entities/: Entity, Enum, Error endings.
         { filename: 'src/lookup/entities/LookupRectEntity.ts', code: 'export class LookupRectEntity {}' },
         { filename: 'src/lookup/entities/LookupModeEnum.ts', code: 'export enum LookupModeEnum { A }' },
         { filename: 'src/lookup/entities/LookupFailedError.ts', code: 'export class LookupFailedError extends Error {}' },
         // dto/: Dto ending.
-        { filename: 'src/lookup/dto/LookupRectDto.ts', code: 'export class LookupRectDto {}' },
+        { filename: 'src/features/lookup/data/data_transfer_objects/LookupRectDto.ts', code: 'export class LookupRectDto {}' },
         // runners/: none of the other kinds' endings.
         { filename: 'src/lookup/runners/LookupFinder.ts', code: 'export class LookupFinder {}' },
         // types/: only .d.ts files.
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'export interface FoliateBook {}' },
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'export interface FoliateBook {}' },
         // The prefix check skips const and function.
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export const FOO = 1;' },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export function helper() {}' },
@@ -41,13 +41,13 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: 'src/app/types/globals.d.ts', code: 'declare global { interface Window { a: string } }' },
         { filename: 'src/app/types/modules.d.ts', code: "declare module 'x' { export interface Whatever {} }" },
         // Shared base folders, app and reader are not feature folders.
-        { filename: 'src/foliate/FoliateBridge.ts', code: 'export class FoliateBridge {}' },
-        { filename: 'src/flutter/FlutterChannel.ts', code: 'export class FlutterChannel {}' },
+        { filename: 'src/core/foliate/data/repositories/FoliateReaderRepositoryImpl.ts', code: 'export class FoliateBridge {}' },
+        { filename: 'src/core/flutter/data/data_sources/FlutterChannelDataSource.ts', code: 'export class FlutterChannel {}' },
         { filename: 'src/book-text/runners/BookTextFinder.ts', code: 'export class BookTextFinder {}' },
-        { filename: 'src/shared/SharedSectionHrefResolver.ts', code: 'export class SharedSectionHrefResolver {}' },
+        { filename: 'src/core/shared/domain/services/SharedSectionHrefResolver.ts', code: 'export class SharedSectionHrefResolver {}' },
         { filename: 'src/app/AppContainer.ts', code: 'export class AppContainer {}' },
         // reader/runners/ as the source: reader/ is not a feature folder.
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: 'export class ReaderPageChangedRunner {}' },
+        { filename: 'src/features/reader/domain/services/ReaderPageChangedService.ts', code: 'export class ReaderPageChangedRunner {}' },
         // export { X as Y } checks the outside name Y.
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class Foo {} export { Foo as LookupFoo };' },
         // export { X }: a local declaration, checked with its own kind.
@@ -62,16 +62,16 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         // export default inside declare module is not checked.
         { filename: 'src/app/types/modules.d.ts', code: "declare module 'x' { export default class Whatever {} }" },
         // A path with src/ at the very start counts, and so does an absolute one.
-        { filename: '/work/src/lookup/LookupService.ts', code: 'export class LookupService {}' },
+        { filename: '/work/src/features/lookup/domain/services/LookupService.ts', code: 'export class LookupService {}' },
         // A folder outside the list is not checked.
         { filename: 'src/sass/anything.ts', code: 'export class Whatever {}' },
         // The path counts from the last /src/.
-        { filename: '/work/src/clone/src/lookup/LookupService.ts', code: 'export class LookupService {}' },
+        { filename: '/work/src/clone/src/features/lookup/domain/services/LookupService.ts', code: 'export class LookupService {}' },
     ],
     invalid: [
         // A feature root re-exporting everything leaks more than the Service.
-        { filename: 'src/lookup/LookupService.ts', code: "export * from './runners/LookupFoo';", errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: "export * as ns from './runners/LookupFoo';", errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: "export * from './runners/LookupFoo';", errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: "export * as ns from './runners/LookupFoo';", errors: 1 },
         // Prefix: each of the four kinds.
         { filename: 'src/lookup/runners/Foo.ts', code: 'export class Foo {}', errors: 1 },
         { filename: 'src/lookup/runners/Foo.ts', code: 'export interface Foo {}', errors: 1 },
@@ -81,8 +81,8 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: 'src/text-mark/runners/TextMarkerFoo.ts', code: 'export class TextMarkerFoo {}', errors: 1 },
         // Feature root: any other name, of any kind of export.
         { filename: 'src/lookup/LookupHelper.ts', code: 'export class LookupHelper {}', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export const LOOKUP_X = 1;', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export function lookupHelper() {}', errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'export const LOOKUP_X = 1;', errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'export function lookupHelper() {}', errors: 1 },
         // entities/: wrong ending.
         { filename: 'src/lookup/entities/LookupFoo.ts', code: 'export class LookupFoo {}', errors: 1 },
         { filename: 'src/lookup/entities/LookupFooDto.ts', code: 'export class LookupFooDto {}', errors: 1 },
@@ -131,17 +131,17 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: 'src/lookup/runners/Foo.ts', code: 'export default class {}', errors: 1 },
         { filename: 'src/lookup/runners/Foo.ts', code: 'export default interface Foo {}', errors: 1 },
         // The other export forms are blocked: export =, export as namespace, export import.
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'declare const x: number; export = x;', errors: 1 },
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'export as namespace X;', errors: 1 },
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'declare const x: number; export = x;', errors: 1 },
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'export as namespace X;', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'namespace N { export type Y = string; } export import X = N.Y;', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "export import X = require('./y');", errors: 1 },
         // A destructured export at a feature root: a is not the Service.
-        { filename: 'src/lookup/LookupService.ts', code: 'const obj = { a: 1 }; export const { a } = obj;', errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'const obj = { a: 1 }; export const { a } = obj;', errors: 1 },
         // Namespaces, var and the export-list form of both are exports too.
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export namespace LookupN {}', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export declare namespace LookupN {}', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export var lookupX = 1', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export namespace LookupService {}', errors: 1 },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'export namespace LookupService {}', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'var lookupX = 1; export { lookupX }', errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: 'namespace LookupN {} export { LookupN }', errors: 1 },
         // Each name in one export list is its own node.

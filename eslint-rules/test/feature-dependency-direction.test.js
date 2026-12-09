@@ -16,7 +16,7 @@ const ruleTester = new RuleTester({
 ruleTester.run('novel-glide/feature-dependency-direction', rule, {
     valid: [
         // A Service reaches its own runners; a runner reaches its entities and dto.
-        { filename: 'src/lookup/LookupService.ts', code: "import { LookupFoo } from './runners/LookupFoo';" },
+        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: "import { LookupFoo } from './runners/LookupFoo';" },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupBarEntity } from '../entities/LookupBarEntity';" },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupBarDto } from '../dto/LookupBarDto';" },
         // A runner reaches another folder's Service (a different rule's business).
@@ -30,7 +30,7 @@ ruleTester.run('novel-glide/feature-dependency-direction', rule, {
         // A shared base folder's runner reaches a Service-less neighbour.
         { filename: 'src/foliate/runners/FoliateFoo.ts', code: "import { FoliateBar } from '../FoliateBar';" },
         // reader/ as the source: not a feature folder, nothing to flag.
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: "import { LookupService } from '../../lookup/LookupService';" },
+        { filename: 'src/features/reader/domain/services/ReaderPageChangedService.ts', code: "import { LookupService } from '../../lookup/LookupService';" },
         // npm and foliate-js are not looked at.
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { Container } from 'awilix';" },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { Overlayer } from '@foliate/overlayer.js';" },
@@ -40,7 +40,7 @@ ruleTester.run('novel-glide/feature-dependency-direction', rule, {
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupService } from '../LookupService';", errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import type { LookupService } from '../LookupService';", errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { type LookupService } from '../LookupService';", errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupService } from '@src/lookup/LookupService';", errors: 1 },
+        { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupService } from '@src/features/lookup/domain/services/LookupService';", errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "import '../LookupService';", errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "export { LookupService } from '../LookupService';", errors: 1 },
         { filename: 'src/lookup/runners/LookupFoo.ts', code: "export * from '../LookupService';", errors: 1 },

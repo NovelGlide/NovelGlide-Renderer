@@ -67,10 +67,10 @@ function startPage(): StartupTrace {
     document.body.appendChild(app);
 
     // The same module registry `index.js` loads from, so the spy sees its registrations.
-    const { FlutterChannel } = require('@src/flutter/FlutterChannel');
+    const { FlutterChannelDataSource } = require('@src/core/flutter/data/data_sources/FlutterChannelDataSource');
     const registered: string[] = [];
-    const register = FlutterChannel.prototype.register;
-    jest.spyOn(FlutterChannel.prototype, 'register').mockImplementation(
+    const register = FlutterChannelDataSource.prototype.register;
+    jest.spyOn(FlutterChannelDataSource.prototype, 'register').mockImplementation(
         function (this: unknown, route: string, callback: (data: unknown) => void) {
             registered.push(route);
             register.call(this, route, callback);
@@ -79,9 +79,9 @@ function startPage(): StartupTrace {
     const postedRoutes: string[] = [];
     let routesAtChannelReady: string[] = [];
     // jsdom has no `URL.createObjectURL`, which the registry wraps when the page starts.
-    const { FoliateBlobRegistry } = require('@src/foliate/runners/FoliateBlobRegistry');
-    jest.spyOn(FoliateBlobRegistry.prototype, 'install').mockImplementation(() => undefined);
-    jest.spyOn(FoliateBlobRegistry.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
+    const { FoliateBlobDataSource } = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
+    jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => undefined);
+    jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
     window.appApi = new FakeAppApi((message: string) => {
         const { route } = JSON.parse(message) as PostedMessage;
         if (postedRoutes.length === 0) {
@@ -99,7 +99,7 @@ describe('index.js startup order', () => {
     const originalConsole = { log: console.log, warn: console.warn, error: console.error };
 
     afterEach(() => {
-        // `FlutterLogForwarder` takes the console over for the page's life.
+        // `FlutterLogDataSource` takes the console over for the page's life.
         Object.assign(console, originalConsole);
         jest.restoreAllMocks();
         document.getElementById('app')?.remove();

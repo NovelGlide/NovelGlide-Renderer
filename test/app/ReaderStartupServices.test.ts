@@ -17,9 +17,9 @@ function startPage(): void {
     document.body.appendChild(app);
     window.appApi = new FakeAppApi();
     // jsdom has no `URL.createObjectURL`, which the registry wraps when the page starts.
-    const { FoliateBlobRegistry } = require('@src/foliate/runners/FoliateBlobRegistry');
-    jest.spyOn(FoliateBlobRegistry.prototype, 'install').mockImplementation(() => undefined);
-    jest.spyOn(FoliateBlobRegistry.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
+    const { FoliateBlobDataSource } = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
+    jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => undefined);
+    jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
     require('@src/app/index.js');
 }
 

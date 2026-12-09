@@ -18,7 +18,7 @@
     "A run WITH ruby always carries a non-empty `reading` string.",
     "",
     "Every case here was cross-derived by hand-tracing the written alignment rules against BOTH",
-    "src/reading-aid/runners/ReadingAidFuriganaAligner.ts and the consumer's twin implementation,",
+    "src/features/reading-aid/domain/services/ReadingAidFuriganaAligner.ts and the consumer's twin implementation,",
     "then confirmed both implementations independently produce",
     "the same result before this file was committed as the SSOT expectation."
   ],

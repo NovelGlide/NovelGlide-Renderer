@@ -1,7 +1,7 @@
-import { ReadingAidPinyinFinder } from '@src/reading-aid/runners/ReadingAidPinyinFinder';
-import { ReadingAidZhuyinFinder } from '@src/reading-aid/runners/ReadingAidZhuyinFinder';
-import type { ReadingAidReadingFinder } from '@src/reading-aid/runners/ReadingAidReadingFinder';
-import type { ReadingAidZhReadingFinder } from '@src/reading-aid/runners/ReadingAidZhReadingFinder';
+import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidPinyinFinder';
+import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/services/ReadingAidZhuyinFinder';
+import type { ReadingAidReadingFinder } from '@src/features/reading-aid/domain/services/ReadingAidReadingFinder';
+import type { ReadingAidZhReadingDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhReadingDataSource';
 import {
     FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from './FakeReadingDictionaries';
@@ -61,7 +61,7 @@ export async function makePinyinFinder(mapText: string): Promise<ReadingAidPinyi
  * groups of a Chinese text (one reading per character) read back as the
  * per-character array the readings were pinned as.
  */
-export function listReadingsOf(finder: ReadingAidZhReadingFinder, text: string, isToneSandhiOn = true): string[] {
+export function listReadingsOf(finder: ReadingAidZhReadingDataSource, text: string, isToneSandhiOn = true): string[] {
     const readings = Array.from({ length: text.length }, () => '');
     for (const group of finder.findReadingGroups(text, isToneSandhiOn)) {
         for (const reading of group.readings) {

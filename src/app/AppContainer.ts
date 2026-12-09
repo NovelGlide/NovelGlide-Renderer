@@ -2,49 +2,49 @@ import {
     asClass, createContainer, InjectionMode,
 } from 'awilix/browser';
 
-import { BookOpenService } from '../book-open/BookOpenService';
-import { BookTextReadableFinder } from '../book-text/BookTextReadableFinder';
-import { ColumnLayoutService } from '../column-layout/ColumnLayoutService';
-import { FlutterChannel } from '../flutter/FlutterChannel';
-import { FlutterLogForwarder } from '../flutter/runners/FlutterLogForwarder';
-import { FoliateBridge } from '../foliate/FoliateBridge';
-import { FoliateBlobRegistry } from '../foliate/runners/FoliateBlobRegistry';
-import { FoliatePatchInstaller } from '../foliate/runners/FoliatePatchInstaller';
-import { FoliateStaleColumnizePatcher } from '../foliate/runners/FoliateStaleColumnizePatcher';
-import { FootnoteService } from '../footnote/FootnoteService';
-import { HighlightService } from '../highlight/HighlightService';
-import { ImageTapService } from '../image-tap/ImageTapService';
-import { LookupService } from '../lookup/LookupService';
-import { PageNavigationService } from '../page-navigation/PageNavigationService';
-import { ReadAloudService } from '../read-aloud/ReadAloudService';
-import { ReaderActiveSectionLoadedRunner } from '../reader/runners/ReaderActiveSectionLoadedRunner';
-import { ReaderDocumentLoadedRunner } from '../reader/runners/ReaderDocumentLoadedRunner';
-import { ReaderLayoutSettledRunner } from '../reader/runners/ReaderLayoutSettledRunner';
-import { ReaderPageChangedRunner } from '../reader/runners/ReaderPageChangedRunner';
-import { ReadingAidService } from '../reading-aid/ReadingAidService';
-import { ReadingPositionService } from '../reading-position/ReadingPositionService';
-import { SearchService } from '../search/SearchService';
-import { TextMarkService } from '../text-mark/TextMarkService';
-import { TextStyleService } from '../text-style/TextStyleService';
+import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
+import { BookTextReadableService } from '../core/book-text/domain/services/BookTextReadableService';
+import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
+import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/FlutterChannelDataSource';
+import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterLogDataSource';
+import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
+import { FoliatePatchDataSource } from '../core/foliate/data/data_sources/FoliatePatchDataSource';
+import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
+import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
+import { HighlightService } from '../features/highlight/domain/services/HighlightService';
+import { ImageTapService } from '../features/image-tap/domain/services/ImageTapService';
+import { LookupService } from '../features/lookup/domain/services/LookupService';
+import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
+import { ReadAloudService } from '../features/read-aloud/domain/services/ReadAloudService';
+import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
+import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
+import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
+import { ReaderPageChangedService } from '../features/reader/domain/services/ReaderPageChangedService';
+import { ReadingAidService } from '../features/reading-aid/domain/services/ReadingAidService';
+import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
+import { SearchService } from '../features/search/domain/services/SearchService';
+import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
+import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 
 /** Every part of the page the container builds, by the class name in lowerCamelCase. */
 export interface AppCradle {
-    readonly flutterChannel: FlutterChannel;
-    readonly flutterLogForwarder: FlutterLogForwarder;
-    readonly foliateBridge: FoliateBridge;
-    readonly foliatePatchInstaller: FoliatePatchInstaller;
-    readonly foliateStaleColumnizePatcher: FoliateStaleColumnizePatcher;
-    readonly foliateBlobRegistry: FoliateBlobRegistry;
-    readonly bookTextReadableFinder: BookTextReadableFinder;
+    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly flutterLogDataSource: FlutterLogDataSource;
+    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliatePatchDataSource: FoliatePatchDataSource;
+    readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
+    readonly foliateBlobDataSource: FoliateBlobDataSource;
+    readonly bookTextReadableService: BookTextReadableService;
     readonly bookOpenService: BookOpenService;
     readonly pageNavigationService: PageNavigationService;
     readonly readingPositionService: ReadingPositionService;
     readonly textStyleService: TextStyleService;
     readonly columnLayoutService: ColumnLayoutService;
-    readonly readerDocumentLoadedRunner: ReaderDocumentLoadedRunner;
-    readonly readerActiveSectionLoadedRunner: ReaderActiveSectionLoadedRunner;
-    readonly readerPageChangedRunner: ReaderPageChangedRunner;
-    readonly readerLayoutSettledRunner: ReaderLayoutSettledRunner;
+    readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
+    readonly readerActiveSectionLoadedService: ReaderActiveSectionLoadedService;
+    readonly readerPageChangedService: ReaderPageChangedService;
+    readonly readerLayoutSettledService: ReaderLayoutSettledService;
     readonly footnoteService: FootnoteService;
     readonly highlightService: HighlightService;
     readonly imageTapService: ImageTapService;
@@ -71,22 +71,22 @@ export class AppContainer {
             strict: true,
         });
         container.register({
-            flutterChannel: asClass(FlutterChannel).singleton(),
-            flutterLogForwarder: asClass(FlutterLogForwarder).singleton(),
-            foliateBridge: asClass(FoliateBridge).singleton(),
-            foliatePatchInstaller: asClass(FoliatePatchInstaller).singleton(),
-            foliateStaleColumnizePatcher: asClass(FoliateStaleColumnizePatcher).singleton(),
-            foliateBlobRegistry: asClass(FoliateBlobRegistry).singleton(),
-            bookTextReadableFinder: asClass(BookTextReadableFinder).singleton(),
+            flutterChannelDataSource: asClass(FlutterChannelDataSource).singleton(),
+            flutterLogDataSource: asClass(FlutterLogDataSource).singleton(),
+            foliateReaderRepositoryImpl: asClass(FoliateReaderRepositoryImpl).singleton(),
+            foliatePatchDataSource: asClass(FoliatePatchDataSource).singleton(),
+            foliateStaleColumnizeDataSource: asClass(FoliateStaleColumnizeDataSource).singleton(),
+            foliateBlobDataSource: asClass(FoliateBlobDataSource).singleton(),
+            bookTextReadableService: asClass(BookTextReadableService).singleton(),
             bookOpenService: asClass(BookOpenService).singleton(),
             pageNavigationService: asClass(PageNavigationService).singleton(),
             readingPositionService: asClass(ReadingPositionService).singleton(),
             textStyleService: asClass(TextStyleService).singleton(),
             columnLayoutService: asClass(ColumnLayoutService).singleton(),
-            readerDocumentLoadedRunner: asClass(ReaderDocumentLoadedRunner).singleton(),
-            readerActiveSectionLoadedRunner: asClass(ReaderActiveSectionLoadedRunner).singleton(),
-            readerPageChangedRunner: asClass(ReaderPageChangedRunner).singleton(),
-            readerLayoutSettledRunner: asClass(ReaderLayoutSettledRunner).singleton(),
+            readerDocumentLoadedService: asClass(ReaderDocumentLoadedService).singleton(),
+            readerActiveSectionLoadedService: asClass(ReaderActiveSectionLoadedService).singleton(),
+            readerPageChangedService: asClass(ReaderPageChangedService).singleton(),
+            readerLayoutSettledService: asClass(ReaderLayoutSettledService).singleton(),
             footnoteService: asClass(FootnoteService).singleton(),
             highlightService: asClass(HighlightService).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),
@@ -99,21 +99,21 @@ export class AppContainer {
 
         // Global DOM / blob: URL patches — must run before any view is created or any
         // section (and its resource blob: URLs) loads, so before the bridge is built.
-        const foliatePatchInstaller = container.resolve('foliatePatchInstaller');
-        const foliateBlobRegistry = container.resolve('foliateBlobRegistry');
-        foliatePatchInstaller.installShadowDomOpenMode();
-        foliateBlobRegistry.install();
-        foliateBlobRegistry.installIframeSrcdocPolyfill();
-        foliatePatchInstaller.installPaginatorGuard();
-        foliatePatchInstaller.installFixedLayoutOverlayer();
-        foliatePatchInstaller.installFixedLayoutArrivalSide();
+        const foliatePatchDataSource = container.resolve('foliatePatchDataSource');
+        const foliateBlobDataSource = container.resolve('foliateBlobDataSource');
+        foliatePatchDataSource.installShadowDomOpenMode();
+        foliateBlobDataSource.install();
+        foliateBlobDataSource.installIframeSrcdocPolyfill();
+        foliatePatchDataSource.installPaginatorGuard();
+        foliatePatchDataSource.installFixedLayoutOverlayer();
+        foliatePatchDataSource.installFixedLayoutArrivalSide();
 
-        // Every part that registers its own FlutterChannel routes is built before
+        // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.
-        const flutterChannel = container.resolve('flutterChannel');
-        window.communicationService = flutterChannel;
-        const foliateBridge = container.resolve('foliateBridge');
-        window.foliateBridge = foliateBridge;
+        const flutterChannelDataSource = container.resolve('flutterChannelDataSource');
+        window.communicationService = flutterChannelDataSource;
+        const foliateReaderRepositoryImpl = container.resolve('foliateReaderRepositoryImpl');
+        window.foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
         container.resolve('readAloudService');
         container.resolve('textMarkService');
         container.resolve('searchService');
@@ -130,25 +130,25 @@ export class AppContainer {
 
         // One listener for each moment of foliate, all set before Flutter is told
         // the page is ready.
-        foliateBridge.setDocumentLoadedListener(container.resolve('readerDocumentLoadedRunner'));
-        foliateBridge.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedRunner'));
-        foliateBridge.setWritingModeListener(readingPositionService);
-        foliateBridge.setPositionListener(readingPositionService);
-        foliateBridge.setPageChangedListener(container.resolve('readerPageChangedRunner'));
-        foliateBridge.setPaintConfirmedListener(readingPositionService);
-        foliateBridge.setLayoutSettledListener(container.resolve('readerLayoutSettledRunner'));
+        foliateReaderRepositoryImpl.setDocumentLoadedListener(container.resolve('readerDocumentLoadedService'));
+        foliateReaderRepositoryImpl.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
+        foliateReaderRepositoryImpl.setWritingModeListener(readingPositionService);
+        foliateReaderRepositoryImpl.setPositionListener(readingPositionService);
+        foliateReaderRepositoryImpl.setPageChangedListener(container.resolve('readerPageChangedService'));
+        foliateReaderRepositoryImpl.setPaintConfirmedListener(readingPositionService);
+        foliateReaderRepositoryImpl.setLayoutSettledListener(container.resolve('readerLayoutSettledService'));
 
         // Renderer → Flutter diagnostics bridge — after the parts, so their
         // construction-time logs still use the native console.
-        container.resolve('flutterLogForwarder').install();
+        container.resolve('flutterLogDataSource').install();
 
         // Bootstrap handshake — connect the Dart-registered `window.appApi` channel and
         // announce readiness (`channelReady`) now that every part has registered its
-        // FlutterChannel routes. Flutter delivers the initial `main` on that signal
+        // FlutterChannelDataSource routes. Flutter delivers the initial `main` on that signal
         // (the reliable "renderer JS is ready to receive" moment), NOT the WebView's
         // `onPageFinished`, which on iOS fires too early / for the initial `about:blank`
         // (CLAUDE.md gotchas #26/#28). `connect()` waits for `window.appApi` —
         // on Chrome 150+ WebViews its injection lands a tick after this script runs.
-        flutterChannel.connect();
+        flutterChannelDataSource.connect();
     }
 }

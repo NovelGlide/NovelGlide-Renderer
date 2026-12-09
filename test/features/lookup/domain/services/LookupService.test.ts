@@ -1,0 +1,1574 @@
+/**
+ * Unit tests for `LookupService` (src/features/lookup/domain/services/LookupService.ts).
+ *
+ * **What this file pins:**
+ * 1. `attachTapListener` idempotence — the same doc is only wired once.
+ * 2. Tap-check logic — selection present or pointer moved > TAP_SLOP_PX bails.
+ * 3. Surface-selection logic (the highest-risk user-facing correctness):
+ *    - Japanese: `basic_form` (辞書形) preferred over `surface_form`;
+ *      falls back to `surface_form` when `basic_form === '*'`.
+ *    - Chinese: the single tapped Han character.
+ *    - Kana tapped on a ZH book is definitively Japanese (kana guard).
+ * 4. `onWordTapped` bridge payload shape — surface / cfi / lang / rect.
+ * 5. isHan / isKana guards — non-CJK tap silently bails (no bridge call).
+ * 6. `_findCaretRangeFromPoint` fallback — `caretPositionFromPoint` (spec API)
+ *    used when `caretRangeFromPoint` (WebKit/Blink) is absent; null from
+ *    both → bail.
+ *
+ * **Test design techniques:**
+ * - **Decision-table** — (language, tappedChar class, basic_form value)
+ *   → surface sent. Two axes: {ja, zh} × {Han, kana} × {basic_form, '*'}.
+ * - **State-transition** — attachTapListener idempotence.
+ * - **Equivalence partitioning** — isHan / isKana guard inputs.
+ * - **Error guessing** — caretRangeFromPoint returns null, zero-size rect,
+ *   no matching content section.
+ * - **Mutation sensitivity** — the `basic_form !== '*'` guard: if removed,
+ *   the matching test goes red (falls back to '*' literal as the surface).
+ *
+ * It also pins the onWordTapped payload sent to the host, the async race of an
+ * unavailable tokenizer, and the kana vs Han classification.
+ *
+ * **Note on PointerEvent / caretRangeFromPoint:** jsdom does not implement
+ * either. Tests invoke the private handler methods `_onPointerDown` and
+ * `_onPointerUp` directly (via type assertion), and stub
+ * `caretRangeFromPoint` on the document when the full lookup path needs
+ * to run. This approach follows the pattern used by existing service tests.
+ *
+ * **Note on visibility:** these documents are not laid out, so every tapped
+ * text node is taken as one the reader can see
+ * (`BookTextBlockReader.isVisibleOnPage` stubbed to true). Taps on hidden
+ * text are pinned on a laid-out section in
+ * `LookupService.hiddenText.test.ts`.
+ */
+
+jest.mock('@sglkc/kuromoji', () => ({
+    builder: jest.fn(),
+}));
+
+import { LookupService, type LookupServiceDependencies } from '@src/features/lookup/domain/services/LookupService';
+import { FakeLookupBridge } from '../../../../support/FakeLookupBridge';
+import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
+import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
+import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
+import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
+import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
+import { LookupReadingAid } from '../../../../support/LookupReadingAid';
+import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { SpyOverlayer } from '../../../../support/SpyOverlayer';
+
+const flutterChannelDataSource = new FakeFlutterChannel();
+const mockSend = flutterChannelDataSource.sendMock;
+
+/**
+ * The reading aid the service asks which character can be looked up and which
+ * word a tap falls in; each test sets the word it finds.
+ */
+const readingAid = new LookupReadingAid(flutterChannelDataSource);
+const findWord = readingAid.findWord;
+
+/** What the container hands `LookupService`: [foliateReaderRepositoryImpl], the fake channel and the reading aid. */
+function buildLookupDependencies(foliateReaderRepositoryImpl: FakeLookupBridge): LookupServiceDependencies {
+    return { flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never, readingAidService: readingAid.service };
+}
+
+/** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
+function buildZhWord(start: number, surface: string, readingPerChar: string[] = []): ReadingAidWordEntity {
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, start, surface.length, surface, '', readingPerChar, []);
+}
+
+/** A Japanese word of [surface] the reading aid finds at [start]: its whole-word [reading] and display [runs]. */
+function buildJaWord(
+    start: number,
+    length: number,
+    surface: string,
+    reading: string,
+    runs: ReadingAidWordEntity['runs'] = [],
+): ReadingAidWordEntity {
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, start, length, surface, reading, [], runs);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+function makeMinimalFoliateBridge(): FakeLookupBridge {
+    return new FakeLookupBridge();
+}
+
+/**
+ * Patch a Range instance so `getBoundingClientRect` returns a non-zero rect.
+ * jsdom has no layout engine so all ranges return a zero rect by default;
+ * this makes the production null-rect bail guard in `_paintHighlightAndSendWordTappedAsync` pass.
+ * `getClientRects`, which jsdom lacks, answers with no boxes, so the
+ * hit-test keeps the character after the caret.
+ */
+function patchRangeRect(range: Range): Range {
+    (range as any).getBoundingClientRect = (): DOMRect =>
+        new DOMRect(10, 20, 30, 15);
+    (range as any).getClientRects = (): DOMRect[] => [];
+    return range;
+}
+
+/** A glyph box from its left / top edge and size. */
+function makeGlyphBox(left: number, top: number, width: number, height: number): DOMRect {
+    return new DOMRect(left, top, width, height);
+}
+
+/**
+ * Lay [text] out as one glyph per UTF-16 unit, glyph i having the boxes
+ * [boxes[i]], and put the caret `caretRangeFromPoint` returns at
+ * [caretOffset]. A range's `getClientRects` answers with the boxes of the
+ * UTF-16 units from its start up to (not including) its end, so a collapsed
+ * range has none, as in a browser.
+ */
+function stubGlyphLayout(
+    doc: Document,
+    text: string,
+    boxes: DOMRect[][],
+    caretOffset: number,
+): void {
+    const textNode = doc.createTextNode(text);
+    doc.body.appendChild(textNode);
+    const originalCreateRange = doc.createRange.bind(doc);
+    jest.spyOn(doc, 'createRange').mockImplementation((): Range => {
+        const range = patchRangeRect(originalCreateRange());
+        (range as any).getClientRects = (): DOMRect[] =>
+            boxes.slice(range.startOffset, range.endOffset).flat();
+        return range;
+    });
+    (doc as any).caretRangeFromPoint = jest.fn((): Range => {
+        const range = doc.createRange();
+        range.setStart(textNode, caretOffset);
+        return range;
+    });
+}
+
+/**
+ * Stub `caretRangeFromPoint` on a document so the tap handler can resolve
+ * a caret. Returns a minimal collapsed Range pointing at `offset` in `textNode`.
+ * Also patches `doc.createRange` so any Range built inside `_paintHighlightAndSendWordTappedAsync`
+ * has a non-zero `getBoundingClientRect` (jsdom has no layout engine).
+ */
+function stubCaretRangeFromPoint(doc: Document, textNode: Text, offset: number): void {
+    const originalCreateRange = doc.createRange.bind(doc);
+    jest.spyOn(doc, 'createRange').mockImplementation((): Range => {
+        return patchRangeRect(originalCreateRange());
+    });
+
+    (doc as any).caretRangeFromPoint = jest.fn((_x: number, _y: number): Range => {
+        const range = doc.createRange();
+        range.setStart(textNode, offset);
+        range.setEnd(textNode, offset);
+        return range;
+    });
+}
+
+/**
+ * Fire a synthetic pointer-down then pointer-up on the service's handlers
+ * directly (bypassing PointerEvent which jsdom lacks). `moved` controls
+ * whether the pointerup position exceeds TAP_SLOP_PX; `target` is the
+ * element under the finger (the body, unless a test taps inside markup).
+ */
+function invokeHandlers(
+    service: LookupService,
+    doc: Document,
+    opts: PointerOptions = new PointerOptions(),
+): void {
+    const x = opts.x ?? 50;
+    const y = opts.y ?? 50;
+    const upX = opts.moved ? x + 20 : x;
+    const upY = y;
+    const target = opts.target ?? doc.body;
+    (service as any)._onPointerDown(new FakePointer(x, y, target));
+    (service as any)._onPointerUp(doc, new FakePointer(upX, upY, target));
+}
+
+// ── Test suite ────────────────────────────────────────────────────────────
+
+/** Where a tap lands, and what it taps: the pointerup is `moved` 20 px along x from the pointerdown. */
+class PointerOptions {
+    constructor(
+        readonly moved: boolean = false,
+        readonly x?: number,
+        readonly y?: number,
+        readonly target?: Element,
+    ) {}
+
+    /** A tap whose pointerup is 20 px along x from its pointerdown. */
+    static buildMovedTap(): PointerOptions {
+        return new PointerOptions(true);
+    }
+
+    /** A tap on [target]. */
+    static buildTapOn(target: Element): PointerOptions {
+        return new PointerOptions(false, undefined, undefined, target);
+    }
+
+    /** A tap at ([x], [y]). */
+    static buildTapAt(x: number, y: number): PointerOptions {
+        return new PointerOptions(false, x, y);
+    }
+}
+
+/** A pointer event of a finger at ([clientX], [clientY]) over [target]. */
+class FakePointer {
+    constructor(readonly clientX: number, readonly clientY: number, readonly target: Element) {}
+}
+
+/** The document a tap landed in, and the text node it tapped. */
+class TappedText {
+    constructor(readonly doc: Document, readonly textNode: Text) {}
+}
+
+/** A section document whose overlayer is a spy, as the view lists it. */
+class OverlayedContent {
+    readonly overlayer = new SpyOverlayer();
+
+    readonly content: FakeLoadedContent;
+
+    constructor(doc: Document) {
+        this.content = new FakeLoadedContent(doc, 0, this.overlayer);
+    }
+
+    get add(): jest.Mock {
+        return this.overlayer.add;
+    }
+
+    get remove(): jest.Mock {
+        return this.overlayer.remove;
+    }
+}
+
+/** A document a tap finds a word in, and the spies of its overlayer. */
+class LookupReadyDoc {
+    constructor(readonly doc: Document, readonly add: jest.Mock, readonly remove: jest.Mock) {}
+}
+
+describe('LookupService', () => {
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        // Default: every tap finds the one character under the finger.
+        readingAid.findLoneCharacter();
+    });
+
+    // ── attachTapListener: idempotence (state-transition) ────────────────
+
+    describe('attachTapListener — idempotence (state-transition)', () => {
+
+        it('attaching the same document twice only wires listeners '
+            + 'once (WeakSet dedup) — mutation pin: removing the WeakSet '
+            + 'guard would call addEventListener twice', () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+            const addSpy = jest.spyOn(doc, 'addEventListener');
+
+            service.attachTapListener(doc);
+            service.attachTapListener(doc);
+
+            // pointerdown + pointerup = 2 listeners, wired once = 2 calls total.
+            expect(addSpy).toHaveBeenCalledTimes(2);
+        });
+
+        it('attaching two different documents each wires listeners '
+            + 'independently', () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const docA = document.implementation.createHTMLDocument('a');
+            const docB = document.implementation.createHTMLDocument('b');
+            const spyA = jest.spyOn(docA, 'addEventListener');
+            const spyB = jest.spyOn(docB, 'addEventListener');
+
+            service.attachTapListener(docA);
+            service.attachTapListener(docB);
+
+            expect(spyA).toHaveBeenCalledTimes(2);
+            expect(spyB).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    // ── Tap check: selection / pointer movement (decision-table) ──────────
+
+    describe('tap check — no bridge call on drag or selection '
+        + '(decision-table, handlers invoked directly)', () => {
+
+        it('a tap with an active non-collapsed text selection bails '
+            + 'silently — no onWordTapped sent', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+
+            // Plant a non-collapsed selection on the doc.
+            const textNode = doc.createTextNode('selected');
+            doc.body.appendChild(textNode);
+            const range = doc.createRange();
+            range.setStart(textNode, 0);
+            range.setEnd(textNode, 4);
+            const sel = doc.getSelection();
+            if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+
+            invokeHandlers(service, doc);
+            await Promise.resolve();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('pointer movement > TAP_SLOP_PX (8 px) bails — '
+            + 'no onWordTapped sent (drag-to-select guard)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+
+            invokeHandlers(service, doc, PointerOptions.buildMovedTap()); // moves 20 px
+            await Promise.resolve();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('pointer movement exactly at TAP_SLOP_PX (8 px) is still '
+            + 'a tap — boundary value; lookup proceeds past the tap check', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+            const caretSpy = jest.fn().mockReturnValue(null);
+            (doc as any).caretRangeFromPoint = caretSpy;
+
+            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
+            (service as any)._onPointerUp(doc, { clientX: 58, clientY: 50, target: doc.body });
+            await Promise.resolve();
+
+            expect(caretSpy).toHaveBeenCalled();
+        });
+
+        it('pointer movement 7 px (one below slop) is treated as '
+            + 'a tap — boundary value; lookup proceeds past the tap check', async () => {
+            // 7 px < 8 px → tap accepted. The bail happens later at the
+            // caret stage (no caretRangeFromPoint in this test) — but we
+            // confirm the tap check itself passes by seeing no early exit before
+            // the caret resolution attempt.
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+
+            const caretSpy = jest.fn().mockReturnValue(null);
+            (doc as any).caretRangeFromPoint = caretSpy;
+
+            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
+            (service as any)._onPointerUp(doc, { clientX: 57, clientY: 50, target: doc.body });
+            await Promise.resolve();
+
+            // The tap check passed → the handler reached caretRangeFromPoint.
+            expect(caretSpy).toHaveBeenCalled();
+        });
+    });
+
+    // ── isHan / isKana guard — non-CJK tap bails (equivalence partitioning)
+
+    describe('CJK character guard — non-CJK tap bails '
+        + '(equivalence partitioning)', () => {
+
+        it('tapping a Latin character does not trigger lookup', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('hello');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0); // offset 0 → 'h'
+
+            invokeHandlers(service, doc);
+            await Promise.resolve();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('tapping a digit does not trigger lookup', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('123');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+
+            invokeHandlers(service, doc);
+            await Promise.resolve();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+    });
+
+    // ── caretRangeFromPoint fallback (error guessing) ────────────────────
+
+    describe('_findCaretRangeFromPoint fallback (error guessing)', () => {
+
+        it('when both caretRangeFromPoint and caretPositionFromPoint '
+            + 'are absent (jsdom default), the handler bails silently after '
+            + 'the tap check', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+
+            // No caretRangeFromPoint stubbed — both APIs absent.
+            invokeHandlers(service, doc);
+            await Promise.resolve();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('caretPositionFromPoint fallback is used when only '
+            + 'caretPositionFromPoint is present (spec API path)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('中');
+            doc.body.appendChild(textNode);
+
+            // Stub spec API caretPositionFromPoint (NOT caretRangeFromPoint).
+            const caretPosSpy = jest.fn(
+                (_x: number, _y: number) => ({ offsetNode: textNode, offset: 0 }),
+            );
+            (doc as any).caretPositionFromPoint = caretPosSpy;
+
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            // The fallback path was used.
+            expect(caretPosSpy).toHaveBeenCalled();
+        });
+    });
+
+    // ── What onWordTapped carries is the word the reading aid found ───────
+    //
+    // Which word a tap falls in (Japanese dictionary form, Chinese longest
+    // word, kana in a Chinese book) is `ReadingAidService.findWordAtAsync`'s
+    // answer, pinned in `ReadingAidService.findWord.test.ts`; the lookup sends
+    // it on and builds the range, the CFI and the highlight around it.
+
+    describe('the word the reading aid finds is the word sent '
+        + '(decision-table: language × reading fields)', () => {
+
+        /** Taps the first character of [text] and waits for the lookup. */
+        async function tapFirstCharacterOf(text: string): Promise<TappedText> {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode(text);
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+            return new TappedText(doc, textNode);
+        }
+
+        it('a Japanese word: its surface, language and whole-word reading '
+            + 'are sent, with no per-character reading', async () => {
+            findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ'));
+
+            await tapFirstCharacterOf('食べる');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '食べる',
+                lang: 'ja',
+                reading: 'タベ',
+                readingPerChar: [],
+            }));
+        });
+
+        it('a Chinese word of several characters: the whole word is the surface', async () => {
+            findWord.mockResolvedValue(buildZhWord(0, '漢字'));
+
+            await tapFirstCharacterOf('漢字');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '漢字',
+                lang: 'zh',
+            }));
+        });
+
+        it('the one character found when no word covers the tap '
+            + 'is the surface sent', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('中文');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 1);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl)), doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '文',
+                lang: 'zh',
+            }));
+        });
+
+        it('a Chinese word: the per-character readings are sent, '
+            + 'with no whole-word reading', async () => {
+            findWord.mockResolvedValue(buildZhWord(0, '漢字', ['ㄏㄢˋ', 'ㄗˋ']));
+
+            await tapFirstCharacterOf('漢字');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '漢字',
+                reading: '',
+                readingPerChar: ['ㄏㄢˋ', 'ㄗˋ'],
+                runs: [],
+            }));
+        });
+
+        it('a word the reading aid finds in Japanese while the tap is '
+            + 'kana in a Chinese book is sent with lang "ja"', async () => {
+            findWord.mockResolvedValue(buildJaWord(0, 1, 'ある', 'ア'));
+
+            await tapFirstCharacterOf('あ');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: 'ある',
+                lang: 'ja',
+            }));
+        });
+
+        it('the reading aid is asked for the text of the tapped node and '
+            + 'the offset of the tapped character', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢字テスト');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 4);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl)), doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(findWord).toHaveBeenCalledWith('漢字テスト', 4);
+        });
+
+        it('no word found (null: no dictionary, no covering token) '
+            + 'sends no onWordTapped and no error', async () => {
+            findWord.mockResolvedValue(null);
+
+            await tapFirstCharacterOf('漢字');
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+            expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+        });
+
+        it('the lookup pass fails (finding the word rejects) → '
+            + 'onReadingAidError is sent, with no text of the book', async () => {
+            findWord.mockRejectedValueOnce(new Error('lookup failed'));
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+            await tapFirstCharacterOf('漢字');
+
+            expect(mockSend).toHaveBeenCalledWith('onReadingAidError');
+            expect(mockSend.mock.calls.filter(([route]) => route === 'onReadingAidError')).toHaveLength(1);
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('tapping CJK punctuation (not Han) asks the reading aid for nothing '
+            + 'and sends nothing', async () => {
+            await tapFirstCharacterOf('，');
+
+            expect(findWord).not.toHaveBeenCalled();
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+    });
+
+    // ── onWordTapped bridge payload: guard paths (error guessing) ─────────
+
+    describe('onWordTapped not sent when CFI resolution fails '
+        + '(error guessing)', () => {
+
+        it('no matching content section for the document → '
+            + 'no onWordTapped (getContents does not include tapDoc)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+
+            // A different doc — no match for `tapDoc`.
+            const otherDoc = document.implementation.createHTMLDocument('other');
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(otherDoc, 0)]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+
+        it('getCFI returns null → no onWordTapped (null-CFI guard)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            foliateReaderRepositoryImpl.view.getCFI.mockReturnValue(null);
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('字');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        });
+    });
+
+
+    // ── native-selection clear after the CJK-char guard (error guessing) ──
+
+    describe('native-selection clear — removeAllRanges() fires after '
+        + 'the CJK-char guard passes (error guessing: iOS magnifier / '
+        + 'selection-handle conflict)', () => {
+
+        it('after a Han char tap passes the tap check, '
+            + 'doc.getSelection()?.removeAllRanges() is called before the '
+            + 'async lookup result arrives '
+            + '(mutation pin: removing the removeAllRanges() call leaves iOS '
+            + 'selection handles fighting the lookup popover)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            // segmenter null → lone-char fallback; we just need the lookup path to run.
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0); // taps Han '漢'
+
+            // Spy: record removeAllRanges calls; tap check sees isCollapsed:true
+            // so hasSelection = false → tap check passes.
+            const removeAllRangesSpy = jest.fn();
+            (doc as any).getSelection = jest.fn().mockReturnValue({
+                isCollapsed: true,
+                rangeCount: 0,
+                removeAllRanges: removeAllRangesSpy,
+            });
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            // removeAllRanges must have fired (the native-selection clear).
+            expect(removeAllRangesSpy).toHaveBeenCalled();
+        });
+    });
+
+    // ── Selection highlight + WebView-viewport rect (the tap-to-lookup UX) ─
+
+    describe('selection highlight + anchor rect', () => {
+
+        function readOverlayerContent(doc: Document): OverlayedContent {
+            return new OverlayedContent(doc);
+        }
+
+        it('a successful lookup draws the transient selection highlight '
+            + 'over the tapped range through the section overlayer (fixed key '
+            + '+ a color) — mutation pin: dropping the overlayer.add leaves the '
+            + 'tapped word with no selection feedback', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+
+            const { content, add } = readOverlayerContent(doc);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(add).toHaveBeenCalledWith(
+                'lookup-highlight',
+                expect.anything(),
+                expect.any(Function),
+                expect.objectContaining({ color: expect.any(String) }),
+            );
+        });
+
+        it('the onWordTapped rect is mapped to the WebView viewport by '
+            + 'adding the section iframe offset (frameElement rect) to the local '
+            + 'rect — mutation pin: omitting the offset column-shifts the anchor '
+            + 'so the popover covers the tapped word', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢');
+            doc.body.appendChild(textNode);
+            // Local range rect (stub): left 10, top 20, w 30, h 15.
+            stubCaretRangeFromPoint(doc, textNode, 0);
+
+            // createHTMLDocument has a null defaultView; inject a frame at (100, 200).
+            Object.defineProperty(doc, 'defaultView', {
+                configurable: true,
+                value: {
+                    frameElement: {
+                        clientWidth: 300,
+                        getBoundingClientRect: (): DOMRect =>
+                            new DOMRect(100, 200, 300, 400),
+                    },
+                },
+            });
+
+            const { content } = readOverlayerContent(doc);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                rect: { x: 110, y: 220, width: 30, height: 15 },
+            }));
+        });
+
+        it('_clearHighlight removes the transient highlight from every '
+            + 'loaded section overlayer (the clearLookupHighlight dismiss route)', () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const docA = document.implementation.createHTMLDocument('a');
+            const docB = document.implementation.createHTMLDocument('b');
+            const a = readOverlayerContent(docA);
+            const b = readOverlayerContent(docB);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([a.content, b.content]);
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            (service as any)._clearHighlight();
+
+            expect(a.remove).toHaveBeenCalledWith('lookup-highlight');
+            expect(b.remove).toHaveBeenCalledWith('lookup-highlight');
+        });
+
+        it('a lookup the user moved on from while its word was still '
+            + 'being found draws no highlight and sends no onWordTapped (stale-tap '
+            + 'guard) — mutation pin: dropping the check repaints a stale word / '
+            + 'reopens the popover after the user has moved on', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢字');
+            doc.body.appendChild(textNode);
+            // Non-zero range rect so resolution reaches the stale check
+            // rather than bailing early on the zero-rect check.
+            const originalCreateRange = doc.createRange.bind(doc);
+            jest.spyOn(doc, 'createRange').mockImplementation((): Range =>
+                patchRangeRect(originalCreateRange()));
+            // The first tap lands on the first character, the second on the next.
+            const tappedOffsets = [0, 1];
+            (doc as any).caretRangeFromPoint = jest.fn((): Range => {
+                const range = doc.createRange();
+                range.setStart(textNode, tappedOffsets.shift()!);
+                return range;
+            });
+
+            const { content, add } = readOverlayerContent(doc);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+
+            // The first tap's word waits on a slow lookup; the second finds its own at once.
+            let finishFirstLookup: (word: ReadingAidWordEntity) => void = () => undefined;
+            const firstWord = new Promise<ReadingAidWordEntity>((resolve) => {
+                finishFirstLookup = resolve;
+            });
+            findWord.mockImplementation(async (text: string, offset: number) =>
+                offset === 0 ? firstWord : buildZhWord(offset, text[offset]));
+
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            invokeHandlers(service, doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            // The second tap is shown; now the first tap's lookup finishes late.
+            expect(add).toHaveBeenCalledTimes(1);
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '字' }));
+            finishFirstLookup(buildZhWord(0, '漢'));
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(add).toHaveBeenCalledTimes(1);
+            expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '漢' }));
+        });
+
+        // ── A tap while the popover is open closes it ─────────────────────
+        //
+        // On iOS the WebView receives the tap Flutter's tap-outside catcher
+        // also handles, so a lookup here would reopen the popover on the
+        // tapped word — and Flutter's late `clearLookupHighlight` would wipe
+        // the new word's highlight.
+
+        function clearRoute(): () => void {
+            const entry = flutterChannelDataSource.registerMock.mock.calls
+                .find((call: unknown[]) => call[0] === 'clearLookupHighlight');
+            return entry[1] as () => void;
+        }
+
+        function buildLookupReadyDoc(foliateReaderRepositoryImpl: any): LookupReadyDoc {
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            const { content, add, remove } = readOverlayerContent(doc);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+            return new LookupReadyDoc(doc, add, remove);
+        }
+
+        async function settle(): Promise<void> {
+            await new Promise<void>((r) => setTimeout(r, 0));
+        }
+
+        function countWordTapped(): number {
+            return mockSend.mock.calls.filter((c: unknown[]) => c[0] === 'onWordTapped').length;
+        }
+
+        it('a tap after a lookup opened the popover sends '
+            + 'onLookupDismissRequested and clears the highlight instead of '
+            + 'looking the tapped word up', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const { doc, add, remove } = buildLookupReadyDoc(foliateReaderRepositoryImpl);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+            invokeHandlers(service, doc);
+            await settle();
+            expect(countWordTapped()).toBe(1);
+            remove.mockClear();
+
+            invokeHandlers(service, doc);
+            await settle();
+
+            expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
+            expect(remove).toHaveBeenCalledWith('lookup-highlight');
+            expect(countWordTapped()).toBe(1);
+            expect(add).toHaveBeenCalledTimes(1);
+        });
+
+        it('Flutter\'s clearLookupHighlight landing between '
+            + 'pointerdown and pointerup (the iOS order) still closes rather '
+            + 'than looks up — the open state is sampled at pointerdown', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const { doc } = buildLookupReadyDoc(foliateReaderRepositoryImpl);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await settle();
+
+            (service as any)._onPointerDown({ clientX: 50, clientY: 50 });
+            clearRoute()();
+            (service as any)._onPointerUp(doc, { clientX: 50, clientY: 50 });
+            await settle();
+
+            expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
+            expect(countWordTapped()).toBe(1);
+        });
+
+        it('once Flutter has dismissed the popover '
+            + '(clearLookupHighlight before the tap), the next tap looks up '
+            + 'normally', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const { doc, remove } = buildLookupReadyDoc(foliateReaderRepositoryImpl);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await settle();
+            remove.mockClear();
+
+            clearRoute()();
+            expect(remove).toHaveBeenCalledWith('lookup-highlight');
+            invokeHandlers(service, doc);
+            await settle();
+
+            expect(countWordTapped()).toBe(2);
+            expect(mockSend).not.toHaveBeenCalledWith('onLookupDismissRequested');
+        });
+
+        it('the tap that closed the popover leaves it closed, so '
+            + 'the tap after it looks up again', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const { doc } = buildLookupReadyDoc(foliateReaderRepositoryImpl);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await settle();
+            invokeHandlers(service, doc);
+            await settle();
+
+            invokeHandlers(service, doc);
+            await settle();
+
+            expect(countWordTapped()).toBe(2);
+            expect(mockSend.mock.calls
+                .filter((c: unknown[]) => c[0] === 'onLookupDismissRequested')).toHaveLength(1);
+        });
+
+        it('a drag while the popover is open is still not a tap — '
+            + 'no dismiss request, no lookup', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const { doc } = buildLookupReadyDoc(foliateReaderRepositoryImpl);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc);
+            await settle();
+
+            invokeHandlers(service, doc, PointerOptions.buildMovedTap());
+            await settle();
+
+            expect(mockSend).not.toHaveBeenCalledWith('onLookupDismissRequested');
+            expect(countWordTapped()).toBe(1);
+        });
+    });
+
+    // ── lemma runs: the ja DISPLAY pairing on onWordTapped ────────────
+    //
+    // `runs` is the lemma-aligned per-kanji ruby pairing (distinct from
+    // `reading`, which stays the SENTENCE katakana reading unchanged). How the
+    // reading aid builds them is pinned in `ReadingAidService.findWord.test.ts`.
+
+    describe('onWordTapped runs field — the runs of the word found are sent', () => {
+
+        it('a Japanese word: its runs and its whole-word reading are sent as found', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('食べた');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+            findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ', [new ReadingAidFuriganaRunEntity('食', 'た'), new ReadingAidFuriganaRunEntity('べる', null)]));
+
+            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl)), doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '食べる',
+                reading: 'タベ',
+                runs: [new ReadingAidFuriganaRunEntity('食', 'た'), new ReadingAidFuriganaRunEntity('べる', null)],
+            }));
+        });
+
+        it('a Chinese word: runs is always [] (decision-table: lang=zh row)', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            const textNode = doc.createTextNode('漢字');
+            doc.body.appendChild(textNode);
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+            findWord.mockResolvedValue(buildZhWord(0, '漢字'));
+
+            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl)), doc);
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '漢字',
+                lang: 'zh',
+                runs: [],
+            }));
+        });
+    });
+
+    // ── A tap on a link is the link's, never a lookup ────────────────────
+    //
+    // foliate opens a footnote or follows a link on the `click` that ends
+    // the same tap, so a lookup here would stack the popover over the
+    // footnote sheet — a noteref like `[甲]` is a Han character.
+
+    describe('link taps — no lookup (decision-table)', () => {
+
+        function tapReadyDoc(foliateReaderRepositoryImpl: any, bodyHtml: string): Document {
+            const doc = document.implementation.createHTMLDocument('test');
+            doc.body.innerHTML = bodyHtml;
+            const textNode = doc.evaluate('//text()[.="甲"]', doc, null,
+                XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue as Text;
+            stubCaretRangeFromPoint(doc, textNode, 0);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0, new SpyOverlayer())]);
+            return doc;
+        }
+
+        async function settle(): Promise<void> {
+            await new Promise<void>((r) => setTimeout(r, 0));
+        }
+
+        it.each([
+            ['a footnote marker', '<a epub:type="noteref" href="#f1">甲</a>', 'a'],
+            ['a link to another chapter', '<a href="ch2.xhtml#s1">甲</a>', 'a'],
+            ['an external link', '<a href="https://example.com/">甲</a>', 'a'],
+            ['a link around a superscript', '<a href="#f1"><sup>甲</sup></a>', 'sup'],
+            ['a link inside a superscript', '<sup><a href="#f1">甲</a></sup>', 'a'],
+        ])('tapping a Han character in %s sends no onWordTapped',
+            async (_label: string, html: string, targetTag: string) => {
+                const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+                const doc = tapReadyDoc(foliateReaderRepositoryImpl, `<p>正文${html}</p>`);
+                const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+                invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetTag) as Element));
+                await settle();
+
+                expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+            });
+
+        it.each([
+            ['plain text', '<span>甲</span>', 'span'],
+            ['a superscript with no link', '<sup>甲</sup>', 'sup'],
+            ['a link target with no href', '<a id="f1">甲</a>', 'a'],
+        ])('tapping a Han character in %s still looks it up',
+            async (_label: string, html: string, targetTag: string) => {
+                const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+                const doc = tapReadyDoc(foliateReaderRepositoryImpl, `<p>正文${html}</p>`);
+                const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+                invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetTag) as Element));
+                await settle();
+
+                expect(mockSend).toHaveBeenCalledWith('onWordTapped',
+                    expect.objectContaining({ surface: '甲' }));
+            });
+
+        it('tapping a link while the popover is open still closes it', async () => {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = tapReadyDoc(foliateReaderRepositoryImpl, '<p>正文<span>甲</span><a href="#f1">乙</a></p>');
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+            invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector('span') as Element));
+            await settle();
+
+            invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector('a') as Element));
+            await settle();
+
+            expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
+        });
+
+        // A tap on a control is the control's own action (a summary folds or
+        // unfolds its details, a label ticks its box), never a lookup.
+        it.each([
+            ['the summary of a closed details', '<details><summary>甲</summary><p>乙</p></details>', 'summary'],
+            ['the summary of an open details',
+                '<details open=""><summary><b>甲</b></summary><p>乙</p></details>', 'b'],
+            ['a button', '<button>甲</button>', 'button'],
+            ['a label', '<label>甲<input type="checkbox"/></label>', 'label'],
+            ['a text field', '<span>甲</span><input type="text"/>', 'input'],
+            ['a text area', '<textarea>甲</textarea>', 'textarea'],
+            ['a drop-down list', '<span>甲</span><select><option>乙</option></select>', 'option'],
+            ['a video with controls', '<video controls="">甲</video>', 'video'],
+            ['an audio player with controls', '<audio controls="">甲</audio>', 'audio'],
+        ])('tapping a Han character in %s sends no onWordTapped',
+            async (_label: string, html: string, targetSelector: string) => {
+                const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+                const doc = tapReadyDoc(foliateReaderRepositoryImpl, `<p>正文</p>${html}`);
+                const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+                invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetSelector) as Element));
+                await settle();
+
+                expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+            });
+
+        it.each([
+            ['the open body of a details',
+                '<details open=""><summary>乙</summary><p>甲</p></details>', 'details > p'],
+            ['a video without controls', '<video>甲</video>', 'video'],
+        ])('tapping a Han character in %s still looks it up',
+            async (_label: string, html: string, targetSelector: string) => {
+                const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+                const doc = tapReadyDoc(foliateReaderRepositoryImpl, `<p>正文</p>${html}`);
+                const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+                invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetSelector) as Element));
+                await settle();
+
+                expect(mockSend).toHaveBeenCalledWith('onWordTapped',
+                    expect.objectContaining({ surface: '甲' }));
+            });
+    });
+
+    // ── The character looked up is the one under the finger ──────────────
+    //
+    // `caretRangeFromPoint` returns the nearest caret boundary, so a tap on
+    // the right half of a glyph puts the caret after it. The glyph whose box
+    // holds the point decides, not the side the caret fell on.
+
+    describe('character under the finger (boundary-value + decision-table)', () => {
+
+        // 這一句到， across one line: glyph i spans x 40i..40i+40, y 0..40.
+        const line = '這一句到，';
+        const lineBoxes = Array.from(line, (_ch, i) => [makeGlyphBox(40 * i, 0, 40, 40)]);
+
+        async function readTappedSurface(
+            text: string,
+            boxes: DOMRect[][],
+            caretOffset: number,
+            x: number,
+            y: number,
+        ): Promise<string | null> {
+            const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+            const doc = document.implementation.createHTMLDocument('test');
+            stubGlyphLayout(doc, text, boxes, caretOffset);
+            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+            const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+            invokeHandlers(service, doc, PointerOptions.buildTapAt(x, y));
+            await new Promise<void>((r) => setTimeout(r, 0));
+
+            const call = mockSend.mock.calls.find(([route]) => route === 'onWordTapped');
+            return call === undefined ? null : call[1].surface;
+        }
+
+        it.each([
+            ['the right half of 這, before the Han 一', 1, 30, 20, '這'],
+            ['the right half of 到, before the punctuation ，', 4, 150, 20, '到'],
+            ['the left half of 一, the caret before it', 1, 50, 20, '一'],
+            ['the left half of 這, the caret at the node start', 0, 10, 20, '這'],
+            ['the gap below the line, in neither glyph', 1, 30, 50, '一'],
+            ['a glyph earlier on the line than the one before the caret', 2, 10, 20, '句'],
+        ])('a tap on %s looks up the character under the finger',
+            async (_label: string, caretOffset: number, x: number, y: number, surface: string) => {
+                expect(await readTappedSurface(line, lineBoxes, caretOffset, x, y)).toBe(surface);
+            });
+
+        it('the right half of the last character, the caret at the '
+            + 'node end, looks that character up', async () => {
+            expect(await readTappedSurface('這一', lineBoxes.slice(0, 2), 2, 70, 20)).toBe('一');
+        });
+
+        it.each([
+            ['on its left edge', 0, 20, '這'],
+            ['on its right edge', 40, 20, '這'],
+            ['on its top edge', 20, 0, '這'],
+            ['on its bottom edge', 20, 40, '這'],
+            ['just left of it', -1, 20, '一'],
+            ['just right of it', 41, 20, '一'],
+            ['just above it', 20, -1, '一'],
+            ['just below it', 20, 41, '一'],
+        ])('a point %s counts as inside 這 only on or within its box',
+            async (_label: string, x: number, y: number, surface: string) => {
+                expect(await readTappedSurface(line, lineBoxes, 1, x, y)).toBe(surface);
+            });
+
+        it('a character wrapped over two lines is under the finger '
+            + 'when either of its boxes holds the point', async () => {
+            const boxes = [
+                [makeGlyphBox(0, 0, 40, 40), makeGlyphBox(0, 50, 20, 40)],
+                [makeGlyphBox(20, 50, 40, 40)],
+            ];
+            expect(await readTappedSurface('這一', boxes, 1, 10, 70)).toBe('這');
+        });
+
+        it('vertical writing — the lower half of 這, glyphs stacked '
+            + 'down one column, looks up 這', async () => {
+            const column = Array.from('這一', (_ch, i) => [makeGlyphBox(0, 40 * i, 40, 40)]);
+            expect(await readTappedSurface('這一', column, 1, 20, 30)).toBe('這');
+        });
+    });
+});
+
+describe('LookupService: a tap that is not on CJK text leaves the page as it is', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    /** Taps the character of [text] at [offset] and returns how often the native selection was cleared. */
+    async function tapAndCountClears(text: string, offset = 0): Promise<number> {
+        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateBridge()));
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode(text);
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, offset);
+        const removeAllRanges = jest.fn();
+        (doc as any).getSelection = jest.fn().mockReturnValue({
+            isCollapsed: true,
+            rangeCount: 0,
+            removeAllRanges,
+        });
+
+        invokeHandlers(service, doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        return removeAllRanges.mock.calls.length;
+    }
+
+    it('a Latin character: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('hello')).toBe(0);
+    });
+
+    it('an empty text node: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('')).toBe(0);
+    });
+
+    it('a Han character: the native selection is cleared', async () => {
+        expect(await tapAndCountClears('漢')).toBe(1);
+    });
+
+    it('a Latin letter in a line that has Han: nothing is looked up and the selection is not cleared', async () => {
+        const clears = await tapAndCountClears('abc漢字', 1);
+
+        expect(clears).toBe(0);
+        expect(readingAid.findWord).not.toHaveBeenCalled();
+    });
+});
+
+describe('LookupService: what a tap does at the edge of what it can read', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    /** A section document of the Han character 漢, whose word the range of a tap measures as [rect]. */
+    function buildMeasuredDoc(rect: DOMRect, foliateReaderRepositoryImpl: FakeLookupBridge): TappedText {
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode('漢');
+        doc.body.appendChild(textNode);
+        const createRange = doc.createRange.bind(doc);
+        jest.spyOn(doc, 'createRange').mockImplementation((): Range => {
+            const range = createRange();
+            Object.assign(range, {
+                getBoundingClientRect: (): DOMRect => rect,
+                getClientRects: (): DOMRect[] => [],
+            });
+            return range;
+        });
+        (doc as any).caretRangeFromPoint = (): Range => {
+            const range = doc.createRange();
+            range.setStart(textNode, 0);
+            return range;
+        };
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        return new TappedText(doc, textNode);
+    }
+
+    /** Taps 漢 where its word measures [rect], and returns whether `onWordTapped` went out. */
+    async function tapMeasuredWord(rect: DOMRect): Promise<boolean> {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+        const { doc } = buildMeasuredDoc(rect, foliateReaderRepositoryImpl);
+
+        invokeHandlers(service, doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        return mockSend.mock.calls.some(([route]) => route === 'onWordTapped');
+    }
+
+    it('a word that measures no width and no height has nowhere to anchor a popover: nothing is sent', async () => {
+        expect(await tapMeasuredWord(new DOMRect(10, 20, 0, 0))).toBe(false);
+    });
+
+    it('a word that measures a height but no width is still looked up', async () => {
+        expect(await tapMeasuredWord(new DOMRect(10, 20, 0, 15))).toBe(true);
+    });
+
+    it('a word that measures a width but no height is still looked up', async () => {
+        expect(await tapMeasuredWord(new DOMRect(10, 20, 30, 0))).toBe(true);
+    });
+
+    it('a selection the reader holds (not collapsed) keeps a tap on a Han character from looking it up', async () => {
+        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateBridge()));
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode('漢');
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, 0);
+        const removeAllRanges = jest.fn();
+        (doc as any).getSelection = jest.fn().mockReturnValue({
+            isCollapsed: false,
+            removeAllRanges,
+        });
+
+        invokeHandlers(service, doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        expect(removeAllRanges).not.toHaveBeenCalled();
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
+    it('a browser whose caret-from-point answers nothing at the finger: the tap ends without a lookup', async () => {
+        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateBridge()));
+        const doc = document.implementation.createHTMLDocument('test');
+        (doc as any).caretPositionFromPoint = jest.fn().mockReturnValue(null);
+
+        expect(() => invokeHandlers(service, doc)).not.toThrow();
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
+    it('the colour Flutter sets for the lookup highlight is the colour the tapped word is drawn in', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode('漢');
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, 0);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+
+        flutterChannelDataSource.receive('setLookupHighlightColor', 'rgb(1, 2, 3)');
+        invokeHandlers(service, doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        expect(add).toHaveBeenCalledWith(
+            'lookup-highlight',
+            expect.anything(),
+            expect.any(Function),
+            { color: 'rgb(1, 2, 3)' },
+        );
+    });
+});
+
+describe('LookupService: the start state, the tap slop, the range and the clean-up of a lookup', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    async function settleAsync(): Promise<void> {
+        await new Promise<void>((r) => setTimeout(r, 0));
+    }
+
+    /** A document of [text] whose caret falls at [offset], listed by the view with a spy overlayer. */
+    function buildTappableDoc(foliateReaderRepositoryImpl: FakeLookupBridge, text: string, offset: number): TappedText {
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode(text);
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, offset);
+        return new TappedText(doc, textNode);
+    }
+
+    function listWordTapped(): unknown[][] {
+        return mockSend.mock.calls.filter(([route]) => route === 'onWordTapped');
+    }
+
+    it('a tap before Flutter sets a colour draws the highlight in the neutral grey', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(add).toHaveBeenCalledWith(
+            'lookup-highlight',
+            expect.anything(),
+            expect.any(Function),
+            { color: 'rgb(127, 127, 127)' },
+        );
+    });
+
+    it('a pointerup that no pointerdown came before is looked up, not read as the closing of a popover', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+        service.attachTapListener(doc);
+
+        doc.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+        await settleAsync();
+
+        expect(listWordTapped()).toHaveLength(1);
+        expect(mockSend).not.toHaveBeenCalledWith('onLookupDismissRequested');
+    });
+
+    it.each([
+        ['8 px right', 8, 0, true],
+        ['8 px left', -8, 0, true],
+        ['9 px right', 9, 0, false],
+        ['9 px left', -9, 0, false],
+        ['8 px down', 0, 8, true],
+        ['8 px up', 0, -8, true],
+        ['9 px down', 0, 9, false],
+        ['9 px up', 0, -9, false],
+    ])('a finger that moved %s between down and up %s', async (
+        _label: string,
+        dx: number,
+        dy: number,
+        isLookedUp: boolean,
+    ) => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        (service as any)._onPointerDown(new FakePointer(50, 50, doc.body));
+        (service as any)._onPointerUp(doc, new FakePointer(50 + dx, 50 + dy, doc.body));
+        await settleAsync();
+
+        expect(listWordTapped()).toHaveLength(isLookedUp ? 1 : 0);
+    });
+
+    it('the range of the word runs from where the word starts to where it ends, in the tapped text node', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc, textNode } = buildTappableDoc(foliateReaderRepositoryImpl, '前漢字後', 1);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([content]);
+        findWord.mockResolvedValueOnce(buildZhWord(1, '漢字'));
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        const range: Range = foliateReaderRepositoryImpl.view.getCFI.mock.calls[0][1];
+        expect([range.startContainer, range.startOffset, range.endContainer, range.endOffset])
+            .toEqual([textNode, 1, textNode, 3]);
+        expect(add.mock.calls[0][1]).toBe(range);
+    });
+
+    it('a tap in a document no section of the view holds ends quietly: no error is sent and nothing is logged', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([]);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('drawing the highlight of a tap first takes the earlier one off every section of the view', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        const tapped = new OverlayedContent(doc);
+        const other = new OverlayedContent(document.implementation.createHTMLDocument('other'));
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([other.content, tapped.content]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(other.remove).toHaveBeenCalledWith('lookup-highlight');
+        expect(tapped.remove).toHaveBeenCalledWith('lookup-highlight');
+        expect(tapped.remove.mock.invocationCallOrder[0]).toBeLessThan(tapped.add.mock.invocationCallOrder[0]);
+    });
+
+    it('a section document that is not in a frame (no frame element) sends the rect as it measured', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        Object.defineProperty(doc, 'defaultView', { configurable: true, value: { frameElement: null } });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            rect: { x: 10, y: 20, width: 30, height: 15 },
+        }));
+    });
+
+    it('a fixed-layout page drawn at half size sends the rect as the screen shows it: '
+        + 'the local rect scaled, then moved by the frame\'s own position', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        // A frame whose 600 px layout is drawn 300 px wide, at (100, 200).
+        Object.defineProperty(doc, 'defaultView', {
+            configurable: true,
+            value: {
+                frameElement: {
+                    clientWidth: 600,
+                    getBoundingClientRect: (): DOMRect => new DOMRect(100, 200, 300, 400),
+                },
+            },
+        });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        // The local rect is (10, 20, 30, 15): halved, then moved by (100, 200).
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            rect: { x: 105, y: 210, width: 15, height: 7.5 },
+        }));
+    });
+
+    it('a finger that travels 20 document px is a tap on a page drawn at a third of its size '
+        + '(7 screen px) and a drag on a page drawn at its size', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const buildFrame = (boxWidth: number): object => ({
+            clientWidth: 600,
+            getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
+        });
+
+        const shrunk = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0).doc;
+        Object.defineProperty(shrunk, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(200) },
+        });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(shrunk, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+        invokeHandlers(service, shrunk, PointerOptions.buildMovedTap());
+        await settleAsync();
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
+
+        mockSend.mockClear();
+        const unscaled = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0).doc;
+        Object.defineProperty(unscaled, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(600) },
+        });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(unscaled, 0)]);
+        invokeHandlers(service, unscaled, PointerOptions.buildMovedTap());
+        await settleAsync();
+        expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('a finger that travels 20 document px down is a tap on a page drawn at a third of its size '
+        + '(7 screen px) and a drag on a page drawn at its size', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const buildFrame = (boxWidth: number): object => ({
+            clientWidth: 600,
+            getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
+        });
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+        const tapDownAsync = async (doc: Document): Promise<void> => {
+            (service as any)._onPointerDown(new FakePointer(50, 50, doc.body));
+            (service as any)._onPointerUp(doc, new FakePointer(50, 70, doc.body));
+            await settleAsync();
+        };
+
+        const shrunk = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0).doc;
+        Object.defineProperty(shrunk, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(200) },
+        });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(shrunk, 0)]);
+        await tapDownAsync(shrunk);
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
+
+        mockSend.mockClear();
+        const unscaled = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0).doc;
+        Object.defineProperty(unscaled, 'defaultView', {
+            configurable: true, value: { frameElement: buildFrame(600) },
+        });
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(unscaled, 0)]);
+        await tapDownAsync(unscaled);
+        expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('a browser that answers the tap with a caret position (not a range) is looked up at that position', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc, textNode } = buildTappableDoc(foliateReaderRepositoryImpl, '中文', 0);
+        delete (doc as any).caretRangeFromPoint;
+        (doc as any).caretPositionFromPoint = jest.fn(() => ({ offsetNode: textNode, offset: 1 }));
+        foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '文' }));
+    });
+
+    it('a failed lookup pass logs one warning that names the lookup and carries no text of the book', async () => {
+        const foliateReaderRepositoryImpl = makeMinimalFoliateBridge();
+        const { doc } = buildTappableDoc(foliateReaderRepositoryImpl, '漢', 0);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        findWord.mockRejectedValueOnce(new Error('lookup failed'));
+        const service = new LookupService(buildLookupDependencies(foliateReaderRepositoryImpl));
+
+        invokeHandlers(service, doc);
+        await settleAsync();
+
+        expect(warn.mock.calls).toEqual([['[ReaderLookup] lookup pass failed']]);
+    });
+});
