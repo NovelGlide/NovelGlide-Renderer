@@ -1,7 +1,5 @@
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import { ReadingPositionPaintConfirmedDto } from '../../data/data_transfer_objects/ReadingPositionPaintConfirmedDto';
-import { ReadingPositionStateDto } from '../../data/data_transfer_objects/ReadingPositionStateDto';
-import { ReadingPositionWritingModeDto } from '../../data/data_transfer_objects/ReadingPositionWritingModeDto';
+import { ReadingPositionStateEntity } from '../entities/ReadingPositionStateEntity';
+import type { ReadingPositionHostRepository } from '../repositories/ReadingPositionHostRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliatePositionEntity } from '../../../../core/foliate/domain/entities/FoliatePositionEntity';
 import type { FoliatePaintConfirmedListener } from '../../../../core/foliate/domain/repositories/FoliatePaintConfirmedListener';
@@ -12,7 +10,7 @@ import { ReadingPositionBreadcrumbBuilder } from './ReadingPositionBreadcrumbBui
 
 /** What the container hands a `ReadingPositionService`. */
 export interface ReadingPositionServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly readingPositionHostRepository: ReadingPositionHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -24,19 +22,19 @@ export interface ReadingPositionServiceDependencies {
  */
 export class ReadingPositionService implements
     FoliateWritingModeListener, FoliatePositionListener, FoliatePaintConfirmedListener {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _readingPositionHostRepository: ReadingPositionHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private readonly _breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository }: ReadingPositionServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ readingPositionHostRepository, foliateReaderRepository }: ReadingPositionServiceDependencies) {
+        this._readingPositionHostRepository = readingPositionHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
     }
 
     onWritingModeChanged(isVerticalRl: boolean): void {
-        this._flutterChannelDataSource.send('setWritingMode', new ReadingPositionWritingModeDto(isVerticalRl));
+        this._readingPositionHostRepository.sendWritingMode(isVerticalRl);
     }
 
     onPositionChanged(position: FoliatePositionEntity): void {
@@ -48,7 +46,7 @@ export class ReadingPositionService implements
             )
             : '';
 
-        this._flutterChannelDataSource.send('setState', new ReadingPositionStateDto(
+        this._readingPositionHostRepository.sendState(new ReadingPositionStateEntity(
             detail.cfi,
             breadcrumb,
             // The TOC entry's file name — the form Dart names chapters by. A
@@ -78,7 +76,7 @@ export class ReadingPositionService implements
      */
     onPaintConfirmed(cfi: string): void {
         console.log('[PaintConfirmed] sending, cfi:', cfi);
-        this._flutterChannelDataSource.send('paintConfirmed', new ReadingPositionPaintConfirmedDto(cfi));
+        this._readingPositionHostRepository.sendPaintConfirmed(cfi);
     }
 
     /**
@@ -90,6 +88,6 @@ export class ReadingPositionService implements
      */
     tellLayoutSettled(): void {
         console.log('[LayoutSettled] sending');
-        this._flutterChannelDataSource.send('layoutSettled');
+        this._readingPositionHostRepository.sendLayoutSettled();
     }
 }

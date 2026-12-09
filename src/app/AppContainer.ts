@@ -5,6 +5,7 @@ import {
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookTextReadableService } from '../core/book-text/domain/services/BookTextReadableService';
 import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
+import { ColumnLayoutHostRepositoryImpl } from '../features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterLogDataSource';
 import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
@@ -16,6 +17,7 @@ import { HighlightService } from '../features/highlight/domain/services/Highligh
 import { ImageTapService } from '../features/image-tap/domain/services/ImageTapService';
 import { LookupService } from '../features/lookup/domain/services/LookupService';
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
+import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
 import { ReadAloudService } from '../features/read-aloud/domain/services/ReadAloudService';
 import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
@@ -23,9 +25,11 @@ import { ReaderLayoutSettledService } from '../features/reader/domain/services/R
 import { ReaderPageChangedService } from '../features/reader/domain/services/ReaderPageChangedService';
 import { ReadingAidService } from '../features/reading-aid/domain/services/ReadingAidService';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
+import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
+import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 
 /** Every part of the page the container builds, by the class name in lowerCamelCase. */
 export interface AppCradle {
@@ -38,9 +42,13 @@ export interface AppCradle {
     readonly bookTextReadableService: BookTextReadableService;
     readonly bookOpenService: BookOpenService;
     readonly pageNavigationService: PageNavigationService;
+    readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
+    readonly readingPositionHostRepository: ReadingPositionHostRepositoryImpl;
     readonly textStyleService: TextStyleService;
+    readonly textStyleHostRepository: TextStyleHostRepositoryImpl;
     readonly columnLayoutService: ColumnLayoutService;
+    readonly columnLayoutHostRepository: ColumnLayoutHostRepositoryImpl;
     readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
     readonly readerActiveSectionLoadedService: ReaderActiveSectionLoadedService;
     readonly readerPageChangedService: ReaderPageChangedService;
@@ -80,9 +88,13 @@ export class AppContainer {
             bookTextReadableService: asClass(BookTextReadableService).singleton(),
             bookOpenService: asClass(BookOpenService).singleton(),
             pageNavigationService: asClass(PageNavigationService).singleton(),
+            pageNavigationHostRepository: asClass(PageNavigationHostRepositoryImpl).singleton(),
             readingPositionService: asClass(ReadingPositionService).singleton(),
+            readingPositionHostRepository: asClass(ReadingPositionHostRepositoryImpl).singleton(),
             textStyleService: asClass(TextStyleService).singleton(),
+            textStyleHostRepository: asClass(TextStyleHostRepositoryImpl).singleton(),
             columnLayoutService: asClass(ColumnLayoutService).singleton(),
+            columnLayoutHostRepository: asClass(ColumnLayoutHostRepositoryImpl).singleton(),
             readerDocumentLoadedService: asClass(ReaderDocumentLoadedService).singleton(),
             readerActiveSectionLoadedService: asClass(ReaderActiveSectionLoadedService).singleton(),
             readerPageChangedService: asClass(ReaderPageChangedService).singleton(),

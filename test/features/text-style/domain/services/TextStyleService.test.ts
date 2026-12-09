@@ -6,6 +6,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
     FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
 }));
 
+import { TextStyleHostRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
@@ -46,7 +47,7 @@ describe('TextStyleService', () => {
         const channel = new FakeFlutterChannel();
 
         new TextStyleService({
-            flutterChannelDataSource: channel,
+            textStyleHostRepository: new TextStyleHostRepositoryImpl({ flutterChannelDataSource: channel }),
             foliateReaderRepository: page.graph.foliateReaderRepository,
             readingAidService: page.graph.readingAidService,
         });

@@ -6,6 +6,7 @@ jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () =
     FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
 }));
 
+import { PageNavigationHostRepositoryImpl } from '@src/features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
 import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
 import { ReaderPage } from '../../../../support/ReaderPage';
@@ -39,7 +40,7 @@ describe('PageNavigationService', () => {
     it('registers prevPage, nextPage, goto and setGestureEnabled, and no other route', () => {
         const channel = new FakeFlutterChannel();
 
-        new PageNavigationService({ flutterChannelDataSource: channel, foliateReaderRepository: page.graph.foliateReaderRepository });
+        new PageNavigationService({ pageNavigationHostRepository: new PageNavigationHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository: page.graph.foliateReaderRepository });
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['goto', 'nextPage', 'prevPage', 'setGestureEnabled']);

@@ -1,11 +1,11 @@
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
 import { SharedColorTransparencyDetector } from '../../../../core/shared/domain/services/SharedColorTransparencyDetector';
 
 /** What the container hands a `TextStyleService`. */
 export interface TextStyleServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly textStyleHostRepository: TextStyleHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
@@ -20,7 +20,6 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
  * document when one changes, and on a document when it loads.
  */
 export class TextStyleService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
     private readonly _colorTransparencyDetector = new SharedColorTransparencyDetector();
@@ -31,18 +30,17 @@ export class TextStyleService {
     private _isJustified: boolean = false;
 
     constructor({
-        flutterChannelDataSource,
+        textStyleHostRepository,
         foliateReaderRepository,
         readingAidService,
     }: TextStyleServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
 
-        this._flutterChannelDataSource.register('setFontColor', this._onSetFontColor.bind(this));
-        this._flutterChannelDataSource.register('setFontSize', this._onSetFontSize.bind(this));
-        this._flutterChannelDataSource.register('setLineHeight', this._onSetLineHeight.bind(this));
-        this._flutterChannelDataSource.register('setJustified', this._onSetJustified.bind(this));
+        textStyleHostRepository.listenFontColor(this._onSetFontColor.bind(this));
+        textStyleHostRepository.listenFontSize(this._onSetFontSize.bind(this));
+        textStyleHostRepository.listenLineHeight(this._onSetLineHeight.bind(this));
+        textStyleHostRepository.listenJustified(this._onSetJustified.bind(this));
     }
 
     /**

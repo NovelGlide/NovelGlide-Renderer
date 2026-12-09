@@ -1,13 +1,11 @@
-import { ColumnLayoutMaxInlineSizeDto } from '../../data/data_transfer_objects/ColumnLayoutMaxInlineSizeDto';
-import { ColumnLayoutSpreadModeDto } from '../../data/data_transfer_objects/ColumnLayoutSpreadModeDto';
 import { ColumnLayoutSpreadModeEnum } from '../entities/ColumnLayoutSpreadModeEnum';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
+import type { ColumnLayoutHostRepository } from '../repositories/ColumnLayoutHostRepository';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 
 /** What the container hands a `ColumnLayoutService`. */
 export interface ColumnLayoutServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly columnLayoutHostRepository: ColumnLayoutHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -18,7 +16,6 @@ export interface ColumnLayoutServiceDependencies {
  * and a pixel width.
  */
 export class ColumnLayoutService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _spreadMode: ColumnLayoutSpreadModeEnum = ColumnLayoutSpreadModeEnum.Single;
@@ -29,12 +26,11 @@ export class ColumnLayoutService {
      */
     private _maxInlineSize: number | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository }: ColumnLayoutServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ columnLayoutHostRepository, foliateReaderRepository }: ColumnLayoutServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
 
-        this._flutterChannelDataSource.register('setSpreadMode', this._onSetSpreadMode.bind(this));
-        this._flutterChannelDataSource.register('setMaxInlineSize', this._onSetMaxInlineSize.bind(this));
+        columnLayoutHostRepository.listenSpreadMode(this._onSetSpreadMode.bind(this));
+        columnLayoutHostRepository.listenMaxInlineSize(this._onSetMaxInlineSize.bind(this));
     }
 
     /**
@@ -44,12 +40,7 @@ export class ColumnLayoutService {
      * guarantee: Flutter must use the actual column count `setState` reports
      * for page progress arithmetic rather than trust the requested mode.
      */
-    private _onSetSpreadMode(data: unknown): void {
-        const request = ColumnLayoutSpreadModeDto.parse(data);
-        if (request === null) {
-            return;
-        }
-        const { mode } = request;
+    private _onSetSpreadMode(mode: ColumnLayoutSpreadModeEnum): void {
         if (mode === this._spreadMode) {
             return;
         }
@@ -68,12 +59,7 @@ export class ColumnLayoutService {
      * Flutter-controlled threshold rather than foliate's built-in default
      * (720 px). A repeated value does not re-lay out the page.
      */
-    private _onSetMaxInlineSize(data: unknown): void {
-        const request = ColumnLayoutMaxInlineSizeDto.parse(data);
-        if (request === null) {
-            return;
-        }
-        const { pixels } = request;
+    private _onSetMaxInlineSize(pixels: number): void {
         if (!Number.isFinite(pixels) || pixels <= 0) {
             console.warn(`[MaxInlineSize] invalid pixels: ${pixels}`);
             return;

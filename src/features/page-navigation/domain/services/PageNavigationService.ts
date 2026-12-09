@@ -1,9 +1,9 @@
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /** What the container hands a `PageNavigationService`. */
 export interface PageNavigationServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly pageNavigationHostRepository: PageNavigationHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -13,19 +13,19 @@ export interface PageNavigationServiceDependencies {
  * and the one message `navigationFailed`.
  */
 export class PageNavigationService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _pageNavigationHostRepository: PageNavigationHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _isGestureEnabled: boolean = true;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository }: PageNavigationServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ pageNavigationHostRepository, foliateReaderRepository }: PageNavigationServiceDependencies) {
+        this._pageNavigationHostRepository = pageNavigationHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
 
-        this._flutterChannelDataSource.register('prevPage', this._foliateReaderRepository.turnPageLeftAsync.bind(this._foliateReaderRepository));
-        this._flutterChannelDataSource.register('nextPage', this._foliateReaderRepository.turnPageRightAsync.bind(this._foliateReaderRepository));
-        this._flutterChannelDataSource.register('goto', this._gotoAsync.bind(this));
-        this._flutterChannelDataSource.register('setGestureEnabled', this.setGestureEnabled.bind(this));
+        pageNavigationHostRepository.listenPrevPage(foliateReaderRepository.turnPageLeftAsync.bind(foliateReaderRepository));
+        pageNavigationHostRepository.listenNextPage(foliateReaderRepository.turnPageRightAsync.bind(foliateReaderRepository));
+        pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
+        pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
     }
 
     /** Enable or disable swipe gesture for page flipping. */
@@ -44,7 +44,7 @@ export class PageNavigationService {
 
     /** Tells Flutter that the place it asked for could not be reached. */
     tellNavigationFailed(): void {
-        this._flutterChannelDataSource.send('navigationFailed');
+        this._pageNavigationHostRepository.sendNavigationFailed();
     }
 
     private _onBlockSwipe(e: TouchEvent): void {
