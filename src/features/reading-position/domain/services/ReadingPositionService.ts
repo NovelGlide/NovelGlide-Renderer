@@ -74,13 +74,13 @@ export class ReadingPositionService implements
     private _findBreadcrumb(
         chapterList: Array<FoliateTocItem>,
         href: string,
-        trail: Map<number, string> = new Map(),
+        trail: string[] = Array.of<string>(),
         level: number = 0,
     ): string | null {
         for (const chapter of chapterList) {
-            trail.set(level, chapter.label.trim());
+            trail[level] = chapter.label.trim();
             if (chapter.href === href) {
-                return [...trail.values()].join(' > ');
+                return trail.join(' > ');
             }
             const result = chapter.subitems
                 ? this._findBreadcrumb(chapter.subitems, href, trail, level + 1)

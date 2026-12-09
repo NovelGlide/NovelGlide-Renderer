@@ -98,11 +98,19 @@ describe('HighlightDocumentRepositoryImpl', () => {
             return draw;
         }
 
-        it('an annotation that is no highlight any more is not drawn', () => {
+        it('an annotation that is no highlight any more is not drawn, and nothing is thrown', () => {
             const view = new FakeAnnotationView();
+            // Called directly: an exception in a dispatched listener is swallowed.
+            const add = jest.spyOn(view, 'addEventListener');
             repository.listenAnnotations(view as unknown as View, buildListener(null));
+            const [, handler] = add.mock.calls.find(([type]) => type === 'draw-annotation')!;
+            const draw = jest.fn();
 
-            expect(askToDraw(view, null, null)).not.toHaveBeenCalled();
+            expect(() => (handler as (e: Event) => void)(new CustomEvent('draw-annotation', {
+                detail: { draw, annotation: { value: CFI }, doc: null, range: null },
+            }))).not.toThrow();
+            expect(draw).not.toHaveBeenCalled();
+            expect(view.resolveNavigation).not.toHaveBeenCalled();
         });
 
         it('a highlight reaching past its start node is drawn to its end CFI', () => {

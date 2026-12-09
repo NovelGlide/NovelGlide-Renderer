@@ -258,9 +258,6 @@ export class ReadAloudService {
         sentence: ReadAloudHighlightedSentenceEntity,
     ): Promise<ReadAloudPageTurnsEntity | null> {
         await this._markArrival;
-        if (!this._isCurrentSentence(sentence)) {
-            return null;
-        }
         const pageTurns = await this._measureIfCurrentAsync(sentence);
         if (pageTurns !== null || !this._isCurrentSentence(sentence)) {
             return pageTurns;
