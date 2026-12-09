@@ -1,3 +1,4 @@
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import * as CFI from '@foliate/epubcfi.js';
 
@@ -124,7 +125,7 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
         const foliateReaderRepository = new FakeSpreadBridge([left, right], shown);
-        const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
+        const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never });
         const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextReadableService());
         return [foliateReaderRepository, left, right];

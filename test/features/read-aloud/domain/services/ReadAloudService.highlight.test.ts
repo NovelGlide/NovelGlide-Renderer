@@ -14,6 +14,7 @@ function moveVoiceAsync(move: FoliateVoiceMoveEntity): Promise<void> {
         ? mockFollow(key.slice(cfiPrefix.length))
         : mockFollowAnchor(target.index, target.anchor, key);
 }
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import * as CFI from '@foliate/epubcfi.js';
 
@@ -296,7 +297,7 @@ class FakeReader {
     /** The real `TextMarkService` over [foliateReaderRepository], built once for this reader. */
     listTextMarksOver(foliateReaderRepository: FakeReaderBridge): TextMarkService {
         if (this._textMarkService === null) {
-            const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
+            const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never });
             this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         }
         return this._textMarkService;

@@ -18,6 +18,7 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidDrawMeasurer } from '@src/features/reading-aid/domain/services/ReadingAidDrawMeasurer';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
@@ -85,7 +86,7 @@ function buildSvgPage(index: number): FakeLoadedContent<SpyOverlayer> {
 
 /** The aid over [bridge], on, in [mode], with its first pass done. */
 async function startAidAsync(bridge: FakeShownBridge, mode: string): Promise<ReadingAidService> {
-    const service = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: bridge as never });
+    const service = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: bridge as never });
     flutterChannelDataSource.receive('setReadingAid', { enabled: true, zhReadingMode: mode, language: 'auto', toneSandhi: true });
     await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
     return service;

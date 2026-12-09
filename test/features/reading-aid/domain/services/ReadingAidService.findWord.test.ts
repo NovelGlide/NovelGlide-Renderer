@@ -25,6 +25,7 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import kuromoji from '@sglkc/kuromoji';
 
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
@@ -47,7 +48,7 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 function makeReadingAidService(language: string | undefined): ReadingAidService {
     const foliateReaderRepository = new FakeLanguageBridge(language);
     return new ReadingAidService({
-        flutterChannelDataSource,
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
         foliateReaderRepository: foliateReaderRepository as never,
     });
 }

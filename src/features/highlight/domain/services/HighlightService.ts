@@ -2,12 +2,8 @@ import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import { View, FoliateAnnotation } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import { HighlightDto } from '../../data/data_transfer_objects/HighlightDto';
-import { HighlightIdDto } from '../../data/data_transfer_objects/HighlightIdDto';
-import { HighlightListDto } from '../../data/data_transfer_objects/HighlightListDto';
-import { HighlightTappedDto } from '../../data/data_transfer_objects/HighlightTappedDto';
-import { HighlightTextSelectedDto } from '../../data/data_transfer_objects/HighlightTextSelectedDto';
+import type { HighlightEntity } from '../entities/HighlightEntity';
+import type { HighlightHostRepository } from '../repositories/HighlightHostRepository';
 
 /**
  * Maps highlight style names to Overlayer draw functions.
@@ -21,7 +17,7 @@ const STYLE_MAP: Record<string, OverlayerDrawFn> = {
 
 /** What the container hands a `HighlightService`. */
 export interface HighlightServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly highlightHostRepository: HighlightHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -39,13 +35,13 @@ export interface HighlightServiceDependencies {
  * - Communication with Flutter
  */
 export class HighlightService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _highlightHostRepository: HighlightHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     /**
      * All highlights keyed by their CFI value (used as foliate annotation key).
      */
-    private _highlights: Map<string, HighlightDto> = new Map();
+    private _highlights: Map<string, HighlightEntity> = new Map();
 
     /**
      * Maps CFI values back to highlight ids for the show-annotation handler.
@@ -71,14 +67,14 @@ export class HighlightService {
      */
     private _attachedViews: WeakSet<View> = new WeakSet();
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository }: HighlightServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ highlightHostRepository, foliateReaderRepository }: HighlightServiceDependencies) {
+        this._highlightHostRepository = highlightHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
-        this._flutterChannelDataSource.register('loadHighlights', this._onLoadHighlights.bind(this));
-        this._flutterChannelDataSource.register('addHighlight', this._onAddHighlight.bind(this));
-        this._flutterChannelDataSource.register('removeHighlight', this._onRemoveHighlight.bind(this));
-        this._flutterChannelDataSource.register('updateHighlight', this._onUpdateHighlight.bind(this));
-        this._flutterChannelDataSource.register('clearSelection', this._clearSelection.bind(this));
+        highlightHostRepository.listenLoadHighlights(this._onLoadHighlights.bind(this));
+        highlightHostRepository.listenAddHighlight(this._addHighlight.bind(this));
+        highlightHostRepository.listenRemoveHighlight(this._removeHighlight.bind(this));
+        highlightHostRepository.listenUpdateHighlight(this._onUpdateHighlight.bind(this));
+        highlightHostRepository.listenClearSelection(this._clearSelection.bind(this));
     }
 
     /**
@@ -172,7 +168,7 @@ export class HighlightService {
         const id = this._cfiToId.get(value);
         console.log(`[Highlight] show-annotation value=${value} id=${id ?? 'NOT_FOUND'}`);
         if (id) {
-            this._flutterChannelDataSource.send('onHighlightTapped', new HighlightTappedDto(id));
+            this._highlightHostRepository.sendHighlightTapped(id);
         }
     }
 
@@ -187,17 +183,10 @@ export class HighlightService {
         }, 300);
     }
 
-    /**
-     * Replace all managed highlights with the given list; a payload that is
-     * no list of highlights leaves the held ones as they are.
-     */
-    private _onLoadHighlights(data: unknown): void {
-        const list = HighlightListDto.parse(data);
-        if (list === null) {
-            return;
-        }
+    /** Replace all managed highlights with [highlights]. */
+    private _onLoadHighlights(highlights: readonly HighlightEntity[]): void {
         const { view } = this._foliateReaderRepository;
-        console.log(`[Highlight] loadHighlights count=${list.highlights.length}`);
+        console.log(`[Highlight] loadHighlights count=${highlights.length}`);
 
         // Remove existing annotations from foliate.
         for (const existing of this._highlights.values()) {
@@ -208,7 +197,7 @@ export class HighlightService {
         this._cfiToId.clear();
 
         // Add new highlights.
-        for (const highlight of list.highlights) {
+        for (const highlight of highlights) {
             this._highlights.set(highlight.cfi, highlight);
             this._cfiToId.set(highlight.cfi, highlight.id);
             view.addAnnotation(this._buildAnnotation(highlight))
@@ -216,15 +205,8 @@ export class HighlightService {
         }
     }
 
-    /** Add a single highlight; a payload that is no highlight adds nothing. */
-    private _onAddHighlight(data: unknown): void {
-        const highlight = HighlightDto.parse(data);
-        if (highlight !== null) {
-            this._addHighlight(highlight);
-        }
-    }
-
-    private _addHighlight(data: HighlightDto): void {
+    /** Add a single highlight. */
+    private _addHighlight(data: HighlightEntity): void {
         const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] addHighlight id=${data.id} cfi=${data.cfi}`);
         this._highlights.set(data.cfi, data);
@@ -253,14 +235,7 @@ export class HighlightService {
         }
     }
 
-    /** Remove a highlight by id; a payload that names none removes nothing. */
-    private _onRemoveHighlight(data: unknown): void {
-        const request = HighlightIdDto.parse(data);
-        if (request !== null) {
-            this._removeHighlight(request.id);
-        }
-    }
-
+    /** Remove a highlight by id. */
     private _removeHighlight(id: string): void {
         const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] removeHighlight id=${id}`);
@@ -275,19 +250,16 @@ export class HighlightService {
         }
     }
 
-    /** Update an existing highlight's style or color; a payload that is none changes nothing. */
-    private _onUpdateHighlight(data: unknown): void {
-        const highlight = HighlightDto.parse(data);
-        if (highlight !== null) {
-            this._removeHighlight(highlight.id);
-            this._addHighlight(highlight);
-        }
+    /** Update an existing highlight's style or color. */
+    private _onUpdateHighlight(highlight: HighlightEntity): void {
+        this._removeHighlight(highlight.id);
+        this._addHighlight(highlight);
     }
 
     /**
      * Convert highlight data to a foliate annotation object.
      */
-    private _buildAnnotation(data: HighlightDto): FoliateAnnotation {
+    private _buildAnnotation(data: HighlightEntity): FoliateAnnotation {
         return {
             value: data.cfi,
             color: data.color,
@@ -300,7 +272,7 @@ export class HighlightService {
         if (this._hasActiveSelection) {
             this._hasActiveSelection = false;
             console.log('[Highlight] selection dismissed (was active)');
-            this._flutterChannelDataSource.send('onSelectionDismissed');
+            this._highlightHostRepository.sendSelectionDismissed();
         }
     }
 
@@ -355,6 +327,6 @@ export class HighlightService {
 
         this._hasActiveSelection = true;
         console.log(`[Highlight] onTextSelected text="${text.substring(0, 30)}" startCfi=${startCfi}`);
-        this._flutterChannelDataSource.send('onTextSelected', new HighlightTextSelectedDto(startCfi, endCfi, text));
+        this._highlightHostRepository.sendTextSelected(startCfi, endCfi, text);
     }
 }

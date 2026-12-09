@@ -12,6 +12,7 @@ jest.mock('@sglkc/kuromoji', () => ({ builder: jest.fn() }));
 
 jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
 
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
@@ -59,7 +60,7 @@ function makeDoc(writingMode: string): void {
 }
 
 function buildReadingAidService(): ReadingAidService {
-    return new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: reader as never });
+    return new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: reader as never });
 }
 
 /** Sends the `setReadingAid` bridge message the Flutter side sends. */

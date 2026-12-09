@@ -16,10 +16,12 @@ import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sourc
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { FootnoteHostRepositoryImpl } from '../features/footnote/data/repositories/FootnoteHostRepositoryImpl';
 import { HighlightService } from '../features/highlight/domain/services/HighlightService';
+import { HighlightHostRepositoryImpl } from '../features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { ImageTapService } from '../features/image-tap/domain/services/ImageTapService';
 import { ImageTapImageRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
 import { ImageTapHostRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { LookupService } from '../features/lookup/domain/services/LookupService';
+import { LookupHostRepositoryImpl } from '../features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
 import { ReadAloudService } from '../features/read-aloud/domain/services/ReadAloudService';
@@ -28,6 +30,7 @@ import { ReaderDocumentLoadedService } from '../features/reader/domain/services/
 import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
 import { ReaderPageChangedService } from '../features/reader/domain/services/ReaderPageChangedService';
 import { ReadingAidService } from '../features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidHostRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
@@ -63,11 +66,14 @@ export interface AppCradle {
     readonly footnoteService: FootnoteService;
     readonly footnoteHostRepository: FootnoteHostRepositoryImpl;
     readonly highlightService: HighlightService;
+    readonly highlightHostRepository: HighlightHostRepositoryImpl;
     readonly imageTapService: ImageTapService;
     readonly imageTapHostRepository: ImageTapHostRepositoryImpl;
     readonly imageTapImageRepository: ImageTapImageRepositoryImpl;
     readonly lookupService: LookupService;
+    readonly lookupHostRepository: LookupHostRepositoryImpl;
     readonly readingAidService: ReadingAidService;
+    readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
     readonly searchService: SearchService;
     readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
@@ -115,11 +121,14 @@ export class AppContainer {
             footnoteService: asClass(FootnoteService).singleton(),
             footnoteHostRepository: asClass(FootnoteHostRepositoryImpl).singleton(),
             highlightService: asClass(HighlightService).singleton(),
+            highlightHostRepository: asClass(HighlightHostRepositoryImpl).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),
             imageTapHostRepository: asClass(ImageTapHostRepositoryImpl).singleton(),
             imageTapImageRepository: asClass(ImageTapImageRepositoryImpl).singleton(),
             lookupService: asClass(LookupService).singleton(),
+            lookupHostRepository: asClass(LookupHostRepositoryImpl).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
+            readingAidHostRepository: asClass(ReadingAidHostRepositoryImpl).singleton(),
             searchService: asClass(SearchService).singleton(),
             searchHostRepository: asClass(SearchHostRepositoryImpl).singleton(),
             textMarkService: asClass(TextMarkService).singleton(),

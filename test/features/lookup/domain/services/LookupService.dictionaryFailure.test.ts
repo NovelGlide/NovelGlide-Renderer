@@ -9,6 +9,7 @@ jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
+import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockReader } from '@src/core/book-text/domain/services/BookTextBlockReader';
@@ -56,7 +57,7 @@ class TappableText {
         });
         const foliateReaderRepository = new FakeLookupBridge([new FakeLoadedContent(this._doc, 0)]);
         this._service = new LookupService({
-            flutterChannelDataSource,
+            lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: foliateReaderRepository as never,
             readingAidService: createPlainReadingAidService(flutterChannelDataSource),
         });

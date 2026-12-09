@@ -1,3 +1,4 @@
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 /**
  * Unit tests for `ReadingAidService` (src/features/reading-aid/domain/services/ReadingAidService.ts).
  *
@@ -131,7 +132,7 @@ class FakeReadingAidBridge {
 
 /** What the container hands `ReadingAidService`: [foliateReaderRepository] and the fake channel. */
 function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidBridge): ReadingAidServiceDependencies {
-    return { flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never };
+    return { readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never };
 }
 // `measureReadingWidth` is canvas-backed (`ReadingAidDrawMeasurer.ts`); jsdom has
 // no canvas (`getContext('2d')` returns null — see the real-function override below), so the REAL

@@ -2,12 +2,11 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import { SharedFrameScaleReader } from '../../../../core/shared/domain/services/SharedFrameScaleReader';
-import { LookupRectDto } from '../../data/data_transfer_objects/LookupRectDto';
-import { LookupWordTappedDto } from '../../data/data_transfer_objects/LookupWordTappedDto';
+import { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupHostRepository } from '../repositories/LookupHostRepository';
 import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
 
 // Overlayer key for the transient tap-to-lookup selection highlight. A single
@@ -44,7 +43,7 @@ const TAPPED_CONTROL_SELECTOR = [
 
 /** What the container hands a `LookupService`. */
 export interface LookupServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly lookupHostRepository: LookupHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
@@ -66,7 +65,7 @@ export interface LookupServiceDependencies {
  * script for Chinese word segmentation; `connect-src 'self'`).
  */
 export class LookupService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _lookupHostRepository: LookupHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
@@ -105,15 +104,15 @@ export class LookupService {
     private _isTapStartedWithLookupOpen: boolean = false;
 
     constructor({
-        flutterChannelDataSource,
+        lookupHostRepository,
         foliateReaderRepository,
         readingAidService,
     }: LookupServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+        this._lookupHostRepository = lookupHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
-        this._flutterChannelDataSource.register('clearLookupHighlight', this._onClearLookupHighlight.bind(this));
-        this._flutterChannelDataSource.register('setLookupHighlightColor', this._setHighlightColor.bind(this));
+        lookupHostRepository.listenClearLookupHighlight(this._onClearLookupHighlight.bind(this));
+        lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
     }
 
     /**
@@ -150,7 +149,7 @@ export class LookupService {
         if (this._isTapStartedWithLookupOpen) {
             this._isLookupOpen = false;
             this._clearHighlight();
-            this._flutterChannelDataSource.send('onLookupDismissRequested');
+            this._lookupHostRepository.sendLookupDismissRequested();
             return;
         }
 
@@ -313,15 +312,7 @@ export class LookupService {
         word: ReadingAidWordEntity,
     ): void {
         this._isLookupOpen = true;
-        this._flutterChannelDataSource.send('onWordTapped', new LookupWordTappedDto(
-            word.surface,
-            cfi,
-            word.language,
-            word.reading,
-            word.readingPerChar,
-            word.runs,
-            this._convertToTopLevelRect(doc, domRect),
-        ));
+        this._lookupHostRepository.sendWordTapped(word, cfi, this._convertToTopLevelRect(doc, domRect));
     }
 
     /**
@@ -335,12 +326,12 @@ export class LookupService {
      * the same way. Flutter then adds the WebView's global origin. Falls
      * back to the raw rect if the frame element is unreachable.
      */
-    private _convertToTopLevelRect(doc: Document, domRect: DOMRect): LookupRectDto {
+    private _convertToTopLevelRect(doc: Document, domRect: DOMRect): LookupRectEntity {
         const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
         const originX = frameRect?.left ?? 0;
         const originY = frameRect?.top ?? 0;
         const scale = this._frameScaleReader.readScale(doc);
-        return new LookupRectDto(
+        return new LookupRectEntity(
             originX + domRect.left * scale,
             originY + domRect.top * scale,
             domRect.width * scale,
@@ -410,7 +401,7 @@ export class LookupService {
         // content-free signal (reuses the reading-aid error route) and log
         // locally — never forward any EPUB text.
         console.warn('[ReaderLookup] lookup pass failed');
-        this._flutterChannelDataSource.send('onReadingAidError');
+        this._lookupHostRepository.sendReadingAidError();
     }
 
     /** The `clearLookupHighlight` route: Flutter dismissed the popover. */

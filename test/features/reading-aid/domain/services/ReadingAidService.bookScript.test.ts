@@ -15,6 +15,7 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
 import { FakeLanguageBridge } from '../../../../support/FakeLanguageBridge';
@@ -40,7 +41,7 @@ class ScriptReporter {
     constructor(language: unknown = undefined) {
         const foliateReaderRepository = makeFoliateBridgeWithLanguage(language);
         this._service = new ReadingAidService({
-            flutterChannelDataSource,
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: foliateReaderRepository as never,
         });
     }
@@ -79,7 +80,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
 
     it('a page with no body, as a fixed-layout page of one SVG picture, has no text and the book language decides', () => {
         const service = new ReadingAidService({
-            flutterChannelDataSource,
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: makeFoliateBridgeWithLanguage('zh-TW') as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
@@ -91,7 +92,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
 
     it('a page with no body in a book that names no language is of an unknown script', () => {
         const service = new ReadingAidService({
-            flutterChannelDataSource,
+            readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
             foliateReaderRepository: makeFoliateBridgeWithLanguage() as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');

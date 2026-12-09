@@ -1,3 +1,4 @@
+import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { ReportedErrors } from '../../../../support/ReportedErrors';
 import { FakeAnnotationBridge, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
@@ -29,7 +30,7 @@ describe('HighlightService — errors foliate rejects with', () => {
     beforeEach(() => {
         reported.install();
         view = makeView();
-        service = new HighlightService({ flutterChannelDataSource: reported.flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
+        service = new HighlightService({ highlightHostRepository: new HighlightHostRepositoryImpl({ flutterChannelDataSource: reported.flutterChannelDataSource }), foliateReaderRepository: new FakeAnnotationBridge(view) as any });
     });
 
     afterEach(() => {

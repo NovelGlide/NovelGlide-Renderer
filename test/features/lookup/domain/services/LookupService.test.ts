@@ -1,3 +1,4 @@
+import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 /**
  * Unit tests for `LookupService` (src/features/lookup/domain/services/LookupService.ts).
  *
@@ -68,7 +69,7 @@ const findWord = readingAid.findWord;
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupDependencies(foliateReaderRepository: FakeLookupBridge): LookupServiceDependencies {
-    return { flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
+    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */

@@ -1,3 +1,4 @@
+import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
@@ -18,7 +19,7 @@ const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
 /** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupDependencies(foliateReaderRepository: FakeLookupBridge): LookupServiceDependencies {
-    return { flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
+    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
 }
 
 /**

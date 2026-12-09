@@ -2,7 +2,6 @@ import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import { View } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { ReadingAidLanguageResolver } from './ReadingAidLanguageResolver';
 import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidLanguageEnum } from '../entities/ReadingAidLanguageEnum';
@@ -23,11 +22,11 @@ import type { ReadingAidReadingFinder } from './ReadingAidReadingFinder';
 import type { ReadingAidZhReadingDataSource } from '../../data/data_sources/ReadingAidZhReadingDataSource';
 import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
-import { ReadingAidSettingsDto } from '../../data/data_transfer_objects/ReadingAidSettingsDto';
+import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
+import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
 import { ReadingAidZhuyinFinder } from './ReadingAidZhuyinFinder';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
-import { ReadingAidBookScriptDto } from '../../data/data_transfer_objects/ReadingAidBookScriptDto';
 
 /**
  * THREAT MODEL.
@@ -82,7 +81,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
 
 /** What the container hands a `ReadingAidService`. */
 export interface ReadingAidServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly readingAidHostRepository: ReadingAidHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
@@ -104,7 +103,7 @@ export interface ReadingAidServiceDependencies {
  * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
  */
 export class ReadingAidService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _readingAidHostRepository: ReadingAidHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
 
@@ -176,13 +175,13 @@ export class ReadingAidService {
     private readonly _readingsAddedListeners: Array<(doc: Document) => void> = [];
 
     constructor({
-        flutterChannelDataSource,
+        readingAidHostRepository,
         foliateReaderRepository,
     }: ReadingAidServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+        this._readingAidHostRepository = readingAidHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidLanguageResolver = new ReadingAidLanguageResolver(foliateReaderRepository);
-        this._flutterChannelDataSource.register('setReadingAid', this._setReadingAid.bind(this));
+        readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
     }
 
     /** Whether the aid is currently on. */
@@ -296,7 +295,7 @@ export class ReadingAidService {
             return;
         }
         this._reportedBookScript = script;
-        this._flutterChannelDataSource.send('setBookScript', new ReadingAidBookScriptDto(script));
+        this._readingAidHostRepository.sendBookScript(script);
     }
 
     /**
@@ -458,10 +457,9 @@ export class ReadingAidService {
         this._reannotateActive();
     }
 
-    private _setReadingAid(raw: unknown): void {
-        // Unpack the incoming config; redraw only when something the overlay
-        // depends on actually flips (enabled / mode / language / sandhi).
-        const data = ReadingAidSettingsDto.parse(raw);
+    private _setReadingAid(data: ReadingAidSettingsEntity): void {
+        // Redraw only when something the overlay depends on actually flips
+        // (enabled / mode / language / sandhi).
         const isChanged = data.isEnabled !== this._isEnabled
             || data.zhReadingMode !== this._zhReadingMode
             || data.language !== this._language
@@ -1019,7 +1017,7 @@ export class ReadingAidService {
      * EPUB text — only the static route.
      */
     private _reportError(): void {
-        this._flutterChannelDataSource.send('onReadingAidError');
+        this._readingAidHostRepository.sendReadingAidError();
     }
 
     private _buildZhuyinDraw(): OverlayerDrawFn {

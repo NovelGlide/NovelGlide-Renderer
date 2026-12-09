@@ -1,3 +1,4 @@
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
 import { FakeBooklessFoliateBridge } from './FakeBooklessFoliateBridge';
@@ -12,7 +13,7 @@ export function createPlainReadingAidService(
     flutterChannelDataSource: FakeFlutterChannel = new FakeFlutterChannel(),
 ): ReadingAidService {
     return new ReadingAidService({
-        flutterChannelDataSource,
+        readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }),
         foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
     });
 }
