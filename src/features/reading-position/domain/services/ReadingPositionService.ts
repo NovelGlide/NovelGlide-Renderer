@@ -4,8 +4,8 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { FoliatePositionEntity } from '../../../../core/foliate/domain/entities/FoliatePositionEntity';
 import type { FoliatePaintConfirmedListener } from '../../../../core/foliate/domain/repositories/FoliatePaintConfirmedListener';
 import type { FoliatePositionListener } from '../../../../core/foliate/domain/repositories/FoliatePositionListener';
+import type { FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateWritingModeListener } from '../../../../core/foliate/domain/repositories/FoliateWritingModeListener';
-import { ReadingPositionBreadcrumbBuilder } from './ReadingPositionBreadcrumbBuilder';
 
 /** What the container hands a `ReadingPositionService`. */
 export interface ReadingPositionServiceDependencies {
@@ -24,8 +24,6 @@ export class ReadingPositionService implements
     private readonly _readingPositionHostRepository: ReadingPositionHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
-    private readonly _breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
-
     constructor({
         readingPositionHostRepository,
         foliateReaderRepository,
@@ -42,7 +40,7 @@ export class ReadingPositionService implements
         const { detail } = position;
         const { tocItem } = detail;
         const breadcrumb: string | null = tocItem
-            ? this._breadcrumbBuilder.findBreadcrumb(
+            ? this._findBreadcrumb(
                 this._foliateReaderRepository.view.book.toc, tocItem.href,
             )
             : '';
@@ -63,6 +61,33 @@ export class ReadingPositionService implements
             this._foliateReaderRepository.canRenderSpread,
             detail.fraction,
         ));
+    }
+
+    /**
+     * The titles from the top of the table of contents down to the entry
+     * whose href is [href], joined with ` > `; `null` when none has it. The
+     * default [breadcrumb] and [level] are the search's own state, shared by
+     * every level it recurses into.
+     */
+    private _findBreadcrumb(
+        chapterList: Array<FoliateTocItem>,
+        href: string,
+        breadcrumb: Array<string> = [],
+        level: number = 0,
+    ): string | null {
+        for (const chapter of chapterList) {
+            breadcrumb[level] = chapter.label.trim();
+            if (chapter.href === href) {
+                return breadcrumb.join(' > ');
+            }
+            const result = chapter.subitems
+                ? this._findBreadcrumb(chapter.subitems, href, breadcrumb, level + 1)
+                : null;
+            if (result) {
+                return result;
+            }
+        }
+        return null;
     }
 
     /**

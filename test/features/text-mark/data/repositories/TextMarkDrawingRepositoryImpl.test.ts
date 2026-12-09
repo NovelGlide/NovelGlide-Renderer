@@ -1,6 +1,6 @@
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { TextMarkPainter } from '@src/features/text-mark/domain/services/TextMarkPainter';
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
@@ -13,14 +13,14 @@ import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../..
 import { FakeReadingAidService } from '../../../../support/FakeReadingAidService';
 
 /**
- * `TextMarkPainter` (`src/features/text-mark/domain/services/TextMarkPainter.ts`) painting one
+ * `TextMarkDrawingRepositoryImpl` (`src/features/text-mark/domain/services/TextMarkDrawingRepositoryImpl.ts`) painting one
  * layer of marks over the text of one section document, or erasing it.
  *
  * There is one way to paint, the same on Android and iOS: each
  * range not collapsed in the document is registered on foliate's overlayer
  * under its own key (`<layer>:<index>`), collapsed at its start so a tap never
  * lands on it, with a draw function that draws the range's negative
- * (`TextMarkNegativeDrawer`). The CSS Custom Highlight API is never touched,
+ * (`TextMarkNegativeDrawDataSource`). The CSS Custom Highlight API is never touched,
  * whatever the engine has. A document can be painted once foliate has given
  * it an overlayer; `TextMarkService` asks before it paints, so the painter is
  * only handed a document that has one.
@@ -47,8 +47,8 @@ const READ_ALOUD_LAYER_NAME = 'ng-read-aloud';
 const THREE_SENTENCES_HTML = '<p id="a">甲乙丙。丁戊己。庚辛。</p>';
 
 /** A painter for a document the reading aid draws no zhuyin and no reading above the text in. */
-function createPainter(): TextMarkPainter {
-    return new TextMarkPainter(new FakeReadingAidService() as never);
+function createPainter(): TextMarkDrawingRepositoryImpl {
+    return new TextMarkDrawingRepositoryImpl({ readingAidService: new FakeReadingAidService() as never });
 }
 
 /**
@@ -117,7 +117,7 @@ function readMarkedTexts(content: FakeLoadedContent<FakeOverlayer>): string[] {
 
 /** Paints [ranges] as the read-aloud layer of [content]. */
 function paintReadAloudLayer(
-    painter: TextMarkPainter,
+    painter: TextMarkDrawingRepositoryImpl,
     ranges: readonly TextMarkRangeEntity[],
     content: FakeLoadedContent<FakeOverlayer>,
 ): void {
@@ -132,7 +132,7 @@ function paintReadAloudLayer(
 
 /** Erases the read-aloud layer, painted from [ranges], from [content]. */
 function eraseReadAloudLayer(
-    painter: TextMarkPainter,
+    painter: TextMarkDrawingRepositoryImpl,
     ranges: readonly TextMarkRangeEntity[],
     content: FakeLoadedContent<FakeOverlayer>,
 ): void {
@@ -209,7 +209,7 @@ afterEach(() => {
     tearDownLayout();
 });
 
-describe('TextMarkPainter', () => {
+describe('TextMarkDrawingRepositoryImpl', () => {
     it('names the read-aloud layer ng-read-aloud, the prefix of its overlayer keys', () => {
         expect(TextMarkLayerEnum.ReadAloud).toBe(READ_ALOUD_LAYER_NAME);
     });

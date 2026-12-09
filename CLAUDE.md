@@ -167,9 +167,9 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   foliate's overlayer themselves.
 - `TextMarkStyleEnum` has one member, `Negative`; the style
   slot stays so a feature moved in later brings its own. It is drawn one way
-  on every engine, so Android and iOS show the same: `TextMarkPainter`
+  on every engine, so Android and iOS show the same: `TextMarkDrawingRepositoryImpl`
   registers each range on foliate's overlayer under `<layer>:<index>`, and
-  `TextMarkNegativeDrawer` draws a `g` filled white with
+  `TextMarkNegativeDrawDataSource` draws a `g` filled white with
   `mix-blend-mode: difference`, the negative of the page under it, over the
   glyph boxes it reads from the layout on each draw (foliate's `redraw` after
   a relayout included). Not the CSS Custom Highlight API: WebKit paints no
@@ -209,7 +209,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   each only once it meets their bounds. The zhuyin is not cut out.
 - Inverted text alone can fall short of contrast on a picture or a mid-tone
   background the book paints under it, so the marked text is stroked:
-  `TextMarkPainter` puts the attribute `data-<layer>-text`
+  `TextMarkDrawingRepositoryImpl` puts the attribute `data-<layer>-text`
   (`data-ng-read-aloud-text`) on the parent element of each text node the mark inverts, and
   `book-content.sass` draws that element's text in the theme's colour
   (`--reader-theme-font-color`) with a 6 px stroke of the page colour
@@ -227,7 +227,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   (`rt` / `rp` / `rtc`) give no element the attribute, and an element whose
   computed colour is fully transparent gets none, as the theme's colour
   would show what the book hid; "fully transparent" is
-  alpha 0 whatever the red, green and blue, judged by `SharedCssColorEntity`, which `TextMarkPainter` and
+  alpha 0 whatever the red, green and blue, judged by `SharedCssColorEntity`, which `TextMarkDrawingRepositoryImpl` and
   `TextStyleService` (for a section's own background) both ask. A stroke and its paint order are
   inherited, so `[data-ng-read-aloud-text] *` sets the stroke width to 0,
   written before the attribute's rule of the same weight, which then wins
@@ -305,7 +305,7 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   record of which roots hold it: the root itself does, and writing the same
   value again costs WebKit no style work. The frame reads
   the outer root's; the stroke reads its own document's, as a frame's
-  document inherits no variable of the outer page. `TextMarkPainter` sets the inline
+  document inherits no variable of the outer page. `TextMarkDrawingRepositoryImpl` sets the inline
   `background-color: var(--reader-page-color)` on the iframe element of a
   document it draws a mark in, and takes it off when it erases the layer
   there; every other frame stays transparent, so a theme change shows no seam

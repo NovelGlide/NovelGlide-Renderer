@@ -1,3 +1,4 @@
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
@@ -102,7 +103,7 @@ export class ReaderGraph {
         this.foliateReaderRepository = foliateReaderRepository;
         this.readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository, readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository });
         const { readingAidService } = this;
-        this.textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, bookTextDocumentRepository });
+        this.textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }), bookTextDocumentRepository });
         const { textMarkService } = this;
         this.highlightService = new HighlightService({ highlightHostRepository: new HighlightHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository });
         this.lookupService = new LookupService({ lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, bookTextDocumentRepository });

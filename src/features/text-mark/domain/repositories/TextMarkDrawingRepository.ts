@@ -1,0 +1,32 @@
+import type { Overlayer } from '@foliate/overlayer.js';
+
+import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
+import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
+import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
+
+/**
+ * How a layer of marks is drawn over one section document's text, and taken
+ * off, without adding a node to the document. Painting again replaces what
+ * was painted; erasing takes the ranges the layer was painted from.
+ */
+export interface TextMarkDrawingRepository {
+    /** Whether a document can be painted: foliate has given it [overlayer]. */
+    canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer;
+
+    /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
+    paintLayerInDocument(
+        layer: TextMarkLayerEnum,
+        style: TextMarkStyleEnum,
+        ranges: readonly TextMarkRangeEntity[],
+        doc: Document,
+        overlayer: Overlayer,
+    ): void;
+
+    /** Takes [layer], painted from [ranges], off [doc] and its [overlayer] (null when it has none). */
+    eraseLayerFromDocument(
+        layer: TextMarkLayerEnum,
+        ranges: readonly TextMarkRangeEntity[],
+        doc: Document,
+        overlayer: Overlayer | null,
+    ): void;
+}

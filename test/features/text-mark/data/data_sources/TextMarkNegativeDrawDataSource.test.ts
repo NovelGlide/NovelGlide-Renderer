@@ -2,7 +2,7 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeReadingAidService } from '../../../../support/FakeReadingAidService';
-import { TextMarkNegativeDrawer } from '@src/features/text-mark/domain/services/TextMarkNegativeDrawer';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { BookTextViewportRectEntity } from '@src/core/book-text/domain/entities/BookTextViewportRectEntity';
 import { FLOWED_PAGE_WIDTH, layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions, FakeBox, FakePageBox } from '../../../../support/FakeLayout';
 import {
@@ -20,14 +20,14 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
 }
 
 /**
- * `TextMarkNegativeDrawer` (`src/features/text-mark/domain/services/TextMarkNegativeDrawer.ts`)
+ * `TextMarkNegativeDrawDataSource` (`src/features/text-mark/domain/services/TextMarkNegativeDrawDataSource.ts`)
  * drawing the negative of one range: an SVG group, filled white
  * and blended by `difference` so the page under it is inverted, holding one
  * path with a closed box per piece of the range's text, read from the layout
  * each time it is drawn.
  *
  * Every drawing is registered on a real foliate `Overlayer` the way
- * `TextMarkPainter` registers it (the range collapsed at its start, the draw
+ * `TextMarkDrawingRepositoryImpl` registers it (the range collapsed at its start, the draw
  * function the drawing's `draw`), so foliate's `redraw` runs it again on a
  * relayout. The sections are laid out with the fake layout's flowing text: the
  * [n]th text node of the body is line [n] (top 10 n, 10 px high), and each
@@ -61,7 +61,7 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
  * between two readings side by side drops no slice of the characters.
  */
 
-/** The read-aloud layer's first overlayer key, as `TextMarkPainter` writes it. */
+/** The read-aloud layer's first overlayer key, as `TextMarkDrawingRepositoryImpl` writes it. */
 const FIRST_KEY = 'ng-read-aloud:0';
 
 /** The letter spacing the zhuyin mode lays text out with in these tests: 0.65 em of a 10 px font. */
@@ -183,11 +183,11 @@ class DrawnPage extends FakeReadingAidService {
     readonly overlayer = new Overlayer();
 
     /**
-     * Registers [range] under [key] as `TextMarkPainter` does, and returns
+     * Registers [range] under [key] as `TextMarkDrawingRepositoryImpl` does, and returns
      * what it drew: foliate appends a key's drawing last on each add.
      */
     register(range: Range, key: string = FIRST_KEY): Element {
-        const negativeDrawer = new TextMarkNegativeDrawer(range, this as never);
+        const negativeDrawer = new TextMarkNegativeDrawDataSource(range, this as never);
         const start = range.cloneRange();
         start.collapse(true);
         this.overlayer.add(key, start, () => negativeDrawer.draw());
@@ -207,7 +207,7 @@ function readBoxEdges(group: Element): BoxEdges[] {
 
 /** The characters of [section] under each box [range] is drawn with. */
 function readTextsUnder(section: FakeLaidOutSection, range: Range): string[] {
-    const negativeDrawer = new TextMarkNegativeDrawer(range, new FakeReadingAidService() as never);
+    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, new FakeReadingAidService() as never);
     return readTextsUnderDrawing(section.doc, () => negativeDrawer.draw());
 }
 
@@ -281,7 +281,7 @@ afterEach(() => {
     tearDownLayout();
 });
 
-describe('TextMarkNegativeDrawer', () => {
+describe('TextMarkNegativeDrawDataSource', () => {
     describe('the group it draws', () => {
         it('inverts the page under the sentence: one group filled white, blended by difference', () => {
             const section = layOutFlowing('<div><h3>標題</h3>內文<br/>內文</div>');
@@ -1164,7 +1164,7 @@ describe('TextMarkNegativeDrawer', () => {
 
             expect(outerRight).toBeGreaterThan(40);
             expect(readBoxEdges(page.register(range))).toEqual([[0, 0, roundEdge(outerRight + OUTSET), 10 + OUTSET]]);
-            const negativeDrawer = new TextMarkNegativeDrawer(range, new FakeReadingAidService(true) as never);
+            const negativeDrawer = new TextMarkNegativeDrawDataSource(range, new FakeReadingAidService(true) as never);
             expect(readTextsUnderDrawing(section.doc, () => negativeDrawer.draw())).toEqual(['甲乙丙丁']);
         });
 
@@ -1653,7 +1653,7 @@ describe('TextMarkNegativeDrawer', () => {
     });
 });
 
-describe('TextMarkNegativeDrawer: a range in a document with no window', () => {
+describe('TextMarkNegativeDrawDataSource: a range in a document with no window', () => {
     it('a range over no text draws an empty group and no error', () => {
         const section = layOutFlowing('<p id="empty"></p>');
         // A document made apart from any page has no `defaultView` to read a style from.

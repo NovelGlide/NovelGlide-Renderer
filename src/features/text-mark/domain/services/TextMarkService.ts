@@ -7,13 +7,15 @@ import { TextMarkLayerMarksEntity } from '../entities/TextMarkLayerMarksEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
-import { TEXT_MARK_PAGE_COLOR_VARIABLE, TextMarkPainter } from './TextMarkPainter';
+import { TEXT_MARK_PAGE_COLOR_VARIABLE } from '../entities/TextMarkPageColorVariable';
+import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingRepository';
 
 /** What the container hands a `TextMarkService`. */
 export interface TextMarkServiceDependencies {
     readonly textMarkHostRepository: TextMarkHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
+    readonly textMarkDrawingRepository: TextMarkDrawingRepository;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface TextMarkServiceDependencies {
  *   inverts what is under it needs the page colour inside the WebView: a
  *   blend there never reaches what Flutter paints. Only
  *   the frame of a document a mark is drawn in reads the outer root's
- *   variable (`TextMarkPainter`), so the WebView stays transparent elsewhere
+ *   variable (`TextMarkDrawingRepository`), so the WebView stays transparent elsewhere
  *   and a theme change leaves no seam there. The stroke around the marked
  *   text reads the section document's own: a frame's document inherits no
  *   variable of the outer page.
@@ -38,7 +40,7 @@ export class TextMarkService {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
-    private readonly _painter: TextMarkPainter;
+    private readonly _textMarkDrawingRepository: TextMarkDrawingRepository;
 
     private readonly _layerMarksMap = new Map<TextMarkLayerEnum, TextMarkLayerMarksEntity>();
 
@@ -56,10 +58,11 @@ export class TextMarkService {
         textMarkHostRepository,
         foliateReaderRepository,
         readingAidService,
+        textMarkDrawingRepository,
     }: TextMarkServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
-        this._painter = new TextMarkPainter(this._readingAidService);
+        this._textMarkDrawingRepository = textMarkDrawingRepository;
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
         textMarkHostRepository.listenPageColor(
             this._onSetPageColor.bind(this),
@@ -123,7 +126,7 @@ export class TextMarkService {
         this._drawnDocumentsMap.delete(layer);
         const contents = this._foliateReaderRepository.getAllLoadedContents();
         for (const { index, doc, overlayer } of contents) {
-            this._painter.eraseLayerFromDocument(
+            this._textMarkDrawingRepository.eraseLayerFromDocument(
                 layer,
                 marks.findRangesInSection(index),
                 doc,
@@ -181,11 +184,11 @@ export class TextMarkService {
     ): void {
         const sectionRanges = marks.findRangesInSection(sectionIndex);
         if (sectionRanges.length > 0
-            && this._painter.canPaintInDocument(overlayer)) {
+            && this._textMarkDrawingRepository.canPaintInDocument(overlayer)) {
             // A preloaded or voice document loaded since the last page change
             // is drawn in before a page change writes the colour there.
             this._writePageColorOnDocument(doc);
-            this._painter.paintLayerInDocument(layer, marks.style, sectionRanges, doc, overlayer);
+            this._textMarkDrawingRepository.paintLayerInDocument(layer, marks.style, sectionRanges, doc, overlayer);
             this._findOrCreateDrawnDocuments(layer).add(doc);
         }
     }

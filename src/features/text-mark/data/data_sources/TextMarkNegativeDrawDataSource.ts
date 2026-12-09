@@ -75,7 +75,7 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
  * vertical page: cut the other way, a gap becomes a band too slim to keep
  * across the whole box, and the characters in it go with it.
  */
-export class TextMarkNegativeDrawer {
+export class TextMarkNegativeDrawDataSource {
     private readonly _blockReader = new BookTextBlockDataSource();
     private readonly _range: Range;
 

@@ -43,6 +43,7 @@ import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/
 import { SearchService } from '../features/search/domain/services/SearchService';
 import { SearchHostRepositoryImpl } from '../features/search/data/repositories/SearchHostRepositoryImpl';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
+import { TextMarkDrawingRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
@@ -88,6 +89,7 @@ export interface AppCradle {
     readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
+    readonly textMarkDrawingRepository: TextMarkDrawingRepositoryImpl;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
     readonly readAloudTextRepository: ReadAloudTextRepositoryImpl;
@@ -150,6 +152,7 @@ export class AppContainer {
             searchHostRepository: asClass(SearchHostRepositoryImpl).singleton(),
             textMarkService: asClass(TextMarkService).singleton(),
             textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
+            textMarkDrawingRepository: asClass(TextMarkDrawingRepositoryImpl).singleton(),
             readAloudService: asClass(ReadAloudService).singleton(),
             readAloudHostRepository: asClass(ReadAloudHostRepositoryImpl).singleton(),
             readAloudTextRepository: asClass(ReadAloudTextRepositoryImpl).singleton(),

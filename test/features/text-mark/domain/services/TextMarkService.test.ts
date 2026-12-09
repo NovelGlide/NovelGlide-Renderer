@@ -1,3 +1,4 @@
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
@@ -30,7 +31,7 @@ import {
  * document of the section its ranges are in: the documents in view, preloaded
  * and kept for the voice, each with its own copy of the section's text.
  *
- * The service runs over a real `TextMarkPainter`, which draws each range as
+ * The service runs over a real `TextMarkDrawingRepositoryImpl`, which draws each range as
  * its negative on the document's overlayer; what a document
  * shows is read from its overlayer, as the characters under each mark's
  * drawing. It also holds the page colour the negative inverts,
@@ -87,7 +88,13 @@ function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService 
 
 /** The service over [reader], painting through a real painter and a real reading aid. */
 function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
-    return new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: reader as any, readingAidService: createReadingAidService(reader) });
+    const readingAidService = createReadingAidService(reader);
+    return new TextMarkService({
+        textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }),
+        foliateReaderRepository: reader as any,
+        readingAidService,
+        textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }),
+    });
 }
 
 /**

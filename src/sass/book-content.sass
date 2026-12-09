@@ -64,12 +64,12 @@ a
 // The text of the passage being read aloud: the theme's text
 // colour with a stroke of the page colour around it, painted under the fill so
 // the glyph stays whole, so the inverted text stands out whatever the book
-// paints under it. TextMarkPainter puts the attribute on the element holding
+// paints under it. TextMarkDrawingRepositoryImpl puts the attribute on the element holding
 // the text. A stroke and its paint order are inherited, so the descendants'
 // rule comes first and the attribute's rule, of the same weight, wins only on
 // an element carrying the attribute itself: a child the book made transparent
 // would show its glyphs' outline, and a ruby's reading would be stroked. The
-// stroke is twice the 3 px TextMarkNegativeDrawer reaches past the text.
+// stroke is twice the 3 px TextMarkNegativeDrawDataSource reaches past the text.
 [data-ng-read-aloud-text] *
   -webkit-text-stroke-width: 0 !important
 

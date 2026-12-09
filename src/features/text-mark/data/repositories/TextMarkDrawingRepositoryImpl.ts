@@ -2,17 +2,17 @@ import type { Overlayer } from '@foliate/overlayer.js';
 
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
-import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
-import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
-import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
-import { TextMarkNegativeDrawer } from './TextMarkNegativeDrawer';
+import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum';
+import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
+import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
+import { TEXT_MARK_PAGE_COLOR_VARIABLE } from '../../domain/entities/TextMarkPageColorVariable';
+import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
+import { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
 
-/**
- * The variable that holds the page colour Flutter paints behind the WebView,
- * on the outer page's root and on each section document's root;
- * `TextMarkService` writes it.
- */
-export const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
+/** What the container hands a `TextMarkDrawingRepositoryImpl`. */
+export interface TextMarkDrawingRepositoryImplDependencies {
+    readonly readingAidService: ReadingAidService;
+}
 
 /**
  * Paints a layer of marks over the text of one section document, or erases
@@ -22,7 +22,7 @@ export const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  * One way on every engine (Android and iPhone the same): each
  * range not collapsed in the document is registered on foliate's overlayer
  * under its own key, with a draw function that draws its negative
- * ({@link TextMarkNegativeDrawer}) from the layout each time foliate draws
+ * ({@link TextMarkNegativeDrawDataSource}) from the layout each time foliate draws
  * it, a relayout's redraw included. WebKit's CSS Custom Highlight API
  * paints no text of an anonymous box or a ruby base, so it is not used. The
  * range is registered collapsed at its start: foliate hit-tests the boxes of
@@ -52,10 +52,10 @@ export const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  * whose text the book made fully transparent gets none: the theme's colour
  * would show what the book hid.
  */
-export class TextMarkPainter {
+export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository {
     private readonly _readingAidService: ReadingAidService;
 
-    constructor(readingAidService: ReadingAidService) {
+    constructor({ readingAidService }: TextMarkDrawingRepositoryImplDependencies) {
         this._readingAidService = readingAidService;
     }
 
@@ -82,7 +82,7 @@ export class TextMarkPainter {
             if (range.collapsed) {
                 return;
             }
-            const drawing = new TextMarkNegativeDrawer(range, this._readingAidService);
+            const drawing = new TextMarkNegativeDrawDataSource(range, this._readingAidService);
             const start = range.cloneRange();
             start.collapse(true);
             overlayer.add(this._buildOverlayerKey(layer, index), start, () => drawing.draw());
@@ -112,7 +112,7 @@ export class TextMarkPainter {
             overlayer?.remove(this._buildOverlayerKey(layer, index));
             const range = markRange.buildRangeInDocument(doc);
             if (!range.collapsed) {
-                new TextMarkNegativeDrawer(range, this._readingAidService)
+                new TextMarkNegativeDrawDataSource(range, this._readingAidService)
                     .findElementsHoldingText()
                     .forEach((element) => element.removeAttribute(textAttributeName));
             }

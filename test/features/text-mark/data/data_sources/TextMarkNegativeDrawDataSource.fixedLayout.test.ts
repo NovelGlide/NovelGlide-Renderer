@@ -9,7 +9,7 @@ import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/rep
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { TextMarkNegativeDrawer } from '@src/features/text-mark/domain/services/TextMarkNegativeDrawer';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
@@ -68,7 +68,7 @@ function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const range = section.doc.createRange();
     range.setStart(node, 0);
     range.setEnd(node, SENTENCE.length);
-    const negativeDrawer = new TextMarkNegativeDrawer(range, service);
+    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, service);
     const overlayer = new Overlayer();
     const start = range.cloneRange();
     start.collapse(true);

@@ -1,8 +1,13 @@
-import { ReadingPositionBreadcrumbBuilder } from '@src/features/reading-position/domain/services/ReadingPositionBreadcrumbBuilder';
+import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 
-const breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
+/** The service's TOC breadcrumb search, which `onPositionChanged` sends as the breadcrumb. */
+const breadcrumbBuilder = {
+    findBreadcrumb: (toc: unknown, href: string): string | null => (
+        new ReadingPositionService({ readingPositionHostRepository: {} as never, foliateReaderRepository: {} as never }) as any
+    )._findBreadcrumb(toc, href),
+};
 
-/** A TOC entry with the fields `ReadingPositionBreadcrumbBuilder` reads: label, href, subitems. */
+/** A TOC entry with the fields `ReadingPositionService` reads: label, href, subitems. */
 class FakeNavItem {
     constructor(readonly label: string, readonly href: string, readonly subitems: FakeNavItem[] = []) {}
 }
@@ -11,7 +16,7 @@ function buildItem(label: string, href: string, subitems: FakeNavItem[] = []): F
     return new FakeNavItem(label, href, subitems);
 }
 
-describe('ReadingPositionBreadcrumbBuilder', () => {
+describe('ReadingPositionService breadcrumb', () => {
     describe('findBreadcrumb', () => {
         it('should return label for a top-level match', () => {
             const toc = [

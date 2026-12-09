@@ -1423,7 +1423,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (this.isFixedLayout) {
             return;
         }
-        // The same expression is in `TextMarkNegativeDrawer` and `ReadingAidService`.
+        // The same expression is in `TextMarkNegativeDrawDataSource` and `ReadingAidService`.
         const isVertical = doc.defaultView
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';
         if (isVertical !== this._isVerticalRl) {

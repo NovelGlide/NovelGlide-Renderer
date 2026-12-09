@@ -219,7 +219,7 @@ export class ReadingAidService {
         if (!this._isEnabled) {
             return ReadingAidSpacingModeEnum.Off;
         }
-        // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawer`.
+        // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawDataSource`.
         if (doc.defaultView?.getComputedStyle(doc.body).writingMode === 'vertical-rl') {
             return ReadingAidSpacingModeEnum.Above;
         }
