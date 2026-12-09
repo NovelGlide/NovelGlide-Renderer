@@ -1,5 +1,6 @@
-import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
-import { View, FoliateAnnotation } from '@foliate/view.js';
+import { Overlayer } from '@foliate/overlayer.js';
+import type { OverlayerDrawFn } from '@foliate/overlayer.js';
+import type { View, FoliateAnnotation } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { HighlightEntity } from '../entities/HighlightEntity';

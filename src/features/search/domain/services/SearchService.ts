@@ -1,7 +1,6 @@
-import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
-import {
-    SearchExcerpt, SearchResult, View,
-} from '@foliate/view.js';
+import { Overlayer } from '@foliate/overlayer.js';
+import type { OverlayerDrawFn } from '@foliate/overlayer.js';
+import type { SearchExcerpt, SearchResult, View } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SearchResultEntity } from '../entities/SearchResultEntity';

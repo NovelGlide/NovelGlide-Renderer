@@ -1,7 +1,5 @@
-import { FootnoteHandler } from '@foliate/footnotes.js';
-import { View } from '@foliate/view.js';
+import type { View } from '@foliate/view.js';
 
-import { FoliateFixedLayoutShapeDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutShapeDataSource';
 import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
@@ -12,6 +10,7 @@ import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/en
 import { FootnoteTextLineEntity } from '../entities/FootnoteTextLineEntity';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
+import type { FootnoteNoteRepository } from '../repositories/FootnoteNoteRepository';
 
 /** Computed `white-space` values under which a page shows the text as written. */
 const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
@@ -19,6 +18,7 @@ const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 /** What the container hands a `FootnoteService`. */
 export interface FootnoteServiceDependencies {
     readonly footnoteHostRepository: FootnoteHostRepository;
+    readonly footnoteNoteRepository: FootnoteNoteRepository;
 }
 
 /**
@@ -35,11 +35,10 @@ export interface FootnoteServiceDependencies {
 export class FootnoteService {
     private readonly _footnoteHostRepository: FootnoteHostRepository;
 
-    private _handler: FootnoteHandler = new FootnoteHandler();
+    private readonly _footnoteNoteRepository: FootnoteNoteRepository;
     private _view!: View;
     private readonly _epubMarkerReader = new BookTextEpubMarkerReader();
     private readonly _blockReader = new BookTextBlockReader();
-    private readonly _fixedLayoutShaper = new FoliateFixedLayoutShapeDataSource();
 
     /**
      * Views that have already had the per-view `link` listener attached.
@@ -50,7 +49,7 @@ export class FootnoteService {
     private _attachedViews: WeakSet<View> = new WeakSet();
 
     /**
-     * Whether the singleton `_handler`'s `before-render` / `render`
+     * Whether the note repository's `before-render` / `render`
      * listeners have been attached. They live on the `FootnoteHandler`
      * instance (not on any view), so they only need to attach once for
      * the lifetime of the service. Without this flag, attaching across
@@ -60,8 +59,9 @@ export class FootnoteService {
      */
     private _isHandlerAttached: boolean = false;
 
-    constructor({ footnoteHostRepository }: FootnoteServiceDependencies) {
+    constructor({ footnoteHostRepository, footnoteNoteRepository }: FootnoteServiceDependencies) {
         this._footnoteHostRepository = footnoteHostRepository;
+        this._footnoteNoteRepository = footnoteNoteRepository;
     }
 
     /**
@@ -81,8 +81,8 @@ export class FootnoteService {
         view.addEventListener('link', this._onLink.bind(this));
         if (!this._isHandlerAttached) {
             this._isHandlerAttached = true;
-            this._handler.addEventListener('before-render', this._onBeforeRender.bind(this));
-            this._handler.addEventListener('render', this._onRenderAsync.bind(this));
+            this._footnoteNoteRepository.listenBeforeRender(this._onBeforeRender.bind(this));
+            this._footnoteNoteRepository.listenRender(this._onRenderAsync.bind(this));
         }
     }
 
@@ -97,9 +97,7 @@ export class FootnoteService {
         console.log(`[Footnote] link: href=${detail.href}, `
             + `a=${a.tagName}, `
             + `noteref=${this._epubMarkerReader.has(a, BookTextEpubMarkerKindEnum.Noteref)}`);
-        // The note's temporary view shows its section alone, so a fixed-layout
-        // book is handed over opened a page at a time (gotcha #43).
-        const result = this._handler.handle(this._fixedLayoutShaper.showAlone(this._view.book), e);
+        const result = this._footnoteNoteRepository.openNote(this._view.book, e);
         if (result) {
             console.log('[Footnote] handler intercepted (footnote detected)');
             // The sheet opens now and shows its loading state until the

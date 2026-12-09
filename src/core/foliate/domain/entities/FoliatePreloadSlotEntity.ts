@@ -1,4 +1,4 @@
-import { View } from '@foliate/view.js';
+import type { View } from '@foliate/view.js';
 import type { FoliateSlotLoadEntity } from './FoliateSlotLoadEntity';
 import { FoliateSlotStateEnum } from './FoliateSlotStateEnum';
 

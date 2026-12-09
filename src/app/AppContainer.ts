@@ -14,6 +14,7 @@ import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/Foliate
 import { FoliatePatchDataSource } from '../core/foliate/data/data_sources/FoliatePatchDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
+import { FootnoteNoteRepositoryImpl } from '../features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { FootnoteHostRepositoryImpl } from '../features/footnote/data/repositories/FootnoteHostRepositoryImpl';
 import { HighlightService } from '../features/highlight/domain/services/HighlightService';
 import { HighlightHostRepositoryImpl } from '../features/highlight/data/repositories/HighlightHostRepositoryImpl';
@@ -67,6 +68,7 @@ export interface AppCradle {
     readonly readerLayoutSettledService: ReaderLayoutSettledService;
     readonly footnoteService: FootnoteService;
     readonly footnoteHostRepository: FootnoteHostRepositoryImpl;
+    readonly footnoteNoteRepository: FootnoteNoteRepositoryImpl;
     readonly highlightService: HighlightService;
     readonly highlightHostRepository: HighlightHostRepositoryImpl;
     readonly imageTapService: ImageTapService;
@@ -124,6 +126,7 @@ export class AppContainer {
             readerLayoutSettledService: asClass(ReaderLayoutSettledService).singleton(),
             footnoteService: asClass(FootnoteService).singleton(),
             footnoteHostRepository: asClass(FootnoteHostRepositoryImpl).singleton(),
+            footnoteNoteRepository: asClass(FootnoteNoteRepositoryImpl).singleton(),
             highlightService: asClass(HighlightService).singleton(),
             highlightHostRepository: asClass(HighlightHostRepositoryImpl).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),

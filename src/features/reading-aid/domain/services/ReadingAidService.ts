@@ -1,5 +1,5 @@
-import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
-import { View } from '@foliate/view.js';
+import type { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
+import type { View } from '@foliate/view.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadingAidLanguageResolver } from './ReadingAidLanguageResolver';
