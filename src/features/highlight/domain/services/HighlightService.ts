@@ -1,23 +1,14 @@
-import { Overlayer } from '@foliate/overlayer.js';
-import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View, FoliateAnnotation } from '@foliate/view.js';
+import type { HighlightDocumentRepository } from '../repositories/HighlightDocumentRepository';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { HighlightEntity } from '../entities/HighlightEntity';
+import type { HighlightAnnotationListener } from '../repositories/HighlightAnnotationListener';
 import type { HighlightHostRepository } from '../repositories/HighlightHostRepository';
-
-/**
- * Maps highlight style names to Overlayer draw functions.
- */
-const STYLE_MAP: Record<string, OverlayerDrawFn> = {
-    highlight: Overlayer.highlight,
-    underline: Overlayer.underline,
-    squiggly: Overlayer.squiggly,
-    strikethrough: Overlayer.strikethrough,
-};
 
 /** What the container hands a `HighlightService`. */
 export interface HighlightServiceDependencies {
+    readonly highlightDocumentRepository: HighlightDocumentRepository;
     readonly highlightHostRepository: HighlightHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
@@ -35,7 +26,8 @@ export interface HighlightServiceDependencies {
  * - Text selection detection (selectionchange)
  * - Communication with Flutter
  */
-export class HighlightService {
+export class HighlightService implements HighlightAnnotationListener {
+    private readonly _highlightDocumentRepository: HighlightDocumentRepository;
     private readonly _highlightHostRepository: HighlightHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
@@ -69,9 +61,11 @@ export class HighlightService {
     private _attachedViews: WeakSet<View> = new WeakSet();
 
     constructor({
+        highlightDocumentRepository,
         highlightHostRepository,
         foliateReaderRepository,
     }: HighlightServiceDependencies) {
+        this._highlightDocumentRepository = highlightDocumentRepository;
         this._highlightHostRepository = highlightHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         highlightHostRepository.listenLoadHighlights(this._onLoadHighlights.bind(this));
@@ -99,9 +93,7 @@ export class HighlightService {
         if (!this._attachedViews.has(view)) {
             this._attachedViews.add(view);
             console.log('[Highlight] attachToView');
-            view.addEventListener('create-overlay', this._onCreateOverlay.bind(this, view));
-            view.addEventListener('draw-annotation', this._onDrawAnnotation.bind(this, view));
-            view.addEventListener('show-annotation', this._onShowAnnotation.bind(this));
+            this._highlightDocumentRepository.listenAnnotations(view, this);
         }
         // Initial sync: cover the swap-in case where `create-overlay`
         // already fired for this section during preload (with no
@@ -119,12 +111,12 @@ export class HighlightService {
      */
     attachSelectionListener(doc: Document): void {
         console.log('[Highlight] attachSelectionListener');
-        doc.addEventListener('selectionchange', this._onSelectionChange.bind(this, doc));
+        this._highlightDocumentRepository
+            .listenSelectionChanges(doc, () => this._onSelectionChange(doc));
     }
 
     /** Re-add all highlights when a section loads. */
-    private _onCreateOverlay(view: View, e: Event): void {
-        const { index } = (e as CustomEvent).detail;
+    onSectionOverlayCreated(view: View, index: number): void {
         this._restoreSection(view, index);
     }
 
@@ -146,29 +138,12 @@ export class HighlightService {
         console.log(`[Highlight] restored ${count}/${this._highlights.size} highlights for index=${index}`);
     }
 
-    /** Apply style + color when foliate asks to draw an annotation. */
-    private _onDrawAnnotation(view: View, e: Event): void {
-        const {
-            draw, annotation, doc, range,
-        } = (e as CustomEvent).detail;
-        const data = this._highlights.get(annotation.value);
-        if (!data) return;
-
-        // Extend the range to the end CFI for multi-node selections.
-        const endResolved = view.resolveNavigation(data.endCfi);
-        if (endResolved && doc) {
-            const resolveEndRange = endResolved.anchor as ((d: Document) => Range);
-            const endRange = resolveEndRange(doc);
-            range.setEnd(endRange.endContainer, endRange.endOffset);
-        }
-
-        const drawFn = STYLE_MAP[data.style] ?? Overlayer.highlight;
-        draw(drawFn, { color: data.color });
+    findHighlightToDraw(value: string): HighlightEntity | null {
+        return this._highlights.get(value) ?? null;
     }
 
     /** Notify Flutter when user taps an existing highlight. */
-    private _onShowAnnotation(e: Event): void {
-        const { value } = (e as CustomEvent).detail;
+    onAnnotationTapped(value: string): void {
         const id = this._cfiToId.get(value);
         console.log(`[Highlight] show-annotation value=${value} id=${id ?? 'NOT_FOUND'}`);
         if (id) {
@@ -223,8 +198,10 @@ export class HighlightService {
         // subsequent selectionchange → collapsed doesn't send a
         // spurious dismissal.
         this._hasActiveSelection = false;
-        for (const content of view.renderer.getContents()) {
-            content.doc?.getSelection()?.removeAllRanges();
+        for (const { doc } of view.renderer.getContents()) {
+            if (doc) {
+                this._highlightDocumentRepository.clearSelection(doc);
+            }
         }
     }
 
@@ -234,8 +211,10 @@ export class HighlightService {
     private _clearSelection(): void {
         this._hasActiveSelection = false;
         const { view } = this._foliateReaderRepository;
-        for (const content of view.renderer.getContents()) {
-            content.doc?.getSelection()?.removeAllRanges();
+        for (const { doc } of view.renderer.getContents()) {
+            if (doc) {
+                this._highlightDocumentRepository.clearSelection(doc);
+            }
         }
     }
 
@@ -284,45 +263,26 @@ export class HighlightService {
      * Check if the user has completed a text selection and notify Flutter.
      */
     private _handleSelectionEnd(doc: Document): void {
-        const sel = doc.getSelection();
-        const isCollapsed = !sel || sel.isCollapsed || sel.rangeCount === 0;
-
-        if (isCollapsed) {
+        const selection = this._highlightDocumentRepository.readSelection(doc);
+        if (selection === null) {
             this._dismissActiveSelection();
             return;
         }
-
-        const range = sel.getRangeAt(0);
-        const text = sel.toString().trim();
+        const { text } = selection;
         if (!text) return;
 
         const { view } = this._foliateReaderRepository;
-
-        // Build start CFI from the start of the selection range.
-        const startRange = doc.createRange();
-        startRange.setStart(range.startContainer, range.startOffset);
-        startRange.setEnd(range.startContainer, range.startOffset);
-
-        // Build end CFI from the end of the selection range.
-        const endRange = doc.createRange();
-        endRange.setStart(range.endContainer, range.endOffset);
-        endRange.setEnd(range.endContainer, range.endOffset);
 
         // Find which section index this document belongs to.
         const contents = view.renderer.getContents();
         const content = contents.find((c) => c.doc === doc);
         if (!content) {
             console.log('[Highlight] selection: doc not found in contents');
-            startRange.detach();
-            endRange.detach();
             return;
         }
 
-        const startCfi = view.getCFI(content.index, startRange);
-        const endCfi = view.getCFI(content.index, endRange);
-
-        startRange.detach();
-        endRange.detach();
+        const startCfi = view.getCFI(content.index, selection.start);
+        const endCfi = view.getCFI(content.index, selection.end);
 
         if (!startCfi || !endCfi) {
             console.log('[Highlight] selection: getCFI returned null');

@@ -2,6 +2,7 @@ import {
     asClass, createContainer, InjectionMode,
 } from 'awilix/browser';
 
+import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 import { PageNavigationSwipeRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
@@ -81,6 +82,7 @@ export interface AppCradle {
     readonly footnoteNoteRepository: FootnoteNoteRepositoryImpl;
     readonly highlightService: HighlightService;
     readonly highlightHostRepository: HighlightHostRepositoryImpl;
+    readonly highlightDocumentRepository: HighlightDocumentRepositoryImpl;
     readonly imageTapService: ImageTapService;
     readonly imageTapHostRepository: ImageTapHostRepositoryImpl;
     readonly imageTapImageRepository: ImageTapImageRepositoryImpl;
@@ -147,6 +149,7 @@ export class AppContainer {
             footnoteNoteRepository: asClass(FootnoteNoteRepositoryImpl).singleton(),
             highlightService: asClass(HighlightService).singleton(),
             highlightHostRepository: asClass(HighlightHostRepositoryImpl).singleton(),
+            highlightDocumentRepository: asClass(HighlightDocumentRepositoryImpl).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),
             imageTapHostRepository: asClass(ImageTapHostRepositoryImpl).singleton(),
             imageTapImageRepository: asClass(ImageTapImageRepositoryImpl).singleton(),
