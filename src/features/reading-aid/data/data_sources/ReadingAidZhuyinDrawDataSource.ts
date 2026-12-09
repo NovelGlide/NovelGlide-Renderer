@@ -12,7 +12,6 @@ const HALF_SYMBOL_SCALE = 0.5;
 
 /** Draws and locates the zhuyin (注音) readings to the RIGHT of the base character. */
 export class ReadingAidZhuyinDrawDataSource {
-
     /**
      * The column a zhuyin reading takes beside a character whose box is
      * [glyphBox], set in a [baseFontSize] px font with [letterSpacing] px of

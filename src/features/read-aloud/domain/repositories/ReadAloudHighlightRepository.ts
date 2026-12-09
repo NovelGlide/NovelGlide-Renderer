@@ -30,7 +30,9 @@ export interface ReadAloudHighlightRepository {
      * before its start to the first not before its end. Null when the
      * active view holds no document of that section (a pair holds two).
      */
-    measurePageTurnsAsync(sentence: ReadAloudHighlightedSentenceEntity): Promise<ReadAloudPageTurnsEntity | null>;
+    measurePageTurnsAsync(
+        sentence: ReadAloudHighlightedSentenceEntity,
+    ): Promise<ReadAloudPageTurnsEntity | null>;
 
     /** Shows [cfi]'s first character, navigating only when it is not on the page in view. */
     followCfiAsync(cfi: string): Promise<void>;

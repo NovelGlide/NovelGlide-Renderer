@@ -3,7 +3,10 @@ import { TextStyleBackgroundEntity } from '../../domain/entities/TextStyleBackgr
 import type { TextStyleVariablesEntity } from '../../domain/entities/TextStyleVariablesEntity';
 import type { TextStyleDocumentRepository } from '../../domain/repositories/TextStyleDocumentRepository';
 
-/** Writes the text style as inline variables on each document's root and reads its body's computed background. */
+/**
+ * Writes the text style as inline variables on each document's root and
+ * reads its body's computed background.
+ */
 export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentRepository {
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void {
         const { style } = doc.documentElement;

@@ -7,7 +7,6 @@ import { ReadingAidZhuyinSyllableEntity } from '../../entities/ReadingAidZhuyinS
  * bare and mark 輕聲 with a LEADING ˙.
  */
 export class ReadingAidZhuyinToneReader implements ReadingAidToneReader {
-
     /**
      * Trailing ˊ / ˇ / ˋ → 2 / 3 / 4; bare → 1; leading ˙ → neutral.
      * Empty or unparseable → neutral (the conservative "no sandhi" signal).

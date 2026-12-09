@@ -26,7 +26,6 @@ export interface ReadAloudHighlightRepositoryImplDependencies {
  * `ReadAloudService` decides what is marked and when.
  */
 export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepository {
-
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readAloudPageFollower: ReadAloudPageFollowDataSource;
     private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
