@@ -82,14 +82,6 @@ describe('a fixed-layout book', () => {
     }
 
     describe('what Flutter is told', () => {
-        it('loadDone says the book is fixed-layout', async () => {
-            openAsFixedLayout();
-
-            await page.graph.flutter.sendMainAsync({});
-
-            expect(page.listSentOf('loadDone')).toEqual([['loadDone', { isFixedLayout: true }]]);
-        });
-
         it('a reflowable book whose table of contents cannot be split still opens, since chapters are looked for in a fixed-layout book only', async () => {
             page.findActiveView().book = Object.assign(
                 new FakeEmptyBook([new FakeBookSection('0')]),
@@ -104,13 +96,7 @@ describe('a fixed-layout book', () => {
 
             await page.graph.flutter.sendMainAsync({});
 
-            expect(page.listSentOf('loadDone')).toEqual([['loadDone', { isFixedLayout: false }]]);
-        });
-
-        it('loadDone says a reflowable book is not', async () => {
-            await page.graph.flutter.sendMainAsync({});
-
-            expect(page.listSentOf('loadDone')).toEqual([['loadDone', { isFixedLayout: false }]]);
+            expect(page.listSentOf('loadDone')).toEqual([['loadDone']]);
         });
 
         it('a book with no table of contents is one chapter of its spreads', async () => {

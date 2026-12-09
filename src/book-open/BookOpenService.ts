@@ -1,5 +1,4 @@
 import { BookOpenChapterLoadFailedDto } from './dto/BookOpenChapterLoadFailedDto';
-import { BookOpenLoadDoneDto } from './dto/BookOpenLoadDoneDto';
 import { BookOpenMainDto } from './dto/BookOpenMainDto';
 import { BookOpenChapterLoadFailureEntity } from './entities/BookOpenChapterLoadFailureEntity';
 import type { FlutterChannel } from '../flutter/FlutterChannel';
@@ -122,7 +121,7 @@ export class BookOpenService {
             // gestures and animation on the native side.
             this._pageNavigationService.setGestureEnabled(false);
 
-            this._flutterChannel.send('loadDone', new BookOpenLoadDoneDto(this._foliateBridge.isFixedLayout));
+            this._flutterChannel.send('loadDone');
             this._isLoadDone = true;
 
             // The opening chapter failed to load while the book opened: told

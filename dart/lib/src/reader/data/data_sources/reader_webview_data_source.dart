@@ -19,11 +19,6 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapp
 abstract class ReaderWebViewDataSource {
   Future<void> loadPage(Uri uri);
 
-  /// Whether the book the renderer opened is fixed-layout (pre-paginated),
-  /// as its `loadDone` said. False until a page load has finished, and again
-  /// from the moment [loadPage] starts the next one.
-  bool get isFixedLayout;
-
   void send(ReaderWebMessageDto message);
 
   /// Emits once per page load when the renderer's `AppContainer` has created

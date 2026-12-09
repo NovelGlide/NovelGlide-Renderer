@@ -319,7 +319,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         it('should send loadDone after initialization', async () => {
             await flutter.sendMainAsync({ destination: null });
 
-            expect(mockSend).toHaveBeenCalledWith('loadDone', { isFixedLayout: false });
+            expect(mockSend).toHaveBeenCalledWith('loadDone');
         });
 
         it('opens the active slot with the book the entry loader builds, '

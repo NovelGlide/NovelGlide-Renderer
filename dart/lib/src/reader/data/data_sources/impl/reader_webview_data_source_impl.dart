@@ -101,9 +101,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   /// so a retry (page reload) can await a fresh render.
   Completer<void> _loadDoneCompleter = Completer<void>();
 
-  /// What the latest `loadDone` said of the book; reset by [loadPage].
-  bool _isFixedLayout = false;
-
   /// ========== Messages Stream Controllers ==========
   final StreamController<void> _readyStreamController =
       StreamController<void>.broadcast();
@@ -256,10 +253,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   // re-armed it — drop the stale signal, don't double-complete.
   void _handleLoadDone(dynamic data) {
     if (!_loadDoneCompleter.isCompleted) {
-      // `{isFixedLayout}`: a book whose pages the author laid out (comics,
-      // picture books) is shown as drawn, and the renderer stands down the
-      // features that need reflowed text. An older renderer sends no payload.
-      _isFixedLayout = data is Map && data['isFixedLayout'] == true;
       _loadDoneCompleter.complete();
     }
   }
@@ -542,7 +535,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // loadDone/loadFailed, and a stale in-flight signal is a sub-frame window,
     // not a lasting alias.
     _loadDoneCompleter = Completer<void>();
-    _isFixedLayout = false;
 
     _controller.loadRequest(uri);
 
@@ -554,9 +546,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       onTimeout: () => throw const ReaderRenderFailedException(),
     );
   }
-
-  @override
-  bool get isFixedLayout => _isFixedLayout;
 
   @override
   void send(ReaderWebMessageDto message) {

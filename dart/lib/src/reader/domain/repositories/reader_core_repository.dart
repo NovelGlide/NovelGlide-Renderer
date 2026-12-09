@@ -24,20 +24,6 @@ abstract class ReaderCoreRepository {
     EpubCfi? cfi,
   });
 
-  /// Whether the open book is fixed-layout (pre-paginated: a comic, a picture
-  /// book), which the renderer shows page by page as the author drew it. Known
-  /// once [init] or [reload] has completed; false before, and again while a
-  /// [reload] is under way.
-  ///
-  /// What needs reflowed text does nothing on such a book: the font size, line
-  /// height, colour and justification settings, and the reading aid (it draws
-  /// no readings). An app can hide those controls on it. Read-aloud, highlights,
-  /// text selection, word lookup, footnote sheets, search marks and image taps
-  /// work on the pages that have text or images. A page is a spread, and
-  /// `chapterTotalPage` counts the spreads of the chapter the table of contents
-  /// marks.
-  bool get isFixedLayout;
-
   Future<void> goto({String? pageIdentifier, EpubCfi? cfi});
 
   /// Re-attempt the current book's render in place after a render failure:

@@ -1313,17 +1313,6 @@ void main() {
       );
 
       test(
-        'TC-RCWV-FXL-1 [Scenario]: isFixedLayout reads the data source, so an '
-        'app learns the book is fixed-layout',
-        () {
-          final bool isReflowable = repo.isFixedLayout;
-          mockDataSource.isFixedLayout = true;
-
-          expect(<bool>[isReflowable, repo.isFixedLayout], <bool>[false, true]);
-        },
-      );
-
-      test(
         'TC-RCWV-47 [Scenario]: onTextSelected forwards the selection',
         () async {
           const ReaderTextSelectionEntity selection = ReaderTextSelectionEntity(
