@@ -313,4 +313,41 @@ describe('FoliateReaderRepositoryImpl voice follow', () => {
         await expect(later).resolves.toBe(true);
         await readerMove;
     });
+
+    it('a move asked for is not settled before it has started: it is wanted though no page move is on its way yet', () => {
+        follower.followVoiceAsync(moveOf('a', 1)).catch(() => undefined);
+
+        expect(mover.isPageMoving).toBe(false);
+        expect(follower.isViewSettled).toBe(false);
+    });
+
+    it('a move to the next page turns one page forward and turns to no target', async () => {
+        const arrive = jest.fn();
+        const move = follower.followVoiceAsync({ ...moveOf('a', 1, arrive), isNextPage: true });
+        await settleAsync();
+
+        expect([mover.turnedForward, mover.turnedTo]).toEqual([1, []]);
+        mover.land();
+        await expect(move).resolves.toBe(true);
+        expect(arrive).toHaveBeenCalledTimes(1);
+    });
+
+    it('a move whose page move fails after a later move took over leaves the later one wanted: it turns and arrives', async () => {
+        const failure = new Error('goTo failed');
+        const earlier = follower.followVoiceAsync(moveOf('a', 1));
+        const rejection = expect(earlier).rejects.toBeInstanceOf(FoliateVoicePageMoveError);
+        await settleAsync();
+        const arriveLater = jest.fn();
+        const later = follower.followVoiceAsync(moveOf('b', 2, arriveLater));
+        await settleAsync();
+
+        mover.fail(failure);
+        await rejection;
+        await settleAsync();
+
+        expect(mover.turnedTo).toEqual([1, 2]);
+        mover.land();
+        await expect(later).resolves.toBe(true);
+        expect(arriveLater).toHaveBeenCalledTimes(1);
+    });
 });

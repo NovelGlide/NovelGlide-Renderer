@@ -72,6 +72,16 @@ describe('ReadingPositionService', () => {
         expect(listStatesSent()).toEqual([expect.objectContaining({ breadcrumb: '', chapterIdentifier: '' })]);
     });
 
+    it('a TOC entry in a book that has no table of contents is in no chapter of it', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.sent.mockClear();
+        page.graph.foliateReaderRepository.view.book.toc = null;
+
+        page.relocate({ tocItem: { label: 'Chapter', href: 'ch1.xhtml' } });
+
+        expect(listStatesSent()).toEqual([expect.objectContaining({ breadcrumb: null, chapterIdentifier: 'ch1.xhtml' })]);
+    });
+
     it('a section that is vertical-rl is told once as setWritingMode, and again only when it changes', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();

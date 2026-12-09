@@ -847,6 +847,21 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             measured.mockReturnValue(buildRect(900, 0, 10, 10));
             expect(bridge.isNodeOnCurrentPage(node)).toBe(false);
         });
+
+        it('a node is measured by a range around the node itself', () => {
+            const doc = createSectionDocument();
+            doc.body.append('before', doc.createElement('br'), 'text');
+            const node = doc.body.lastChild!;
+            const measuredRanges: Array<[Node, number, Node, number]> = [];
+            (doc.defaultView as any).Range.prototype.getBoundingClientRect = function (this: Range): DOMRect {
+                measuredRanges.push([this.startContainer, this.startOffset, this.endContainer, this.endOffset]);
+                return buildRect(500, 0, 10, 10);
+            };
+
+            bridge.isNodeOnCurrentPage(node);
+
+            expect(measuredRanges).toEqual([[doc.body, 2, doc.body, 3]]);
+        });
     });
 
     describe('a page hidden from the screen', () => {

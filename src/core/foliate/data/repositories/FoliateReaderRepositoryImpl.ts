@@ -1567,9 +1567,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _readNodeRect(node: Node): DOMRect {
         const range = node.ownerDocument!.createRange();
         range.selectNode(node);
-        const rect = range.getBoundingClientRect();
-        range.detach();
-        return rect;
+        return range.getBoundingClientRect();
     }
 
     /** Whether [rect] (in section content space) overlaps the visible page column. */

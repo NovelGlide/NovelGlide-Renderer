@@ -66,6 +66,14 @@ describe('ReadingAidToneSandhiRule', () => {
             expect(syllables).toEqual(['dui4', 'bu5', 'qi3']);
         });
 
+        it('不是: a 不 already stored as the neutral tone stays so even before a fourth-tone syllable', () => {
+            const syllables = ['bu5', 'shi4'];
+
+            rule.applyToneSandhi(toneReader, '不是', syllables, describeSingleCharWords('不是'), findPinyinCitationSyllableOf);
+
+            expect(syllables).toEqual(['bu5', 'shi4']);
+        });
+
         it('一定: 一 becomes the second tone before a fourth-tone syllable', () => {
             const syllables = ['yi1', 'ding4'];
 

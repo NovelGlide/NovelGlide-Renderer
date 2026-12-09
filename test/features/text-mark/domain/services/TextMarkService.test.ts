@@ -235,6 +235,24 @@ describe('TextMarkService', () => {
             expect([active, preloaded, other].map(readMarkedTexts)).toEqual([['丁戊己。'], ['丁戊己。'], []]);
         });
 
+        it('asks the drawing to paint only the documents of the ranges\' section', () => {
+            const active = createOverlayerContent(SECTION_INDEX);
+            const other = createOverlayerContent(OTHER_SECTION_INDEX);
+            const reader = new FakeTextMarkReader([active, other]);
+            const drawing = new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource()));
+            const paint = jest.spyOn(drawing, 'paintLayerInDocument');
+            const service = new TextMarkService(
+                new TextMarkHostRepositoryImpl(flutterChannelDataSource),
+                reader as any,
+                createReadingAidService(reader),
+                drawing,
+            );
+
+            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
+
+            expect(paint.mock.calls.map((call) => call[3])).toEqual([active.doc]);
+        });
+
         it('shows in each document a mark at that document\'s own text', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const preloaded = createOverlayerContent(SECTION_INDEX);

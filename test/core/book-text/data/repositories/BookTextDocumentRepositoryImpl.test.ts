@@ -227,6 +227,46 @@ describe('BookTextDocumentRepositoryImpl — when and how it measures', () => {
     });
 });
 
+describe('BookTextBlockDataSource — a judgement and its slices', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+        tearDownLayout();
+    });
+
+    it('walks a section document from its body', () => {
+        const { doc } = layOut('<p>one</p>', {});
+
+        expect(buildBookTextBlockDataSource().buildJudgement(doc).unmeasured.root).toBe(doc.body);
+    });
+
+    it('walks a document with no body, an SVG page, from its root', () => {
+        const doc = new DOMParser().parseFromString(
+            '<svg xmlns="http://www.w3.org/2000/svg"><text>caption</text></svg>',
+            'image/svg+xml',
+        );
+
+        expect(buildBookTextBlockDataSource().buildJudgement(doc).unmeasured.root).toBe(doc.documentElement);
+    });
+
+    it('ends a slice at the node measured when the clock reaches the slice\'s end, not after it', () => {
+        const { doc } = layOut('<p>one</p><p>two</p><p>three</p>', {});
+        const bookTextBlockDataSource = buildBookTextBlockDataSource();
+        const judgement = bookTextBlockDataSource.buildJudgement(doc);
+        // The slice starts at 0 and ends at its length; every later reading is that end, exactly.
+        let reading = 0;
+        jest.spyOn(performance, 'now').mockImplementation(() => {
+            const now = reading;
+            reading = 5;
+            return now;
+        });
+
+        const measuring = bookTextBlockDataSource.measureInSlicesAsync(judgement);
+
+        expect(judgement.shown.size).toBe(1);
+        return measuring;
+    });
+});
+
 describe('BookTextDocumentRepositoryImpl — forgetting every judgement when the layout settles', () => {
     it('judges a document again on the first listBlocksAsync after forgetJudgements', async () => {
         const local: FakeSheet = { late: new FakeStyle() };

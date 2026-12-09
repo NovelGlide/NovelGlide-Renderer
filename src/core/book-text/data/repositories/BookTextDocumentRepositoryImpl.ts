@@ -78,7 +78,7 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
 
     async isInFootnoteBodyAsync(book: FoliateBook, href: string): Promise<boolean> {
         const target = await this._findHrefTargetAsync(book, href, new Map());
-        return target !== null && this._bookTextEpubMarkerDataSource.isInFootnoteBody(target);
+        return this._bookTextEpubMarkerDataSource.isInFootnoteBody(target);
     }
 
     private _findOrBuildJudgement(doc: Document): BookTextJudgementEntity {

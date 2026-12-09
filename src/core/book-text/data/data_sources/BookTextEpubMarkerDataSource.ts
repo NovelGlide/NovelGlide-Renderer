@@ -82,8 +82,11 @@ export class BookTextEpubMarkerDataSource {
             && !this.has(element, BookTextEpubMarkerKindEnum.Noteref);
     }
 
-    /** Whether [element], or an element around it, is a footnote body ({@link isFootnoteBody}). */
-    isInFootnoteBody(element: Element): boolean {
+    /**
+     * Whether [element], or an element around it, is a footnote body
+     * ({@link isFootnoteBody}); never for no element.
+     */
+    isInFootnoteBody(element: Element | null): boolean {
         for (let at: Element | null = element; at !== null; at = at.parentElement) {
             if (this.isFootnoteBody(at)) {
                 return true;

@@ -255,6 +255,27 @@ describe('AppContainer', () => {
         }
     });
 
+    it('every registration resolves to an instance of the class its name names', () => {
+        const { container } = startPage();
+
+        // An implementation is registered under its interface's name; the two Chinese reading
+        // finders are one class, registered once per notation.
+        const SHARED_CLASSES: Record<string, string> = {
+            readingAidZhuyinReadingFinder: 'ReadingAidZhReadingFinder',
+            readingAidPinyinReadingFinder: 'ReadingAidZhReadingFinder',
+        };
+        const misbuilt = Object.keys(container.registrations).filter((name) => {
+            const expected = SHARED_CLASSES[name] ?? name[0].toUpperCase() + name.slice(1);
+            // Up the prototype chain: this file wraps the reader repository in a recording subclass.
+            const classNames: string[] = [];
+            for (let proto = Object.getPrototypeOf(container.resolve(name) ?? {}); proto !== null; proto = Object.getPrototypeOf(proto)) {
+                classNames.push(proto.constructor.name);
+            }
+            return !classNames.includes(expected) && !classNames.includes(`${expected}Impl`);
+        });
+        expect(misbuilt).toEqual([]);
+    });
+
     it('every registration is a singleton', () => {
         const { Lifetime } = require('awilix/browser');
         const { container } = startPage();

@@ -6,6 +6,7 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { ReadAloudBookRepository } from '../../domain/repositories/ReadAloudBookRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateHrefTarget } from '../../../../core/foliate/types/FoliateHrefTarget';
+import type { FoliateSection } from '../../../../core/foliate/types/FoliateSection';
 import type { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
@@ -118,11 +119,12 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
         if (!resolved) {
             return;
         }
-        const id = book.sections[resolved.index]?.id;
-        if (typeof id !== 'string') {
+        // An href may resolve to an index the spine does not hold.
+        const section = book.sections[resolved.index] as FoliateSection | undefined;
+        if (section === undefined) {
             return;
         }
-        const sectionHref = this._foliateSectionHrefDataSource.readSectionFileName(id);
+        const sectionHref = this._foliateSectionHrefDataSource.readSectionFileName(section.id);
         const title = typeof item.label === 'string' ? item.label.trim() : '';
         if (!(sectionHref in out) && title.length > 0) {
             out[sectionHref] = title;

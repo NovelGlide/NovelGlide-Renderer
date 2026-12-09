@@ -206,6 +206,27 @@ describe('ReadAloudService reports the book', () => {
         );
 
         it(
+            'a TOC entry resolving to an index the spine lacks is left out and the rest are still named',
+            () => {
+                const sections = [new BookSectionStub('OEBPS/ch1.xhtml')];
+                const resolveHref = jest.fn((href: string) => (href === 'gone.xhtml' ? { index: 7 } : { index: 0 }));
+                foliateReaderRepository = buildTocReaderRepository(
+                    [
+                        new TocItemStub('Gone', 'gone.xhtml'),
+                        new TocItemStub('Chapter One', 'ch1.xhtml'),
+                    ],
+                    sections,
+                    resolveHref,
+                );
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
+
+                service.reportToc();
+
+                expect(mockSend).toHaveBeenCalledWith('narrationToc', { sections: { 'OEBPS/ch1.xhtml': 'Chapter One' } });
+            },
+        );
+
+        it(
             '[FMEA — regression]: book.toc === undefined (an EPUB with ' +
                 'NEITHER a nav-doc TOC nor an NCX — epub.js only assigns `this.toc` ' +
                 'inside the nav/ncx branches, never normalizing the no-TOC case) is ' +

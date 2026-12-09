@@ -1615,6 +1615,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(mockRenderer.goTo).toHaveBeenCalledWith({ index: 1 });
         });
 
+        it('a turn to a section a preload slot holds swaps that slot in and lays nothing out', async () => {
+            const anchor = (doc: Document): Range => doc.createRange();
+            const swap = jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(true);
+
+            await bridge.goToSectionAsync({ index: 1, anchor });
+
+            expect(swap).toHaveBeenCalledWith(1, anchor);
+            expect(mockRenderer.goTo).not.toHaveBeenCalled();
+        });
+
+        it('a turn to a section no slot holds lays it out', async () => {
+            jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(false);
+            mockRenderer.goTo.mockResolvedValue(undefined);
+            const target = { index: 1, anchor: (doc: Document): Range => doc.createRange() };
+
+            await bridge.goToSectionAsync(target);
+
+            expect(mockRenderer.goTo).toHaveBeenCalledWith(target);
+        });
+
         it('a turn that fails to land still lets the next page move run',
             async () => {
                 mockRenderer.goTo.mockRejectedValueOnce(new Error('no section'));
