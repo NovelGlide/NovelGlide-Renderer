@@ -11,6 +11,15 @@ import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
  * was painted; erasing takes the ranges the layer was painted from.
  */
 export interface TextMarkDrawingRepository {
+    /**
+     * Writes [color], the page colour Flutter paints behind the WebView, on
+     * the outer page's root, where the frame of a marked document reads it.
+     */
+    writePageColorOnPage(color: string): void;
+
+    /** Writes [color] on [doc]'s root, where the stroke round the marked text reads it. */
+    writePageColorOnDocument(doc: Document, color: string): void;
+
     /** Whether a document can be painted: foliate has given it [overlayer]. */
     canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer;
 

@@ -1,8 +1,10 @@
+import type { PageNavigationSwipeRepository } from '../repositories/PageNavigationSwipeRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /** What the container hands a `PageNavigationService`. */
 export interface PageNavigationServiceDependencies {
+    readonly pageNavigationSwipeRepository: PageNavigationSwipeRepository;
     readonly pageNavigationHostRepository: PageNavigationHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
 }
@@ -13,15 +15,18 @@ export interface PageNavigationServiceDependencies {
  * and the one message `navigationFailed`.
  */
 export class PageNavigationService {
+    private readonly _pageNavigationSwipeRepository: PageNavigationSwipeRepository;
     private readonly _pageNavigationHostRepository: PageNavigationHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _isGestureEnabled: boolean = true;
 
     constructor({
+        pageNavigationSwipeRepository,
         pageNavigationHostRepository,
         foliateReaderRepository,
     }: PageNavigationServiceDependencies) {
+        this._pageNavigationSwipeRepository = pageNavigationSwipeRepository;
         this._pageNavigationHostRepository = pageNavigationHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
 
@@ -42,22 +47,15 @@ export class PageNavigationService {
 
     /**
      * Blocks the paginator's swipe handling in [doc] while gestures are
-     * disabled. A capture-phase `touchmove` listener stops the event before
-     * the paginator sees it.
+     * disabled.
      */
     attachSwipeBlocker(doc: Document): void {
-        doc.addEventListener('touchmove', this._onBlockSwipe.bind(this), { capture: true, passive: false });
+        this._pageNavigationSwipeRepository.blockSwipes(doc, () => !this._isGestureEnabled);
     }
 
     /** Tells Flutter that the place it asked for could not be reached. */
     tellNavigationFailed(): void {
         this._pageNavigationHostRepository.sendNavigationFailed();
-    }
-
-    private _onBlockSwipe(e: TouchEvent): void {
-        if (!this._isGestureEnabled) {
-            e.stopImmediatePropagation();
-        }
     }
 
     /**

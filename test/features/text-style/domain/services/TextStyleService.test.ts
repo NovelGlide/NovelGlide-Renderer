@@ -1,3 +1,4 @@
+import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -47,7 +48,7 @@ describe('TextStyleService', () => {
         const channel = new FakeFlutterChannelDataSource();
 
         new TextStyleService({
-            textStyleHostRepository: new TextStyleHostRepositoryImpl({ flutterChannelDataSource: channel }),
+            textStyleDocumentRepository: new TextStyleDocumentRepositoryImpl(), textStyleHostRepository: new TextStyleHostRepositoryImpl({ flutterChannelDataSource: channel }),
             foliateReaderRepository: page.graph.foliateReaderRepository,
             readingAidService: page.graph.readingAidService,
         });

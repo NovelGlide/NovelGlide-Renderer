@@ -1,3 +1,4 @@
+import { PageNavigationSwipeRepositoryImpl } from '@src/features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -40,7 +41,7 @@ describe('PageNavigationService', () => {
     it('registers prevPage, nextPage, goto and setGestureEnabled, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new PageNavigationService({ pageNavigationHostRepository: new PageNavigationHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository: page.graph.foliateReaderRepository });
+        new PageNavigationService({ pageNavigationSwipeRepository: new PageNavigationSwipeRepositoryImpl(), pageNavigationHostRepository: new PageNavigationHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository: page.graph.foliateReaderRepository });
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['goto', 'nextPage', 'prevPage', 'setGestureEnabled']);

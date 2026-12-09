@@ -1,10 +1,12 @@
+import type { TextStyleDocumentRepository } from '../repositories/TextStyleDocumentRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
-import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
+import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
 /** What the container hands a `TextStyleService`. */
 export interface TextStyleServiceDependencies {
+    readonly textStyleDocumentRepository: TextStyleDocumentRepository;
     readonly textStyleHostRepository: TextStyleHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
@@ -20,6 +22,7 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
  * document when one changes, and on a document when it loads.
  */
 export class TextStyleService {
+    private readonly _textStyleDocumentRepository: TextStyleDocumentRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
@@ -29,10 +32,12 @@ export class TextStyleService {
     private _isJustified: boolean = false;
 
     constructor({
+        textStyleDocumentRepository,
         textStyleHostRepository,
         foliateReaderRepository,
         readingAidService,
     }: TextStyleServiceDependencies) {
+        this._textStyleDocumentRepository = textStyleDocumentRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
 
@@ -150,11 +155,12 @@ export class TextStyleService {
      * the read-aloud text is drawn in it whatever the book paints under it.
      */
     private _writeVariablesOnDocument(doc: Document, fontColor: string): void {
-        const { style } = doc.documentElement;
-        style.setProperty('--reader-font-size', `${this._fontSize}px`);
-        style.setProperty('--reader-line-height', `${this._lineHeight}`);
-        style.setProperty('--reader-font-color', fontColor);
-        style.setProperty('--reader-theme-font-color', this._fontColor);
+        this._textStyleDocumentRepository.writeVariables(doc, new TextStyleVariablesEntity(
+            this._fontSize,
+            this._lineHeight,
+            fontColor,
+            this._fontColor,
+        ));
     }
 
     /**
@@ -164,20 +170,12 @@ export class TextStyleService {
      */
     private _chooseFontColor(): string {
         const { currentContentDoc } = this._foliateReaderRepository;
-        if (currentContentDoc) {
-            // A document whose frame is gone has no window to compute a style in.
-            const computedStyle = currentContentDoc.defaultView
-                ?.getComputedStyle(currentContentDoc.body);
-            if (computedStyle) {
-                const { backgroundColor, backgroundImage } = computedStyle;
-                const background = new SharedCssColorEntity(backgroundColor);
-                const hasSolidBackground = !background.isFullyTransparent
-                    && backgroundImage === 'none';
-                if (hasSolidBackground) {
-                    return 'inherit';
-                }
-            }
-        }
-        return this._fontColor;
+        const background = currentContentDoc === null
+            ? null
+            : this._textStyleDocumentRepository.readBackground(currentContentDoc);
+        const hasSolidBackground = background !== null
+            && !background.color.isFullyTransparent
+            && !background.hasImage;
+        return hasSolidBackground ? 'inherit' : this._fontColor;
     }
 }

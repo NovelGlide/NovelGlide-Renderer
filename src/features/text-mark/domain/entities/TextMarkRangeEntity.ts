@@ -12,15 +12,4 @@ export class TextMarkRangeEntity {
         readonly resolveStartInDocument: TextMarkPositionResolver,
         readonly resolveEndInDocument: TextMarkPositionResolver,
     ) {}
-
-    /**
-     * The stretch in [doc]; collapsed when its end is not after its start,
-     * as `Range.setEnd` makes it.
-     */
-    buildRangeInDocument(doc: Document): Range {
-        const range = this.resolveStartInDocument(doc);
-        const end = this.resolveEndInDocument(doc);
-        range.setEnd(end.startContainer, end.startOffset);
-        return range;
-    }
 }

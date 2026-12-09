@@ -2,6 +2,9 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import { ImageTapOriginEntity } from '../entities/ImageTapOriginEntity';
 import type { ImageTapHostRepository } from '../repositories/ImageTapHostRepository';
 import type { ImageTapImageRepository } from '../repositories/ImageTapImageRepository';
+import type { ImageTapPointerListener } from '../repositories/ImageTapPointerListener';
+import type { ImageTapPointerEntity } from '../entities/ImageTapPointerEntity';
+import type { ImageTapReleaseEntity } from '../entities/ImageTapReleaseEntity';
 
 // Max pointer movement (screen px) between pointerdown and pointerup that
 // still counts as a tap rather than a page-turn drag. In screen pixels, not
@@ -24,12 +27,9 @@ export interface ImageTapServiceDependencies {
 /**
  * Opens the tapped EPUB image in Flutter's photo viewer.
  *
- * Attaches per-section-document pointer listeners to every `<img>` and SVG
- * `<image>` — SVG `<image>` is covered because calibre full-page covers wrap the
- * raster in `<svg><image href=…>`, which a plain `img` lookup misses. pointerup
- * (not click) is used because WKWebView withholds `click` on non-interactive
- * `<img>`/`<image>`; a pointerdown origin is recorded so a page-turn swipe over an
- * image is rejected and only a stationary tap opens it.
+ * Listens to the pointers on every picture of each section document
+ * (`ImageTapImageRepository`); a pointerdown origin is recorded so a
+ * page-turn swipe over an image is rejected and only a stationary tap opens it.
  *
  * The bytes are read from the shared `FoliateBlobDataSource` (CSP connect-src 'self' #15
  * blocks fetch(blob:); foliate serves images as blob: URLs) and shipped as a data
@@ -43,7 +43,7 @@ export interface ImageTapServiceDependencies {
  * {@link TAP_MAX_HOLD_MS}: a long press is the platform's own and a second
  * finger makes a pinch. A reflowable book has the movement guard alone.
  */
-export class ImageTapService {
+export class ImageTapService implements ImageTapPointerListener {
     private readonly _imageTapHostRepository: ImageTapHostRepository;
     private readonly _imageTapImageRepository: ImageTapImageRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
@@ -80,20 +80,10 @@ export class ImageTapService {
             return;
         }
         this._attachedDocs.add(doc);
-
-        const images: Element[] = [
-            ...doc.getElementsByTagName('img'),
-            ...doc.getElementsByTagName('image'),
-        ];
-        for (const image of images) {
-            image.addEventListener('pointerdown', this._onPointerDown.bind(this));
-            image.addEventListener('pointerup', this._onPointerUp.bind(this, image));
-            image.addEventListener('pointercancel', this._onPointerCancel.bind(this));
-        }
+        this._imageTapImageRepository.listenImagePointers(doc, this);
     }
 
-    private _onPointerDown(event: Event): void {
-        const pointer: PointerEvent = event as PointerEvent;
+    onImagePointerDown(pointer: ImageTapPointerEntity): void {
         if (this._foliateReaderRepository.isFixedLayout && !pointer.isPrimary) {
             // A second finger: a pinch or a two-finger swipe, not a tap, and
             // it ends the first finger's tap too.
@@ -102,54 +92,48 @@ export class ImageTapService {
         }
         this._tapOriginMap.set(
             pointer.pointerId,
-            new ImageTapOriginEntity(pointer.clientX, pointer.clientY, pointer.timeStamp),
+            new ImageTapOriginEntity(pointer.x, pointer.y, pointer.time),
         );
     }
 
-    private _onPointerUp(image: Element, event: Event): void {
-        const pointer: PointerEvent = event as PointerEvent;
+    onImagePointerUp(release: ImageTapReleaseEntity): boolean {
+        const { pointer } = release;
         const origin = this._tapOriginMap.get(pointer.pointerId);
         this._tapOriginMap.delete(pointer.pointerId);
 
         // No recorded origin (a swipe usually fires pointercancel instead, cleaned
         // up there) — nothing to open.
         if (origin === undefined) {
-            return;
+            return false;
         }
-        const scale: number = this._foliateReaderRepository.readFrameScale(image.ownerDocument);
-        const travel: number = scale
-            * Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y);
+        const scale: number = this._foliateReaderRepository.readFrameScale(release.doc);
+        const travel: number = scale * Math.hypot(pointer.x - origin.x, pointer.y - origin.y);
         if (travel > TAP_SLOP_PX) {
             // Movement exceeded the tap threshold (a page-turn drag) — don't open.
-            return;
+            return false;
         }
-        const isHeldTooLong = pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS;
+        const isHeldTooLong = pointer.time - origin.time > TAP_MAX_HOLD_MS;
         if (this._foliateReaderRepository.isFixedLayout && isHeldTooLong) {
             // Held down: a long press is the platform's own, not a tap.
-            return;
+            return false;
         }
-
-        event.preventDefault();
-        event.stopPropagation();
-        this._sendToViewerAsync(image).catch((error: unknown) => {
+        this._sendToViewerAsync(release.source).catch((error: unknown) => {
             // Best-effort capture: a failure must not break page turning.
             console.warn(`Image capture failed: ${error}`);
         });
+        return true;
     }
 
-    private _onPointerCancel(event: Event): void {
-        const pointer: PointerEvent = event as PointerEvent;
+    onImagePointerCancel(pointer: ImageTapPointerEntity): void {
         this._tapOriginMap.delete(pointer.pointerId);
     }
 
     /**
-     * Resolves the tapped element's source URL and ships the original image bytes
+     * Ships the original image bytes
      * to Flutter as a data URL. The URL path is uniform for `<img>` and SVG
      * `<image>` and preserves the original encoding.
      */
-    private async _sendToViewerAsync(image: Element): Promise<void> {
-        // Resolve the tapped element's source URL (uniform for <img> + <image>).
-        const src: string | null = this._resolveSource(image);
+    private async _sendToViewerAsync(src: string | null): Promise<void> {
         if (src === null) {
             // No resolvable source — nothing to open.
             return;
@@ -162,35 +146,5 @@ export class ImageTapService {
             return;
         }
         this._imageTapHostRepository.sendImageClick(dataUrl);
-    }
-
-    /**
-     * Realm-safe element-kind check: `image` belongs to the iframe's document, so
-     * its `<img>` elements are instances of the iframe realm's HTMLImageElement,
-     * not the outer window's — `instanceof` would be false. `localName` is reliable
-     * ('img' for HTML `<img>`, 'image' for SVG `<image>`).
-     */
-    private _resolveSource(image: Element): string | null {
-        if (image.localName === 'img') {
-            const img: HTMLImageElement = image as HTMLImageElement;
-            return img.currentSrc || img.src || null;
-        }
-
-        const href: string | null = image.getAttribute('href')
-            ?? image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-        if (href === null) {
-            return null;
-        }
-
-        // The handler runs in the outer realm, so a relative href would resolve
-        // against the wrong document — resolve against the iframe's own base.
-        // foliate rewrites resource hrefs to absolute blob: URLs; a non-rewritten
-        // relative href against a blob: baseURI throws (blob: can't be a base) —
-        // return it as-is so the fetch fallback surfaces a clean miss, not a throw.
-        try {
-            return new URL(href, image.ownerDocument.baseURI).href;
-        } catch {
-            return href;
-        }
     }
 }

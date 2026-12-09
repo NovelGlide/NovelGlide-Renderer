@@ -2,6 +2,8 @@ import {
     asClass, createContainer, InjectionMode,
 } from 'awilix/browser';
 
+import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
+import { PageNavigationSwipeRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '../core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
@@ -61,10 +63,12 @@ export interface AppCradle {
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
     readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
+    readonly pageNavigationSwipeRepository: PageNavigationSwipeRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
     readonly readingPositionHostRepository: ReadingPositionHostRepositoryImpl;
     readonly textStyleService: TextStyleService;
     readonly textStyleHostRepository: TextStyleHostRepositoryImpl;
+    readonly textStyleDocumentRepository: TextStyleDocumentRepositoryImpl;
     readonly columnLayoutService: ColumnLayoutService;
     readonly columnLayoutHostRepository: ColumnLayoutHostRepositoryImpl;
     readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
@@ -124,10 +128,12 @@ export class AppContainer {
             bookOpenHostRepository: asClass(BookOpenHostRepositoryImpl).singleton(),
             pageNavigationService: asClass(PageNavigationService).singleton(),
             pageNavigationHostRepository: asClass(PageNavigationHostRepositoryImpl).singleton(),
+            pageNavigationSwipeRepository: asClass(PageNavigationSwipeRepositoryImpl).singleton(),
             readingPositionService: asClass(ReadingPositionService).singleton(),
             readingPositionHostRepository: asClass(ReadingPositionHostRepositoryImpl).singleton(),
             textStyleService: asClass(TextStyleService).singleton(),
             textStyleHostRepository: asClass(TextStyleHostRepositoryImpl).singleton(),
+            textStyleDocumentRepository: asClass(TextStyleDocumentRepositoryImpl).singleton(),
             columnLayoutService: asClass(ColumnLayoutService).singleton(),
             columnLayoutHostRepository: asClass(ColumnLayoutHostRepositoryImpl).singleton(),
             readerDocumentLoadedService: asClass(ReaderDocumentLoadedService).singleton(),

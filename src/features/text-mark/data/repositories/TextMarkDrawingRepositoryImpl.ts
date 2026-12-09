@@ -5,9 +5,14 @@ import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/Sh
 import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum';
 import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
-import { TEXT_MARK_PAGE_COLOR_VARIABLE } from '../../domain/entities/TextMarkPageColorVariable';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
 import { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
+
+/**
+ * The variable that holds the page colour Flutter paints behind the WebView,
+ * on the outer page's root and on each section document's root.
+ */
+const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
 
 /**
  * Paints a layer of marks over the text of one section document, or erases
@@ -67,7 +72,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         const view = doc.defaultView!;
         let hasMark = false;
         ranges.forEach((markRange, index) => {
-            const range = markRange.buildRangeInDocument(doc);
+            const range = this._buildRange(markRange, doc);
             // A collapsed range has no text to mark.
             if (range.collapsed) {
                 return;
@@ -101,7 +106,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         const textAttributeName = this._buildTextAttributeName(layer);
         ranges.forEach((markRange, index) => {
             overlayer?.remove(this._buildOverlayerKey(layer, index));
-            const range = markRange.buildRangeInDocument(doc);
+            const range = this._buildRange(markRange, doc);
             if (!range.collapsed) {
                 new TextMarkNegativeDrawDataSource(range, readingAidAreas)
                     .findElementsHoldingText()
@@ -109,6 +114,25 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             }
         });
         this._findFrameElement(doc).style.removeProperty('background-color');
+    }
+
+    writePageColorOnPage(color: string): void {
+        document.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
+    }
+
+    writePageColorOnDocument(doc: Document, color: string): void {
+        doc.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
+    }
+
+    /**
+     * [markRange]'s stretch in [doc]; collapsed when its end is not after its
+     * start, as `Range.setEnd` makes it.
+     */
+    private _buildRange(markRange: TextMarkRangeEntity, doc: Document): Range {
+        const range = markRange.resolveStartInDocument(doc);
+        const end = markRange.resolveEndInDocument(doc);
+        range.setEnd(end.startContainer, end.startOffset);
+        return range;
     }
 
     /**

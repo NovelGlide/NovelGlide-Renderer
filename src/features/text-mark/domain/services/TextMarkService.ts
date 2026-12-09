@@ -8,7 +8,6 @@ import { TextMarkLayerMarksEntity } from '../entities/TextMarkLayerMarksEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
-import { TEXT_MARK_PAGE_COLOR_VARIABLE } from '../entities/TextMarkPageColorVariable';
 import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingRepository';
 
 /** What the container hands a `TextMarkService`. */
@@ -92,7 +91,7 @@ export class TextMarkService {
             return;
         }
         this._pageColor = color;
-        document.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
+        this._textMarkDrawingRepository.writePageColorOnPage(color);
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._writePageColorOnDocument(doc);
         }
@@ -107,7 +106,7 @@ export class TextMarkService {
         if (this._pageColor === null) {
             return;
         }
-        doc.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, this._pageColor);
+        this._textMarkDrawingRepository.writePageColorOnDocument(doc, this._pageColor);
     }
 
     /** Marks [ranges] with [layer], shown in [style], in place of what it marked. */
