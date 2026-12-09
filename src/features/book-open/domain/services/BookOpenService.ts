@@ -1,14 +1,12 @@
-import { BookOpenChapterLoadFailedDto } from '../../data/data_transfer_objects/BookOpenChapterLoadFailedDto';
-import { BookOpenMainDto } from '../../data/data_transfer_objects/BookOpenMainDto';
 import { BookOpenChapterLoadFailureEntity } from '../entities/BookOpenChapterLoadFailureEntity';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
+import type { BookOpenHostRepository } from '../repositories/BookOpenHostRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationService } from '../../../page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 
 /** What the container hands a `BookOpenService`. */
 export interface BookOpenServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly bookOpenHostRepository: BookOpenHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readAloudService: ReadAloudService;
     readonly pageNavigationService: PageNavigationService;
@@ -19,7 +17,7 @@ export interface BookOpenServiceDependencies {
  * does — `loadDone`, `loadFailed` and `chapterLoadFailed`.
  */
 export class BookOpenService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
+    private readonly _bookOpenHostRepository: BookOpenHostRepository;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readAloudService: ReadAloudService;
     private readonly _pageNavigationService: PageNavigationService;
@@ -42,17 +40,17 @@ export class BookOpenService {
     private readonly _toldChapterLoadFailures = new Set<string>();
 
     constructor({
-        flutterChannelDataSource,
+        bookOpenHostRepository,
         foliateReaderRepository,
         readAloudService,
         pageNavigationService,
     }: BookOpenServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+        this._bookOpenHostRepository = bookOpenHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         this._readAloudService = readAloudService;
         this._pageNavigationService = pageNavigationService;
 
-        this._flutterChannelDataSource.register('main', this._openBookAsync.bind(this));
+        bookOpenHostRepository.listenMain(this._openBookAsync.bind(this));
     }
 
     /**
@@ -81,9 +79,7 @@ export class BookOpenService {
         this._tellChapterLoadFailure(failure);
     }
 
-    private async _openBookAsync(data: unknown): Promise<void> {
-        const { destination } = BookOpenMainDto.parse(data);
-
+    private async _openBookAsync(destination: string | null): Promise<void> {
         // Top-level guard: any throw in the open path (a corrupt / unparseable
         // EPUB makes view.open reject, the fetch fails, etc.) otherwise leaves
         // loadDone unsent and the host reader hanging on its loading state
@@ -112,7 +108,7 @@ export class BookOpenService {
             // gestures and animation on the native side.
             this._pageNavigationService.setGestureEnabled(false);
 
-            this._flutterChannelDataSource.send('loadDone');
+            this._bookOpenHostRepository.sendLoadDone();
             this._isLoadDone = true;
 
             // The opening chapter failed to load while the book opened: told
@@ -132,12 +128,12 @@ export class BookOpenService {
             }
         } catch (e) {
             console.error('[Main] FAILED to open book:', e);
-            this._flutterChannelDataSource.send('loadFailed');
+            this._bookOpenHostRepository.sendLoadFailed();
         }
     }
 
     private _tellChapterLoadFailure(failure: BookOpenChapterLoadFailureEntity): void {
         this._toldChapterLoadFailures.add(failure.sectionName);
-        this._flutterChannelDataSource.send('chapterLoadFailed', new BookOpenChapterLoadFailedDto(failure.cause));
+        this._bookOpenHostRepository.sendChapterLoadFailed(failure.cause);
     }
 }

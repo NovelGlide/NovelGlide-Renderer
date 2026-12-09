@@ -3,6 +3,7 @@ import {
 } from 'awilix/browser';
 
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
+import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookTextReadableService } from '../core/book-text/domain/services/BookTextReadableService';
 import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
 import { ColumnLayoutHostRepositoryImpl } from '../features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
@@ -15,6 +16,8 @@ import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sourc
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { HighlightService } from '../features/highlight/domain/services/HighlightService';
 import { ImageTapService } from '../features/image-tap/domain/services/ImageTapService';
+import { ImageTapImageRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
+import { ImageTapHostRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { LookupService } from '../features/lookup/domain/services/LookupService';
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
@@ -28,6 +31,7 @@ import { ReadingPositionService } from '../features/reading-position/domain/serv
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
+import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 
@@ -41,6 +45,7 @@ export interface AppCradle {
     readonly foliateBlobDataSource: FoliateBlobDataSource;
     readonly bookTextReadableService: BookTextReadableService;
     readonly bookOpenService: BookOpenService;
+    readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
     readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
@@ -56,10 +61,13 @@ export interface AppCradle {
     readonly footnoteService: FootnoteService;
     readonly highlightService: HighlightService;
     readonly imageTapService: ImageTapService;
+    readonly imageTapHostRepository: ImageTapHostRepositoryImpl;
+    readonly imageTapImageRepository: ImageTapImageRepositoryImpl;
     readonly lookupService: LookupService;
     readonly readingAidService: ReadingAidService;
     readonly searchService: SearchService;
     readonly textMarkService: TextMarkService;
+    readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly readAloudService: ReadAloudService;
 }
 
@@ -87,6 +95,7 @@ export class AppContainer {
             foliateBlobDataSource: asClass(FoliateBlobDataSource).singleton(),
             bookTextReadableService: asClass(BookTextReadableService).singleton(),
             bookOpenService: asClass(BookOpenService).singleton(),
+            bookOpenHostRepository: asClass(BookOpenHostRepositoryImpl).singleton(),
             pageNavigationService: asClass(PageNavigationService).singleton(),
             pageNavigationHostRepository: asClass(PageNavigationHostRepositoryImpl).singleton(),
             readingPositionService: asClass(ReadingPositionService).singleton(),
@@ -102,10 +111,13 @@ export class AppContainer {
             footnoteService: asClass(FootnoteService).singleton(),
             highlightService: asClass(HighlightService).singleton(),
             imageTapService: asClass(ImageTapService).singleton(),
+            imageTapHostRepository: asClass(ImageTapHostRepositoryImpl).singleton(),
+            imageTapImageRepository: asClass(ImageTapImageRepositoryImpl).singleton(),
             lookupService: asClass(LookupService).singleton(),
             readingAidService: asClass(ReadingAidService).singleton(),
             searchService: asClass(SearchService).singleton(),
             textMarkService: asClass(TextMarkService).singleton(),
+            textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
             readAloudService: asClass(ReadAloudService).singleton(),
         });
 

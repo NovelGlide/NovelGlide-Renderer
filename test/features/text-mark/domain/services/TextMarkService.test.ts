@@ -1,3 +1,4 @@
+import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/services/SharedSvgNamespace';
@@ -82,7 +83,7 @@ function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService 
 
 /** The service over [reader], painting through a real painter and a real reading aid. */
 function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
-    return new TextMarkService({ flutterChannelDataSource, foliateReaderRepository: reader as any, readingAidService: createReadingAidService(reader) });
+    return new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: reader as any, readingAidService: createReadingAidService(reader) });
 }
 
 /**

@@ -1,18 +1,17 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
-import { TextMarkPageColorDto } from '../../data/data_transfer_objects/TextMarkPageColorDto';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { TextMarkHostRepository } from '../repositories/TextMarkHostRepository';
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
 import { TextMarkLayerMarksEntity } from '../entities/TextMarkLayerMarksEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import { TEXT_MARK_PAGE_COLOR_VARIABLE, TextMarkPainter } from './TextMarkPainter';
 
 /** What the container hands a `TextMarkService`. */
 export interface TextMarkServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
+    readonly textMarkHostRepository: TextMarkHostRepository;
     readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
@@ -36,7 +35,6 @@ export interface TextMarkServiceDependencies {
  *   variable of the outer page.
  */
 export class TextMarkService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
@@ -54,33 +52,30 @@ export class TextMarkService {
     /** The page colour last written; null until Flutter sends one. */
     private _pageColor: string | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepository, readingAidService }: TextMarkServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
+    constructor({ textMarkHostRepository, foliateReaderRepository, readingAidService }: TextMarkServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
         this._painter = new TextMarkPainter(this._readingAidService);
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
-        this._flutterChannelDataSource.register('setPageColor', this._onSetPageColor.bind(this));
+        textMarkHostRepository.listenPageColor(
+            this._onSetPageColor.bind(this),
+            () => console.warn('setPageColor: malformed payload'),
+        );
     }
 
     /**
-     * Takes the colour [data] holds as the page colour. Only the variables
+     * Takes [color] as the page colour. Only the variables
      * change: the frame and the stroke of a marked document read them, and a
      * blend is worked out when the page is composited, so nothing is drawn
      * again.
      */
-    private _onSetPageColor(data: unknown): void {
-        const message = TextMarkPageColorDto.parse(data);
-        if (message === null) {
-            console.warn('setPageColor: malformed payload');
-            return;
-        }
+    private _onSetPageColor(color: string): void {
         // Flutter sends the theme again on every window size change.
-        if (message.color === this._pageColor) {
+        if (color === this._pageColor) {
             return;
         }
-        this._pageColor = message.color;
-        document.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, message.color);
+        this._pageColor = color;
+        document.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._writePageColorOnDocument(doc);
         }

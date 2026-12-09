@@ -1,8 +1,7 @@
-import type { FoliateBlobDataSource } from '../../../../core/foliate/data/data_sources/FoliateBlobDataSource';
-import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { SharedFrameScaleReader } from '../../../../core/shared/domain/services/SharedFrameScaleReader';
-import { ImageTapClickDto } from '../../data/data_transfer_objects/ImageTapClickDto';
 import { ImageTapOriginEntity } from '../entities/ImageTapOriginEntity';
+import type { ImageTapHostRepository } from '../repositories/ImageTapHostRepository';
+import type { ImageTapImageRepository } from '../repositories/ImageTapImageRepository';
 
 // Max pointer movement (screen px) between pointerdown and pointerup that
 // still counts as a tap rather than a page-turn drag. In screen pixels, not
@@ -17,8 +16,8 @@ const TAP_MAX_HOLD_MS = 500;
 
 /** What the container hands a `ImageTapService`. */
 export interface ImageTapServiceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateBlobDataSource: FoliateBlobDataSource;
+    readonly imageTapHostRepository: ImageTapHostRepository;
+    readonly imageTapImageRepository: ImageTapImageRepository;
 }
 
 /**
@@ -44,8 +43,8 @@ export interface ImageTapServiceDependencies {
  * finger makes a pinch. A reflowable book has the movement guard alone.
  */
 export class ImageTapService {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateBlobDataSource: FoliateBlobDataSource;
+    private readonly _imageTapHostRepository: ImageTapHostRepository;
+    private readonly _imageTapImageRepository: ImageTapImageRepository;
     private readonly _frameScaleReader = new SharedFrameScaleReader();
 
     /** Section docs already wired with the pointer listeners (attach-once). */
@@ -60,9 +59,9 @@ export class ImageTapService {
      */
     private readonly _tapOriginMap: Map<number, ImageTapOriginEntity> = new Map();
 
-    constructor({ flutterChannelDataSource, foliateBlobDataSource }: ImageTapServiceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateBlobDataSource = foliateBlobDataSource;
+    constructor({ imageTapHostRepository, imageTapImageRepository }: ImageTapServiceDependencies) {
+        this._imageTapHostRepository = imageTapHostRepository;
+        this._imageTapImageRepository = imageTapImageRepository;
     }
 
     /**
@@ -150,43 +149,13 @@ export class ImageTapService {
             return;
         }
 
-        // CSP-safe byte resolution: blob: → registry, else same-origin fetch.
-        const blob: Blob | null = await this._resolveBlobAsync(src);
-        if (blob === null) {
+        // The original bytes, read the CSP-safe way, as a data URL.
+        const dataUrl: string | null = await this._imageTapImageRepository.readDataUrlAsync(src);
+        if (dataUrl === null) {
             // Unreadable source (registry miss / fetch failure) — already warned.
             return;
         }
-
-        // Ship the original bytes as a data URL over the bridge.
-        const dataUrl: string = await this._readAsDataUrl(blob);
-        this._flutterChannelDataSource.send('imageClick', new ImageTapClickDto(dataUrl));
-    }
-
-    private async _resolveBlobAsync(src: string): Promise<Blob | null> {
-        // blob: URLs are not fetchable under connect-src 'self' (#15) — read the
-        // Blob foliate registered when it minted the URL (the shared registry).
-        if (src.startsWith('blob:')) {
-            const blob: Blob | undefined = this._foliateBlobDataSource.get(src);
-            if (blob === undefined) {
-                // Registry miss: a foliate image blob: URL is always registered
-                // (install runs before any book loads), so a miss means a revoked
-                // / non-foliate URL — drop the tap (fetch can't recover it under
-                // the CSP) and surface why instead of failing silently.
-                console.warn(`Image blob: URL not in registry: ${src}`);
-                return null;
-            }
-            return blob;
-        }
-
-        // Same-origin http(s) / relative src: connect-src 'self' permits fetch.
-        const response: Response = await fetch(src);
-        if (!response.ok) {
-            // fetch resolves (doesn't throw) on 4xx/5xx; blob() would then encode
-            // an error body and ship garbage to the photo viewer.
-            console.warn(`Image fetch failed (${response.status}): ${src}`);
-            return null;
-        }
-        return response.blob();
+        this._imageTapHostRepository.sendImageClick(dataUrl);
     }
 
     /**
@@ -217,18 +186,5 @@ export class ImageTapService {
         } catch {
             return href;
         }
-    }
-
-    // FileReader is the platform primitive for Blob → data URL. The onload /
-    // onerror closures are inline because they capture the Promise executor's
-    // resolve / reject — the renderer named-listener convention targets persistent
-    // DOM / bridge listeners, not a one-shot Promise adapter.
-    private _readAsDataUrl(blob: Blob): Promise<string> {
-        return new Promise<string>((resolve, reject) => {
-            const reader: FileReader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(blob);
-        });
     }
 }

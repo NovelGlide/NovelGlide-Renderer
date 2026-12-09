@@ -1,3 +1,5 @@
+import { ImageTapImageRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
+import { ImageTapHostRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { FakeFlutterChannel } from '../../../../support/FakeFlutterChannel';
 import { firePointer } from '../../../../support/FirePointer';
@@ -45,7 +47,7 @@ describe('ImageTapService', () => {
         channel = new FakeFlutterChannel();
         registry = new FakeFoliateBlobRegistry();
         registry.getMock.mockReturnValue(new Blob(['png-bytes'], { type: 'image/png' }));
-        service = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+        service = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
         document.body.innerHTML = '<img id="pic" src="blob:http://x/one">';
         image = document.getElementById('pic') as HTMLImageElement;
         service.attachToDoc(document, true);
@@ -218,7 +220,7 @@ describe('ImageTapService', () => {
         beforeEach(() => {
             document.body.innerHTML = '<img id="flow" src="blob:http://x/flow">';
             reflowable = document.getElementById('flow') as HTMLImageElement;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, false);
         });
 
@@ -260,7 +262,7 @@ describe('ImageTapService', () => {
 
         it('listens once per picture, however often the document is attached', () => {
             const listen = jest.spyOn(image, 'addEventListener');
-            const other = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const other = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
 
             other.attachToDoc(document, true);
             other.attachToDoc(document, true);
@@ -271,7 +273,7 @@ describe('ImageTapService', () => {
         it('opens an SVG image by its href, as a calibre cover holds the picture', async () => {
             document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><image id="svgpic" href="blob:http://x/svg"/></svg>';
             const svgImage = document.getElementById('svgpic')!;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
 
             firePointer(svgImage, 'pointerdown', 10, 10);
@@ -285,7 +287,7 @@ describe('ImageTapService', () => {
         it('opens an SVG image by its xlink:href, as an older book writes it', async () => {
             document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image id="svgpic" xlink:href="blob:http://x/xlink"/></svg>';
             const svgImage = document.getElementById('svgpic')!;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
 
             firePointer(svgImage, 'pointerdown', 10, 10);
@@ -298,7 +300,7 @@ describe('ImageTapService', () => {
         it('opens nothing for an SVG image with no href', async () => {
             document.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><image id="svgpic"/></svg>';
             const svgImage = document.getElementById('svgpic')!;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
 
             firePointer(svgImage, 'pointerdown', 10, 10);
@@ -311,7 +313,7 @@ describe('ImageTapService', () => {
         it('opens nothing for an img with no source', async () => {
             document.body.innerHTML = '<img id="pic">';
             image = document.getElementById('pic') as HTMLImageElement;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -337,7 +339,7 @@ describe('ImageTapService', () => {
         it('fetches a same-origin source that is no blob and sends what it answers', async () => {
             document.body.innerHTML = '<img id="pic" src="http://localhost/pic.png">';
             image = document.getElementById('pic') as HTMLImageElement;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
             const fetchMock = jest.fn().mockResolvedValue({
                 ok: true,
@@ -357,7 +359,7 @@ describe('ImageTapService', () => {
             const doc = document.implementation.createHTMLDocument('section');
             doc.body.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><image id="rel" href="pics/one.png"/></svg>';
             Object.defineProperty(doc, 'baseURI', { value: 'blob:http://x/base' });
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(doc, true);
             const fetchMock = jest.fn().mockResolvedValue({
                 ok: true,
@@ -388,7 +390,7 @@ describe('ImageTapService', () => {
         it('opens nothing for a fetch that answers an error', async () => {
             document.body.innerHTML = '<img id="pic" src="http://localhost/missing.png">';
             image = document.getElementById('pic') as HTMLImageElement;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
             global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404 });
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -402,7 +404,7 @@ describe('ImageTapService', () => {
         it('keeps the page turning when the capture throws: it only warns', async () => {
             document.body.innerHTML = '<img id="pic" src="http://localhost/boom.png">';
             image = document.getElementById('pic') as HTMLImageElement;
-            const fresh = new ImageTapService({ flutterChannelDataSource: channel, foliateBlobDataSource: registry });
+            const fresh = new ImageTapService({ imageTapHostRepository: new ImageTapHostRepositoryImpl({ flutterChannelDataSource: channel }), imageTapImageRepository: new ImageTapImageRepositoryImpl({ foliateBlobDataSource: registry }) });
             fresh.attachToDoc(document, true);
             global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
