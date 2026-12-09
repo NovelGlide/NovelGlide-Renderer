@@ -153,7 +153,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([page.findActiveView().goLeft, page.findActiveView().goRight].map((turn) => turn.mock.calls.length)).toEqual([0, 0]);
         });
 
-        it.skip('[S12] three turns forward and three back in a left-to-right book give the pages in order, none twice, none skipped (not implemented yet)', async () => {
+        it('[S12] three turns forward and three back in a left-to-right book give the pages in order, none twice, none skipped', async () => {
             await openAtAsync(0);
             const seen: number[] = [];
 
@@ -166,7 +166,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(seen).toEqual([1, 3, 5, 3, 1, 0]);
         });
 
-        it.skip('[S7] two turns to the physical left and two back to the right in a right-to-left book give the pages in order (not implemented yet)', async () => {
+        it('[S7] two turns to the physical left and two back to the right in a right-to-left book give the pages in order', async () => {
             await openAtAsync(1, PageDirectionEnum.Rtl);
             const seen: number[] = [];
 
@@ -179,7 +179,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(seen).toEqual([3, 5, 3, 1]);
         });
 
-        it.skip('[S7] a right-to-left pair opens on its right page, the first of it (not implemented yet)', async () => {
+        it('[S7] a right-to-left pair opens on its right page, the first of it', async () => {
             await openAtAsync(3, PageDirectionEnum.Rtl);
 
             expect([findLayout().index, findLayout().side]).toEqual([3, SpreadSideEnum.Right]);
