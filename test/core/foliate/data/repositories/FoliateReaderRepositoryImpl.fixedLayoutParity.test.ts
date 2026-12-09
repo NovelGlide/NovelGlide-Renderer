@@ -26,7 +26,7 @@ import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionBridge';
 import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/FakeLayout';
 import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageMoveException } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveException';
+import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 import { ReadAloudPageFollower } from '@src/features/read-aloud/domain/services/ReadAloudPageFollower';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
@@ -424,7 +424,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
                 {}, '1@x', new FoliateGoToTargetEntity(1, () => document.createRange()), 0, false, () => undefined,
             );
 
-            await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveException);
+            await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveError);
             const shownAfterRefusal = findShownSection();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();

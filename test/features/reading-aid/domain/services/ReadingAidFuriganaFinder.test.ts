@@ -206,7 +206,7 @@ describe('ReadingAidFuriganaFinder', () => {
         dictionaries.failKuromoji();
 
         await expect(new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl()).loadTableAsync()).rejects.toMatchObject({
-            name: 'ReadingAidTableLoadException',
+            name: 'ReadingAidTableLoadError',
             message: 'The reading table kuromoji dictionary could not be loaded',
         });
     });

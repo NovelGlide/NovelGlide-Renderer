@@ -20,13 +20,15 @@ import { FoliateRelayoutablePaginator } from '../../types/FoliateRelayoutablePag
  * ── THREE trigger points feed this module (grep `[gotcha-23]` for the seams) ──
  *   (a) swap-promotion   → forcePromotionRecolumnize()     (FoliatePreloadDataSource)
  *   (b) deferred replay  → handleNullBodySkip()/handleRealRender()  (FoliatePatchDataSource guard)
- *   (c) universal net    → recolumnizeActiveIfStale()       (FoliateReaderRepositoryImpl._onRelocate)
+ *   (c) universal net    → recolumnizeActiveIfStale()
+ * (FoliateReaderRepositoryImpl._onRelocate)
  * (c) alone catches every arrival path (swap / narration / goTo / TOC jump); (a)
  * and (b) narrow the stale window proactively on the preload-swap path.
  *
  * ── TO REMOVE (when foliate fixes width-settle columnize upstream) ──
  *   (delete this file LAST — step 2 reads the fallback from a method still in it.)
- *   1. FoliateReaderRepositoryImpl._onRelocate — delete the `[gotcha-23]` recolumnizeActiveIfStale line.
+ *   1. FoliateReaderRepositoryImpl._onRelocate — delete the `[gotcha-23]` recolumnizeActiveIfStale
+ * line.
  *   2. FoliatePreloadDataSource._dispatchSyntheticActiveEvents — replace the `[gotcha-23]`
  *      forcePromotionRecolumnize call with the original setState fallback (the
  *      `else if (view.lastLocation)` synthetic-relocate branch of that method below).

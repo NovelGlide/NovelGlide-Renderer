@@ -239,7 +239,9 @@ export class ReadingAidService {
      * draw, not kept.
      */
     get isDrawingZhuyinInDocument(): boolean {
-        return this._isEnabled && !this._foliateReaderRepository.isFixedLayout && this._isZhuyinOverChinese;
+        return this._isEnabled
+            && !this._foliateReaderRepository.isFixedLayout
+            && this._isZhuyinOverChinese;
     }
 
     /**

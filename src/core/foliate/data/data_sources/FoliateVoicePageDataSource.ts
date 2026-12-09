@@ -2,7 +2,7 @@ import type { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToT
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliateQueuedVoiceMoveEntity } from '../../domain/entities/FoliateQueuedVoiceMoveEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageMoveException } from '../../domain/exceptions/FoliateVoicePageMoveException';
+import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
 
 /**
  * The page moves a voice's move is made of: `FoliateReaderRepositoryImpl`'s, each queued behind
@@ -52,7 +52,7 @@ export class FoliateVoicePageDataSource {
     /**
      * Moves the view as [move] says, once the voice's earlier moves are done.
      * Resolves to whether it arrived: false when a later move took over from
-     * it or the voice stopped first. Rejects with a {@link FoliateVoicePageMoveException}
+     * it or the voice stopped first. Rejects with a {@link FoliateVoicePageMoveError}
      * when a page move fails.
      */
     followAsync(move: FoliateVoiceMoveEntity): Promise<boolean> {
@@ -102,7 +102,7 @@ export class FoliateVoicePageDataSource {
                 if (this._wanted === entry) {
                     this._wanted = null;
                 }
-                throw new FoliateVoicePageMoveException(e);
+                throw new FoliateVoicePageMoveError(e);
             }
             if (this._wanted !== entry) {
                 return false;

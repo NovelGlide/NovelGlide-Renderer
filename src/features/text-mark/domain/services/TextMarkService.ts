@@ -52,7 +52,11 @@ export class TextMarkService {
     /** The page colour last written; null until Flutter sends one. */
     private _pageColor: string | null = null;
 
-    constructor({ textMarkHostRepository, foliateReaderRepository, readingAidService }: TextMarkServiceDependencies) {
+    constructor({
+        textMarkHostRepository,
+        foliateReaderRepository,
+        readingAidService,
+    }: TextMarkServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
         this._painter = new TextMarkPainter(this._readingAidService);
@@ -102,7 +106,8 @@ export class TextMarkService {
         this.clearLayer(layer);
         const marks = new TextMarkLayerMarksEntity(ranges, style);
         this._layerMarksMap.set(layer, marks);
-        for (const { index, doc, overlayer } of this._foliateReaderRepository.getAllLoadedContents()) {
+        const contents = this._foliateReaderRepository.getAllLoadedContents();
+        for (const { index, doc, overlayer } of contents) {
             this._paintLayerInDocument(layer, marks, index, doc, overlayer ?? null);
         }
     }
@@ -116,7 +121,8 @@ export class TextMarkService {
         }
         this._layerMarksMap.delete(layer);
         this._drawnDocumentsMap.delete(layer);
-        for (const { index, doc, overlayer } of this._foliateReaderRepository.getAllLoadedContents()) {
+        const contents = this._foliateReaderRepository.getAllLoadedContents();
+        for (const { index, doc, overlayer } of contents) {
             this._painter.eraseLayerFromDocument(
                 layer,
                 marks.findRangesInSection(index),

@@ -62,7 +62,10 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
         this._flutterChannelDataSource.send('onTextSelected', new HighlightTextSelectedDto(startCfi, endCfi, text));
     }
 
-    private _listenHighlight(route: string, onHighlight: (highlight: HighlightEntity) => void): void {
+    private _listenHighlight(
+        route: string,
+        onHighlight: (highlight: HighlightEntity) => void,
+    ): void {
         this._flutterChannelDataSource.register(route, (data: unknown) => {
             const highlight = HighlightDto.parse(data);
             if (highlight !== null) {

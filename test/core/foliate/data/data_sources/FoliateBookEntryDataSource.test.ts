@@ -15,7 +15,7 @@
 
 import { EPUB } from '@foliate/epub.js';
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
-import { FoliateBookEntryLoadException } from '@src/core/foliate/domain/exceptions/FoliateBookEntryLoadException';
+import { FoliateBookEntryLoadError } from '@src/core/foliate/domain/exceptions/FoliateBookEntryLoadError';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 
 jest.mock('@foliate/epub.js', () => ({ EPUB: jest.fn() }));
@@ -127,7 +127,7 @@ describe('fetchAsync', () => {
         routes.entries = respond(422, JSON.stringify({ cause: 'damaged' }));
 
         await expect(fetchLoaderAsync()).rejects.toMatchObject({
-            name: 'FoliateBookEntryLoadException',
+            name: 'FoliateBookEntryLoadError',
             failureCause: FoliateChapterLoadFailureCauseEnum.Damaged,
         });
     });
@@ -227,7 +227,7 @@ describe('loadTextAsync / loadBlobAsync', () => {
 
         const failure = loader.loadTextAsync('OEBPS/第一章.xhtml');
 
-        await expect(failure).rejects.toBeInstanceOf(FoliateBookEntryLoadException);
+        await expect(failure).rejects.toBeInstanceOf(FoliateBookEntryLoadError);
         await expect(failure).rejects.toMatchObject({ failureCause: cause });
     });
 
@@ -381,7 +381,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        const detail = dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.Damaged)));
+        const detail = dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.Damaged)));
 
         await expect(isBlankPageAsync(detail.data)).resolves.toBe(true);
         expect(loader.findChapterLoadFailure(book as never, SECTION)).toBe(FoliateChapterLoadFailureCauseEnum.Damaged);
@@ -391,7 +391,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        const detail = dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadException(null)));
+        const detail = dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadError(null)));
 
         await expect(isBlankPageAsync(detail.data)).resolves.toBe(true);
         expect(loader.findChapterLoadFailure(book as never, SECTION)).toBeNull();
@@ -402,7 +402,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadException(null))).data;
+        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadError(null))).data;
 
         expect(warn.mock.calls).toEqual([
             ['[FoliateBookEntryDataSource] a section document was refused with no cause and left blank'],
@@ -414,7 +414,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.Damaged))).data;
+        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.Damaged))).data;
 
         expect(warn).not.toHaveBeenCalled();
     });
@@ -424,7 +424,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        await dispatchData(RESOURCE, Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.TooLarge))).data;
+        await dispatchData(RESOURCE, Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.TooLarge))).data;
 
         expect(warn.mock.calls).toEqual([
             ['[FoliateBookEntryDataSource] a resource was refused and left empty:', FoliateChapterLoadFailureCauseEnum.TooLarge],
@@ -455,7 +455,7 @@ describe('openBookAsync', () => {
     it('forgets a section\'s refusal once a later load of it succeeds', async () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
-        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.Unreadable))).data;
+        await dispatchData(SECTION, Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.Unreadable))).data;
 
         dispatchData(SECTION, '<html></html>');
 
@@ -468,7 +468,7 @@ describe('openBookAsync', () => {
         book = new BookStub([new SectionStub(SECTION)]);
         const otherBook = await loader.openBookAsync();
 
-        const refusal = Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.TooLarge));
+        const refusal = Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.TooLarge));
         await dispatchData(SECTION, refusal, refusedBook.transformTarget).data;
 
         expect(loader.findChapterLoadFailure(refusedBook, SECTION)).toBe(FoliateChapterLoadFailureCauseEnum.TooLarge);
@@ -485,7 +485,7 @@ describe('openBookAsync', () => {
         const loader = await fetchLoaderAsync();
         await loader.openBookAsync();
 
-        const detail = dispatchData(RESOURCE, Promise.reject(new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.TooLarge)));
+        const detail = dispatchData(RESOURCE, Promise.reject(new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.TooLarge)));
 
         await expect(detail.data).resolves.toBe('');
         expect(loader.findChapterLoadFailure(book as never, RESOURCE)).toBeNull();
@@ -534,7 +534,7 @@ describe('openBookAsync', () => {
 
         it('parses a refused document as the blank page, keeping no cause', async () => {
             useSection(async () => {
-                throw new FoliateBookEntryLoadException(FoliateChapterLoadFailureCauseEnum.Damaged);
+                throw new FoliateBookEntryLoadError(FoliateChapterLoadFailureCauseEnum.Damaged);
             });
             const loader = await fetchLoaderAsync();
             const opened = await loader.openBookAsync();
@@ -552,7 +552,7 @@ describe('openBookAsync', () => {
             ['text/html', 'text/html'],
         ])('parses the blank page as the section declares, %s', async (mediaType, contentType) => {
             useSection(async () => {
-                throw new FoliateBookEntryLoadException(null);
+                throw new FoliateBookEntryLoadError(null);
             }, mediaType);
 
             const doc = await createDocumentOfAsync();

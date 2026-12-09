@@ -1,5 +1,6 @@
 /**
- * Flutter asks for the sentence before [cfi] (the section's end when null) in the section [sectionHref] names; [requestId] ties the reply to it.
+ * Flutter asks for the sentence before [cfi] (the section's end when null) in the section
+ * [sectionHref] names; [requestId] ties the reply to it.
  */
 export class ReadAloudSentenceBeforeRequestEntity {
     constructor(

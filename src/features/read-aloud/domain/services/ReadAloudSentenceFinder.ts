@@ -12,7 +12,7 @@ import { ReadAloudSentencesFailedEntity } from '../../domain/entities/ReadAloudS
 import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudBlockCfiWriter } from './ReadAloudBlockCfiWriter';
-import { ReadAloudReplyBuildException } from '../exceptions/ReadAloudReplyBuildException';
+import { ReadAloudReplyBuildError } from '../exceptions/ReadAloudReplyBuildError';
 import { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
 import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
 import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
@@ -61,7 +61,10 @@ export class ReadAloudSentenceFinder {
     private readonly _cleaner = new ReadAloudTextCleaner();
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor(foliateReaderRepository: FoliateReaderRepository, bookTextReadableService: BookTextReadableService) {
+    constructor(
+        foliateReaderRepository: FoliateReaderRepository,
+        bookTextReadableService: BookTextReadableService,
+    ) {
         this._foliateReaderRepository = foliateReaderRepository;
         this._bookTextReadableService = bookTextReadableService;
     }
@@ -186,7 +189,7 @@ export class ReadAloudSentenceFinder {
                 ),
             );
         } catch (e: unknown) {
-            if (e instanceof ReadAloudReplyBuildException) {
+            if (e instanceof ReadAloudReplyBuildError) {
                 throw e.cause;
             }
             // What is left is foliate's, untyped: a section it cannot lay out,
@@ -202,7 +205,7 @@ export class ReadAloudSentenceFinder {
      * What [buildReply] gives for [doc], the laid-out document of section
      * [index] of [book], and [points]. Runs inside the read: a temporary view
      * lets its document go once the read settles. What it throws leaves as a
-     * {@link ReadAloudReplyBuildException}.
+     * {@link ReadAloudReplyBuildError}.
      */
     private async _buildReplyAsync<TReply extends ReadAloudSectionReplyEntity>(
         doc: Document,
@@ -220,7 +223,7 @@ export class ReadAloudSentenceFinder {
                 points,
             );
         } catch (e: unknown) {
-            throw new ReadAloudReplyBuildException(e);
+            throw new ReadAloudReplyBuildError(e);
         }
     }
 }

@@ -34,7 +34,9 @@ export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
         this._flutterChannelDataSource.send('setBookScript', new ReadingAidBookScriptDto(script));
     }
 
-    /** The content-free error signal: only the route, never a token, a reading or the book's text. */
+    /**
+     * The content-free error signal: only the route, never a token, a reading or the book's text.
+     */
     sendReadingAidError(): void {
         this._flutterChannelDataSource.send('onReadingAidError');
     }

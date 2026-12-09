@@ -2,7 +2,7 @@ import { EPUB } from '@foliate/epub.js';
 import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
 import type { View } from '@foliate/view.js';
 
-import { FoliateBookEntryLoadException } from '../../domain/exceptions/FoliateBookEntryLoadException';
+import { FoliateBookEntryLoadError } from '../../domain/exceptions/FoliateBookEntryLoadError';
 import type { FoliateBookEntryFailureBody } from '../../types/FoliateBookEntryFailureBody';
 import { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
@@ -93,7 +93,10 @@ export class FoliateBookEntryDataSource {
     }
 
     loadTextAsync(name: string): Promise<string | null> {
-        return FoliateBookEntryDataSource._fetchEntryAsync(name, FoliateBookEntryDataSource._readTextAsync);
+        return FoliateBookEntryDataSource._fetchEntryAsync(
+            name,
+            FoliateBookEntryDataSource._readTextAsync,
+        );
     }
 
     /**
@@ -185,13 +188,17 @@ export class FoliateBookEntryDataSource {
     }
 
     /** A loader over the listing [response] carries. */
-    private static async _buildLoaderAsync(response: Response): Promise<FoliateBookEntryDataSource> {
+    private static async _buildLoaderAsync(
+        response: Response,
+    ): Promise<FoliateBookEntryDataSource> {
         if (!response.ok) {
-            throw new FoliateBookEntryLoadException(
+            throw new FoliateBookEntryLoadError(
                 await FoliateBookEntryDataSource._readFailureCauseAsync(response),
             );
         }
-        return new FoliateBookEntryDataSource(FoliateBookEntryDataSource._readSizes(await response.json()));
+        return new FoliateBookEntryDataSource(
+            FoliateBookEntryDataSource._readSizes(await response.json()),
+        );
     }
 
     /** One entry's [response] read by [readAsync]; null for a name the ZIP lacks. */
@@ -203,7 +210,7 @@ export class FoliateBookEntryDataSource {
             return null;
         }
         if (!response.ok) {
-            throw new FoliateBookEntryLoadException(
+            throw new FoliateBookEntryLoadError(
                 await FoliateBookEntryDataSource._readFailureCauseAsync(response),
             );
         }
@@ -247,7 +254,7 @@ export class FoliateBookEntryDataSource {
         name: string,
         error: unknown,
     ): string {
-        if (!(error instanceof FoliateBookEntryLoadException)) {
+        if (!(error instanceof FoliateBookEntryLoadError)) {
             throw error;
         }
         if (error.failureCause === null) {
@@ -272,7 +279,7 @@ export class FoliateBookEntryDataSource {
         try {
             return await createDocument();
         } catch (e) {
-            if (!(e instanceof FoliateBookEntryLoadException)) {
+            if (!(e instanceof FoliateBookEntryLoadError)) {
                 throw e;
             }
             // `init()` builds a section only from a manifest item, with that
@@ -291,7 +298,7 @@ export class FoliateBookEntryDataSource {
      * have.
      */
     private static _absorbRefusedResource(error: unknown): string {
-        if (!(error instanceof FoliateBookEntryLoadException)) {
+        if (!(error instanceof FoliateBookEntryLoadError)) {
             throw error;
         }
         console.warn('[FoliateBookEntryDataSource] a resource was refused and left empty:', error.failureCause);
@@ -319,7 +326,7 @@ export class FoliateBookEntryDataSource {
         }
         // A body of any other JSON shape — null, a number — names no cause.
         const cause = (body as FoliateBookEntryFailureBody | null)?.cause;
-        return FoliateBookEntryLoadException.isCause(cause) ? cause : null;
+        return FoliateBookEntryLoadError.isCause(cause) ? cause : null;
     }
 
     /**

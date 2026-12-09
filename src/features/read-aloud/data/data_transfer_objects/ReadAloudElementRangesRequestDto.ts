@@ -27,6 +27,10 @@ export class ReadAloudElementRangesRequestDto {
 
     /** The request as the domain reads it. */
     toEntity(): ReadAloudElementRangesRequestEntity {
-        return new ReadAloudElementRangesRequestEntity(this.requestId, this.sectionHref, this.elementIds);
+        return new ReadAloudElementRangesRequestEntity(
+            this.requestId,
+            this.sectionHref,
+            this.elementIds,
+        );
     }
 }

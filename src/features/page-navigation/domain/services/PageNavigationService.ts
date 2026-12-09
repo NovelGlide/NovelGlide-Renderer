@@ -18,12 +18,19 @@ export class PageNavigationService {
 
     private _isGestureEnabled: boolean = true;
 
-    constructor({ pageNavigationHostRepository, foliateReaderRepository }: PageNavigationServiceDependencies) {
+    constructor({
+        pageNavigationHostRepository,
+        foliateReaderRepository,
+    }: PageNavigationServiceDependencies) {
         this._pageNavigationHostRepository = pageNavigationHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
 
-        pageNavigationHostRepository.listenPrevPage(foliateReaderRepository.turnPageLeftAsync.bind(foliateReaderRepository));
-        pageNavigationHostRepository.listenNextPage(foliateReaderRepository.turnPageRightAsync.bind(foliateReaderRepository));
+        pageNavigationHostRepository.listenPrevPage(
+            foliateReaderRepository.turnPageLeftAsync.bind(foliateReaderRepository),
+        );
+        pageNavigationHostRepository.listenNextPage(
+            foliateReaderRepository.turnPageRightAsync.bind(foliateReaderRepository),
+        );
         pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
         pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
     }

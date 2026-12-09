@@ -4,7 +4,7 @@ import {
     FoliateVoicePageDataSource,
     FoliateVoicePageMover,
 } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
-import { FoliateVoicePageMoveException } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveException';
+import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 
 /** Lets every queued microtask and timer callback run. */
 async function settleAsync(): Promise<void> {
@@ -200,12 +200,12 @@ describe('FoliateVoicePageDataSource', () => {
         expect(follower.isSettled).toBe(true);
     });
 
-    it('a page move that fails rejects the move with a FoliateVoicePageMoveException carrying the failure, and leaves the view settled for the next move', async () => {
+    it('a page move that fails rejects the move with a FoliateVoicePageMoveError carrying the failure, and leaves the view settled for the next move', async () => {
         const failure = new Error('goTo failed');
         const arrive = jest.fn();
         const move = follower.followAsync(moveOf('a', 1, arrive));
         const rejection = expect(move).rejects.toMatchObject({
-            name: 'FoliateVoicePageMoveException',
+            name: 'FoliateVoicePageMoveError',
             cause: failure,
         });
         await settleAsync();
@@ -213,7 +213,7 @@ describe('FoliateVoicePageDataSource', () => {
         mover.fail(failure);
 
         await rejection;
-        await expect(move).rejects.toBeInstanceOf(FoliateVoicePageMoveException);
+        await expect(move).rejects.toBeInstanceOf(FoliateVoicePageMoveError);
         expect(arrive).not.toHaveBeenCalled();
         expect(follower.isSettled).toBe(true);
         const next = follower.followAsync(moveOf('b', 2));

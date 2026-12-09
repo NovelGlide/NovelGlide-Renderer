@@ -102,7 +102,8 @@ export class BookOpenService {
             // from a real saved position / bookmark that could not resolve —
             // the latter falls back to the book start and the user should be
             // told their location couldn't be opened.
-            const isDestinationUnresolved = await this._foliateReaderRepository.goToStartAsync(destination);
+            const isDestinationUnresolved = await this._foliateReaderRepository
+                .goToStartAsync(destination);
 
             // Disable native swipe handling — Flutter manages page turn
             // gestures and animation on the native side.

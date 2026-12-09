@@ -66,7 +66,10 @@ export class ReadAloudSectionSentenceCutter {
      * [point] — the one ending at or before it, or the one running across
      * it — or the section's last sentence when [point] is null.
      */
-    buildSentenceBeforeReply(requestId: string, point: Range | null): ReadAloudSentenceBeforeEntity {
+    buildSentenceBeforeReply(
+        requestId: string,
+        point: Range | null,
+    ): ReadAloudSentenceBeforeEntity {
         const place = point === null
             ? this._findLastBefore(this._blocks.length)
             : this._findLastStartingBefore(point);

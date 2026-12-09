@@ -1,7 +1,7 @@
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageMoveException } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveException';
+import { FoliateVoicePageMoveError } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 import { ReadAloudFollowTargetEntity } from '../entities/ReadAloudFollowTargetEntity';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 
@@ -77,7 +77,7 @@ export class ReadAloudPageFollower {
                 () => undefined,
             ));
         } catch (e: unknown) {
-            if (!(e instanceof FoliateVoicePageMoveException)) {
+            if (!(e instanceof FoliateVoicePageMoveError)) {
                 throw e;
             }
             console.warn('[Narration] follow goTo failed', e.cause);

@@ -32,6 +32,12 @@ export class ReadAloudOffsetInRangeRequestDto {
 
     /** The request as the domain reads it. */
     toEntity(): ReadAloudOffsetInRangeRequestEntity {
-        return new ReadAloudOffsetInRangeRequestEntity(this.requestId, this.sectionHref, this.startCfi, this.endCfi, this.cfi);
+        return new ReadAloudOffsetInRangeRequestEntity(
+            this.requestId,
+            this.sectionHref,
+            this.startCfi,
+            this.endCfi,
+            this.cfi,
+        );
     }
 }

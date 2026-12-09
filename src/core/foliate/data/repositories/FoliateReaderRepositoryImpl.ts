@@ -33,7 +33,6 @@ import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositor
 import type { FoliateReaderRepository } from '../../domain/repositories/FoliateReaderRepository';
 import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
-
 /**
  * A goto destination that is a reading-progress fraction (`0.5`). Only a
  * bare number qualifies: a chapter file name that merely starts with digits
@@ -416,7 +415,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     public findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null {
         const { book } = this.view;
-        return this._bookEntryLoader?.findChapterLoadFailure(book, book.sections[sectionIndex].id) ?? null;
+        const sectionName = book.sections[sectionIndex].id;
+        return this._bookEntryLoader?.findChapterLoadFailure(book, sectionName) ?? null;
     }
 
     /**

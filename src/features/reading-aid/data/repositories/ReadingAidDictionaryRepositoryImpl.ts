@@ -1,19 +1,18 @@
 import kuromoji, { type KuromojiLibraryTokenizer } from '@sglkc/kuromoji';
 
-import { ReadingAidTableLoadException } from '../../domain/exceptions/ReadingAidTableLoadException';
+import { ReadingAidTableLoadError } from '../../domain/exceptions/ReadingAidTableLoadError';
 import type { ReadingAidDictionaryRepository } from '../../domain/repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidTokenizerRepository } from '../../domain/repositories/ReadingAidTokenizerRepository';
-import { ReadingAidZhWordMatcher } from '../../domain/services/ReadingAidZhWordMatcher';
 import { ReadingAidTokenizerRepositoryImpl } from './ReadingAidTokenizerRepositoryImpl';
 
 /** Fetches the dictionaries from the reader server's `dict/` route. */
 export class ReadingAidDictionaryRepositoryImpl implements ReadingAidDictionaryRepository {
-    async loadZhWordMatcherAsync(tablePath: string): Promise<ReadingAidZhWordMatcher> {
+    async loadZhTableTextAsync(tablePath: string): Promise<string> {
         const response = await fetch(tablePath);
         if (!response.ok) {
-            throw new ReadingAidTableLoadException(tablePath);
+            throw new ReadingAidTableLoadError(tablePath);
         }
-        return ReadingAidZhWordMatcher.createFromMapText(await response.text());
+        return response.text();
     }
 
     loadJapaneseTokenizerAsync(): Promise<ReadingAidTokenizerRepository> {
@@ -23,7 +22,7 @@ export class ReadingAidDictionaryRepositoryImpl implements ReadingAidDictionaryR
                 library: KuromojiLibraryTokenizer,
             ) => {
                 if (err || !library) {
-                    reject(new ReadingAidTableLoadException('kuromoji dictionary'));
+                    reject(new ReadingAidTableLoadError('kuromoji dictionary'));
                     return;
                 }
                 resolve(new ReadingAidTokenizerRepositoryImpl(library));

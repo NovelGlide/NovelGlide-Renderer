@@ -61,9 +61,9 @@ export default tseslint.config(
 
             // Architecture rules: `eslint-rules/src-layout.js`.
             'novel-glide/name-matches-folder': 'error',
-            'novel-glide/cross-folder-import': 'error',
-            'novel-glide/feature-dependency-direction': 'error',
-            'novel-glide/flutter-channel-in-service': 'error',
+            'novel-glide/module-boundary': 'error',
+            'novel-glide/layer-direction': 'error',
+            'novel-glide/flutter-channel-in-data': 'error',
 
             // ── airbnb-typescript semantic overrides ──────────────────
             // These replace base JS rules with their type-aware

@@ -90,15 +90,15 @@ export class FoliateFixedLayoutSpreadDataSource {
         const sectionIndex = renderer.index;
         const here = renderer.getSpreadOf(sections[sectionIndex]);
         const spreadIndex = here?.index ?? 0;
-        const bookLastSpreadIndex = this._findSpreadIndex(renderer, book, sections.length - 1) ?? 0;
-
-        // The chapter holds the sections from the last start at or before the
-        // one in view up to the section before the next start.
-        const firstSection = chapterStarts.filter((start) => start <= sectionIndex).pop() ?? 0;
-        const nextFirstSection = chapterStarts.find((start) => start > sectionIndex)
-            ?? sections.length;
-        const firstSpreadIndex = this._findSpreadIndex(renderer, book, firstSection) ?? 0;
-        const lastSpreadIndex = this._findSpreadIndex(renderer, book, nextFirstSection - 1) ?? 0;
+        const lastSection = sections.length - 1;
+        const bookLastSpreadIndex = this._findSpreadIndexOrFirst(renderer, book, lastSection);
+        const [chapterFirst, chapterLast] = FoliateFixedLayoutSpreadDataSource._findChapterSections(
+            chapterStarts,
+            sectionIndex,
+            sections.length,
+        );
+        const firstSpreadIndex = this._findSpreadIndexOrFirst(renderer, book, chapterFirst);
+        const lastSpreadIndex = this._findSpreadIndexOrFirst(renderer, book, chapterLast);
 
         const isPair = here !== undefined && here.side !== CENTER_SIDE;
         return new FoliateFixedLayoutPlaceEntity(
@@ -110,6 +110,30 @@ export class FoliateFixedLayoutSpreadDataSource {
             lastSpreadIndex - firstSpreadIndex + 1,
             (spreadIndex + 1) / (bookLastSpreadIndex + 1),
         );
+    }
+
+    /**
+     * The first and last section of the chapter holding [sectionIndex]: from
+     * the last start at or before it up to the section before the next start.
+     */
+    private static _findChapterSections(
+        chapterStarts: number[],
+        sectionIndex: number,
+        sectionCount: number,
+    ): [number, number] {
+        const firstSection = chapterStarts.filter((start) => start <= sectionIndex).pop() ?? 0;
+        const nextFirstSection = chapterStarts.find((start) => start > sectionIndex)
+            ?? sectionCount;
+        return [firstSection, nextFirstSection - 1];
+    }
+
+    /** The spread [section] is in, or the first when it is in none. */
+    private _findSpreadIndexOrFirst(
+        renderer: FixedLayout,
+        book: FoliateBook,
+        section: number,
+    ): number {
+        return this._findSpreadIndex(renderer, book, section) ?? 0;
     }
 
     /** The last section of the spread keyed [key]: [key], or the next when it shares the spread. */

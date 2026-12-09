@@ -6,9 +6,9 @@
 import asyncNameSuffix from './async-name-suffix.js';
 import avoidEmptyCatch from './avoid-empty-catch.js';
 import avoidThenInAsync from './avoid-then-in-async.js';
-import crossFolderImport from './cross-folder-import.js';
-import featureDependencyDirection from './feature-dependency-direction.js';
-import flutterChannelInService from './flutter-channel-in-service.js';
+import flutterChannelInData from './flutter-channel-in-data.js';
+import layerDirection from './layer-direction.js';
+import moduleBoundary from './module-boundary.js';
 import nameMatchesFolder from './name-matches-folder.js';
 
 export default {
@@ -16,9 +16,9 @@ export default {
         'async-name-suffix': asyncNameSuffix,
         'avoid-empty-catch': avoidEmptyCatch,
         'avoid-then-in-async': avoidThenInAsync,
-        'cross-folder-import': crossFolderImport,
-        'feature-dependency-direction': featureDependencyDirection,
-        'flutter-channel-in-service': flutterChannelInService,
+        'flutter-channel-in-data': flutterChannelInData,
+        'layer-direction': layerDirection,
+        'module-boundary': moduleBoundary,
         'name-matches-folder': nameMatchesFolder,
     },
 };

@@ -62,7 +62,11 @@ export class ImageTapService {
      */
     private readonly _tapOriginMap: Map<number, ImageTapOriginEntity> = new Map();
 
-    constructor({ imageTapHostRepository, imageTapImageRepository, foliateReaderRepository }: ImageTapServiceDependencies) {
+    constructor({
+        imageTapHostRepository,
+        imageTapImageRepository,
+        foliateReaderRepository,
+    }: ImageTapServiceDependencies) {
         this._imageTapHostRepository = imageTapHostRepository;
         this._imageTapImageRepository = imageTapImageRepository;
         this._foliateReaderRepository = foliateReaderRepository;
@@ -121,7 +125,8 @@ export class ImageTapService {
             // Movement exceeded the tap threshold (a page-turn drag) — don't open.
             return;
         }
-        if (this._foliateReaderRepository.isFixedLayout && pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS) {
+        const isHeldTooLong = pointer.timeStamp - origin.time > TAP_MAX_HOLD_MS;
+        if (this._foliateReaderRepository.isFixedLayout && isHeldTooLong) {
             // Held down: a long press is the platform's own, not a tap.
             return;
         }

@@ -312,7 +312,11 @@ export class LookupService {
         word: ReadingAidWordEntity,
     ): void {
         this._isLookupOpen = true;
-        this._lookupHostRepository.sendWordTapped(word, cfi, this._convertToTopLevelRect(doc, domRect));
+        this._lookupHostRepository.sendWordTapped(
+            word,
+            cfi,
+            this._convertToTopLevelRect(doc, domRect),
+        );
     }
 
     /**

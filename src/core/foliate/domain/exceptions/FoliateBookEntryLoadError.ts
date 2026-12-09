@@ -4,12 +4,12 @@ import { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLo
  * named none: the reader closing with the request in flight, or the server
  * failing.
  */
-export class FoliateBookEntryLoadException extends Error {
+export class FoliateBookEntryLoadError extends Error {
     readonly failureCause: FoliateChapterLoadFailureCauseEnum | null;
 
     constructor(failureCause: FoliateChapterLoadFailureCauseEnum | null) {
         super(`A book entry could not be loaded (${failureCause ?? 'no cause'})`);
-        this.name = 'FoliateBookEntryLoadException';
+        this.name = 'FoliateBookEntryLoadError';
         this.failureCause = failureCause;
     }
 

@@ -95,7 +95,9 @@ export class ReadAloudHighlightPainter {
      * a page, once the page moved; to null when it was replaced or cleared
      * meanwhile, or is unreadable.
      */
-    async highlightAsync(highlight: ReadAloudHighlightEntity): Promise<ReadAloudPageTurnsEntity | null> {
+    async highlightAsync(
+        highlight: ReadAloudHighlightEntity,
+    ): Promise<ReadAloudPageTurnsEntity | null> {
         const sentence = this._resolveSentence(highlight);
         if (sentence !== null && this._isElementMarkedAlready(sentence)) {
             // Several sentences of one element: the mark and the page stay,
@@ -305,7 +307,8 @@ export class ReadAloudHighlightPainter {
             const page = this._foliateReaderRepository.findPageIndexOfRect(box);
             if (previousPage !== null && page > previousPage) {
                 character.collapse(true);
-                const pageStartCfi = this._foliateReaderRepository.view.getCFI(sectionIndex, character);
+                const { view } = this._foliateReaderRepository;
+                const pageStartCfi = view.getCFI(sectionIndex, character);
                 turns.push(new ReadAloudPageTurnEntity(at, pageStartCfi));
             }
             previousPage = page;

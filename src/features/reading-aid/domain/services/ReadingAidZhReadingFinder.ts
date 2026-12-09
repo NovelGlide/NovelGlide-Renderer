@@ -6,7 +6,7 @@ import { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroup
 import { READING_AID_HAN_PATTERN } from './ReadingAidScriptPattern';
 import type { ReadingAidZhWordMatchEntity } from '../entities/ReadingAidZhWordMatchEntity';
 import { ReadingAidToneSandhiRule } from './ReadingAidToneSandhiRule';
-import type { ReadingAidZhWordMatcher } from './ReadingAidZhWordMatcher';
+import { ReadingAidZhWordMatcher } from './ReadingAidZhWordMatcher';
 
 /**
  * What the two Chinese Finders share: load one reading table through the
@@ -31,8 +31,9 @@ implements ReadingAidReadingFinder<ReadingAidZhWordMatcher> {
         this._toneSandhiRule = new ReadingAidToneSandhiRule(toneReader);
     }
 
-    loadTableAsync(): Promise<ReadingAidZhWordMatcher> {
-        return this._dictionaryRepository.loadZhWordMatcherAsync(this._tablePath);
+    async loadTableAsync(): Promise<ReadingAidZhWordMatcher> {
+        const text = await this._dictionaryRepository.loadZhTableTextAsync(this._tablePath);
+        return ReadingAidZhWordMatcher.createFromMapText(text);
     }
 
     receiveTable(table: ReadingAidZhWordMatcher): void {

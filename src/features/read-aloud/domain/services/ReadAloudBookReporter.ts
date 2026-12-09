@@ -74,7 +74,8 @@ export class ReadAloudBookReporter {
                 book.sections[index].id,
             );
             if (!(sectionHref in out)) {
-                const label = this._foliateReaderRepository.view.getProgressOf(index).tocItem?.label;
+                const { view } = this._foliateReaderRepository;
+                const label = view.getProgressOf(index).tocItem?.label;
                 const title = typeof label === 'string' ? label.trim() : '';
                 if (title.length > 0) {
                     out[sectionHref] = title;

@@ -68,7 +68,10 @@ export class HighlightService {
      */
     private _attachedViews: WeakSet<View> = new WeakSet();
 
-    constructor({ highlightHostRepository, foliateReaderRepository }: HighlightServiceDependencies) {
+    constructor({
+        highlightHostRepository,
+        foliateReaderRepository,
+    }: HighlightServiceDependencies) {
         this._highlightHostRepository = highlightHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
         highlightHostRepository.listenLoadHighlights(this._onLoadHighlights.bind(this));

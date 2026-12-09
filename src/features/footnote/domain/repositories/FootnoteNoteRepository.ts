@@ -6,7 +6,9 @@ import type { View } from '@foliate/view.js';
  * a fixed-layout book is opened a page at a time (gotcha #43).
  */
 export interface FootnoteNoteRepository {
-    /** Calls [onBeforeRender] with the `before-render` event, before the temporary view lays out. */
+    /**
+     * Calls [onBeforeRender] with the `before-render` event, before the temporary view lays out.
+     */
     listenBeforeRender(onBeforeRender: (event: Event) => void): void;
 
     /** Calls [onRender] with the `render` event, once the note is laid out. */

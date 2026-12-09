@@ -137,7 +137,8 @@ export class TextStyleService {
      */
     private _relayoutAfterDrag(): void {
         this.applyStyleToLoadedDocuments();
-        if (this._foliateReaderRepository.view.renderer && !this._foliateReaderRepository.isFixedLayout) {
+        const reader = this._foliateReaderRepository;
+        if (reader.view.renderer && !reader.isFixedLayout) {
             this._readingAidService.handleBaseStyleChanging();
             this._foliateReaderRepository.startLayoutSettleTimer();
         }

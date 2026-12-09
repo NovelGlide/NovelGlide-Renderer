@@ -1,23 +1,21 @@
-// `flutter/FlutterChannel` is imported only by a feature folder's root
-// Service, by `app/` and by `flutter/` itself. `window.communicationService`
-// and `window.foliateBridge` are read and written only in `app/`.
-// Folder classification: `src-layout.js`.
+// `FlutterChannelDataSource` (the channel to the host) is imported only by a
+// `data/` file of any module and by `app/`: a Service reaches the host
+// through its module's repository. `window.communicationService` is read
+// and written only in `app/`. Folder classification: `src-layout.js`.
 
 import {
-    APP_FOLDER,
-    FLUTTER_FOLDER,
-    GROUP_APP,
-    PLACEMENT_FOLDER_ROOT,
+    APP_AREA,
+    DATA_LAYER,
     classify,
     createImportVisitors,
     getKeyName,
     getPathUnderSrc,
-    isService,
     resolveImport,
 } from './src-layout.js';
 
+const CHANNEL_NAME = 'FlutterChannelDataSource';
 const WINDOW_OBJECTS = ['window', 'globalThis'];
-const WINDOW_MEMBERS = ['communicationService', 'foliateBridge'];
+const WINDOW_MEMBERS = ['communicationService'];
 const TRANSPARENT_WRAPPERS = ['TSAsExpression', 'TSNonNullExpression', 'TSTypeAssertion', 'TSSatisfiesExpression'];
 
 function unwrap(node) {
@@ -37,15 +35,13 @@ export default {
     meta: {
         type: 'problem',
         docs: {
-            description:
-                'Keep `FlutterChannel` and the two `window` bridges to '
-                + 'their owners.',
+            description: 'Keep the Flutter channel in `data/` and its `window` member in `app/`.',
         },
         schema: [],
         messages: {
-            channelOutsideService:
-                '`flutter/FlutterChannel` is imported only by a feature '
-                + 'folder\'s root Service, `app/` and `flutter/`.',
+            channelOutsideData:
+                '`FlutterChannelDataSource` is imported only by a `data/` file and `app/`; '
+                + 'a Service reaches the host through its repository.',
             windowOutsideApp:
                 '`{{ name }}` on `window` is read and written only in `app/`.',
         },
@@ -59,14 +55,11 @@ export default {
         const from = classify(fromPath);
         const visitors = {};
 
-        const isChannelImportAllowed = from.folder === APP_FOLDER
-            || from.folder === FLUTTER_FOLDER
-            || isService(from);
-        if (!isChannelImportAllowed) {
+        if (from.area !== APP_AREA && from.layer !== DATA_LAYER) {
             Object.assign(visitors, createImportVisitors((node, specifier) => {
                 const target = resolveImport(specifier, fromPath);
-                if (target !== null && target.folder === FLUTTER_FOLDER && target.placement === PLACEMENT_FOLDER_ROOT && target.baseName === 'FlutterChannel') {
-                    context.report({ node, messageId: 'channelOutsideService' });
+                if (target !== null && target.baseName === CHANNEL_NAME) {
+                    context.report({ node, messageId: 'channelOutsideData' });
                 }
             }));
         }
@@ -86,7 +79,7 @@ export default {
                 }
             }
         }
-        if (from.group !== GROUP_APP) {
+        if (from.area !== APP_AREA) {
             visitors.MemberExpression = (node) => {
                 if (isWindowObject(node.object)) {
                     reportMember(node, getKeyName(node.property, node.computed));

@@ -28,7 +28,10 @@ export class ReadingPositionService implements
     private readonly _breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor({ readingPositionHostRepository, foliateReaderRepository }: ReadingPositionServiceDependencies) {
+    constructor({
+        readingPositionHostRepository,
+        foliateReaderRepository,
+    }: ReadingPositionServiceDependencies) {
         this._readingPositionHostRepository = readingPositionHostRepository;
         this._foliateReaderRepository = foliateReaderRepository;
     }

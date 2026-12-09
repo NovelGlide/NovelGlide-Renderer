@@ -30,6 +30,11 @@ export class ReadAloudSentencesRequestDto {
 
     /** The request as the domain reads it. */
     toEntity(): ReadAloudSentencesRequestEntity {
-        return new ReadAloudSentencesRequestEntity(this.requestId, this.sectionHref, this.cfi, this.count);
+        return new ReadAloudSentencesRequestEntity(
+            this.requestId,
+            this.sectionHref,
+            this.cfi,
+            this.count,
+        );
     }
 }

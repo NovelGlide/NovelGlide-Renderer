@@ -26,7 +26,10 @@ export class ColumnLayoutService {
      */
     private _maxInlineSize: number | null = null;
 
-    constructor({ columnLayoutHostRepository, foliateReaderRepository }: ColumnLayoutServiceDependencies) {
+    constructor({
+        columnLayoutHostRepository,
+        foliateReaderRepository,
+    }: ColumnLayoutServiceDependencies) {
         this._foliateReaderRepository = foliateReaderRepository;
 
         columnLayoutHostRepository.listenSpreadMode(this._onSetSpreadMode.bind(this));

@@ -86,8 +86,14 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
         this._flutterChannelDataSource.send('narrationCurrentSection', section);
     }
 
-    /** Registers [route], handing [onValue] what [parse] reads; a malformed payload is warned of and dropped. */
-    private _listenParsed<T>(route: string, parse: (data: unknown) => T | null, onValue: (value: T) => void): void {
+    /**
+     * Registers [route], handing [onValue] what [parse] reads; a malformed payload is warned of and
+     * dropped.
+     */
+    private _listenParsed<T>(
+        route: string,
+        parse: (data: unknown) => T | null, onValue: (value: T) => void,
+    ): void {
         this._flutterChannelDataSource.register(route, (data: unknown) => {
             const value = parse(data);
             if (value === null) {
