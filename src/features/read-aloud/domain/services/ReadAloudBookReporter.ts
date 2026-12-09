@@ -2,7 +2,7 @@ import { ReadAloudCurrentSectionDto } from '../../data/data_transfer_objects/Rea
 import { ReadAloudSpineDto } from '../../data/data_transfer_objects/ReadAloudSpineDto';
 import { ReadAloudSpineSectionDto } from '../../data/data_transfer_objects/ReadAloudSpineSectionDto';
 import { ReadAloudTocDto } from '../../data/data_transfer_objects/ReadAloudTocDto';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import { SharedSectionHrefResolver } from '../../../../core/shared/domain/services/SharedSectionHrefResolver';
 
@@ -24,15 +24,15 @@ import { SharedSectionHrefResolver } from '../../../../core/shared/domain/servic
  *   decoded by {@link SharedSectionHrefResolver}.
  */
 export class ReadAloudBookReporter {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     /** Last section href handed out — dedup the section-change report. */
     private _lastReportedSectionHref: string | null = null;
 
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor(foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+    constructor(foliateReaderRepository: FoliateReaderRepository) {
+        this._foliateReaderRepository = foliateReaderRepository;
     }
 
     /**
@@ -53,7 +53,7 @@ export class ReadAloudBookReporter {
      * first entry, or in a book with no TOC, is omitted.
      */
     buildToc(): ReadAloudTocDto {
-        const { book } = this._foliateReaderRepositoryImpl.view;
+        const { book } = this._foliateReaderRepository.view;
         const out: Record<string, string> = {};
 
         // Walk the TOC depth-first, mapping each item's href to its spine
@@ -74,7 +74,7 @@ export class ReadAloudBookReporter {
                 book.sections[index].id,
             );
             if (!(sectionHref in out)) {
-                const label = this._foliateReaderRepositoryImpl.view.getProgressOf(index).tocItem?.label;
+                const label = this._foliateReaderRepository.view.getProgressOf(index).tocItem?.label;
                 const title = typeof label === 'string' ? label.trim() : '';
                 if (title.length > 0) {
                     out[sectionHref] = title;
@@ -157,7 +157,7 @@ export class ReadAloudBookReporter {
      * the chapter it maps to.
      */
     buildCurrentSection(): ReadAloudCurrentSectionDto | null {
-        const index = this._foliateReaderRepositoryImpl.findShownSectionIndex();
+        const index = this._foliateReaderRepository.findShownSectionIndex();
         if (index === null) {
             // Mid-navigation window with nothing laid out yet — the next
             // relocate reports once a section is on screen.
@@ -165,7 +165,7 @@ export class ReadAloudBookReporter {
         }
 
         // Resolve its container-relative file name.
-        const id = this._foliateReaderRepositoryImpl.view.book.sections[index]?.id;
+        const id = this._foliateReaderRepository.view.book.sections[index]?.id;
         const href = typeof id === 'string' ? this._sectionHrefResolver.readSectionFileName(id) : null;
         if (href === null || href === this._lastReportedSectionHref) {
             // Unknown section or no change since the last report — nothing to send.
@@ -184,7 +184,7 @@ export class ReadAloudBookReporter {
      * files is listed once, by its first.
      */
     buildSpine(): ReadAloudSpineDto {
-        const sections = this._foliateReaderRepositoryImpl.view.book.sections.map(
+        const sections = this._foliateReaderRepository.view.book.sections.map(
             (section) => new ReadAloudSpineSectionDto(
                 this._sectionHrefResolver.readSectionFileName(section.id),
                 section.linear !== 'no',

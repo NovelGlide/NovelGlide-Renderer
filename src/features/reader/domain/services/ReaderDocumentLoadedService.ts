@@ -1,4 +1,4 @@
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateDocumentLoadedListener } from '../../../../core/foliate/domain/repositories/FoliateDocumentLoadedListener';
 import type { HighlightService } from '../../../highlight/domain/services/HighlightService';
 import type { ImageTapService } from '../../../image-tap/domain/services/ImageTapService';
@@ -9,7 +9,7 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
 
 /** What the container hands a `ReaderDocumentLoadedService`. */
 export interface ReaderDocumentLoadedServiceDependencies {
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly pageNavigationService: PageNavigationService;
     readonly imageTapService: ImageTapService;
     readonly highlightService: HighlightService;
@@ -25,7 +25,7 @@ export interface ReaderDocumentLoadedServiceDependencies {
  * room, both before the first layout.
  */
 export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListener {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _pageNavigationService: PageNavigationService;
     private readonly _imageTapService: ImageTapService;
     private readonly _highlightService: HighlightService;
@@ -34,7 +34,7 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
     private readonly _readingAidService: ReadingAidService;
 
     constructor({
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         pageNavigationService,
         imageTapService,
         highlightService,
@@ -42,7 +42,7 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
         textStyleService,
         readingAidService,
     }: ReaderDocumentLoadedServiceDependencies) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._pageNavigationService = pageNavigationService;
         this._imageTapService = imageTapService;
         this._highlightService = highlightService;
@@ -53,14 +53,14 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
 
     onDocumentLoaded(doc: Document): void {
         this._pageNavigationService.attachSwipeBlocker(doc);
-        this._imageTapService.attachToDoc(doc, this._foliateReaderRepositoryImpl.isFixedLayout);
+        this._imageTapService.attachToDoc(doc, this._foliateReaderRepository.isFixedLayout);
         this._highlightService.attachSelectionListener(doc);
         this._lookupService.attachTapListener(doc);
         // A fixed-layout page is shown as the book drew it: no text style to
         // write and no room to reserve for the reading aid (gotcha #43). It
         // keeps the listeners above, and the services behind them work on its
         // overlayer and its scaled frame as on any page.
-        if (this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayout) {
             return;
         }
         this._textStyleService.applyStyleOnLoad(doc);

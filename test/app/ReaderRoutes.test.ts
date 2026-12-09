@@ -210,7 +210,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         jest.useFakeTimers({ advanceTimers: 1 });
 
         graph = new ReaderGraph();
-        bridge = graph.foliateReaderRepositoryImpl;
+        bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
         mockSend = graph.flutterChannelDataSource.sendMock;
         mockRegister = graph.flutterChannelDataSource.registerMock;

@@ -59,7 +59,7 @@ function makeDoc(writingMode: string): void {
 }
 
 function buildReadingAidService(): ReadingAidService {
-    return new ReadingAidService({ flutterChannelDataSource, foliateReaderRepositoryImpl: reader as never });
+    return new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: reader as never });
 }
 
 /** Sends the `setReadingAid` bridge message the Flutter side sends. */

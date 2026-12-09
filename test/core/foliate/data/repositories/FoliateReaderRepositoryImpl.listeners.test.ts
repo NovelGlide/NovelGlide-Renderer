@@ -91,14 +91,14 @@ const MOMENTS: readonly MomentCase[] = [
         'a paint was confirmed',
         (bridge, listener) => bridge.setPaintConfirmedListener(listener),
         () => new RecordingPaintConfirmedListener(),
-        async (page) => { await page.graph.foliateReaderRepositoryImpl.turnPageRightAsync(); },
+        async (page) => { await page.graph.foliateReaderRepository.turnPageRightAsync(); },
     ),
     new MomentCase(
         'a layout settled',
         (bridge, listener) => bridge.setLayoutSettledListener(listener),
         () => new RecordingLayoutSettledListener(),
         async (page) => {
-            page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+            page.graph.foliateReaderRepository.startLayoutSettleTimer();
             await jest.advanceTimersByTimeAsync(1000);
         },
     ),
@@ -126,7 +126,7 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
     it.each(MOMENTS)('the listener set for %s hears it', async (moment) => {
         const listener = moment.createListener();
-        moment.setListener(page.graph.foliateReaderRepositoryImpl, listener);
+        moment.setListener(page.graph.foliateReaderRepository, listener);
 
         await moment.happensAsync(page);
 
@@ -136,8 +136,8 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
     it.each(MOMENTS)('a second listener set for %s replaces the first', async (moment) => {
         const first = moment.createListener();
         const second = moment.createListener();
-        moment.setListener(page.graph.foliateReaderRepositoryImpl, first);
-        moment.setListener(page.graph.foliateReaderRepositoryImpl, second);
+        moment.setListener(page.graph.foliateReaderRepository, first);
+        moment.setListener(page.graph.foliateReaderRepository, second);
 
         await moment.happensAsync(page);
 
@@ -147,7 +147,7 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
     it('a writing-mode listener is told whether the section is vertical-rl', async () => {
         const listener = new RecordingWritingModeListener();
-        page.graph.foliateReaderRepositoryImpl.setWritingModeListener(listener);
+        page.graph.foliateReaderRepository.setWritingModeListener(listener);
 
         await MOMENTS[2].happensAsync(page);
 
@@ -156,7 +156,7 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
     it('a document-loaded listener is told the document, once however often it is reported', async () => {
         const listener = new RecordingDocumentLoadedListener();
-        page.graph.foliateReaderRepositoryImpl.setDocumentLoadedListener(listener);
+        page.graph.foliateReaderRepository.setDocumentLoadedListener(listener);
         const doc = page.createSectionDocument();
 
         page.loadSectionInView(doc);
@@ -167,7 +167,7 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
     it('an active-section listener is told the document and the section index', () => {
         const listener = new RecordingActiveSectionLoadedListener();
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(listener);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(listener);
         const doc = page.createSectionDocument();
 
         page.loadSectionInView(doc, 1);
@@ -178,8 +178,8 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
     it('a document a preload slot loads reaches the document-loaded listener and not the active-section one', () => {
         const documentLoaded = new RecordingDocumentLoadedListener();
         const activeSectionLoaded = new RecordingActiveSectionLoadedListener();
-        page.graph.foliateReaderRepositoryImpl.setDocumentLoadedListener(documentLoaded);
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(activeSectionLoaded);
+        page.graph.foliateReaderRepository.setDocumentLoadedListener(documentLoaded);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(activeSectionLoaded);
 
         page.loadSectionIn(page.views[1], page.createSectionDocument(), 1);
 
@@ -188,6 +188,6 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
     });
 
     it('the bridge keeps no list of listeners to add to', () => {
-        expect('addListener' in page.graph.foliateReaderRepositoryImpl).toBe(false);
+        expect('addListener' in page.graph.foliateReaderRepository).toBe(false);
     });
 });

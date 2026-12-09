@@ -1,5 +1,5 @@
 /**
- * Where {@link FoliateReaderRepositoryImpl.goToSectionAsync} turns to: the section at
+ * Where {@link FoliateReaderRepository.goToSectionAsync} turns to: the section at
  * [index], at [anchor] when there is one, `null` for none. The anchor is
  * resolved in the document the turn lands in, since a section reload detaches
  * any node found before it.

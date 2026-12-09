@@ -38,7 +38,7 @@ describe('ReadingPositionService', () => {
     it('registers no route: it only tells Flutter', () => {
         const channel = new FakeFlutterChannel();
 
-        new ReadingPositionService({ flutterChannelDataSource: channel, foliateReaderRepositoryImpl: page.graph.foliateReaderRepositoryImpl });
+        new ReadingPositionService({ flutterChannelDataSource: channel, foliateReaderRepository: page.graph.foliateReaderRepository });
 
         expect(channel.registerMock).not.toHaveBeenCalled();
     });
@@ -118,7 +118,7 @@ describe('ReadingPositionService', () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
 
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
         expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
@@ -132,7 +132,7 @@ describe('ReadingPositionService', () => {
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
             .mockRejectedValue(new TypeError('a bug of our own'));
 
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
         expect(page.listSentOf('layoutSettled')).toHaveLength(1);

@@ -44,7 +44,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     }
 
     function unsetListeners(): void {
-        const bridge = page.graph.foliateReaderRepositoryImpl;
+        const bridge = page.graph.foliateReaderRepository;
         bridge.setDocumentLoadedListener(null as never);
         bridge.setActiveSectionLoadedListener(null as never);
         bridge.setWritingModeListener(null as never);
@@ -78,8 +78,8 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
     it('a relocate with no position listener still tells the page-changed listener', () => {
         const pageChanged = new CountingListener();
-        page.graph.foliateReaderRepositoryImpl.setPositionListener(null as never);
-        page.graph.foliateReaderRepositoryImpl.setPageChangedListener(pageChanged);
+        page.graph.foliateReaderRepository.setPositionListener(null as never);
+        page.graph.foliateReaderRepository.setPageChangedListener(pageChanged);
 
         page.relocate({});
 
@@ -88,7 +88,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     });
 
     it('a relocate with no page-changed listener ends without an error', () => {
-        page.graph.foliateReaderRepositoryImpl.setPageChangedListener(null as never);
+        page.graph.foliateReaderRepository.setPageChangedListener(null as never);
 
         page.relocate({});
 
@@ -97,8 +97,8 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
     it('a section loaded with no document-loaded listener still tells the active-section listener', () => {
         const activeSection = new CountingListener();
-        page.graph.foliateReaderRepositoryImpl.setDocumentLoadedListener(null as never);
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(activeSection);
+        page.graph.foliateReaderRepository.setDocumentLoadedListener(null as never);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(activeSection);
 
         loadInView(page.createSectionDocument());
 
@@ -107,7 +107,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     });
 
     it('a section loaded with no active-section listener ends without an error', () => {
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(null as never);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(null as never);
 
         loadInView(page.createSectionDocument());
 
@@ -116,8 +116,8 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
     it('a vertical section loaded with no writing-mode listener still tells the active-section listener', () => {
         const activeSection = new CountingListener();
-        page.graph.foliateReaderRepositoryImpl.setWritingModeListener(null as never);
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(activeSection);
+        page.graph.foliateReaderRepository.setWritingModeListener(null as never);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(activeSection);
         const doc = page.createSectionDocument();
         doc.body.style.writingMode = 'vertical-rl';
 
@@ -130,8 +130,8 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     it('a section document with no window is horizontal: the writing-mode listener is told nothing and the load goes on', () => {
         const activeSection = new CountingListener();
         const writingMode = new CountingListener();
-        page.graph.foliateReaderRepositoryImpl.setActiveSectionLoadedListener(activeSection);
-        page.graph.foliateReaderRepositoryImpl.setWritingModeListener(writingMode);
+        page.graph.foliateReaderRepository.setActiveSectionLoadedListener(activeSection);
+        page.graph.foliateReaderRepository.setWritingModeListener(writingMode);
 
         loadInView(document.implementation.createHTMLDocument(''));
 
@@ -141,15 +141,15 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     });
 
     it('a page turn with no paint-confirmed listener completes', async () => {
-        page.graph.foliateReaderRepositoryImpl.setPaintConfirmedListener(null as never);
+        page.graph.foliateReaderRepository.setPaintConfirmedListener(null as never);
 
-        await expect(page.graph.foliateReaderRepositoryImpl.turnPageRightAsync()).resolves.not.toThrow();
+        await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();
     });
 
     it('a re-layout settling with no layout-settled listener logs nothing', async () => {
-        page.graph.foliateReaderRepositoryImpl.setLayoutSettledListener(null as never);
+        page.graph.foliateReaderRepository.setLayoutSettledListener(null as never);
 
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
         expect(errorSpy).not.toHaveBeenCalled();
@@ -157,9 +157,9 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
     it('a layout-settled listener that fails is logged with the failure, once', async () => {
         const failure = new Error('settle work failed');
-        page.graph.foliateReaderRepositoryImpl.setLayoutSettledListener(new FailingLayoutSettledListener(failure));
+        page.graph.foliateReaderRepository.setLayoutSettledListener(new FailingLayoutSettledListener(failure));
 
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
         expect(errorSpy.mock.calls).toEqual([['[LayoutSettled] settle failed:', failure]]);
@@ -178,7 +178,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
         page.relocate({});
         loadInView(page.createSectionDocument());
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
         expect(uncaught).toEqual([]);
@@ -201,7 +201,7 @@ describe('FoliateReaderRepositoryImpl re-layout settling after a relocate', () =
     });
 
     it('a relocate while a re-layout settles makes the settle wait for it', async () => {
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(140);
 
         page.relocate({});

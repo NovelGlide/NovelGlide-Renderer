@@ -50,11 +50,11 @@ import {
  */
 
 /**
- * Builds the service over [foliateReaderRepositoryImpl]. It registers its routes when built, and the
+ * Builds the service over [foliateReaderRepository]. It registers its routes when built, and the
  * tests reach it through them.
  */
-function buildReadAloudServiceOver(foliateReaderRepositoryImpl: FakeLaidOutSectionBridge): void {
-    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepositoryImpl as never, bookTextReadableService);
+function buildReadAloudServiceOver(foliateReaderRepository: FakeLaidOutSectionBridge): void {
+    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
 }
 
 const flutterChannelDataSource = new FakeFlutterChannel();
@@ -1073,8 +1073,8 @@ describe('ReadAloudService — empty replies and unknown sections', () => {
         ['readAloudSentences', (requestId) => ({ ...buildRequestFromSectionStart(requestId, 1), sectionHref: 'OEBPS/missing.xhtml' })],
         ['readAloudSentenceBefore', (requestId) => ({ ...buildRequestBefore(requestId, null), sectionHref: 'OEBPS/missing.xhtml' })],
     ])('answers %s for a section href the book does not have as failed, with a warning', async (route, buildRequest) => {
-        const foliateReaderRepositoryImpl = buildFoliateBridgeWith(layOutSectionDoc('<p>One.</p>'));
-        buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+        const foliateReaderRepository = buildFoliateBridgeWith(layOutSectionDoc('<p>One.</p>'));
+        buildReadAloudServiceOver(foliateReaderRepository);
 
         findHandler(route)(buildRequest('r-1'));
 
@@ -1082,7 +1082,7 @@ describe('ReadAloudService — empty replies and unknown sections', () => {
         expect(reply.route).toBe('readAloudSentencesFailed');
         expect(reply.data).toStrictEqual({ requestId: 'r-1' });
         expect(warn).toHaveBeenCalledWith(`${route}: no section named by the href`);
-        expect(foliateReaderRepositoryImpl.readLaidOutSectionAsync).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.readLaidOutSectionAsync).not.toHaveBeenCalled();
     });
 
     it.each<[string, (requestId: string) => unknown]>([
@@ -1310,12 +1310,12 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
     it('answers no sentence for each of five end chapters of only images, each laid out for its read', async () => {
         const ids = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'];
         const laidOut: number[] = [];
-        const foliateReaderRepositoryImpl = buildFoliateBridge(async (index) => {
+        const foliateReaderRepository = buildFoliateBridge(async (index) => {
             laidOut.push(index);
             return layOutSectionDoc(`<p><img alt=""/></p><p class="gone">ad ${index}</p>`);
         });
-        foliateReaderRepositoryImpl.view.book.sections = ids.map((id) => new FakeSpineSection(id));
-        buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+        foliateReaderRepository.view.book.sections = ids.map((id) => new FakeSpineSection(id));
+        buildReadAloudServiceOver(foliateReaderRepository);
 
         const sentencesPerChapter: unknown[][] = [];
         for (const [i, sectionHref] of ids.slice(1).entries()) {
@@ -1332,10 +1332,10 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
 
     it('reads the laid-out document, never the parsed one', async () => {
         const laidOut = layOutSectionDoc('<p>laid out</p>');
-        const foliateReaderRepositoryImpl = buildFoliateBridgeWith(laidOut);
+        const foliateReaderRepository = buildFoliateBridgeWith(laidOut);
         const createDocument = jest.fn(async () => layOutSectionDoc('<p>parsed, never sent</p>'));
-        foliateReaderRepositoryImpl.view.book.sections = SECTIONS.map(({ id }) => new FakeSpineSection(id, createDocument));
-        buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+        foliateReaderRepository.view.book.sections = SECTIONS.map(({ id }) => new FakeSpineSection(id, createDocument));
+        buildReadAloudServiceOver(foliateReaderRepository);
 
         askSentences(buildRequestFromSectionStart('r-1', 1));
 
@@ -1346,9 +1346,9 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
 
     it('finds a section whose file name foliate keeps escaped', async () => {
         const doc = layOutSectionDoc('<p>q</p>');
-        const foliateReaderRepositoryImpl = buildFoliateBridge(async () => doc);
-        foliateReaderRepositoryImpl.view.book.sections = [new FakeSpineSection('OEBPS/q%26a.xhtml')];
-        buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+        const foliateReaderRepository = buildFoliateBridge(async () => doc);
+        foliateReaderRepository.view.book.sections = [new FakeSpineSection('OEBPS/q%26a.xhtml')];
+        buildReadAloudServiceOver(foliateReaderRepository);
 
         askSentences({ ...buildRequestFromSectionStart('r-1', 1), sectionHref: 'OEBPS/q&a.xhtml' });
 
@@ -1363,7 +1363,7 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
             isSectionStart: true,
             isSectionEnd: true,
         });
-        expect(foliateReaderRepositoryImpl.readLaidOutSectionAsync).toHaveBeenCalledWith(0, expect.any(Function));
+        expect(foliateReaderRepository.readLaidOutSectionAsync).toHaveBeenCalledWith(0, expect.any(Function));
     });
 });
 

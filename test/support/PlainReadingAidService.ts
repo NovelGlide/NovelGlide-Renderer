@@ -13,6 +13,6 @@ export function createPlainReadingAidService(
 ): ReadingAidService {
     return new ReadingAidService({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl: new FakeBooklessFoliateBridge() as never,
+        foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
     });
 }

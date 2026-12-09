@@ -1,7 +1,7 @@
 import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import { View } from '@foliate/view.js';
 
-import { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { ReadingAidLanguageResolver } from './ReadingAidLanguageResolver';
 import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
@@ -83,7 +83,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
 /** What the container hands a `ReadingAidService`. */
 export interface ReadingAidServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -105,7 +105,7 @@ export interface ReadingAidServiceDependencies {
  */
 export class ReadingAidService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
 
     private readonly _blockReader = new BookTextBlockReader();
@@ -177,11 +177,11 @@ export class ReadingAidService {
 
     constructor({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
     }: ReadingAidServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
-        this._readingAidLanguageResolver = new ReadingAidLanguageResolver(foliateReaderRepositoryImpl);
+        this._foliateReaderRepository = foliateReaderRepository;
+        this._readingAidLanguageResolver = new ReadingAidLanguageResolver(foliateReaderRepository);
         this._flutterChannelDataSource.register('setReadingAid', this._setReadingAid.bind(this));
     }
 
@@ -216,7 +216,7 @@ export class ReadingAidService {
         if (!this._isEnabled) {
             return ReadingAidSpacingModeEnum.Off;
         }
-        // The same expression is in `FoliateReaderRepositoryImpl` and `TextMarkNegativeDrawer`.
+        // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawer`.
         if (doc.defaultView?.getComputedStyle(doc.body).writingMode === 'vertical-rl') {
             return ReadingAidSpacingModeEnum.Above;
         }
@@ -234,7 +234,7 @@ export class ReadingAidService {
      * draw, not kept.
      */
     get isDrawingZhuyinInDocument(): boolean {
-        return this._isEnabled && !this._foliateReaderRepositoryImpl.isFixedLayout && this._isZhuyinOverChinese;
+        return this._isEnabled && !this._foliateReaderRepository.isFixedLayout && this._isZhuyinOverChinese;
     }
 
     /**
@@ -379,7 +379,7 @@ export class ReadingAidService {
      * Called from `ReaderPageChangedService.onPageChanged` (active view only).
      */
     handlePageChanged(): void {
-        const { renderer } = this._foliateReaderRepositoryImpl.view;
+        const { renderer } = this._foliateReaderRepository.view;
         const content = renderer?.getContents()[0];
         if (content?.doc && content.overlayer) {
             this._drawVisible(content.doc, content.overlayer, content.index, renderer.page);
@@ -401,7 +401,7 @@ export class ReadingAidService {
     ): void {
         // A fixed-layout page is shown as the book drew it: no reading is drawn
         // over it, whatever its pages are (gotcha #43).
-        if (!this._isEnabled || this._isSuspended || this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (!this._isEnabled || this._isSuspended || this._foliateReaderRepository.isFixedLayout) {
             return;
         }
         const pageKey = `${activeIndex}:${page}`;
@@ -514,17 +514,17 @@ export class ReadingAidService {
     private _applySpacingToLoadedDocuments(): void {
         // A fixed-layout page is not text to draw readings over, and gives no
         // room for them: it is shown as the book drew it (gotcha #43).
-        if (this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayout) {
             return;
         }
         let isAnyChanged = false;
-        for (const { doc } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (this._applySpacingToDocument(doc)) {
                 isAnyChanged = true;
             }
         }
         if (isAnyChanged) {
-            this._foliateReaderRepositoryImpl.startLayoutSettleTimer();
+            this._foliateReaderRepository.startLayoutSettleTimer();
         }
     }
 
@@ -544,10 +544,10 @@ export class ReadingAidService {
         const isChanged = (this._spacingModeByDoc.get(doc) ?? ReadingAidSpacingModeEnum.Off)
             !== mode;
         this._spacingModeByDoc.set(doc, mode);
-        this._foliateReaderRepositoryImpl.applyRootClass(
+        this._foliateReaderRepository.applyRootClass(
             doc, ABOVE_ROOT_CLASS, mode === ReadingAidSpacingModeEnum.Above,
         );
-        this._foliateReaderRepositoryImpl.applyRootClass(
+        this._foliateReaderRepository.applyRootClass(
             doc, RIGHT_ROOT_CLASS, mode === ReadingAidSpacingModeEnum.Right,
         );
         return isChanged;
@@ -561,7 +561,7 @@ export class ReadingAidService {
      * (`_clearAll`): the page is unchanged but the generation (style / enabled) is.
      */
     private _reannotateActive(): void {
-        const { renderer } = this._foliateReaderRepositoryImpl.view;
+        const { renderer } = this._foliateReaderRepository.view;
         const content = renderer?.getContents()[0];
         if (content?.doc && content.overlayer) {
             this._drawVisible(content.doc, content.overlayer, content.index, renderer.page);
@@ -577,7 +577,7 @@ export class ReadingAidService {
         // active section: a preloaded sibling chapter keeps its overlay
         // otherwise and shows stale readings when navigated back to after a
         // toggle-off.
-        for (const { overlayer, doc } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { overlayer, doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (overlayer) {
                 this._clearDoc(doc, overlayer);
             }
@@ -638,7 +638,7 @@ export class ReadingAidService {
      */
     private _collectVisibleTextNodes(doc: Document): Text[] {
         return this._collectTextNodes(doc)
-            .filter((node) => this._foliateReaderRepositoryImpl.isNodeOnCurrentPage(node)
+            .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
                 && this._blockReader.isVisibleOnPage(node));
     }
 

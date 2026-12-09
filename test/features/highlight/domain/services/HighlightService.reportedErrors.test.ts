@@ -29,7 +29,7 @@ describe('HighlightService — errors foliate rejects with', () => {
     beforeEach(() => {
         reported.install();
         view = makeView();
-        service = new HighlightService({ flutterChannelDataSource: reported.flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        service = new HighlightService({ flutterChannelDataSource: reported.flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
     });
 
     afterEach(() => {

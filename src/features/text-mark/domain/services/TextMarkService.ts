@@ -1,7 +1,7 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
 import { TextMarkPageColorDto } from '../../data/data_transfer_objects/TextMarkPageColorDto';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
 import { TextMarkLayerMarksEntity } from '../entities/TextMarkLayerMarksEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
@@ -13,7 +13,7 @@ import { TEXT_MARK_PAGE_COLOR_VARIABLE, TextMarkPainter } from './TextMarkPainte
 /** What the container hands a `TextMarkService`. */
 export interface TextMarkServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
 
@@ -37,7 +37,7 @@ export interface TextMarkServiceDependencies {
  */
 export class TextMarkService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
     private readonly _painter: TextMarkPainter;
@@ -54,9 +54,9 @@ export class TextMarkService {
     /** The page colour last written; null until Flutter sends one. */
     private _pageColor: string | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl, readingAidService }: TextMarkServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository, readingAidService }: TextMarkServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
         this._painter = new TextMarkPainter(this._readingAidService);
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
@@ -81,7 +81,7 @@ export class TextMarkService {
         }
         this._pageColor = message.color;
         document.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, message.color);
-        for (const { doc } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._writePageColorOnDocument(doc);
         }
     }
@@ -107,7 +107,7 @@ export class TextMarkService {
         this.clearLayer(layer);
         const marks = new TextMarkLayerMarksEntity(ranges, style);
         this._layerMarksMap.set(layer, marks);
-        for (const { index, doc, overlayer } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { index, doc, overlayer } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._paintLayerInDocument(layer, marks, index, doc, overlayer ?? null);
         }
     }
@@ -121,7 +121,7 @@ export class TextMarkService {
         }
         this._layerMarksMap.delete(layer);
         this._drawnDocumentsMap.delete(layer);
-        for (const { index, doc, overlayer } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { index, doc, overlayer } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._painter.eraseLayerFromDocument(
                 layer,
                 marks.findRangesInSection(index),
@@ -138,7 +138,7 @@ export class TextMarkService {
      * again.
      */
     drawInNewlyLoadedDocuments(): void {
-        const loadedContents = this._foliateReaderRepositoryImpl.getAllLoadedContents();
+        const loadedContents = this._foliateReaderRepository.getAllLoadedContents();
         for (const { doc } of loadedContents) {
             this._writePageColorOnDocument(doc);
         }
@@ -159,7 +159,7 @@ export class TextMarkService {
      * stacks its drawings in the order added.
      */
     redrawLayersInDocument(doc: Document): void {
-        const content = this._foliateReaderRepositoryImpl.getAllLoadedContents()
+        const content = this._foliateReaderRepository.getAllLoadedContents()
             .find((loaded) => loaded.doc === doc);
         // The reading aid awaits its dictionaries before adding the readings;
         // the document may have been unloaded meanwhile.

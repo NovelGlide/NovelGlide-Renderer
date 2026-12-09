@@ -31,7 +31,7 @@ import { TextStyleService } from '../features/text-style/domain/services/TextSty
 export interface AppCradle {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
     readonly flutterLogDataSource: FlutterLogDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
     readonly foliatePatchDataSource: FoliatePatchDataSource;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
@@ -73,7 +73,7 @@ export class AppContainer {
         container.register({
             flutterChannelDataSource: asClass(FlutterChannelDataSource).singleton(),
             flutterLogDataSource: asClass(FlutterLogDataSource).singleton(),
-            foliateReaderRepositoryImpl: asClass(FoliateReaderRepositoryImpl).singleton(),
+            foliateReaderRepository: asClass(FoliateReaderRepositoryImpl).singleton(),
             foliatePatchDataSource: asClass(FoliatePatchDataSource).singleton(),
             foliateStaleColumnizeDataSource: asClass(FoliateStaleColumnizeDataSource).singleton(),
             foliateBlobDataSource: asClass(FoliateBlobDataSource).singleton(),
@@ -112,8 +112,8 @@ export class AppContainer {
         // Flutter sends, so each handler is ready.
         const flutterChannelDataSource = container.resolve('flutterChannelDataSource');
         window.communicationService = flutterChannelDataSource;
-        const foliateReaderRepositoryImpl = container.resolve('foliateReaderRepositoryImpl');
-        window.foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        const foliateReaderRepository = container.resolve('foliateReaderRepository');
+        window.foliateReaderRepository = foliateReaderRepository;
         container.resolve('readAloudService');
         container.resolve('textMarkService');
         container.resolve('searchService');
@@ -130,13 +130,13 @@ export class AppContainer {
 
         // One listener for each moment of foliate, all set before Flutter is told
         // the page is ready.
-        foliateReaderRepositoryImpl.setDocumentLoadedListener(container.resolve('readerDocumentLoadedService'));
-        foliateReaderRepositoryImpl.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
-        foliateReaderRepositoryImpl.setWritingModeListener(readingPositionService);
-        foliateReaderRepositoryImpl.setPositionListener(readingPositionService);
-        foliateReaderRepositoryImpl.setPageChangedListener(container.resolve('readerPageChangedService'));
-        foliateReaderRepositoryImpl.setPaintConfirmedListener(readingPositionService);
-        foliateReaderRepositoryImpl.setLayoutSettledListener(container.resolve('readerLayoutSettledService'));
+        foliateReaderRepository.setDocumentLoadedListener(container.resolve('readerDocumentLoadedService'));
+        foliateReaderRepository.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
+        foliateReaderRepository.setWritingModeListener(readingPositionService);
+        foliateReaderRepository.setPositionListener(readingPositionService);
+        foliateReaderRepository.setPageChangedListener(container.resolve('readerPageChangedService'));
+        foliateReaderRepository.setPaintConfirmedListener(readingPositionService);
+        foliateReaderRepository.setLayoutSettledListener(container.resolve('readerLayoutSettledService'));
 
         // Renderer → Flutter diagnostics bridge — after the parts, so their
         // construction-time logs still use the native console.

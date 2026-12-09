@@ -122,18 +122,18 @@ describe('ReadAloudService over a fixed-layout spread', () => {
     function buildServiceOverSpread(shown: number): [FakeSpreadBridge, FakeLoadedContent<FakeOverlayer>, FakeLoadedContent<FakeOverlayer>] {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
-        const foliateReaderRepositoryImpl = new FakeSpreadBridge([left, right], shown);
-        const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
-        const textMarkService = new TextMarkService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never, readingAidService });
-        buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepositoryImpl as never, textMarkService, new BookTextReadableService());
-        return [foliateReaderRepositoryImpl, left, right];
+        const foliateReaderRepository = new FakeSpreadBridge([left, right], shown);
+        const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
+        const textMarkService = new TextMarkService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never, readingAidService });
+        buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextReadableService());
+        return [foliateReaderRepository, left, right];
     }
 
     it.each([
         ['[S2] the right page', RIGHT_SECTION, 1],
         ['[S2] the left page', LEFT_SECTION, 0],
     ])('%s: the sentence is marked on its own page only, measured there, and the page is not turned', async (_name, section, markedIndex) => {
-        const [foliateReaderRepositoryImpl, ...pages] = buildServiceOverSpread(LEFT_SECTION);
+        const [foliateReaderRepository, ...pages] = buildServiceOverSpread(LEFT_SECTION);
         const node = pages[markedIndex].doc.getElementById('a')!.firstChild!;
 
         findHandler('readAloudHighlight')({
@@ -144,15 +144,15 @@ describe('ReadAloudService over a fixed-layout spread', () => {
 
         expect(pages.map((page) => listMarksOn(page).length > 0)).toEqual(markedIndex === 1 ? [false, true] : [true, false]);
         expect(answer).toMatchObject({ length: SENTENCE_TEXT.length, turns: [] });
-        expect(foliateReaderRepositoryImpl.followVoiceAsync.mock.calls.every(([move]) => move.target.index === section)).toBe(true);
+        expect(foliateReaderRepository.followVoiceAsync.mock.calls.every(([move]) => move.target.index === section)).toBe(true);
     });
 
     it('[S13] the section in view is the one the reader says it stands at, not the first document it holds', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
-        const foliateReaderRepositoryImpl = new FakeSpreadBridge([right, left], LEFT_SECTION);
+        const foliateReaderRepository = new FakeSpreadBridge([right, left], LEFT_SECTION);
 
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never).reportCurrentSection();
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportCurrentSection();
 
         expect(mockSend).toHaveBeenCalledWith('narrationCurrentSection', { sectionHref: 'OEBPS/p2.xhtml' });
     });

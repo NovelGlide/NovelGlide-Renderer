@@ -85,7 +85,7 @@ function buildSvgPage(index: number): FakeLoadedContent<SpyOverlayer> {
 
 /** The aid over [bridge], on, in [mode], with its first pass done. */
 async function startAidAsync(bridge: FakeShownBridge, mode: string): Promise<ReadingAidService> {
-    const service = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepositoryImpl: bridge as never });
+    const service = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: bridge as never });
     flutterChannelDataSource.receive('setReadingAid', { enabled: true, zhReadingMode: mode, language: 'auto', toneSandhi: true });
     await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
     return service;

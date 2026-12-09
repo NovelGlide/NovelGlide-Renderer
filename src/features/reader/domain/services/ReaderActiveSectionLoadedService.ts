@@ -1,5 +1,5 @@
 import type { BookOpenService } from '../../../book-open/domain/services/BookOpenService';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateActiveSectionLoadedListener } from '../../../../core/foliate/domain/repositories/FoliateActiveSectionLoadedListener';
 import type { FootnoteService } from '../../../footnote/domain/services/FootnoteService';
 import type { HighlightService } from '../../../highlight/domain/services/HighlightService';
@@ -8,7 +8,7 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
 
 /** What the container hands a `ReaderActiveSectionLoadedService`. */
 export interface ReaderActiveSectionLoadedServiceDependencies {
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly textStyleService: TextStyleService;
     readonly bookOpenService: BookOpenService;
     readonly highlightService: HighlightService;
@@ -21,7 +21,7 @@ export interface ReaderActiveSectionLoadedServiceDependencies {
  * its own load and on every chapter swap, which replays one.
  */
 export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoadedListener {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _textStyleService: TextStyleService;
     private readonly _bookOpenService: BookOpenService;
     private readonly _highlightService: HighlightService;
@@ -29,14 +29,14 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
     private readonly _readingAidService: ReadingAidService;
 
     constructor({
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         textStyleService,
         bookOpenService,
         highlightService,
         footnoteService,
         readingAidService,
     }: ReaderActiveSectionLoadedServiceDependencies) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._textStyleService = textStyleService;
         this._bookOpenService = bookOpenService;
         this._highlightService = highlightService;
@@ -57,8 +57,8 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
         // attach also re-syncs the section's highlights so swap-in
         // covers the case where create-overlay already fired during
         // preload with no listener attached.
-        this._highlightService.attachToView(this._foliateReaderRepositoryImpl.view);
-        this._footnoteService.attachToView(this._foliateReaderRepositoryImpl.view);
+        this._highlightService.attachToView(this._foliateReaderRepository.view);
+        this._footnoteService.attachToView(this._foliateReaderRepository.view);
 
         // Report the book's Han script (Hant/Hans/unknown) to Dart so it can
         // resolve the 'auto' reading mode. Runs regardless of the aid toggle —
@@ -67,7 +67,7 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
 
         // A fixed-layout page is not laid out in pages the reading aid
         // draws one at a time (gotcha #43).
-        if (this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayout) {
             return;
         }
 
@@ -76,6 +76,6 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
         // Draws phonetic readings onto foliate's SVG overlay layer only —
         // the section content DOM is never mutated (CFI-safe).
         this._readingAidService
-            .annotateActive(this._foliateReaderRepositoryImpl.view, doc);
+            .annotateActive(this._foliateReaderRepository.view, doc);
     }
 }

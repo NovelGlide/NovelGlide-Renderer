@@ -10,7 +10,7 @@ import type { ReadAloudSectionReplyDto } from '../../data/data_transfer_objects/
 import type { ReadAloudSentencesDto } from '../../data/data_transfer_objects/ReadAloudSentencesDto';
 import { ReadAloudSentencesFailedDto } from '../../data/data_transfer_objects/ReadAloudSentencesFailedDto';
 import type { ReadAloudSentencesRequestDto } from '../../data/data_transfer_objects/ReadAloudSentencesRequestDto';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudBlockCfiDataSource } from '../../data/data_sources/ReadAloudBlockCfiDataSource';
 import { ReadAloudReplyBuildException } from '../exceptions/ReadAloudReplyBuildException';
 import { ReadAloudSentenceSplitter } from './ReadAloudSentenceSplitter';
@@ -53,7 +53,7 @@ type ReadAloudSectionReplyBuilder<TReply extends ReadAloudSectionReplyDto> = (
  * read, and rejects only with what building the reply threw.
  */
 export class ReadAloudSentenceFinder {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _bookTextReadableService: BookTextReadableService;
 
     private readonly _splitter = new ReadAloudSentenceSplitter();
@@ -61,8 +61,8 @@ export class ReadAloudSentenceFinder {
     private readonly _cleaner = new ReadAloudTextCleaner();
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor(foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl, bookTextReadableService: BookTextReadableService) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+    constructor(foliateReaderRepository: FoliateReaderRepository, bookTextReadableService: BookTextReadableService) {
+        this._foliateReaderRepository = foliateReaderRepository;
         this._bookTextReadableService = bookTextReadableService;
     }
 
@@ -165,7 +165,7 @@ export class ReadAloudSentenceFinder {
         cfis: readonly string[],
         buildReply: ReadAloudSectionReplyBuilder<TReply>,
     ): Promise<TReply | ReadAloudSentencesFailedDto> {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         const index = this._sectionHrefResolver.findSectionIndex(view.book.sections, sectionHref);
         if (index === null) {
             console.warn(`${route}: no section named by the href`);
@@ -174,7 +174,7 @@ export class ReadAloudSentenceFinder {
         const cfiWriter = new ReadAloudBlockCfiDataSource(view.getCFI(index));
         try {
             const anchors = cfis.map((cfi) => view.resolveCFI(cfi).anchor);
-            return await this._foliateReaderRepositoryImpl.readLaidOutSectionAsync(
+            return await this._foliateReaderRepository.readLaidOutSectionAsync(
                 index,
                 (doc) => this._buildReplyAsync(
                     doc,

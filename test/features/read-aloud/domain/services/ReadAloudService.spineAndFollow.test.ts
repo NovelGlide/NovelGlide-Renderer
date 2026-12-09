@@ -174,9 +174,9 @@ function buildFoliateBridge(config: FakeApiConfig): FakeFollowBridge {
     return new FakeFollowBridge(config);
 }
 
-/** Builds the service over [foliateReaderRepositoryImpl], which registers the routes the tests send through. */
-function buildReadAloudServiceOver(foliateReaderRepositoryImpl: FakeFollowBridge): void {
-    buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+/** Builds the service over [foliateReaderRepository], which registers the routes the tests send through. */
+function buildReadAloudServiceOver(foliateReaderRepository: FakeFollowBridge): void {
+    buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 }
 
 describe('ReadAloudService — spine, follow by CFI', () => {
@@ -186,7 +186,7 @@ describe('ReadAloudService — spine, follow by CFI', () => {
 
     describe('readAloudSpine', () => {
         it('answers every spine section in order, by file name, marking the non-linear ones', () => {
-            const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig({
+            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
                 sections: [
                     new FakeSection('OEBPS/cover.xhtml'),
                     new FakeSection('OEBPS/notes.xhtml', 'no'),
@@ -194,7 +194,7 @@ describe('ReadAloudService — spine, follow by CFI', () => {
                     new FakeSection('OEBPS/ch1_split_001.xhtml', 'yes'),
                 ],
             }));
-            buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+            buildReadAloudServiceOver(foliateReaderRepository);
 
             findHandler('readAloudSpine')(undefined);
 
@@ -222,44 +222,44 @@ describe('ReadAloudService — spine, follow by CFI', () => {
         }
 
         function createFollowingService(): FakeFollowBridge {
-            const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig({
+            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
                 sections: [new FakeSection('a'), new FakeSection('b'), new FakeSection('c'), new FakeSection('d')],
                 contents: [new FakeLoadedContent(doc, 0)],
                 layout: findPageOf,
                 cfis,
             }));
-            buildReadAloudServiceOver(foliateReaderRepositoryImpl);
-            return foliateReaderRepositoryImpl;
+            buildReadAloudServiceOver(foliateReaderRepository);
+            return foliateReaderRepository;
         }
 
         it('does not move the reader when the position is on screen', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
 
             findHandler('narrationFollowCfi')({ cfi: 'onScreen' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
         });
 
         it('looks at the character the position names, not the whole paragraph', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
             const probe = jest.spyOn(Range.prototype, 'setEnd');
 
             findHandler('narrationFollowCfi')({ cfi: 'onScreen' });
 
             expect(probe).toHaveBeenCalledWith(expect.anything(), 2);
             probe.mockRestore();
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
         });
 
         it('navigates to a position that is off screen, resolving it in the destination document', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
 
             findHandler('narrationFollowCfi')({ cfi: 'offScreen' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
-            const target = foliateReaderRepositoryImpl.view.renderer.goTo.mock.calls[0][0];
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
+            const target = foliateReaderRepository.view.renderer.goTo.mock.calls[0][0];
             expect(target.index).toBe(0);
             const range = target.anchor(doc) as Range;
             expect(range.startContainer.textContent).toBe('bbbb');
@@ -267,75 +267,75 @@ describe('ReadAloudService — spine, follow by CFI', () => {
         });
 
         it('navigates when the position is in another section than the one in view', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
 
             findHandler('narrationFollowCfi')({ cfi: 'otherSection' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledWith(
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledWith(
                 expect.objectContaining({ index: 3 }),
             );
         });
 
         it('navigates when nothing is laid out', async () => {
-            const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig({ sections: [new FakeSection('a')], contents: [], cfis }));
-            buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({ sections: [new FakeSection('a')], contents: [], cfis }));
+            buildReadAloudServiceOver(foliateReaderRepository);
 
             findHandler('narrationFollowCfi')({ cfi: 'onScreen' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
         });
 
         it('joins a navigation to the same position already on its way', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
 
             findHandler('narrationFollowCfi')({ cfi: 'offScreen' });
             findHandler('narrationFollowCfi')({ cfi: 'offScreen' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
         });
 
         it('does not skip a pending navigation even when the position would be on screen', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
 
             findHandler('narrationFollowCfi')({ cfi: 'offScreen' });
             findHandler('narrationFollowCfi')({ cfi: 'onScreen' });
             await flushAsync();
 
             // The first navigation is superseded before it starts, the second one runs.
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo.mock.calls[0][0].anchor(doc).startContainer.textContent)
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
+            expect(foliateReaderRepository.view.renderer.goTo.mock.calls[0][0].anchor(doc).startContainer.textContent)
                 .toBe('aaaa');
         });
 
         it('warns and stays put on a position it cannot resolve', async () => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
             findHandler('narrationFollowCfi')({ cfi: 'garbage' });
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
             expect(warn).toHaveBeenCalledWith('[Narration] follow cfi failed', expect.anything());
             warn.mockRestore();
         });
 
         it.each([[null], [{}], [{ cfi: 5 }], [{ cfi: '' }]])('ignores a malformed payload %p', async (payload) => {
-            const foliateReaderRepositoryImpl = createFollowingService();
+            const foliateReaderRepository = createFollowingService();
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
             findHandler('narrationFollowCfi')(payload);
             await flushAsync();
 
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
             expect(warn).toHaveBeenCalledWith('narrationFollowCfi: malformed payload');
             warn.mockRestore();
         });
 
         it('judges a position at the very end of its text by the position itself', async () => {
-            const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig({
+            const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig({
                 sections: [new FakeSection('a')],
                 contents: [new FakeLoadedContent(doc, 0)],
                 layout: () => 1,
@@ -343,14 +343,14 @@ describe('ReadAloudService — spine, follow by CFI', () => {
                     atEnd: new FakeCfiTarget(0, (d: Document): [Node, number] => [d.body.children[0].firstChild!, 4]),
                 },
             }));
-            buildReadAloudServiceOver(foliateReaderRepositoryImpl);
+            buildReadAloudServiceOver(foliateReaderRepository);
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
             findHandler('narrationFollowCfi')({ cfi: 'atEnd' });
             await flushAsync();
 
             expect(warn).not.toHaveBeenCalled();
-            expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+            expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
             warn.mockRestore();
         });
     });

@@ -2,15 +2,14 @@ import { BookOpenChapterLoadFailedDto } from '../../data/data_transfer_objects/B
 import { BookOpenMainDto } from '../../data/data_transfer_objects/BookOpenMainDto';
 import { BookOpenChapterLoadFailureEntity } from '../entities/BookOpenChapterLoadFailureEntity';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
-import { FoliateBookEntryDataSource } from '../../../../core/foliate/data/data_sources/FoliateBookEntryDataSource';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationService } from '../../../page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 
 /** What the container hands a `BookOpenService`. */
 export interface BookOpenServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readAloudService: ReadAloudService;
     readonly pageNavigationService: PageNavigationService;
 }
@@ -21,15 +20,12 @@ export interface BookOpenServiceDependencies {
  */
 export class BookOpenService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readAloudService: ReadAloudService;
     private readonly _pageNavigationService: PageNavigationService;
 
     /** Whether `main` has sent `loadDone`, so the Dart reader is in its loaded state. */
     private _isLoadDone: boolean = false;
-
-    /** The loader of the book being opened; set by `main`, before any section loads. */
-    private _bookEntryLoader: FoliateBookEntryDataSource | null = null;
 
     /**
      * A chapter refusal reported before `loadDone` — the opening chapter's —
@@ -47,12 +43,12 @@ export class BookOpenService {
 
     constructor({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         readAloudService,
         pageNavigationService,
     }: BookOpenServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._readAloudService = readAloudService;
         this._pageNavigationService = pageNavigationService;
 
@@ -68,9 +64,8 @@ export class BookOpenService {
      * it only sits preloaded.
      */
     reportChapterLoadFailure(sectionIndex: number): void {
-        const { book } = this._foliateReaderRepositoryImpl.view;
-        const sectionName = book.sections[sectionIndex].id;
-        const cause = this._bookEntryLoader!.findChapterLoadFailure(book, sectionName);
+        const sectionName = this._foliateReaderRepository.view.book.sections[sectionIndex].id;
+        const cause = this._foliateReaderRepository.findChapterLoadFailure(sectionIndex);
         if (cause === null || this._toldChapterLoadFailures.has(sectionName)) {
             // The section's document loaded, was refused naming no cause, or
             // Flutter was already told about it: there is nothing new to tell.
@@ -98,11 +93,7 @@ export class BookOpenService {
         // a failure — it falls back to the book start and still reaches
         // loadDone.
         try {
-            // The book's file list, then a foliate EPUB read through it one
-            // entry at a time — never the whole file (FoliateBookEntryDataSource).
-            const loader = await FoliateBookEntryDataSource.fetchAsync();
-            this._bookEntryLoader = loader;
-            await this._foliateReaderRepositoryImpl.openBookAsync(loader);
+            await this._foliateReaderRepository.openBookAsync();
             // Playback and availability belong to the native Dart player; the
             // renderer only paints the highlight the Dart clock points at. The
             // TOC titles go to Dart so the lock screen can name the chapter a
@@ -115,7 +106,7 @@ export class BookOpenService {
             // from a real saved position / bookmark that could not resolve —
             // the latter falls back to the book start and the user should be
             // told their location couldn't be opened.
-            const isDestinationUnresolved = await this._foliateReaderRepositoryImpl.goToStartAsync(destination);
+            const isDestinationUnresolved = await this._foliateReaderRepository.goToStartAsync(destination);
 
             // Disable native swipe handling — Flutter manages page turn
             // gestures and animation on the native side.

@@ -287,16 +287,16 @@ class FakeReader {
 
     /** The reader API the service, and the real `TextMarkService` it marks the text through, are built over. */
     buildApi(): FakeReaderBridge {
-        const foliateReaderRepositoryImpl = new FakeReaderBridge(this);
-        readerByApi.set(foliateReaderRepositoryImpl, this);
-        return foliateReaderRepositoryImpl;
+        const foliateReaderRepository = new FakeReaderBridge(this);
+        readerByApi.set(foliateReaderRepository, this);
+        return foliateReaderRepository;
     }
 
-    /** The real `TextMarkService` over [foliateReaderRepositoryImpl], built once for this reader. */
-    listTextMarksOver(foliateReaderRepositoryImpl: FakeReaderBridge): TextMarkService {
+    /** The real `TextMarkService` over [foliateReaderRepository], built once for this reader. */
+    listTextMarksOver(foliateReaderRepository: FakeReaderBridge): TextMarkService {
         if (this._textMarkService === null) {
-            const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
-            this._textMarkService = new TextMarkService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never, readingAidService });
+            const readingAidService = new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
+            this._textMarkService = new TextMarkService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never, readingAidService });
         }
         return this._textMarkService;
     }
@@ -305,15 +305,15 @@ class FakeReader {
 /** The reader by the API it built, so a test holding only the API finds what is built over it. */
 const readerByApi = new WeakMap<object, FakeReader>();
 
-/** Builds the service over [foliateReaderRepositoryImpl], which the reader built, with the real `TextMarkService` and the reader's finder. It registers its routes when built. */
-function buildReadAloudServiceOverApi(foliateReaderRepositoryImpl: FakeReaderBridge): ReadAloudService {
-    const reader = readerByApi.get(foliateReaderRepositoryImpl) as FakeReader;
-    return buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepositoryImpl as never, reader.listTextMarksOver(foliateReaderRepositoryImpl), reader.readableFinder);
+/** Builds the service over [foliateReaderRepository], which the reader built, with the real `TextMarkService` and the reader's finder. It registers its routes when built. */
+function buildReadAloudServiceOverApi(foliateReaderRepository: FakeReaderBridge): ReadAloudService {
+    const reader = readerByApi.get(foliateReaderRepository) as FakeReader;
+    return buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, reader.listTextMarksOver(foliateReaderRepository), reader.readableFinder);
 }
 
-/** A page change over [foliateReaderRepositoryImpl]: the reader draws the marks in the documents it loaded since. */
-function changePage(foliateReaderRepositoryImpl: FakeReaderBridge): void {
-    (readerByApi.get(foliateReaderRepositoryImpl) as FakeReader).listTextMarksOver(foliateReaderRepositoryImpl).drawInNewlyLoadedDocuments();
+/** A page change over [foliateReaderRepository]: the reader draws the marks in the documents it loaded since. */
+function changePage(foliateReaderRepository: FakeReaderBridge): void {
+    (readerByApi.get(foliateReaderRepository) as FakeReader).listTextMarksOver(foliateReaderRepository).drawInNewlyLoadedDocuments();
 }
 
 /** A section document laid out from [bodyHtml]; its fonts load at once unless [fontsLoaded] is false. */
@@ -519,15 +519,15 @@ describe('ReadAloudService highlighting', () => {
 
         it('keeps the sentence drawn once in a document it is drawn in, over page changes', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
-            const foliateReaderRepositoryImpl = new FakeReader([content]).buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = new FakeReader([content]).buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
             const drawings = content.overlayer!.add.mock.calls.length;
 
-            changePage(foliateReaderRepositoryImpl);
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(content.overlayer!.add).toHaveBeenCalledTimes(drawings);
@@ -538,14 +538,14 @@ describe('ReadAloudService highlighting', () => {
             + 'and draws it at the page change once it has one', async () => {
             const content = new FakeLoadedContent<FakeOverlayer>(layOutSection(THREE_SENTENCES_HTML).doc, SECTION_INDEX);
             installHighlightApi(content.doc);
-            const foliateReaderRepositoryImpl = new FakeReader([content]).buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = new FakeReader([content]).buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
 
             content.overlayer = new FakeOverlayer();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(content)).toEqual(['丁戊己。']);
@@ -654,12 +654,12 @@ describe('ReadAloudService highlighting', () => {
 
         it('draws nothing on a later page change after positions that could not be read', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
-            const foliateReaderRepositoryImpl = new FakeReader([content]).buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = new FakeReader([content]).buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
 
             sendHighlight(UNREADABLE_CFI, UNREADABLE_CFI);
             await flushAsync();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(warn).toHaveBeenCalledWith('readAloudHighlight: unreadable position');
@@ -1007,8 +1007,8 @@ describe('ReadAloudService highlighting', () => {
         it('does not measure the earlier of two highlights once its follow returns', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             const release = holdNextFollow();
             sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
@@ -1016,13 +1016,13 @@ describe('ReadAloudService highlighting', () => {
             await waitForPageTurnsAsync();
             await flushAsync();
             const cutBlocks = jest.spyOn(reader.readableFinder, 'listBlocksAsync');
-            foliateReaderRepositoryImpl.findPageIndexOfRect.mockClear();
+            foliateReaderRepository.findPageIndexOfRect.mockClear();
 
             release();
             await flushAsync();
 
             expect(cutBlocks).not.toHaveBeenCalled();
-            expect(foliateReaderRepositoryImpl.findPageIndexOfRect).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.findPageIndexOfRect).not.toHaveBeenCalled();
             expect(collectPageTurns()).toEqual([{
                 startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), length: 4, turns: [],
             }]);
@@ -1031,8 +1031,8 @@ describe('ReadAloudService highlighting', () => {
         it('does not measure a highlight cleared while it was following', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const cutBlocks = jest.spyOn(reader.readableFinder, 'listBlocksAsync');
             const node = findFirstText(content.doc, '#a');
             const release = holdNextFollow();
@@ -1043,7 +1043,7 @@ describe('ReadAloudService highlighting', () => {
             await flushAsync();
 
             expect(cutBlocks).not.toHaveBeenCalled();
-            expect(foliateReaderRepositoryImpl.findPageIndexOfRect).not.toHaveBeenCalled();
+            expect(foliateReaderRepository.findPageIndexOfRect).not.toHaveBeenCalled();
             expect(collectPageTurns()).toEqual([]);
         });
 
@@ -1081,8 +1081,8 @@ describe('ReadAloudService highlighting', () => {
         it('draws nothing on a page change after the highlight was cleared', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
@@ -1090,7 +1090,7 @@ describe('ReadAloudService highlighting', () => {
             sendClear();
             const reloaded = createContent(THREE_SENTENCES_HTML);
             reader.loaded.push(reloaded);
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(reloaded)).toEqual([]);
@@ -1101,17 +1101,17 @@ describe('ReadAloudService highlighting', () => {
         it('draws a newly loaded document of the section once, and does not answer again', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
 
             const reloaded = createContent(THREE_SENTENCES_HTML);
             reader.loaded.push(reloaded);
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect([content, reloaded].map(readMarkedTexts)).toEqual([['丁戊己。'], ['丁戊己。']]);
@@ -1121,16 +1121,16 @@ describe('ReadAloudService highlighting', () => {
 
         it('draws once a document of the section has its overlayer', async () => {
             const content = new FakeLoadedContent<FakeOverlayer>(layOutSection(THREE_SENTENCES_HTML).doc, SECTION_INDEX);
-            const foliateReaderRepositoryImpl = new FakeReader([content]).buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = new FakeReader([content]).buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
 
             content.overlayer = new FakeOverlayer();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(content)).toEqual(['丁戊己。']);
@@ -1140,15 +1140,15 @@ describe('ReadAloudService highlighting', () => {
         it('draws nothing in a newly loaded document of another section', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
             const node = findFirstText(content.doc, '#a');
             sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
             await waitForPageTurnsAsync();
 
             const other = createContent(THREE_SENTENCES_HTML, OTHER_SECTION_INDEX);
             reader.loaded.push(other);
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(other)).toEqual([]);
@@ -1156,10 +1156,10 @@ describe('ReadAloudService highlighting', () => {
 
         it('does nothing with nothing highlighted', async () => {
             const content = createContent(THREE_SENTENCES_HTML);
-            const foliateReaderRepositoryImpl = new FakeReader([content]).buildApi();
-            buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = new FakeReader([content]).buildApi();
+            buildReadAloudServiceOverApi(foliateReaderRepository);
 
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(content)).toEqual([]);
@@ -1340,8 +1340,8 @@ describe('ReadAloudService highlighting — the layout settled', () => {
     it('does not measure a sentence replaced while it followed once the follow returns', async () => {
         const content = createContent(THREE_SENTENCES_HTML);
         const reader = new FakeReader([content]);
-        const foliateReaderRepositoryImpl = reader.buildApi();
-        const service = buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+        const foliateReaderRepository = reader.buildApi();
+        const service = buildReadAloudServiceOverApi(foliateReaderRepository);
         const node = await highlightSecondSentenceAsync(content);
         const release = holdNextFollow();
         const remeasuring = service.remeasureAsync();
@@ -1350,36 +1350,36 @@ describe('ReadAloudService highlighting — the layout settled', () => {
         await flushAsync();
         // Only from here on: the new sentence's own first answer measures too.
         const cutBlocks = jest.spyOn(reader.readableFinder, 'listBlocksAsync');
-        foliateReaderRepositoryImpl.findPageIndexOfRect.mockClear();
+        foliateReaderRepository.findPageIndexOfRect.mockClear();
 
         release();
         await remeasuring;
         await flushAsync();
 
         expect(cutBlocks).not.toHaveBeenCalled();
-        expect(foliateReaderRepositoryImpl.findPageIndexOfRect).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.findPageIndexOfRect).not.toHaveBeenCalled();
         expect(collectPageTurns()).toHaveLength(2);
     });
 
     it('does not measure a sentence cleared while it followed once the follow returns', async () => {
         const content = createContent(THREE_SENTENCES_HTML);
         const reader = new FakeReader([content]);
-        const foliateReaderRepositoryImpl = reader.buildApi();
-        const service = buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+        const foliateReaderRepository = reader.buildApi();
+        const service = buildReadAloudServiceOverApi(foliateReaderRepository);
         await highlightSecondSentenceAsync(content);
         await flushAsync();
         const release = holdNextFollow();
         const remeasuring = service.remeasureAsync();
         sendClear();
         const cutBlocks = jest.spyOn(reader.readableFinder, 'listBlocksAsync');
-        foliateReaderRepositoryImpl.findPageIndexOfRect.mockClear();
+        foliateReaderRepository.findPageIndexOfRect.mockClear();
 
         release();
         await remeasuring;
         await flushAsync();
 
         expect(cutBlocks).not.toHaveBeenCalled();
-        expect(foliateReaderRepositoryImpl.findPageIndexOfRect).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.findPageIndexOfRect).not.toHaveBeenCalled();
         expect(collectPageTurns()).toHaveLength(1);
     });
 
@@ -1444,16 +1444,16 @@ describe('ReadAloudService highlighting — the layout settled', () => {
         async () => {
             const content = createContent(THREE_SENTENCES_HTML);
             const reader = new FakeReader([content]);
-            const foliateReaderRepositoryImpl = reader.buildApi();
-            const service = buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+            const foliateReaderRepository = reader.buildApi();
+            const service = buildReadAloudServiceOverApi(foliateReaderRepository);
             await highlightSecondSentenceAsync(content);
             await service.remeasureAsync();
 
             const reloaded = createContent(THREE_SENTENCES_HTML);
             reader.loaded.push(reloaded);
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
             await flushAsync();
 
             expect(readMarkedTexts(reloaded)).toEqual(['丁戊己。']);
@@ -1857,12 +1857,12 @@ describe('ReadAloudService highlighting marking a whole element', () => {
         const other = createContent(ELEMENT_HTML, OTHER_SECTION_INDEX);
         const content = createContent(ELEMENT_HTML);
         const reader = new FakeReader([other]);
-        const foliateReaderRepositoryImpl = reader.buildApi();
-        buildReadAloudServiceOverApi(foliateReaderRepositoryImpl);
+        const foliateReaderRepository = reader.buildApi();
+        buildReadAloudServiceOverApi(foliateReaderRepository);
         mockFollowAnchor.mockImplementationOnce(async () => {
             reader.loaded.push(content);
             reader.active = content;
-            changePage(foliateReaderRepositoryImpl);
+            changePage(foliateReaderRepository);
         });
 
         highlightSentenceOf(content.doc, 'e1', 'e');

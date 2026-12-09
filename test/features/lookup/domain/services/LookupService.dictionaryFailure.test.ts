@@ -54,10 +54,10 @@ class TappableText {
                 return range;
             },
         });
-        const foliateReaderRepositoryImpl = new FakeLookupBridge([new FakeLoadedContent(this._doc, 0)]);
+        const foliateReaderRepository = new FakeLookupBridge([new FakeLoadedContent(this._doc, 0)]);
         this._service = new LookupService({
             flutterChannelDataSource,
-            foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never,
+            foliateReaderRepository: foliateReaderRepository as never,
             readingAidService: createPlainReadingAidService(flutterChannelDataSource),
         });
     }

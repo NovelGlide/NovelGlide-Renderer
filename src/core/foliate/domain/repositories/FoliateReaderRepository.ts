@@ -1,0 +1,159 @@
+import type { View } from '@foliate/view.js';
+
+import type { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLoadFailureCauseEnum';
+import type { FoliateGoToTargetEntity } from '../entities/FoliateGoToTargetEntity';
+import type { FoliateVoiceMoveEntity } from '../entities/FoliateVoiceMoveEntity';
+import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
+import type { FoliateActiveSectionLoadedListener } from './FoliateActiveSectionLoadedListener';
+import type { FoliateDocumentLoadedListener } from './FoliateDocumentLoadedListener';
+import type { FoliateLayoutSettledListener } from './FoliateLayoutSettledListener';
+import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
+import type { FoliatePaintConfirmedListener } from './FoliatePaintConfirmedListener';
+import type { FoliatePositionListener } from './FoliatePositionListener';
+import type { FoliateWritingModeListener } from './FoliateWritingModeListener';
+
+/** A page of one column. */
+export const SINGLE_COLUMN_COUNT = 1;
+
+/** A page of two columns side by side. */
+export const SPREAD_COLUMN_COUNT = 2;
+
+/**
+ * Everything the reader asks of foliate and hears from it: the view and its
+ * preload slots, opening a book, page turns and jumps, position, geometry and
+ * the time a re-layout takes to settle. It knows no Flutter message and no
+ * feature; what foliate does is told to one listener for each of seven
+ * moments, in the order foliate gives them. `FoliateReaderRepositoryImpl` is
+ * the one implementation; every layer above the data layer holds this.
+ */
+export interface FoliateReaderRepository {
+    /** Sets who is told that a section document loaded in any slot. */
+    setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void;
+
+    /** Sets who is told that the view in viewport loaded a section. */
+    setActiveSectionLoadedListener(listener: FoliateActiveSectionLoadedListener): void;
+
+    /** Sets who is told that the section in view changed its writing direction. */
+    setWritingModeListener(listener: FoliateWritingModeListener): void;
+
+    /** Sets who is told that the view in viewport relocated. */
+    setPositionListener(listener: FoliatePositionListener): void;
+
+    /** Sets who is told that the page in view changed. */
+    setPageChangedListener(listener: FoliatePageChangedListener): void;
+
+    /** Sets who is told that a navigation painted. */
+    setPaintConfirmedListener(listener: FoliatePaintConfirmedListener): void;
+
+    /** Sets who is told that a re-layout settled. */
+    setLayoutSettledListener(listener: FoliateLayoutSettledListener): void;
+
+    /** The `<foliate-view>` in viewport. */
+    readonly view: View;
+
+    /** Whether the open book is a fixed-layout one (gotcha #43); false until a book opens. */
+    readonly isFixedLayout: boolean;
+
+    /** The document of the section in view; null until the first one loads. */
+    readonly currentContentDoc: Document | null;
+
+    /** Every loaded section across all slots, each with its overlayer. */
+    getAllLoadedContents(): FoliateLoadedContent[];
+
+    /** Hands [read] section [index]'s laid-out document and resolves to what it returns. */
+    readLaidOutSectionAsync<T>(index: number, read: (doc: Document) => T | Promise<T>): Promise<T>;
+
+    /** The document of section [index] in the view in viewport; null when it holds none of it. */
+    findActiveDocument(index: number): Document | null;
+
+    /** The section in view (a fixed-layout spread's first page); null while none is laid out. */
+    findShownSectionIndex(): number | null;
+
+    /** The read-aloud voice reads section [index] now. */
+    followVoiceSection(index: number): void;
+
+    /** Read-aloud ended. */
+    releaseVoiceSections(): void;
+
+    /** Sets a root class on one document; the caller owns what the class means. */
+    applyRootClass(doc: Document, className: string, isOn: boolean): void;
+
+    /** Sets a root class on every loaded document. */
+    broadcastRootClass(className: string, isOn: boolean): void;
+
+    /**
+     * Opens the book the reader server lists in the view in viewport, read one
+     * entry at a time (gotcha #32), and applies what was set before it opened.
+     */
+    openBookAsync(): Promise<void>;
+
+    /**
+     * The cause the open book's latest load of section [sectionIndex] was
+     * refused with, which is why it shows blank; null when it loaded, or was
+     * refused naming no cause.
+     */
+    findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
+
+    /**
+     * Navigates to [destination], falling back to the start of the book, and
+     * resolves to whether [destination] was given and could not be resolved.
+     */
+    goToStartAsync(destination: string | null): Promise<boolean>;
+
+    /** Starts the window a re-layout settles in, or restarts it while one runs. */
+    startLayoutSettleTimer(): void;
+
+    /** How many columns, or fixed-layout pages, are on screen. */
+    getActualColumnCount(): number;
+
+    /** Whether the container could fit a spread; null before the first layout. */
+    readonly canRenderSpread: boolean | null;
+
+    /** Resolves once the latest navigation's destination is painted. */
+    waitForPaintCommitAsync(): Promise<void>;
+
+    /** Turns to the page on the left. */
+    turnPageLeftAsync(): Promise<void>;
+
+    /** Turns to the page on the right. */
+    turnPageRightAsync(): Promise<void>;
+
+    /** Turns to the next page in reading order. */
+    turnPageForwardAsync(): Promise<void>;
+
+    /** Turns to [target] once the page moves already asked for have landed. */
+    goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void>;
+
+    /** Moves the view where a voice reads, as [move] says; resolves to whether it arrived. */
+    followVoiceAsync(move: FoliateVoiceMoveEntity): Promise<boolean>;
+
+    /** [voice] stopped: the view is left where the reader puts it. */
+    stopFollowingVoice(voice: object): void;
+
+    /** Whether no page move, the reader's or a voice's, is waiting or on its way. */
+    readonly isViewSettled: boolean;
+
+    /** Whether a page turn or a voice's follow has not landed yet. */
+    readonly isPageMoving: boolean;
+
+    /** Navigates to [destination] (CFI, fraction or href); resolves to whether it could. */
+    gotoAsync(destination: string): Promise<boolean>;
+
+    /** Sets how many columns, at most, a page holds. */
+    setMaxColumnCount(count: number): void;
+
+    /** Sets the column width limit, in CSS pixels. */
+    setMaxInlineSize(pixels: number): void;
+
+    /** Whether the book renders in vertical-rl writing mode. */
+    readonly isVerticalRl: boolean;
+
+    /** Whether [node] is on the page in view. */
+    isNodeOnCurrentPage(node: Node): boolean;
+
+    /** Whether [rect], in section content space, overlaps the page in view. */
+    isRectOnCurrentPage(rect: DOMRect): boolean;
+
+    /** Which page [rect] starts on, counted from the page in view. */
+    findPageIndexOfRect(rect: DOMRect): number;
+}

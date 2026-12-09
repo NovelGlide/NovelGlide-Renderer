@@ -1,4 +1,4 @@
-import { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadingAidNotationEnum } from '../entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
 import { ReadingAidLanguageEnum } from '../entities/ReadingAidLanguageEnum';
@@ -25,14 +25,14 @@ const HANS_LANGUAGE_MARKERS = ['hans', '-cn', '-sg', '-my'];
  * does both.
  */
 export class ReadingAidLanguageResolver {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     // Effective book language, resolved once and cached.
     private _language: ReadingAidLanguageEnum = ReadingAidLanguageEnum.Auto;
     private _resolvedLanguage: ReadingAidLookupLanguageEnum | null = null;
 
-    constructor(foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+    constructor(foliateReaderRepository: FoliateReaderRepository) {
+        this._foliateReaderRepository = foliateReaderRepository;
     }
 
     /**
@@ -123,7 +123,7 @@ export class ReadingAidLanguageResolver {
 
     /** The first `dc:language` of the book, lower-cased; null when it lists none. */
     private _readBookLanguageTag(): string | null {
-        const raw = this._foliateReaderRepositoryImpl.view.book?.metadata?.language;
+        const raw = this._foliateReaderRepository.view.book?.metadata?.language;
         const tag = Array.isArray(raw) ? raw[0] : raw;
         return tag?.toLowerCase() ?? null;
     }

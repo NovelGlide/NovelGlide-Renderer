@@ -1,7 +1,7 @@
 import { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
 import { View, FoliateAnnotation } from '@foliate/view.js';
 
-import { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { HighlightDto } from '../../data/data_transfer_objects/HighlightDto';
 import { HighlightIdDto } from '../../data/data_transfer_objects/HighlightIdDto';
@@ -22,7 +22,7 @@ const STYLE_MAP: Record<string, OverlayerDrawFn> = {
 /** What the container hands a `HighlightService`. */
 export interface HighlightServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -40,7 +40,7 @@ export interface HighlightServiceDependencies {
  */
 export class HighlightService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     /**
      * All highlights keyed by their CFI value (used as foliate annotation key).
@@ -71,9 +71,9 @@ export class HighlightService {
      */
     private _attachedViews: WeakSet<View> = new WeakSet();
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl }: HighlightServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository }: HighlightServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._flutterChannelDataSource.register('loadHighlights', this._onLoadHighlights.bind(this));
         this._flutterChannelDataSource.register('addHighlight', this._onAddHighlight.bind(this));
         this._flutterChannelDataSource.register('removeHighlight', this._onRemoveHighlight.bind(this));
@@ -196,7 +196,7 @@ export class HighlightService {
         if (list === null) {
             return;
         }
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] loadHighlights count=${list.highlights.length}`);
 
         // Remove existing annotations from foliate.
@@ -225,7 +225,7 @@ export class HighlightService {
     }
 
     private _addHighlight(data: HighlightDto): void {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] addHighlight id=${data.id} cfi=${data.cfi}`);
         this._highlights.set(data.cfi, data);
         this._cfiToId.set(data.cfi, data.id);
@@ -247,7 +247,7 @@ export class HighlightService {
      */
     private _clearSelection(): void {
         this._hasActiveSelection = false;
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         for (const content of view.renderer.getContents()) {
             content.doc?.getSelection()?.removeAllRanges();
         }
@@ -262,7 +262,7 @@ export class HighlightService {
     }
 
     private _removeHighlight(id: string): void {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] removeHighlight id=${id}`);
         for (const [cfi, highlight] of this._highlights) {
             if (highlight.id === id) {
@@ -320,7 +320,7 @@ export class HighlightService {
         const text = sel.toString().trim();
         if (!text) return;
 
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
 
         // Build start CFI from the start of the selection range.
         const startRange = doc.createRange();

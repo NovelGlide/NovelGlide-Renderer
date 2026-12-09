@@ -34,7 +34,7 @@ describe('ReaderLayoutSettledService', () => {
 
     /** Lets the layout settle timer run out. */
     function settleLayoutAsync(): Promise<void> {
-        page.graph.foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        page.graph.foliateReaderRepository.startLayoutSettleTimer();
         return jest.advanceTimersByTimeAsync(1000);
     }
 
@@ -48,7 +48,7 @@ describe('ReaderLayoutSettledService', () => {
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync').mockImplementation(async () => {
             heard.push('measure');
         });
-        jest.spyOn(page.graph.foliateReaderRepositoryImpl, 'waitForPaintCommitAsync').mockImplementation(async () => {
+        jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync').mockImplementation(async () => {
             heard.push('paint');
         });
         page.sent.mockImplementation((route: string) => {
@@ -67,7 +67,7 @@ describe('ReaderLayoutSettledService', () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
         const pendingPaints: Array<() => void> = [];
-        jest.spyOn(page.graph.foliateReaderRepositoryImpl, 'waitForPaintCommitAsync').mockImplementation(
+        jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync').mockImplementation(
             () => new Promise<void>((resolve) => { pendingPaints.push(resolve); }),
         );
 
@@ -88,7 +88,7 @@ describe('ReaderLayoutSettledService', () => {
         page.sent.mockClear();
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
             .mockRejectedValue(new TypeError('a bug of our own'));
-        const waitsForPaint = jest.spyOn(page.graph.foliateReaderRepositoryImpl, 'waitForPaintCommitAsync');
+        const waitsForPaint = jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync');
 
         await settleLayoutAsync();
 

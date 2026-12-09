@@ -16,9 +16,9 @@ const mockSend = flutterChannelDataSource.sendMock;
 /** The reading aid the service asks which character can be looked up; every tap finds the one character under the finger. */
 const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
-/** What the container hands `LookupService`: [foliateReaderRepositoryImpl], the fake channel and the reading aid. */
-function buildLookupDependencies(foliateReaderRepositoryImpl: FakeLookupBridge): LookupServiceDependencies {
-    return { flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never, readingAidService: readingAid.service };
+/** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
+function buildLookupDependencies(foliateReaderRepository: FakeLookupBridge): LookupServiceDependencies {
+    return { flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service };
 }
 
 /**

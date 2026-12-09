@@ -29,9 +29,10 @@ import type { FoliatePageChangedListener } from '../../domain/repositories/Folia
 import type { FoliatePaintConfirmedListener } from '../../domain/repositories/FoliatePaintConfirmedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
+import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
+import type { FoliateReaderRepository } from '../../domain/repositories/FoliateReaderRepository';
+import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
-export const SINGLE_COLUMN_COUNT = 1;
-export const SPREAD_COLUMN_COUNT = 2;
 
 /**
  * A goto destination that is a reading-progress fraction (`0.5`). Only a
@@ -56,7 +57,7 @@ export interface FoliateReaderRepositoryImplDependencies {
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
-export class FoliateReaderRepositoryImpl {
+export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private readonly _coordinator: FoliatePreloadDataSource;
     private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
 
@@ -92,6 +93,9 @@ export class FoliateReaderRepositoryImpl {
     private _isVerticalRl: boolean = false;
 
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
+
+    /** What reads the open book's entries; set by `openBookAsync`, before any section loads. */
+    private _bookEntryLoader: FoliateBookEntryDataSource | null = null;
     /** `_onLink` bound once: adding the same function again is a no-op. */
     private readonly _onLinkEvent: EventListener;
     private readonly _textNodeMeasurer = new FoliateTextNodeDataSource();
@@ -335,7 +339,11 @@ export class FoliateReaderRepositoryImpl {
      * before it opened, so the first section lays out in the resolved column
      * count rather than a paginator default that would reflow later.
      */
-    public async openBookAsync(loader: FoliateBookEntryDataSource): Promise<void> {
+    public async openBookAsync(): Promise<void> {
+        // The book's file list, then a foliate EPUB read through it one entry
+        // at a time, never the whole file (gotcha #32).
+        const loader = await FoliateBookEntryDataSource.fetchAsync();
+        this._bookEntryLoader = loader;
         // Register listeners on every coordinator slot — both existing and
         // future. The relocate / load handlers filter on the active view
         // internally so prev / next slot events don't leak; per-doc handlers
@@ -399,6 +407,16 @@ export class FoliateReaderRepositoryImpl {
             this.view.getBoundingClientRect().width,
             this._requestedMaxInlineSize,
         );
+    }
+
+    /**
+     * The cause the open book's latest load of section [sectionIndex] was
+     * refused with; null when it loaded, was refused naming no cause, or no
+     * book is open.
+     */
+    public findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null {
+        const { book } = this.view;
+        return this._bookEntryLoader?.findChapterLoadFailure(book, book.sections[sectionIndex].id) ?? null;
     }
 
     /**

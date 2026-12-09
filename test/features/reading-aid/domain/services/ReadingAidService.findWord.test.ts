@@ -45,10 +45,10 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 
 /** The reading aid over a book of [language], the way the container builds it. */
 function makeReadingAidService(language: string | undefined): ReadingAidService {
-    const foliateReaderRepositoryImpl = new FakeLanguageBridge(language);
+    const foliateReaderRepository = new FakeLanguageBridge(language);
     return new ReadingAidService({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never,
+        foliateReaderRepository: foliateReaderRepository as never,
     });
 }
 

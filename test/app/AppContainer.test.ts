@@ -49,7 +49,7 @@ import { waitUntilAsync } from '../support/WaitUntil';
 const EXPECTED_REGISTRATIONS: readonly string[] = [
     'flutterChannelDataSource',
     'flutterLogDataSource',
-    'foliateReaderRepositoryImpl',
+    'foliateReaderRepository',
     'foliatePatchDataSource',
     'foliateStaleColumnizeDataSource',
     'foliateBlobDataSource',
@@ -180,7 +180,7 @@ function startPage(isBlobRegistryReal = false): StartedPage {
     mockStartupOrder.length = 0;
     mockContainers.length = 0;
     window.communicationService = undefined as never;
-    window.foliateReaderRepositoryImpl = undefined as never;
+    window.foliateReaderRepository = undefined as never;
     const app = document.createElement('div');
     app.id = 'app';
     document.body.appendChild(app);
@@ -368,11 +368,11 @@ describe('AppContainer', () => {
         expect(Object.keys(container.registrations)).not.toContain('readerApi');
     });
 
-    it('window.communicationService and window.foliateReaderRepositoryImpl are the container\'s instances', () => {
+    it('window.communicationService and window.foliateReaderRepository are the container\'s instances', () => {
         const { container } = startPage();
 
         expect(window.communicationService).toBe(container.resolve('flutterChannelDataSource'));
-        expect(window.foliateReaderRepositoryImpl).toBe(container.resolve('foliateReaderRepositoryImpl'));
+        expect(window.foliateReaderRepository).toBe(container.resolve('foliateReaderRepository'));
     });
 
     it('a message Flutter sends through window.communicationService reaches the registered route', () => {

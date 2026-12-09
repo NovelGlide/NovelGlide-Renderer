@@ -53,7 +53,7 @@ class FakeKindOfBookBridge {
 /** The right edge of the one box the mark over the whole sentence is drawn with, with the aid in zhuyin mode on a book of the given kind. */
 function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const service = new ReadingAidService({
-        flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeKindOfBookBridge(isFixedLayout) as never,
+        flutterChannelDataSource, foliateReaderRepository: new FakeKindOfBookBridge(isFixedLayout) as never,
     });
     flutterChannelDataSource.receive('setReadingAid', {
         enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'zh', toneSandhi: true,

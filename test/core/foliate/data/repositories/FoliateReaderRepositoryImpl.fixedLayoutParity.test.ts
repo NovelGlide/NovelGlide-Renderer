@@ -109,7 +109,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
     /** The reader asks for [count] columns in a container with room for two. */
     function ask(count: number): void {
         jest.spyOn(page.findActiveView(), 'getBoundingClientRect').mockReturnValue({ width: 1000 } as DOMRect);
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(count);
+        page.graph.foliateReaderRepository.setMaxColumnCount(count);
     }
 
     /**
@@ -412,7 +412,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         it('[B9] read-aloud asking for it reads it in a view of its own and leaves the spread in view where it is', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
 
-            const doc = await page.graph.foliateReaderRepositoryImpl.readLaidOutSectionAsync(1, (laidOut: Document) => laidOut);
+            const doc = await page.graph.foliateReaderRepository.readLaidOutSectionAsync(1, (laidOut: Document) => laidOut);
 
             expect(doc.body).not.toBeNull();
             expect(findShownSection()).toBe(0);
@@ -424,12 +424,12 @@ describe('a fixed-layout book as a reflowed one is', () => {
                 {}, '1@x', new FoliateGoToTargetEntity(1, () => document.createRange()), 0, false, () => undefined,
             );
 
-            await expect(page.graph.foliateReaderRepositoryImpl.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveException);
+            await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveException);
             const shownAfterRefusal = findShownSection();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect([shownAfterRefusal, findShownSection(), page.graph.foliateReaderRepositoryImpl.isViewSettled]).toEqual([0, 2, true]);
+            expect([shownAfterRefusal, findShownSection(), page.graph.foliateReaderRepository.isViewSettled]).toEqual([0, 2, true]);
         });
 
         it('[B9] the narration following into it logs one warning and says nothing to the reader, whose next turn goes on', async () => {
@@ -438,7 +438,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             warn.mockClear();
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-            await expect(new ReadAloudPageFollower(page.graph.foliateReaderRepositoryImpl)
+            await expect(new ReadAloudPageFollower(page.graph.foliateReaderRepository)
                 .followAnchorAsync(1, () => document.createRange(), '1@x')).resolves.toBeUndefined();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
@@ -562,8 +562,8 @@ describe('a fixed-layout book as a reflowed one is', () => {
 
             for (const section of [0, 6, 0, 6, 4, 2]) {
                 await askSentencesAsync(section);
-                page.graph.foliateReaderRepositoryImpl.followVoiceSection(section);
-                page.graph.foliateReaderRepositoryImpl.releaseVoiceSections();
+                page.graph.foliateReaderRepository.followVoiceSection(section);
+                page.graph.foliateReaderRepository.releaseVoiceSections();
             }
 
             expect(page.views.filter((view) => view.isConnected && view.getAttribute('data-slot') !== null).map((view) => view.getAttribute('data-slot')).sort())
@@ -585,7 +585,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             const next = findViewIn('next');
             page.sent.mockClear();
 
-            await page.graph.foliateReaderRepositoryImpl.followVoiceAsync(new FoliateVoiceMoveEntity(
+            await page.graph.foliateReaderRepository.followVoiceAsync(new FoliateVoiceMoveEntity(
                 {}, '5@x', new FoliateGoToTargetEntity(5, () => document.createRange()), 0, false, () => undefined,
             ));
             await settleRoundsAsync();

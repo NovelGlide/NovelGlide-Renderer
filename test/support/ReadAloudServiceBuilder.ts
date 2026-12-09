@@ -12,20 +12,20 @@ import { FakeTextMarkService } from './FakeTextMarkService';
  */
 export function buildReadAloudService(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepositoryImpl,
 ): ReadAloudService {
-    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepositoryImpl, new BookTextReadableService());
+    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository, new BookTextReadableService());
 }
 
 /** As {@link buildReadAloudService}, over the [bookTextReadableService] a test reads and spies on. */
 export function buildReadAloudServiceReading(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepositoryImpl,
     bookTextReadableService: BookTextReadableService,
 ): ReadAloudService {
     return buildReadAloudServiceMarking(
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         new FakeTextMarkService(),
         bookTextReadableService,
     );
@@ -34,13 +34,13 @@ export function buildReadAloudServiceReading(
 /** As {@link buildReadAloudService}, over the [textMarkService] a test draws through and the [bookTextReadableService] it reads through. */
 export function buildReadAloudServiceMarking(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepositoryImpl,
     textMarkService: TextMarkService,
     bookTextReadableService: BookTextReadableService,
 ): ReadAloudService {
     return new ReadAloudService({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         textMarkService,
         bookTextReadableService,
     });

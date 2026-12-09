@@ -108,7 +108,7 @@ describe('the reader page moves with preloaded sections', () => {
         FoliateBookEntryDataSource.fetchAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync));
         const { ReaderGraph } = require('../support/ReaderGraph');
         const graph = new ReaderGraph();
-        bridge = graph.foliateReaderRepositoryImpl;
+        bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
         mockSend = graph.flutterChannelDataSource.sendMock;
     });

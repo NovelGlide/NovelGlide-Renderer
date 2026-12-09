@@ -2,7 +2,7 @@ import type { FlutterChannelDataSource } from '../../../../core/flutter/data/dat
 import { ReadingPositionPaintConfirmedDto } from '../../data/data_transfer_objects/ReadingPositionPaintConfirmedDto';
 import { ReadingPositionStateDto } from '../../data/data_transfer_objects/ReadingPositionStateDto';
 import { ReadingPositionWritingModeDto } from '../../data/data_transfer_objects/ReadingPositionWritingModeDto';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliatePositionEntity } from '../../../../core/foliate/domain/entities/FoliatePositionEntity';
 import type { FoliatePaintConfirmedListener } from '../../../../core/foliate/domain/repositories/FoliatePaintConfirmedListener';
 import type { FoliatePositionListener } from '../../../../core/foliate/domain/repositories/FoliatePositionListener';
@@ -13,7 +13,7 @@ import { ReadingPositionBreadcrumbBuilder } from './ReadingPositionBreadcrumbBui
 /** What the container hands a `ReadingPositionService`. */
 export interface ReadingPositionServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -25,14 +25,14 @@ export interface ReadingPositionServiceDependencies {
 export class ReadingPositionService implements
     FoliateWritingModeListener, FoliatePositionListener, FoliatePaintConfirmedListener {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private readonly _breadcrumbBuilder = new ReadingPositionBreadcrumbBuilder();
     private readonly _sectionHrefResolver = new SharedSectionHrefResolver();
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl }: ReadingPositionServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository }: ReadingPositionServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
     }
 
     onWritingModeChanged(isVerticalRl: boolean): void {
@@ -44,7 +44,7 @@ export class ReadingPositionService implements
         const { tocItem } = detail;
         const breadcrumb: string | null = tocItem
             ? this._breadcrumbBuilder.findBreadcrumb(
-                this._foliateReaderRepositoryImpl.view.book.toc, tocItem.href,
+                this._foliateReaderRepository.view.book.toc, tocItem.href,
             )
             : '';
 
@@ -60,8 +60,8 @@ export class ReadingPositionService implements
             position.chapterTotalPage,
             position.isAtStart,
             position.isAtEnd,
-            this._foliateReaderRepositoryImpl.getActualColumnCount(),
-            this._foliateReaderRepositoryImpl.canRenderSpread,
+            this._foliateReaderRepository.getActualColumnCount(),
+            this._foliateReaderRepository.canRenderSpread,
             detail.fraction,
         ));
     }

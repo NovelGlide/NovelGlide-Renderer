@@ -1,4 +1,4 @@
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveException } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveException';
@@ -12,17 +12,17 @@ import { BookTextBlockReader } from '../../../../core/book-text/domain/services/
  * navigation.
  */
 export class ReadAloudPageFollower {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private readonly _blockReader = new BookTextBlockReader();
 
-    constructor(foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+    constructor(foliateReaderRepository: FoliateReaderRepository) {
+        this._foliateReaderRepository = foliateReaderRepository;
     }
 
     /** Drops the page move still waiting, so a fresh book never carries the prior one's. */
     stopFollowing(): void {
-        this._foliateReaderRepositoryImpl.stopFollowingVoice(this);
+        this._foliateReaderRepository.stopFollowingVoice(this);
     }
 
     /**
@@ -34,7 +34,7 @@ export class ReadAloudPageFollower {
      * be resolved.
      */
     followCfiAsync(cfi: string): Promise<void> {
-        const { index, anchor } = this._foliateReaderRepositoryImpl.view.resolveCFI(cfi);
+        const { index, anchor } = this._foliateReaderRepository.view.resolveCFI(cfi);
         return this.followAnchorAsync(index, anchor, `${index}@${cfi}`);
     }
 
@@ -50,7 +50,7 @@ export class ReadAloudPageFollower {
         if (this._isAnchorPlacedOffEveryPage(index, anchor)) {
             return Promise.resolve();
         }
-        if (this._foliateReaderRepositoryImpl.isViewSettled && this._isAnchorInView(index, anchor)) {
+        if (this._foliateReaderRepository.isViewSettled && this._isAnchorInView(index, anchor)) {
             return Promise.resolve();
         }
         return this._followToAsync(index, new ReadAloudFollowTargetEntity(key, anchor));
@@ -68,7 +68,7 @@ export class ReadAloudPageFollower {
         target: ReadAloudFollowTargetEntity,
     ): Promise<void> {
         try {
-            await this._foliateReaderRepositoryImpl.followVoiceAsync(new FoliateVoiceMoveEntity(
+            await this._foliateReaderRepository.followVoiceAsync(new FoliateVoiceMoveEntity(
                 this,
                 target.key,
                 new FoliateGoToTargetEntity(index, target.anchor),
@@ -100,12 +100,12 @@ export class ReadAloudPageFollower {
 
     /** Whether the first character at [anchor] is on the page in view. */
     private _isAnchorInView(index: number, anchor: (doc: Document) => Range): boolean {
-        const doc = this._foliateReaderRepositoryImpl.findActiveDocument(index);
+        const doc = this._foliateReaderRepository.findActiveDocument(index);
         if (doc === null) {
             return false;
         }
         const character = this._findFirstCharacter(anchor(doc));
-        return this._foliateReaderRepositoryImpl.isRectOnCurrentPage(character.getBoundingClientRect());
+        return this._foliateReaderRepository.isRectOnCurrentPage(character.getBoundingClientRect());
     }
 
     /**
@@ -115,7 +115,7 @@ export class ReadAloudPageFollower {
      * replaced the view) has no layout to judge by.
      */
     private _isAnchorPlacedOffEveryPage(index: number, anchor: (doc: Document) => Range): boolean {
-        const laidOut = this._foliateReaderRepositoryImpl.getAllLoadedContents()
+        const laidOut = this._foliateReaderRepository.getAllLoadedContents()
             .find((content) => content.index === index && content.doc.defaultView !== null);
         return laidOut !== undefined
             && this._blockReader.isPlacedOffEveryPage(

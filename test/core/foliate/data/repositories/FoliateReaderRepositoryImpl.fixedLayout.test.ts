@@ -205,7 +205,7 @@ describe('a fixed-layout book', () => {
             const renderer = openAsFixedLayout();
             jest.spyOn(page.findActiveView(), 'getBoundingClientRect')
                 .mockReturnValue({ width: 1000 } as DOMRect);
-            page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(800);
+            page.graph.foliateReaderRepository.setMaxInlineSize(800);
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
@@ -252,8 +252,8 @@ describe('a fixed-layout book', () => {
         });
 
         it.each([
-            ['setMaxColumnCount', 'max-column-count', (): void => page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2)],
-            ['setMaxInlineSize', 'max-inline-size', (): void => page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640)],
+            ['setMaxColumnCount', 'max-column-count', (): void => page.graph.foliateReaderRepository.setMaxColumnCount(2)],
+            ['setMaxInlineSize', 'max-inline-size', (): void => page.graph.foliateReaderRepository.setMaxInlineSize(640)],
         ])('%s writes no %s attribute on the renderer and starts no layout timer', async (_name, attribute, set) => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
@@ -267,8 +267,8 @@ describe('a fixed-layout book', () => {
         });
 
         it('the settings and the stylesheet cached before the book opened are not applied to its renderer either', async () => {
-            page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2);
-            page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640);
+            page.graph.foliateReaderRepository.setMaxColumnCount(2);
+            page.graph.foliateReaderRepository.setMaxInlineSize(640);
             const renderer = openAsFixedLayout();
 
             await page.graph.flutter.sendMainAsync({});
@@ -574,7 +574,7 @@ describe('a fixed-layout book', () => {
         /** The search service, which the reader's graph does not hold: it registers its routes when built. */
         function buildSearchService(): SearchService {
             return new SearchService({
-                flutterChannelDataSource: page.graph.flutterChannelDataSource, foliateReaderRepositoryImpl: page.graph.foliateReaderRepositoryImpl,
+                flutterChannelDataSource: page.graph.flutterChannelDataSource, foliateReaderRepository: page.graph.foliateReaderRepository,
             });
         }
 

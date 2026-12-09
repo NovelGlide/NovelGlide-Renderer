@@ -108,7 +108,7 @@ class RectAt {
 
 /** A bridge over a paged book, and the read-aloud service following on it. */
 class FollowingSpace {
-    constructor(readonly foliateReaderRepositoryImpl: PagedBookBridge, readonly service: ReadAloudService) {}
+    constructor(readonly foliateReaderRepository: PagedBookBridge, readonly service: ReadAloudService) {}
 }
 
 /** Where a CFI leads: the first section, and a range at the first character of the element [target] names. */
@@ -125,7 +125,7 @@ class FollowAnchorTarget implements FoliateCfiTarget {
 }
 
 describe('ReadAloudService reports the book', () => {
-    let foliateReaderRepositoryImpl: TocBridgeStub;
+    let foliateReaderRepository: TocBridgeStub;
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -138,8 +138,8 @@ describe('ReadAloudService reports the book', () => {
                 'EMPTY sections map — the bug was an unguarded `for...of` over a ' +
                 'null `book.toc` crashing book-open with "is not iterable"',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge(null, [], jest.fn());
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                foliateReaderRepository = buildTocBridge(null, [], jest.fn());
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
@@ -153,8 +153,8 @@ describe('ReadAloudService reports the book', () => {
                 'map without throwing, so the null guard does not change behavior ' +
                 'for the pre-existing empty-array case',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge([], [], jest.fn());
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                foliateReaderRepository = buildTocBridge([], [], jest.fn());
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
@@ -181,7 +181,7 @@ describe('ReadAloudService reports the book', () => {
                     }
                     return undefined;
                 });
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [
                         new TocItemStub('Chapter One', 'ch1.xhtml'),
                         // Same-section fragment entry — the section-level
@@ -192,7 +192,7 @@ describe('ReadAloudService reports the book', () => {
                     sections,
                     resolveHref,
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -213,8 +213,8 @@ describe('ReadAloudService reports the book', () => {
                 'guard missed; reportToc() does not throw and sends an EMPTY ' +
                 'sections map',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge(undefined, [], jest.fn());
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                foliateReaderRepository = buildTocBridge(undefined, [], jest.fn());
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
@@ -227,13 +227,13 @@ describe('ReadAloudService reports the book', () => {
                 'no section: its chapter is left out of the titles',
             () => {
                 const labelledByLanguage = Object.assign(new TocItemStub('', 'ch1.xhtml'), { label: { en: 'Chapter One' } });
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [labelledByLanguage],
                     [new BookSectionStub('OEBPS/ch1.xhtml')],
                     jest.fn().mockReturnValue({ index: 0 }),
                     jest.fn().mockReturnValue({ tocItem: null }),
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -245,8 +245,8 @@ describe('ReadAloudService reports the book', () => {
             '[EP]: a section id foliate keeps escaped (`%26`) is keyed ' +
                 'by its decoded file name, the form the Dart side speaks',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge([new TocItemStub('Q & A', 'OEBPS/q%26a.xhtml')], [new BookSectionStub('OEBPS/q%26a.xhtml')], jest.fn().mockReturnValue({ index: 0 }));
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                foliateReaderRepository = buildTocBridge([new TocItemStub('Q & A', 'OEBPS/q%26a.xhtml')], [new BookSectionStub('OEBPS/q%26a.xhtml')], jest.fn().mockReturnValue({ index: 0 }));
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -268,7 +268,7 @@ describe('ReadAloudService reports the book', () => {
                     decodeURI(href);
                     return { index: href === 'ch1.xhtml' ? 0 : 1 };
                 });
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [
                         new TocItemStub('100%', '100%.xhtml', [new TocItemStub('Part', 'ch2.xhtml')]),
                         new TocItemStub('Chapter One', 'ch1.xhtml'),
@@ -276,7 +276,7 @@ describe('ReadAloudService reports the book', () => {
                     [new BookSectionStub('OEBPS/ch1.xhtml'), new BookSectionStub('OEBPS/ch2.xhtml')],
                     resolveHref,
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
@@ -293,14 +293,14 @@ describe('ReadAloudService reports the book', () => {
             '[Error]: an error from resolveHref that is not a URIError ' +
                 'is a bug, not a book quirk, and still propagates',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [new TocItemStub('Chapter One', 'ch1.xhtml')],
                     [new BookSectionStub('OEBPS/ch1.xhtml')],
                     jest.fn(() => {
                         throw new TypeError('boom');
                     }),
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).toThrow(TypeError);
                 expect(mockSend).not.toHaveBeenCalled();
@@ -317,12 +317,12 @@ describe('ReadAloudService reports the book', () => {
                     href.split('#');
                     return { index: 0 };
                 });
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [new TocItemStub('Part One', null, [new TocItemStub('Chapter One', 'ch1.xhtml')])],
                     [new BookSectionStub('OEBPS/ch1.xhtml')],
                     resolveHref,
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
@@ -334,33 +334,33 @@ describe('ReadAloudService reports the book', () => {
         );
 
         it('a TOC entry is named by its label with the blanks around it cut off', () => {
-            foliateReaderRepositoryImpl = buildTocBridge(
+            foliateReaderRepository = buildTocBridge(
                 [new TocItemStub('  Chapter One ', 'ch1.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
                 jest.fn(() => ({ index: 0 })),
                 jest.fn(() => ({ tocItem: null })),
             );
 
-            buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never).reportToc();
+            buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportToc();
 
             expect(mockSend).toHaveBeenCalledWith('narrationToc', { sections: { 'OEBPS/ch1.xhtml': 'Chapter One' } });
         });
 
         it.each([[''], ['   ']])('a TOC entry whose label is blank (%j) names no section', (label) => {
-            foliateReaderRepositoryImpl = buildTocBridge(
+            foliateReaderRepository = buildTocBridge(
                 [new TocItemStub(label, 'ch1.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
                 jest.fn(() => ({ index: 0 })),
                 jest.fn(() => ({ tocItem: null })),
             );
 
-            buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never).reportToc();
+            buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportToc();
 
             expect(mockSend).toHaveBeenCalledWith('narrationToc', { sections: {} });
         });
 
         it('an error from resolveHref that is not a URIError reaches the caller as it is', () => {
-            foliateReaderRepositoryImpl = buildTocBridge(
+            foliateReaderRepository = buildTocBridge(
                 [new TocItemStub('Chapter One', 'ch1.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
                 jest.fn(() => {
@@ -368,7 +368,7 @@ describe('ReadAloudService reports the book', () => {
                 }),
                 jest.fn(() => ({ tocItem: null })),
             );
-            const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+            const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
             expect(() => service.reportToc()).toThrow(new TypeError('boom'));
             expect(mockSend).not.toHaveBeenCalled();
@@ -376,7 +376,7 @@ describe('ReadAloudService reports the book', () => {
 
         it('a TOC href foliate cannot decode is warned about once, without the href', () => {
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-            foliateReaderRepositoryImpl = buildTocBridge(
+            foliateReaderRepository = buildTocBridge(
                 [new TocItemStub('100%', '100%.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
                 jest.fn((href: string) => {
@@ -386,7 +386,7 @@ describe('ReadAloudService reports the book', () => {
                 jest.fn(() => ({ tocItem: null })),
             );
 
-            buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never).reportToc();
+            buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportToc();
 
             expect(warn.mock.calls).toEqual([['[Narration] TOC entry href could not be decoded; title skipped']]);
             warn.mockRestore();
@@ -400,7 +400,7 @@ describe('ReadAloudService reports the book', () => {
                 const getProgressOf = jest.fn((index: number) => ({
                     tocItem: index === 1 ? new TocItemStub(' Chapter One ', 'ch1.xhtml') : null,
                 }));
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [
                         new TocItemStub('Chapter One', 'ch1.xhtml'),
                         new TocItemStub('Chapter Two', 'ch2.xhtml'),
@@ -413,7 +413,7 @@ describe('ReadAloudService reports the book', () => {
                     jest.fn((href: string) => ({ index: href === 'ch1.xhtml' ? 0 : 2 })),
                     getProgressOf,
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -434,7 +434,7 @@ describe('ReadAloudService reports the book', () => {
                 '(undefined), or under an entry with a blank label, is left out',
             () => {
                 const tocItems = [null, undefined, new TocItemStub('  ', 'x.xhtml')];
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [],
                     [
                         new BookSectionStub('OEBPS/cover.xhtml'),
@@ -444,7 +444,7 @@ describe('ReadAloudService reports the book', () => {
                     jest.fn(),
                     jest.fn((index: number) => ({ tocItem: tocItems[index] })),
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -456,13 +456,13 @@ describe('ReadAloudService reports the book', () => {
             '[EP — fragment]: a TOC entry that links to an anchor ' +
                 'inside a section (`ch3.xhtml#start`) names that section',
             () => {
-                foliateReaderRepositoryImpl = buildTocBridge(
+                foliateReaderRepository = buildTocBridge(
                     [new TocItemStub('Chapter Three', 'ch3.xhtml#start')],
                     [new BookSectionStub('OEBPS/ch3.xhtml')],
                     jest.fn((href: string) => (href === 'ch3.xhtml#start' ? { index: 0 } : undefined)),
                     jest.fn(),
                 );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
 
@@ -482,8 +482,8 @@ describe('ReadAloudService reports the book', () => {
             '[EP]: the section in view is reported by its decoded file ' +
                 'name, once per change',
             () => {
-                const foliateReaderRepositoryImpl = buildFoliateBridge([new BookSectionStub('OEBPS/q%26a%23b.xhtml')], 0);
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+                const foliateReaderRepository = buildFoliateBridge([new BookSectionStub('OEBPS/q%26a%23b.xhtml')], 0);
+                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportCurrentSection();
                 service.reportCurrentSection();
@@ -592,10 +592,10 @@ describe('ReadAloudService bringing the page back to a block to follow', () => {
         pages: PagedBookFake,
         targets: Record<string, FollowTarget>,
     ): FollowingSpace {
-        const foliateReaderRepositoryImpl = pages.buildApi();
-        foliateReaderRepositoryImpl.view.resolveCFI = (at: string): FoliateCfiTarget => new FollowAnchorTarget(at, targets[at]);
-        foliateReaderRepositoryImpl.isRectOnCurrentPage = (rect: RectAt): boolean => pages.place.page === targets[rect.at].page;
-        return new FollowingSpace(foliateReaderRepositoryImpl, buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never));
+        const foliateReaderRepository = pages.buildApi();
+        foliateReaderRepository.view.resolveCFI = (at: string): FoliateCfiTarget => new FollowAnchorTarget(at, targets[at]);
+        foliateReaderRepository.isRectOnCurrentPage = (rect: RectAt): boolean => pages.place.page === targets[rect.at].page;
+        return new FollowingSpace(foliateReaderRepository, buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never));
     }
 
     beforeEach(() => {
@@ -641,9 +641,9 @@ describe('ReadAloudService bringing the page back to a block to follow', () => {
 
         it('the page cannot come back to the block to follow: the follow ends quietly with the view where it was, and the next one goes to it', async () => {
             const pages = buildBook();
-            const { foliateReaderRepositoryImpl } = buildFollowingSpace(pages, { [cfi]: new FollowTarget('n2', 3) });
+            const { foliateReaderRepository } = buildFollowingSpace(pages, { [cfi]: new FollowTarget('n2', 3) });
             const failure = new Error('the turn failed');
-            foliateReaderRepositoryImpl.view.renderer.goTo.mockRejectedValueOnce(failure);
+            foliateReaderRepository.view.renderer.goTo.mockRejectedValueOnce(failure);
 
             followCfi(cfi);
             await settleAsync();
@@ -657,9 +657,9 @@ describe('ReadAloudService bringing the page back to a block to follow', () => {
 
         it('something other than a page move fails while the block is followed: the error is logged for Flutter, not warned', async () => {
             const pages = buildBook();
-            const { foliateReaderRepositoryImpl } = buildFollowingSpace(pages, { [cfi]: new FollowTarget('n2', 3) });
+            const { foliateReaderRepository } = buildFollowingSpace(pages, { [cfi]: new FollowTarget('n2', 3) });
             const programmingError = new TypeError('no view');
-            foliateReaderRepositoryImpl.followVoiceAsync = () => Promise.reject(programmingError);
+            foliateReaderRepository.followVoiceAsync = () => Promise.reject(programmingError);
 
             followCfi(cfi);
             await settleAsync();
@@ -672,7 +672,7 @@ describe('ReadAloudService bringing the page back to a block to follow', () => {
     // A new book ends what the old one still asked the view to do.
     it('a book is opened while a follow waits behind another: the waiting follow never turns the view', async () => {
         const pages = buildBook();
-        const { foliateReaderRepositoryImpl, service } = buildFollowingSpace(pages, {
+        const { foliateReaderRepository, service } = buildFollowingSpace(pages, {
             first: new FollowTarget('n2', 3),
             second: new FollowTarget('n3', 4),
             third: new FollowTarget('n0', 0),
@@ -688,7 +688,7 @@ describe('ReadAloudService bringing the page back to a block to follow', () => {
         landFirst();
         await settleAsync();
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+        expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
         expect(pages.place).toEqual({ section: 0, page: 3 });
     });
 });

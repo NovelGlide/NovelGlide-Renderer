@@ -166,13 +166,13 @@ describe('ReadAloudService following text no page shows', () => {
     // page stays.
     it('[defect] after the transparent paragraph, the paragraph moved out of the layout leaves the page where it is', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync('1#clear');
         await followCfiAsync('1#away');
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -181,12 +181,12 @@ describe('ReadAloudService following text no page shows', () => {
         ['squeezed into a box too small to see', 'squeezed'],
     ])('text %s does not bring back a page the reader turned away', async (_label, id) => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync(`1#${id}`);
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -194,54 +194,54 @@ describe('ReadAloudService following text no page shows', () => {
         ['the next sentence that shows', 'last'],
     ])('%s brings back a page the reader turned away', async (_label, id) => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync(`1#${id}`);
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo.mock.calls[0][0].index).toBe(1);
+        expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
+        expect(foliateReaderRepository.view.renderer.goTo.mock.calls[0][0].index).toBe(1);
     });
 
     it('text moved out of the layout in a section a slot has laid out does not turn there', async () => {
         const shown = layOut('<p id="before">上一章。</p>', SHEET);
         const next = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig(
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig(
             [new FakeLoadedContent(shown.doc, 0), new FakeLoadedContent(next.doc, 1)],
             isOnShownPage,
         ));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync('1#away');
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
     });
 
     it('a section whose only document has no window, as one whose frame left the page, is turned to: it cannot be judged', async () => {
         const shown = layOut('<p id="before">上一章。</p>', SHEET);
         const windowless = document.implementation.createHTMLDocument('section');
         windowless.body.innerHTML = CHAPTER;
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig(
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig(
             [new FakeLoadedContent(shown.doc, 0), new FakeLoadedContent(windowless, 1)],
             isOnShownPage,
         ));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync('1#away');
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+        expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
     });
 
     it('judges the first character a position names in a section document, whose nodes are the frame\'s own', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnShownPage));
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
         const probe = jest.spyOn(doc.defaultView!.Range.prototype, 'setEnd');
 
         await followCfiAsync('1#seen');
 
         expect(probe).toHaveBeenCalledWith(doc.getElementById('seen')!.firstChild, 1);
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.view.renderer.goTo).not.toHaveBeenCalled();
         probe.mockRestore();
     });
 });
@@ -251,12 +251,12 @@ describe('ReadAloudService following a position that starts in an element', () =
 
     it('turns to a paragraph a position names by the element itself, whose start has no characters to narrow', async () => {
         const { doc } = layOut(CHAPTER, SHEET);
-        const foliateReaderRepositoryImpl = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
-        foliateReaderRepositoryImpl.view.resolveCFI = () => new FakeElementItselfTarget(1, 'last');
-        buildReadAloudService(flutterChannelDataSource, foliateReaderRepositoryImpl as never);
+        const foliateReaderRepository = buildFoliateBridge(new FakeApiConfig([new FakeLoadedContent(doc, 1)], isOnNoPage));
+        foliateReaderRepository.view.resolveCFI = () => new FakeElementItselfTarget(1, 'last');
+        buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
         await followCfiAsync('1#last');
 
-        expect(foliateReaderRepositoryImpl.view.renderer.goTo).toHaveBeenCalledTimes(1);
+        expect(foliateReaderRepository.view.renderer.goTo).toHaveBeenCalledTimes(1);
     });
 });

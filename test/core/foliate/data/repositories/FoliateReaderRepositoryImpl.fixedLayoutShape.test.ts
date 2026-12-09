@@ -82,7 +82,7 @@ describe('how a fixed-layout book groups its pages', () => {
 
     /** The reader has asked for [count] columns. */
     function ask(count: number): void {
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(count);
+        page.graph.foliateReaderRepository.setMaxColumnCount(count);
     }
 
     describe('opening', () => {
@@ -187,7 +187,7 @@ describe('how a fixed-layout book groups its pages', () => {
             await page.settleAsync();
             page.findActiveView().close.mockClear();
 
-            page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(1000);
+            page.graph.foliateReaderRepository.setMaxInlineSize(1000);
             await page.settleAsync();
 
             const view = page.findActiveView();
@@ -275,7 +275,7 @@ describe('how a fixed-layout book groups its pages', () => {
 
         it.each([
             ['a request for two columns', (): void => ask(2)],
-            ['a new column limit', (): void => page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640)],
+            ['a new column limit', (): void => page.graph.foliateReaderRepository.setMaxInlineSize(640)],
             ['a resize of the container', (): void => page.reportContainerSize(1000, 700)],
         ])('does not read the container\'s width for a reflowed book on %s: no regroup is asked for', async (_name, change) => {
             openAsReflowed();

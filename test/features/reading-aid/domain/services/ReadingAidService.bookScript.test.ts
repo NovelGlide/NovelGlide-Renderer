@@ -38,10 +38,10 @@ class ScriptReporter {
     private readonly _service: ReadingAidService;
 
     constructor(language: unknown = undefined) {
-        const foliateReaderRepositoryImpl = makeFoliateBridgeWithLanguage(language);
+        const foliateReaderRepository = makeFoliateBridgeWithLanguage(language);
         this._service = new ReadingAidService({
             flutterChannelDataSource,
-            foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never,
+            foliateReaderRepository: foliateReaderRepository as never,
         });
     }
 
@@ -80,7 +80,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
     it('a page with no body, as a fixed-layout page of one SVG picture, has no text and the book language decides', () => {
         const service = new ReadingAidService({
             flutterChannelDataSource,
-            foliateReaderRepositoryImpl: makeFoliateBridgeWithLanguage('zh-TW') as never,
+            foliateReaderRepository: makeFoliateBridgeWithLanguage('zh-TW') as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
 
@@ -92,7 +92,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
     it('a page with no body in a book that names no language is of an unknown script', () => {
         const service = new ReadingAidService({
             flutterChannelDataSource,
-            foliateReaderRepositoryImpl: makeFoliateBridgeWithLanguage() as never,
+            foliateReaderRepository: makeFoliateBridgeWithLanguage() as never,
         });
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
 

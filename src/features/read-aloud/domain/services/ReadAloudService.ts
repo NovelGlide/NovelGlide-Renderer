@@ -1,6 +1,6 @@
 import type { BookTextReadableService } from '../../../../core/book-text/domain/services/BookTextReadableService';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import { ReadAloudElementRangesRequestDto } from '../../data/data_transfer_objects/ReadAloudElementRangesRequestDto';
 import { ReadAloudFollowCfiDto } from '../../data/data_transfer_objects/ReadAloudFollowCfiDto';
@@ -19,7 +19,7 @@ import { ReadAloudSentenceFinder } from './ReadAloudSentenceFinder';
 /** What the container hands a `ReadAloudService`. */
 export interface ReadAloudServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly textMarkService: TextMarkService;
     readonly bookTextReadableService: BookTextReadableService;
 }
@@ -55,23 +55,23 @@ export class ReadAloudService {
 
     constructor({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         textMarkService,
         bookTextReadableService,
     }: ReadAloudServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
         this._readAloudSentenceFinder = new ReadAloudSentenceFinder(
-            foliateReaderRepositoryImpl,
+            foliateReaderRepository,
             bookTextReadableService,
         );
-        this._readAloudPageFollower = new ReadAloudPageFollower(foliateReaderRepositoryImpl);
+        this._readAloudPageFollower = new ReadAloudPageFollower(foliateReaderRepository);
         this._readAloudHighlightPainter = new ReadAloudHighlightPainter(
-            foliateReaderRepositoryImpl,
+            foliateReaderRepository,
             textMarkService,
             this._readAloudPageFollower,
             bookTextReadableService,
         );
-        this._readAloudBookReporter = new ReadAloudBookReporter(foliateReaderRepositoryImpl);
+        this._readAloudBookReporter = new ReadAloudBookReporter(foliateReaderRepository);
 
         this._flutterChannelDataSource.register('readAloudSentences', this._onSentencesRequest.bind(this));
         this._flutterChannelDataSource.register('readAloudSentenceBefore', this._onSentenceBeforeRequest.bind(this));

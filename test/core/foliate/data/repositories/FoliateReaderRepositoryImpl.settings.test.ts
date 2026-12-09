@@ -35,20 +35,20 @@ describe('FoliateReaderRepositoryImpl settings', () => {
     }
 
     it('setMaxColumnCount gives every slot the count', () => {
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2);
+        page.graph.foliateReaderRepository.setMaxColumnCount(2);
 
         expect(listAttributeWrites('max-column-count')).toEqual(['2', '2', '2']);
     });
 
     it('setMaxInlineSize gives every slot the width as pixels', () => {
-        page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640);
+        page.graph.foliateReaderRepository.setMaxInlineSize(640);
 
         expect(listAttributeWrites('max-inline-size')).toEqual(['640', '640', '640']);
     });
 
     it('the slot the book opens in takes the latest count and width, though they were set before it opened', async () => {
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2);
-        page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640);
+        page.graph.foliateReaderRepository.setMaxColumnCount(2);
+        page.graph.foliateReaderRepository.setMaxInlineSize(640);
         page.renderer.setAttribute.mockClear();
 
         await page.graph.flutter.sendMainAsync({});
@@ -58,8 +58,8 @@ describe('FoliateReaderRepositoryImpl settings', () => {
     });
 
     it('the latest value wins for a slot built after several changes', async () => {
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2);
-        page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(1);
+        page.graph.foliateReaderRepository.setMaxColumnCount(2);
+        page.graph.foliateReaderRepository.setMaxColumnCount(1);
         page.renderer.setAttribute.mockClear();
 
         await page.graph.flutter.sendMainAsync({});
@@ -69,8 +69,8 @@ describe('FoliateReaderRepositoryImpl settings', () => {
     });
 
     it.each([
-        ['setMaxColumnCount', (): void => page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2)],
-        ['setMaxInlineSize', (): void => page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640)],
+        ['setMaxColumnCount', (): void => page.graph.foliateReaderRepository.setMaxColumnCount(2)],
+        ['setMaxInlineSize', (): void => page.graph.foliateReaderRepository.setMaxInlineSize(640)],
     ])('%s starts the layout timer, so layoutSettled follows', async (_name, set) => {
         set();
         await jest.advanceTimersByTimeAsync(1000);
@@ -79,8 +79,8 @@ describe('FoliateReaderRepositoryImpl settings', () => {
     });
 
     it.each([
-        ['setMaxColumnCount', (): void => page.graph.foliateReaderRepositoryImpl.setMaxColumnCount(2)],
-        ['setMaxInlineSize', (): void => page.graph.foliateReaderRepositoryImpl.setMaxInlineSize(640)],
+        ['setMaxColumnCount', (): void => page.graph.foliateReaderRepository.setMaxColumnCount(2)],
+        ['setMaxInlineSize', (): void => page.graph.foliateReaderRepository.setMaxInlineSize(640)],
     ])('%s sent before the view has a renderer starts no layout timer', async (_name, set) => {
         for (const view of page.views) {
             view.renderer = undefined;
@@ -96,6 +96,6 @@ describe('FoliateReaderRepositoryImpl settings', () => {
         '_spreadMode', '_maxInlineSize', '_gestureEnabled',
         '_attachSwipeBlocker', '_onSwipeBlock', 'setSpreadMode', 'setGestureEnabled',
     ])('the bridge holds no %s: that setting is Flutter\'s, and a service keeps it', (member) => {
-        expect(member in page.graph.foliateReaderRepositoryImpl).toBe(false);
+        expect(member in page.graph.foliateReaderRepository).toBe(false);
     });
 });

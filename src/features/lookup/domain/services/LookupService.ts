@@ -1,6 +1,6 @@
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
@@ -45,7 +45,7 @@ const TAPPED_CONTROL_SELECTOR = [
 /** What the container hands a `LookupService`. */
 export interface LookupServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
 
@@ -67,7 +67,7 @@ export interface LookupServiceDependencies {
  */
 export class LookupService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
 
     private readonly _blockReader = new BookTextBlockReader();
@@ -106,11 +106,11 @@ export class LookupService {
 
     constructor({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         readingAidService,
     }: LookupServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
         this._flutterChannelDataSource.register('clearLookupHighlight', this._onClearLookupHighlight.bind(this));
         this._flutterChannelDataSource.register('setLookupHighlightColor', this._setHighlightColor.bind(this));
@@ -269,7 +269,7 @@ export class LookupService {
         if (!content) {
             return;
         }
-        const cfi = this._foliateReaderRepositoryImpl.view.getCFI(content.index, range);
+        const cfi = this._foliateReaderRepository.view.getCFI(content.index, range);
         if (!cfi) {
             return;
         }
@@ -296,7 +296,7 @@ export class LookupService {
     }
 
     private _findContentOf(doc: Document) {
-        return this._foliateReaderRepositoryImpl.view.renderer
+        return this._foliateReaderRepository.view.renderer
             .getContents()
             .find((c) => c.doc === doc);
     }
@@ -426,7 +426,7 @@ export class LookupService {
      * land in.
      */
     private _clearHighlight(): void {
-        for (const content of this._foliateReaderRepositoryImpl.view.renderer.getContents()) {
+        for (const content of this._foliateReaderRepository.view.renderer.getContents()) {
             content.overlayer?.remove(LOOKUP_HIGHLIGHT_KEY);
         }
     }

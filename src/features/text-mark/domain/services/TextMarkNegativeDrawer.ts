@@ -122,7 +122,7 @@ export class TextMarkNegativeDrawer {
         // A range of a section document starts in a node of it.
         const doc = this._range.startContainer.ownerDocument!;
         // Whether the body computes to `vertical-rl` reads the computed style, which
-        // forces a layout; the same expression is in `FoliateReaderRepositoryImpl` and
+        // forces a layout; the same expression is in `FoliateReaderRepository` and
         // `ReadingAidService`.
         const isVertical = doc.defaultView
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';

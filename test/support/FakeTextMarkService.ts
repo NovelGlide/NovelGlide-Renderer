@@ -13,7 +13,7 @@ export class FakeTextMarkService extends TextMarkService {
     constructor() {
         super({
             flutterChannelDataSource: new FakeFlutterChannel(),
-            foliateReaderRepositoryImpl: new FakeBooklessFoliateBridge() as never,
+            foliateReaderRepository: new FakeBooklessFoliateBridge() as never,
             readingAidService: createPlainReadingAidService(),
         });
         jest.spyOn(this, 'setLayerRanges').mockImplementation(() => undefined);

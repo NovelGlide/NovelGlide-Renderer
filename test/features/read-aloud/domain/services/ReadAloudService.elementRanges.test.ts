@@ -97,14 +97,14 @@ function buildFoliateBridge(layOutAsync: (index: number) => Promise<Document>): 
 
 /** Builds the service over [doc] as section [INDEX]; every other section fails to lay out. */
 function serve(doc: Document): FakeLaidOutSectionBridge {
-    const foliateReaderRepositoryImpl = buildFoliateBridge(async (index) => {
+    const foliateReaderRepository = buildFoliateBridge(async (index) => {
         if (index !== INDEX) {
             throw new Error('section could not be laid out');
         }
         return doc;
     });
-    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepositoryImpl as never, bookTextReadableService);
-    return foliateReaderRepositoryImpl;
+    buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
+    return foliateReaderRepository;
 }
 
 function findHandler(route: string): (data: unknown) => void {
@@ -322,13 +322,13 @@ describe('ReadAloudService — readAloudElementRanges against readAloudSentences
     it('reads a section that is not on screen, by its href, and writes its own CFIs', async () => {
         const onScreen = layOutSectionDoc('<p id="a">On screen.</p>');
         const offScreen = layOutSectionDoc('<p id="a">Off screen.</p>');
-        const foliateReaderRepositoryImpl = buildFoliateBridge(async (index) => (index === 2 ? offScreen : onScreen));
-        buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepositoryImpl as never, bookTextReadableService);
+        const foliateReaderRepository = buildFoliateBridge(async (index) => (index === 2 ? offScreen : onScreen));
+        buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository as never, bookTextReadableService);
 
         const ranges = await askElementRangesAsync(['a'], 'OEBPS/ch2.xhtml');
 
-        expect(foliateReaderRepositoryImpl.readLaidOutSectionAsync).toHaveBeenCalledTimes(1);
-        expect(foliateReaderRepositoryImpl.readLaidOutSectionAsync.mock.calls[0][0]).toBe(2);
+        expect(foliateReaderRepository.readLaidOutSectionAsync).toHaveBeenCalledTimes(1);
+        expect(foliateReaderRepository.readLaidOutSectionAsync.mock.calls[0][0]).toBe(2);
         expect(ranges).toStrictEqual([{
             elementId: 'a',
             startCfi: writeCfiAt(buildTextNode(offScreen, 'Off screen.'), 0, 2),
@@ -525,13 +525,13 @@ describe('ReadAloudService — element and offset requests that cannot be answer
             cfi: 'epubcfi(/6/4!/4/2/1:2)',
         }],
     ])('drops a malformed %s request (%s) with a warning, never answering it', async (route, _case, payload) => {
-        const foliateReaderRepositoryImpl = serve(layOutSectionDoc('<p id="a">One.</p>'));
+        const foliateReaderRepository = serve(layOutSectionDoc('<p id="a">One.</p>'));
 
         findHandler(route)(payload);
         await flushAsync();
 
         expect(mockSend).not.toHaveBeenCalled();
-        expect(foliateReaderRepositoryImpl.readLaidOutSectionAsync).not.toHaveBeenCalled();
+        expect(foliateReaderRepository.readLaidOutSectionAsync).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledWith(`${route}: malformed payload`);
     });
 });

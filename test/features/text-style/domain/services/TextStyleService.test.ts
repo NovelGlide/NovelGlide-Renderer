@@ -47,7 +47,7 @@ describe('TextStyleService', () => {
 
         new TextStyleService({
             flutterChannelDataSource: channel,
-            foliateReaderRepositoryImpl: page.graph.foliateReaderRepositoryImpl,
+            foliateReaderRepository: page.graph.foliateReaderRepository,
             readingAidService: page.graph.readingAidService,
         });
 
@@ -199,7 +199,7 @@ describe('TextStyleService', () => {
         const other = page.createSectionDocument();
         reportLoadedDocuments([inView, other]);
         expect(inView.defaultView).toBeNull();
-        expect(page.graph.foliateReaderRepositoryImpl.currentContentDoc).toBe(inView);
+        expect(page.graph.foliateReaderRepository.currentContentDoc).toBe(inView);
 
         expect(() => page.graph.flutter.sendSetFontColor(FONT_COLOR)).not.toThrow();
 

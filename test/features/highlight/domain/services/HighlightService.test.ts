@@ -46,7 +46,7 @@ function makeView(): FakeAnnotationView {
  */
 function drawFunctionOf(style: string): unknown {
     const view = makeView();
-    const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+    const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
     receive('addHighlight', {
         id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style,
     });
@@ -119,7 +119,7 @@ describe('HighlightService — a malformed message from Dart', () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         view = makeView();
-        new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', GOOD);
         view.addAnnotation.mockClear();
     });
@@ -147,7 +147,7 @@ describe('HighlightService — a malformed message from Dart', () => {
 describe('HighlightService — an empty-string id', () => {
     it('addHighlight with id "" is stored and drawn, as the id of any other highlight is', () => {
         const view = makeView();
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
 
         receive('addHighlight', {
             id: '', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
@@ -171,7 +171,7 @@ describe('HighlightService — a tapped highlight', () => {
 
     it('tapping a highlight tells Flutter which one, and tapping where none is tells it nothing', () => {
         const view = makeView();
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', {
             id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
         });
@@ -198,7 +198,7 @@ describe('HighlightService — updateHighlight', () => {
 
     it('a new colour for a held highlight takes the old drawing off and draws it again in the new colour', () => {
         const view = makeView();
-        new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', {
             id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
         });
@@ -234,7 +234,7 @@ describe('HighlightService — restoring, loading and removing', () => {
 
     it('a section that loads gets only the highlights that resolve to it', () => {
         const view = new FakeAnnotationView({ index: 1 });
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', FIRST);
         service.attachToView(view);
         view.addAnnotation.mockClear();
@@ -249,7 +249,7 @@ describe('HighlightService — restoring, loading and removing', () => {
     it('a highlight whose position resolves to nothing is not drawn, and a section shown meanwhile is attached without error', () => {
         const view = new FakeAnnotationView(null);
         view.renderer.getContents.mockReturnValue([{ index: 0 }]);
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', FIRST);
         view.addAnnotation.mockClear();
 
@@ -262,7 +262,7 @@ describe('HighlightService — restoring, loading and removing', () => {
         const view = new FakeAnnotationView({ index: 1 });
         view.resolveNavigation.mockImplementation((cfi: string) => ({ index: cfi === CFI ? 1 : 2 }));
         view.renderer.getContents.mockReturnValue([{ index: 1 }, { index: 2 }]);
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         view.addAnnotation.mockClear();
@@ -276,7 +276,7 @@ describe('HighlightService — restoring, loading and removing', () => {
     });
 
     it('loading highlights logs how many arrived', () => {
-        new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(makeView()) as any });
+        new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(makeView()) as any });
 
         receive('loadHighlights', { highlights: [FIRST, SECOND] });
 
@@ -285,7 +285,7 @@ describe('HighlightService — restoring, loading and removing', () => {
 
     it('removing one highlight takes only that one off, logs its id, and leaves the other tappable', () => {
         const view = makeView();
-        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        const service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         service.attachToView(view);
@@ -337,7 +337,7 @@ describe('HighlightService — a selection that ends', () => {
         doc = frame.contentDocument as Document;
         doc.body.textContent = ' 鯨 ';
         view = new FakeSelectingView(doc);
-        service = new HighlightService({ flutterChannelDataSource, foliateReaderRepositoryImpl: new FakeAnnotationBridge(view) as any });
+        service = new HighlightService({ flutterChannelDataSource, foliateReaderRepository: new FakeAnnotationBridge(view) as any });
         service.attachSelectionListener(doc);
     });
 

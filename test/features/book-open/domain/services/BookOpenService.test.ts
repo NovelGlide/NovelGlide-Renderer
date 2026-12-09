@@ -37,10 +37,10 @@ describe('BookOpenService', () => {
     }
 
     it('registers the main route and no other', () => {
-        const { foliateReaderRepositoryImpl, readAloudService, pageNavigationService } = page.graph;
+        const { foliateReaderRepository, readAloudService, pageNavigationService } = page.graph;
         const channel = new FakeFlutterChannel();
 
-        new BookOpenService({ flutterChannelDataSource: channel, foliateReaderRepositoryImpl, readAloudService, pageNavigationService });
+        new BookOpenService({ flutterChannelDataSource: channel, foliateReaderRepository, readAloudService, pageNavigationService });
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0])).toEqual(['main']);
     });

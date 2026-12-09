@@ -63,26 +63,26 @@ describe('the bridge\'s answers about the page in view', () => {
 
             await relocateToAsync(renderer, 2);
 
-            expect(page.graph.foliateReaderRepositoryImpl.findShownSectionIndex()).toBe(2);
+            expect(page.graph.foliateReaderRepository.findShownSectionIndex()).toBe(2);
         });
 
         it('[S2] on a fixed-layout book none is in view before a spread is reported', () => {
             const renderer = openAsFixedLayout();
             renderer.getContents.mockReturnValue([{ index: 4 }]);
 
-            expect(page.graph.foliateReaderRepositoryImpl.findShownSectionIndex()).toBeNull();
+            expect(page.graph.foliateReaderRepository.findShownSectionIndex()).toBeNull();
         });
 
         it('[S2] on a free-layout book it is the section the paginator shows', () => {
             page.renderer.getContents.mockReturnValue([{ index: 3 }, { index: 4 }]);
 
-            expect(page.graph.foliateReaderRepositoryImpl.findShownSectionIndex()).toBe(3);
+            expect(page.graph.foliateReaderRepository.findShownSectionIndex()).toBe(3);
         });
 
         it('[S2] on a free-layout book none is in view while nothing is laid out', () => {
             page.renderer.getContents.mockReturnValue([]);
 
-            expect(page.graph.foliateReaderRepositoryImpl.findShownSectionIndex()).toBeNull();
+            expect(page.graph.foliateReaderRepository.findShownSectionIndex()).toBeNull();
         });
     });
 
@@ -97,11 +97,11 @@ describe('the bridge\'s answers about the page in view', () => {
             const renderer = openAsFixedLayout();
             Object.assign(renderer, { start: 800, size: 400 });
 
-            expect(page.graph.foliateReaderRepositoryImpl.isRectOnCurrentPage(rect)).toBe(true);
+            expect(page.graph.foliateReaderRepository.isRectOnCurrentPage(rect)).toBe(true);
         });
 
         it('[S3] on a free-layout book a rect of no size or outside the visible column is not', () => {
-            const bridge = page.graph.foliateReaderRepositoryImpl;
+            const bridge = page.graph.foliateReaderRepository;
 
             expect([
                 bridge.isRectOnCurrentPage(buildRect(500, 0)),
@@ -112,7 +112,7 @@ describe('the bridge\'s answers about the page in view', () => {
         });
 
         it('[S3] on a free-layout book in vertical-rl text the column runs down the page', () => {
-            const bridge = page.graph.foliateReaderRepositoryImpl;
+            const bridge = page.graph.foliateReaderRepository;
             (bridge as any)._isVerticalRl = true;
 
             expect([
@@ -132,11 +132,11 @@ describe('the bridge\'s answers about the page in view', () => {
             const renderer = openAsFixedLayout();
             Object.assign(renderer, { start: 800, size: 400 });
 
-            expect(page.graph.foliateReaderRepositoryImpl.findPageIndexOfRect(rect)).toBe(0);
+            expect(page.graph.foliateReaderRepository.findPageIndexOfRect(rect)).toBe(0);
         });
 
         it('[S3] on a free-layout book it counts the pages from the visible one', () => {
-            const bridge = page.graph.foliateReaderRepositoryImpl;
+            const bridge = page.graph.foliateReaderRepository;
 
             expect([
                 bridge.findPageIndexOfRect(buildRect(500, 0)),
@@ -147,7 +147,7 @@ describe('the bridge\'s answers about the page in view', () => {
 
         it('[S3] on a free-layout book with no page size every rect is on the visible page', () => {
             Object.assign(page.renderer, { size: 0 });
-            const bridge = page.graph.foliateReaderRepositoryImpl;
+            const bridge = page.graph.foliateReaderRepository;
 
             expect([
                 bridge.findPageIndexOfRect(buildRect(5000, 0)),

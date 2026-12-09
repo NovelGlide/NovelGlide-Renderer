@@ -4,7 +4,7 @@ import type { FlutterAppApi } from '../../core/flutter/types/flutter-app-api';
 
 declare global {
     interface Window {
-        foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+        foliateReaderRepository: FoliateReaderRepositoryImpl;
         communicationService: FlutterChannelDataSource;
         // Injected by Flutter's addJavaScriptChannel before the page loads.
         // Optional: on some WebViews (Chrome 150+) the injection lands a tick

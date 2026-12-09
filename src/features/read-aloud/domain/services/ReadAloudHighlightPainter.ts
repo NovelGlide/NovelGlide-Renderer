@@ -1,7 +1,7 @@
 import type { ReadAloudHighlightDto } from '../../data/data_transfer_objects/ReadAloudHighlightDto';
 import { ReadAloudPageTurnDto } from '../../data/data_transfer_objects/ReadAloudPageTurnDto';
 import { ReadAloudPageTurnsDto } from '../../data/data_transfer_objects/ReadAloudPageTurnsDto';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
 import { BookTextBlockReader } from '../../../../core/book-text/domain/services/BookTextBlockReader';
 import { ReadAloudTextPointLocator } from './ReadAloudTextPointLocator';
@@ -37,7 +37,7 @@ import type { BookTextPositionEntity } from '../../../../core/book-text/domain/e
  * they are measured again ({@link remeasureAsync}).
  */
 export class ReadAloudHighlightPainter {
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _textMarkService: TextMarkService;
     private readonly _readAloudPageFollower: ReadAloudPageFollower;
     private readonly _bookTextReadableService: BookTextReadableService;
@@ -53,12 +53,12 @@ export class ReadAloudHighlightPainter {
     private _markArrival: Promise<void> = Promise.resolve();
 
     constructor(
-        foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl,
+        foliateReaderRepository: FoliateReaderRepository,
         textMarkService: TextMarkService,
         readAloudPageFollower: ReadAloudPageFollower,
         bookTextReadableService: BookTextReadableService,
     ) {
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._textMarkService = textMarkService;
         this._readAloudPageFollower = readAloudPageFollower;
         this._bookTextReadableService = bookTextReadableService;
@@ -109,7 +109,7 @@ export class ReadAloudHighlightPainter {
             return null;
         }
         this._sentence = sentence;
-        this._foliateReaderRepositoryImpl.followVoiceSection(sentence.range.sectionIndex);
+        this._foliateReaderRepository.followVoiceSection(sentence.range.sectionIndex);
         this._mark(sentence);
         this._markArrival = this._followAsync(sentence);
         return this._answerOnArrivalAsync(sentence);
@@ -122,7 +122,7 @@ export class ReadAloudHighlightPainter {
     private _resolveSentence(
         highlight: ReadAloudHighlightDto,
     ): ReadAloudHighlightedSentenceEntity | null {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         let start: ReturnType<typeof view.resolveCFI>;
         let end: ReturnType<typeof view.resolveCFI>;
         try {
@@ -220,7 +220,7 @@ export class ReadAloudHighlightPainter {
      * none of it (a pair holds two sections).
      */
     private _findActiveDocumentOf(sentence: ReadAloudHighlightedSentenceEntity): Document | null {
-        return this._foliateReaderRepositoryImpl.findActiveDocument(sentence.range.sectionIndex);
+        return this._foliateReaderRepository.findActiveDocument(sentence.range.sectionIndex);
     }
 
     /** [sentence] measured in [doc]; null when it was replaced or cleared meanwhile. */
@@ -254,7 +254,7 @@ export class ReadAloudHighlightPainter {
         const range = this._findMarkedRange(sentence);
         const blocks = await this._bookTextReadableService.listBlocksAsync(
             doc,
-            this._foliateReaderRepositoryImpl.view.book,
+            this._foliateReaderRepository.view.book,
             range.sectionIndex,
         );
         const startLocator = new ReadAloudTextPointLocator(range.resolveStartInDocument(doc));
@@ -302,10 +302,10 @@ export class ReadAloudHighlightPainter {
             if (box.width === 0 && box.height === 0) {
                 return;
             }
-            const page = this._foliateReaderRepositoryImpl.findPageIndexOfRect(box);
+            const page = this._foliateReaderRepository.findPageIndexOfRect(box);
             if (previousPage !== null && page > previousPage) {
                 character.collapse(true);
-                const pageStartCfi = this._foliateReaderRepositoryImpl.view.getCFI(sectionIndex, character);
+                const pageStartCfi = this._foliateReaderRepository.view.getCFI(sectionIndex, character);
                 turns.push(new ReadAloudPageTurnDto(at, pageStartCfi));
             }
             previousPage = page;
@@ -320,7 +320,7 @@ export class ReadAloudHighlightPainter {
      */
     clearHighlight(): void {
         this._clear();
-        this._foliateReaderRepositoryImpl.releaseVoiceSections();
+        this._foliateReaderRepository.releaseVoiceSections();
     }
 
     private _clear(): void {

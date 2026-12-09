@@ -1,10 +1,10 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 
 /** What the container hands a `PageNavigationService`. */
 export interface PageNavigationServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -14,16 +14,16 @@ export interface PageNavigationServiceDependencies {
  */
 export class PageNavigationService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _isGestureEnabled: boolean = true;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl }: PageNavigationServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository }: PageNavigationServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
 
-        this._flutterChannelDataSource.register('prevPage', this._foliateReaderRepositoryImpl.turnPageLeftAsync.bind(this._foliateReaderRepositoryImpl));
-        this._flutterChannelDataSource.register('nextPage', this._foliateReaderRepositoryImpl.turnPageRightAsync.bind(this._foliateReaderRepositoryImpl));
+        this._flutterChannelDataSource.register('prevPage', this._foliateReaderRepository.turnPageLeftAsync.bind(this._foliateReaderRepository));
+        this._flutterChannelDataSource.register('nextPage', this._foliateReaderRepository.turnPageRightAsync.bind(this._foliateReaderRepository));
         this._flutterChannelDataSource.register('goto', this._gotoAsync.bind(this));
         this._flutterChannelDataSource.register('setGestureEnabled', this.setGestureEnabled.bind(this));
     }
@@ -62,7 +62,7 @@ export class PageNavigationService {
      * on its start-of-book fallback.
      */
     private async _gotoAsync(destination: string): Promise<void> {
-        if (!(await this._foliateReaderRepositoryImpl.gotoAsync(destination))) {
+        if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
             this.tellNavigationFailed();
         }
     }

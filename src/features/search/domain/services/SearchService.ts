@@ -3,7 +3,7 @@ import {
     SearchExcerpt, SearchResult, View,
 } from '@foliate/view.js';
 
-import { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import { SearchResultDto } from '../../data/data_transfer_objects/SearchResultDto';
 import { SearchResultListDto } from '../../data/data_transfer_objects/SearchResultListDto';
@@ -13,20 +13,20 @@ const SEARCH_PREFIX = 'foliate-search:';
 /** What the container hands a `SearchService`. */
 export interface SearchServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 export class SearchService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _currentCfi: string | null = null;
     private _searchController: AbortController | null = null;
     private _pendingRetryTimer: number | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl }: SearchServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository }: SearchServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._flutterChannelDataSource.register('searchInWholeBook', this.searchInWholeBookAsync.bind(this));
         this._flutterChannelDataSource.register('clearSearch', this.clearSearch.bind(this));
         this._flutterChannelDataSource.register('setCurrentSearchResult', this.setCurrentSearchResultAsync.bind(this));
@@ -42,7 +42,7 @@ export class SearchService {
      * inside the search throws (gotcha #37).
      */
     async searchInWholeBookAsync(q: string): Promise<void> {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         this._searchController?.abort();
         const controller = new AbortController();
         this._searchController = controller;
@@ -96,7 +96,7 @@ export class SearchService {
      * a one-time 'relocate' listener retries after the chapter loads.
      */
     async setCurrentSearchResultAsync(cfi: string): Promise<void> {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         console.log('[SearchService] setCurrentSearchResult called, cfi:', cfi);
 
         // Cancel any pending retry from a previous navigation.
@@ -230,7 +230,7 @@ export class SearchService {
      * Clear all search highlights from the book.
      */
     clearSearch(): void {
-        const { view } = this._foliateReaderRepositoryImpl;
+        const { view } = this._foliateReaderRepository;
         console.log('[SearchService] clearSearch called');
         this._cancelPendingRetry();
         this._currentCfi = null;

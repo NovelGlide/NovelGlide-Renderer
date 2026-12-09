@@ -76,13 +76,13 @@ const flutterChannelDataSource = new FakeFlutterChannel();
 
 /** A real reading aid over [reader]. */
 function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService {
-    const foliateReaderRepositoryImpl = reader as any;
-    return new ReadingAidService({ flutterChannelDataSource, foliateReaderRepositoryImpl });
+    const foliateReaderRepository = reader as any;
+    return new ReadingAidService({ flutterChannelDataSource, foliateReaderRepository });
 }
 
 /** The service over [reader], painting through a real painter and a real reading aid. */
 function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
-    return new TextMarkService({ flutterChannelDataSource, foliateReaderRepositoryImpl: reader as any, readingAidService: createReadingAidService(reader) });
+    return new TextMarkService({ flutterChannelDataSource, foliateReaderRepository: reader as any, readingAidService: createReadingAidService(reader) });
 }
 
 /**

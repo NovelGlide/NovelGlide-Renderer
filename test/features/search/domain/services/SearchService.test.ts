@@ -28,16 +28,16 @@ class FakeFoliateBridge {
 }
 
 describe('SearchService', () => {
-    let foliateReaderRepositoryImpl: FakeFoliateBridge;
+    let foliateReaderRepository: FakeFoliateBridge;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        foliateReaderRepositoryImpl = new FakeFoliateBridge();
+        foliateReaderRepository = new FakeFoliateBridge();
     });
 
     describe('constructor', () => {
         it('should register searchInWholeBook, clearSearch, and setCurrentSearchResult routes', () => {
-            new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+            new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
 
             expect(flutterChannelDataSource.registerMock).toHaveBeenCalledWith(
                 'searchInWholeBook',
@@ -72,9 +72,9 @@ describe('SearchService', () => {
                 yield 'done';
             })();
 
-            foliateReaderRepositoryImpl.view.search.mockReturnValue(mockSearchResults);
+            foliateReaderRepository.view.search.mockReturnValue(mockSearchResults);
 
-            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
             await service.searchInWholeBookAsync('query');
 
             expect(mockSend).toHaveBeenCalledWith('setSearchResultList', {
@@ -86,16 +86,16 @@ describe('SearchService', () => {
         });
 
         it('asks foliate for the query it was given', async () => {
-            foliateReaderRepositoryImpl.view.search.mockReturnValue((async function* () { yield 'done'; })());
+            foliateReaderRepository.view.search.mockReturnValue((async function* () { yield 'done'; })());
 
-            await new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never }).searchInWholeBookAsync('鯨');
+            await new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never }).searchInWholeBookAsync('鯨');
 
-            expect(foliateReaderRepositoryImpl.view.search).toHaveBeenCalledWith({ query: '鯨' });
+            expect(foliateReaderRepository.view.search).toHaveBeenCalledWith({ query: '鯨' });
         });
 
         it('keeps only section hits: skips progress reports and non-objects, '
             + 'gives a hit with no excerpt an empty one, and stops at done', async () => {
-            foliateReaderRepositoryImpl.view.search.mockReturnValue((async function* () {
+            foliateReaderRepository.view.search.mockReturnValue((async function* () {
                 yield { progress: 0.5 };
                 yield 7;
                 yield { index: 2, subitems: null };
@@ -104,7 +104,7 @@ describe('SearchService', () => {
                 yield { index: 4, subitems: [{ cfi: 'after-done', excerpt: { pre: '', match: 'x', post: '' } }] };
             })());
 
-            await new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never }).searchInWholeBookAsync('query');
+            await new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never }).searchInWholeBookAsync('query');
 
             expect(mockSend.mock.calls).toEqual([
                 ['setSearchResultList', { searchResultList: [{ cfi: 'bare', excerpt: '' }] }],
@@ -114,7 +114,7 @@ describe('SearchService', () => {
         it('drops the rest of a search a newer one replaced mid-way', async () => {
             let releaseOld!: () => void;
             const oldMayGoOn = new Promise<void>((resolve) => { releaseOld = resolve; });
-            foliateReaderRepositoryImpl.view.search
+            foliateReaderRepository.view.search
                 .mockReturnValueOnce((async function* () {
                     await oldMayGoOn;
                     yield { index: 0, subitems: [{ cfi: 'old', excerpt: { pre: '', match: 'o', post: '' } }] };
@@ -122,7 +122,7 @@ describe('SearchService', () => {
                 })())
                 .mockReturnValueOnce((async function* () { yield 'done'; })());
 
-            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
             const stale = service.searchInWholeBookAsync('old');
             await service.searchInWholeBookAsync('new');
             releaseOld();
@@ -152,9 +152,9 @@ describe('SearchService', () => {
 
             it('tells Flutter the search failed, sends no partial results, and logs the cause', async () => {
                 const cause = new TypeError('Load failed');
-                foliateReaderRepositoryImpl.view.search.mockReturnValue(searchThatThrows(cause));
+                foliateReaderRepository.view.search.mockReturnValue(searchThatThrows(cause));
 
-                const service = new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+                const service = new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
                 await expect(service.searchInWholeBookAsync('query')).resolves.toBeUndefined();
 
                 expect(mockSend.mock.calls).toEqual([['searchFailed']]);
@@ -164,11 +164,11 @@ describe('SearchService', () => {
             it('says nothing for a search a newer one has replaced', async () => {
                 let failSearch!: (error: unknown) => void;
                 const pending = new Promise<never>((_resolve, reject) => { failSearch = reject; });
-                foliateReaderRepositoryImpl.view.search
+                foliateReaderRepository.view.search
                     .mockReturnValueOnce((async function* () { await pending; })())
                     .mockReturnValueOnce((async function* () { yield 'done'; })());
 
-                const service = new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+                const service = new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
                 const stale = service.searchInWholeBookAsync('old');
                 await service.searchInWholeBookAsync('new');
                 failSearch(new TypeError('Load failed'));
@@ -196,8 +196,8 @@ describe('SearchService', () => {
 
         /** Has the view show a section whose overlayer is ready, and resolve the CFI to it. */
         function layOutSection(): void {
-            foliateReaderRepositoryImpl.view.renderer.getContents.mockReturnValue([{ index: 0, overlayer, doc: null }]);
-            foliateReaderRepositoryImpl.view.resolveNavigation.mockReturnValue({ index: 0, anchor: ANCHOR });
+            foliateReaderRepository.view.renderer.getContents.mockReturnValue([{ index: 0, overlayer, doc: null }]);
+            foliateReaderRepository.view.resolveNavigation.mockReturnValue({ index: 0, anchor: ANCHOR });
         }
 
         beforeEach(() => {
@@ -214,16 +214,16 @@ describe('SearchService', () => {
         it('a section that is laid out is marked at once, and nothing tries again later', async () => {
             layOutSection();
 
-            await new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never }).setCurrentSearchResultAsync(CFI);
+            await new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never }).setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(10_000);
 
             expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, Overlayer.highlight, { color: 'orange' }]]);
-            expect(foliateReaderRepositoryImpl.view.resolveNavigation).toHaveBeenCalledTimes(1);
+            expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(1);
         });
 
         it('a section that is laid out a little later is marked then, and no try follows', async () => {
-            foliateReaderRepositoryImpl.view.resolveNavigation.mockReturnValue(null);
-            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never });
+            foliateReaderRepository.view.resolveNavigation.mockReturnValue(null);
+            const service = new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never });
 
             await service.setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(50);
@@ -235,17 +235,17 @@ describe('SearchService', () => {
 
             jest.advanceTimersByTime(10_000);
             expect(overlayer.add).toHaveBeenCalledTimes(1);
-            expect(foliateReaderRepositoryImpl.view.resolveNavigation).toHaveBeenCalledTimes(3);
+            expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(3);
         });
 
         it('a section that never lays out is tried again ten times and then given up on', async () => {
-            foliateReaderRepositoryImpl.view.resolveNavigation.mockReturnValue(null);
+            foliateReaderRepository.view.resolveNavigation.mockReturnValue(null);
 
-            await new SearchService({ flutterChannelDataSource, foliateReaderRepositoryImpl: foliateReaderRepositoryImpl as never }).setCurrentSearchResultAsync(CFI);
+            await new SearchService({ flutterChannelDataSource, foliateReaderRepository: foliateReaderRepository as never }).setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(100_000);
 
             // The first try, then ten retries.
-            expect(foliateReaderRepositoryImpl.view.resolveNavigation).toHaveBeenCalledTimes(11);
+            expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(11);
             expect(overlayer.add).not.toHaveBeenCalled();
         });
     });

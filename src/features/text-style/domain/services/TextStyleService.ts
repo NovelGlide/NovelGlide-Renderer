@@ -1,12 +1,12 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import { SharedColorTransparencyDetector } from '../../../../core/shared/domain/services/SharedColorTransparencyDetector';
 
 /** What the container hands a `TextStyleService`. */
 export interface TextStyleServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
     readonly readingAidService: ReadingAidService;
 }
 
@@ -21,7 +21,7 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
  */
 export class TextStyleService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _readingAidService: ReadingAidService;
     private readonly _colorTransparencyDetector = new SharedColorTransparencyDetector();
 
@@ -32,11 +32,11 @@ export class TextStyleService {
 
     constructor({
         flutterChannelDataSource,
-        foliateReaderRepositoryImpl,
+        foliateReaderRepository,
         readingAidService,
     }: TextStyleServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
 
         this._flutterChannelDataSource.register('setFontColor', this._onSetFontColor.bind(this));
@@ -53,7 +53,7 @@ export class TextStyleService {
      * section never lays out in the book's own font size first.
      */
     applyStyleOnLoad(doc: Document): void {
-        this._foliateReaderRepositoryImpl.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
+        this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
     }
 
@@ -67,11 +67,11 @@ export class TextStyleService {
         // A fixed-layout page is shown as the book drew it: no stylesheet
         // reads these variables, and an SVG page has no `body` to judge
         // the colour from (gotcha #43).
-        if (this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayout) {
             return;
         }
         const fontColor = this._chooseFontColor();
-        for (const { doc } of this._foliateReaderRepositoryImpl.getAllLoadedContents()) {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._writeVariablesOnDocument(doc, fontColor);
         }
     }
@@ -117,12 +117,12 @@ export class TextStyleService {
             return;
         }
         this._isJustified = isJustified;
-        if (this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayout) {
             return;
         }
-        this._foliateReaderRepositoryImpl.broadcastRootClass(JUSTIFIED_ROOT_CLASS, isJustified);
-        if (this._foliateReaderRepositoryImpl.view.renderer) {
-            this._foliateReaderRepositoryImpl.startLayoutSettleTimer();
+        this._foliateReaderRepository.broadcastRootClass(JUSTIFIED_ROOT_CLASS, isJustified);
+        if (this._foliateReaderRepository.view.renderer) {
+            this._foliateReaderRepository.startLayoutSettleTimer();
         }
     }
 
@@ -134,9 +134,9 @@ export class TextStyleService {
      */
     private _relayoutAfterDrag(): void {
         this.applyStyleToLoadedDocuments();
-        if (this._foliateReaderRepositoryImpl.view.renderer && !this._foliateReaderRepositoryImpl.isFixedLayout) {
+        if (this._foliateReaderRepository.view.renderer && !this._foliateReaderRepository.isFixedLayout) {
             this._readingAidService.handleBaseStyleChanging();
-            this._foliateReaderRepositoryImpl.startLayoutSettleTimer();
+            this._foliateReaderRepository.startLayoutSettleTimer();
         }
     }
 
@@ -160,7 +160,7 @@ export class TextStyleService {
      * own text colour stays (`inherit`).
      */
     private _chooseFontColor(): string {
-        const { currentContentDoc } = this._foliateReaderRepositoryImpl;
+        const { currentContentDoc } = this._foliateReaderRepository;
         if (currentContentDoc) {
             // A document whose frame is gone has no window to compute a style in.
             const computedStyle = currentContentDoc.defaultView

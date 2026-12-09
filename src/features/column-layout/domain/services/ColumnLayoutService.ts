@@ -2,13 +2,13 @@ import { ColumnLayoutMaxInlineSizeDto } from '../../data/data_transfer_objects/C
 import { ColumnLayoutSpreadModeDto } from '../../data/data_transfer_objects/ColumnLayoutSpreadModeDto';
 import { ColumnLayoutSpreadModeEnum } from '../entities/ColumnLayoutSpreadModeEnum';
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
-import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
-import type { FoliateReaderRepositoryImpl } from '../../../../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 
 /** What the container hands a `ColumnLayoutService`. */
 export interface ColumnLayoutServiceDependencies {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
-    readonly foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    readonly foliateReaderRepository: FoliateReaderRepository;
 }
 
 /**
@@ -19,7 +19,7 @@ export interface ColumnLayoutServiceDependencies {
  */
 export class ColumnLayoutService {
     private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-    private readonly _foliateReaderRepositoryImpl: FoliateReaderRepositoryImpl;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
 
     private _spreadMode: ColumnLayoutSpreadModeEnum = ColumnLayoutSpreadModeEnum.Single;
 
@@ -29,9 +29,9 @@ export class ColumnLayoutService {
      */
     private _maxInlineSize: number | null = null;
 
-    constructor({ flutterChannelDataSource, foliateReaderRepositoryImpl }: ColumnLayoutServiceDependencies) {
+    constructor({ flutterChannelDataSource, foliateReaderRepository }: ColumnLayoutServiceDependencies) {
         this._flutterChannelDataSource = flutterChannelDataSource;
-        this._foliateReaderRepositoryImpl = foliateReaderRepositoryImpl;
+        this._foliateReaderRepository = foliateReaderRepository;
 
         this._flutterChannelDataSource.register('setSpreadMode', this._onSetSpreadMode.bind(this));
         this._flutterChannelDataSource.register('setMaxInlineSize', this._onSetMaxInlineSize.bind(this));
@@ -58,7 +58,7 @@ export class ColumnLayoutService {
             ? SPREAD_COLUMN_COUNT
             : SINGLE_COLUMN_COUNT;
         console.log(`[SpreadMode] setting max-column-count=${columnCount}`);
-        this._foliateReaderRepositoryImpl.setMaxColumnCount(columnCount);
+        this._foliateReaderRepository.setMaxColumnCount(columnCount);
     }
 
     /**
@@ -82,7 +82,7 @@ export class ColumnLayoutService {
             return;
         }
         this._maxInlineSize = pixels;
-        this._foliateReaderRepositoryImpl.setMaxInlineSize(pixels);
+        this._foliateReaderRepository.setMaxInlineSize(pixels);
         console.log(`[MaxInlineSize] set max-inline-size=${pixels}`);
     }
 }
