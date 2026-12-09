@@ -410,7 +410,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         /** What a view resolves a CFI to and writes one as, for sections of a book with no resolver of its own. */
         function giveViewsCfiSupport(): void {
             page.views.forEach((view) => Object.assign(view, {
-                getCFI: (index: number, range: Range) => CFI.joinIndir(buildSectionCfi(index), CFI.fromRange(range)),
+                getCFI: (index: number, range?: Range) => (range ? CFI.joinIndir(buildSectionCfi(index), CFI.fromRange(range)) : buildSectionCfi(index)),
                 resolveCFI: (cfi: string) => new FakeResolvedCfi(cfi),
             }));
         }

@@ -19,6 +19,7 @@ import { TextStyleService } from '@src/text-style/TextStyleService';
 import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
 import { PageNavigationService } from '@src/page-navigation/PageNavigationService';
 import { SearchService } from '@src/search/SearchService';
+import { buildSectionCfi } from '../support/FoliateCfi';
 
 /**
  * A fixed-layout (pre-paginated) book through the reader (gotcha #43). foliate
@@ -625,7 +626,12 @@ describe('a fixed-layout book', () => {
 
         /** The renderer shows section 0 as a page with no text. */
         function showBlankPageOfSectionZero(renderer: FakeFixedLayoutRenderer): void {
-            renderer.getContents.mockReturnValue([{ doc: page.createSectionDocument(), index: 0 }]);
+            const doc = page.createSectionDocument();
+            // foliate's documents are browser documents with a font set whose `ready` settles, which the read-text judge awaits.
+            Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() }, configurable: true });
+            // foliate's `View.getCFI(index, range?)` answers the section's CFI when no range is given.
+            Object.assign(page.findActiveView(), { getCFI: (index: number) => buildSectionCfi(index) });
+            renderer.getContents.mockReturnValue([{ doc, index: 0 }]);
         }
 
         it.skip('[S3] answers a request for the sentences of a page with no text as an empty window, not as failed (not implemented yet)', async () => {
