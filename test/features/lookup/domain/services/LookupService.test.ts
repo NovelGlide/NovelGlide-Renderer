@@ -48,7 +48,7 @@ jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
-import { LookupService, type LookupServiceDependencies } from '@src/features/lookup/domain/services/LookupService';
+import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
@@ -69,9 +69,9 @@ const mockSend = flutterChannelDataSource.sendMock;
 const readingAid = new LookupReadingAid(flutterChannelDataSource);
 const findWord = readingAid.findWord;
 
-/** What the container hands `LookupService`: [foliateReaderRepository], the fake channel and the reading aid. */
-function buildLookupDependencies(foliateReaderRepository: FakeLookupReaderRepository): LookupServiceDependencies {
-    return { lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService: readingAid.service, lookupDocumentRepository: buildLookupDocumentRepository() };
+/** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
+function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository());
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -262,7 +262,7 @@ describe('LookupService', () => {
             + 'once (WeakSet dedup) — mutation pin: removing the WeakSet '
             + 'guard would call addEventListener twice', () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
             const addSpy = jest.spyOn(doc, 'addEventListener');
 
@@ -276,7 +276,7 @@ describe('LookupService', () => {
         it('attaching two different documents each wires listeners '
             + 'independently', () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const docA = document.implementation.createHTMLDocument('a');
             const docB = document.implementation.createHTMLDocument('b');
             const spyA = jest.spyOn(docA, 'addEventListener');
@@ -298,7 +298,7 @@ describe('LookupService', () => {
         it('a tap with an active non-collapsed text selection bails '
             + 'silently — no onWordTapped sent', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
 
             // Plant a non-collapsed selection on the doc.
@@ -322,7 +322,7 @@ describe('LookupService', () => {
         it('pointer movement > TAP_SLOP_PX (8 px) bails — '
             + 'no onWordTapped sent (drag-to-select guard)', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
 
             invokeHandlers(service, doc, PointerOptions.buildMovedTap()); // moves 20 px
@@ -334,7 +334,7 @@ describe('LookupService', () => {
         it('pointer movement exactly at TAP_SLOP_PX (8 px) is still '
             + 'a tap — boundary value; lookup proceeds past the tap check', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
             const caretSpy = jest.fn().mockReturnValue(null);
             (doc as any).caretRangeFromPoint = caretSpy;
@@ -353,7 +353,7 @@ describe('LookupService', () => {
             // confirm the tap check itself passes by seeing no early exit before
             // the caret resolution attempt.
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
 
             const caretSpy = jest.fn().mockReturnValue(null);
@@ -375,7 +375,7 @@ describe('LookupService', () => {
 
         it('tapping a Latin character does not trigger lookup', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
             const textNode = doc.createTextNode('hello');
             doc.body.appendChild(textNode);
@@ -389,7 +389,7 @@ describe('LookupService', () => {
 
         it('tapping a digit does not trigger lookup', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
             const textNode = doc.createTextNode('123');
             doc.body.appendChild(textNode);
@@ -410,7 +410,7 @@ describe('LookupService', () => {
             + 'are absent (jsdom default), the handler bails silently after '
             + 'the tap check', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
 
             // No caretRangeFromPoint stubbed — both APIs absent.
@@ -423,7 +423,7 @@ describe('LookupService', () => {
         it('caretPositionFromPoint fallback is used when only '
             + 'caretPositionFromPoint is present (spec API path)', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             const doc = document.implementation.createHTMLDocument('test');
             const textNode = doc.createTextNode('中');
             doc.body.appendChild(textNode);
@@ -463,7 +463,7 @@ describe('LookupService', () => {
             stubCaretRangeFromPoint(doc, textNode, 0);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
             return new TappedText(doc, textNode);
@@ -490,7 +490,7 @@ describe('LookupService', () => {
             };
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -533,7 +533,7 @@ describe('LookupService', () => {
             stubCaretRangeFromPoint(doc, textNode, 1);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
 
-            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepository)), doc);
+            invokeHandlers(buildLookupService(foliateReaderRepository), doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
@@ -577,7 +577,7 @@ describe('LookupService', () => {
             stubCaretRangeFromPoint(doc, textNode, 4);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
 
-            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepository)), doc);
+            invokeHandlers(buildLookupService(foliateReaderRepository), doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(findWord).toHaveBeenCalledWith('漢字テスト', 4);
@@ -632,7 +632,7 @@ describe('LookupService', () => {
             const otherDoc = document.implementation.createHTMLDocument('other');
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(otherDoc, 0)]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -649,7 +649,7 @@ describe('LookupService', () => {
             stubCaretRangeFromPoint(doc, textNode, 0);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -686,7 +686,7 @@ describe('LookupService', () => {
                 removeAllRanges: removeAllRangesSpy,
             });
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -717,7 +717,7 @@ describe('LookupService', () => {
             const { content, add } = readOverlayerContent(doc);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -756,7 +756,7 @@ describe('LookupService', () => {
             const { content } = readOverlayerContent(doc);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -774,7 +774,7 @@ describe('LookupService', () => {
             const b = readOverlayerContent(docB);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([a.content, b.content]);
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             (service as any)._clearHighlight();
 
             expect(a.remove).toHaveBeenCalledWith('lookup-highlight');
@@ -814,7 +814,7 @@ describe('LookupService', () => {
             findWord.mockImplementation(async (text: string, offset: number) =>
                 offset === 0 ? firstWord : buildZhWord(offset, text[offset]));
 
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             invokeHandlers(service, doc);
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -865,7 +865,7 @@ describe('LookupService', () => {
             + 'looking the tapped word up', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const { doc, add, remove } = buildLookupReadyDoc(foliateReaderRepository);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
 
             invokeHandlers(service, doc);
             await settle();
@@ -886,7 +886,7 @@ describe('LookupService', () => {
             + 'than looks up — the open state is sampled at pointerdown', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const { doc } = buildLookupReadyDoc(foliateReaderRepository);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await settle();
 
@@ -904,7 +904,7 @@ describe('LookupService', () => {
             + 'normally', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const { doc, remove } = buildLookupReadyDoc(foliateReaderRepository);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await settle();
             remove.mockClear();
@@ -922,7 +922,7 @@ describe('LookupService', () => {
             + 'the tap after it looks up again', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const { doc } = buildLookupReadyDoc(foliateReaderRepository);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await settle();
             invokeHandlers(service, doc);
@@ -940,7 +940,7 @@ describe('LookupService', () => {
             + 'no dismiss request, no lookup', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const { doc } = buildLookupReadyDoc(foliateReaderRepository);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc);
             await settle();
 
@@ -969,7 +969,7 @@ describe('LookupService', () => {
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
             findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ', [new ReadingAidFuriganaRunEntity('食', 'た'), new ReadingAidFuriganaRunEntity('べる', null)]));
 
-            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepository)), doc);
+            invokeHandlers(buildLookupService(foliateReaderRepository), doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
@@ -988,7 +988,7 @@ describe('LookupService', () => {
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
             findWord.mockResolvedValue(buildZhWord(0, '漢字'));
 
-            invokeHandlers(new LookupService(buildLookupDependencies(foliateReaderRepository)), doc);
+            invokeHandlers(buildLookupService(foliateReaderRepository), doc);
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
@@ -1031,7 +1031,7 @@ describe('LookupService', () => {
             async (_label: string, html: string, targetTag: string) => {
                 const foliateReaderRepository = makeMinimalFoliateReaderRepository();
                 const doc = tapReadyDoc(foliateReaderRepository, `<p>正文${html}</p>`);
-                const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+                const service = buildLookupService(foliateReaderRepository);
 
                 invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetTag) as Element));
                 await settle();
@@ -1047,7 +1047,7 @@ describe('LookupService', () => {
             async (_label: string, html: string, targetTag: string) => {
                 const foliateReaderRepository = makeMinimalFoliateReaderRepository();
                 const doc = tapReadyDoc(foliateReaderRepository, `<p>正文${html}</p>`);
-                const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+                const service = buildLookupService(foliateReaderRepository);
 
                 invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetTag) as Element));
                 await settle();
@@ -1059,7 +1059,7 @@ describe('LookupService', () => {
         it('tapping a link while the popover is open still closes it', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const doc = tapReadyDoc(foliateReaderRepository, '<p>正文<span>甲</span><a href="#f1">乙</a></p>');
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
             invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector('span') as Element));
             await settle();
 
@@ -1086,7 +1086,7 @@ describe('LookupService', () => {
             async (_label: string, html: string, targetSelector: string) => {
                 const foliateReaderRepository = makeMinimalFoliateReaderRepository();
                 const doc = tapReadyDoc(foliateReaderRepository, `<p>正文</p>${html}`);
-                const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+                const service = buildLookupService(foliateReaderRepository);
 
                 invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetSelector) as Element));
                 await settle();
@@ -1102,7 +1102,7 @@ describe('LookupService', () => {
             async (_label: string, html: string, targetSelector: string) => {
                 const foliateReaderRepository = makeMinimalFoliateReaderRepository();
                 const doc = tapReadyDoc(foliateReaderRepository, `<p>正文</p>${html}`);
-                const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+                const service = buildLookupService(foliateReaderRepository);
 
                 invokeHandlers(service, doc, PointerOptions.buildTapOn(doc.body.querySelector(targetSelector) as Element));
                 await settle();
@@ -1135,7 +1135,7 @@ describe('LookupService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             stubGlyphLayout(doc, text, boxes, caretOffset);
             foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-            const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+            const service = buildLookupService(foliateReaderRepository);
 
             invokeHandlers(service, doc, PointerOptions.buildTapAt(x, y));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1201,7 +1201,7 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
 
     /** Taps the character of [text] at [offset] and returns how often the native selection was cleared. */
     async function tapAndCountClears(text: string, offset = 0): Promise<number> {
-        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateReaderRepository()));
+        const service = buildLookupService(makeMinimalFoliateReaderRepository());
         const doc = document.implementation.createHTMLDocument('test');
         const textNode = doc.createTextNode(text);
         doc.body.appendChild(textNode);
@@ -1272,7 +1272,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
     /** Taps 漢 where its word measures [rect], and returns whether `onWordTapped` went out. */
     async function tapMeasuredWord(rect: DOMRect): Promise<boolean> {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
         const { doc } = buildMeasuredDoc(rect, foliateReaderRepository);
 
         invokeHandlers(service, doc);
@@ -1294,7 +1294,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
     });
 
     it('a selection the reader holds (not collapsed) keeps a tap on a Han character from looking it up', async () => {
-        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateReaderRepository()));
+        const service = buildLookupService(makeMinimalFoliateReaderRepository());
         const doc = document.implementation.createHTMLDocument('test');
         const textNode = doc.createTextNode('漢');
         doc.body.appendChild(textNode);
@@ -1313,7 +1313,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
     });
 
     it('a browser whose caret-from-point answers nothing at the finger: the tap ends without a lookup', async () => {
-        const service = new LookupService(buildLookupDependencies(makeMinimalFoliateReaderRepository()));
+        const service = buildLookupService(makeMinimalFoliateReaderRepository());
         const doc = document.implementation.createHTMLDocument('test');
         (doc as any).caretPositionFromPoint = jest.fn().mockReturnValue(null);
 
@@ -1325,7 +1325,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
 
     it('the colour Flutter sets for the lookup highlight is the colour the tapped word is drawn in', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
         const doc = document.implementation.createHTMLDocument('test');
         const textNode = doc.createTextNode('漢');
         doc.body.appendChild(textNode);
@@ -1375,7 +1375,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         const { content, add } = new OverlayedContent(doc);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1392,7 +1392,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
         service.attachTapListener(doc);
 
         doc.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
@@ -1420,7 +1420,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         pressLookup(service, new FakePointer(50, 50, doc.body));
         releaseLookup(service, doc, new FakePointer(50 + dx, 50 + dy, doc.body));
@@ -1435,7 +1435,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const { content, add } = new OverlayedContent(doc);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
         findWord.mockResolvedValueOnce(buildZhWord(1, '漢字'));
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1451,7 +1451,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([]);
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1466,7 +1466,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const tapped = new OverlayedContent(doc);
         const other = new OverlayedContent(document.implementation.createHTMLDocument('other'));
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([other.content, tapped.content]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1481,7 +1481,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         Object.defineProperty(doc, 'defaultView', { configurable: true, value: { frameElement: null } });
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1506,7 +1506,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
             },
         });
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1530,7 +1530,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
             configurable: true, value: { frameElement: buildFrame(200) },
         });
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(shrunk, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
         invokeHandlers(service, shrunk, PointerOptions.buildMovedTap());
         await settleAsync();
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
@@ -1553,7 +1553,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
             clientWidth: 600,
             getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
         });
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
         const tapDownAsync = async (doc: Document): Promise<void> => {
             pressLookup(service, new FakePointer(50, 50, doc.body));
             releaseLookup(service, doc, new FakePointer(50, 70, doc.body));
@@ -1584,7 +1584,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         delete (doc as any).caretRangeFromPoint;
         (doc as any).caretPositionFromPoint = jest.fn(() => ({ offsetNode: textNode, offset: 1 }));
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();
@@ -1597,7 +1597,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         findWord.mockRejectedValueOnce(new Error('lookup failed'));
-        const service = new LookupService(buildLookupDependencies(foliateReaderRepository));
+        const service = buildLookupService(foliateReaderRepository);
 
         invokeHandlers(service, doc);
         await settleAsync();

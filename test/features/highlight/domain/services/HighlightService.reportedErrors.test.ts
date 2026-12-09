@@ -31,7 +31,7 @@ describe('HighlightService — errors foliate rejects with', () => {
     beforeEach(() => {
         reported.install();
         view = makeView();
-        service = new HighlightService({ highlightDocumentRepository: new HighlightDocumentRepositoryImpl(), highlightHostRepository: new HighlightHostRepositoryImpl({ flutterChannelDataSource: reported.flutterChannelDataSource }), foliateReaderRepository: new FakeAnnotationReaderRepository(view) as any });
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
     });
 
     afterEach(() => {

@@ -1,8 +1,9 @@
-import { FootnoteHandler } from '@foliate/footnotes.js';
+import type { FootnoteHandler } from '@foliate/footnotes.js';
 import type { View } from '@foliate/view.js';
 
-import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { FoliateFixedLayoutShapeDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutShapeDataSource';
+import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
+import type { FoliateFixedLayoutDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
@@ -15,33 +16,36 @@ const PRESERVED_WHITE_SPACE: ReadonlySet<string> = new Set(['pre', 'pre-wrap']);
 
 /** foliate's one `FootnoteHandler`, for the page. */
 export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
-    private readonly _handler = new FootnoteHandler();
-    private readonly _fixedLayoutShaper = new FoliateFixedLayoutShapeDataSource();
-    private readonly _blockDataSource = new BookTextBlockDataSource();
+    constructor(
+        private readonly _footnoteHandler: FootnoteHandler,
+        private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
+        private readonly _bookTextBlockDataSource: BookTextBlockDataSource,
+    ) {}
 
     listenLinks(view: View, onLink: (event: Event) => void): void {
         view.addEventListener('link', onLink);
     }
 
     listenNotes(listener: FootnoteNoteListener): void {
-        this._handler.addEventListener('before-render', (event: Event) => this._onBeforeRender(event));
-        this._handler.addEventListener('render', (event: Event) => this._onRender(event, listener));
+        this._footnoteHandler.addEventListener('before-render', (event: Event) => this._appendTemporaryView(event));
+        this._footnoteHandler.addEventListener('render', (event: Event) => this._readRenderedNote(event, listener));
     }
 
-    openNote(book: View['book'], linkEvent: Event): Promise<void> | null {
-        return this._handler.handle(this._fixedLayoutShaper.showAlone(book), linkEvent) ?? null;
+    openNote(book: FoliateBook, linkEvent: Event): Promise<void> | null {
+        const shownAlone = this._foliateFixedLayoutDataSource.showAlone(book);
+        return this._footnoteHandler.handle(shownAlone, linkEvent) ?? null;
     }
 
     // The handler creates a temporary <foliate-view> that must be in
     // the DOM for its iframe lifecycle to work on Android WebView.
-    private _onBeforeRender(e: Event): void {
+    private _appendTemporaryView(e: Event): void {
         const tempView = (e as CustomEvent<FoliateFootnoteBeforeRenderDetail>).detail.view;
         tempView.style.display = 'none';
         document.body.appendChild(tempView);
         console.log('[Footnote] before-render: appended temp view to DOM');
     }
 
-    private _onRender(e: Event, listener: FootnoteNoteListener): void {
+    private _readRenderedNote(e: Event, listener: FootnoteNoteListener): void {
         // foliate's `render` carries the href of the note it rendered.
         const { href, view } = (e as CustomEvent<FoliateFootnoteRenderDetail>).detail;
         let text: string;
@@ -104,7 +108,7 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             if (node.nodeType === Node.TEXT_NODE) {
                 const text = node as Text;
-                const container = this._blockDataSource.findContainer(text);
+                const container = this._bookTextBlockDataSource.findContainer(text);
                 if (container !== block) {
                     line = null;
                     block = container;

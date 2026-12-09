@@ -2,13 +2,8 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { BookOpenHostRepositoryImpl } from '@src/features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookOpenService } from '@src/features/book-open/domain/services/BookOpenService';
-import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
@@ -41,7 +36,7 @@ describe('BookOpenService', () => {
         const { foliateReaderRepository, readAloudService, pageNavigationService } = page.graph;
         const channel = new FakeFlutterChannelDataSource();
 
-        new BookOpenService({ bookOpenHostRepository: new BookOpenHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository, readAloudService, pageNavigationService });
+        new BookOpenService(new BookOpenHostRepositoryImpl(channel), foliateReaderRepository, readAloudService, pageNavigationService);
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0])).toEqual(['main']);
     });
@@ -66,7 +61,7 @@ describe('BookOpenService', () => {
 
     it('sends loadFailed, and no loadDone, when the book\'s entry list cannot be fetched', async () => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        (FoliateBookEntryDataSource.fetchAsync as jest.Mock).mockRejectedValue(new Error('HTTP 500'));
+        (page.graph.foliateBookEntryDataSource.fetchListingAsync as jest.Mock).mockRejectedValue(new Error('HTTP 500'));
 
         await page.graph.flutter.sendMainAsync({});
 

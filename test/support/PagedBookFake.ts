@@ -1,6 +1,6 @@
 import { FoliateMutexEntity } from '@src/core/foliate/domain/entities/FoliateMutexEntity';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
+import { FakeVoicePageFollower } from './FakeVoicePageFollower';
 import { FakeLoadedContent } from './FakeLoadedContent';
 import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
@@ -74,7 +74,7 @@ export class PagedBookReaderRepository {
         return this._follower.followAsync(move);
     }
 
-    private readonly _follower = new FoliateVoicePageDataSource(this as never);
+    private readonly _follower = new FakeVoicePageFollower(this as never);
 
     constructor(private readonly _book: PagedBookFake) {
         this.view = new PagedBookView(_book);

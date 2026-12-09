@@ -1,12 +1,19 @@
-import { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
+import type { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
 import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 import { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
 import { BookTextGapEntity } from '../../domain/entities/BookTextGapEntity';
+import { BookTextJudgementEntity } from '../../domain/entities/BookTextJudgementEntity';
 import { BookTextOpenBlockEntity } from '../../domain/entities/BookTextOpenBlockEntity';
 import { BookTextPositionEntity } from '../../domain/entities/BookTextPositionEntity';
 import { BookTextReadingEntity } from '../../domain/entities/BookTextReadingEntity';
 import { BookTextRunEntity } from '../../domain/entities/BookTextRunEntity';
 import { BookTextViewportRectEntity } from '../../domain/entities/BookTextViewportRectEntity';
+
+/**
+ * How long one slice of measuring holds the thread before it yields: a long
+ * chapter is measured without stalling a page turn or a tap.
+ */
+const MEASURE_SLICE_MS = 5;
 
 /** One code unit of whitespace, as `\s` in `String.prototype.replace` reads it. */
 const WHITESPACE = /\s/;
@@ -79,14 +86,67 @@ const INLINE_TAGS: ReadonlySet<string> = new Set([
  * ruby readings, script-like tags, `hidden`, `aria-hidden="true"`, `inert`,
  * inline `display: none`, a closed `<details>` past its first `<summary>`, and
  * the {@link SKIPPED_MARKERS} read through {@link BookTextEpubMarkerDataSource}. {@link isShown}
- * reads the layout, as a screen reader does; {@link collect} reads only the
- * markup, and leaves out the nodes its caller says are not shown and the
- * links its caller says lead to a note. Both voices
+ * reads the layout, as a screen reader does, and {@link measureInSlicesAsync}
+ * asks it of every node a judgement ({@link buildJudgement}) has left;
+ * {@link collect} reads only the markup, and leaves out the nodes its caller
+ * says are not shown and the links its caller says lead to a note. Both voices
  * take their text through `BookTextDocumentRepositoryImpl`, which joins the two.
  * {@link isVisibleOnPage} asks only whether text can be seen, read or not.
  */
 export class BookTextBlockDataSource {
-    private readonly _epubMarkerReader = new BookTextEpubMarkerDataSource();
+    constructor(private readonly _bookTextEpubMarkerDataSource: BookTextEpubMarkerDataSource) {}
+
+    /**
+     * A judgement of [doc], a laid-out section document, with no node
+     * measured yet: its walk passes skipped markup ({@link isSkipped}) by.
+     */
+    buildJudgement(doc: Document): BookTextJudgementEntity {
+        return new BookTextJudgementEntity(doc.createTreeWalker(
+            doc.body ?? doc.documentElement,
+            NodeFilter.SHOW_TEXT,
+            (node) => (this.isSkipped(node)
+                ? NodeFilter.FILTER_SKIP
+                : NodeFilter.FILTER_ACCEPT),
+        ));
+    }
+
+    /**
+     * Measures every node [judgement] has left in slices, yielding to other
+     * tasks between them. A hidden page's timers are throttled, so slicing
+     * there would stretch the measuring out, and the screen may lock between
+     * two slices: a slice that starts while the top-level page is hidden
+     * measures the rest at once.
+     */
+    async measureInSlicesAsync(judgement: BookTextJudgementEntity): Promise<void> {
+        const isLeft = this._measureUntil(judgement, document.hidden
+            ? Number.POSITIVE_INFINITY
+            : performance.now() + MEASURE_SLICE_MS);
+        if (!isLeft) {
+            return;
+        }
+        await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+        await this.measureInSlicesAsync(judgement);
+    }
+
+    /**
+     * Measures the nodes [judgement] has left until [deadline], a
+     * `performance.now()` time, noting the shown ones. False once every node
+     * is measured.
+     */
+    private _measureUntil(judgement: BookTextJudgementEntity, deadline: number): boolean {
+        const walker = judgement.unmeasured;
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            // SHOW_TEXT hands the walker text nodes only.
+            const text = node as Text;
+            if (this.isShown(text)) {
+                judgement.shown.add(text);
+            }
+            if (performance.now() >= deadline) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * The blocks of [doc] that carry readable text, in document order. Blocks
@@ -419,7 +479,9 @@ export class BookTextBlockDataSource {
         return UNREAD_TAGS.has(element.localName.toLowerCase())
             || element.hasAttribute('inert')
             || element.getAttribute('aria-hidden') === 'true'
-            || SKIPPED_MARKERS.some((kind) => this._epubMarkerReader.has(element, kind));
+            || SKIPPED_MARKERS.some((kind) => (
+                this._bookTextEpubMarkerDataSource.has(element, kind)
+            ));
     }
 
     /** The block-level element [node] reads as a part of. */
@@ -592,7 +654,7 @@ export class BookTextBlockDataSource {
 
     /** Whether [element] is a footnote marker: marked as a reference, or one of [noteLinks]. */
     private _isMarker(element: Element, noteLinks: ReadonlySet<Element>): boolean {
-        return this._epubMarkerReader.has(element, BookTextEpubMarkerKindEnum.Noteref)
+        return this._bookTextEpubMarkerDataSource.has(element, BookTextEpubMarkerKindEnum.Noteref)
             || noteLinks.has(element);
     }
 

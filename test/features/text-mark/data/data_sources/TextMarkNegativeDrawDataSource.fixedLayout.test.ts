@@ -1,18 +1,14 @@
 import { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/domain/entities/TextMarkReadingAidAreasEntity';
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { buildTextNode, layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
@@ -58,9 +54,10 @@ class FakeKindOfBookReaderRepository {
 
 /** The right edge of the one box the mark over the whole sentence is drawn with, with the aid in zhuyin mode on a book of the given kind. */
 function readRightEdgeOfMark(isFixedLayout: boolean): number {
-    const service = new ReadingAidService({
-        readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: new FakeKindOfBookReaderRepository(isFixedLayout) as never,
-    });
+    const service = buildReadingAidService(
+        new FakeKindOfBookReaderRepository(isFixedLayout) as never,
+        flutterChannelDataSource as never,
+    );
     flutterChannelDataSource.receive('setReadingAid', {
         enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'zh', toneSandhi: true,
     });
@@ -76,11 +73,11 @@ function readRightEdgeOfMark(isFixedLayout: boolean): number {
         (glyphBox, baseFontSize, letterSpacing) => service
             .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
     );
-    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, readingAidAreas);
+    const textMarkNegativeDrawDataSource = new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource());
     const overlayer = new Overlayer();
     const start = range.cloneRange();
     start.collapse(true);
-    overlayer.add('ng-read-aloud:0', start, () => negativeDrawer.draw());
+    overlayer.add('ng-read-aloud:0', start, () => textMarkNegativeDrawDataSource.draw(range, readingAidAreas));
     return readNegativeShapes(overlayer.element.lastElementChild!)[0].right;
 }
 

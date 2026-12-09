@@ -11,8 +11,9 @@
  *   isBuBase / spellBuSecondTone / isYiBase / spellYiSecondTone / spellYiFourthTone — the
  *   base 不 `ㄅㄨˋ`, 一 `ㄧ` and their sandhi forms `ㄅㄨˊ`, `ㄧˊ`, `ㄧˋ`.
  *
- * It implements `ReadingAidToneReader`; the method names are the old
- * reader's (assumed; the class is fixed, its method names are not).
+ * `ReadingAidToneSandhiRule` and `ReadingAidZhReadingFinder` take it or the
+ * other notation's tone reader, which has the same methods; its
+ * `convertToDisplay` is tested with the Finder.
  */
 
 import { ReadingAidZhuyinToneReader } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';

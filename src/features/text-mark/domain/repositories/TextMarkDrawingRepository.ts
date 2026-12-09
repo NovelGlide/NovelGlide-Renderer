@@ -20,9 +20,6 @@ export interface TextMarkDrawingRepository {
     /** Writes [color] on [doc]'s root, where the stroke round the marked text reads it. */
     writePageColorOnDocument(doc: Document, color: string): void;
 
-    /** Whether a document can be painted: foliate has given it [overlayer]. */
-    canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer;
-
     /**
      * Paints [layer], [ranges] in [style], in [doc] through its [overlayer];
      * the negative reaches over or around what [readingAidAreas] gives.
@@ -38,13 +35,12 @@ export interface TextMarkDrawingRepository {
 
     /**
      * Takes [layer], painted from [ranges], off [doc] and its [overlayer]
-     * (null when it has none).
+     * (undefined when foliate has given it none).
      */
     eraseLayerFromDocument(
         layer: TextMarkLayerEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
-        overlayer: Overlayer | null,
-        readingAidAreas: TextMarkReadingAidAreasEntity,
+        overlayer: Overlayer | undefined,
     ): void;
 }

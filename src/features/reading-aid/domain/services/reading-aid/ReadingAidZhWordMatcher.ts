@@ -3,17 +3,18 @@ import { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiE
 import { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
 import { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern';
+import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 
 /**
  * Longest-word matching of Chinese text against one reading table, shared by
- * the zhuyin and the pinyin Finder. It holds the table in the form the file
+ * the zhuyin and the pinyin Finder. It reads the table in the form the file
  * stores it:
  *
  *   • 台灣 readings from 教育部 (`dict/taiwan_reading_map.txt`, generated outside
  *     this repo): `surface\t本調[\t讀音]`, each 注音 per
  *     character joined by a single ASCII space, 輕聲 as a LEADING ˙ (e.g.
  *     `˙ㄌㄜ`). col1 (本調) is the citation reading; the optional col2 (讀音) is a
- *     成語典 idiom's read-aloud (變調) form, kept in `_readAloud`: its presence
+ *     成語典 idiom's read-aloud (變調) form, kept in the table's `readAloud`: its presence
  *     marks the idiom authoritative, so when sandhi is on it is emitted verbatim
  *     and the generic 一/不 rule is skipped.
  *   • 大陸 readings from CC-CEDICT (`dict/zhuyin_reading_map.txt`, generated outside
@@ -29,46 +30,48 @@ import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern'
  * the longest table key that prefixes the remaining text, giving that word's
  * per-character syllables; characters with no word match fall back to their
  * default. The matcher knows nothing of the notation: a Finder turns the
- * stored syllables into what is drawn.
+ * stored syllables into what is drawn. It keeps no table: a Finder keeps the
+ * one parsed for it and hands it to each call.
  */
-
 export class ReadingAidZhWordMatcher {
-    private readonly _map: Map<string, string>;
-    private readonly _readAloud: Map<string, string>;
-    private readonly _maxKeyLen: number;
-
-    constructor(map: Map<string, string>, readAloud: Map<string, string> = new Map()) {
-        this._map = map;
-        this._readAloud = readAloud;
-        let maxLen = 1;
-        for (const key of map.keys()) {
-            maxLen = Math.max(maxLen, key.length);
-        }
-        this._maxKeyLen = maxLen;
-    }
-
     /**
-     * Parse the table text (skips `#` header lines) into a matcher. Lines are
+     * Parse the table text (skips `#` header lines) into a table. Lines are
      * `surface\t本調[\t讀音]`; the optional 3rd field (成語典 read-aloud) goes to
-     * `_readAloud`. A malformed line (no tab / empty surface or 本調) is
+     * its `readAloud`. A malformed line (no tab / empty surface or 本調) is
      * recoverable — `console.warn` and skip it; a malformed col2 (wrong syllable
      * count, or a stray extra tab) is dropped to the generic rule.
      */
-    static createFromMapText(text: string): ReadingAidZhWordMatcher {
-        const map = new Map<string, string>();
+    parseTable(text: string): ReadingAidZhTableEntity {
+        const readings = new Map<string, string>();
         const readAloud = new Map<string, string>();
         for (const line of text.split('\n')) {
             // Skip blank and `#` header lines; only data lines are parsed.
             if (line !== '' && !line.startsWith('#')) {
-                ReadingAidZhWordMatcher._parseMapLine(line, map, readAloud);
+                this._parseMapLine(line, readings, readAloud);
             }
         }
-        return new ReadingAidZhWordMatcher(map, readAloud);
+        return this.buildTable(readings, readAloud);
     }
 
-    private static _parseMapLine(
+    /**
+     * The table of [readings] (citation syllables by surface) and [readAloud]
+     * (成語典 read-aloud syllables by surface), with the length of its longest
+     * surface.
+     */
+    buildTable(
+        readings: ReadonlyMap<string, string>,
+        readAloud: ReadonlyMap<string, string> = new Map(),
+    ): ReadingAidZhTableEntity {
+        let maxKeyLength = 1;
+        for (const key of readings.keys()) {
+            maxKeyLength = Math.max(maxKeyLength, key.length);
+        }
+        return new ReadingAidZhTableEntity(readings, readAloud, maxKeyLength);
+    }
+
+    private _parseMapLine(
         line: string,
-        map: Map<string, string>,
+        readings: Map<string, string>,
         readAloud: Map<string, string>,
     ): void {
         // Tab-split into ≤3 fields; col1 is the citation reading.
@@ -81,8 +84,8 @@ export class ReadingAidZhWordMatcher {
             console.warn(`[ReadingAidZhWordMatcher] malformed reading-map line skipped: ${line.slice(0, 20)}`);
             return;
         }
-        map.set(surface, benDiao);
-        ReadingAidZhWordMatcher._parseReadAloud(fields, surface, readAloud);
+        readings.set(surface, benDiao);
+        this._parseReadAloud(fields, surface, readAloud);
     }
 
     /**
@@ -91,7 +94,7 @@ export class ReadingAidZhWordMatcher {
      * invariant). A malformed col2 is dropped so the char falls back
      * to the generic 一/不 rule, never to a misaligned reading.
      */
-    private static _parseReadAloud(
+    private _parseReadAloud(
         fields: string[],
         surface: string,
         readAloud: Map<string, string>,
@@ -114,30 +117,30 @@ export class ReadingAidZhWordMatcher {
      * it (`''` for a non-Han / astral / unknown character), and the context of
      * each unit the 一/不 sandhi needs.
      */
-    match(text: string): ReadingAidZhSyllablesEntity {
+    match(table: ReadingAidZhTableEntity, text: string): ReadingAidZhSyllablesEntity {
         const syllables: string[] = [];
         const metas: ReadingAidToneSandhiEntity[] = [];
         let i = 0;
 
         while (i < text.length) {
-            const matchLen = this._findMatchLength(text, i);
+            const matchLen = this._findMatchLength(table, text, i);
             if (matchLen === 0) {
                 // Non-Han, astral half, or unknown char: empty entry, advance one
                 // unit so syllables + metas stay index-aligned 1:1 with the input.
                 syllables.push('');
-                metas.push(new ReadingAidToneSandhiEntity(0, false, false, null));
+                metas.push(new ReadingAidToneSandhiEntity(0, false, false, undefined));
                 i += 1;
             } else {
-                this._pushWord(text.slice(i, i + matchLen), syllables, metas);
+                this._pushWord(table, text.slice(i, i + matchLen), syllables, metas);
                 i += matchLen;
             }
         }
         return new ReadingAidZhSyllablesEntity(syllables, metas);
     }
 
-    /** The citation (single-character) syllable of [char]; `''` when the table has none. */
-    findCitationSyllable(char: string): string {
-        return this._map.get(char) ?? '';
+    /** The citation (single-character) syllable of [char]; `''` when [table] has none. */
+    findCitationSyllable(table: ReadingAidZhTableEntity, char: string): string {
+        return table.readings.get(char) ?? '';
     }
 
     /**
@@ -145,13 +148,13 @@ export class ReadingAidZhWordMatcher {
      * single-char default; 0 for a non-Han (and astral surrogate half), which
      * never matches the BMP-Han-keyed table, or for a Han char with no entry.
      */
-    private _findMatchLength(text: string, i: number): number {
+    private _findMatchLength(table: ReadingAidZhTableEntity, text: string, i: number): number {
         if (!READING_AID_HAN_PATTERN.test(text[i])) {
             return 0;
         }
-        const span = Math.min(this._maxKeyLen, text.length - i);
+        const span = Math.min(table.maxKeyLength, text.length - i);
         for (let len = span; len >= 1; len -= 1) {
-            if (this._map.has(text.slice(i, i + len))) {
+            if (table.readings.has(text.slice(i, i + len))) {
                 return len;
             }
         }
@@ -164,21 +167,22 @@ export class ReadingAidZhWordMatcher {
      * number word, and this char's 成語典 read-aloud syllable when present.
      */
     private _pushWord(
+        table: ReadingAidZhTableEntity,
         surface: string,
         syllables: string[],
         metas: ReadingAidToneSandhiEntity[],
     ): void {
         const matchLen = surface.length;
-        const wordSyllables = this._map.get(surface)!.split(' ');
+        const wordSyllables = table.readings.get(surface)!.split(' ');
         const isNumberWord = [...surface].every((c) => NUMBER_SET.has(c));
-        const variantSyllables = this._readAloud.get(surface)?.split(' ');
+        const variantSyllables = table.readAloud.get(surface)?.split(' ');
         for (let k = 0; k < matchLen; k += 1) {
             syllables.push(wordSyllables[k] ?? '');
             metas.push(new ReadingAidToneSandhiEntity(
                 matchLen,
                 k === matchLen - 1,
                 isNumberWord,
-                variantSyllables?.[k] ?? null,
+                variantSyllables?.[k],
             ));
         }
     }
@@ -186,7 +190,7 @@ export class ReadingAidZhWordMatcher {
     /**
      * The forward-maximum-matching WORD containing the character at `offset`,
      * for tap-to-lookup word segmentation (whole-word lookup). Read-only: reuses the
-     * matcher's own `_map` + `_maxKeyLen` — the same FMM data `match` walks —
+     * table's `readings` + `maxKeyLength` — the same FMM data `match` walks —
      * WITHOUT touching the reading path. Walks tokens from the start of `text`
      * exactly as `match` does (a Han run takes the longest table key;
      * everything else advances one code unit), then returns the token whose span
@@ -197,7 +201,11 @@ export class ReadingAidZhWordMatcher {
      * with no table entry resolves to itself (a length-1 token) — a single Han char
      * is still a valid dictionary headword.
      */
-    findToken(text: string, offset: number): ReadingAidZhWordMatchEntity | null {
+    findToken(
+        table: ReadingAidZhTableEntity,
+        text: string,
+        offset: number,
+    ): ReadingAidZhWordMatchEntity | null {
         // Tap check: only a Han character resolves to a Chinese word.
         // `charAt` is '' out of range, which is no Han character.
         if (!READING_AID_HAN_PATTERN.test(text.charAt(offset))) {
@@ -210,7 +218,7 @@ export class ReadingAidZhWordMatcher {
         let i = 0;
         while (i <= offset) {
             // A Han char with no table entry (matchLen 0) is its own one-unit token.
-            const length = Math.max(this._findMatchLength(text, i), 1);
+            const length = Math.max(this._findMatchLength(table, text, i), 1);
             if (offset < i + length) {
                 return new ReadingAidZhWordMatchEntity(i, length, text.slice(i, i + length));
             }

@@ -1,7 +1,3 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for what `ReadingAidService` answers a tap-to-lookup:
  * `findWordAtAsync(text, offset)` (the word a tap falls in, in the language of
@@ -29,13 +25,13 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import kuromoji from '@sglkc/kuromoji';
 
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 import {
@@ -51,10 +47,7 @@ const ZHUYIN_MAP = '銀行\tㄧㄣˊ ㄏㄤˊ\n銀\tㄧㄣˊ\n行\tㄒㄧㄥˊ\n
 /** The reading aid over a book of [language], the way the container builds it. */
 function makeReadingAidService(language: string | undefined): ReadingAidService {
     const foliateReaderRepository = new FakeLanguageReaderRepository(language);
-    return new ReadingAidService({
-        readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-        foliateReaderRepository: foliateReaderRepository as never,
-    });
+    return buildReadingAidService(foliateReaderRepository as never, flutterChannelDataSource as never);
 }
 
 /** A section document whose body text is [text]. */

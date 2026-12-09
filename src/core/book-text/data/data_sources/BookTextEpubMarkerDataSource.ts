@@ -20,6 +20,22 @@ export const TOKENS_BY_KIND: Readonly<
     [BookTextEpubMarkerKindEnum.Pullquote]: new BookTextEpubMarkerTokensEntity(['pullquote'], ['doc-pullquote']),
 };
 
+/** Markers whose element is a note. */
+const NOTE_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
+    BookTextEpubMarkerKindEnum.Footnote,
+    BookTextEpubMarkerKindEnum.Endnote,
+];
+
+/**
+ * Markers of an element whose content is a part of a note: a note, or a
+ * notes container, whose notes need no marker of their own.
+ */
+const NOTE_HOLDER_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
+    ...NOTE_MARKERS,
+    BookTextEpubMarkerKindEnum.EndnoteCollection,
+    BookTextEpubMarkerKindEnum.FootnoteCollection,
+];
+
 /**
  * `epub:type` reaches the renderer in the OPS namespace from a section parsed
  * as XHTML, and as a plain attribute named `epub:type` from one parsed as
@@ -64,6 +80,48 @@ export class BookTextEpubMarkerDataSource {
     isFootnoteBody(element: Element): boolean {
         return this.has(element, BookTextEpubMarkerKindEnum.Footnote)
             && !this.has(element, BookTextEpubMarkerKindEnum.Noteref);
+    }
+
+    /** Whether [element], or an element around it, is a footnote body ({@link isFootnoteBody}). */
+    isInFootnoteBody(element: Element): boolean {
+        for (let at: Element | null = element; at !== null; at = at.parentElement) {
+            if (this.isFootnoteBody(at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether [element] is a part of a note: it is marked as a footnote or an
+     * endnote, or an element around it is, or is a notes container. A notes
+     * container itself is not a part of a note: a link to it names the notes
+     * as a whole, as 「見書末註釋」 does.
+     */
+    isPartOfNote(element: Element): boolean {
+        if (NOTE_MARKERS.some((kind) => this.has(element, kind))) {
+            return true;
+        }
+        for (let at = element.parentElement; at !== null; at = at.parentElement) {
+            const holder = at;
+            if (NOTE_HOLDER_MARKERS.some((kind) => this.has(holder, kind))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The links of [doc] whose own markup does not tell whether they lead to
+     * a note, so only their target can: not marked as a footnote reference,
+     * and not a part of a note themselves ({@link isPartOfNote}), as a link
+     * inside a note is never read.
+     */
+    listUnmarkedLinks(doc: Document): Element[] {
+        return Array.from(doc.querySelectorAll('a[href]')).filter((link) => (
+            !this.has(link, BookTextEpubMarkerKindEnum.Noteref)
+            && !this.isPartOfNote(link)
+        ));
     }
 
     /**

@@ -4,7 +4,7 @@
  * surface this project uses is declared — `builder({ dicPath }).build`
  * and `tokenize`. A token is the library's own object, so only its keys
  * are named as strings (`surface_form`, `basic_form`, `reading`), where
- * `ReadingAidTokenizerRepositoryImpl` reads them.
+ * `ReadingAidDictionaryRepositoryImpl` reads them.
  */
 declare module '@sglkc/kuromoji' {
     export interface KuromojiLibraryTokenizer {

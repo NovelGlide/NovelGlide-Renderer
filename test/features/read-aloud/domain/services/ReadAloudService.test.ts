@@ -1,4 +1,5 @@
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudService, buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
@@ -10,9 +11,9 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
  * `ReadAloudService` (`src/features/read-aloud/domain/services/ReadAloudService.ts`): the one
  * class of `read-aloud/` that Flutter's routes reach and that sends to
  * Flutter. It takes the 8 read-aloud routes and sends the 5 read-aloud
- * messages; the runners it builds (`ReadAloudTextRepositoryImpl`,
- * `ReadAloudHighlightRepositoryImpl`, `ReadAloudBookRepositoryImpl`,
- * `ReadAloudPageFollowDataSource`) only hand it what to send. What each route
+ * messages; the repositories it is handed (`ReadAloudTextRepositoryImpl`,
+ * `ReadAloudHighlightRepositoryImpl`, `ReadAloudBookRepositoryImpl`) only
+ * hand it what to send. What each route
  * answers is pinned by the `ReadAloudService.*.test.ts` files beside this one.
  */
 
@@ -157,7 +158,7 @@ describe('ReadAloudService', () => {
     });
 
     it('the sentence finder and the highlight painter read the text through the one BookTextDocumentRepositoryImpl the service was given', async () => {
-        const finder = new BookTextDocumentRepositoryImpl();
+        const finder = buildBookTextDocumentRepository();
         const readsBlocks = jest.spyOn(finder, 'listBlocksAsync').mockResolvedValue([]);
         buildReadAloudServiceReading(flutterChannelDataSource, bridge as never, finder);
 

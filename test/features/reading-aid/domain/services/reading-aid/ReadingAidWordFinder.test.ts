@@ -1,4 +1,3 @@
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for `ReadingAidWordFinder`
  * (src/features/reading-aid/domain/services/ReadingAidWordFinder.ts) — the word a tap
@@ -13,15 +12,16 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import kuromoji from '@sglkc/kuromoji';
 
-import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
-import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidPinyinFinder';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
-import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import { FakeReadingDictionaries } from '../../../../../support/FakeReadingDictionaries';
 import { loadFinderAsync, makePinyinFinder } from '../../../../../support/ReadingFinderFixtures';
+import {
+    buildReadingAidFuriganaFinder, buildReadingAidPinyinReadingFinder, buildReadingAidWordFinder,
+} from '../../../../../support/ReadingAidParts';
 
 const dictionaries = new FakeReadingDictionaries();
 
@@ -30,7 +30,7 @@ async function makeJapaneseFinder(
     tokens: Record<string, ReadingAidKuromojiTokenEntity[]>,
 ): Promise<ReadingAidFuriganaFinder> {
     dictionaries.serveKuromoji((text) => tokens[text] ?? []);
-    const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
+    const finder = buildReadingAidFuriganaFinder();
     await loadFinderAsync(finder);
     return finder;
 }
@@ -51,7 +51,7 @@ describe('ReadingAidWordFinder', () => {
         it('a tap on a character that is not Han, with a table, is that character alone with no reading', async () => {
             const finder = await makePinyinFinder('行\txing2\n');
 
-            const word = new ReadingAidWordFinder().findChineseWord(finder, 'a行', 0);
+            const word = buildReadingAidWordFinder().findChineseWord(finder, 'a行', 0);
 
             expect(word).toEqual(new ReadingAidWordEntity(
                 ReadingAidLookupLanguageEnum.Zh, 0, 1, 'a', '', [''], [],
@@ -59,7 +59,7 @@ describe('ReadingAidWordFinder', () => {
         });
 
         it('with no table, the tapped character alone, with no reading at all', () => {
-            const word = new ReadingAidWordFinder().findChineseWord(new ReadingAidPinyinFinder(new ReadingAidDictionaryRepositoryImpl()), '行a', 1);
+            const word = buildReadingAidWordFinder().findChineseWord(buildReadingAidPinyinReadingFinder(), '行a', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
                 ReadingAidLookupLanguageEnum.Zh, 1, 1, 'a', '', [], [],
@@ -69,7 +69,7 @@ describe('ReadingAidWordFinder', () => {
         it('the readings of a word are the ones the tone sandhi gives (一定: yí dìng, not yī dìng)', async () => {
             const finder = await makePinyinFinder('一\tyi1\n定\tding4\n一定\tyi1 ding4\n');
 
-            const word = new ReadingAidWordFinder().findChineseWord(finder, '一定', 0);
+            const word = buildReadingAidWordFinder().findChineseWord(finder, '一定', 0);
 
             expect(word.surface).toBe('一定');
             expect(word.readingPerChar).toEqual(['yí', 'dìng']);
@@ -85,7 +85,7 @@ describe('ReadingAidWordFinder', () => {
                 ],
             });
 
-            const word = new ReadingAidWordFinder().findJapaneseWord(finder, '漢字', 0);
+            const word = buildReadingAidWordFinder().findJapaneseWord(finder, '漢字', 0);
 
             expect(word?.start).toBe(0);
             expect(word?.length).toBe(2);
@@ -99,7 +99,7 @@ describe('ReadingAidWordFinder', () => {
                     new ReadingAidKuromojiTokenEntity('は', 'は', 'ハ'),
                 ],
             });
-            const wordFinder = new ReadingAidWordFinder();
+            const wordFinder = buildReadingAidWordFinder();
 
             expect(wordFinder.findJapaneseWord(finder, '今日は', 1)?.surface).toBe('今日');
             expect(wordFinder.findJapaneseWord(finder, '今日は', 2)?.surface).toBe('は');
@@ -114,7 +114,7 @@ describe('ReadingAidWordFinder', () => {
                     new ReadingAidKuromojiTokenEntity('日', '日', 'ニチ'),
                 ],
             });
-            const wordFinder = new ReadingAidWordFinder();
+            const wordFinder = buildReadingAidWordFinder();
 
             expect(wordFinder.findJapaneseWord(finder, '今、日', 0)?.surface).toBe('今');
             expect(wordFinder.findJapaneseWord(finder, '今、日', 1)).toBeNull();
@@ -126,7 +126,7 @@ describe('ReadingAidWordFinder', () => {
                 星: [new ReadingAidKuromojiTokenEntity('星', '*', '*')],
                 月: [new ReadingAidKuromojiTokenEntity('月', null, null)],
             });
-            const wordFinder = new ReadingAidWordFinder();
+            const wordFinder = buildReadingAidWordFinder();
 
             for (const text of ['星', '月']) {
                 const word = wordFinder.findJapaneseWord(finder, text, 0);
@@ -142,7 +142,7 @@ describe('ReadingAidWordFinder', () => {
                 漢字: [new ReadingAidKuromojiTokenEntity('漢字', '漢字', '*')],
             });
 
-            const word = new ReadingAidWordFinder().findJapaneseWord(finder, '漢字', 0);
+            const word = buildReadingAidWordFinder().findJapaneseWord(finder, '漢字', 0);
 
             expect(word?.runs).toEqual([]);
             expect(warnSpy).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('ReadingAidWordFinder', () => {
                 ],
             });
 
-            const word = new ReadingAidWordFinder().findJapaneseWord(finder, '行った', 0);
+            const word = buildReadingAidWordFinder().findJapaneseWord(finder, '行った', 0);
 
             expect(word?.surface).toBe('行く');
             expect(word?.reading).toBe('イッタ');
@@ -171,7 +171,7 @@ describe('ReadingAidWordFinder', () => {
                 行く: [new ReadingAidKuromojiTokenEntity('行く', '行く', 'イク')],
             });
 
-            const word = new ReadingAidWordFinder().findJapaneseWord(finder, '行った', 0);
+            const word = buildReadingAidWordFinder().findJapaneseWord(finder, '行った', 0);
 
             expect(word?.runs).toEqual([
                 new ReadingAidFuriganaRunEntity('行', 'い'),

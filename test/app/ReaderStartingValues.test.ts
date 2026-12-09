@@ -9,10 +9,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 const mockRenderer = new FakeFoliateRenderer();
 mockRenderer.render = jest.fn();
 
@@ -37,7 +33,6 @@ import { FakeBookSection } from '../support/FakeBookSection';
 import { View } from '@foliate/view.js';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import type { FlutterRouteCaller } from '../support/FlutterRouteCaller';
-import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
@@ -49,7 +44,6 @@ import { tearDownLayout } from '../support/FakeLayout';
 // `beforeEach` builds a fresh graph of the reader's parts and points these at its channel.
 let mockSend: jest.Mock;
 let mockRegister: jest.Mock;
-const mockFetchLoaderAsync = FoliateBookEntryDataSource.fetchAsync as jest.Mock;
 
 const loaderBook = new FakeEmptyBook();
 const mockOpenBookAsync = jest.fn();
@@ -75,6 +69,7 @@ function listSentOf(route: string): unknown[][] {
 describe('the reader — behaviour the other suites leave unpinned', () => {
     let flutter: FlutterRouteCaller;
     let graph: ReaderGraph;
+    let bookEntryLoader: FakeBookEntryLoader;
     let bridge: FoliateReaderRepositoryImpl;
     const resizeObservers = new FakeResizeObserverRegistry();
     const sectionFrames: HTMLIFrameElement[] = [];
@@ -95,10 +90,10 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
         mockOpenBookAsync.mockResolvedValue(loaderBook);
         mockChapterLoadFailureOf.mockReturnValue(null);
-        mockFetchLoaderAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf));
+        bookEntryLoader = new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf);
 
         jest.useFakeTimers({ advanceTimers: 1 });
-        graph = new ReaderGraph();
+        graph = new ReaderGraph(bookEntryLoader as never);
         bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
         mockSend = graph.flutterChannelDataSource.sendMock;
@@ -151,7 +146,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             const define = jest.spyOn(customElements, 'define').mockImplementation(() => undefined);
             jest.spyOn(customElements, 'get').mockReturnValue(undefined);
 
-            new ReaderGraph();
+            new ReaderGraph(bookEntryLoader as never);
 
             expect(define).toHaveBeenCalledWith('foliate-view', View);
         });
@@ -160,7 +155,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             const define = jest.spyOn(customElements, 'define').mockImplementation(() => undefined);
             jest.spyOn(customElements, 'get').mockReturnValue(class extends HTMLElement {});
 
-            new ReaderGraph();
+            new ReaderGraph(bookEntryLoader as never);
 
             expect(define).not.toHaveBeenCalled();
         });
@@ -240,7 +235,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
         it('logs why an open failed and sends loadFailed', async () => {
             const cause = new Error('HTTP 422');
-            mockFetchLoaderAsync.mockRejectedValueOnce(cause);
+            bookEntryLoader.fetchListingAsync.mockRejectedValueOnce(cause);
             const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
             await flutter.sendMainAsync({});

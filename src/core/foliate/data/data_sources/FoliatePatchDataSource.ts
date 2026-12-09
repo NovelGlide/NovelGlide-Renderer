@@ -1,14 +1,9 @@
 import type { FixedLayout } from '@foliate/fixed-layout.js';
 import type { Paginator } from '@foliate/paginator.js';
 
-import { FoliateFixedLayoutOverlayDataSource } from './FoliateFixedLayoutOverlayDataSource';
+import type { FoliateFixedLayoutOverlayDataSource } from './FoliateFixedLayoutOverlayDataSource';
 import type { FoliateStaleColumnizeDataSource } from './FoliateStaleColumnizeDataSource';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
-
-/** What the container hands a `FoliatePatchDataSource`. */
-export interface FoliatePatchDataSourceDependencies {
-    readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
-}
 
 /**
  * Global foliate-js DOM patches that let foliate-js run under our 3-view preload +
@@ -16,12 +11,10 @@ export interface FoliatePatchDataSourceDependencies {
  * at shell startup, before any view is created or section loads.
  */
 export class FoliatePatchDataSource {
-    private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
-    private readonly _fixedLayoutOverlayMounter = new FoliateFixedLayoutOverlayDataSource();
-
-    constructor({ foliateStaleColumnizeDataSource }: FoliatePatchDataSourceDependencies) {
-        this._foliateStaleColumnizeDataSource = foliateStaleColumnizeDataSource;
-    }
+    constructor(
+        private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource,
+        private readonly _foliateFixedLayoutOverlayDataSource: FoliateFixedLayoutOverlayDataSource,
+    ) {}
 
     /**
      * Force every shadow root to `open` mode so we can reach the paginator's
@@ -121,21 +114,21 @@ export class FoliatePatchDataSource {
         }
 
         const proto: FixedLayout = fixedLayout.prototype as FixedLayout;
-        const mounter: FoliateFixedLayoutOverlayDataSource = this._fixedLayoutOverlayMounter;
+        const overlayDataSource = this._foliateFixedLayoutOverlayDataSource;
         const dispatchFoliate: (event: Event) => boolean = proto.dispatchEvent;
         proto.dispatchEvent = function dispatchAfterMountingOverlayer(
             this: FixedLayout,
             event: Event,
         ): boolean {
             if (event.type === 'load') {
-                mounter.mount(this, event);
+                overlayDataSource.mount(this, event);
             }
             return dispatchFoliate.call(this, event);
         };
         proto.getContents = function getContentsWithOverlayers(
             this: FixedLayout,
         ): FoliateLoadedContent[] {
-            return mounter.listContents(this);
+            return overlayDataSource.listContents(this);
         };
     }
 

@@ -2,11 +2,6 @@ import { FlutterErrorReportDto } from '../data_transfer_objects/FlutterErrorRepo
 import { FlutterLogDto } from '../data_transfer_objects/FlutterLogDto';
 import type { FlutterChannelDataSource } from './FlutterChannelDataSource';
 
-/** What the container hands a `FlutterLogDataSource`. */
-export interface FlutterLogDataSourceDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /**
  * Renderer → Flutter diagnostics bridge: forwards uncaught errors, unhandled
  * rejections, and every `console.log` / `warn` / `error`. Install once at shell
@@ -18,11 +13,7 @@ export interface FlutterLogDataSourceDependencies {
  * must use `console.*` (routing through it would recurse here).
  */
 export class FlutterLogDataSource {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: FlutterLogDataSourceDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     install(): void {
         // Uncaught errors + unhandled rejections → reportError.

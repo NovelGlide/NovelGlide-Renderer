@@ -3,28 +3,13 @@ import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadA
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 
-/** What the container hands a `ReaderPageChangedService`. */
-export interface ReaderPageChangedServiceDependencies {
-    readonly readAloudService: ReadAloudService;
-    readonly textMarkService: TextMarkService;
-    readonly readingAidService: ReadingAidService;
-}
-
 /** What the reader does once the view in viewport relocates and the column width is corrected. */
 export class ReaderPageChangedService implements FoliatePageChangedListener {
-    private readonly _readAloudService: ReadAloudService;
-    private readonly _textMarkService: TextMarkService;
-    private readonly _readingAidService: ReadingAidService;
-
-    constructor({
-        readAloudService,
-        textMarkService,
-        readingAidService,
-    }: ReaderPageChangedServiceDependencies) {
-        this._readAloudService = readAloudService;
-        this._textMarkService = textMarkService;
-        this._readingAidService = readingAidService;
-    }
+    constructor(
+        private readonly _readAloudService: ReadAloudService,
+        private readonly _textMarkService: TextMarkService,
+        private readonly _readingAidService: ReadingAidService,
+    ) {}
 
     onPageChanged(): void {
         // Report the section now in view so narration can begin at the chapter

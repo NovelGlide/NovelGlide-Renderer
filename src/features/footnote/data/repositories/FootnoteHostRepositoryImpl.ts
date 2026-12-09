@@ -4,18 +4,9 @@ import { FootnoteClickDto } from '../data_transfer_objects/FootnoteClickDto';
 import { FootnoteContentDto } from '../data_transfer_objects/FootnoteContentDto';
 import { FootnoteContentFailedDto } from '../data_transfer_objects/FootnoteContentFailedDto';
 
-/** What the container hands a `FootnoteHostRepositoryImpl`. */
-export interface FootnoteHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The footnote sheet's messages on Flutter's channel. */
 export class FootnoteHostRepositoryImpl implements FootnoteHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: FootnoteHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     sendFootnoteClick(href: string): void {
         this._flutterChannelDataSource.send('footnoteClick', new FootnoteClickDto(href));

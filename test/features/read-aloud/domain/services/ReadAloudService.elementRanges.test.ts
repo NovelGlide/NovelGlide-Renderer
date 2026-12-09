@@ -1,4 +1,5 @@
 import * as CFI from '@foliate/epubcfi.js';
+import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 
 import type { ReadAloudElementRangeEntity } from '@src/features/read-aloud/domain/entities/ReadAloudElementRangeEntity';
 import type { ReadAloudSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceEntity';
@@ -195,7 +196,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(() => {
     // The readable-text finder is one per page; each case judges afresh.
-    bookTextDocumentRepository = new BookTextDocumentRepositoryImpl();
+    bookTextDocumentRepository = buildBookTextDocumentRepository();
     jest.clearAllMocks();
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });

@@ -8,7 +8,7 @@ describe('SearchHostRepositoryImpl', () => {
 
     beforeEach(() => {
         channel = new FakeFlutterChannelDataSource();
-        repository = new SearchHostRepositoryImpl({ flutterChannelDataSource: channel });
+        repository = new SearchHostRepositoryImpl(channel);
     });
 
     it('searchInWholeBook hands the listener the query', () => {

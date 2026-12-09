@@ -3,10 +3,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { TextStyleHostRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
@@ -47,11 +43,12 @@ describe('TextStyleService', () => {
     it('registers setFontColor, setFontSize, setLineHeight and setJustified, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new TextStyleService({
-            textStyleDocumentRepository: new TextStyleDocumentRepositoryImpl(), textStyleHostRepository: new TextStyleHostRepositoryImpl({ flutterChannelDataSource: channel }),
-            foliateReaderRepository: page.graph.foliateReaderRepository,
-            readingAidService: page.graph.readingAidService,
-        });
+        new TextStyleService(
+            new TextStyleDocumentRepositoryImpl(),
+            new TextStyleHostRepositoryImpl(channel),
+            page.graph.foliateReaderRepository,
+            page.graph.readingAidService,
+        );
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['setFontColor', 'setFontSize', 'setJustified', 'setLineHeight']);

@@ -5,18 +5,9 @@ import type { ReadingAidHostRepository } from '../../domain/repositories/Reading
 import { ReadingAidBookScriptDto } from '../data_transfer_objects/ReadingAidBookScriptDto';
 import { ReadingAidSettingsDto } from '../data_transfer_objects/ReadingAidSettingsDto';
 
-/** What the container hands a `ReadingAidHostRepositoryImpl`. */
-export interface ReadingAidHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The reading aid's routes on Flutter's channel. */
 export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: ReadingAidHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenReadingAid(onSettings: (settings: ReadingAidSettingsEntity) => void): void {
         this._flutterChannelDataSource.register('setReadingAid', (data: unknown) => {

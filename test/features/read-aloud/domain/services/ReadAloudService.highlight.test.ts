@@ -1,8 +1,5 @@
 import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
+import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 const mockFollow = jest.fn();
 const mockFollowAnchor = jest.fn();
 
@@ -19,18 +16,14 @@ function moveVoiceAsync(move: FoliateVoiceMoveEntity): Promise<void> {
         ? mockFollow(key.slice(cfiPrefix.length))
         : mockFollowAnchor(target.index, target.anchor, key);
 }
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import * as CFI from '@foliate/epubcfi.js';
 
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { buildReadAloudServiceMarking } from '../../../../support/ReadAloudServiceBuilder';
+import { buildReadAloudServiceMarking, buildTextMarkServiceOver } from '../../../../support/ReadAloudServiceBuilder';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import type { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions } from '../../../../support/FakeLayout';
@@ -282,7 +275,7 @@ class FakeReader {
     active: FakeLoadedContent<FakeOverlayer> | null;
 
     // The one finder the reader reads through; a new one for each reader.
-    readonly readableFinder = new BookTextDocumentRepositoryImpl();
+    readonly readableFinder = buildBookTextDocumentRepository();
 
     private _textMarkService: TextMarkService | null = null;
 
@@ -302,8 +295,7 @@ class FakeReader {
     /** The real `TextMarkService` over [foliateReaderRepository], built once for this reader. */
     listTextMarksOver(foliateReaderRepository: FakeReaderReaderRepository): TextMarkService {
         if (this._textMarkService === null) {
-            const readingAidService = new ReadingAidService({ readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
-            this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl() });
+            this._textMarkService = buildTextMarkServiceOver(foliateReaderRepository as never, flutterChannelDataSource);
         }
         return this._textMarkService;
     }

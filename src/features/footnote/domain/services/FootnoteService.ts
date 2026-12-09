@@ -1,18 +1,12 @@
 import type { View } from '@foliate/view.js';
 
+import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
 import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
 import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
 import type { FootnoteNoteListener } from '../repositories/FootnoteNoteListener';
 import type { FootnoteNoteRepository } from '../repositories/FootnoteNoteRepository';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
-
-/** What the container hands a `FootnoteService`. */
-export interface FootnoteServiceDependencies {
-    readonly footnoteHostRepository: FootnoteHostRepository;
-    readonly footnoteNoteRepository: FootnoteNoteRepository;
-    readonly bookTextDocumentRepository: BookTextDocumentRepository;
-}
 
 /**
  * Intercepts footnote links in EPUB content and sends their text
@@ -26,9 +20,6 @@ export interface FootnoteServiceDependencies {
  * default `goTo` navigation in view.js.
  */
 export class FootnoteService implements FootnoteNoteListener {
-    private readonly _footnoteHostRepository: FootnoteHostRepository;
-
-    private readonly _footnoteNoteRepository: FootnoteNoteRepository;
     private _view!: View;
 
     /**
@@ -45,22 +36,16 @@ export class FootnoteService implements FootnoteNoteListener {
      * instance (not on any view), so they only need to attach once for
      * the lifetime of the service. Without this flag, attaching across
      * multiple views would stack duplicate handler listeners and each
-     * footnote render would fire `_onRenderAsync` (and its bridge send) once
+     * footnote render would fire `onNoteReadAsync` (and its bridge send) once
      * per stacked listener.
      */
     private _isHandlerAttached: boolean = false;
 
-    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
-
-    constructor({
-        footnoteHostRepository,
-        footnoteNoteRepository,
-        bookTextDocumentRepository,
-    }: FootnoteServiceDependencies) {
-        this._footnoteHostRepository = footnoteHostRepository;
-        this._bookTextDocumentRepository = bookTextDocumentRepository;
-        this._footnoteNoteRepository = footnoteNoteRepository;
-    }
+    constructor(
+        private readonly _footnoteHostRepository: FootnoteHostRepository,
+        private readonly _footnoteNoteRepository: FootnoteNoteRepository,
+        private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
+    ) {}
 
     /**
      * Active-only: `ReaderActiveSectionLoadedService.onActiveSectionLoaded` calls
@@ -68,7 +53,7 @@ export class FootnoteService implements FootnoteNoteListener {
      * not get the `link` listener and their off-screen link clicks
      * (which never fire anyway) do not stack handlers.
      *
-     * `_view` is always updated to the current active view so `_onLink`
+     * `_view` is always updated to the current active view so `_openLinkedNote`
      * resolves footnote targets against the active view's `book`.
      */
     attachToView(view: View): void {
@@ -76,14 +61,14 @@ export class FootnoteService implements FootnoteNoteListener {
         if (this._attachedViews.has(view)) return;
         this._attachedViews.add(view);
         console.log('[Footnote] attachToView');
-        this._footnoteNoteRepository.listenLinks(view, this._onLink.bind(this));
+        this._footnoteNoteRepository.listenLinks(view, this._openLinkedNote.bind(this));
         if (!this._isHandlerAttached) {
             this._isHandlerAttached = true;
             this._footnoteNoteRepository.listenNotes(this);
         }
     }
 
-    private _onLink(e: Event): void {
+    private _openLinkedNote(e: Event): void {
         const { detail } = e as CustomEvent<FoliateLinkDetail>;
         const { a, href } = detail;
         // A section parsed as HTML (iOS, gotcha #17) has `epub:type` only as
@@ -142,7 +127,7 @@ export class FootnoteService implements FootnoteNoteListener {
      * ancestors in the view it renders the note in by the time it fires
      * `render`.
      */
-    private async _isTargetOnPageAsync(book: View['book'], href: string): Promise<boolean> {
+    private async _isTargetOnPageAsync(book: FoliateBook, href: string): Promise<boolean> {
         // No stylesheet reaches a fixed-layout page (gotcha #43), so the book
         // shows every note where it drew it.
         if (this._view.isFixedLayout) {

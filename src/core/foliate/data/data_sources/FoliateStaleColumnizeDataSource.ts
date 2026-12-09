@@ -1,4 +1,5 @@
-import { View } from '@foliate/view.js';
+import type { Paginator } from '@foliate/paginator.js';
+import type { View } from '@foliate/view.js';
 import { FoliateRelayoutablePaginator } from '../../types/FoliateRelayoutablePaginator';
 
 /**
@@ -37,17 +38,16 @@ import { FoliateRelayoutablePaginator } from '../../types/FoliateRelayoutablePag
  *      branch, `handleRealRender` after it). The gotcha #16 null-body `return` STAYS —
  *      it is a separate crash guard, NOT part of this patch.
  *   4. In each of the three files above, also delete its now-unused
- *      `import type { FoliateStaleColumnizeDataSource } from ...` line and the
- *      dependency it was given (the `foliateStaleColumnizeDataSource` member of its
- *      `*Dependencies` or constructor parameter, and its field). In
+ *      `import type { FoliateStaleColumnizeDataSource } from ...` line and its
+ *      `_foliateStaleColumnizeDataSource` constructor parameter. In
  *      `app/AppContainer.ts` delete the `foliateStaleColumnizeDataSource`
  *      registration and its `AppCradle` member.
  *   5. Tests: delete
- *      `test/foliate/runners/FoliateStaleColumnizeDataSource.test.ts`; drop the
+ *      `test/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource.test.ts`; drop the
  *      `FoliateStaleColumnizeDataSource` references in
- *      `test/foliate/runners/FoliatePatchDataSource.test.ts` and revert the
+ *      `test/core/foliate/data/data_sources/FoliatePatchDataSource.test.ts` and revert the
  *      swap-render assertions in
- *      `test/foliate/runners/FoliatePreloadDataSource.test.ts`.
+ *      `test/core/foliate/data/data_sources/FoliatePreloadDataSource.test.ts`.
  *   6. Delete `foliate/types/FoliateRelayoutablePaginator.d.ts`.
  *   7. Delete this file.
  */
@@ -120,7 +120,7 @@ export class FoliateStaleColumnizeDataSource {
      * The section's laid-out stride; NaN when its geometry isn't measurable yet
      * (doc / view not ready).
      */
-    private _measureStride(renderer: View['renderer'], isVerticalRl: boolean): number {
+    private _measureStride(renderer: Paginator, isVerticalRl: boolean): number {
         const doc = renderer.getContents()[0]?.doc;
         const style = doc?.defaultView?.getComputedStyle(doc.documentElement);
         if (!style) {

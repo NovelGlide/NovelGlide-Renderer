@@ -3,7 +3,8 @@
 // `App`); a file sits only in a layer's kind folder or in `types/` (and
 // `app/` itself); `types/` holds only `.d.ts` files. A kind folder fixes
 // the ending of what it holds, as in the Flutter app:
-// - `domain/entities/`: a class ends with `Entity`, an enum with `Enum`.
+// - `domain/entities/`: a class ends with `Entity`, an enum with `Enum`; no
+//   interface (a value with fields is a class).
 // - `domain/exceptions/`: a class ends with `Error` (the shared
 //   `require-error-suffix` asks it of every error class).
 // - `domain/repositories/`: an interface ends with `Repository` or
@@ -14,11 +15,11 @@
 // - `domain/services/<module>/`: the parts the module's Services build,
 //   named by role: a class ends with none of the endings another folder
 //   owns, nor with `Service`.
-// - `data/data_sources/`: a class ends with `DataSource`.
+// - `data/data_sources/`: a class ends with `DataSource`; no interface.
 // - `data/data_transfer_objects/`: a class or interface ends with `Dto`.
-// - `data/repositories/`: a class ends with `RepositoryImpl`.
-// An interface ending with `Dependencies` (what the container hands a
-// class) is free of the ending. The exported name is the outside name:
+// - `data/repositories/`: a class ends with `RepositoryImpl`; no interface.
+// A class takes its collaborators as constructor parameters, so no folder
+// has room for a `…Dependencies` interface. The exported name is the outside name:
 // `export { X as Y }` is judged by `Y`. Only two export forms are allowed:
 // `export` straight before a declaration, and `export { X }` of a name
 // declared in the same file by `export`-able forms (no `var`, no
@@ -44,7 +45,6 @@ import {
     getFolderPrefix,
 } from './src-layout.js';
 
-const DEPENDENCIES_ENDING = 'Dependencies';
 const SERVICE_ENDING = 'Service';
 const OWNED_ENDINGS = ['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'];
 
@@ -54,14 +54,14 @@ const OWNED_ENDINGS = ['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'Re
 const ENDINGS = {
     [DOMAIN_LAYER]: {
         [SERVICES_KIND]: { class: [SERVICE_ENDING], interface: null, enum: null, type: null },
-        [ENTITIES_KIND]: { class: ['Entity'], enum: ['Enum'] },
+        [ENTITIES_KIND]: { class: ['Entity'], enum: ['Enum'], interface: null },
         [EXCEPTIONS_KIND]: { class: ['Error'] },
         [REPOSITORIES_KIND]: { class: null, interface: ['Repository', 'Listener'] },
     },
     [DATA_LAYER]: {
-        [DATA_SOURCES_KIND]: { class: ['DataSource'] },
+        [DATA_SOURCES_KIND]: { class: ['DataSource'], interface: null },
         [DTO_KIND]: { class: ['Dto'], interface: ['Dto'] },
-        [REPOSITORIES_KIND]: { class: ['RepositoryImpl'] },
+        [REPOSITORIES_KIND]: { class: ['RepositoryImpl'], interface: null },
     },
 };
 
@@ -226,9 +226,6 @@ export default {
             }
             if (!hasPrefix(name, prefix)) {
                 context.report({ node, messageId: 'namePrefix', data: { name, prefix } });
-                return;
-            }
-            if (kind === 'interface' && name.endsWith(DEPENDENCIES_ENDING)) {
                 return;
             }
             checkEnding(node, name, kind);

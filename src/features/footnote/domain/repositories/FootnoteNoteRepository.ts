@@ -1,5 +1,6 @@
 import type { View } from '@foliate/view.js';
 
+import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FootnoteNoteListener } from './FootnoteNoteListener';
 
 /**
@@ -22,5 +23,5 @@ export interface FootnoteNoteRepository {
      * when the link is no footnote, which then falls through to foliate's
      * own navigation.
      */
-    openNote(book: View['book'], linkEvent: Event): Promise<void> | null;
+    openNote(book: FoliateBook, linkEvent: Event): Promise<void> | null;
 }

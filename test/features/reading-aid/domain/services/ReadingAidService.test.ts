@@ -1,8 +1,3 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 /**
  * Unit tests for `ReadingAidService` (src/features/reading-aid/domain/services/ReadingAidService.ts).
  *
@@ -53,8 +48,9 @@ jest.mock('@foliate/overlayer.js', () => ({
 import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadingAidTextMeasureDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidTextMeasureDataSource';
-import { ReadingAidService, type ReadingAidServiceDependencies } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
@@ -134,11 +130,11 @@ class FakeReadingAidReaderRepository {
     }
 }
 
-/** What the container hands `ReadingAidService`: [foliateReaderRepository] and the fake channel. */
-function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidReaderRepository): ReadingAidServiceDependencies {
-    return { readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never };
+/** A `ReadingAidService` built as the container builds it, over [foliateReaderRepository] and the fake channel. */
+function buildReadingAidServiceOver(foliateReaderRepository: FakeReadingAidReaderRepository): ReadingAidService {
+    return buildReadingAidService(foliateReaderRepository as never, flutterChannelDataSource as never);
 }
-// `measureReadingWidth` is canvas-backed (`ReadingAidTextMeasureDataSource.ts`); jsdom has
+// `measureReadingWidth` is canvas-backed (`ReadingAidAboveDrawDataSource.ts`); jsdom has
 // no canvas (`getContext('2d')` returns null — see the real-function override below), so the REAL
 // method always returns 0, which would make every mono-ruby budget check
 // short-circuit via `tokenWidth<=0` before ever exercising the extent walk.
@@ -148,11 +144,11 @@ function buildReadingAidDependencies(foliateReaderRepository: FakeReadingAidRead
 // method is kept here, before any spy exists, for the case that wants it.
 // Nothing in this file calls the draw functions (`overlayer.add` is itself a
 // mock that never invokes its drawFn argument).
-const actualMeasureReadingWidth = ReadingAidTextMeasureDataSource.prototype.measureReadingWidth;
+const actualMeasureReadingWidth = ReadingAidAboveDrawDataSource.prototype.measureReadingWidth;
 let mockMeasureReadingWidth: jest.SpyInstance;
 
 beforeEach(() => {
-    mockMeasureReadingWidth = jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
+    mockMeasureReadingWidth = jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
         .mockImplementation(() => NaN);
 });
 
@@ -222,7 +218,7 @@ async function readLanguageAfterSending(
     const overlayer = makeMockOverlayer();
     const foliateReaderRepository = makeFoliateReaderRepository(layOut('漢字').doc, overlayer);
     foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-    new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+    buildReadingAidServiceOver(foliateReaderRepository);
 
     for (const language of sends) {
         setReadingAid(new DartReadingAid({ enabled: true, language }));
@@ -258,7 +254,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             expect(service.isEnabled).toBe(false);
         });
@@ -268,7 +264,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             service.annotateActive(foliateReaderRepository.view, doc);
 
@@ -279,7 +275,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             expect(service.isEnabled).toBe(false);
             setReadingAid(new DartReadingAid({ enabled: true }));
@@ -289,7 +285,7 @@ describe('ReadingAidService', () => {
 
         it.each([['undefined', undefined], ['a string', 'x'], ['an empty object', {}], ['enabled as the string true', { enabled: 'true' }]])('setReadingAid with %s turns the aid off, as base reads a payload with no true enabled', (_label, payload) => {
             const doc = document.implementation.createHTMLDocument('test');
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(doc, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(doc, makeMockOverlayer()));
             setReadingAid(new DartReadingAid({ enabled: true }));
             expect(service.isEnabled).toBe(true);
 
@@ -314,7 +310,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Enable the aid.
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'auto' }));
@@ -335,7 +331,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -357,7 +353,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -380,7 +376,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -425,7 +421,7 @@ describe('ReadingAidService', () => {
                 new FakeReadingAidView(null, new FakeReadingAidRenderer([new FakeLoadedContent<unknown>(docA, 0, overlayerA)])),
                 twoSlotContents,
             );
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             // First generation: enable with style 'pinyin'.
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
@@ -476,7 +472,7 @@ describe('ReadingAidService', () => {
                 twoSlotContents,
             );
             const getContentsMock = foliateReaderRepository.view.renderer!.getContents;
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
             jest.runAllTimers();
@@ -506,7 +502,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('page');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             return { foliateReaderRepository, service };
         }
 
@@ -560,7 +556,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'auto' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -581,7 +577,7 @@ describe('ReadingAidService', () => {
             doc.body.appendChild(doc.createTextNode('漢字'));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -632,7 +628,7 @@ describe('ReadingAidService', () => {
             + '(view.renderer is null)', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(null, null), []);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             expect(() => service.annotateActive(foliateReaderRepository.view, doc)).not.toThrow();
         });
@@ -643,7 +639,7 @@ describe('ReadingAidService', () => {
             doc.body.appendChild(doc.createTextNode('漢字'));
             const contents = [new FakeLoadedContent<unknown>(doc, 0)];
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(null, new FakeReadingAidRenderer(contents)), contents);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             // Wait for the async pass.
@@ -657,7 +653,7 @@ describe('ReadingAidService', () => {
             + 'exits without throw', async () => {
             const doc = document.implementation.createHTMLDocument('test');
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(null, new FakeReadingAidRenderer([])), []);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             service.annotateActive(foliateReaderRepository.view, doc);
@@ -681,7 +677,7 @@ describe('ReadingAidService', () => {
             doc.body.appendChild(doc.createTextNode('漢字'));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -706,7 +702,7 @@ describe('ReadingAidService', () => {
             readBookLanguage = (): string => {
                 throw new Error('language failed');
             };
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             try {
                 setReadingAid(new DartReadingAid({ enabled: true }));
@@ -733,7 +729,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Enable without toneSandhi field — should default to true
             setReadingAid(new DartReadingAid({ enabled: true }));
@@ -758,7 +754,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             // First call: set enabled, toneSandhi defaults to true
             setReadingAid(new DartReadingAid({ enabled: true }));
@@ -777,7 +773,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             // First call establishes toneSandhi=true
             setReadingAid(new DartReadingAid({ enabled: true, toneSandhi: true }));
@@ -793,7 +789,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, toneSandhi: false }));
             const clearAfterFalse = foliateReaderRepository.getAllLoadedContents.mock.calls.length;
@@ -838,7 +834,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Service starts disabled — do not call setReadingAid.
             // resolveLanguage() mock default is 'zh' (set in beforeEach).
@@ -848,7 +844,7 @@ describe('ReadingAidService', () => {
 
         it('disabled → the doc\'s computed style is never read '
             + '(reading it forces a layout)', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             const styleSpy = jest.spyOn(window, 'getComputedStyle');
 
             service.findSpacingModeForDoc(document);
@@ -858,7 +854,7 @@ describe('ReadingAidService', () => {
 
         it('enabled → the doc\'s own body style decides vertical '
             + 'versus horizontal', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
             const styleSpy = jest.spyOn(window, 'getComputedStyle')
@@ -875,7 +871,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Enable in taiwanZhuyin mode with zh resolver — the right-side case
             // under horizontal; vertical must still yield 'above'.
@@ -894,7 +890,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Resolver reports Japanese — the bug scenario.
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
@@ -911,7 +907,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             // Resolver reports Chinese — the intended right-side case.
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
@@ -927,7 +923,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
@@ -942,7 +938,7 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
@@ -968,7 +964,7 @@ describe('ReadingAidService', () => {
         }
 
         it('on, 注音 mode, a Chinese book: true, across and vertical', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
 
@@ -976,7 +972,7 @@ describe('ReadingAidService', () => {
         });
 
         it('大陸 pinyin mode: false, across and vertical', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
 
@@ -984,7 +980,7 @@ describe('ReadingAidService', () => {
         });
 
         it('注音 mode over a Japanese book (furigana above): false', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
 
@@ -992,7 +988,7 @@ describe('ReadingAidService', () => {
         });
 
         it('the reading aid off, in 注音 mode over a Chinese book: false', () => {
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(document, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(document, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
             setReadingAid(new DartReadingAid({ enabled: false, zhReadingMode: 'taiwanZhuyin' }));
 
@@ -1019,7 +1015,7 @@ describe('ReadingAidService', () => {
             doc.body.appendChild(doc.createTextNode('漢字'));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1053,7 +1049,7 @@ describe('ReadingAidService', () => {
     //      an empty-returning stub) — `_drawToken`'s
     //      `range.getClientRects()` throws synchronously, which
     //      `_annotateDocAsync`'s caller swallows via
-    //      `.catch(_onAnnotateError)`, so `overlayer.add` is silently never
+    //      `.catch(_reportAnnotateError)`, so `overlayer.add` is silently never
     //      reached. Fix: patch `doc.createRange` so produced Ranges have a
     //      working `getClientRects` (mirrors `LookupService.test.ts`'s
     //      `patchRangeRect` for the same class of gap).
@@ -1080,7 +1076,7 @@ describe('ReadingAidService', () => {
         /** `makeApi()` above never sets `isNodeOnCurrentPage` — every
          * pre-existing test in this file therefore throws inside
          * `_annotateDocAsync`'s node filter before reaching the draw loop
-         * (silently caught by `.catch(_onAnnotateError)`). This block needs
+         * (silently caught by `.catch(_reportAnnotateError)`). This block needs
          * the real draw path to run, so it adds the missing stub. */
         function makeDrawableApi(
             doc: Document, overlayer: ReturnType<typeof makeMockOverlayer>,
@@ -1147,7 +1143,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1185,7 +1181,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1212,7 +1208,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1241,7 +1237,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1279,7 +1275,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1310,7 +1306,7 @@ describe('ReadingAidService', () => {
             patchRangeGetClientRects(document);
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1335,7 +1331,7 @@ describe('ReadingAidService', () => {
             patchRangeGetClientRects(document);
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1356,7 +1352,7 @@ describe('ReadingAidService', () => {
             patchRangeGetClientRects(document);
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1377,7 +1373,7 @@ describe('ReadingAidService', () => {
             patchRangeGetClientRects(document);
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1395,7 +1391,7 @@ describe('ReadingAidService', () => {
             const findReadingGroups = jest.spyOn(ReadingAidZhReadingFinder.prototype, 'findReadingGroups');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1414,7 +1410,7 @@ describe('ReadingAidService', () => {
             const furiganaGroups = jest.spyOn(ReadingAidFuriganaFinder.prototype, 'findReadingGroups');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1444,7 +1440,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1468,7 +1464,7 @@ describe('ReadingAidService', () => {
             ]));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(windowless, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1498,7 +1494,7 @@ describe('ReadingAidService', () => {
             ]));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1524,7 +1520,7 @@ describe('ReadingAidService', () => {
             ]));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1551,7 +1547,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1617,7 +1613,7 @@ describe('ReadingAidService', () => {
 
                 const overlayer = makeMockOverlayer();
                 const foliateReaderRepository = makeDrawableApi(document, overlayer);
-                new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+                buildReadingAidServiceOver(foliateReaderRepository);
 
                 setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
                 await new Promise<void>((r) => setTimeout(r, 0));
@@ -1664,7 +1660,7 @@ describe('ReadingAidService', () => {
 
                 const overlayer = makeMockOverlayer();
                 const foliateReaderRepository = makeDrawableApi(document, overlayer);
-                new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+                buildReadingAidServiceOver(foliateReaderRepository);
 
                 setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
                 await new Promise<void>((r) => setTimeout(r, 0));
@@ -1692,7 +1688,7 @@ describe('ReadingAidService', () => {
                 patchRangeGetClientRects(document);
                 const overlayer = makeMockOverlayer();
                 const foliateReaderRepository = makeDrawableApi(document, overlayer);
-                new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+                buildReadingAidServiceOver(foliateReaderRepository);
 
                 setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
                 await new Promise<void>((r) => setTimeout(r, 0));
@@ -1718,7 +1714,7 @@ describe('ReadingAidService', () => {
                 patchRangeGetClientRects(document);
                 const overlayer = makeMockOverlayer();
                 const foliateReaderRepository = makeDrawableApi(document, overlayer);
-                new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+                buildReadingAidServiceOver(foliateReaderRepository);
 
                 setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
                 await new Promise<void>((r) => setTimeout(r, 0));
@@ -1752,7 +1748,7 @@ describe('ReadingAidService', () => {
 
         function readSpacingAfterSending(zhReadingMode: string): ReadingAidSpacingModeEnum {
             const doc = document.implementation.createHTMLDocument('test');
-            const service = new ReadingAidService(buildReadingAidDependencies(makeFoliateReaderRepository(doc, makeMockOverlayer())));
+            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(doc, makeMockOverlayer()));
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
 
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
@@ -1830,7 +1826,7 @@ describe('ReadingAidService', () => {
             dictionaries.serveTable(PINYIN_TABLE_PATH, '漢\than4\n字\tzi4\n');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeHanOnlyPageApi(overlayer);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1849,7 +1845,7 @@ describe('ReadingAidService', () => {
             ]);
             dictionaries.serveKuromoji(tokenize);
             const foliateReaderRepository = makeHanOnlyPageApi(makeMockOverlayer());
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
@@ -1898,7 +1894,7 @@ describe('ReadingAidService', () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
             await settle();
             return new DrawnSection(service, overlayer, foliateReaderRepository.view.renderer);
@@ -2135,7 +2131,7 @@ describe('ReadingAidService', () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             const notices: ReadingsAddedNotice[] = [];
             for (const listenerName of ['first', 'second']) {
                 service.addReadingsAddedListener((doc: Document) => {
@@ -2159,7 +2155,7 @@ describe('ReadingAidService', () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             const toldDocuments: Document[] = [];
             service.addReadingsAddedListener((doc: Document) => toldDocuments.push(doc));
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
@@ -2233,7 +2229,7 @@ describe('ReadingAidService', () => {
             document.body.append(overlayer.element);
             const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
             await settle();
             return new AidedSection(section, service, overlayer, foliateReaderRepository);
@@ -2531,7 +2527,7 @@ describe('ReadingAidService: Chinese readings on a page of mixed text', () => {
         const overlayer = makeMockOverlayer();
         const foliateReaderRepository = makeFoliateReaderRepository(layOut(bodyHtml).doc, overlayer);
         foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-        new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+        buildReadingAidServiceOver(foliateReaderRepository);
 
         setReadingAid(new DartReadingAid({ enabled: true, language: 'chinese' }));
         await new Promise<void>((r) => setTimeout(r, 0));
@@ -2565,7 +2561,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         dictionaries.install();
         dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
-        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
@@ -2585,7 +2581,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const overlayer = makeMockOverlayer();
         const foliateReaderRepository = makeFoliateReaderRepository(layOut('<p>字</p>').doc, overlayer);
         foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-        const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
         setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
         await new Promise<void>((r) => setTimeout(r, 0));
         return new DrawnPage(service, overlayer.add.mock.calls.map((call) => call[3].reading));
@@ -2625,7 +2621,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
             document.body.append(overlayer.element);
             const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
             await new Promise<void>((r) => setTimeout(r, 0));
             drawn.set(zhReadingMode, Array.from(overlayer.element.querySelectorAll('text'), (text) => text.textContent ?? ''));
@@ -2644,7 +2640,7 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
-        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
@@ -2660,7 +2656,7 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
         const overlayer = makeMockOverlayer();
         const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
         foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-        const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
         setReadingAid(new DartReadingAid({ enabled: true }));
         await new Promise<void>((r) => setTimeout(r, 0));
         const before = overlayer.add.mock.calls.map((call) => [call[3].reading, call[3].color]);
@@ -2685,7 +2681,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         dictionaries.install();
         dictionaries.clearTables();
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth')
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
 
@@ -2717,7 +2713,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         const overlayer = makeMockOverlayer();
         const foliateReaderRepository = makeFoliateReaderRepository(layOut('<p>漢字</p>').doc, overlayer);
         foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
-        return new AidOnPage(new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository)), overlayer);
+        return new AidOnPage(buildReadingAidServiceOver(foliateReaderRepository), overlayer);
     }
 
     /** The three redraws a reader has: a page turn, a settled layout, a new font colour. */
@@ -2953,7 +2949,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const contentA = buildContent('<p>漢</p>', overlayerA);
             const contentB = buildContent('<p>字</p>', overlayerB, 1);
             const foliateReaderRepository = buildReaderRepositoryOver([contentA, contentB]);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             expect(listReadingsOf(overlayerA)).toEqual(['hàn']);
@@ -2971,7 +2967,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const content = buildContent('<p>漢</p>', overlayer);
             const withoutOverlayer = new FakeLoadedContent<unknown>(layOut('<p>字</p>').doc, 1);
             const foliateReaderRepository = buildReaderRepositoryOver([content, withoutOverlayer]);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
 
@@ -2985,7 +2981,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
         it('a view with no renderer yet: a page turn and turning the aid on neither throw nor draw', () => {
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(new FakeMetadataBook(), null), []);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             expect(() => service.handlePageChanged()).not.toThrow();
             expect(() => setReadingAid(new DartReadingAid({ enabled: true }))).not.toThrow();
@@ -2997,7 +2993,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const overlayer = makeMockOverlayer();
             const content = buildContent('<p>漢</p>', overlayer);
             const foliateReaderRepository = buildReaderRepositoryOver([content]);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
 
             service.handlePageChanged();
             service.annotateActive(foliateReaderRepository.view as never, content.doc);
@@ -3009,7 +3005,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         it('while a live restyle suspends the aid, a page turn draws nothing; once the layout settles the page is drawn', async () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent('<p>漢</p>', overlayer)]);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             service.handleBaseStyleChanging();
@@ -3028,7 +3024,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent('<p>漢</p>', overlayer)]);
             foliateReaderRepository.view.renderer.page = 2;
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             expect(overlayer.add).toHaveBeenCalledTimes(1);
@@ -3044,7 +3040,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const overlayer = makeMockOverlayer();
             const content = buildContent('<p>漢</p>', overlayer);
             const foliateReaderRepository = buildReaderRepositoryOver([content]);
-            const service = new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             expect(overlayer.add).toHaveBeenCalledTimes(1);
@@ -3059,7 +3055,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
     describe('the settings a fresh service holds', () => {
         it('a first setReadingAid of aid off, pinyin, automatic language and tone sandhi on changes nothing', () => {
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent('<p>漢</p>', makeMockOverlayer())]);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: false, toneSandhi: true }));
 
@@ -3076,7 +3072,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
                 section.doc.body.classList.add('vertical');
             }
             const content = new FakeLoadedContent<unknown>(section.doc, 0, makeMockOverlayer());
-            new ReadingAidService(buildReadingAidDependencies(buildReaderRepositoryOver([content])));
+            buildReadingAidServiceOver(buildReaderRepositoryOver([content]));
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             return content;
@@ -3105,7 +3101,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         it('a page of Latin text beside Han text loads no kana dictionary and reports no error', async () => {
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent('<p>abc</p><p>漢</p>', overlayer)]);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
@@ -3130,7 +3126,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             });
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = buildReaderRepositoryOver([new FakeLoadedContent<unknown>(windowless, 0, overlayer)]);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
@@ -3145,7 +3141,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             readBookLanguage = (): string => {
                 throw new Error('language failed');
             };
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             try {
                 setReadingAid(new DartReadingAid({ enabled: true }));
@@ -3179,7 +3175,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             ]));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent(`<p>${text}</p>`, overlayer)]);
-            new ReadingAidService(buildReadingAidDependencies(foliateReaderRepository));
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await settle();

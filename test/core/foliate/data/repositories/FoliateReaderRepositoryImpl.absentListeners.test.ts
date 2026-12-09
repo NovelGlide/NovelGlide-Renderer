@@ -2,10 +2,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
 import { ReaderPage } from '../../../../support/ReaderPage';

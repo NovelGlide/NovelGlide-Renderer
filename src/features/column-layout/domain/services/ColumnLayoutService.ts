@@ -3,12 +3,6 @@ import type { ColumnLayoutHostRepository } from '../repositories/ColumnLayoutHos
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 
-/** What the container hands a `ColumnLayoutService`. */
-export interface ColumnLayoutServiceDependencies {
-    readonly columnLayoutHostRepository: ColumnLayoutHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 /**
  * The page's column layout: Flutter's `setSpreadMode` and `setMaxInlineSize`
  * routes. It keeps the layout mode and the column width limit last applied,
@@ -16,8 +10,6 @@ export interface ColumnLayoutServiceDependencies {
  * and a pixel width.
  */
 export class ColumnLayoutService {
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     private _spreadMode: ColumnLayoutSpreadModeEnum = ColumnLayoutSpreadModeEnum.Single;
 
     /**
@@ -26,14 +18,12 @@ export class ColumnLayoutService {
      */
     private _maxInlineSize: number | null = null;
 
-    constructor({
-        columnLayoutHostRepository,
-        foliateReaderRepository,
-    }: ColumnLayoutServiceDependencies) {
-        this._foliateReaderRepository = foliateReaderRepository;
-
-        columnLayoutHostRepository.listenSpreadMode(this._onSetSpreadMode.bind(this));
-        columnLayoutHostRepository.listenMaxInlineSize(this._onSetMaxInlineSize.bind(this));
+    constructor(
+        private readonly _columnLayoutHostRepository: ColumnLayoutHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {
+        this._columnLayoutHostRepository.listenSpreadMode(this._applySpreadMode.bind(this));
+        this._columnLayoutHostRepository.listenMaxInlineSize(this._applyMaxInlineSize.bind(this));
     }
 
     /**
@@ -43,7 +33,7 @@ export class ColumnLayoutService {
      * guarantee: Flutter must use the actual column count `setState` reports
      * for page progress arithmetic rather than trust the requested mode.
      */
-    private _onSetSpreadMode(mode: ColumnLayoutSpreadModeEnum): void {
+    private _applySpreadMode(mode: ColumnLayoutSpreadModeEnum): void {
         if (mode === this._spreadMode) {
             return;
         }
@@ -62,7 +52,7 @@ export class ColumnLayoutService {
      * Flutter-controlled threshold rather than foliate's built-in default
      * (720 px). A repeated value does not re-lay out the page.
      */
-    private _onSetMaxInlineSize(pixels: number): void {
+    private _applyMaxInlineSize(pixels: number): void {
         if (!Number.isFinite(pixels) || pixels <= 0) {
             console.warn(`[MaxInlineSize] invalid pixels: ${pixels}`);
             return;

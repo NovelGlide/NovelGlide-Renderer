@@ -32,10 +32,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 const originalCreateElement = document.createElement.bind(document);
 /** Called with every `<foliate-view>` created while set; a test sets it and `afterEach` clears it. */
 let onFoliateViewCreated: ((view: FoliateViewFake) => void) | null = null;
@@ -103,11 +99,9 @@ describe('the reader page moves with preloaded sections', () => {
         document.body.appendChild(app);
 
         layout = buildUniformLayout(10, 4);
-        const { FoliateBookEntryDataSource } = require('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource');
         mockOpenBookAsync = jest.fn(async () => new FoliateBookFake(layout));
-        FoliateBookEntryDataSource.fetchAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync));
         const { ReaderGraph } = require('../support/ReaderGraph');
-        const graph = new ReaderGraph();
+        const graph = new ReaderGraph(new FakeBookEntryLoader(mockOpenBookAsync) as never);
         bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
         mockSend = graph.flutterChannelDataSource.sendMock;
@@ -1068,7 +1062,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     /** The coordinator's slots: the view, state and section each holds. */
     function listSlotsOf(): FoliatePreloadSlotEntity[] {
-        const coordinator = (bridge as any)._coordinator;
+        const coordinator = (bridge as any)._foliatePreloadDataSource;
         return [coordinator._activeSlot, coordinator._prevSlot, coordinator._nextSlot];
     }
 

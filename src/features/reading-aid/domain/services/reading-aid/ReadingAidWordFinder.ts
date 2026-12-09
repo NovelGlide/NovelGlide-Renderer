@@ -1,5 +1,5 @@
 import type { ReadingAidFuriganaRunEntity } from '../../entities/ReadingAidFuriganaRunEntity';
-import { ReadingAidFuriganaAligner } from './ReadingAidFuriganaAligner';
+import type { ReadingAidFuriganaAligner } from './ReadingAidFuriganaAligner';
 import type { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
 import type { ReadingAidKuromojiTokenEntity } from '../../entities/ReadingAidKuromojiTokenEntity';
@@ -13,7 +13,7 @@ import { ReadingAidWordEntity } from '../../entities/ReadingAidWordEntity';
  * loaded and chooses the Finder.
  */
 export class ReadingAidWordFinder {
-    private readonly _furiganaAligner = new ReadingAidFuriganaAligner();
+    constructor(private readonly _readingAidFuriganaAligner: ReadingAidFuriganaAligner) {}
 
     /**
      * Chinese: the whole word of the table containing the tapped character
@@ -116,7 +116,7 @@ export class ReadingAidWordFinder {
             : this._findLemmaReading(finder, base);
         let runs: ReadingAidFuriganaRunEntity[] = [];
         if (lemmaReading) {
-            runs = this._furiganaAligner.alignFuriganaRuns(base, lemmaReading);
+            runs = this._readingAidFuriganaAligner.alignFuriganaRuns(base, lemmaReading);
         } else if (base !== token.surfaceForm) {
             // Lemma re-tokenize fallback: the dictionary form has
             // no resolvable reading — send no runs (the card

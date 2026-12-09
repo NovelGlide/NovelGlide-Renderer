@@ -31,7 +31,7 @@ describe('FlutterLogDataSource before the channel is connected', () => {
                 handlers[type] = handler;
             }
         );
-        new FlutterLogDataSource({ flutterChannelDataSource }).install();
+        new FlutterLogDataSource(flutterChannelDataSource).install();
     });
 
     afterEach(() => {
@@ -135,7 +135,7 @@ describe('FlutterLogDataSource once the channel is connected', () => {
                 handlers[type] = handler;
             }
         );
-        new FlutterLogDataSource({ flutterChannelDataSource }).install();
+        new FlutterLogDataSource(flutterChannelDataSource).install();
         appApi = new FakeAppApi();
         flutterChannelDataSource.setChannel(appApi);
         appApi.postMessage.mockClear();

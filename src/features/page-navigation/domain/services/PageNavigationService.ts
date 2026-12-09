@@ -2,42 +2,27 @@ import type { PageNavigationSwipeRepository } from '../repositories/PageNavigati
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
-/** What the container hands a `PageNavigationService`. */
-export interface PageNavigationServiceDependencies {
-    readonly pageNavigationSwipeRepository: PageNavigationSwipeRepository;
-    readonly pageNavigationHostRepository: PageNavigationHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 /**
  * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
  * and `setGestureEnabled` routes. It owns whether a swipe may turn the page
  * and the one message `navigationFailed`.
  */
 export class PageNavigationService {
-    private readonly _pageNavigationSwipeRepository: PageNavigationSwipeRepository;
-    private readonly _pageNavigationHostRepository: PageNavigationHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     private _isGestureEnabled: boolean = true;
 
-    constructor({
-        pageNavigationSwipeRepository,
-        pageNavigationHostRepository,
-        foliateReaderRepository,
-    }: PageNavigationServiceDependencies) {
-        this._pageNavigationSwipeRepository = pageNavigationSwipeRepository;
-        this._pageNavigationHostRepository = pageNavigationHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-
-        pageNavigationHostRepository.listenPrevPage(
-            foliateReaderRepository.turnPageLeftAsync.bind(foliateReaderRepository),
+    constructor(
+        private readonly _pageNavigationSwipeRepository: PageNavigationSwipeRepository,
+        private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {
+        this._pageNavigationHostRepository.listenPrevPage(
+            this._foliateReaderRepository.turnPageLeftAsync.bind(this._foliateReaderRepository),
         );
-        pageNavigationHostRepository.listenNextPage(
-            foliateReaderRepository.turnPageRightAsync.bind(foliateReaderRepository),
+        this._pageNavigationHostRepository.listenNextPage(
+            this._foliateReaderRepository.turnPageRightAsync.bind(this._foliateReaderRepository),
         );
-        pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
-        pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
+        this._pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
+        this._pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
     }
 
     /** Enable or disable swipe gesture for page flipping. */

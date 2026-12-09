@@ -1,6 +1,7 @@
 import {
-    asClass, createContainer, InjectionMode,
+    asFunction, createContainer, InjectionMode,
 } from 'awilix/browser';
+import { FootnoteHandler } from '@foliate/footnotes.js';
 
 import { ReadingAidDocumentRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
@@ -10,6 +11,8 @@ import { PageNavigationSwipeRepositoryImpl } from '../features/page-navigation/d
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '../core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { BookTextBlockDataSource } from '../core/book-text/data/data_sources/BookTextBlockDataSource';
+import { BookTextEpubMarkerDataSource } from '../core/book-text/data/data_sources/BookTextEpubMarkerDataSource';
 import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
 import { ColumnLayoutHostRepositoryImpl } from '../features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/FlutterChannelDataSource';
@@ -18,6 +21,11 @@ import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/F
 import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
 import { FoliatePatchDataSource } from '../core/foliate/data/data_sources/FoliatePatchDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
+import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
+import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
+import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateFixedLayoutOverlayDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
+import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { FootnoteNoteRepositoryImpl } from '../features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { FootnoteHostRepositoryImpl } from '../features/footnote/data/repositories/FootnoteHostRepositoryImpl';
@@ -35,6 +43,7 @@ import { ReadAloudBookRepositoryImpl } from '../features/read-aloud/data/reposit
 import { ReadAloudHighlightRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
 import { ReadAloudTextRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudTextRepositoryImpl';
 import { ReadAloudHostRepositoryImpl } from '../features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
+import { ReadAloudSectionTextDataSource } from '../features/read-aloud/data/data_sources/ReadAloudSectionTextDataSource';
 import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
 import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
@@ -43,6 +52,19 @@ import { ReadingAidService } from '../features/reading-aid/domain/services/Readi
 import { ReadingAidDictionaryRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
+import { ReadingAidAboveDrawDataSource } from '../features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import { ReadingAidZhuyinDrawDataSource } from '../features/reading-aid/data/data_sources/ReadingAidZhuyinDrawDataSource';
+import { ReadingAidLanguageResolver } from '../features/reading-aid/domain/services/reading-aid/ReadingAidLanguageResolver';
+import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
+import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
+import {
+    READING_AID_PINYIN_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
+} from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
+import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
+import { ReadingAidZhuyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
+import { ReadingAidPinyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidPinyinToneReader';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
@@ -50,6 +72,7 @@ import { SearchHostRepositoryImpl } from '../features/search/data/repositories/S
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
 import { TextMarkDrawingRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkNegativeDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 
@@ -61,7 +84,14 @@ export interface AppCradle {
     readonly foliatePatchDataSource: FoliatePatchDataSource;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
+    readonly foliatePreloadDataSource: FoliatePreloadDataSource;
+    readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
+    readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
+    readonly foliateFixedLayoutOverlayDataSource: FoliateFixedLayoutOverlayDataSource;
+    readonly foliateSectionHrefDataSource: FoliateSectionHrefDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
+    readonly bookTextBlockDataSource: BookTextBlockDataSource;
+    readonly bookTextEpubMarkerDataSource: BookTextEpubMarkerDataSource;
     readonly bookOpenService: BookOpenService;
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
@@ -81,6 +111,7 @@ export interface AppCradle {
     readonly footnoteService: FootnoteService;
     readonly footnoteHostRepository: FootnoteHostRepositoryImpl;
     readonly footnoteNoteRepository: FootnoteNoteRepositoryImpl;
+    readonly footnoteHandler: FootnoteHandler;
     readonly highlightService: HighlightService;
     readonly highlightHostRepository: HighlightHostRepositoryImpl;
     readonly highlightDocumentRepository: HighlightDocumentRepositoryImpl;
@@ -95,16 +126,30 @@ export interface AppCradle {
     readonly readingAidDocumentRepository: ReadingAidDocumentRepositoryImpl;
     readonly readingAidDictionaryRepository: ReadingAidDictionaryRepositoryImpl;
     readonly readingAidDrawingRepository: ReadingAidDrawingRepositoryImpl;
+    readonly readingAidAboveDrawDataSource: ReadingAidAboveDrawDataSource;
+    readonly readingAidZhuyinDrawDataSource: ReadingAidZhuyinDrawDataSource;
+    readonly readingAidLanguageResolver: ReadingAidLanguageResolver;
+    readonly readingAidWordFinder: ReadingAidWordFinder;
+    readonly readingAidFuriganaFinder: ReadingAidFuriganaFinder;
+    readonly readingAidFuriganaAligner: ReadingAidFuriganaAligner;
+    readonly readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder;
+    readonly readingAidPinyinReadingFinder: ReadingAidZhReadingFinder;
+    readonly readingAidZhWordMatcher: ReadingAidZhWordMatcher;
+    readonly readingAidToneSandhiRule: ReadingAidToneSandhiRule;
+    readonly readingAidZhuyinToneReader: ReadingAidZhuyinToneReader;
+    readonly readingAidPinyinToneReader: ReadingAidPinyinToneReader;
     readonly searchService: SearchService;
     readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly textMarkDrawingRepository: TextMarkDrawingRepositoryImpl;
+    readonly textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
     readonly readAloudTextRepository: ReadAloudTextRepositoryImpl;
     readonly readAloudHighlightRepository: ReadAloudHighlightRepositoryImpl;
     readonly readAloudBookRepository: ReadAloudBookRepositoryImpl;
+    readonly readAloudSectionTextDataSource: ReadAloudSectionTextDataSource;
 }
 
 /**
@@ -123,56 +168,320 @@ export class AppContainer {
             strict: true,
         });
         container.register({
-            flutterChannelDataSource: asClass(FlutterChannelDataSource).singleton(),
-            flutterLogDataSource: asClass(FlutterLogDataSource).singleton(),
-            foliateReaderRepository: asClass(FoliateReaderRepositoryImpl).singleton(),
-            foliatePatchDataSource: asClass(FoliatePatchDataSource).singleton(),
-            foliateStaleColumnizeDataSource: asClass(FoliateStaleColumnizeDataSource).singleton(),
-            foliateBlobDataSource: asClass(FoliateBlobDataSource).singleton(),
-            bookTextDocumentRepository: asClass(BookTextDocumentRepositoryImpl).singleton(),
-            bookOpenService: asClass(BookOpenService).singleton(),
-            bookOpenHostRepository: asClass(BookOpenHostRepositoryImpl).singleton(),
-            pageNavigationService: asClass(PageNavigationService).singleton(),
-            pageNavigationHostRepository: asClass(PageNavigationHostRepositoryImpl).singleton(),
-            pageNavigationSwipeRepository: asClass(PageNavigationSwipeRepositoryImpl).singleton(),
-            readingPositionService: asClass(ReadingPositionService).singleton(),
-            readingPositionHostRepository: asClass(ReadingPositionHostRepositoryImpl).singleton(),
-            textStyleService: asClass(TextStyleService).singleton(),
-            textStyleHostRepository: asClass(TextStyleHostRepositoryImpl).singleton(),
-            textStyleDocumentRepository: asClass(TextStyleDocumentRepositoryImpl).singleton(),
-            columnLayoutService: asClass(ColumnLayoutService).singleton(),
-            columnLayoutHostRepository: asClass(ColumnLayoutHostRepositoryImpl).singleton(),
-            readerDocumentLoadedService: asClass(ReaderDocumentLoadedService).singleton(),
-            readerActiveSectionLoadedService: asClass(ReaderActiveSectionLoadedService).singleton(),
-            readerPageChangedService: asClass(ReaderPageChangedService).singleton(),
-            readerLayoutSettledService: asClass(ReaderLayoutSettledService).singleton(),
-            footnoteService: asClass(FootnoteService).singleton(),
-            footnoteHostRepository: asClass(FootnoteHostRepositoryImpl).singleton(),
-            footnoteNoteRepository: asClass(FootnoteNoteRepositoryImpl).singleton(),
-            highlightService: asClass(HighlightService).singleton(),
-            highlightHostRepository: asClass(HighlightHostRepositoryImpl).singleton(),
-            highlightDocumentRepository: asClass(HighlightDocumentRepositoryImpl).singleton(),
-            imageTapService: asClass(ImageTapService).singleton(),
-            imageTapHostRepository: asClass(ImageTapHostRepositoryImpl).singleton(),
-            imageTapImageRepository: asClass(ImageTapImageRepositoryImpl).singleton(),
-            lookupService: asClass(LookupService).singleton(),
-            lookupHostRepository: asClass(LookupHostRepositoryImpl).singleton(),
-            lookupDocumentRepository: asClass(LookupDocumentRepositoryImpl).singleton(),
-            readingAidService: asClass(ReadingAidService).singleton(),
-            readingAidHostRepository: asClass(ReadingAidHostRepositoryImpl).singleton(),
-            readingAidDocumentRepository: asClass(ReadingAidDocumentRepositoryImpl).singleton(),
-            readingAidDictionaryRepository: asClass(ReadingAidDictionaryRepositoryImpl).singleton(),
-            readingAidDrawingRepository: asClass(ReadingAidDrawingRepositoryImpl).singleton(),
-            searchService: asClass(SearchService).singleton(),
-            searchHostRepository: asClass(SearchHostRepositoryImpl).singleton(),
-            textMarkService: asClass(TextMarkService).singleton(),
-            textMarkHostRepository: asClass(TextMarkHostRepositoryImpl).singleton(),
-            textMarkDrawingRepository: asClass(TextMarkDrawingRepositoryImpl).singleton(),
-            readAloudService: asClass(ReadAloudService).singleton(),
-            readAloudHostRepository: asClass(ReadAloudHostRepositoryImpl).singleton(),
-            readAloudTextRepository: asClass(ReadAloudTextRepositoryImpl).singleton(),
-            readAloudHighlightRepository: asClass(ReadAloudHighlightRepositoryImpl).singleton(),
-            readAloudBookRepository: asClass(ReadAloudBookRepositoryImpl).singleton(),
+            flutterChannelDataSource: asFunction(() => new FlutterChannelDataSource()).singleton(),
+            flutterLogDataSource: asFunction((c: AppCradle) => new FlutterLogDataSource(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            foliateReaderRepository: asFunction((c: AppCradle) => new FoliateReaderRepositoryImpl(
+                c.foliatePreloadDataSource,
+                c.foliateStaleColumnizeDataSource,
+                c.foliateBookEntryDataSource,
+                c.foliateFixedLayoutDataSource,
+                c.foliateSectionHrefDataSource,
+            )).singleton(),
+            foliatePatchDataSource: asFunction((c: AppCradle) => new FoliatePatchDataSource(
+                c.foliateStaleColumnizeDataSource,
+                c.foliateFixedLayoutOverlayDataSource,
+            )).singleton(),
+            foliateStaleColumnizeDataSource: asFunction(
+                () => new FoliateStaleColumnizeDataSource(),
+            ).singleton(),
+            foliateBlobDataSource: asFunction(() => new FoliateBlobDataSource()).singleton(),
+            foliatePreloadDataSource: asFunction((c: AppCradle) => new FoliatePreloadDataSource(
+                document.getElementById('app')!,
+                c.foliateStaleColumnizeDataSource,
+                c.foliateFixedLayoutDataSource,
+            )).singleton(),
+            foliateBookEntryDataSource: asFunction(
+                () => new FoliateBookEntryDataSource(),
+            ).singleton(),
+            foliateFixedLayoutDataSource: asFunction(
+                () => new FoliateFixedLayoutDataSource(),
+            ).singleton(),
+            foliateFixedLayoutOverlayDataSource: asFunction(
+                () => new FoliateFixedLayoutOverlayDataSource(),
+            ).singleton(),
+            foliateSectionHrefDataSource: asFunction(
+                () => new FoliateSectionHrefDataSource(),
+            ).singleton(),
+            bookTextDocumentRepository: asFunction(
+                (c: AppCradle) => new BookTextDocumentRepositoryImpl(
+                    c.bookTextBlockDataSource,
+                    c.bookTextEpubMarkerDataSource,
+                    c.foliateSectionHrefDataSource,
+                ),
+            ).singleton(),
+            bookTextBlockDataSource: asFunction((c: AppCradle) => new BookTextBlockDataSource(
+                c.bookTextEpubMarkerDataSource,
+            )).singleton(),
+            bookTextEpubMarkerDataSource: asFunction(
+                () => new BookTextEpubMarkerDataSource(),
+            ).singleton(),
+            bookOpenService: asFunction((c: AppCradle) => new BookOpenService(
+                c.bookOpenHostRepository,
+                c.foliateReaderRepository,
+                c.readAloudService,
+                c.pageNavigationService,
+            )).singleton(),
+            bookOpenHostRepository: asFunction((c: AppCradle) => new BookOpenHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            pageNavigationService: asFunction((c: AppCradle) => new PageNavigationService(
+                c.pageNavigationSwipeRepository,
+                c.pageNavigationHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            pageNavigationHostRepository: asFunction(
+                (c: AppCradle) => new PageNavigationHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            pageNavigationSwipeRepository: asFunction(
+                () => new PageNavigationSwipeRepositoryImpl(),
+            ).singleton(),
+            readingPositionService: asFunction((c: AppCradle) => new ReadingPositionService(
+                c.readingPositionHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            readingPositionHostRepository: asFunction(
+                (c: AppCradle) => new ReadingPositionHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            textStyleService: asFunction((c: AppCradle) => new TextStyleService(
+                c.textStyleDocumentRepository,
+                c.textStyleHostRepository,
+                c.foliateReaderRepository,
+                c.readingAidService,
+            )).singleton(),
+            textStyleHostRepository: asFunction((c: AppCradle) => new TextStyleHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            textStyleDocumentRepository: asFunction(
+                () => new TextStyleDocumentRepositoryImpl(),
+            ).singleton(),
+            columnLayoutService: asFunction((c: AppCradle) => new ColumnLayoutService(
+                c.columnLayoutHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            columnLayoutHostRepository: asFunction(
+                (c: AppCradle) => new ColumnLayoutHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            readerDocumentLoadedService: asFunction(
+                (c: AppCradle) => new ReaderDocumentLoadedService(
+                    c.pageNavigationService,
+                    c.imageTapService,
+                    c.highlightService,
+                    c.lookupService,
+                    c.textStyleService,
+                    c.readingAidService,
+                ),
+            ).singleton(),
+            readerActiveSectionLoadedService: asFunction(
+                (c: AppCradle) => new ReaderActiveSectionLoadedService(
+                    c.foliateReaderRepository,
+                    c.textStyleService,
+                    c.bookOpenService,
+                    c.highlightService,
+                    c.footnoteService,
+                    c.readingAidService,
+                ),
+            ).singleton(),
+            readerPageChangedService: asFunction((c: AppCradle) => new ReaderPageChangedService(
+                c.readAloudService,
+                c.textMarkService,
+                c.readingAidService,
+            )).singleton(),
+            readerLayoutSettledService: asFunction((c: AppCradle) => new ReaderLayoutSettledService(
+                c.foliateReaderRepository,
+                c.readingAidService,
+                c.bookTextDocumentRepository,
+                c.readAloudService,
+                c.readingPositionService,
+            )).singleton(),
+            footnoteService: asFunction((c: AppCradle) => new FootnoteService(
+                c.footnoteHostRepository,
+                c.footnoteNoteRepository,
+                c.bookTextDocumentRepository,
+            )).singleton(),
+            footnoteHostRepository: asFunction((c: AppCradle) => new FootnoteHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            footnoteNoteRepository: asFunction((c: AppCradle) => new FootnoteNoteRepositoryImpl(
+                c.footnoteHandler,
+                c.foliateFixedLayoutDataSource,
+                c.bookTextBlockDataSource,
+            )).singleton(),
+            footnoteHandler: asFunction(() => new FootnoteHandler()).singleton(),
+            highlightService: asFunction((c: AppCradle) => new HighlightService(
+                c.highlightDocumentRepository,
+                c.highlightHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            highlightHostRepository: asFunction((c: AppCradle) => new HighlightHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            highlightDocumentRepository: asFunction(
+                () => new HighlightDocumentRepositoryImpl(),
+            ).singleton(),
+            imageTapService: asFunction((c: AppCradle) => new ImageTapService(
+                c.imageTapHostRepository,
+                c.imageTapImageRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            imageTapHostRepository: asFunction((c: AppCradle) => new ImageTapHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            imageTapImageRepository: asFunction((c: AppCradle) => new ImageTapImageRepositoryImpl(
+                c.foliateBlobDataSource,
+            )).singleton(),
+            lookupService: asFunction((c: AppCradle) => new LookupService(
+                c.lookupHostRepository,
+                c.foliateReaderRepository,
+                c.readingAidService,
+                c.lookupDocumentRepository,
+            )).singleton(),
+            lookupHostRepository: asFunction((c: AppCradle) => new LookupHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            lookupDocumentRepository: asFunction((c: AppCradle) => new LookupDocumentRepositoryImpl(
+                c.bookTextDocumentRepository,
+            )).singleton(),
+            readingAidService: asFunction((c: AppCradle) => new ReadingAidService(
+                c.readingAidDocumentRepository,
+                c.readingAidHostRepository,
+                c.foliateReaderRepository,
+                c.readingAidDrawingRepository,
+                c.bookTextDocumentRepository,
+                c.readingAidLanguageResolver,
+                c.readingAidWordFinder,
+                c.readingAidZhuyinReadingFinder,
+                c.readingAidPinyinReadingFinder,
+                c.readingAidFuriganaFinder,
+            )).singleton(),
+            readingAidHostRepository: asFunction((c: AppCradle) => new ReadingAidHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            readingAidDocumentRepository: asFunction(
+                () => new ReadingAidDocumentRepositoryImpl(),
+            ).singleton(),
+            readingAidDictionaryRepository: asFunction(
+                () => new ReadingAidDictionaryRepositoryImpl(),
+            ).singleton(),
+            readingAidDrawingRepository: asFunction(
+                (c: AppCradle) => new ReadingAidDrawingRepositoryImpl(
+                    c.readingAidAboveDrawDataSource,
+                    c.readingAidZhuyinDrawDataSource,
+                ),
+            ).singleton(),
+            readingAidAboveDrawDataSource: asFunction(
+                () => new ReadingAidAboveDrawDataSource(),
+            ).singleton(),
+            readingAidZhuyinDrawDataSource: asFunction(
+                () => new ReadingAidZhuyinDrawDataSource(),
+            ).singleton(),
+            readingAidLanguageResolver: asFunction((c: AppCradle) => new ReadingAidLanguageResolver(
+                c.foliateReaderRepository,
+            )).singleton(),
+            readingAidWordFinder: asFunction((c: AppCradle) => new ReadingAidWordFinder(
+                c.readingAidFuriganaAligner,
+            )).singleton(),
+            readingAidFuriganaFinder: asFunction((c: AppCradle) => new ReadingAidFuriganaFinder(
+                c.readingAidDictionaryRepository,
+                c.readingAidFuriganaAligner,
+            )).singleton(),
+            readingAidFuriganaAligner: asFunction(
+                () => new ReadingAidFuriganaAligner(),
+            ).singleton(),
+            // One class, two Finders: each loads its own table and reads its tone its own way.
+            readingAidZhuyinReadingFinder: asFunction(
+                (c: AppCradle) => new ReadingAidZhReadingFinder(
+                    c.readingAidDictionaryRepository,
+                    c.readingAidZhWordMatcher,
+                    c.readingAidToneSandhiRule,
+                    c.readingAidZhuyinToneReader,
+                    READING_AID_ZHUYIN_TABLE_PATH,
+                ),
+            ).singleton(),
+            readingAidPinyinReadingFinder: asFunction(
+                (c: AppCradle) => new ReadingAidZhReadingFinder(
+                    c.readingAidDictionaryRepository,
+                    c.readingAidZhWordMatcher,
+                    c.readingAidToneSandhiRule,
+                    c.readingAidPinyinToneReader,
+                    READING_AID_PINYIN_TABLE_PATH,
+                ),
+            ).singleton(),
+            readingAidZhWordMatcher: asFunction(
+                () => new ReadingAidZhWordMatcher(),
+            ).singleton(),
+            readingAidToneSandhiRule: asFunction(
+                () => new ReadingAidToneSandhiRule(),
+            ).singleton(),
+            readingAidZhuyinToneReader: asFunction(
+                () => new ReadingAidZhuyinToneReader(),
+            ).singleton(),
+            readingAidPinyinToneReader: asFunction(
+                () => new ReadingAidPinyinToneReader(),
+            ).singleton(),
+            searchService: asFunction((c: AppCradle) => new SearchService(
+                c.searchHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            searchHostRepository: asFunction((c: AppCradle) => new SearchHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            textMarkService: asFunction((c: AppCradle) => new TextMarkService(
+                c.textMarkHostRepository,
+                c.foliateReaderRepository,
+                c.readingAidService,
+                c.textMarkDrawingRepository,
+            )).singleton(),
+            textMarkHostRepository: asFunction((c: AppCradle) => new TextMarkHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            textMarkDrawingRepository: asFunction(
+                (c: AppCradle) => new TextMarkDrawingRepositoryImpl(
+                    c.textMarkNegativeDrawDataSource,
+                ),
+            ).singleton(),
+            textMarkNegativeDrawDataSource: asFunction(
+                (c: AppCradle) => new TextMarkNegativeDrawDataSource(c.bookTextBlockDataSource),
+            ).singleton(),
+            readAloudService: asFunction((c: AppCradle) => new ReadAloudService(
+                c.readAloudHostRepository,
+                c.readAloudTextRepository,
+                c.readAloudHighlightRepository,
+                c.readAloudBookRepository,
+                c.foliateReaderRepository,
+                c.textMarkService,
+            )).singleton(),
+            readAloudHostRepository: asFunction(
+                (c: AppCradle) => new ReadAloudHostRepositoryImpl(c.flutterChannelDataSource),
+            ).singleton(),
+            readAloudTextRepository: asFunction((c: AppCradle) => new ReadAloudTextRepositoryImpl(
+                c.foliateReaderRepository,
+                c.bookTextDocumentRepository,
+                c.readAloudSectionTextDataSource,
+                c.foliateSectionHrefDataSource,
+            )).singleton(),
+            readAloudHighlightRepository: asFunction(
+                (c: AppCradle) => new ReadAloudHighlightRepositoryImpl(
+                    c.foliateReaderRepository,
+                    c.bookTextDocumentRepository,
+                    c.bookTextBlockDataSource,
+                    c.readAloudSectionTextDataSource,
+                ),
+            ).singleton(),
+            readAloudBookRepository: asFunction((c: AppCradle) => new ReadAloudBookRepositoryImpl(
+                c.foliateReaderRepository,
+                c.foliateSectionHrefDataSource,
+            )).singleton(),
+            readAloudSectionTextDataSource: asFunction(
+                (c: AppCradle) => new ReadAloudSectionTextDataSource(c.bookTextBlockDataSource),
+            ).singleton(),
         });
 
         // Global DOM / blob: URL patches — must run before any view is created or any

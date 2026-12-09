@@ -1,9 +1,6 @@
+import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
-}));
-
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
 }));
 
 import * as CFI from '@foliate/epubcfi.js';
@@ -27,7 +24,12 @@ import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/Fake
 import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
-import { ReadAloudPageFollowDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudPageFollowDataSource';
+import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
+import { ReadAloudHighlightEntity } from '@src/features/read-aloud/domain/entities/ReadAloudHighlightEntity';
+import { ReadAloudHighlightedSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudHighlightedSentenceEntity';
+import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
+import { buildBookTextBlockDataSource, buildBookTextDocumentRepository } from '../../../../support/CoreParts';
+import { buildReadAloudSectionTextDataSource } from '../../../../support/ReadAloudServiceBuilder';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 
@@ -56,7 +58,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
     const CENTER_PLACEMENTS = [null, PageSpreadPlacementEnum.Center, PageSpreadPlacementEnum.Center, null, null];
 
     beforeAll(() => {
-        new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: {} as never }).installFixedLayoutArrivalSide();
+        new FoliatePatchDataSource({} as never, new FoliateFixedLayoutOverlayDataSource()).installFixedLayoutArrivalSide();
     });
 
     beforeEach(() => {
@@ -438,8 +440,19 @@ describe('a fixed-layout book as a reflowed one is', () => {
             warn.mockClear();
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-            await expect(new ReadAloudPageFollowDataSource(page.graph.foliateReaderRepository)
-                .followAnchorAsync(1, () => document.createRange(), '1@x')).resolves.toBeUndefined();
+            const highlightRepository = new ReadAloudHighlightRepositoryImpl(
+                page.graph.foliateReaderRepository,
+                buildBookTextDocumentRepository(),
+                buildBookTextBlockDataSource(),
+                buildReadAloudSectionTextDataSource(),
+            );
+            // An element the section does not hold: the follow lands on the range's own start.
+            const sentence = new ReadAloudHighlightedSentenceEntity(
+                new ReadAloudHighlightEntity('', '', 'absent'),
+                new TextMarkRangeEntity(1, () => document.createRange(), () => document.createRange()),
+            );
+
+            await expect(highlightRepository.followSentenceAsync(sentence)).resolves.toBeUndefined();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 

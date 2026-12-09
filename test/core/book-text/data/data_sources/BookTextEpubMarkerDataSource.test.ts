@@ -134,11 +134,11 @@ describe('BookTextEpubMarkerDataSource.has', () => {
     ];
 
     it.each(cases)('reads %s from %s="%s", parsed as XHTML and as HTML', (kind, attr, value) => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
         const html = `<span id="t" ${attr}="${value}">x</span>`;
 
-        expect(epubMarkerReader.has(findInXhtml(html), BookTextEpubMarkerKindEnum[kind])).toBe(true);
-        expect(epubMarkerReader.has(findInHtml(html), BookTextEpubMarkerKindEnum[kind])).toBe(true);
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml(html), BookTextEpubMarkerKindEnum[kind])).toBe(true);
+        expect(bookTextEpubMarkerDataSource.has(findInHtml(html), BookTextEpubMarkerKindEnum[kind])).toBe(true);
     });
 
     it.each([
@@ -146,43 +146,43 @@ describe('BookTextEpubMarkerDataSource.has', () => {
         ['Endnote', 'endnotes'],
         ['Endnote', 'rearnotes'],
     ])('a %s container (epub:type="%s") is not that kind', (kind, value) => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
 
-        expect(epubMarkerReader.has(findInXhtml(`<section id="t" epub:type="${value}">x</section>`), BookTextEpubMarkerKindEnum[kind]))
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml(`<section id="t" epub:type="${value}">x</section>`), BookTextEpubMarkerKindEnum[kind]))
             .toBe(false);
     });
 
     it('an element with no epub:type and no role has no kind', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
         const element = findInXhtml('<p id="t">x</p>');
 
         for (const kind of ['Noteref', 'Footnote', 'Endnote', 'EndnoteCollection', 'FootnoteCollection', 'Pagebreak', 'Pullquote']) {
-            expect(epubMarkerReader.has(element, BookTextEpubMarkerKindEnum[kind])).toBe(false);
+            expect(bookTextEpubMarkerDataSource.has(element, BookTextEpubMarkerKindEnum[kind])).toBe(false);
         }
     });
 
     it('an endnote is not read as a footnote, nor a footnote as an endnote', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
 
-        expect(epubMarkerReader.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.Footnote)).toBe(false);
-        expect(epubMarkerReader.has(findInXhtml('<aside id="t" epub:type="footnote">n</aside>'), BookTextEpubMarkerKindEnum.Endnote)).toBe(false);
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.Footnote)).toBe(false);
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<aside id="t" epub:type="footnote">n</aside>'), BookTextEpubMarkerKindEnum.Endnote)).toBe(false);
     });
 
     it('an endnotes container or a footnote is not a footnotes container', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
 
-        expect(epubMarkerReader.has(findInXhtml('<section id="t" epub:type="endnotes">x</section>'),
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<section id="t" epub:type="endnotes">x</section>'),
             BookTextEpubMarkerKindEnum.FootnoteCollection)).toBe(false);
-        expect(epubMarkerReader.has(findInXhtml('<li id="t" epub:type="footnote">n</li>'),
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<li id="t" epub:type="footnote">n</li>'),
             BookTextEpubMarkerKindEnum.FootnoteCollection)).toBe(false);
     });
 
     it('an endnote is not an endnotes container, and a footnotes container is not one either', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
 
-        expect(epubMarkerReader.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.EndnoteCollection))
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<li id="t" epub:type="endnote">n</li>'), BookTextEpubMarkerKindEnum.EndnoteCollection))
             .toBe(false);
-        expect(epubMarkerReader.has(findInXhtml('<section id="t" epub:type="footnotes">x</section>'),
+        expect(bookTextEpubMarkerDataSource.has(findInXhtml('<section id="t" epub:type="footnotes">x</section>'),
             BookTextEpubMarkerKindEnum.EndnoteCollection)).toBe(false);
     });
 });
@@ -190,11 +190,11 @@ describe('BookTextEpubMarkerDataSource.has', () => {
 describe('BookTextEpubMarkerDataSource.copyPlainTypeIntoNamespace', () => {
     it('an element that already has the namespaced epub:type keeps it, even when its plain one '
         + 'says otherwise', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
         const element = findInHtml('<a id="t" epub:type="footnote" href="notes.xhtml#fn1">1</a>');
         element.setAttributeNS(OPS, 'epub:type', 'noteref');
 
-        epubMarkerReader.copyPlainTypeIntoNamespace(element);
+        bookTextEpubMarkerDataSource.copyPlainTypeIntoNamespace(element);
 
         expect(element.getAttributeNS(OPS, 'type')).toBe('noteref');
         expect(element.getAttribute('epub:type')).toBe('footnote');
@@ -348,7 +348,7 @@ describe('the stylesheet hides every footnote BookTextEpubMarkerDataSource reads
         });
 
     it('BookTextEpubMarkerDataSource holds no stylesheet text of its own', () => {
-        const epubMarkerReader = new BookTextEpubMarkerDataSource();
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
 
         expect('cssNamespaceRule' in BookTextEpubMarkerDataSource).toBe(false);
         expect('footnoteBodySelectors' in BookTextEpubMarkerDataSource).toBe(false);
@@ -379,5 +379,56 @@ describe('BookTextEpubMarkerDataSource token table', () => {
             expect(token).toMatch(/^\S+$/);
         }
         expect(types.length).toBeGreaterThan(0);
+    });
+});
+
+describe('BookTextEpubMarkerDataSource.isInFootnoteBody', () => {
+    it('holds for a footnote body and for an element inside one', () => {
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
+
+        expect(bookTextEpubMarkerDataSource.isInFootnoteBody(findInXhtml('<aside id="t" epub:type="footnote">n</aside>'))).toBe(true);
+        expect(bookTextEpubMarkerDataSource.isInFootnoteBody(findInXhtml('<aside epub:type="footnote"><p><span id="t">n</span></p></aside>')))
+            .toBe(true);
+    });
+
+    it('does not hold outside a footnote body, nor inside a reference marked footnote too', () => {
+        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
+
+        expect(bookTextEpubMarkerDataSource.isInFootnoteBody(findInXhtml('<section epub:type="footnotes"><p id="t">n</p></section>')))
+            .toBe(false);
+        expect(bookTextEpubMarkerDataSource.isInFootnoteBody(findInXhtml('<a epub:type="noteref footnote" href="#n"><sup id="t">1</sup></a>')))
+            .toBe(false);
+    });
+});
+
+describe('BookTextEpubMarkerDataSource.isPartOfNote', () => {
+    it.each([
+        ['a footnote', '<aside id="t" epub:type="footnote">n</aside>'],
+        ['an endnote', '<li id="t" epub:type="endnote">n</li>'],
+        ['inside a footnote', '<aside epub:type="footnote"><p id="t">n</p></aside>'],
+        ['inside an endnote', '<li epub:type="endnote"><p id="t">n</p></li>'],
+        ['inside an endnotes container', '<section epub:type="endnotes"><p id="t">n</p></section>'],
+        ['inside a footnotes container', '<section epub:type="footnotes"><p id="t">n</p></section>'],
+    ])('holds for %s', (_, html) => {
+        expect(new BookTextEpubMarkerDataSource().isPartOfNote(findInXhtml(html))).toBe(true);
+    });
+
+    it.each([
+        ['an endnotes container itself', '<section id="t" epub:type="endnotes">n</section>'],
+        ['a footnotes container itself', '<section id="t" epub:type="footnotes">n</section>'],
+        ['a plain paragraph', '<p id="t">n</p>'],
+    ])('does not hold for %s', (_, html) => {
+        expect(new BookTextEpubMarkerDataSource().isPartOfNote(findInXhtml(html))).toBe(false);
+    });
+});
+
+describe('BookTextEpubMarkerDataSource.listUnmarkedLinks', () => {
+    it('lists the links with an href that are neither a marked reference nor a part of a note', () => {
+        const doc = findInXhtml(
+            '<p id="t"><a id="plain" href="n.xhtml#1">1</a> <a id="ref" epub:type="noteref" href="n.xhtml#2">2</a>'
+            + ' <a id="bare">3</a></p><aside epub:type="footnote"><a id="inside" href="n.xhtml#4">4</a></aside>',
+        ).ownerDocument;
+
+        expect(new BookTextEpubMarkerDataSource().listUnmarkedLinks(doc).map((link) => link.id)).toEqual(['plain']);
     });
 });

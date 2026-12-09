@@ -1,3 +1,4 @@
+import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 import type { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 
@@ -12,7 +13,7 @@ describe('FoliatePatchDataSource.installPaginatorGuard without a registered pagi
         const patcher = {} as FoliateStaleColumnizeDataSource;
 
         expect(customElements.get('foliate-paginator')).toBeUndefined();
-        expect(() => new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: patcher }).installPaginatorGuard()).not.toThrow();
+        expect(() => new FoliatePatchDataSource(patcher, new FoliateFixedLayoutOverlayDataSource()).installPaginatorGuard()).not.toThrow();
         expect(customElements.get('foliate-paginator')).toBeUndefined();
     });
 });

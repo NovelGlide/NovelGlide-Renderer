@@ -15,16 +15,6 @@ import type { ReadAloudHighlightRepository } from '../repositories/ReadAloudHigh
 import type { ReadAloudHostRepository } from '../repositories/ReadAloudHostRepository';
 import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepository';
 
-/** What the container hands a `ReadAloudService`. */
-export interface ReadAloudServiceDependencies {
-    readonly readAloudHostRepository: ReadAloudHostRepository;
-    readonly readAloudTextRepository: ReadAloudTextRepository;
-    readonly readAloudHighlightRepository: ReadAloudHighlightRepository;
-    readonly readAloudBookRepository: ReadAloudBookRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly textMarkService: TextMarkService;
-}
-
 /**
  * Read-aloud's one entrance for Flutter: it takes the 8 routes and sends the
  * 5 messages, and its repositories work out what each carries.
@@ -47,14 +37,6 @@ export interface ReadAloudServiceDependencies {
  * last two from {@link reportToc} and {@link reportCurrentSection}.
  */
 export class ReadAloudService {
-    private readonly _readAloudHostRepository: ReadAloudHostRepository;
-
-    private readonly _readAloudTextRepository: ReadAloudTextRepository;
-    private readonly _readAloudHighlightRepository: ReadAloudHighlightRepository;
-    private readonly _readAloudBookRepository: ReadAloudBookRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _textMarkService: TextMarkService;
-
     /** The sentence marked now; null when none is. */
     private _sentence: ReadAloudHighlightedSentenceEntity | null = null;
 
@@ -65,29 +47,23 @@ export class ReadAloudService {
      */
     private _markArrival: Promise<void> = Promise.resolve();
 
-    constructor({
-        readAloudHostRepository,
-        readAloudTextRepository,
-        readAloudHighlightRepository,
-        readAloudBookRepository,
-        foliateReaderRepository,
-        textMarkService,
-    }: ReadAloudServiceDependencies) {
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._textMarkService = textMarkService;
-        this._readAloudHostRepository = readAloudHostRepository;
-        this._readAloudTextRepository = readAloudTextRepository;
-        this._readAloudHighlightRepository = readAloudHighlightRepository;
-        this._readAloudBookRepository = readAloudBookRepository;
-
-        readAloudHostRepository.listenSentences(this._onSentencesRequest.bind(this));
-        readAloudHostRepository.listenSentenceBefore(this._onSentenceBeforeRequest.bind(this));
-        readAloudHostRepository.listenElementRanges(this._onElementRangesRequest.bind(this));
-        readAloudHostRepository.listenOffsetInRange(this._onOffsetInRangeRequest.bind(this));
-        readAloudHostRepository.listenHighlight(this._onHighlight.bind(this));
-        readAloudHostRepository.listenClearHighlight(this._onClearHighlight.bind(this));
-        readAloudHostRepository.listenSpine(this._onSpine.bind(this));
-        readAloudHostRepository.listenFollowCfi(this._onFollowCfi.bind(this));
+    constructor(
+        private readonly _readAloudHostRepository: ReadAloudHostRepository,
+        private readonly _readAloudTextRepository: ReadAloudTextRepository,
+        private readonly _readAloudHighlightRepository: ReadAloudHighlightRepository,
+        private readonly _readAloudBookRepository: ReadAloudBookRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _textMarkService: TextMarkService,
+    ) {
+        const host = this._readAloudHostRepository;
+        host.listenSentences(this._answerSentencesRequest.bind(this));
+        host.listenSentenceBefore(this._answerSentenceBeforeRequest.bind(this));
+        host.listenElementRanges(this._answerElementRangesRequest.bind(this));
+        host.listenOffsetInRange(this._answerOffsetInRangeRequest.bind(this));
+        host.listenHighlight(this._handleHighlight.bind(this));
+        host.listenClearHighlight(this._handleClearHighlight.bind(this));
+        host.listenSpine(this._sendSpine.bind(this));
+        host.listenFollowCfi(this._followCfi.bind(this));
     }
 
     /**
@@ -129,28 +105,28 @@ export class ReadAloudService {
         await this._sendPageTurnsAsync(this._remeasureAsync());
     }
 
-    private _onSentencesRequest(request: ReadAloudSentencesRequestEntity): void {
+    private _answerSentencesRequest(request: ReadAloudSentencesRequestEntity): void {
         this._sendReplyAsync(
             'readAloudSentences',
             this._readAloudTextRepository.findSentencesAsync(request),
         );
     }
 
-    private _onSentenceBeforeRequest(request: ReadAloudSentenceBeforeRequestEntity): void {
+    private _answerSentenceBeforeRequest(request: ReadAloudSentenceBeforeRequestEntity): void {
         this._sendReplyAsync(
             'readAloudSentenceBefore',
             this._readAloudTextRepository.findSentenceBeforeAsync(request),
         );
     }
 
-    private _onElementRangesRequest(request: ReadAloudElementRangesRequestEntity): void {
+    private _answerElementRangesRequest(request: ReadAloudElementRangesRequestEntity): void {
         this._sendReplyAsync(
             'readAloudElementRanges',
             this._readAloudTextRepository.findElementRangesAsync(request),
         );
     }
 
-    private _onOffsetInRangeRequest(request: ReadAloudOffsetInRangeRequestEntity): void {
+    private _answerOffsetInRangeRequest(request: ReadAloudOffsetInRangeRequestEntity): void {
         this._sendReplyAsync(
             'readAloudOffsetInRange',
             this._readAloudTextRepository.findOffsetInRangeAsync(request),
@@ -178,7 +154,7 @@ export class ReadAloudService {
         this._readAloudHostRepository.sendReply(route, await reply);
     }
 
-    private _onHighlight(highlight: ReadAloudHighlightEntity): void {
+    private _handleHighlight(highlight: ReadAloudHighlightEntity): void {
         // Not awaited: the answer is the `readAloudPageTurns` message, which a
         // later highlight or a clear withholds. Only a programming error
         // rejects, and `console.error` hands it to `FlutterLogDataSource`, which
@@ -192,7 +168,7 @@ export class ReadAloudService {
      * pauses. The clear before each new highlight is no end, so it is not
      * this; only an end lets the voice sections go (gotcha #41).
      */
-    private _onClearHighlight(): void {
+    private _handleClearHighlight(): void {
         this._clearMark();
         this._foliateReaderRepository.releaseVoiceSections();
     }
@@ -309,11 +285,11 @@ export class ReadAloudService {
         }
     }
 
-    private _onSpine(): void {
+    private _sendSpine(): void {
         this._readAloudHostRepository.sendSpine(this._readAloudBookRepository.buildSpine());
     }
 
-    private _onFollowCfi(cfi: string): void {
+    private _followCfi(cfi: string): void {
         // The try/catch sees only the synchronous throw of an unresolvable CFI. The
         // returned promise is not awaited: a programming error rejecting it goes
         // to `console.error`, which `FlutterLogDataSource` reports with its stack.

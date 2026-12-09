@@ -1,7 +1,3 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for the book script `ReadingAidService` reports to Flutter
  * (`setBookScript`, from `reportBookScript`): the service is the only one that
@@ -19,8 +15,8 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 
@@ -44,10 +40,7 @@ class ScriptReporter {
 
     constructor(language: unknown = undefined) {
         const foliateReaderRepository = makeFoliateReaderRepositoryWithLanguage(language);
-        this._service = new ReadingAidService({
-            readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-            foliateReaderRepository: foliateReaderRepository as never,
-        });
+        this._service = buildReadingAidService(foliateReaderRepository as never, flutterChannelDataSource as never);
     }
 
     /** Loads a section of [text]. */
@@ -83,10 +76,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
     });
 
     it('a page with no body, as a fixed-layout page of one SVG picture, has no text and the book language decides', () => {
-        const service = new ReadingAidService({
-            readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-            foliateReaderRepository: makeFoliateReaderRepositoryWithLanguage('zh-TW') as never,
-        });
+        const service = buildReadingAidService(makeFoliateReaderRepositoryWithLanguage('zh-TW') as never, flutterChannelDataSource as never);
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
 
         service.reportBookScript(picturePage);
@@ -95,10 +85,7 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
     });
 
     it('a page with no body in a book that names no language is of an unknown script', () => {
-        const service = new ReadingAidService({
-            readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-            foliateReaderRepository: makeFoliateReaderRepositoryWithLanguage() as never,
-        });
+        const service = buildReadingAidService(makeFoliateReaderRepositoryWithLanguage() as never, flutterChannelDataSource as never);
         const picturePage = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
 
         service.reportBookScript(picturePage);

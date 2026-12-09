@@ -4,18 +4,9 @@ import type { ColumnLayoutHostRepository } from '../../domain/repositories/Colum
 import { ColumnLayoutMaxInlineSizeDto } from '../data_transfer_objects/ColumnLayoutMaxInlineSizeDto';
 import { ColumnLayoutSpreadModeDto } from '../data_transfer_objects/ColumnLayoutSpreadModeDto';
 
-/** What the container hands a `ColumnLayoutHostRepositoryImpl`. */
-export interface ColumnLayoutHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The column layout's routes on Flutter's channel; a payload that cannot be read is dropped. */
 export class ColumnLayoutHostRepositoryImpl implements ColumnLayoutHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: ColumnLayoutHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenSpreadMode(onSpreadMode: (mode: ColumnLayoutSpreadModeEnum) => void): void {
         this._flutterChannelDataSource.register('setSpreadMode', (data: unknown) => {

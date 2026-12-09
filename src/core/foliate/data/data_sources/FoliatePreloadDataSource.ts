@@ -7,7 +7,7 @@ import type { FoliateLoadedContent } from '@src/core/foliate/types/FoliateLoaded
 import type { FoliateSection } from '@src/core/foliate/types/FoliateSection';
 import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
-import { FoliateFixedLayoutSpreadDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutSpreadDataSource';
+import type { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import type { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 
@@ -23,17 +23,10 @@ import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSigna
  *
  * On a fixed-layout book the unit of a slot is a spread, and every
  * `sectionIndex` the coordinator keeps is the key of one: the smallest index
- * of the sections the spread holds (`FoliateFixedLayoutSpreadDataSource`). A
- * section index that comes from outside is turned into its key first.
- *
- * The custom element registration guard for `<foliate-view>` lives in
- * `FoliateReaderRepositoryImpl`'s constructor — `FoliatePreloadDataSource` assumes the element
- * is registered before its constructor runs.
+ * of the sections the spread holds (`FoliateFixedLayoutDataSource.findSpreadKey`).
+ * A section index that comes from outside is turned into its key first.
  */
 export class FoliatePreloadDataSource {
-    private readonly _container: HTMLElement;
-    private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
-    private readonly _spreadFinder = new FoliateFixedLayoutSpreadDataSource();
     private _activeSlot: FoliatePreloadSlotEntity;
     private _prevSlot: FoliatePreloadSlotEntity;
     private _nextSlot: FoliatePreloadSlotEntity;
@@ -89,12 +82,17 @@ export class FoliatePreloadDataSource {
     private _latestColumnCount: number | null = null;
     private _latestMaxInlineSize: string | null = null;
 
+    /** [container] is the page's `#app`, which the views are added to. */
     constructor(
-        container: HTMLElement,
-        foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource,
+        private readonly _container: HTMLElement,
+        private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource,
+        private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
     ) {
-        this._container = container;
-        this._foliateStaleColumnizeDataSource = foliateStaleColumnizeDataSource;
+        // Registers the custom element if webpack tree-shook the define call
+        // from view.js; it must be registered before the first view is built.
+        if (!customElements.get('foliate-view')) {
+            customElements.define('foliate-view', View);
+        }
         this._activeSlot = this._createSlot(FoliateSlotRoleEnum.Active);
         this._prevSlot = this._createSlot(FoliateSlotRoleEnum.Prev);
         this._nextSlot = this._createSlot(FoliateSlotRoleEnum.Next);
@@ -331,7 +329,7 @@ export class FoliatePreloadDataSource {
         // prev/next sectionIndex without a null leak. Without this, the
         // post-swap notifyActiveSectionChanged sees prev.sectionIndex
         // === null and invalidates the just-swapped slot.
-        const key = this._slotKeyOf(newSectionIndex);
+        const key = this._findSlotKey(newSectionIndex);
         this._activeSlot.sectionIndex = key;
         // Called on the active view's `relocate`, which foliate fires only
         // once a section is laid out.
@@ -422,7 +420,7 @@ export class FoliatePreloadDataSource {
             [this._nextSlot, this._prevSlot, ...this._voiceSlots],
             // No section (past either end of the book) has no key: it finds no
             // spread, so the key is null, which no READY slot holds.
-            this._slotKeyOf(sectionIndex!),
+            this._findSlotKey(sectionIndex!),
         );
         if (newActive === null) return false;
         await this._swapAsync(newActive);
@@ -476,7 +474,7 @@ export class FoliatePreloadDataSource {
             return this._readInTemporaryViewAsync(index, read);
         }
         // A document with no window has no frame to leave the page.
-        const frame = doc.defaultView?.frameElement ?? null;
+        const frame = doc.defaultView?.frameElement;
         const result = await read(doc);
         return frame?.isConnected === false ? this._readInTemporaryViewAsync(index, read) : result;
     }
@@ -789,7 +787,7 @@ export class FoliatePreloadDataSource {
         }
         // A READY slot holding the section was read from already, so a slot
         // here holding it is still loading it.
-        const key = this._slotKeyOf(index);
+        const key = this._findSlotKey(index);
         const slot = [this._prevSlot, this._nextSlot, ...this._voiceSlots]
             .find((candidate) => candidate.sectionIndex === key) ?? this._startVoiceSlot(index);
         if (slot === null) return null;
@@ -949,7 +947,12 @@ export class FoliatePreloadDataSource {
     private _findAdjacentKey(current: number, dir: 1 | -1): number | null {
         const { view } = this._activeSlot;
         if (view.isFixedLayout) {
-            return this._spreadFinder.findNeighbourKey(view.renderer, view.book, current, dir);
+            return this._foliateFixedLayoutDataSource.findNeighbourSpreadKey(
+                view.renderer,
+                view.book,
+                current,
+                dir,
+            );
         }
         return this._findAdjacentLinearIndex(view.book.sections, current, dir);
     }
@@ -960,12 +963,13 @@ export class FoliatePreloadDataSource {
      * section no spread holds (no slot holds that one either) and on a
      * reflowed book.
      */
-    private _slotKeyOf(index: number): number {
+    private _findSlotKey(index: number): number {
         const { view } = this._activeSlot;
         if (!view.isFixedLayout) {
             return index;
         }
-        return this._spreadFinder.findKey(view.renderer, view.book, index) ?? index;
+        return this._foliateFixedLayoutDataSource.findSpreadKey(view.renderer, view.book, index)
+            ?? index;
     }
 
     private _findAdjacentLinearIndex(

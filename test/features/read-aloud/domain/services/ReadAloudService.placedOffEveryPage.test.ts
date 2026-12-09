@@ -3,7 +3,7 @@ import { buildReadAloudService } from '../../../../support/ReadAloudServiceBuild
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
+import { FakeVoicePageFollower } from '../../../../support/FakeVoicePageFollower';
 import { layOut, tearDownLayout, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -98,7 +98,7 @@ class FakeFollowReaderRepository {
 
     readonly isRectOnCurrentPage: (rect: DOMRect) => boolean;
 
-    private readonly _follower = new FoliateVoicePageDataSource(this as never);
+    private readonly _follower = new FakeVoicePageFollower(this as never);
 
     findShownSectionIndex(): number | null {
         const [active] = this.view.renderer.getContents();

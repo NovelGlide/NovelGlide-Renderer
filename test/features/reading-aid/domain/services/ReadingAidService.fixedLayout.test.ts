@@ -1,7 +1,3 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * `ReadingAidService` over a fixed-layout (pre-paginated) book: it draws no
  * reading on any page, whatever the toggle, the mode, the page turn or the
@@ -22,9 +18,9 @@ jest.mock('@foliate/overlayer.js', () => ({
     Overlayer: jest.fn(),
 }));
 
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { ReadingAidTextMeasureDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidTextMeasureDataSource';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
@@ -90,7 +86,7 @@ function buildSvgPage(index: number): FakeLoadedContent<SpyOverlayer> {
 
 /** The aid over [bridge], on, in [mode], with its first pass done. */
 async function startAidAsync(bridge: FakeShownReaderRepository, mode: string): Promise<ReadingAidService> {
-    const service = new ReadingAidService({ readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: bridge as never });
+    const service = buildReadingAidService(bridge as never, flutterChannelDataSource as never);
     flutterChannelDataSource.receive('setReadingAid', { enabled: true, zhReadingMode: mode, language: 'auto', toneSandhi: true });
     await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
     return service;
@@ -111,7 +107,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         jest.clearAllMocks();
         dictionaries.install();
         dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
-        jest.spyOn(ReadingAidTextMeasureDataSource.prototype, 'measureReadingWidth').mockImplementation(() => NaN);
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockImplementation(() => NaN);
     });
 
     afterEach(() => {

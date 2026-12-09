@@ -97,23 +97,40 @@ container wires the page.
   creates one Awilix container (`awilix/browser`, `InjectionMode.PROXY`,
   `strict: true`) and registers every part as a singleton under its class name
   in lowerCamelCase; an implementation is registered under its interface's
-  name (`foliateReaderRepository` is a `FoliateReaderRepositoryImpl`). The
-  names are string literals, never `Class.name`: the production bundle shortens
-  class names. Order: the foliate patches and `FoliateBlobDataSource` first
+  name (`foliateReaderRepository` is a `FoliateReaderRepositoryImpl`). Each
+  registration is a factory, `asFunction((c: AppCradle) => new X(c.a, c.b))`,
+  that hands the class its collaborators from the cradle, as the Flutter app's
+  `sl<T>()` does; not `asClass`, whose classic mode reads parameter names the
+  bundle shortens. The names are string literals, never `Class.name`: the
+  production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
   register the routes, then the seven foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
-- A class takes one `*Dependencies` object
-  (`{ lookupHostRepository, foliateReaderRepository }`) and the container fills
-  it from the cradle; a part names what it needs and never resolves anything
-  itself. A part a Service builds with `new` takes its dependencies as listed
-  parameters instead, no object. Do not add a part for a step of a Service:
-  it goes in the Service. `domain/services/` holds only Services; pure
-  logic a Service builds (the reading aid's language rules and finders) is a
-  role-named class in `domain/services/<module>/`, and anything that touches
+- A class takes its collaborators as constructor parameters, listed, each kept
+  in a `private readonly _<name>` field named after its class; there is no
+  `*Dependencies` interface (`name-matches-folder` leaves it no folder). Every
+  part with behaviour (a data source, a repository, a Service, a part in
+  `domain/services/<module>/`) is built only in `AppContainer`: no class
+  builds one with `new`, in a field or a static factory, and no part takes
+  per-call data in its constructor (a data source is a singleton whose
+  methods take the range, the book or the point). Only entities, DTOs,
+  errors, built-ins and per-call third-party objects (a foliate `View` per
+  slot, an `EPUB` per open) are built inside a class; a third-party object
+  that lives as long as its owner (foliate's `FootnoteHandler`) is
+  registered too. Tests build parts by hand, positionally:
+  `test/support/ReaderGraph.ts` builds the page, `test/support/CoreParts.ts`
+  the core parts a feature's test needs. Do not add a part for a step of a
+  Service: it goes in the Service. `domain/services/` holds only Services; pure
+  logic a Service is handed (the reading aid's language rules and finders),
+  registered in the container like every part, is a role-named class in
+  `domain/services/<module>/`, and anything that touches
   the DOM, the layout, drawing, an event or foliate's book goes behind a
   repository (the list is in `docs/architecture.md`), its pieces in
-  `data/data_sources/`; no `domain/` file touches the DOM
+  `data/data_sources/`. A data source is the low-level I/O on one outside
+  thing (foliate's view or book, a document's DOM and layout, the host
+  channel, the reader server); a helper of one or two methods is not one,
+  but a private method of the class that uses it, or part of the data source
+  that works on the same thing. No `domain/` file touches the DOM
   (`no-dom-in-domain`). A repository holds no Service (`layer-direction`):
   an event comes back through a `Listener` interface the Service implements,
   and what a drawing needs of another feature comes in as an entity the
@@ -205,8 +222,8 @@ Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
   column `ReadingAidZhuyinDrawDataSource.findZhuyinColumnBox` gives, the same one
   `ReadingAidZhuyinDrawDataSource.drawReading` draws in. The drawing asks on every draw: the answer changes with the aid's
   switch and mode. It asks through the `TextMarkReadingAidAreasEntity`
-  `TextMarkService` builds over `ReadingAidService` and hands to every paint
-  and erase; the drawing holds no Service. The pinyin and kana the aid draws above the text (right
+  `TextMarkService` builds over `ReadingAidService` and hands to every
+  paint; the drawing holds no Service. The pinyin and kana the aid draws above the text (right
   of it in vertical text) sit in the line gap, but their descenders reach
   into the characters' box and the box reaches out past it (below), so
   each box has every one of them it meets cut out, however much it meets
@@ -471,12 +488,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     another, is marked footnote / endnote, sits inside one, or sits inside an
     endnotes / footnotes container (the container itself is not a note).
     Only the target's markup tells, so a judgement first resolves the
-    document's links through `BookTextNoteLinkDataSource`, which finds each target
-    with `BookTextHrefTargetDataSource`, the same lookup `FootnoteService` makes. The
-    answer depends only on the book's files, so `BookTextDocumentRepositoryImpl`
-    keeps one finder for the page (one book open) and each href is looked up
-    once, across judgements and `layoutSettled`; a link inside a note is not
-    looked up. Only a
+    document's links (`BookTextEpubMarkerDataSource.listUnmarkedLinks`), and
+    `BookTextDocumentRepositoryImpl` finds each target through
+    `FoliateSectionHrefDataSource`, the same lookup `FootnoteService` makes,
+    and asks `BookTextEpubMarkerDataSource.isPartOfNote` of it. The answer
+    depends only on the book's files, so the repository keeps the answers for
+    the page (one book open) and each href is looked up once, across
+    judgements and `layoutSettled`; a link inside a note is not looked up. Only a
     footnote marker (`noteref` / `doc-noteref`, or a link that leads to a
     note) drops the blank in front of it from the read text unless a word
     follows, also when the marker sits inside another skipped element.
@@ -521,14 +539,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     of them an SVG with no `body` when a spine item is a picture.
     `FoliateReaderRepository.isFixedLayout` (`view.isFixedLayout`) tells it.
     - **`core/foliate/` makes it look like a paginator.** The reader chooses one
-      page or a pair, never the book (`FoliateFixedLayoutShapeDataSource`): a
+      page or a pair, never the book (`FoliateFixedLayoutDataSource.decideShape`): a
       pair when `setMaxColumnCount` asked for two and the width passes the
       paginator's own test; a change closes the view and opens the book again
       in the new shape on the same section (`_reshapeFixedLayoutAsync`, under
       the page-move lock). `setState` keeps its fields: the page is the spread,
       the chapter the run of sections the table of contents marks
-      (`FoliateFixedLayoutChapterDataSource`), `bookFraction` 1 on the last
-      spread (`FoliateFixedLayoutSpreadDataSource.findPlace`).
+      (`FoliateFixedLayoutDataSource.findChapterStartsAsync`), `bookFraction` 1
+      on the last spread (`FoliateFixedLayoutDataSource.findPlace`).
       `FoliateFixedLayoutOverlayDataSource` (installed by
       `FoliatePatchDataSource` as a wrap of `dispatchEvent` and `getContents`)
       gives each frame an overlayer before any `load` listener hears of it and
@@ -547,7 +565,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       own.
     - **Each feature keeps its own rule.** Pointer coordinates and range rects
       are in the frame's px, so a distance in screen px is the scale times it
-      (`FoliateFrameScaleDataSource`). Image tap (#18) needs a primary pointer, a
+      (`FoliateFixedLayoutDataSource.readFrameScale`). Image tap (#18) needs a primary pointer, a
       hold under 500 ms and a move within 10 screen px on a fixed-layout page
       (`ImageTapService`); text style writes no variable
       (`TextStyleService`); the reading aid draws nothing and opens no
@@ -560,7 +578,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     - **A bare JPEG or PNG spine item** is a document the browser writes, with
       its own `<meta name="viewport" content="width=device-width…">`; foliate
       reads that before the image's size, gets NaN and draws a cropped strip,
-      so `FoliateImageViewportDataSource` takes the meta out in the `load`
+      so `FoliateFixedLayoutDataSource.removeImageViewport` takes the meta out in the `load`
       event (found with IDPF's `haruko-jpeg`).
     - **Not covered:** a book mixing layouts (foliate's `rendition.layout` is
       the book's, so it opens in the paginator, as IDPF's `cole-voyage-of-life`

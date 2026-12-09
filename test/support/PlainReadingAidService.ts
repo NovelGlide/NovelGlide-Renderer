@@ -1,12 +1,8 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
 import { FakeBooklessFoliateReaderRepository } from './FakeBooklessFoliateReaderRepository';
 import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
+import { buildReadingAidService } from './ReadingAidParts';
 
 /**
  * A real `ReadingAidService` over a book with no language and no view of its
@@ -16,8 +12,8 @@ import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 export function createPlainReadingAidService(
     flutterChannelDataSource: FakeFlutterChannelDataSource = new FakeFlutterChannelDataSource(),
 ): ReadingAidService {
-    return new ReadingAidService({
-        readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(),
-        foliateReaderRepository: new FakeBooklessFoliateReaderRepository() as never,
-    });
+    return buildReadingAidService(
+        new FakeBooklessFoliateReaderRepository() as never,
+        flutterChannelDataSource as never,
+    );
 }

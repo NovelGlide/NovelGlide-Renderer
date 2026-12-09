@@ -6,13 +6,6 @@ import type { HighlightEntity } from '../entities/HighlightEntity';
 import type { HighlightAnnotationListener } from '../repositories/HighlightAnnotationListener';
 import type { HighlightHostRepository } from '../repositories/HighlightHostRepository';
 
-/** What the container hands a `HighlightService`. */
-export interface HighlightServiceDependencies {
-    readonly highlightDocumentRepository: HighlightDocumentRepository;
-    readonly highlightHostRepository: HighlightHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 /**
  * Manages user highlights using foliate-js's built-in annotation system.
  *
@@ -27,10 +20,6 @@ export interface HighlightServiceDependencies {
  * - Communication with Flutter
  */
 export class HighlightService implements HighlightAnnotationListener {
-    private readonly _highlightDocumentRepository: HighlightDocumentRepository;
-    private readonly _highlightHostRepository: HighlightHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     /**
      * All highlights keyed by their CFI value (used as foliate annotation key).
      */
@@ -60,19 +49,16 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _attachedViews: WeakSet<View> = new WeakSet();
 
-    constructor({
-        highlightDocumentRepository,
-        highlightHostRepository,
-        foliateReaderRepository,
-    }: HighlightServiceDependencies) {
-        this._highlightDocumentRepository = highlightDocumentRepository;
-        this._highlightHostRepository = highlightHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-        highlightHostRepository.listenLoadHighlights(this._onLoadHighlights.bind(this));
-        highlightHostRepository.listenAddHighlight(this._addHighlight.bind(this));
-        highlightHostRepository.listenRemoveHighlight(this._removeHighlight.bind(this));
-        highlightHostRepository.listenUpdateHighlight(this._onUpdateHighlight.bind(this));
-        highlightHostRepository.listenClearSelection(this._clearSelection.bind(this));
+    constructor(
+        private readonly _highlightDocumentRepository: HighlightDocumentRepository,
+        private readonly _highlightHostRepository: HighlightHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {
+        this._highlightHostRepository.listenLoadHighlights(this._replaceHighlights.bind(this));
+        this._highlightHostRepository.listenAddHighlight(this._addHighlight.bind(this));
+        this._highlightHostRepository.listenRemoveHighlight(this._removeHighlight.bind(this));
+        this._highlightHostRepository.listenUpdateHighlight(this._updateHighlight.bind(this));
+        this._highlightHostRepository.listenClearSelection(this._clearSelection.bind(this));
     }
 
     /**
@@ -112,7 +98,7 @@ export class HighlightService implements HighlightAnnotationListener {
     attachSelectionListener(doc: Document): void {
         console.log('[Highlight] attachSelectionListener');
         this._highlightDocumentRepository
-            .listenSelectionChanges(doc, () => this._onSelectionChange(doc));
+            .listenSelectionChanges(doc, () => this._debounceSelectionEnd(doc));
     }
 
     /** Re-add all highlights when a section loads. */
@@ -122,7 +108,7 @@ export class HighlightService implements HighlightAnnotationListener {
 
     /**
      * Re-add all highlights whose CFI resolves to the given section
-     * index on the given view. Shared by `_onCreateOverlay` (real
+     * index on the given view. Shared by `onSectionOverlayCreated` (real
      * foliate event) and `attachToView` (initial sync on swap-in).
      */
     private _restoreSection(view: View, index: number): void {
@@ -152,7 +138,7 @@ export class HighlightService implements HighlightAnnotationListener {
     }
 
     /** Debounced selection change handler. */
-    private _onSelectionChange(doc: Document): void {
+    private _debounceSelectionEnd(doc: Document): void {
         if (this._selectionChangeTimer !== null) {
             clearTimeout(this._selectionChangeTimer);
         }
@@ -163,7 +149,7 @@ export class HighlightService implements HighlightAnnotationListener {
     }
 
     /** Replace all managed highlights with [highlights]. */
-    private _onLoadHighlights(highlights: readonly HighlightEntity[]): void {
+    private _replaceHighlights(highlights: readonly HighlightEntity[]): void {
         const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] loadHighlights count=${highlights.length}`);
 
@@ -234,7 +220,7 @@ export class HighlightService implements HighlightAnnotationListener {
     }
 
     /** Update an existing highlight's style or color. */
-    private _onUpdateHighlight(highlight: HighlightEntity): void {
+    private _updateHighlight(highlight: HighlightEntity): void {
         this._removeHighlight(highlight.id);
         this._addHighlight(highlight);
     }

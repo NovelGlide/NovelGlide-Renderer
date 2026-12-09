@@ -1,18 +1,7 @@
 import type { Overlayer } from '@foliate/overlayer.js';
+import type { LoadDetail } from '@foliate/view.js';
 
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
-
-/** What `FixedLayout` says in its `load` event. */
-interface FixedLayoutLoadDetail {
-    doc: Document;
-    index: number;
-}
-
-/** A section document the renderer loaded, and the overlayer mounted over its page. */
-interface MountedSection {
-    index: number;
-    overlayer: Overlayer;
-}
 
 /**
  * Gives each page of foliate's `FixedLayout` an overlayer, which it has none
@@ -41,7 +30,7 @@ interface MountedSection {
  */
 export class FoliateFixedLayoutOverlayDataSource {
     /** The sections loaded and given an overlayer, by their document. */
-    private readonly _mounted: WeakMap<Document, MountedSection> = new WeakMap();
+    private readonly _mountedContents: WeakMap<Document, FoliateLoadedContent> = new WeakMap();
 
     /**
      * Gives the page [loadEvent] says loaded an overlayer, the way the
@@ -51,9 +40,9 @@ export class FoliateFixedLayoutOverlayDataSource {
      * finds the page there with its overlayer.
      */
     mount(renderer: HTMLElement, loadEvent: Event): void {
-        const { doc, index } = (loadEvent as CustomEvent<FixedLayoutLoadDetail>).detail;
-        const frame = doc.defaultView?.frameElement ?? null;
-        if (frame === null) {
+        const { doc, index } = (loadEvent as CustomEvent<LoadDetail>).detail;
+        const frame = doc.defaultView?.frameElement;
+        if (!frame) {
             return;
         }
         renderer.dispatchEvent(new CustomEvent('create-overlayer', {
@@ -78,8 +67,8 @@ export class FoliateFixedLayoutOverlayDataSource {
         return Array.from(shadowRoot.querySelectorAll('iframe')).flatMap((frame) => {
             // A frame with no document (a page still loading) finds nothing in a WeakMap.
             const doc = frame.contentDocument!;
-            const mounted = this._mounted.get(doc);
-            return mounted === undefined ? [] : [{ doc, ...mounted }];
+            const content = this._mountedContents.get(doc);
+            return content === undefined ? [] : [content];
         });
     }
 
@@ -89,7 +78,7 @@ export class FoliateFixedLayoutOverlayDataSource {
         index: number,
         overlayer: Overlayer,
     ): void {
-        this._mounted.set(doc, { index, overlayer });
+        this._mountedContents.set(doc, { doc, index, overlayer });
         const page = frame.parentElement;
         if (page === null) {
             return;

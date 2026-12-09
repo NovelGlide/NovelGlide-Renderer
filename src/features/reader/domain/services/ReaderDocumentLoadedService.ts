@@ -6,16 +6,6 @@ import type { PageNavigationService } from '../../../page-navigation/domain/serv
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
-/** What the container hands a `ReaderDocumentLoadedService`. */
-export interface ReaderDocumentLoadedServiceDependencies {
-    readonly pageNavigationService: PageNavigationService;
-    readonly imageTapService: ImageTapService;
-    readonly highlightService: HighlightService;
-    readonly lookupService: LookupService;
-    readonly textStyleService: TextStyleService;
-    readonly readingAidService: ReadingAidService;
-}
-
 /**
  * What the reader does to every section document as it loads, on screen,
  * preloaded or kept for read-aloud alike, in the order foliate's document
@@ -23,28 +13,14 @@ export interface ReaderDocumentLoadedServiceDependencies {
  * room, both before the first layout.
  */
 export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListener {
-    private readonly _pageNavigationService: PageNavigationService;
-    private readonly _imageTapService: ImageTapService;
-    private readonly _highlightService: HighlightService;
-    private readonly _lookupService: LookupService;
-    private readonly _textStyleService: TextStyleService;
-    private readonly _readingAidService: ReadingAidService;
-
-    constructor({
-        pageNavigationService,
-        imageTapService,
-        highlightService,
-        lookupService,
-        textStyleService,
-        readingAidService,
-    }: ReaderDocumentLoadedServiceDependencies) {
-        this._pageNavigationService = pageNavigationService;
-        this._imageTapService = imageTapService;
-        this._highlightService = highlightService;
-        this._lookupService = lookupService;
-        this._textStyleService = textStyleService;
-        this._readingAidService = readingAidService;
-    }
+    constructor(
+        private readonly _pageNavigationService: PageNavigationService,
+        private readonly _imageTapService: ImageTapService,
+        private readonly _highlightService: HighlightService,
+        private readonly _lookupService: LookupService,
+        private readonly _textStyleService: TextStyleService,
+        private readonly _readingAidService: ReadingAidService,
+    ) {}
 
     onDocumentLoaded(doc: Document): void {
         this._pageNavigationService.attachSwipeBlocker(doc);

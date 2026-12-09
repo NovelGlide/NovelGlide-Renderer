@@ -1,3 +1,4 @@
+import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 import type { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 
@@ -46,7 +47,7 @@ describe('FoliatePatchDataSource.installShadowDomOpenMode', () => {
     });
 
     it('a shadow root asked for closed is open: the host shows it and it is the one attachShadow returns', () => {
-        new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: patcher }).installShadowDomOpenMode();
+        new FoliatePatchDataSource(patcher, new FoliateFixedLayoutOverlayDataSource()).installShadowDomOpenMode();
         const host = document.createElement('div');
 
         const shadow = host.attachShadow({ mode: 'closed' });
@@ -61,7 +62,7 @@ describe('FoliatePatchDataSource.installShadowDomOpenMode', () => {
             asked.push(init);
             return nativeAttachShadow.call(this, init);
         };
-        new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: patcher }).installShadowDomOpenMode();
+        new FoliatePatchDataSource(patcher, new FoliateFixedLayoutOverlayDataSource()).installShadowDomOpenMode();
 
         document.createElement('div').attachShadow({ mode: 'closed', delegatesFocus: true });
 
@@ -80,7 +81,7 @@ describe('FoliatePatchDataSource.installShadowDomOpenMode', () => {
 describe('FoliatePatchDataSource.installPaginatorGuard: setStyles on a paginator with nothing live to guard', () => {
     beforeAll(() => {
         customElements.define('foliate-paginator', EdgePaginator);
-        new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: patcher }).installPaginatorGuard();
+        new FoliatePatchDataSource(patcher, new FoliateFixedLayoutOverlayDataSource()).installPaginatorGuard();
     });
 
     function buildPaginator(contents: PaginatorContent[]): EdgePaginator {

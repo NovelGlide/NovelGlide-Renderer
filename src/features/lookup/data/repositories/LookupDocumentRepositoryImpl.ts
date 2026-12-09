@@ -31,39 +31,17 @@ const TAPPED_CONTROL_SELECTOR = [
     'video[controls]',
 ].join(', ');
 
-/** The fields of a pointer event a tap is read from. */
-export interface LookupPointerEventFields {
-    readonly clientX: number;
-    readonly clientY: number;
-    readonly target?: EventTarget | null;
-}
-
-/** What the container hands a `LookupDocumentRepositoryImpl`. */
-export interface LookupDocumentRepositoryImplDependencies {
-    readonly bookTextDocumentRepository: BookTextDocumentRepository;
-}
-
 /** Reads taps, carets and word boxes from a section document's DOM and layout. */
 export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
-    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
-
-    constructor({ bookTextDocumentRepository }: LookupDocumentRepositoryImplDependencies) {
-        this._bookTextDocumentRepository = bookTextDocumentRepository;
-    }
+    constructor(private readonly _bookTextDocumentRepository: BookTextDocumentRepository) {}
 
     listenTaps(doc: Document, listener: LookupTapListener): void {
-        doc.addEventListener('pointerdown', (event) => listener.onTapStart(this.readTapStart(event)));
-        doc.addEventListener('pointerup', (event) => listener.onTapEnd(this.readTapEnd(doc, event)));
-    }
-
-    /** The `pointerdown` [event] as a pointer. */
-    readTapStart(event: LookupPointerEventFields): LookupPointerEntity {
-        return new LookupPointerEntity(event.clientX, event.clientY);
-    }
-
-    /** The `pointerup` [event] in [doc] as a tap. */
-    readTapEnd(doc: Document, event: LookupPointerEventFields): LookupTapEntity {
-        return new LookupTapEntity(doc, event.clientX, event.clientY, event.target ?? null);
+        doc.addEventListener('pointerdown', (event) => {
+            listener.onTapStart(new LookupPointerEntity(event.clientX, event.clientY));
+        });
+        doc.addEventListener('pointerup', (event) => {
+            listener.onTapEnd(new LookupTapEntity(doc, event.clientX, event.clientY, event.target));
+        });
     }
 
     hasSelection(doc: Document): boolean {

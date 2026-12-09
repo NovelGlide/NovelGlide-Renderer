@@ -2,10 +2,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { ReadingPositionHostRepositoryImpl } from '@src/features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
@@ -39,7 +35,7 @@ describe('ReadingPositionService', () => {
     it('registers no route: it only tells Flutter', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new ReadingPositionService({ readingPositionHostRepository: new ReadingPositionHostRepositoryImpl({ flutterChannelDataSource: channel }), foliateReaderRepository: page.graph.foliateReaderRepository });
+        new ReadingPositionService(new ReadingPositionHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
 
         expect(channel.registerMock).not.toHaveBeenCalled();
     });

@@ -3,29 +3,25 @@ import type { View } from '@foliate/view.js';
 import type { ReadingAidDocumentRepository } from '../repositories/ReadingAidDocumentRepository';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { ReadingAidLanguageResolver } from './reading-aid/ReadingAidLanguageResolver';
+import type { ReadingAidLanguageResolver } from './reading-aid/ReadingAidLanguageResolver';
 import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidLanguageEnum } from '../entities/ReadingAidLanguageEnum';
 import { ReadingAidNotationEnum } from '../entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
 import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
-import { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
+import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
 import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
 import { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
-import { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
-import { ReadingAidPinyinFinder } from './reading-aid/ReadingAidPinyinFinder';
-import type { ReadingAidReadingFinder } from './reading-aid/ReadingAidReadingFinder';
+import type { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
 import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
-import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
-import { ReadingAidZhuyinFinder } from './reading-aid/ReadingAidZhuyinFinder';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
 
 /**
@@ -79,16 +75,6 @@ const RIGHT_ROOT_CLASS = 'reader-reading-aid-zhuyin';
 // ~0.6em covers the reading's footprint past the glyph with a small buffer.
 const VERTICAL_EDGE_RESERVE = '0.6em';
 
-/** What the container hands a `ReadingAidService`. */
-export interface ReadingAidServiceDependencies {
-    readonly readingAidDocumentRepository: ReadingAidDocumentRepository;
-    readonly readingAidHostRepository: ReadingAidHostRepository;
-    readonly readingAidDictionaryRepository: ReadingAidDictionaryRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly readingAidDrawingRepository: ReadingAidDrawingRepository;
-    readonly bookTextDocumentRepository: BookTextDocumentRepository;
-}
-
 /**
  * Draws furigana (Japanese) / pinyin / zhuyin (Chinese) phonetic
  * readings above CJK base text, as a non-DOM-mutating overlay on
@@ -107,25 +93,6 @@ export interface ReadingAidServiceDependencies {
  * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
  */
 export class ReadingAidService {
-    private readonly _readingAidDocumentRepository: ReadingAidDocumentRepository;
-    private readonly _readingAidHostRepository: ReadingAidHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver;
-
-    private readonly _readingAidDrawingRepository: ReadingAidDrawingRepository;
-    private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
-
-    // One Finder per notation, each loading its own table: 教育部 for Zhuyin, CC-CEDICT
-    // for Pinyin, kuromoji for Furigana.
-    private readonly _zhuyinFinder: ReadingAidZhuyinFinder;
-
-    private readonly _pinyinFinder: ReadingAidPinyinFinder;
-
-    private readonly _furiganaFinder: ReadingAidFuriganaFinder;
-
-    // The word a tap falls in, from the tables the Finders above hold.
-    private readonly _wordFinder = new ReadingAidWordFinder();
-
     // The book script last reported to Dart via `setBookScript`. `null` until the
     // first report; once a conclusive `'hant'`/`'hans'` is sent it sticks, so a
     // later Han-less section can't downgrade it to `'unknown'`. Re-reported only
@@ -173,24 +140,25 @@ export class ReadingAidService {
 
     private readonly _readingsAddedListeners: Array<(doc: Document) => void> = [];
 
-    constructor({
-        readingAidDocumentRepository,
-        readingAidHostRepository,
-        readingAidDictionaryRepository,
-        foliateReaderRepository,
-        readingAidDrawingRepository,
-        bookTextDocumentRepository,
-    }: ReadingAidServiceDependencies) {
-        this._readingAidDocumentRepository = readingAidDocumentRepository;
-        this._readingAidHostRepository = readingAidHostRepository;
-        this._readingAidDrawingRepository = readingAidDrawingRepository;
-        this._bookTextDocumentRepository = bookTextDocumentRepository;
-        this._zhuyinFinder = new ReadingAidZhuyinFinder(readingAidDictionaryRepository);
-        this._pinyinFinder = new ReadingAidPinyinFinder(readingAidDictionaryRepository);
-        this._furiganaFinder = new ReadingAidFuriganaFinder(readingAidDictionaryRepository);
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._readingAidLanguageResolver = new ReadingAidLanguageResolver(foliateReaderRepository);
-        readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
+    /**
+     * One Finder per notation, each loading its own table: 教育部 for Zhuyin
+     * ([_readingAidZhuyinReadingFinder]), CC-CEDICT for Pinyin
+     * ([_readingAidPinyinReadingFinder]), kuromoji for Furigana; and the word
+     * a tap falls in, from the tables the Finders hold ([_readingAidWordFinder]).
+     */
+    constructor(
+        private readonly _readingAidDocumentRepository: ReadingAidDocumentRepository,
+        private readonly _readingAidHostRepository: ReadingAidHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidDrawingRepository: ReadingAidDrawingRepository,
+        private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
+        private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver,
+        private readonly _readingAidWordFinder: ReadingAidWordFinder,
+        private readonly _readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder,
+        private readonly _readingAidPinyinReadingFinder: ReadingAidZhReadingFinder,
+        private readonly _readingAidFuriganaFinder: ReadingAidFuriganaFinder,
+    ) {
+        _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
     }
 
     /** Whether the aid is currently on. */
@@ -328,7 +296,8 @@ export class ReadingAidService {
     async findWordAtAsync(text: string, offset: number): Promise<ReadingAidWordEntity | null> {
         if (this._chooseLookupLanguage(text[offset]) === ReadingAidLookupLanguageEnum.Ja) {
             await this._findTableLoad(ReadingAidNotationEnum.Furigana);
-            return this._wordFinder.findJapaneseWord(this._furiganaFinder, text, offset);
+            return this._readingAidWordFinder
+                .findJapaneseWord(this._readingAidFuriganaFinder, text, offset);
         }
         // Segment with the table of the book's script (繁→教育部, 簡→CC-CEDICT),
         // whatever notation the aid draws in: traditional and simplified never
@@ -340,7 +309,8 @@ export class ReadingAidService {
             ? ReadingAidNotationEnum.Pinyin
             : ReadingAidNotationEnum.Zhuyin;
         await this._findTableLoad(notation);
-        return this._wordFinder.findChineseWord(this._findZhFinder(notation), text, offset);
+        return this._readingAidWordFinder
+            .findChineseWord(this._findZhFinder(notation), text, offset);
     }
 
     /**
@@ -426,7 +396,7 @@ export class ReadingAidService {
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        this._annotateDocAsync(doc, overlayer).catch(() => this._onAnnotateError());
+        this._annotateDocAsync(doc, overlayer).catch(() => this._reportAnnotateError());
     }
 
     /** Remove just this doc's reading overlays (leaves highlights untouched). */
@@ -695,35 +665,42 @@ export class ReadingAidService {
     }
 
     /**
-     * Has [finder] load its table and take it. A failed load sends the
+     * Has [finder] load its table and keep it. A failed load sends the
      * content-free `onReadingAidError` and leaves the reader without that
      * notation's readings; the reader keeps working.
      */
-    private async _loadAndReportAsync<TTable>(
-        finder: ReadingAidReadingFinder<TTable>,
+    private async _loadAndReportAsync(
+        finder: ReadingAidZhReadingFinder | ReadingAidFuriganaFinder,
     ): Promise<void> {
         try {
-            finder.receiveTable(await finder.loadTableAsync());
+            await finder.loadTableAsync();
         } catch {
             this._reportError();
         }
     }
 
-    private _findFinder(notation: ReadingAidNotationEnum): ReadingAidReadingFinder<unknown> {
-        switch (notation) {
-        case ReadingAidNotationEnum.Zhuyin:
-        case ReadingAidNotationEnum.Pinyin:
-            return this._findZhFinder(notation);
-        case ReadingAidNotationEnum.Furigana:
-        default:
-            return this._furiganaFinder;
-        }
+    private _findFinder(
+        notation: ReadingAidNotationEnum,
+    ): ReadingAidZhReadingFinder | ReadingAidFuriganaFinder {
+        return notation === ReadingAidNotationEnum.Furigana
+            ? this._readingAidFuriganaFinder
+            : this._findZhFinder(notation);
     }
 
     private _findZhFinder(notation: ReadingAidNotationEnum): ReadingAidZhReadingFinder {
         return notation === ReadingAidNotationEnum.Pinyin
-            ? this._pinyinFinder
-            : this._zhuyinFinder;
+            ? this._readingAidPinyinReadingFinder
+            : this._readingAidZhuyinReadingFinder;
+    }
+
+    /** The groups of [text] in [notation], from that notation's Finder. */
+    private _findReadingGroups(
+        notation: ReadingAidNotationEnum,
+        text: string,
+    ): ReadingAidReadingGroupEntity[] {
+        return notation === ReadingAidNotationEnum.Furigana
+            ? this._readingAidFuriganaFinder.findReadingGroups(text)
+            : this._findZhFinder(notation).findReadingGroups(text, this._isToneSandhiEnabled);
     }
 
     private _annotateTextNodes(
@@ -757,8 +734,7 @@ export class ReadingAidService {
         if (notation === null) {
             return drawnSoFar;
         }
-        const groups = this._findFinder(notation)
-            .findReadingGroups(node.data, this._isToneSandhiEnabled);
+        const groups = this._findReadingGroups(notation, node.data);
         let drawn = drawnSoFar;
         for (const group of groups) {
             drawn += this._drawGroup(node, group, notation, drawn, ctx);
@@ -984,7 +960,7 @@ export class ReadingAidService {
         return true;
     }
 
-    private _onAnnotateError(): void {
+    private _reportAnnotateError(): void {
         // The overlay pass itself failed (not the tokenizer build). Reading
         // continues; surface a content-free signal and log locally.
         console.warn('[ReadingAid] annotate pass failed');

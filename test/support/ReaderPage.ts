@@ -2,7 +2,6 @@ import {
     FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement,
 } from './FakeFoliateViewElement';
 import { FakeBookSection } from './FakeBookSection';
-import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FakeLaidOutSize, FakeResizeObserverRegistry } from './FakeResizeObserver';
 import { FakeBookEntryLoader } from './FakeBookEntryLoader';
 import { ReaderGraph } from './ReaderGraph';
@@ -15,8 +14,7 @@ const EMPTY_BOOK = new FakeEmptyBook();
  * A page of the reader over stand-in foliate views: a `ReaderGraph` whose three
  * slots are `div`s carrying the view's methods as mocks, over one shared
  * stand-in paginator, and the entry loader answering "no chapter refused". The
- * test file mocks `@foliate/view.js` and `@src/core/foliate/data/data_sources/FoliateBookEntryDataSource`
- * (`jest.mock` is hoisted per file), calls [setUp] in `beforeEach` and
+ * test file mocks `@foliate/view.js` (`jest.mock` is hoisted per file), calls [setUp] in `beforeEach` and
  * [tearDown] in `afterEach`, then drives Flutter's routes through
  * `graph.flutter` and foliate's events through [activeView].
  */
@@ -76,10 +74,10 @@ export class ReaderPage {
 
         this.openBookAsync.mockResolvedValue(EMPTY_BOOK);
         this.findChapterLoadFailure.mockReturnValue(null);
-        (FoliateBookEntryDataSource.fetchAsync as jest.Mock).mockResolvedValue(new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure));
-
         jest.useFakeTimers({ advanceTimers: 1 });
-        this._graph = new ReaderGraph();
+        this._graph = new ReaderGraph(
+            new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure) as never,
+        );
     }
 
     tearDown(): void {
@@ -140,6 +138,11 @@ export class ReaderPage {
     /** Every observer watching a node of the page hears that it is laid out at [width] by [height] now. */
     reportContainerSize(width: number, height: number): void {
         this._resizeObservers.reportSizeIn(document, new FakeLaidOutSize(width, height));
+    }
+
+    /** Every observer watching a node of [doc] hears that it is laid out at [width] by [height] now. */
+    reportSizeIn(doc: Document, width: number, height: number): void {
+        this._resizeObservers.reportSizeIn(doc, new FakeLaidOutSize(width, height));
     }
 
     /** Lets every queued microtask and timer callback run. */

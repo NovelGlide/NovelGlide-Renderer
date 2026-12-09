@@ -5,12 +5,8 @@ import { ReadAloudTocEntity } from '../../domain/entities/ReadAloudTocEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadAloudBookRepository } from '../../domain/repositories/ReadAloudBookRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
-import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
-
-/** What the container hands a `ReadAloudBookRepositoryImpl`. */
-export interface ReadAloudBookRepositoryImplDependencies {
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
+import type { FoliateHrefTarget } from '../../../../core/foliate/types/FoliateHrefTarget';
+import type { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * What the renderer knows about the book for the Dart read-aloud service,
@@ -30,16 +26,13 @@ export interface ReadAloudBookRepositoryImplDependencies {
  *   decoded by {@link FoliateSectionHrefDataSource}.
  */
 export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     /** Last section href handed out — dedup the section-change report. */
     private _lastReportedSectionHref: string | null = null;
 
-    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
-
-    constructor({ foliateReaderRepository }: ReadAloudBookRepositoryImplDependencies) {
-        this._foliateReaderRepository = foliateReaderRepository;
-    }
+    constructor(
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
+    ) {}
 
     /**
      * Reset per-book state, so a fresh book never carries the prior book's
@@ -76,7 +69,7 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
         // (no entry before the section) and `undefined` (a book foliate tracks
         // no TOC progress for) both mean the section has no title.
         for (let index = 0; index < book.sections.length; index++) {
-            const sectionHref = this._sectionHrefResolver.readSectionFileName(
+            const sectionHref = this._foliateSectionHrefDataSource.readSectionFileName(
                 book.sections[index].id,
             );
             if (!(sectionHref in out)) {
@@ -97,7 +90,7 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
      * by its first entry.
      */
     private _walkToc(
-        items: FoliateBook['toc'],
+        items: FoliateTocItem[] | null | undefined,
         book: FoliateBook,
         out: Record<string, string>,
     ): void {
@@ -122,10 +115,16 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
         out: Record<string, string>,
     ): void {
         const resolved = this._resolveTocHref(item.href, book);
-        const id = book.sections[resolved?.index]?.id;
-        const sectionHref = typeof id === 'string' ? this._sectionHrefResolver.readSectionFileName(id) : null;
+        if (!resolved) {
+            return;
+        }
+        const id = book.sections[resolved.index]?.id;
+        if (typeof id !== 'string') {
+            return;
+        }
+        const sectionHref = this._foliateSectionHrefDataSource.readSectionFileName(id);
         const title = typeof item.label === 'string' ? item.label.trim() : '';
-        if (sectionHref !== null && !(sectionHref in out) && title.length > 0) {
+        if (!(sectionHref in out) && title.length > 0) {
             out[sectionHref] = title;
         }
     }
@@ -142,7 +141,7 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
      * is left out, as a section with no TOC entry is, rather than
      * aborting the book open.
      */
-    private _resolveTocHref(href: unknown, book: FoliateBook): ReturnType<FoliateBook['resolveHref']> | null {
+    private _resolveTocHref(href: unknown, book: FoliateBook): FoliateHrefTarget | null {
         if (typeof href !== 'string') {
             return null;
         }
@@ -173,9 +172,13 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
 
         // Resolve its container-relative file name.
         const id = this._foliateReaderRepository.view.book.sections[index]?.id;
-        const href = typeof id === 'string' ? this._sectionHrefResolver.readSectionFileName(id) : null;
-        if (href === null || href === this._lastReportedSectionHref) {
-            // Unknown section or no change since the last report — nothing to send.
+        if (typeof id !== 'string') {
+            // Unknown section — nothing to send.
+            return null;
+        }
+        const href = this._foliateSectionHrefDataSource.readSectionFileName(id);
+        if (href === this._lastReportedSectionHref) {
+            // No change since the last report — nothing to send.
             return null;
         }
 
@@ -193,7 +196,7 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
     buildSpine(): ReadAloudSpineEntity {
         const sections = this._foliateReaderRepository.view.book.sections.map(
             (section) => new ReadAloudSpineSectionEntity(
-                this._sectionHrefResolver.readSectionFileName(section.id),
+                this._foliateSectionHrefDataSource.readSectionFileName(section.id),
                 section.linear !== 'no',
             ),
         );

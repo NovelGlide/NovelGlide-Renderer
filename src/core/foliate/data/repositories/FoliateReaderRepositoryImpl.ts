@@ -1,11 +1,7 @@
 import type { EpubBook } from '@foliate/epub.js';
-import { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
+import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
-import { FoliateChapterResizeDataSource } from '../data_sources/FoliateChapterResizeDataSource';
-import { FoliateFixedLayoutChapterDataSource } from '../data_sources/FoliateFixedLayoutChapterDataSource';
-import { FoliateFixedLayoutSpreadDataSource } from '../data_sources/FoliateFixedLayoutSpreadDataSource';
-import { FoliateFixedLayoutShapeDataSource } from '../data_sources/FoliateFixedLayoutShapeDataSource';
-import { FoliateImageViewportDataSource } from '../data_sources/FoliateImageViewportDataSource';
+import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
@@ -13,12 +9,12 @@ import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTarget
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
-import { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
-import { FoliateFrameScaleDataSource } from '../data_sources/FoliateFrameScaleDataSource';
-import { FoliateTextNodeDataSource } from '../data_sources/FoliateTextNodeDataSource';
-import { FoliateVoicePageDataSource } from '../data_sources/FoliateVoicePageDataSource';
-import { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
-import { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
+import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
+import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
+import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
+import { FoliateQueuedVoiceMoveEntity } from '../../domain/entities/FoliateQueuedVoiceMoveEntity';
+import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
+import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
 import bookContentCss from '../../../../sass/book-content.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
@@ -43,11 +39,6 @@ import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/F
  */
 const PROGRESS_FRACTION = /^\d*\.?\d+$/;
 
-/** What the container hands a `FoliateReaderRepositoryImpl`. */
-export interface FoliateReaderRepositoryImplDependencies {
-    readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
-}
-
 /**
  * Everything the reader says to foliate and hears from it: the view and its
  * preload slots, opening a book, page turns and jumps, position, geometry, the
@@ -58,9 +49,6 @@ export interface FoliateReaderRepositoryImplDependencies {
  * acts on a view already in the state the moment names.
  */
 export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
-    private readonly _coordinator: FoliatePreloadDataSource;
-    private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
-
     private _documentLoadedListener: FoliateDocumentLoadedListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
@@ -82,7 +70,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Page turns and voice follows asked for that have not landed yet; jumps are not counted. */
     private _pendingTurnCount: number = 0;
 
-    private readonly _voicePageFollower = new FoliateVoicePageDataSource(this);
+    /**
+     * The move a voice wants now; null when it wants none. Its identity is
+     * whether a move is still wanted: one no longer wanted was taken over by a
+     * later one, or the voice stopped. A promise cannot be cancelled, nor
+     * foliate's `#display` reached, so a move taken over while on its way still
+     * lands; it is only never asked for again.
+     */
+    private _wantedVoiceMove: FoliateQueuedVoiceMoveEntity | null = null;
+
+    /** A voice's moves, one at a time: one taken over while it waits never starts. */
+    private readonly _voiceMoveMutex: FoliateMutexEntity = new FoliateMutexEntity();
 
     private _currentContentDoc: Document | null = null;
     private _chapterCurrentPage: number = 0;
@@ -92,18 +90,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     private _isVerticalRl: boolean = false;
 
-    private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
-    private readonly _frameScaleDataSource = new FoliateFrameScaleDataSource();
-
-    /** What reads the open book's entries; set by `openBookAsync`, before any section loads. */
-    private _bookEntryLoader: FoliateBookEntryDataSource | null = null;
     /** `_onLink` bound once: adding the same function again is a no-op. */
-    private readonly _onLinkEvent: EventListener;
-    private readonly _textNodeMeasurer = new FoliateTextNodeDataSource();
-    private readonly _fixedLayoutSpreadDataSource = new FoliateFixedLayoutSpreadDataSource();
-    private readonly _fixedLayoutChapterFinder = new FoliateFixedLayoutChapterDataSource();
-    private readonly _fixedLayoutShaper = new FoliateFixedLayoutShapeDataSource();
-    private readonly _imageDocumentViewportRepairer = new FoliateImageViewportDataSource();
+    private readonly _onLinkEvent: EventListener = this._onLink.bind(this);
 
     /**
      * How many pages the spread of a fixed-layout book in view lays out (1 or
@@ -116,7 +104,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * How the open fixed-layout book's pages are grouped: the reader's choice
      * (`setMaxColumnCount`) and the container's width decide it
-     * (`FoliateFixedLayoutShapeDataSource`), and the active renderer was opened with
+     * (`FoliateFixedLayoutDataSource.decideShape`), and the active renderer was opened with
      * it. Changes only through `_reshapeFixedLayoutAsync`.
      */
     private _fixedLayoutShape: FoliateFixedLayoutShapeEnum = FoliateFixedLayoutShapeEnum.Single;
@@ -174,12 +162,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private static readonly _layoutSettleDelayMs: number = 150;
 
     /**
-     * Starts the layout settle timer when the chapter in view changes size
-     * with no change of `#container` or setter, as late web fonts make it.
+     * Watches the body of the chapter in view, to start the layout settle
+     * timer when it changes size after it was laid out (`_watchChapterResize`).
      */
-    private readonly _chapterResizeWatcher = new FoliateChapterResizeDataSource(
-        this.startLayoutSettleTimer.bind(this),
-    );
+    private _chapterObserver: ResizeObserver | null = null;
+
+    /** The watched chapter's box at its last report; null until its first. */
+    private _chapterBox: DOMRectReadOnly | null = null;
 
     /**
      * Tracks docs whose per-doc handlers (the document-loaded listener's) have
@@ -188,24 +177,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private _handledDocs: WeakSet<Document> = new WeakSet();
 
-    constructor({ foliateStaleColumnizeDataSource }: FoliateReaderRepositoryImplDependencies) {
-        this._foliateStaleColumnizeDataSource = foliateStaleColumnizeDataSource;
-        this._onLinkEvent = this._onLink.bind(this);
-
-        // Register the custom element if webpack tree-shook the define call
-        // from view.js.  Must happen before the coordinator constructs
-        // any <foliate-view> instances.
-        if (!customElements.get('foliate-view')) {
-            customElements.define('foliate-view', View);
-        }
-
-        this._coordinator = new FoliatePreloadDataSource(
-            document.getElementById('app')!,
-            foliateStaleColumnizeDataSource,
-        );
+    constructor(
+        private readonly _foliatePreloadDataSource: FoliatePreloadDataSource,
+        private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource,
+        private readonly _foliateBookEntryDataSource: FoliateBookEntryDataSource,
+        private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
+        private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
+    ) {
         // The book-content stylesheet's text never changes, so it is handed
-        // once; views opened later get it from the coordinator's cache.
-        this._coordinator.broadcastStyles(bookContentCss);
+        // once; views opened later get it from the preload data source's cache.
+        this._foliatePreloadDataSource.broadcastStyles(bookContentCss);
     }
 
     /** Sets who is told that a section document loaded in any slot. */
@@ -250,7 +231,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * which view is in viewport across cross-chapter navigations.
      */
     public get view(): View {
-        return this._coordinator.activeView;
+        return this._foliatePreloadDataSource.activeView;
     }
 
     /**
@@ -263,11 +244,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * False until a book opens.
      */
     public readFrameScale(doc: Document): number {
-        return this._frameScaleDataSource.readScale(doc);
+        return this._foliateFixedLayoutDataSource.readFrameScale(doc);
     }
 
     public readTocFileName(tocHref: string): string {
-        return this._sectionHrefResolver.readTocFileName(tocHref);
+        return this._foliateSectionHrefDataSource.readTocFileName(tocHref);
     }
 
     public get isFixedLayout(): boolean {
@@ -285,7 +266,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * siblings, not just the active section (delegates to the coordinator).
      */
     public getAllLoadedContents(): FoliateLoadedContent[] {
-        return this._coordinator.getAllLoadedContents();
+        return this._foliatePreloadDataSource.getAllLoadedContents();
     }
 
     /**
@@ -296,7 +277,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         index: number,
         read: (doc: Document) => T | Promise<T>,
     ): Promise<T> {
-        return this._coordinator.readLaidOutSectionAsync(index, read);
+        return this._foliatePreloadDataSource.readLaidOutSectionAsync(index, read);
     }
 
     /**
@@ -305,7 +286,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * one (delegates to the coordinator).
      */
     public findActiveDocument(index: number): Document | null {
-        return this._coordinator.findActiveDocument(index);
+        return this._foliatePreloadDataSource.findActiveDocument(index);
     }
 
     /**
@@ -322,12 +303,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** The read-aloud voice reads section [index] now (delegates to the coordinator). */
     public followVoiceSection(index: number): void {
-        this._coordinator.followVoiceSection(index);
+        this._foliatePreloadDataSource.followVoiceSection(index);
     }
 
     /** Read-aloud ended (delegates to the coordinator). */
     public releaseVoiceSections(): void {
-        this._coordinator.releaseVoiceSections();
+        this._foliatePreloadDataSource.releaseVoiceSections();
     }
 
     /**
@@ -335,35 +316,34 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * applies it). The caller owns what the class means.
      */
     public applyRootClass(doc: Document, className: string, isOn: boolean): void {
-        this._coordinator.applyRootClass(doc, className, isOn);
+        this._foliatePreloadDataSource.applyRootClass(doc, className, isOn);
     }
 
     /** Sets a root class on every loaded document (the coordinator owns the slots). */
     public broadcastRootClass(className: string, isOn: boolean): void {
-        this._coordinator.broadcastRootClass(className, isOn);
+        this._foliatePreloadDataSource.broadcastRootClass(className, isOn);
     }
 
     /**
-     * Opens [loader]'s book in the view in viewport and applies what was set
+     * Opens the book the reader server holds in the view in viewport and applies what was set
      * before it opened, so the first section lays out in the resolved column
      * count rather than a paginator default that would reflow later.
      */
     public async openBookAsync(): Promise<void> {
         // The book's file list, then a foliate EPUB read through it one entry
         // at a time, never the whole file (gotcha #32).
-        const loader = await FoliateBookEntryDataSource.fetchAsync();
-        this._bookEntryLoader = loader;
+        await this._foliateBookEntryDataSource.fetchListingAsync();
         // Register listeners on every coordinator slot — both existing and
         // future. The relocate / load handlers filter on the active view
         // internally so prev / next slot events don't leak; per-doc handlers
         // attach exactly once via the handledDocs WeakSet.
-        this._coordinator.addSlotCreatedListener(this._onSlotCreated.bind(this));
+        this._foliatePreloadDataSource.addSlotCreatedListener(this._onSlotCreated.bind(this));
 
         const shape = this._decideFixedLayoutShape();
-        await this.view.open(await this._openShapedBookAsync(loader, shape));
+        await this.view.open(await this._openShapedBookAsync(shape));
         this._fixedLayoutShape = shape;
         if (this.isFixedLayout) {
-            this._fixedLayoutChapterStarts = await this._fixedLayoutChapterFinder
+            this._fixedLayoutChapterStarts = await this._foliateFixedLayoutDataSource
                 .findChapterStartsAsync(this.view.book);
         }
         // Apply the settings cached before `main` (notably the spread
@@ -371,47 +351,46 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // freshly-opened active slot BEFORE the opening navigation.
         // Symmetric with the preload slots' own pre-`goTo` cached-settings
         // application.
-        this._coordinator.applyCachedSettingsToActiveView();
+        this._foliatePreloadDataSource.applyCachedSettingsToActiveView();
         // Preload slots open their own EPUB of the book, over the same
         // loader, when the preload trigger fires.
-        this._coordinator.setBookOpener(
-            () => this._openShapedBookAsync(loader, this._fixedLayoutShape),
+        this._foliatePreloadDataSource.setBookOpener(
+            () => this._openShapedBookAsync(this._fixedLayoutShape),
         );
-        this._coordinator.setTemporaryBookOpener(
-            () => this._openAloneBookAsync(loader),
+        this._foliatePreloadDataSource.setTemporaryBookOpener(
+            () => this._openAloneBookAsync(),
         );
         this._attachSelectionScrollLock();
     }
 
     /**
-     * One more EPUB of [loader]'s book, its spreads grouped as [shape] says (a
+     * One more EPUB of the open book, its spreads grouped as [shape] says (a
      * reflowed book is not touched). Every view opens its own, and a
      * fixed-layout renderer builds its spreads from the book it is given, so
      * the preload slots are opened with the shape the active renderer has.
      */
-    private async _openShapedBookAsync(
-        loader: FoliateBookEntryDataSource,
-        shape: FoliateFixedLayoutShapeEnum,
-    ): Promise<EpubBook> {
-        const book = await loader.openBookAsync();
-        this._fixedLayoutShaper.apply(book, shape);
+    private async _openShapedBookAsync(shape: FoliateFixedLayoutShapeEnum): Promise<EpubBook> {
+        const book = await this._foliateBookEntryDataSource.openBookAsync();
+        this._foliateFixedLayoutDataSource.applyShape(book, shape);
         return book;
     }
 
     /**
-     * One more EPUB of [loader]'s book as a temporary view shows one section
+     * One more EPUB of the open book as a temporary view shows one section
      * on its own: a fixed-layout book a page at a time, whatever shape the
      * reader's view has, so only that section is loaded (as the footnote
      * sheet's view does). Not applied to the book itself: `showAlone` reads
      * it through a view of it.
      */
-    private async _openAloneBookAsync(loader: FoliateBookEntryDataSource): Promise<EpubBook> {
-        return this._fixedLayoutShaper.showAlone(await loader.openBookAsync());
+    private async _openAloneBookAsync(): Promise<EpubBook> {
+        return this._foliateFixedLayoutDataSource.showAlone(
+            await this._foliateBookEntryDataSource.openBookAsync(),
+        );
     }
 
     /** What the reader's request and the container's width call for now. */
     private _decideFixedLayoutShape(): FoliateFixedLayoutShapeEnum {
-        return this._fixedLayoutShaper.decide(
+        return this._foliateFixedLayoutDataSource.decideShape(
             this._requestedColumnCount,
             this.view.getBoundingClientRect().width,
             this._requestedMaxInlineSize,
@@ -426,7 +405,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     public findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null {
         const { book } = this.view;
         const sectionName = book.sections[sectionIndex].id;
-        return this._bookEntryLoader?.findChapterLoadFailure(book, sectionName) ?? null;
+        return this._foliateBookEntryDataSource.findChapterLoadFailure(book, sectionName);
     }
 
     /**
@@ -463,7 +442,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // Filter: only the active slot's relocate is told on. Prev / next
         // slots fire their own relocates during preload — those would leak
         // the wrong CFI / page count.
-        if (e.currentTarget !== this._coordinator.activeView) return;
+        if (e.currentTarget !== this._foliatePreloadDataSource.activeView) return;
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
         this._positionListener?.onPositionChanged(position);
@@ -519,7 +498,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 // image gets the browser's viewport meta taken out here, inside
                 // foliate's own `load`, before foliate reads the page's size
                 // from the document (gotcha #43).
-                this._imageDocumentViewportRepairer.repair(doc);
+                this._foliateFixedLayoutDataSource.removeImageViewport(doc);
             } else {
                 this._normalizeSvgAspectRatio(doc);
             }
@@ -529,7 +508,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // Active-only side effects: state that reflects the current
         // visible doc (currentContentDoc, writing mode) must not run from
         // hidden slots' loads.
-        if (e.currentTarget !== this._coordinator.activeView) return;
+        if (e.currentTarget !== this._foliatePreloadDataSource.activeView) return;
         this._currentContentDoc = doc;
         this._detectWritingMode(doc);
         this._activeSectionLoadedListener?.onActiveSectionLoaded(doc, index);
@@ -542,7 +521,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // on every chapter swap too (the coordinator replays a synthetic
         // `load`), which is exactly why the method disconnects its predecessor.
         this._observeContainer();
-        this._chapterResizeWatcher.watch(doc);
+        this._watchChapterResize(doc);
     }
 
     /**
@@ -593,6 +572,44 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _disconnectContainerObserver(): void {
         this._containerObserver?.disconnect();
         this._containerObserver = null;
+    }
+
+    /**
+     * Watches [doc], the chapter now in view, in place of the one watched
+     * before, to start the layout settle timer when it changes size after it
+     * was laid out with no change of `#container` or setter: web fonts that
+     * come in late reflow it while `#container` keeps its size, so the
+     * container observer never sees it. foliate counts its pages from the
+     * same box (`paginator.js` observes `doc.body` and re-expands on its
+     * changes). Disconnecting the old observer also drops a report it had
+     * queued, so a chapter no longer in view reports nothing.
+     *
+     * The first report for a chapter only records its size: foliate sends
+     * `load` before it lays the chapter out (the frame is still
+     * `display: none`), and the observer's first report comes after that
+     * layout, so laying a chapter out after its load is never taken for a
+     * change.
+     */
+    private _watchChapterResize(doc: Document): void {
+        this._chapterObserver?.disconnect();
+        this._chapterObserver = null;
+        this._chapterBox = null;
+        // A fixed-layout page of an SVG has no `body`: the page draws at a
+        // fixed size, and there is no reflow to tell.
+        if (doc.body === null) {
+            return;
+        }
+        this._chapterObserver = new ResizeObserver(this._onChapterResize.bind(this));
+        this._chapterObserver.observe(doc.body);
+    }
+
+    private _onChapterResize(entries: ResizeObserverEntry[]): void {
+        const box = entries[entries.length - 1].contentRect;
+        const recorded = this._chapterBox;
+        this._chapterBox = box;
+        if (recorded !== null && (recorded.width !== box.width || recorded.height !== box.height)) {
+            this.startLayoutSettleTimer();
+        }
     }
 
     private _onContainerResize(entries: ResizeObserverEntry[]): void {
@@ -813,7 +830,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // A fixed-layout book pairs its pages by the same test as columns:
         // the container is wider than one column's limit.
         if (this.isFixedLayout) {
-            return this._fixedLayoutShaper.hasRoomForSpread(
+            return this._foliateFixedLayoutDataSource.hasRoomForSpread(
                 this.view.getBoundingClientRect().width,
                 this._requestedMaxInlineSize,
             );
@@ -850,7 +867,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * both neighbours are kept preloaded from where it lands.
      */
     private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
-        const place = this._fixedLayoutSpreadDataSource.findPlace(
+        const place = this._foliateFixedLayoutDataSource.findPlace(
             this.view.renderer, this.view.book, this._fixedLayoutChapterStarts,
         );
         if (place === null) {
@@ -861,13 +878,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._chapterTotalPage = place.chapterTotalPage;
         this._fixedLayoutColumnCount = place.columnCount;
         this._isAtEnd = place.isAtEnd;
-        this._coordinator.notifyActiveSectionChanged(place.sectionIndex);
-        this._coordinator
+        this._foliatePreloadDataSource.notifyActiveSectionChanged(place.sectionIndex);
+        this._foliatePreloadDataSource
             .startPreloadPrevAsync(place.sectionIndex)
             .catch((e) => {
                 console.warn('[Preload] spread prev trigger failed', e);
             });
-        this._coordinator
+        this._foliatePreloadDataSource
             .startPreloadNextAsync(place.sectionIndex)
             .catch((e) => {
                 console.warn('[Preload] spread next trigger failed', e);
@@ -909,7 +926,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // Discard any preload slot whose section is no longer
             // adjacent to the active section — covers TOC jumps and
             // any cross-section navigation that bypassed the swap path.
-            this._coordinator.notifyActiveSectionChanged(section.current);
+            this._foliatePreloadDataSource.notifyActiveSectionChanged(section.current);
 
             // Trigger preload of adjacent sections when the reader is
             // within 5 pages of either edge of the current section.
@@ -918,7 +935,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // every relocate.
             const triggerWindow = 5;
             if (this._chapterCurrentPage <= triggerWindow) {
-                this._coordinator
+                this._foliatePreloadDataSource
                     .startPreloadPrevAsync(section.current)
                     .catch((e) => {
                         console.warn(
@@ -927,7 +944,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                     });
             }
             if (this._chapterCurrentPage >= this._chapterTotalPage - triggerWindow) {
-                this._coordinator
+                this._foliatePreloadDataSource
                     .startPreloadNextAsync(section.current)
                     .catch((e) => {
                         console.warn(
@@ -1060,8 +1077,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     ): Promise<boolean> {
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
         if (this.isFixedLayout) {
-            return this._coordinator.swapToSectionAsync(
-                this._coordinator.findAdjacentSectionIndex(isForward ? 1 : -1),
+            return this._foliatePreloadDataSource.swapToSectionAsync(
+                this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1),
                 null,
             );
         }
@@ -1070,8 +1087,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             : this._chapterCurrentPage <= 1;
         if (!isAtEdge) return false;
 
-        const hasSwapped = await this._coordinator.swapToSectionAsync(
-            this._coordinator.findAdjacentSectionIndex(isForward ? 1 : -1),
+        const hasSwapped = await this._foliatePreloadDataSource.swapToSectionAsync(
+            this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1),
             isForward ? () => 0 : () => 1,
         );
         console.log('[Preload]', { event: hasSwapped ? 'HIT' : 'MISS', direction });
@@ -1154,7 +1171,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     async goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
         await this._turnPageAsync(async () => {
-            if (!(await this._coordinator.swapToSectionAsync(target.index, target.anchor))) {
+            const isSwapped = await this._foliatePreloadDataSource
+                .swapToSectionAsync(target.index, target.anchor);
+            if (!isSwapped) {
                 await this.view.renderer.goTo(target);
             }
         });
@@ -1191,21 +1210,114 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * Moves the view where a voice reads, as [move] says: the one way the
-     * voices move the view to follow what they read (gotcha 30). Resolves to
-     * whether it arrived; see {@link FoliateVoicePageDataSource.followAsync}.
+     * voices move the view to follow what they read (gotcha 30). One move at
+     * a time, a later move taking over from an earlier one. A voice's other
+     * page moves — turning to where a playback starts, turning on once a page
+     * is read — run in its playback's own order, never beside one of these.
+     * The voices hand over to one another, so the stop of the voice that
+     * handed over can arrive after the next voice has started following; a
+     * move is therefore named by its voice, and only that voice's own stop
+     * ends it. Resolves to whether it arrived: false when a later move took
+     * over from it or the voice stopped first. Rejects with a
+     * {@link FoliateVoicePageMoveError} when a page move fails.
      */
     followVoiceAsync(move: FoliateVoiceMoveEntity): Promise<boolean> {
-        return this._voicePageFollower.followAsync(move);
+        const wanted = this._wantedVoiceMove;
+        if (wanted !== null && wanted.key === move.key) {
+            return wanted.promise;
+        }
+        // The move names its entry only after it has waited for the lock,
+        // when this one is built.
+        const entry: FoliateQueuedVoiceMoveEntity = new FoliateQueuedVoiceMoveEntity(
+            move.voice,
+            move.key,
+            this._moveForVoiceAsync(() => entry, move),
+        );
+        this._wantedVoiceMove = entry;
+        return entry.promise;
     }
 
-    /** [voice] stopped: the view is left where the reader puts it. */
+    /**
+     * [voice] stopped: a move of its waiting never starts, and one on its
+     * way is not asked for again. The view is left where the reader puts it.
+     */
     stopFollowingVoice(voice: object): void {
-        this._voicePageFollower.stop(voice);
+        if (this._wantedVoiceMove?.voice === voice) {
+            this._wantedVoiceMove = null;
+        }
     }
 
     /** Whether no page move, the reader's or a voice's, is waiting or on its way. */
     get isViewSettled(): boolean {
-        return this._voicePageFollower.isSettled;
+        return this._wantedVoiceMove === null && !this.isPageMoving;
+    }
+
+    private async _moveForVoiceAsync(
+        findQueuedEntry: () => FoliateQueuedVoiceMoveEntity,
+        move: FoliateVoiceMoveEntity,
+    ): Promise<boolean> {
+        await this._voiceMoveMutex.lockAsync();
+        const entry = findQueuedEntry();
+        try {
+            if (this._wantedVoiceMove !== entry) {
+                return false;
+            }
+            try {
+                if (move.isNextPage) {
+                    await this.turnPageForwardAsync();
+                } else {
+                    await this._turnToVoiceTargetAsync(move);
+                }
+                await this._turnBackForVoiceAsync(entry, move);
+            } catch (e: unknown) {
+                if (this._wantedVoiceMove === entry) {
+                    this._wantedVoiceMove = null;
+                }
+                throw new FoliateVoicePageMoveError(e);
+            }
+            if (this._wantedVoiceMove !== entry) {
+                return false;
+            }
+            this._wantedVoiceMove = null;
+            move.arrive();
+            return true;
+        } finally {
+            this._voiceMoveMutex.release();
+        }
+    }
+
+    /**
+     * Turns to [move]'s target again while [entry] is still wanted and a page
+     * move has not landed. The voice holds the lock, so that move is the
+     * reader's: page moves land in the order asked for, so one the reader
+     * asked for while the voice's was on its way lands after it.
+     */
+    private async _turnBackForVoiceAsync(
+        entry: FoliateQueuedVoiceMoveEntity,
+        move: FoliateVoiceMoveEntity,
+    ): Promise<void> {
+        if (this._wantedVoiceMove === entry && this.isPageMoving) {
+            await this._turnToVoiceTargetAsync(move);
+            await this._turnBackForVoiceAsync(entry, move);
+        }
+    }
+
+    /**
+     * Turns to [move]'s target, then its pages on. Settles with the last page
+     * move itself, not a step later: a page move the reader asks for meanwhile
+     * is only seen while it has not landed.
+     */
+    private async _turnToVoiceTargetAsync(move: FoliateVoiceMoveEntity): Promise<void> {
+        await this.goToSectionAsync(move.target);
+        await this._turnPagesForwardAsync(move.pagesOn);
+    }
+
+    /** Turns [pages] pages on, one after the last one has landed. */
+    private async _turnPagesForwardAsync(pages: number): Promise<void> {
+        if (pages > 0) {
+            await this.turnPageForwardAsync();
+            await this._turnPagesForwardAsync(pages - 1);
+        }
     }
 
     /**
@@ -1247,7 +1359,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private _resolveWithFoliate(
         destination: string,
-    ): ReturnType<View['resolveNavigation']> | null {
+    ): FoliateNavigationTarget | null {
         // A file name foliate cannot decode is never handed to it: its
         // resolveNavigation console.errors the target, file name and all,
         // and console.error is reported by the host (CLAUDE.md
@@ -1256,9 +1368,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // exempt: foliate resolves it without decoding, and an element id
         // inside it may carry a bare `%`.
         const canHandToFoliate = destination.startsWith('epubcfi(')
-            || this._sectionHrefResolver.isDecodable(destination);
+            || this._foliateSectionHrefDataSource.isDecodable(destination);
         return canHandToFoliate
-            ? this.view.resolveNavigation(destination)
+            ? this.view.resolveNavigation(destination) ?? null
             : null;
     }
 
@@ -1293,7 +1405,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // What foliate cannot resolve is a Dart file name: relative to the
             // package document, and decoded where foliate's section ids may
             // still carry an escape.
-            const index = this._sectionHrefResolver.findSectionIndex(
+            const index = this._foliateSectionHrefDataSource.findSectionIndex(
                 this.view.book.sections,
                 destination,
             );
@@ -1334,7 +1446,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     setMaxColumnCount(count: number): void {
         this._requestedColumnCount = count;
-        this._coordinator.broadcastColumnCount(count);
+        this._foliatePreloadDataSource.broadcastColumnCount(count);
         // Flutter sends this before `main` (gotchas 26–28), while foliate has
         // not set the view's renderer yet (it does in `open`): nothing is laid
         // out, so no settle starts. `setMaxInlineSize` guards the same way. A
@@ -1357,7 +1469,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     setMaxInlineSize(pixels: number): void {
         this._requestedMaxInlineSize = pixels;
-        this._coordinator.broadcastMaxInlineSize(String(pixels));
+        this._foliatePreloadDataSource.broadcastMaxInlineSize(String(pixels));
         // Flutter may send this before `main`, while the view has no renderer
         // and nothing is laid out: no settle starts (as in `setMaxColumnCount`).
         if (this.view.renderer && !this.isFixedLayout) {
@@ -1402,8 +1514,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
             const { view } = this;
             this._fixedLayoutShape = shape;
-            this._fixedLayoutShaper.apply(view.book, shape);
-            this._coordinator.discardNeighbourSlots();
+            this._foliateFixedLayoutDataSource.applyShape(view.book, shape);
+            this._foliatePreloadDataSource.discardNeighbourSlots();
             view.close();
             await view.open(view.book);
             await view.renderer.goTo(new FoliateGoToTargetEntity(sectionIndex, null));
@@ -1448,7 +1560,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * column.
      */
     isNodeOnCurrentPage(node: Node): boolean {
-        return this.isRectOnCurrentPage(this._textNodeMeasurer.getBoundingClientRect(node));
+        return this.isRectOnCurrentPage(this._readNodeRect(node));
+    }
+
+    /** [node]'s bounding box, in its document's own space. */
+    private _readNodeRect(node: Node): DOMRect {
+        const range = node.ownerDocument!.createRange();
+        range.selectNode(node);
+        const rect = range.getBoundingClientRect();
+        range.detach();
+        return rect;
     }
 
     /** Whether [rect] (in section content space) overlaps the visible page column. */

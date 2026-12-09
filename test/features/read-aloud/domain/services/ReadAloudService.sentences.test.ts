@@ -1,11 +1,13 @@
 import * as CFI from '@foliate/epubcfi.js';
+import { buildBookTextDocumentRepository, buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 
 import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentencesEntity';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadAloudSentenceSplitDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudSentenceSplitDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
+import type { BookTextReadingEntity } from '@src/core/book-text/domain/entities/BookTextReadingEntity';
+import { cutSentences } from '../../../../support/ReadAloudRawSections';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
 import { UNLINKED_BOOK } from '../../../../support/LinkedBookFake';
@@ -246,7 +248,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(() => {
     // The readable-text finder is one per page; each case judges afresh.
-    bookTextDocumentRepository = new BookTextDocumentRepositoryImpl();
+    bookTextDocumentRepository = buildBookTextDocumentRepository();
     jest.clearAllMocks();
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -603,14 +605,14 @@ describe('ReadAloudService — readAloudSentences from a position', () => {
 });
 
 describe('ReadAloudService — reads only the blocks it needs', () => {
-    /** Every text the splitter was asked to cut. */
+    /** Every block text read to be cut into sentences. */
     function collectSplitTexts(split: jest.SpyInstance): string[] {
-        return split.mock.calls.map((call: unknown[]) => call[0] as string);
+        return split.mock.results.map((result) => (result.value as BookTextReadingEntity).text);
     }
 
     it('cuts no block after the window\'s last', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>Four.</p><p>Five.</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
+        const split = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         askSentences(buildRequestFromSectionStart('r-1', 2));
 
@@ -623,7 +625,7 @@ describe('ReadAloudService — reads only the blocks it needs', () => {
 
     it('looks past blocks with no sentence only as far as the next block that has one', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>◇◆◇</p><p>Three.</p><p>Four.</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
+        const split = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         askSentences(buildRequestFromSectionStart('r-1', 2));
 
@@ -634,7 +636,7 @@ describe('ReadAloudService — reads only the blocks it needs', () => {
     it('from a position, cuts no block after the window\'s last either', async () => {
         const doc = layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>Four.</p><p>Five.</p><p>Six.</p>');
         serve(doc);
-        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
+        const split = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         askSentences(buildRequestFromCfi('r-1', writeCfiAt(buildTextNode(doc, 'Three.'), 0), 1));
 
@@ -746,9 +748,9 @@ describe('ReadAloudService — readAloudSentenceBefore', () => {
 });
 
 describe('ReadAloudService — failures and malformed requests', () => {
-    /** Makes splitting any block throw [programmingError]. */
+    /** Makes reading any block to cut it throw [programmingError]. */
     function failSplitWith(programmingError: TypeError): void {
-        jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split').mockImplementation(() => {
+        jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock').mockImplementation(() => {
             throw programmingError;
         });
     }
@@ -922,12 +924,11 @@ describe('ReadAloudService — the sentences are the ones the splitter cuts', ()
 
     it('the same sentences as the splitter cuts from each block\'s reading text', async () => {
         const doc = layOutSectionDoc(BODY);
-        const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(doc, UNLINKED_BOOK, INDEX);
-        const splitter = new ReadAloudSentenceSplitDataSource();
-        const blockReader = new BookTextBlockDataSource();
+        const blocks = await buildBookTextDocumentRepository().listBlocksAsync(doc, UNLINKED_BOOK, INDEX);
+        const blockReader = buildBookTextBlockDataSource();
 
         const cut = blocks.flatMap(
-            (block) => splitter.split(blockReader.readBlock(block).text).map(({ text }) => text),
+            (block) => cutSentences(blockReader.readBlock(block).text).map(({ text }) => text),
         );
 
         expect(cut).toEqual(SPLIT_SENTENCES);
@@ -1115,15 +1116,15 @@ describe('ReadAloudService — empty replies and unknown sections', () => {
 });
 
 describe('ReadAloudService — looks back only as far as it needs', () => {
-    /** Every text the splitter was asked to cut. */
+    /** Every block text read to be cut into sentences. */
     function collectSplitTexts(split: jest.SpyInstance): string[] {
-        return split.mock.calls.map((call: unknown[]) => call[0] as string);
+        return split.mock.results.map((result) => (result.value as BookTextReadingEntity).text);
     }
 
     it('to tell the section start, cuts back only to the previous block that has a sentence', async () => {
         const doc = layOutSectionDoc('<p>One.</p><p>Two.</p><p>◇◆◇</p><p>Three.</p>');
         serve(doc);
-        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
+        const split = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         askSentences(buildRequestFromCfi('r-1', writeCfiAt(buildTextNode(doc, 'Three.'), 0), 1));
 
@@ -1134,7 +1135,7 @@ describe('ReadAloudService — looks back only as far as it needs', () => {
 
     it('for the section\'s last sentence, cuts back from the end only to the block before it that has one', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>◇◆◇</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
+        const split = jest.spyOn(BookTextBlockDataSource.prototype, 'readBlock');
 
         askSentenceBefore(buildRequestBefore('r-1', null));
 

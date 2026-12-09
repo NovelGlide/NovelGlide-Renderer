@@ -1,8 +1,8 @@
 import { EPUB } from '@foliate/epub.js';
 import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
-import type { View } from '@foliate/view.js';
 
 import { FoliateBookEntryLoadError } from '../../domain/exceptions/FoliateBookEntryLoadError';
+import type { FoliateBook } from '../../types/FoliateBook';
 import type { FoliateBookEntryFailureBody } from '../../types/FoliateBookEntryFailureBody';
 import { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
@@ -43,9 +43,6 @@ const FETCH_TIMEOUT_MS = 30_000;
 const BLANK_SECTION_DOCUMENT = '<html xmlns="http://www.w3.org/1999/xhtml">'
     + '<head><title></title></head><body></body></html>';
 
-/** One `EPUB`'s section name → the cause its document's latest load was refused with. */
-type ChapterLoadFailuresBySection = Map<string, FoliateChapterLoadFailureCauseEnum>;
-
 /**
  * The one loader every foliate `EPUB` of the open book reads through: each
  * entry fetched on its own from the reader server, which inflates it on its
@@ -57,20 +54,23 @@ type ChapterLoadFailuresBySection = Map<string, FoliateChapterLoadFailureCauseEn
  * listener per open.
  */
 export class FoliateBookEntryDataSource {
-    private readonly _sizes: ReadonlyMap<string, number>;
+    /** The open book's listing; empty until `fetchListingAsync` has read it. */
+    private _sizes: ReadonlyMap<string, number> = new Map();
 
     /** Held weakly, so a disposed view's `EPUB` takes its entries with it. */
-    private readonly _chapterLoadFailures = new WeakMap<View['book'], ChapterLoadFailuresBySection>();
+    private readonly _chapterLoadFailures: WeakMap<
+        FoliateBook,
+        Map<string, FoliateChapterLoadFailureCauseEnum>
+    > = new WeakMap();
 
-    private constructor(sizes: ReadonlyMap<string, number>) {
-        this._sizes = sizes;
-    }
-
-    /** A loader for the book the reader server holds, its listing fetched once. */
-    static fetchAsync(): Promise<FoliateBookEntryDataSource> {
-        return FoliateBookEntryDataSource._fetchWithTimeoutAsync(
+    /**
+     * Reads the listing of the book the reader server holds, once, before any
+     * `EPUB` of it is opened.
+     */
+    async fetchListingAsync(): Promise<void> {
+        this._sizes = await this._fetchWithTimeoutAsync(
             ENTRIES_ROUTE,
-            FoliateBookEntryDataSource._buildLoaderAsync,
+            this._readListingAsync.bind(this),
         );
     }
 
@@ -79,7 +79,10 @@ export class FoliateBookEntryDataSource {
      * with, which is why that section shows blank; null when it loaded, or
      * was refused naming no cause.
      */
-    findChapterLoadFailure(book: View['book'], sectionName: string): FoliateChapterLoadFailureCauseEnum | null {
+    findChapterLoadFailure(
+        book: FoliateBook,
+        sectionName: string,
+    ): FoliateChapterLoadFailureCauseEnum | null {
         return this._chapterLoadFailures.get(book)?.get(sectionName) ?? null;
     }
 
@@ -93,9 +96,9 @@ export class FoliateBookEntryDataSource {
     }
 
     loadTextAsync(name: string): Promise<string | null> {
-        return FoliateBookEntryDataSource._fetchEntryAsync(
+        return this._fetchEntryAsync(
             name,
-            FoliateBookEntryDataSource._readTextAsync,
+            (response: Response) => this._readTextAsync(response),
         );
     }
 
@@ -105,9 +108,9 @@ export class FoliateBookEntryDataSource {
      * was written against.
      */
     async loadBlobAsync(name: string, type?: string): Promise<Blob | null> {
-        const blob = await FoliateBookEntryDataSource._fetchEntryAsync(
+        const blob = await this._fetchEntryAsync(
             name,
-            FoliateBookEntryDataSource._readBlobAsync,
+            (response: Response) => this._readBlobAsync(response),
         );
         return blob === null ? null : new Blob([blob], { type: type ?? '' });
     }
@@ -129,15 +132,15 @@ export class FoliateBookEntryDataSource {
             getSize: this.getSize.bind(this),
         }).init();
         for (const section of book.sections) {
-            section.createDocument = FoliateBookEntryDataSource._createDocumentOrBlankAsync.bind(
-                null,
+            section.createDocument = this._createDocumentOrBlankAsync.bind(
+                this,
                 book,
                 section.id,
                 section.createDocument,
             );
         }
         const sectionNames = new Set(book.sections.map((section) => section.id));
-        const failures: ChapterLoadFailuresBySection = new Map();
+        const failures = new Map<string, FoliateChapterLoadFailureCauseEnum>();
         this._chapterLoadFailures.set(book, failures);
         book.transformTarget?.addEventListener(
             'data',
@@ -154,14 +157,14 @@ export class FoliateBookEntryDataSource {
      * only the files the book keeps, and a book may use one its manifest
      * leaves out — an image only a stylesheet names.
      */
-    private static _fetchEntryAsync<T>(
+    private _fetchEntryAsync<T>(
         name: string,
         readAsync: (response: Response) => Promise<T>,
     ): Promise<T | null> {
         const query = `${ENTRY_NAME_QUERY_KEY}=${encodeURIComponent(name)}`;
-        return FoliateBookEntryDataSource._fetchWithTimeoutAsync(
+        return this._fetchWithTimeoutAsync(
             `${ENTRY_ROUTE}?${query}`,
-            FoliateBookEntryDataSource._readEntryAsync.bind(null, readAsync),
+            this._readEntryAsync.bind(this, readAsync),
         );
     }
 
@@ -174,7 +177,7 @@ export class FoliateBookEntryDataSource {
      * can stall after its headers. `AbortSignal.timeout` needs iOS 16; earlier iOS
      * has none.
      */
-    private static async _fetchWithTimeoutAsync<T>(
+    private async _fetchWithTimeoutAsync<T>(
         url: string,
         readAsync: (response: Response) => Promise<T>,
     ): Promise<T> {
@@ -187,22 +190,16 @@ export class FoliateBookEntryDataSource {
         }
     }
 
-    /** A loader over the listing [response] carries. */
-    private static async _buildLoaderAsync(
-        response: Response,
-    ): Promise<FoliateBookEntryDataSource> {
+    /** The listing [response] carries, each name with its declared size. */
+    private async _readListingAsync(response: Response): Promise<Map<string, number>> {
         if (!response.ok) {
-            throw new FoliateBookEntryLoadError(
-                await FoliateBookEntryDataSource._readFailureCauseAsync(response),
-            );
+            throw new FoliateBookEntryLoadError(await this._readFailureCauseAsync(response));
         }
-        return new FoliateBookEntryDataSource(
-            FoliateBookEntryDataSource._readSizes(await response.json()),
-        );
+        return this._readSizes(await response.json());
     }
 
     /** One entry's [response] read by [readAsync]; null for a name the ZIP lacks. */
-    private static async _readEntryAsync<T>(
+    private async _readEntryAsync<T>(
         readAsync: (response: Response) => Promise<T>,
         response: Response,
     ): Promise<T | null> {
@@ -211,22 +208,22 @@ export class FoliateBookEntryDataSource {
         }
         if (!response.ok) {
             throw new FoliateBookEntryLoadError(
-                await FoliateBookEntryDataSource._readFailureCauseAsync(response),
+                await this._readFailureCauseAsync(response),
             );
         }
         return readAsync(response);
     }
 
-    private static _readTextAsync(response: Response): Promise<string> {
+    private _readTextAsync(response: Response): Promise<string> {
         return response.text();
     }
 
-    private static _readBlobAsync(response: Response): Promise<Blob> {
+    private _readBlobAsync(response: Response): Promise<Blob> {
         return response.blob();
     }
 
     private _onBookData(
-        failures: ChapterLoadFailuresBySection,
+        failures: Map<string, FoliateChapterLoadFailureCauseEnum>,
         sectionNames: ReadonlySet<string>,
         event: Event,
     ): void {
@@ -236,11 +233,11 @@ export class FoliateBookEntryDataSource {
             // loads after a refusal no longer counts as refused.
             failures.delete(detail.name);
             detail.data = Promise.resolve(detail.data).catch(
-                FoliateBookEntryDataSource._absorbRefusedSection.bind(null, failures, detail.name),
+                this._absorbRefusedSection.bind(this, failures, detail.name),
             );
         } else {
             detail.data = Promise.resolve(detail.data)
-                .catch(FoliateBookEntryDataSource._absorbRefusedResource);
+                .catch(this._absorbRefusedResource.bind(this));
         }
     }
 
@@ -249,8 +246,8 @@ export class FoliateBookEntryDataSource {
      * kept in [failures]. Anything else is not this loader's to absorb, and
      * fails the section as foliate would have.
      */
-    private static _absorbRefusedSection(
-        failures: ChapterLoadFailuresBySection,
+    private _absorbRefusedSection(
+        failures: Map<string, FoliateChapterLoadFailureCauseEnum>,
         name: string,
         error: unknown,
     ): string {
@@ -271,7 +268,7 @@ export class FoliateBookEntryDataSource {
      * media type. Left rejecting, a whole-book search stops at that section
      * and never reports its results.
      */
-    private static async _createDocumentOrBlankAsync(
+    private async _createDocumentOrBlankAsync(
         book: EpubBook,
         sectionName: string,
         createDocument: () => Promise<Document>,
@@ -297,7 +294,7 @@ export class FoliateBookEntryDataSource {
      * not this loader's to absorb, and fails the section as foliate would
      * have.
      */
-    private static _absorbRefusedResource(error: unknown): string {
+    private _absorbRefusedResource(error: unknown): string {
         if (!(error instanceof FoliateBookEntryLoadError)) {
             throw error;
         }
@@ -309,7 +306,7 @@ export class FoliateBookEntryDataSource {
      * The cause a refusal carries. Only the book's own failures carry one; a
      * body that is not the expected JSON names none.
      */
-    private static async _readFailureCauseAsync(
+    private async _readFailureCauseAsync(
         response: Response,
     ): Promise<FoliateChapterLoadFailureCauseEnum | null> {
         if (response.status !== UNPROCESSABLE_STATUS) {
@@ -333,7 +330,7 @@ export class FoliateBookEntryDataSource {
      * The `entries` listing as a map. A listing of another shape fails the
      * open rather than opening a book with no files.
      */
-    private static _readSizes(listing: unknown): Map<string, number> {
+    private _readSizes(listing: unknown): Map<string, number> {
         if (typeof listing !== 'object' || listing === null || Array.isArray(listing)) {
             throw new TypeError('The book entry listing is not a JSON object');
         }

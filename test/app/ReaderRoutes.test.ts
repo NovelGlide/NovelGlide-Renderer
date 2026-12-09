@@ -6,10 +6,6 @@ jest.mock('@foliate/view.js', () => ({
 // Mock the entry loader: the book-open service builds every book through it, and asks it
 // which sections' documents were refused. Each test gets the loader stubbed in
 // `beforeEach`, answering "none refused" unless the test says otherwise.
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 const mockRenderer = new FakeFoliateRenderer();
 
 // `FoliatePreloadDataSource` creates 3 `<foliate-view>` instances per
@@ -63,7 +59,6 @@ import { PageNavigationService } from '@src/features/page-navigation/domain/serv
 import { ReaderLayoutSettledService } from '@src/features/reader/domain/services/ReaderLayoutSettledService';
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
-import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
@@ -71,6 +66,7 @@ import { ReadingAidService } from '@src/features/reading-aid/domain/services/Rea
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
+import { buildBookTextBlockDataSource } from '../support/CoreParts';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
@@ -104,10 +100,10 @@ import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/
 // The parts the reader is built from; `beforeEach` builds a fresh graph, and these read its
 // channel (what is sent and registered) and its blob registry (the bytes behind a `blob:` URL).
 let graph: ReaderGraph;
+let bookEntryLoader: FakeBookEntryLoader;
 let mockSend: jest.Mock;
 let mockRegister: jest.Mock;
 let mockGet: jest.Mock;
-const mockFetchLoaderAsync = FoliateBookEntryDataSource.fetchAsync as jest.Mock;
 
 /** The book the stubbed entry loader builds for every `openBookAsync()`. */
 const loaderBook = new FakeEmptyBook();
@@ -199,7 +195,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         mockOpenBookAsync.mockResolvedValue(loaderBook);
         mockChapterLoadFailureOf.mockReturnValue(null);
-        mockFetchLoaderAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf));
+        bookEntryLoader = new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf);
 
         // A layout change starts a 150 ms settle timer that sends
         // `layoutSettled` through the shared fake channel's `send`.
@@ -209,7 +205,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         // clock still see its frames and timeouts run.
         jest.useFakeTimers({ advanceTimers: 1 });
 
-        graph = new ReaderGraph();
+        graph = new ReaderGraph(bookEntryLoader as never);
         bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
         mockSend = graph.flutterChannelDataSource.sendMock;
@@ -349,7 +345,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         });
 
         it('sends loadFailed when the entry listing cannot be fetched', async () => {
-            mockFetchLoaderAsync.mockRejectedValueOnce(new Error('HTTP 422'));
+            bookEntryLoader.fetchListingAsync.mockRejectedValueOnce(new Error('HTTP 422'));
 
             await flutter.sendMainAsync({});
 
@@ -2815,7 +2811,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             it('the read text is judged again on the new layout', async () => {
                 const local: FakeSheet = { late: new FakeStyle() };
                 const { doc } = layOutSection('<p>kept</p><p class="late">later hidden</p>', local);
-                const blockReader = new BookTextBlockDataSource();
+                const blockReader = buildBookTextBlockDataSource();
                 async function readAsync(): Promise<string[]> {
                     const blocks = await graph.bookTextDocumentRepository.listBlocksAsync(doc, UNLINKED_BOOK, 0);
                     return blocks.map((block) => blockReader.readBlock(block).text);

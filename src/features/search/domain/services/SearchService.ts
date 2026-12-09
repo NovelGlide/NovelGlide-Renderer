@@ -2,32 +2,27 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { SearchExcerpt, SearchResult, View } from '@foliate/view.js';
 
+import type { FoliateSearchSubitem } from '../../../../core/foliate/types/FoliateSearchSubitem';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SearchResultEntity } from '../entities/SearchResultEntity';
 import type { SearchHostRepository } from '../repositories/SearchHostRepository';
 
 const SEARCH_PREFIX = 'foliate-search:';
 
-/** What the container hands a `SearchService`. */
-export interface SearchServiceDependencies {
-    readonly searchHostRepository: SearchHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 export class SearchService {
-    private readonly _searchHostRepository: SearchHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     private _currentCfi: string | null = null;
     private _searchController: AbortController | null = null;
     private _pendingRetryTimer: number | null = null;
 
-    constructor({ searchHostRepository, foliateReaderRepository }: SearchServiceDependencies) {
-        this._searchHostRepository = searchHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-        searchHostRepository.listenSearchInWholeBook(this.searchInWholeBookAsync.bind(this));
-        searchHostRepository.listenClearSearch(this.clearSearch.bind(this));
-        searchHostRepository.listenCurrentSearchResult(this.setCurrentSearchResultAsync.bind(this));
+    constructor(
+        private readonly _searchHostRepository: SearchHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {
+        this._searchHostRepository.listenSearchInWholeBook(this.searchInWholeBookAsync.bind(this));
+        this._searchHostRepository.listenClearSearch(this.clearSearch.bind(this));
+        this._searchHostRepository.listenCurrentSearchResult(
+            this.setCurrentSearchResultAsync.bind(this),
+        );
     }
 
     /**
@@ -55,7 +50,7 @@ export class SearchService {
                 if (result === 'done') {
                     break;
                 }
-                for (const item of this._getSubitems(result)) {
+                for (const item of this._listSubitems(result)) {
                     results.push(new SearchResultEntity(item.cfi, this._joinExcerpt(item.excerpt)));
                 }
             }
@@ -76,9 +71,7 @@ export class SearchService {
     }
 
     /** The matches a result carries; none for a progress report. */
-    private _getSubitems(
-        result: SearchResult,
-    ): NonNullable<SearchResult['subitems']> {
+    private _listSubitems(result: SearchResult): FoliateSearchSubitem[] {
         return result.subitems ?? [];
     }
 

@@ -1,10 +1,6 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/entities/SharedSvgNamespace';
@@ -15,6 +11,8 @@ import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextM
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
+import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
@@ -83,19 +81,18 @@ const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
 /** A real reading aid over [reader]. */
 function createReadingAidService(reader: FakeTextMarkReader): ReadingAidService {
-    const foliateReaderRepository = reader as any;
-    return new ReadingAidService({ readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository });
+    return buildReadingAidService(reader as any, flutterChannelDataSource as never);
 }
 
 /** The service over [reader], painting through a real painter and a real reading aid. */
 function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
     const readingAidService = createReadingAidService(reader);
-    return new TextMarkService({
-        textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }),
-        foliateReaderRepository: reader as any,
+    return new TextMarkService(
+        new TextMarkHostRepositoryImpl(flutterChannelDataSource),
+        reader as any,
         readingAidService,
-        textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl(),
-    });
+        new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())),
+    );
 }
 
 /**

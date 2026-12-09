@@ -7,24 +7,15 @@ import { HighlightListDto } from '../data_transfer_objects/HighlightListDto';
 import { HighlightTappedDto } from '../data_transfer_objects/HighlightTappedDto';
 import { HighlightTextSelectedDto } from '../data_transfer_objects/HighlightTextSelectedDto';
 
-/** What the container hands a `HighlightHostRepositoryImpl`. */
-export interface HighlightHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The highlights' routes on Flutter's channel. */
 export class HighlightHostRepositoryImpl implements HighlightHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: HighlightHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenLoadHighlights(onLoad: (highlights: readonly HighlightEntity[]) => void): void {
         this._flutterChannelDataSource.register('loadHighlights', (data: unknown) => {
             const list = HighlightListDto.parse(data);
             if (list !== null) {
-                onLoad(list.highlights.map((highlight) => this._toEntity(highlight)));
+                onLoad(list.highlights.map((highlight) => this._buildEntity(highlight)));
             }
         });
     }
@@ -69,12 +60,12 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
         this._flutterChannelDataSource.register(route, (data: unknown) => {
             const highlight = HighlightDto.parse(data);
             if (highlight !== null) {
-                onHighlight(this._toEntity(highlight));
+                onHighlight(this._buildEntity(highlight));
             }
         });
     }
 
-    private _toEntity(dto: HighlightDto): HighlightEntity {
+    private _buildEntity(dto: HighlightDto): HighlightEntity {
         return new HighlightEntity(dto.id, dto.cfi, dto.endCfi, dto.color, dto.style);
     }
 }

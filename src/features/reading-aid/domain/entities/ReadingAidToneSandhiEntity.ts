@@ -8,13 +8,13 @@
  * [isNumberWord]: the whole matched word is numerals, so a 一 after it keeps
  * its own tone (二十一, 第十一).
  * [readAloud]: this character's syllable in a 成語典 idiom's read-aloud form,
- * given as it is; null when there is none.
+ * given as it is; none when there is none.
  */
 export class ReadingAidToneSandhiEntity {
     constructor(
         readonly matchLen: number,
         readonly isWordFinal: boolean,
         readonly isNumberWord: boolean,
-        readonly readAloud: string | null,
+        readonly readAloud: string | undefined,
     ) {}
 }

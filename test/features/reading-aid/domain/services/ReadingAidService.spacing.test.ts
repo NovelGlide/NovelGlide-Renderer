@@ -1,7 +1,3 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * The room `ReadingAidService` reserves for its readings: the root classes
  * `reader-reading-aid` (pinyin / furigana above) and `reader-reading-aid-zhuyin`
@@ -16,8 +12,8 @@ jest.mock('@sglkc/kuromoji', () => ({ builder: jest.fn() }));
 
 jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
 
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { buildReadingAidService as buildRealReadingAidService } from '../../../../support/ReadingAidParts';
 
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
@@ -64,7 +60,7 @@ function makeDoc(writingMode: string): void {
 }
 
 function buildReadingAidService(): ReadingAidService {
-    return new ReadingAidService({ readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: reader as never });
+    return buildRealReadingAidService(reader as never, flutterChannelDataSource as never);
 }
 
 /** Sends the `setReadingAid` bridge message the Flutter side sends. */

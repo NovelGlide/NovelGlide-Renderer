@@ -6,43 +6,19 @@ import type { HighlightService } from '../../../highlight/domain/services/Highli
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
-/** What the container hands a `ReaderActiveSectionLoadedService`. */
-export interface ReaderActiveSectionLoadedServiceDependencies {
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly textStyleService: TextStyleService;
-    readonly bookOpenService: BookOpenService;
-    readonly highlightService: HighlightService;
-    readonly footnoteService: FootnoteService;
-    readonly readingAidService: ReadingAidService;
-}
-
 /**
  * What the reader does each time the view in viewport loads a section: on
  * its own load and on every chapter swap, which replays one.
  */
 export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoadedListener {
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _textStyleService: TextStyleService;
-    private readonly _bookOpenService: BookOpenService;
-    private readonly _highlightService: HighlightService;
-    private readonly _footnoteService: FootnoteService;
-    private readonly _readingAidService: ReadingAidService;
-
-    constructor({
-        foliateReaderRepository,
-        textStyleService,
-        bookOpenService,
-        highlightService,
-        footnoteService,
-        readingAidService,
-    }: ReaderActiveSectionLoadedServiceDependencies) {
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._textStyleService = textStyleService;
-        this._bookOpenService = bookOpenService;
-        this._highlightService = highlightService;
-        this._footnoteService = footnoteService;
-        this._readingAidService = readingAidService;
-    }
+    constructor(
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _textStyleService: TextStyleService,
+        private readonly _bookOpenService: BookOpenService,
+        private readonly _highlightService: HighlightService,
+        private readonly _footnoteService: FootnoteService,
+        private readonly _readingAidService: ReadingAidService,
+    ) {}
 
     onActiveSectionLoaded(doc: Document, index: number): void {
         // Every loaded document takes the text colour judged from the

@@ -26,9 +26,8 @@ const IMPLS = `${LOOKUP}/data/repositories/LookupFoo.ts`;
 
 ruleTester.run('novel-glide/name-matches-folder', rule, {
     valid: [
-        // domain/services/: a Service, with its Dependencies, and a const.
+        // domain/services/: a Service and a const.
         { filename: SERVICE_ROOT, code: 'export class LookupService {}' },
-        { filename: SERVICE_ROOT, code: 'export interface LookupServiceDependencies {}' },
         { filename: SERVICE_ROOT, code: 'export const LOOKUP_LIMIT = 1;' },
         // domain/services/<module>/: the module prefix, all four kinds, named by role.
         { filename: SERVICES, code: 'export class LookupFinder {}' },
@@ -38,10 +37,9 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         // A module in core/ and a two-word module.
         { filename: 'src/core/book-text/domain/services/book-text/BookTextBlockReader.ts', code: 'export class BookTextBlockReader {}' },
         { filename: 'src/features/text-mark/domain/services/TextMarkService.ts', code: 'export class TextMarkService {}' },
-        // domain/entities/: Entity and Enum; an interface is free.
+        // domain/entities/: Entity and Enum.
         { filename: ENTITIES, code: 'export class LookupRectEntity {}' },
         { filename: ENTITIES, code: 'export enum LookupModeEnum { A }' },
-        { filename: ENTITIES, code: 'export interface LookupRectShape {}' },
         // domain/exceptions/: Error.
         { filename: EXCEPTIONS, code: 'export class LookupFailedError extends Error {}' },
         // domain/repositories/: interfaces ending with Repository or Listener.
@@ -49,16 +47,13 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: REPOSITORIES, code: 'export interface LookupTapListener {}' },
         { filename: REPOSITORIES, code: 'export type LookupTap = string;' },
         { filename: REPOSITORIES, code: 'export const LOOKUP_LIMIT = 1;' },
-        // data/data_sources/: DataSource, with its Dependencies; another interface is free.
+        // data/data_sources/: DataSource.
         { filename: DATA_SOURCES, code: 'export class LookupCaretDataSource {}' },
-        { filename: DATA_SOURCES, code: 'export interface LookupCaretDataSourceDependencies {}' },
-        { filename: DATA_SOURCES, code: 'export interface LookupCaretMover {}' },
         // data/data_transfer_objects/: Dto, class or interface.
         { filename: DTOS, code: 'export class LookupRectDto {}' },
         { filename: DTOS, code: 'export interface LookupRectDto {}' },
-        // data/repositories/: RepositoryImpl, with its Dependencies.
+        // data/repositories/: RepositoryImpl.
         { filename: IMPLS, code: 'export class LookupHostRepositoryImpl {}' },
-        { filename: IMPLS, code: 'export interface LookupHostRepositoryImplDependencies {}' },
         // types/: only .d.ts files, in a module and in app/.
         { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'export interface FoliateBook {}' },
         { filename: `${LOOKUP}/types/LookupCaretDocument.d.ts`, code: 'export interface LookupCaretDocument {}' },
@@ -94,8 +89,15 @@ ruleTester.run('novel-glide/name-matches-folder', rule, {
         { filename: SERVICES, code: 'export interface Foo {}', errors: 1 },
         { filename: SERVICES, code: 'export enum Foo { A }', errors: 1 },
         { filename: SERVICES, code: 'export type Foo = string;', errors: 1 },
-        // A Dependencies interface still takes the prefix.
-        { filename: SERVICES, code: 'export interface FooDependencies {}', errors: 1 },
+        // No folder has room for a Dependencies interface: a class takes its
+        // collaborators as constructor parameters.
+        { filename: SERVICE_ROOT, code: 'export interface LookupServiceDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: DATA_SOURCES, code: 'export interface LookupCaretDataSourceDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: IMPLS, code: 'export interface LookupHostRepositoryImplDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        // A value with fields is a class, not an interface; a data source or
+        // repository needs no interface of its own.
+        { filename: ENTITIES, code: 'export interface LookupRectShape {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: DATA_SOURCES, code: 'export interface LookupCaretMover {}', errors: [{ messageId: 'kindNotAllowed' }] },
         // The prefix must be followed by a capital letter.
         { filename: 'src/features/text-mark/domain/services/TextMarkerFoo.ts', code: 'export class TextMarkerFoo {}', errors: 1 },
         // app/ names take App.

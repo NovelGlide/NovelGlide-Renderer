@@ -2,6 +2,8 @@ import type { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/doma
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
@@ -54,13 +56,11 @@ function createPainter(): TextMarkPainter {
 
 /** The repository, painting and erasing with the reading aid's areas [readingAidAreas]. */
 class TextMarkPainter {
-    private readonly _repository = new TextMarkDrawingRepositoryImpl();
+    private readonly _repository = new TextMarkDrawingRepositoryImpl(
+        new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource()),
+    );
 
     constructor(private readonly _readingAidAreas: TextMarkReadingAidAreasEntity) {}
-
-    canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer {
-        return this._repository.canPaintInDocument(overlayer);
-    }
 
     paintLayerInDocument(
         layer: TextMarkLayerEnum,
@@ -76,9 +76,9 @@ class TextMarkPainter {
         layer: TextMarkLayerEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
-        overlayer: Overlayer | null,
+        overlayer: Overlayer | undefined,
     ): void {
-        this._repository.eraseLayerFromDocument(layer, ranges, doc, overlayer, this._readingAidAreas);
+        this._repository.eraseLayerFromDocument(layer, ranges, doc, overlayer);
     }
 }
 
@@ -171,7 +171,7 @@ function eraseReadAloudLayer(
         TextMarkLayerEnum.ReadAloud,
         ranges,
         content.doc,
-        (content.overlayer ?? null) as any,
+        content.overlayer as any,
     );
 }
 
@@ -745,27 +745,6 @@ describe('TextMarkDrawingRepositoryImpl', () => {
             expect(findClassedElements(neverPainted.doc).map(describeElement)).toEqual(['p#a.book']);
             expect(findStrokedElements(painted)).toEqual(['p#a']);
         });
-    });
-
-    describe('a document with no overlayer yet', () => {
-        function canPaintContent(content: FakeLoadedContent<FakeOverlayer>): boolean {
-            return createPainter().canPaintInDocument((content.overlayer ?? null) as any);
-        }
-
-        it('cannot be painted, with or without the CSS Custom Highlight API', () => {
-            const withApi = createContentWithoutOverlayer();
-            installHighlightApi(withApi.doc);
-
-            expect([createContentWithoutOverlayer(), withApi].map(canPaintContent)).toEqual([false, false]);
-        });
-
-        it('a document with an overlayer can be painted, with or without the API', () => {
-            const withApi = createContent();
-            installHighlightApi(withApi.doc);
-
-            expect([createContent(), withApi].map(canPaintContent)).toEqual([true, true]);
-        });
-
     });
 
     describe('on foliate\'s own overlayer', () => {

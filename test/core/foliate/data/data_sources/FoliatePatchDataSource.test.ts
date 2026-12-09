@@ -1,3 +1,4 @@
+import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 /**
  * Covers the foliate-paginator re-layout guard: the gotcha #16 permanent
  * null-body crash guard, and its hand-off to `FoliateStaleColumnizeDataSource` (gotcha
@@ -132,7 +133,7 @@ function buildDocWithFontsReady(ready: Promise<void>): Document {
 // it more than once per process would double-wrap `render` / `setStyles`.
 beforeAll(() => {
     customElements.define('foliate-paginator', FakePaginator);
-    new FoliatePatchDataSource({ foliateStaleColumnizeDataSource: mockStaleColumnizePatcher as any }).installPaginatorGuard();
+    new FoliatePatchDataSource(mockStaleColumnizePatcher as any, new FoliateFixedLayoutOverlayDataSource()).installPaginatorGuard();
 });
 
 function makePaginator(): FakePaginator {

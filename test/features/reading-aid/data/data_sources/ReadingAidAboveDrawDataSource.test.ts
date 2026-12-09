@@ -1,4 +1,3 @@
-import { ReadingAidTextMeasureDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidTextMeasureDataSource';
 import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/entities/SharedSvgNamespace';
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
 import { FakeTextMetrics } from '../../../../support/FakeTextMetrics';
@@ -23,8 +22,8 @@ import { buildRectList } from '../../../../support/FakeLayout';
  * canvas gives (`measureText` answers fixed ink metrics and records the font
  * it measured with), and `devicePixelRatio`. The reading's font size,
  * direction and squeeze are the attributes `drawReading` writes, which
- * jsdom keeps as written. Each case builds a drawer on a measurer of its own: its canvas
- * context is made once and kept, as `measureReadingWidth`'s is.
+ * jsdom keeps as written. Each case builds a drawer of its own: its canvas
+ * context is made once and kept, and `measureReadingWidth` measures in it too.
  */
 
 /** The base characters' font size every case draws with: its readings are 11 px. */
@@ -123,7 +122,7 @@ describe('drawReading: where it draws a reading', () => {
     it('across: centred over the run, its baseline 0.15 em above the glyph\'s top, 11 px for a 20 px run',
         () => {
             installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-            const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+            const drawer = new ReadingAidAboveDrawDataSource();
 
             const text = drawReading(drawer, 'jiǎ', ACROSS_RUN).querySelector('text')!;
 
@@ -136,7 +135,7 @@ describe('drawReading: where it draws a reading', () => {
 
     it('vertical: right of the column, half its font size off the edge, at the column\'s middle', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
 
@@ -147,7 +146,7 @@ describe('drawReading: where it draws a reading', () => {
 
     it('a reading wider than 85% of its run: squeezed to that length', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(40, 0, 40)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'zhōngguó', ACROSS_RUN).querySelector('text')!;
 
@@ -159,7 +158,7 @@ describe('drawReading: where it draws a reading', () => {
 describe('drawReading: the base font size the reading scales from', () => {
     it('the captured base font size wins over the rect height', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
 
         const group = drawer.drawReading(buildRectList([ACROSS_RUN]), { reading: 'jiǎ', baseFontSize: 24 });
 
@@ -168,7 +167,7 @@ describe('drawReading: the base font size the reading scales from', () => {
 
     it('with no captured size, the rect height is the size', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
 
         const group = drawer.drawReading(buildRectList([UPRIGHT_RUN]), { reading: 'jiǎ' });
 
@@ -181,7 +180,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         + 'each edge pushed out to the half pixel; a DOMRect', () => {
         setDevicePixelRatio(2);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 1.5, 22)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(110.2, 36.3, 19.6, 12.4));
 
@@ -197,7 +196,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         setDevicePixelRatio(2);
         const context = new FakeInkMeasureContext(new FakeTextMetrics(20, 1.5, 22));
         installCanvasContext(context);
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(110.2, 36.3, 19.6, 12.4));
         const fontsMeasuredDrawing = context.measuredFonts.length;
@@ -212,7 +211,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
     it('ink inside the advance on both sides: nothing is added to the bounding box', () => {
         setDevicePixelRatio(2);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, -1, 18)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(110.2, 36.3, 19.6, 12.4));
 
@@ -227,7 +226,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         + 'textLength ÷ width', () => {
         setDevicePixelRatio(2);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(40, 2, 44)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'zhōngguó', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(103, 36, 34, 12));
 
@@ -244,7 +243,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         + 'below, and across it is the bounding box', () => {
         setDevicePixelRatio(2);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 1.5, 22)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', UPRIGHT_RUN, 'vertical-rl'));
         stubBoundingBox(group, new DOMRect(119.8, 59.7, 11.4, 20.6));
 
@@ -263,7 +262,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         + 'the bounding box\'s centre, pushed out to the half pixel', () => {
         setDevicePixelRatio(2);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 1.5, 22)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'かん', UPRIGHT_RUN, 'vertical-rl'));
         stubBoundingBox(group, new DOMRect(118.3, 59.2, 16.1, 21.7));
 
@@ -278,7 +277,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
         + 'to the half pixel', () => {
         setDevicePixelRatio(2);
         installCanvasContext(null);
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(110.2, 36.3, 19.6, 12.4));
 
@@ -290,7 +289,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
     it('a device pixel ratio of 1: each edge pushed out to the whole pixel', () => {
         setDevicePixelRatio(1);
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, 'jiǎ', ACROSS_RUN));
         stubBoundingBox(group, new DOMRect(110.7, 36.6, 19.6, 12.2));
 
@@ -302,7 +301,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 
     it('a group drawn for an empty reading holds no text: no box', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawReading(drawer, '', ACROSS_RUN));
 
         expect(group.childElementCount).toBe(0);
@@ -311,7 +310,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 
     it('a group drawn for a run with no client rect holds no text: no box', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = showOnPage(drawer.drawReading(buildRectList([]), {
             reading: 'jiǎ',
             baseFontSize: BASE_FONT_SIZE,
@@ -323,7 +322,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 
     it('a group no longer on the page: no box, and its bounding box is never read', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         const group = drawReading(drawer, 'jiǎ', ACROSS_RUN);
         const getBBox = stubBoundingBox(group, new DOMRect(110.2, 36.3, 19.6, 12.4));
 
@@ -336,7 +335,7 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 describe('drawReading: attributes and edge cases the reader sees', () => {
     function drawWith(options: Record<string, unknown>, rect: DOMRect = ACROSS_RUN, inkWidth = 20): SVGElement {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(inkWidth, 0, inkWidth)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
         return drawer.drawReading(buildRectList([rect]), options);
     }
 
@@ -354,7 +353,7 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
 
     it('across: centred anchor, alphabetic baseline', () => {
         const text = drawReading(
-            new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource()), 'jiǎ', ACROSS_RUN,
+            new ReadingAidAboveDrawDataSource(), 'jiǎ', ACROSS_RUN,
         ).querySelector('text')!;
 
         expect(text.getAttribute('text-anchor')).toBe('middle');
@@ -363,7 +362,7 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
 
     it.each(['vertical-rl', 'vertical-lr'])('%s: right of the column, upright central baseline, centred anchor', (mode) => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
-        const drawer = new ReadingAidAboveDrawDataSource(new ReadingAidTextMeasureDataSource());
+        const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, mode).querySelector('text')!;
 

@@ -10,14 +10,6 @@ import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingRepository';
 
-/** What the container hands a `TextMarkService`. */
-export interface TextMarkServiceDependencies {
-    readonly textMarkHostRepository: TextMarkHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly readingAidService: ReadingAidService;
-    readonly textMarkDrawingRepository: TextMarkDrawingRepository;
-}
-
 /**
  * Marks over the book's text, layer by layer: keeps the ranges each layer
  * marks and shows them in every loaded document of their sections, the ones
@@ -37,11 +29,6 @@ export interface TextMarkServiceDependencies {
  *   variable of the outer page.
  */
 export class TextMarkService {
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _readingAidService: ReadingAidService;
-
-    private readonly _textMarkDrawingRepository: TextMarkDrawingRepository;
-
     /** What the reading aid draws beside the text, read on every draw. */
     private readonly _readingAidAreas: TextMarkReadingAidAreasEntity;
 
@@ -57,24 +44,21 @@ export class TextMarkService {
     /** The page colour last written; null until Flutter sends one. */
     private _pageColor: string | null = null;
 
-    constructor({
-        textMarkHostRepository,
-        foliateReaderRepository,
-        readingAidService,
-        textMarkDrawingRepository,
-    }: TextMarkServiceDependencies) {
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._readingAidService = readingAidService;
-        this._textMarkDrawingRepository = textMarkDrawingRepository;
+    constructor(
+        private readonly _textMarkHostRepository: TextMarkHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidService: ReadingAidService,
+        private readonly _textMarkDrawingRepository: TextMarkDrawingRepository,
+    ) {
         this._readingAidAreas = new TextMarkReadingAidAreasEntity(
-            () => readingAidService.isDrawingZhuyinInDocument,
-            (doc) => readingAidService.findAboveReadingBoxes(doc),
-            (glyphBox, baseFontSize, letterSpacing) => readingAidService
+            () => this._readingAidService.isDrawingZhuyinInDocument,
+            (doc) => this._readingAidService.findAboveReadingBoxes(doc),
+            (glyphBox, baseFontSize, letterSpacing) => this._readingAidService
                 .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
         );
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
-        textMarkHostRepository.listenPageColor(
-            this._onSetPageColor.bind(this),
+        this._textMarkHostRepository.listenPageColor(
+            this._applyPageColor.bind(this),
             () => console.warn('setPageColor: malformed payload'),
         );
     }
@@ -85,7 +69,7 @@ export class TextMarkService {
      * blend is worked out when the page is composited, so nothing is drawn
      * again.
      */
-    private _onSetPageColor(color: string): void {
+    private _applyPageColor(color: string): void {
         // Flutter sends the theme again on every window size change.
         if (color === this._pageColor) {
             return;
@@ -120,7 +104,7 @@ export class TextMarkService {
         this._layerMarksMap.set(layer, marks);
         const contents = this._foliateReaderRepository.getAllLoadedContents();
         for (const { index, doc, overlayer } of contents) {
-            this._paintLayerInDocument(layer, marks, index, doc, overlayer ?? null);
+            this._paintLayerInDocument(layer, marks, index, doc, overlayer);
         }
     }
 
@@ -139,8 +123,7 @@ export class TextMarkService {
                 layer,
                 marks.findRangesInSection(index),
                 doc,
-                overlayer ?? null,
-                this._readingAidAreas,
+                overlayer,
             );
         }
     }
@@ -160,7 +143,7 @@ export class TextMarkService {
             const drawnDocuments = this._findOrCreateDrawnDocuments(layer);
             for (const { index, doc, overlayer } of loadedContents) {
                 if (!drawnDocuments.has(doc)) {
-                    this._paintLayerInDocument(layer, marks, index, doc, overlayer ?? null);
+                    this._paintLayerInDocument(layer, marks, index, doc, overlayer);
                 }
             }
         });
@@ -181,7 +164,7 @@ export class TextMarkService {
             return;
         }
         this._layerMarksMap.forEach((marks, layer) => {
-            this._paintLayerInDocument(layer, marks, content.index, doc, content.overlayer ?? null);
+            this._paintLayerInDocument(layer, marks, content.index, doc, content.overlayer);
         });
     }
 
@@ -190,11 +173,11 @@ export class TextMarkService {
         marks: TextMarkLayerMarksEntity,
         sectionIndex: number,
         doc: Document,
-        overlayer: Overlayer | null,
+        overlayer: Overlayer | undefined,
     ): void {
         const sectionRanges = marks.findRangesInSection(sectionIndex);
-        if (sectionRanges.length > 0
-            && this._textMarkDrawingRepository.canPaintInDocument(overlayer)) {
+        // A document foliate has given no overlayer yet cannot be painted.
+        if (sectionRanges.length > 0 && overlayer !== undefined) {
             // A preloaded or voice document loaded since the last page change
             // is drawn in before a page change writes the colour there.
             this._writePageColorOnDocument(doc);

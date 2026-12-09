@@ -25,15 +25,11 @@ const HANS_LANGUAGE_MARKERS = ['hans', '-cn', '-sg', '-my'];
  * does both.
  */
 export class ReadingAidLanguageResolver {
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     // Effective book language, resolved once and cached.
     private _language: ReadingAidLanguageEnum = ReadingAidLanguageEnum.Auto;
     private _resolvedLanguage: ReadingAidLookupLanguageEnum | null = null;
 
-    constructor(foliateReaderRepository: FoliateReaderRepository) {
-        this._foliateReaderRepository = foliateReaderRepository;
-    }
+    constructor(private readonly _foliateReaderRepository: FoliateReaderRepository) {}
 
     /**
      * Set the per-book language override and drop the cached resolution so
@@ -73,7 +69,7 @@ export class ReadingAidLanguageResolver {
         // exposes `dc:language` as a string or string array; take the
         // first entry.
         const lower = this._readBookLanguageTag();
-        const isJa = lower !== null
+        const isJa = lower !== undefined
             && (lower.startsWith('ja') || lower.startsWith('jp'));
         const resolved = isJa ? ReadingAidLookupLanguageEnum.Ja : ReadingAidLookupLanguageEnum.Zh;
         this._resolvedLanguage = resolved;
@@ -121,15 +117,17 @@ export class ReadingAidLanguageResolver {
             ?? this._detectScriptOfText(sectionText);
     }
 
-    /** The first `dc:language` of the book, lower-cased; null when it lists none. */
-    private _readBookLanguageTag(): string | null {
+    /** The first `dc:language` of the book, lower-cased; none when it lists none. */
+    private _readBookLanguageTag(): string | undefined {
         const raw = this._foliateReaderRepository.view.book?.metadata?.language;
         const tag = Array.isArray(raw) ? raw[0] : raw;
-        return tag?.toLowerCase() ?? null;
+        return tag?.toLowerCase();
     }
 
-    private _detectScriptOfLanguageTag(lowerTag: string | null): ReadingAidBookScriptEnum | null {
-        if (lowerTag === null) {
+    private _detectScriptOfLanguageTag(
+        lowerTag: string | undefined,
+    ): ReadingAidBookScriptEnum | null {
+        if (lowerTag === undefined) {
             return null;
         }
         if (HANT_LANGUAGE_MARKERS.some((marker) => lowerTag.includes(marker))) {

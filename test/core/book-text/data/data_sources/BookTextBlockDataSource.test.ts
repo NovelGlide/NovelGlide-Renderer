@@ -1,9 +1,9 @@
-import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { BookTextBlockEntity } from '@src/core/book-text/domain/entities/BookTextBlockEntity';
 import type { BookTextPositionEntity } from '@src/core/book-text/domain/entities/BookTextPositionEntity';
 import { listEveryTextNodeOf } from '../../../../support/EveryTextNode';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 
-const blockReader = new BookTextBlockDataSource();
+const bookTextBlockDataSource = buildBookTextBlockDataSource();
 
 /** A document that is not attached to a view, like the one `createDocument` parses. */
 function parse(bodyHtml: string): Document {
@@ -20,12 +20,12 @@ function listNodesOf(block: BookTextBlockEntity): Text[] {
 
 /** Where each character of [doc]'s first block's read text sits. */
 function readPositionsOfFirstBlock(doc: Document): BookTextPositionEntity[] {
-    const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-    return blockReader.readBlock(block).positions;
+    const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
+    return bookTextBlockDataSource.readBlock(block).positions;
 }
 
 function listTextsOf(doc: Document): string[] {
-    return blockReader.collect(doc, listEveryTextNodeOf(doc), new Set()).map((block) => blockReader.readBlock(block).text);
+    return bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set()).map((block) => bookTextBlockDataSource.readBlock(block).text);
 }
 
 describe('BookTextBlockDataSource — tag vocabulary', () => {
@@ -76,7 +76,7 @@ describe('BookTextBlockDataSource — tag vocabulary', () => {
     it('does not start a block on blank text that follows another block', () => {
         const doc = parse('<div><p>a</p> </div>');
 
-        expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toHaveLength(1);
+        expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toHaveLength(1);
     });
 });
 
@@ -150,7 +150,7 @@ describe('BookTextBlockDataSource', () => {
         it('returns an empty array for a section with no readable text', () => {
             const doc = parse('<p>   </p><p aria-hidden="true">x</p><img src="a.png"/>');
 
-            expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
+            expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
         });
 
         it('splits a block around a nested block, and rejoins no text across it', () => {
@@ -168,7 +168,7 @@ describe('BookTextBlockDataSource', () => {
         it('lists each block\'s text nodes in the order they are read', () => {
             const doc = parse('<p>x<b>y</b>z</p>');
 
-            const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+            const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
             expect(listNodesOf(block).map((node) => node.data)).toEqual(['x', 'y', 'z']);
             expect(block.container.localName).toBe('p');
@@ -235,22 +235,22 @@ describe('BookTextBlockDataSource', () => {
             const doc = parse('<section><p>a <i>b</i></p></section>');
             const italic = doc.getElementsByTagName('i')[0];
 
-            expect(blockReader.findContainer(italic.firstChild!).localName).toBe('p');
-            expect(blockReader.findContainer(italic).localName).toBe('p');
+            expect(bookTextBlockDataSource.findContainer(italic.firstChild!).localName).toBe('p');
+            expect(bookTextBlockDataSource.findContainer(italic).localName).toBe('p');
         });
 
         it('is the document element for a text node outside any element', () => {
             const doc = parse('<p>a</p>');
             const detached = doc.createTextNode('x');
 
-            expect(blockReader.findContainer(detached)).toBe(doc.documentElement);
+            expect(bookTextBlockDataSource.findContainer(detached)).toBe(doc.documentElement);
         });
 
         it('stops at an inline root with no parent', () => {
             const doc = parse('');
             const orphan = doc.createElement('span');
 
-            expect(blockReader.findContainer(orphan)).toBe(orphan);
+            expect(bookTextBlockDataSource.findContainer(orphan)).toBe(orphan);
         });
     });
 });
@@ -267,9 +267,9 @@ describe('BookTextBlockDataSource — offsets into the read text', () => {
             + '<p>\u{20BB7} x<b> </b> y</p>';
         const doc = parse(html);
 
-        for (const block of blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())) {
+        for (const block of bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())) {
             const regex = listNodesOf(block).map((node) => node.data).join('').replace(/\s+/g, ' ').trim();
-            const reading = blockReader.readBlock(block);
+            const reading = bookTextBlockDataSource.readBlock(block);
 
             expect(reading.text).toBe(regex);
             expect(reading.positions).toHaveLength(regex.length);
@@ -278,9 +278,9 @@ describe('BookTextBlockDataSource — offsets into the read text', () => {
 
     it('places each character, a whitespace run at its first code unit', () => {
         const doc = parse('<p>  a \n b<i>c </i></p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
-        const { positions } = blockReader.readBlock(block);
+        const { positions } = bookTextBlockDataSource.readBlock(block);
 
         expect(positions.map(({ node, offset }) => [node.data, offset])).toEqual([
             ['  a \n b', 2], ['  a \n b', 3], ['  a \n b', 6], ['c ', 0],
@@ -291,23 +291,23 @@ describe('BookTextBlockDataSource — offsets into the read text', () => {
         const positions = readPositionsOfFirstBlock(parse('<p>  Hello   world. Again.</p>'));
 
         // Read text: "Hello world. Again."
-        expect(readTextOfRange(blockReader.buildRangeBetween(positions, 6, 12))).toBe('world.');
-        expect(readTextOfRange(blockReader.buildRangeBetween(positions, 0, 19))).toBe('Hello   world. Again.');
+        expect(readTextOfRange(bookTextBlockDataSource.buildRangeBetween(positions, 6, 12))).toBe('world.');
+        expect(readTextOfRange(bookTextBlockDataSource.buildRangeBetween(positions, 0, 19))).toBe('Hello   world. Again.');
     });
 
     it('maps a range across inline markup', () => {
         const positions = readPositionsOfFirstBlock(parse('<p>One <b>two</b> three.</p>'));
 
-        expect(readTextOfRange(blockReader.buildRangeBetween(positions, 2, 9))).toBe('e two t');
+        expect(readTextOfRange(bookTextBlockDataSource.buildRangeBetween(positions, 2, 9))).toBe('e two t');
     });
 
     it('skips ruby annotations as the read text does', () => {
         const doc = parse('<p><ruby>漢<rp>(</rp><rt>ㄏㄢˋ</rt><rp>)</rp></ruby>字很<ruby>難<rt>ㄋㄢˊ</rt></ruby>。</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-        const reading = blockReader.readBlock(block);
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const reading = bookTextBlockDataSource.readBlock(block);
         expect(reading.text).toBe('漢字很難。');
 
-        const range = blockReader.buildRangeBetween(reading.positions, 1, 4);
+        const range = bookTextBlockDataSource.buildRangeBetween(reading.positions, 1, 4);
 
         expect(range?.startContainer.textContent).toBe('字很');
         expect(range?.startOffset).toBe(0);
@@ -318,11 +318,11 @@ describe('BookTextBlockDataSource — offsets into the read text', () => {
     it('skips hidden text as the read text does', () => {
         const doc = parse('<p>Seen <span aria-hidden="true">unseen</span>and '
             + '<span style="display:none">gone</span>kept.</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-        const reading = blockReader.readBlock(block);
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const reading = bookTextBlockDataSource.readBlock(block);
         expect(reading.text).toBe('Seen and kept.');
 
-        const range = blockReader.buildRangeBetween(reading.positions, 9, 14);
+        const range = bookTextBlockDataSource.buildRangeBetween(reading.positions, 9, 14);
 
         expect(range?.startContainer.textContent).toBe('kept.');
         expect(range?.startOffset).toBe(0);
@@ -332,8 +332,8 @@ describe('BookTextBlockDataSource — offsets into the read text', () => {
     it('maps the whole text up to its last character', () => {
         const positions = readPositionsOfFirstBlock(parse('<p>Hello</p>'));
 
-        expect(readTextOfRange(blockReader.buildRangeBetween(positions, 0, 5))).toBe('Hello');
-        expect(readTextOfRange(blockReader.buildRangeBetween(positions, 4, 5))).toBe('o');
+        expect(readTextOfRange(bookTextBlockDataSource.buildRangeBetween(positions, 0, 5))).toBe('Hello');
+        expect(readTextOfRange(bookTextBlockDataSource.buildRangeBetween(positions, 4, 5))).toBe('o');
     });
 });
 
@@ -349,14 +349,14 @@ describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
         const empty = doc.createTextNode('');
         const lineBreak = doc.getElementsByTagName('br')[0];
         lineBreak.parentNode!.insertBefore(empty, lineBreak.nextSibling);
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
         return new BlockWithEmptyText(block, empty);
     }
 
     it('reads the same text and anchors the newline on a node with data', () => {
         const { block, empty } = buildBlockWithEmptyTextAfterBr();
 
-        const reading = blockReader.readBlock(block);
+        const reading = bookTextBlockDataSource.readBlock(block);
 
         expect(listNodesOf(block)).toContain(empty);
         expect(reading.text).toBe('a\nb');
@@ -367,9 +367,9 @@ describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
 
     it('places each read character of "a <br/>b" on its own source character', () => {
         const doc = parse('<p>a <br/>b</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
-        const reading = blockReader.readBlock(block);
+        const reading = bookTextBlockDataSource.readBlock(block);
 
         expect(reading.text).toBe('a\nb');
         expect(reading.positions).toHaveLength(3);
@@ -379,9 +379,9 @@ describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
 
     it('reads an empty element after the <br> like no element', () => {
         const doc = parse('<p>a<br/><span></span>b</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
-        const reading = blockReader.readBlock(block);
+        const reading = bookTextBlockDataSource.readBlock(block);
 
         expect(reading.text).toBe('a\nb');
         expect(reading.positions[1].node.data.length).toBeGreaterThan(0);
@@ -389,10 +389,10 @@ describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
 
     it('covers the text up to the newline without throwing', () => {
         const { block } = buildBlockWithEmptyTextAfterBr();
-        const { positions } = blockReader.readBlock(block);
+        const { positions } = bookTextBlockDataSource.readBlock(block);
 
         function readRange(): Range | null {
-            return blockReader.buildRangeBetween(positions, 0, 2);
+            return bookTextBlockDataSource.buildRangeBetween(positions, 0, 2);
         }
         expect(readRange).not.toThrow();
 
@@ -403,13 +403,13 @@ describe('BookTextBlockDataSource — a <br> before an empty text node', () => {
 
     it('clamps a position past the end of its node instead of throwing', () => {
         const doc = parse('<p>ab</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
         const empty = doc.createTextNode('');
-        const reading = blockReader.readBlock(block);
+        const reading = bookTextBlockDataSource.readBlock(block);
         const positions: BookTextPositionEntity[] = [reading.positions[0], { node: empty, offset: 0 }];
 
         function readRange(): Range | null {
-            return blockReader.buildRangeBetween(positions, 0, 2);
+            return bookTextBlockDataSource.buildRangeBetween(positions, 0, 2);
         }
         expect(readRange).not.toThrow();
 
@@ -424,18 +424,18 @@ describe('BookTextBlockDataSource — buildRangeBetween', () => {
         const positions = readPositionsOfFirstBlock(parse('<p>First line<br/>Second line</p>'));
 
         // Read text: "First line\nSecond line"; a <br> holds no text of its own.
-        expect(blockReader.buildRangeBetween(positions, 6, 17)?.toString()).toBe('lineSecond');
-        expect(blockReader.buildRangeBetween(positions, 6, 17)?.toString()).toContain('Second');
+        expect(bookTextBlockDataSource.buildRangeBetween(positions, 6, 17)?.toString()).toBe('lineSecond');
+        expect(bookTextBlockDataSource.buildRangeBetween(positions, 6, 17)?.toString()).toContain('Second');
     });
 
     it.each([
         [-1, 2], [0, 0], [3, 2], [0, 6], [0.5, 2], [0, Number.NaN],
     ])('names no range for offsets %p to %p', (start, end) => {
         const doc = parse('<p>Hello</p>');
-        const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-        const { positions } = blockReader.readBlock(block);
+        const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const { positions } = bookTextBlockDataSource.readBlock(block);
 
-        expect(blockReader.buildRangeBetween(positions, start, end)).toBeNull();
+        expect(bookTextBlockDataSource.buildRangeBetween(positions, start, end)).toBeNull();
     });
 });
 
@@ -464,7 +464,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
 
     /** The text [range] selects. */
     function readSelected(doc: Document, start: number, end: number): string | undefined {
-        return blockReader.buildRangeBetween(readPositionsOfFirstBlock(doc), start, end)?.toString();
+        return bookTextBlockDataSource.buildRangeBetween(readPositionsOfFirstBlock(doc), start, end)?.toString();
     }
 
     it('leaves the marker out of the read text and goes on with the next word', () => {
@@ -604,7 +604,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
     it('a paragraph of only a marker and blanks names no readable position', () => {
         const doc = parseEpub('<p> <sup><a epub:type="noteref">1</a></sup> </p>');
 
-        expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
+        expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
     });
 
     it('a chapter of only markers has no block, as one of only aria-hidden text has none', () => {
@@ -612,7 +612,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
             '<p><a epub:type="noteref">1</a></p><p><a role="doc-noteref">2</a></p>',
         );
 
-        expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
+        expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
     });
 
     describe('the blank before a marker', () => {
@@ -642,9 +642,9 @@ describe('BookTextBlockDataSource — footnote markers', () => {
 
         it('a blank before a marker that has text right after keeps the words apart', () => {
             const doc = parseEpub('<p>word <a epub:type="noteref">1</a>more</p>');
-            const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+            const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
-            const { text, positions } = blockReader.readBlock(block);
+            const { text, positions } = bookTextBlockDataSource.readBlock(block);
 
             expect(text).toBe('word more');
             expect(positions).toHaveLength(text.length);
@@ -656,12 +656,12 @@ describe('BookTextBlockDataSource — footnote markers', () => {
             ['word <a epub:type="noteref">1</a>more', 'word more'],
         ])('the range of every character of "%s" selects that character of the read text', (inner, read) => {
             const doc = parseEpub(`<p>${inner}</p>`);
-            const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
-            const reading = blockReader.readBlock(block);
+            const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
+            const reading = bookTextBlockDataSource.readBlock(block);
             expect(reading.text).toBe(read);
 
             for (let i = 0; i < read.length; i += 1) {
-                const range = blockReader.buildRangeBetween(reading.positions, i, i + 1);
+                const range = bookTextBlockDataSource.buildRangeBetween(reading.positions, i, i + 1);
                 const char = read[i];
                 // A blank run is placed at its first code unit; the range then
                 // holds that blank, never the marker's digit.
@@ -681,7 +681,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
                 'application/xhtml+xml',
             );
 
-            expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
+            expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
         });
 
         it('leaving a marker ends its effect: a blank before later punctuation stays', () => {
@@ -716,7 +716,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
         it('the blank kept after a marker is the one behind it, so a range from it does not cover the marker', () => {
             const positions = readPositionsOfFirstBlock(parseEpub('<p>word <a epub:type="noteref">1</a> more</p>'));
 
-            expect(blockReader.buildRangeBetween(positions, 4, 9)?.toString()).toBe(' more');
+            expect(bookTextBlockDataSource.buildRangeBetween(positions, 4, 9)?.toString()).toBe(' more');
         });
 
         it('a marker holding only blanks takes nothing out, so the blank before it stays', () => {
@@ -809,7 +809,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
         it('notes a <br> and a marker in the gap where they sit and in no other', () => {
             const doc = parseEpub('<p>a<br/>b <a epub:type="noteref">1</a>c d</p>');
 
-            const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+            const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
             expect(listNodesOf(block).map((node) => node.data)).toEqual(['a', 'b ', 'c d']);
             expect(block.rest.map((run) => run.gapBefore)).toEqual([
@@ -821,7 +821,7 @@ describe('BookTextBlockDataSource — footnote markers', () => {
         it('notes neither for a gap with only inline markup in it', () => {
             const doc = parseEpub('<p>a<b>b</b>c</p>');
 
-            const [block] = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+            const [block] = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
             expect(block.rest.map((run) => run.gapBefore)).toEqual([
                 { hasLineBreak: false, hasMarker: false },
@@ -835,13 +835,13 @@ describe('BookTextBlockDataSource — a <br> before the first text node', () => 
     it('reads the text after it as the block\'s first node, with no rest', () => {
         const doc = parse('<p><br/>a</p>');
 
-        const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const blocks = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
 
         expect(blocks).toHaveLength(1);
         const [block] = blocks;
         expect(block.first.data).toBe('a');
         expect(block.rest).toEqual([]);
-        const reading = blockReader.readBlock(block);
+        const reading = bookTextBlockDataSource.readBlock(block);
         expect(reading.text).toBe('a');
         expect(reading.positions[0].node).toBe(block.first);
         expect(reading.positions[0].offset).toBe(0);
@@ -856,7 +856,7 @@ describe('BookTextBlockDataSource — a gap followed by zero-length text nodes',
         for (const part of parts) {
             paragraph.appendChild(typeof part === 'string' ? doc.createTextNode(part) : part(doc));
         }
-        const blocks = blockReader.collect(doc, listEveryTextNodeOf(doc), new Set());
+        const blocks = bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set());
         expect(blocks).toHaveLength(1);
         return blocks[0];
     }
@@ -880,43 +880,43 @@ describe('BookTextBlockDataSource — a gap followed by zero-length text nodes',
 
     /** Each position as [index of its node in `nodesOf(block)`, offset]. */
     function listPlacesOf(block: BookTextBlockEntity): Array<[number, number]> {
-        return blockReader.readBlock(block).positions
+        return bookTextBlockDataSource.readBlock(block).positions
             .map(({ node, offset }) => [listNodesOf(block).indexOf(node), offset]);
     }
 
     it('a marker followed only by an empty node reads nothing after it, without throwing', () => {
         const block = readBlockOf('a', buildMarker, '');
 
-        expect(blockReader.readBlock(block).text).toBe('a');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a');
         expect(listPlacesOf(block)).toEqual([[0, 0]]);
     });
 
     it('a <br> followed only by an empty node places its newline on that node', () => {
         const block = readBlockOf('a', buildLineBreak, '');
 
-        expect(blockReader.readBlock(block).text).toBe('a\n');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a\n');
         expect(listPlacesOf(block)).toEqual([[0, 0], [1, 0]]);
-        expect(blockReader.readBlock(block).positions[1].node).toBe(block.rest[0].node);
+        expect(bookTextBlockDataSource.readBlock(block).positions[1].node).toBe(block.rest[0].node);
     });
 
     it('a <br> followed only by two empty nodes places its newline on the first', () => {
         const block = readBlockOf('a', buildLineBreak, '', '');
 
-        expect(blockReader.readBlock(block).text).toBe('a\n');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a\n');
         expect(listPlacesOf(block)).toEqual([[0, 0], [1, 0]]);
     });
 
     it('a <br> places its newline on the first node after it that has text', () => {
         const block = readBlockOf('a', buildLineBreak, 'b', buildLineBreak, 'c');
 
-        expect(blockReader.readBlock(block).text).toBe('a\nb\nc');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a\nb\nc');
         expect(listPlacesOf(block)).toEqual([[0, 0], [1, 0], [1, 0], [2, 0], [2, 0]]);
     });
 
     it('a <br> before an empty node and then text places its newline on that text', () => {
         const block = readBlockOf('a', buildLineBreak, '', 'b');
 
-        expect(blockReader.readBlock(block).text).toBe('a\nb');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a\nb');
         expect(listPlacesOf(block)[1]).toEqual([2, 0]);
     });
 
@@ -926,14 +926,14 @@ describe('BookTextBlockDataSource — a gap followed by zero-length text nodes',
     ])('a marker before an empty node and then %s reads by that text', (_label, after, read) => {
         const block = readBlockOf('a ', buildMarker, '', after);
 
-        expect(blockReader.readBlock(block).text).toBe(read);
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe(read);
     });
 
     it('a marker before text in a later node reads by the first node that has text', () => {
         const block = readBlockOf('a ', buildMarker, buildSpan('b'), buildSpan('.'));
 
         expect(listNodesOf(block).map((node) => node.data)).toEqual(['a ', 'b', '.']);
-        expect(blockReader.readBlock(block).text).toBe('a b.');
+        expect(bookTextBlockDataSource.readBlock(block).text).toBe('a b.');
     });
 });
 
@@ -978,7 +978,7 @@ describe('BookTextBlockDataSource — first and rest over random documents', () 
                 'application/xhtml+xml',
             );
             const seen = new Set<Text>();
-            for (const block of blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())) {
+            for (const block of bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())) {
                 const nodes = listNodesOf(block);
                 for (let i = 1; i < nodes.length; i += 1) {
                     // Document order: each node follows the one before it.
@@ -990,7 +990,7 @@ describe('BookTextBlockDataSource — first and rest over random documents', () 
                     seen.add(node);
                 }
                 const regex = nodes.map((node) => node.data).join('').replace(/\s+/g, ' ').trim();
-                expect(blockReader.readBlock(block).text.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().length)
+                expect(bookTextBlockDataSource.readBlock(block).text.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().length)
                     .toBeLessThanOrEqual(regex.length + nodes.length);
             }
         }
@@ -1113,7 +1113,7 @@ describe('BookTextBlockDataSource — notes, page breaks and pull quotes', () =>
             + '</ol></section>',
         );
 
-        expect(blockReader.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
+        expect(bookTextBlockDataSource.collect(doc, listEveryTextNodeOf(doc), new Set())).toEqual([]);
     });
 
     it.each(parsers)('a footnote body %s holding a noteref of its own is not read', (_label, parse) => {
@@ -1139,7 +1139,7 @@ describe('BookTextBlockDataSource — notes, page breaks and pull quotes', () =>
         const doc = parseEpub('<aside epub:type="footnote"><div><p>deep <b>nested</b></p></div></aside>');
         const deep = doc.querySelector('b')?.firstChild as Node;
 
-        expect(blockReader.isSkipped(deep)).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(deep)).toBe(true);
     });
 
     it('<a epub:type="noteref footnote"> is a marker: not read, and the text around it is', () => {
@@ -1187,7 +1187,7 @@ describe('BookTextBlockDataSource — notes, page breaks and pull quotes', () =>
         const doc = parseEpub('<section epub:type="endnotes"><ol><li><p>deep <b>nested</b></p></li></ol></section>');
         const deep = doc.querySelector('b')?.firstChild as Node;
 
-        expect(blockReader.isSkipped(deep)).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(deep)).toBe(true);
     });
 
     it('a chapter with none of the markers reads as it does now', () => {
@@ -1215,15 +1215,15 @@ describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out 
     it('skips an element with the inert attribute, and everything under it', () => {
         const doc = parse('<div inert="inert"><p>locked <b>away</b></p></div><p>read</p>');
 
-        expect(blockReader.isSkipped(findNodeOf(doc, 'locked '))).toBe(true);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'away'))).toBe(true);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'read'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'locked '))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'away'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'read'))).toBe(false);
     });
 
     it('skips an inert attribute with an empty value', () => {
         const doc = parse('<p inert="">locked</p>');
 
-        expect(blockReader.isSkipped(findNodeOf(doc, 'locked'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'locked'))).toBe(true);
     });
 
     it('reads only the first summary of a closed <details>', () => {
@@ -1232,12 +1232,12 @@ describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out 
             + '<summary>second summary</summary></details><p>after</p>',
         );
 
-        expect(blockReader.isSkipped(findNodeOf(doc, '譯'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, '註'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'collapsed note'))).toBe(true);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'loose'))).toBe(true);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'second summary'))).toBe(true);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'after'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, '譯'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, '註'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'collapsed note'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'loose'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'second summary'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'after'))).toBe(false);
     });
 
     it('reads an open <details> in full', () => {
@@ -1245,9 +1245,9 @@ describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out 
             '<details open="open"><summary>譯註</summary><p>open note</p>loose</details>',
         );
 
-        expect(blockReader.isSkipped(findNodeOf(doc, '譯註'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'open note'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'loose'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, '譯註'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'open note'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'loose'))).toBe(false);
     });
 
     it('skips a closed <details> nested in an open one, but not its summary', () => {
@@ -1256,9 +1256,9 @@ describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out 
             + '<details><summary>inner</summary><p>inner body</p></details></details>',
         );
 
-        expect(blockReader.isSkipped(findNodeOf(doc, 'outer'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'inner'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'inner body'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'outer'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'inner'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'inner body'))).toBe(true);
     });
 
     it('skips the whole summary of a closed <details> inside another closed one', () => {
@@ -1267,8 +1267,8 @@ describe('BookTextBlockDataSource.isSkipped — what a screen reader leaves out 
             + '<details><summary>inner</summary></details></details>',
         );
 
-        expect(blockReader.isSkipped(findNodeOf(doc, 'outer'))).toBe(false);
-        expect(blockReader.isSkipped(findNodeOf(doc, 'inner'))).toBe(true);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'outer'))).toBe(false);
+        expect(bookTextBlockDataSource.isSkipped(findNodeOf(doc, 'inner'))).toBe(true);
     });
 });
 
@@ -1294,21 +1294,21 @@ describe('BookTextBlockDataSource.isUnderRubyReading — the readings a book wri
             + '<ruby>讀<rt><span>よ</span></rt></ruby></p>',
         );
 
-        expect(['(', 'かん', ')', 'じ', 'よ'].map((data) => blockReader.isUnderRubyReading(findTextNode(doc, data))))
+        expect(['(', 'かん', ')', 'じ', 'よ'].map((data) => bookTextBlockDataSource.isUnderRubyReading(findTextNode(doc, data))))
             .toEqual([true, true, true, true, true]);
     });
 
     it('the rt, rp and rtc elements themselves are under a reading', () => {
         const doc = parse('<p><ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby><ruby><rb>字</rb><rtc>じ</rtc></ruby></p>');
 
-        expect(['rt', 'rp', 'rtc'].map((tag) => blockReader.isUnderRubyReading(doc.querySelector(tag)!)))
+        expect(['rt', 'rp', 'rtc'].map((tag) => bookTextBlockDataSource.isUnderRubyReading(doc.querySelector(tag)!)))
             .toEqual([true, true, true]);
     });
 
     it('the base of a ruby, in rb or bare, and the text around it are not under a reading', () => {
         const doc = parse('<p>前<ruby>漢<rt>かん</rt></ruby><ruby><rb>字</rb><rt>じ</rt></ruby>後</p>');
 
-        expect(['前', '漢', '字', '後'].map((data) => blockReader.isUnderRubyReading(findTextNode(doc, data))))
+        expect(['前', '漢', '字', '後'].map((data) => bookTextBlockDataSource.isUnderRubyReading(findTextNode(doc, data))))
             .toEqual([false, false, false, false]);
     });
 
@@ -1322,8 +1322,8 @@ describe('BookTextBlockDataSource.isUnderRubyReading — the readings a book wri
         );
 
         const nodes = ['藏', '1', '圖', 'x'].map((data) => findTextNode(doc, data));
-        expect(nodes.map((node) => blockReader.isSkipped(node))).toEqual([true, true, true, true]);
-        expect(nodes.map((node) => blockReader.isUnderRubyReading(node))).toEqual([false, false, false, false]);
+        expect(nodes.map((node) => bookTextBlockDataSource.isSkipped(node))).toEqual([true, true, true, true]);
+        expect(nodes.map((node) => bookTextBlockDataSource.isUnderRubyReading(node))).toEqual([false, false, false, false]);
     });
 });
 
@@ -1351,7 +1351,7 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
     it.each(PICTURE_TAG_HTML)('<%s> is a picture', (tag, html) => {
         const doc = parse(`<p>前${html}後</p>`);
 
-        expect(blockReader.isPicture(doc.querySelector('p')!.children[0])).toBe(true);
+        expect(bookTextBlockDataSource.isPicture(doc.querySelector('p')!.children[0])).toBe(true);
         expect(doc.querySelector('p')!.children[0].localName).toBe(tag);
     });
 
@@ -1367,15 +1367,15 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
             doc.querySelector('span')!,
             findTextNode(doc, '文'),
         ];
-        expect(nodes.map((node) => blockReader.isPicture(node))).toEqual([false, false, false, false]);
+        expect(nodes.map((node) => bookTextBlockDataSource.isPicture(node))).toEqual([false, false, false, false]);
     });
 
     it('an svg and the text of its <text> are under an svg', () => {
         const doc = parse(`<p>前<svg xmlns="${SVG_NS}"><g><text>圖</text></g></svg>後</p>`);
 
         expect([
-            blockReader.isUnderSvg(doc.querySelector('p')!.children[0]),
-            blockReader.isUnderSvg(findTextNode(doc, '圖')),
+            bookTextBlockDataSource.isUnderSvg(doc.querySelector('p')!.children[0]),
+            bookTextBlockDataSource.isUnderSvg(findTextNode(doc, '圖')),
         ]).toEqual([true, true]);
     });
 
@@ -1388,7 +1388,7 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
             + `<svg xmlns="${SVG_NS}"><text>圖</text></svg>後</p>`,
         );
 
-        expect(['替代文字', '不支援影片', 'x', '前', '後'].map((data) => blockReader.isUnderSvg(findTextNode(doc, data))))
+        expect(['替代文字', '不支援影片', 'x', '前', '後'].map((data) => bookTextBlockDataSource.isUnderSvg(findTextNode(doc, data))))
             .toEqual([false, false, false, false, false]);
     });
 
@@ -1402,7 +1402,7 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
             + `<math xmlns="${MATHML_NS}"><mi>x</mi></math>${others.join('')}</div>`,
         );
 
-        expect(blockReader.findPicturesUnder(doc.querySelector('div')!).map((element) => element.localName))
+        expect(bookTextBlockDataSource.findPicturesUnder(doc.querySelector('div')!).map((element) => element.localName))
             .toEqual(PICTURE_TAG_HTML.map(([tag]) => tag));
     });
 });

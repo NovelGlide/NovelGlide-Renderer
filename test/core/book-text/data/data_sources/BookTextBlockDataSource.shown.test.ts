@@ -1,7 +1,7 @@
-import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { layOut, tearDownLayout, buildTextNode, listTextNodesOf, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 
-const blockReader = new BookTextBlockDataSource();
+const bookTextBlockDataSource = buildBookTextBlockDataSource();
 
 /**
  * The API shape these tests assume, each a one-line change here:
@@ -9,10 +9,10 @@ const blockReader = new BookTextBlockDataSource();
  * `collect` takes the shown text nodes as a second argument.
  */
 function isShown(node: Text): boolean {
-    return blockReader.isShown(node);
+    return bookTextBlockDataSource.isShown(node);
 }
 function collect(doc: Document, shown: ReadonlySet<Text>) {
-    return blockReader.collect(doc, shown, new Set());
+    return bookTextBlockDataSource.collect(doc, shown, new Set());
 }
 
 /** A document that is not attached to a view, as in `BookTextBlockDataSource.test.ts`. */
@@ -32,7 +32,7 @@ function listShownExcept(doc: Document, ...left: string[]): ReadonlySet<Text> {
 }
 
 function listReadings(doc: Document, shown: ReadonlySet<Text>) {
-    return collect(doc, shown).map((block) => blockReader.readBlock(block));
+    return collect(doc, shown).map((block) => bookTextBlockDataSource.readBlock(block));
 }
 
 function listTextsOf(doc: Document, shown: ReadonlySet<Text>): string[] {
@@ -233,7 +233,7 @@ describe('BookTextBlockDataSource.isPlacedOffEveryPage — on a laid-out section
     ])('%s has a place on a page', (_label, html) => {
         const { doc } = layOut(html, sheet);
 
-        expect(blockReader.isPlacedOffEveryPage(readFirstCharacterOf(doc, '看得到'))).toBe(false);
+        expect(bookTextBlockDataSource.isPlacedOffEveryPage(readFirstCharacterOf(doc, '看得到'))).toBe(false);
     });
 
     it.each([
@@ -244,7 +244,7 @@ describe('BookTextBlockDataSource.isPlacedOffEveryPage — on a laid-out section
     ])('%s is placed off every page', (_label, html) => {
         const { doc } = layOut(html, sheet);
 
-        expect(blockReader.isPlacedOffEveryPage(readFirstCharacterOf(doc, '看得到'))).toBe(true);
+        expect(bookTextBlockDataSource.isPlacedOffEveryPage(readFirstCharacterOf(doc, '看得到'))).toBe(true);
     });
 
     it('a place with no box a glyph could be seen in is not judged off every page, moved out of the layout or not', () => {
@@ -252,7 +252,7 @@ describe('BookTextBlockDataSource.isPlacedOffEveryPage — on a laid-out section
         const range = doc.createRange();
         range.setStart(doc.querySelector('span')!, 0);
 
-        expect(blockReader.isPlacedOffEveryPage(range)).toBe(false);
+        expect(bookTextBlockDataSource.isPlacedOffEveryPage(range)).toBe(false);
     });
 });
 
@@ -270,7 +270,7 @@ describe('BookTextBlockDataSource.isPlacedOffEveryPage — a range with several 
         const range = doc.createRange();
         range.selectNodeContents(buildTextNode(doc, '看得到'));
 
-        expect(blockReader.isPlacedOffEveryPage(range)).toBe(false);
+        expect(bookTextBlockDataSource.isPlacedOffEveryPage(range)).toBe(false);
     });
 
     it('a range across two inline elements is clipped away by the paragraph holding both', () => {
@@ -280,6 +280,6 @@ describe('BookTextBlockDataSource.isPlacedOffEveryPage — a range with several 
         range.setEnd(buildTextNode(doc, '乙'), 1);
 
         expect(range.commonAncestorContainer.nodeName).toBe('P');
-        expect(blockReader.isPlacedOffEveryPage(range)).toBe(true);
+        expect(bookTextBlockDataSource.isPlacedOffEveryPage(range)).toBe(true);
     });
 });

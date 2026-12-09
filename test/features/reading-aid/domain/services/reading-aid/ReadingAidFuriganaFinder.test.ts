@@ -1,16 +1,15 @@
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for `ReadingAidFuriganaFinder`
- * (src/features/reading-aid/domain/services/ReadingAidFuriganaFinder.ts) — the
+ * (src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder.ts) — the
  * furigana of Japanese text, from the kuromoji dictionary the Finder loads
  * itself. It takes over what `ReadingAidService`'s Japanese branch did
  * (the same tokens in, the same hiragana readings at the same
  * offsets out; a Japanese word is one group, drawn whole or not at all).
  *
  * Shapes these tests assume:
- * `loadTableAsync()` builds the tokenizer from `dict` (the table is the
- * tokenizer), `receiveTable(table)` takes it, and
- * `findReadingGroups(text, isToneSandhiOn)` answers one
+ * `loadTableAsync()` has the dictionary repository build the tokenizer from
+ * `dict` (the table is the tokenizer) and keep it, and
+ * `findReadingGroups(text)` answers one
  * `ReadingAidReadingGroupEntity` per kanji-bearing word with a reading, in
  * text order. A group holds one `ReadingAidReadingEntity(start, length,
  * reading)` per kanji run the aligner splits the word into, or one over the
@@ -23,11 +22,12 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import kuromoji from '@sglkc/kuromoji';
 
-import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidReadingEntity } from '@src/features/reading-aid/domain/entities/ReadingAidReadingEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { FakeReadingDictionaries } from '../../../../../support/FakeReadingDictionaries';
 import { loadFinderAsync } from '../../../../../support/ReadingFinderFixtures';
+import { buildReadingAidFuriganaFinder } from '../../../../../support/ReadingAidParts';
 
 /** One word and the katakana reading kuromoji gives it. */
 class KuromojiWord {
@@ -41,14 +41,14 @@ async function makeFinder(words: KuromojiWord[]): Promise<ReadingAidFuriganaFind
     dictionaries.serveKuromoji(() => words.map(
         (word) => new ReadingAidKuromojiTokenEntity(word.surface, word.surface, word.reading),
     ));
-    const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
+    const finder = buildReadingAidFuriganaFinder();
     await loadFinderAsync(finder);
     return finder;
 }
 
 /** The readings of each group [finder] gives for [text], as `[start, length, reading]`. */
 function readGroups(finder: ReadingAidFuriganaFinder, text: string): Array<Array<[number, number, string]>> {
-    return finder.findReadingGroups(text, true).map(
+    return finder.findReadingGroups(text).map(
         (group) => group.readings.map((reading) => [reading.start, reading.length, reading.reading]),
     );
 }
@@ -129,7 +129,7 @@ describe('ReadingAidFuriganaFinder', () => {
     it('a word of several kanji runs also gives the reading of the whole word (山川の花鳥)', async () => {
         const finder = await makeFinder([new KuromojiWord('山川の花鳥', 'リクノテン')]);
 
-        const [group] = finder.findReadingGroups('山川の花鳥', true);
+        const [group] = finder.findReadingGroups('山川の花鳥');
 
         expect(group.wholeReading).toEqual(new ReadingAidReadingEntity(0, 5, 'りくのてん'));
     });
@@ -137,7 +137,7 @@ describe('ReadingAidFuriganaFinder', () => {
     it('a word of one kanji run gives its whole reading over the whole word (学校)', async () => {
         const finder = await makeFinder([new KuromojiWord('学校', 'ガッコウ')]);
 
-        const [group] = finder.findReadingGroups('学校', true);
+        const [group] = finder.findReadingGroups('学校');
 
         expect(group.wholeReading).toEqual(new ReadingAidReadingEntity(0, 2, 'がっこう'));
     });
@@ -149,7 +149,7 @@ describe('ReadingAidFuriganaFinder', () => {
             new KuromojiWord('新しい', 'アタラシイ'),
         ]);
 
-        const groups = finder.findReadingGroups('今日は新しい', true);
+        const groups = finder.findReadingGroups('今日は新しい');
 
         expect(groups.map((group) => group.wholeReading)).toEqual([
             new ReadingAidReadingEntity(0, 2, 'きょう'),
@@ -160,7 +160,7 @@ describe('ReadingAidFuriganaFinder', () => {
     it('a word of one kanji run and okurigana gives only the kanji run its reading (新しい: あたら)', async () => {
         const finder = await makeFinder([new KuromojiWord('新しい', 'アタラシイ')]);
 
-        const [group] = finder.findReadingGroups('新しい', true);
+        const [group] = finder.findReadingGroups('新しい');
 
         expect(group.readings).toEqual([new ReadingAidReadingEntity(0, 1, 'あたら')]);
     });
@@ -195,17 +195,17 @@ describe('ReadingAidFuriganaFinder', () => {
         ]);
     });
 
-    it('before a table was received there are no morphemes and no groups', () => {
-        const finder = new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl());
+    it('before the table was loaded there are no morphemes and no groups', () => {
+        const finder = buildReadingAidFuriganaFinder();
 
         expect(finder.tokenize('漢字')).toEqual([]);
-        expect(finder.findReadingGroups('漢字', true)).toEqual([]);
+        expect(finder.findReadingGroups('漢字')).toEqual([]);
     });
 
     it('a dictionary kuromoji cannot build rejects with an error that names it', async () => {
         dictionaries.failKuromoji();
 
-        await expect(new ReadingAidFuriganaFinder(new ReadingAidDictionaryRepositoryImpl()).loadTableAsync()).rejects.toMatchObject({
+        await expect(buildReadingAidFuriganaFinder().loadTableAsync()).rejects.toMatchObject({
             name: 'ReadingAidTableLoadError',
             message: 'The reading table kuromoji dictionary could not be loaded',
         });

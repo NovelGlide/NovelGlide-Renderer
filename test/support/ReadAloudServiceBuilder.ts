@@ -2,29 +2,59 @@ import { ReadAloudBookRepositoryImpl } from '@src/features/read-aloud/data/repos
 import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
 import { ReadAloudTextRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudTextRepositoryImpl';
 import { ReadAloudHostRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHostRepositoryImpl';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { ReadAloudSectionTextDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudSectionTextDataSource';
+import type { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import type { FlutterChannelDataSource } from '@src/core/flutter/data/data_sources/FlutterChannelDataSource';
-import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import type { FoliateReaderRepository } from '@src/core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
-import type { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { buildReadingAidService } from './ReadingAidParts';
 import { FakeTextMarkService } from './FakeTextMarkService';
+import {
+    buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateSectionHrefDataSource,
+} from './CoreParts';
+
+/** A `ReadAloudSectionTextDataSource` built as the container builds it. */
+export function buildReadAloudSectionTextDataSource(): ReadAloudSectionTextDataSource {
+    return new ReadAloudSectionTextDataSource(buildBookTextBlockDataSource());
+}
 
 /**
- * A `ReadAloudService` built the way the container builds it, with the
- * `ReadAloudServiceDependencies` it is handed, over a `FakeTextMarkService`
- * and a new `BookTextDocumentRepositoryImpl`. It registers its 8 routes when built.
+ * A real `TextMarkService` over [foliateReaderRepository], listening on
+ * [flutterChannelDataSource], over a real `ReadingAidService`, built as
+ * `ReaderGraph` builds it.
+ */
+export function buildTextMarkServiceOver(
+    foliateReaderRepository: FoliateReaderRepository,
+    flutterChannelDataSource: FlutterChannelDataSource,
+): TextMarkService {
+    return new TextMarkService(
+        new TextMarkHostRepositoryImpl(flutterChannelDataSource),
+        foliateReaderRepository,
+        buildReadingAidService(foliateReaderRepository, flutterChannelDataSource),
+        new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())),
+    );
+}
+
+/**
+ * A `ReadAloudService` built the way the container builds it, with every
+ * part handed in positionally, over a `FakeTextMarkService` and a new
+ * `BookTextDocumentRepositoryImpl`. It registers its 8 routes when built.
  */
 export function buildReadAloudService(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepository: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepository,
 ): ReadAloudService {
-    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository, new BookTextDocumentRepositoryImpl());
+    return buildReadAloudServiceReading(flutterChannelDataSource, foliateReaderRepository, buildBookTextDocumentRepository());
 }
 
 /** As {@link buildReadAloudService}, over the [bookTextDocumentRepository] a test reads and spies on. */
 export function buildReadAloudServiceReading(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepository: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepository,
     bookTextDocumentRepository: BookTextDocumentRepositoryImpl,
 ): ReadAloudService {
     return buildReadAloudServiceMarking(
@@ -38,16 +68,29 @@ export function buildReadAloudServiceReading(
 /** As {@link buildReadAloudService}, over the [textMarkService] a test draws through and the [bookTextDocumentRepository] it reads through. */
 export function buildReadAloudServiceMarking(
     flutterChannelDataSource: FlutterChannelDataSource,
-    foliateReaderRepository: FoliateReaderRepositoryImpl,
+    foliateReaderRepository: FoliateReaderRepository,
     textMarkService: TextMarkService,
     bookTextDocumentRepository: BookTextDocumentRepositoryImpl,
 ): ReadAloudService {
-    return new ReadAloudService({
-        readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
-        readAloudTextRepository: new ReadAloudTextRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
-        readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
-        readAloudBookRepository: new ReadAloudBookRepositoryImpl({ foliateReaderRepository }),
+    const bookTextBlockDataSource = buildBookTextBlockDataSource();
+    const foliateSectionHrefDataSource = buildFoliateSectionHrefDataSource();
+    const readAloudSectionTextDataSource = new ReadAloudSectionTextDataSource(bookTextBlockDataSource);
+    return new ReadAloudService(
+        new ReadAloudHostRepositoryImpl(flutterChannelDataSource),
+        new ReadAloudTextRepositoryImpl(
+            foliateReaderRepository,
+            bookTextDocumentRepository,
+            readAloudSectionTextDataSource,
+            foliateSectionHrefDataSource,
+        ),
+        new ReadAloudHighlightRepositoryImpl(
+            foliateReaderRepository,
+            bookTextDocumentRepository,
+            bookTextBlockDataSource,
+            readAloudSectionTextDataSource,
+        ),
+        new ReadAloudBookRepositoryImpl(foliateReaderRepository, foliateSectionHrefDataSource),
         foliateReaderRepository,
         textMarkService,
-    });
+    );
 }

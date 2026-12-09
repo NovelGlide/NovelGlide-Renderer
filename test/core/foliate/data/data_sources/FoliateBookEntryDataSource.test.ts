@@ -106,8 +106,10 @@ function buildEntryUrl(name: string): string {
     return `entry?name=${encodeURIComponent(name)}`;
 }
 
-function fetchLoaderAsync(): Promise<FoliateBookEntryDataSource> {
-    return FoliateBookEntryDataSource.fetchAsync();
+async function fetchLoaderAsync(): Promise<FoliateBookEntryDataSource> {
+    const loader = new FoliateBookEntryDataSource();
+    await loader.fetchListingAsync();
+    return loader;
 }
 
 beforeEach(() => {
@@ -116,7 +118,7 @@ beforeEach(() => {
     Object.defineProperty(global, 'fetch', { value: fetchMock, configurable: true, writable: true });
 });
 
-describe('fetchAsync', () => {
+describe('fetchListingAsync', () => {
     it('fetches the entry listing once and nothing else', async () => {
         await fetchLoaderAsync();
 

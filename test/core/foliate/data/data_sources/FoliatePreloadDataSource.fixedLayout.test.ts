@@ -1,3 +1,4 @@
+import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 // `FoliatePreloadDataSource` over a fixed-layout (pre-paginated) book: the
 // slots hold whole spreads, keyed by the smallest section index of the spread,
 // and every document of a spread is replayed, read and kept as the document of
@@ -95,7 +96,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource());
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource());
     });
 
     afterEach(() => {

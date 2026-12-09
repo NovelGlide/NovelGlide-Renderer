@@ -1,5 +1,4 @@
-import type { View } from '@foliate/view.js';
-
+import type { FoliateBook } from '../../../foliate/types/FoliateBook';
 import type { BookTextBlockEntity } from '../entities/BookTextBlockEntity';
 import type { BookTextEpubMarkerKindEnum } from '../entities/BookTextEpubMarkerKindEnum';
 
@@ -16,7 +15,7 @@ export interface BookTextDocumentRepository {
      */
     listBlocksAsync(
         doc: Document,
-        book: View['book'],
+        book: FoliateBook,
         sectionIndex: number,
     ): Promise<readonly BookTextBlockEntity[]>;
 
@@ -46,5 +45,5 @@ export interface BookTextDocumentRepository {
      * a footnote body, read from the section parsed apart from any view.
      * False when [href] names no element.
      */
-    isInFootnoteBodyAsync(book: View['book'], href: string): Promise<boolean>;
+    isInFootnoteBodyAsync(book: FoliateBook, href: string): Promise<boolean>;
 }

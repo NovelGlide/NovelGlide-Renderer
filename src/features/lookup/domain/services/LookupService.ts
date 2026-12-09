@@ -22,14 +22,6 @@ const LOOKUP_HIGHLIGHT_KEY = 'lookup-highlight';
 // pixels are a different distance on the screen.
 const TAP_SLOP_PX = 8;
 
-/** What the container hands a `LookupService`. */
-export interface LookupServiceDependencies {
-    readonly lookupHostRepository: LookupHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly readingAidService: ReadingAidService;
-    readonly lookupDocumentRepository: LookupDocumentRepository;
-}
-
 /**
  * Tap-to-lookup hit-tester.
  *
@@ -47,12 +39,6 @@ export interface LookupServiceDependencies {
  * script for Chinese word segmentation; `connect-src 'self'`).
  */
 export class LookupService implements LookupTapListener {
-    private readonly _lookupHostRepository: LookupHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _readingAidService: ReadingAidService;
-
-    private readonly _lookupDocumentRepository: LookupDocumentRepository;
-
     /** Documents already wired with the tap listener (attach-once). */
     private _attachedDocs: WeakSet<Document> = new WeakSet();
 
@@ -84,18 +70,14 @@ export class LookupService implements LookupTapListener {
     // Flutter sends may already have cleared `_isLookupOpen` by pointerup.
     private _isTapStartedWithLookupOpen: boolean = false;
 
-    constructor({
-        lookupHostRepository,
-        foliateReaderRepository,
-        readingAidService,
-        lookupDocumentRepository,
-    }: LookupServiceDependencies) {
-        this._lookupDocumentRepository = lookupDocumentRepository;
-        this._lookupHostRepository = lookupHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._readingAidService = readingAidService;
-        lookupHostRepository.listenClearLookupHighlight(this._onClearLookupHighlight.bind(this));
-        lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
+    constructor(
+        private readonly _lookupHostRepository: LookupHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidService: ReadingAidService,
+        private readonly _lookupDocumentRepository: LookupDocumentRepository,
+    ) {
+        this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
+        this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
     }
 
     /**
@@ -171,7 +153,7 @@ export class LookupService implements LookupTapListener {
         this._tapController = controller;
 
         this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
-            .catch(() => this._onLookupError());
+            .catch(() => this._reportLookupError());
     }
 
     private _hasPointerMoved(tap: LookupTapEntity): boolean {
@@ -268,7 +250,7 @@ export class LookupService implements LookupTapListener {
         );
     }
 
-    private _onLookupError(): void {
+    private _reportLookupError(): void {
         // The hit-test / tokenize pass failed. Reading continues; surface a
         // content-free signal (reuses the reading-aid error route) and log
         // locally — never forward any EPUB text.
@@ -277,7 +259,7 @@ export class LookupService implements LookupTapListener {
     }
 
     /** The `clearLookupHighlight` route: Flutter dismissed the popover. */
-    private _onClearLookupHighlight(): void {
+    private _closeLookup(): void {
         this._isLookupOpen = false;
         this._clearHighlight();
     }

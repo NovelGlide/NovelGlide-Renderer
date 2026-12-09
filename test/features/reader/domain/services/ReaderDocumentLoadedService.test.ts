@@ -2,10 +2,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReaderPage } from '../../../../support/ReaderPage';

@@ -1,5 +1,5 @@
 import { EPUB } from '@foliate/epub.js';
-import type { View } from '@foliate/view.js';
+import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 
 /** One file of a test book: its name under `OEBPS/`, its body, and whether the spine lists it. */
 export class LinkedBookFile {
@@ -44,7 +44,7 @@ function buildXhtmlOf(bodyXhtml: string): string {
  * foliate's real `EPUB` over [files], in spine order, read from memory: how
  * a link's href resolves, and each section's document, are foliate's own.
  */
-export async function openLinkedBookAsync(files: readonly LinkedBookFile[]): Promise<View['book']> {
+export async function openLinkedBookAsync(files: readonly LinkedBookFile[]): Promise<FoliateBook> {
     const entries = new Map<string, string>([
         ['META-INF/container.xml', '<?xml version="1.0"?>'
             + '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
@@ -75,4 +75,4 @@ class UnlinkedBook {
     }
 }
 
-export const UNLINKED_BOOK = new UnlinkedBook() as View['book'];
+export const UNLINKED_BOOK = new UnlinkedBook() as FoliateBook;

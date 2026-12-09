@@ -1,4 +1,3 @@
-import { ReadingAidTextMeasureDataSource } from './ReadingAidTextMeasureDataSource';
 import { ReadingAidInkOverhangEntity } from '../../domain/entities/ReadingAidInkOverhangEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
@@ -13,12 +12,34 @@ const VERTICAL_READING_WRITING_MODE = 'vertical-rl';
 const LATIN_LETTER_RE = /[A-Za-zÀ-ɏ]/;
 
 /**
- * Draws and locates the pinyin / Japanese-furigana readings ABOVE the base run
- * (to its right in vertical text). Measures through the page's one
- * {@link ReadingAidTextMeasureDataSource}.
+ * Draws, locates and measures the pinyin / Japanese-furigana readings ABOVE
+ * the base run (to its right in vertical text). Measures text in one
+ * offscreen canvas context, without a layout pass; each measure sets the
+ * context's font first, so none depends on the font another left.
  */
 export class ReadingAidAboveDrawDataSource {
-    constructor(private readonly _measurer: ReadingAidTextMeasureDataSource) {}
+    // The one offscreen 2D context of the page's reading measures. Created on
+    // first use and reused; held for the renderer session (single-page app), no
+    // explicit release needed.
+    private _measureContext: CanvasRenderingContext2D | null = null;
+
+    /**
+     * How wide [reading] is at [fontSizePx] in the generic sans-serif font;
+     * 0 when the canvas gives no 2D context. The over-long / extent budget
+     * decisions only need the width-vs-base RATIO, so the generic font family
+     * is an adequate proxy for both the reading and the base glyphs.
+     */
+    measureReadingWidth(
+        reading: string,
+        fontSizePx: number,
+    ): number {
+        const context = this._findMeasureContext();
+        if (context === null) {
+            return 0;
+        }
+        context.font = `${fontSizePx}px sans-serif`;
+        return context.measureText(reading).width;
+    }
 
     /**
      * The box on the page of the reading [group], drawn by
@@ -192,7 +213,7 @@ export class ReadingAidAboveDrawDataSource {
         spanExtent: number,
     ): void {
         const maxReadingExtent = spanExtent * 0.85;
-        const naturalExtent = this._measurer.measureReadingWidth(reading, readingFontSize);
+        const naturalExtent = this.measureReadingWidth(reading, readingFontSize);
         if (maxReadingExtent > 0 && naturalExtent > maxReadingExtent) {
             text.setAttribute('textLength', String(maxReadingExtent));
             text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
@@ -224,7 +245,7 @@ export class ReadingAidAboveDrawDataSource {
         text: SVGTextElement,
         fontFamily: string,
     ): ReadingAidInkOverhangEntity {
-        const context = this._measurer.getMeasureContext();
+        const context = this._findMeasureContext();
         if (context === null) {
             return new ReadingAidInkOverhangEntity(0, 0);
         }
@@ -242,5 +263,14 @@ export class ReadingAidAboveDrawDataSource {
     /** Whether [reading], drawn in vertical text, stands upright (kana), not sideways (pinyin). */
     private _isUprightInVerticalText(reading: string): boolean {
         return !LATIN_LETTER_RE.test(reading);
+    }
+
+    /**
+     * The 2D context to measure text in; null when the canvas gives none, and
+     * asked of the canvas again on the next call.
+     */
+    private _findMeasureContext(): CanvasRenderingContext2D | null {
+        this._measureContext ??= document.createElement('canvas').getContext('2d');
+        return this._measureContext;
     }
 }

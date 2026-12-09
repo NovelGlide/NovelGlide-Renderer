@@ -1,4 +1,5 @@
-import type { ReadingAidToneReader } from './ReadingAidToneReader';
+import type { ReadingAidPinyinToneReader } from './ReadingAidPinyinToneReader';
+import type { ReadingAidZhuyinToneReader } from './ReadingAidZhuyinToneReader';
 import type { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiEntity';
 import { ReadingAidToneEnum } from '../../entities/ReadingAidToneEnum';
 
@@ -19,18 +20,14 @@ export const NUMBER_SET = new Set(
 
 /**
  * Mandarin 一/不 tone sandhi over the stored syllables of a text, word-boundary
- * aware, in the notation of the {@link ReadingAidToneReader} it is given.
+ * aware, in the notation of the tone reader each call is given: the two
+ * tables write tone differently.
  */
 export class ReadingAidToneSandhiRule {
-    private readonly _toneReader: ReadingAidToneReader;
-
-    constructor(toneReader: ReadingAidToneReader) {
-        this._toneReader = toneReader;
-    }
-
     /**
-     * Rewrites [syllables] in place, one per UTF-16 unit of [text], with [metas]
-     * the per-unit context of the match. Two mutually-exclusive branches per char
+     * Rewrites [syllables], stored as [toneReader] reads them, in place, one
+     * per UTF-16 unit of [text], with [metas] the per-unit context of the
+     * match. Two mutually-exclusive branches per char
      * (so two rules never fight over one 一):
      *
      * Branch A — 成語典 idiom: when the char carries a read-aloud syllable
@@ -51,7 +48,8 @@ export class ReadingAidToneSandhiRule {
      * one that tells a contextual 輕聲 (which erases the underlying tone) from
      * the syllable's tone: 不是 → ㄅㄨˊ ㄕˋ recovers 是's fourth tone from it.
      */
-    apply(
+    applyToneSandhi(
+        toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         text: string,
         syllables: string[],
         metas: ReadingAidToneSandhiEntity[],
@@ -61,13 +59,13 @@ export class ReadingAidToneSandhiRule {
         // sandhi by rule — promote to a 成語典-gap override set if flagged on-device.
         for (let i = 0; i < text.length; i += 1) {
             const { readAloud } = metas[i];
-            if (readAloud !== null) {
+            if (readAloud !== undefined) {
                 // Branch A: 成語典 authoritative read-aloud — emit verbatim, skip rules.
                 syllables[i] = readAloud;
             } else if (text[i] === '不') {
-                this._applyBuSandhi(text, syllables, metas, i, findCitationSyllable);
+                this._applyBuSandhi(toneReader, text, syllables, metas, i, findCitationSyllable);
             } else if (text[i] === '一') {
-                this._applyYiSandhi(text, syllables, metas, i, findCitationSyllable);
+                this._applyYiSandhi(toneReader, text, syllables, metas, i, findCitationSyllable);
             }
         }
     }
@@ -81,6 +79,7 @@ export class ReadingAidToneSandhiRule {
      * in-context tone.
      */
     private _findNextEffectiveTone(
+        toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         text: string,
         syllables: string[],
         metas: ReadingAidToneSandhiEntity[],
@@ -96,24 +95,29 @@ export class ReadingAidToneSandhiRule {
         if (next === undefined) {
             return ReadingAidToneEnum.Neutral;
         }
-        const tone = this._toneReader.readTone(syllables[i + 1]);
+        const tone = toneReader.readTone(syllables[i + 1]);
         return tone === ReadingAidToneEnum.Neutral
-            ? this._toneReader.readTone(findCitationSyllable(next))
+            ? toneReader.readTone(findCitationSyllable(next))
             : tone;
     }
 
     /** 不: 二聲 before a 4th-tone syllable, unchanged otherwise. */
     private _applyBuSandhi(
+        toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         text: string,
         syllables: string[],
         metas: ReadingAidToneSandhiEntity[],
         i: number,
         findCitationSyllable: (char: string) => string,
     ): void {
-        if (this._toneReader.isBuBase(syllables[i])
-            && this._findNextEffectiveTone(text, syllables, metas, i, findCitationSyllable)
-                === ReadingAidToneEnum.Fourth) {
-            syllables[i] = this._toneReader.spellBuSecondTone();
+        if (!toneReader.isBuBase(syllables[i])) {
+            return;
+        }
+        const tone = this._findNextEffectiveTone(
+            toneReader, text, syllables, metas, i, findCitationSyllable,
+        );
+        if (tone === ReadingAidToneEnum.Fourth) {
+            syllables[i] = toneReader.spellBuSecondTone();
         }
     }
 
@@ -122,20 +126,23 @@ export class ReadingAidToneSandhiRule {
      * predecessor is excluded; word-final 一 suppressed via neutral).
      */
     private _applyYiSandhi(
+        toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         text: string,
         syllables: string[],
         metas: ReadingAidToneSandhiEntity[],
         i: number,
         findCitationSyllable: (char: string) => string,
     ): void {
-        if (!this._toneReader.isYiBase(syllables[i]) || metas[i - 1]?.isNumberWord) {
+        if (!toneReader.isYiBase(syllables[i]) || metas[i - 1]?.isNumberWord) {
             return;
         }
-        const tone = this._findNextEffectiveTone(text, syllables, metas, i, findCitationSyllable);
+        const tone = this._findNextEffectiveTone(
+            toneReader, text, syllables, metas, i, findCitationSyllable,
+        );
         if (tone === ReadingAidToneEnum.Fourth) {
-            syllables[i] = this._toneReader.spellYiSecondTone();
+            syllables[i] = toneReader.spellYiSecondTone();
         } else if (tone !== ReadingAidToneEnum.Neutral) {
-            syllables[i] = this._toneReader.spellYiFourthTone();
+            syllables[i] = toneReader.spellYiFourthTone();
         }
     }
 }

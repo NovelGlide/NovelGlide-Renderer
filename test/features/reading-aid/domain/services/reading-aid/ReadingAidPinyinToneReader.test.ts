@@ -11,8 +11,9 @@
  *   isBuBase / spellBuSecondTone / isYiBase / spellYiSecondTone / spellYiFourthTone — the
  *   base 不 `bu4`, 一 `yi1` and their sandhi forms `bu2`, `yi2`, `yi4`.
  *
- * It implements `ReadingAidToneReader`; the method names are the old
- * reader's (assumed; the class is fixed, its method names are not).
+ * `ReadingAidToneSandhiRule` and `ReadingAidZhReadingFinder` take it or the
+ * other notation's tone reader, which has the same methods; its
+ * `convertToDisplay` is in `ReadingAidPinyinToneReader.convertToDisplay.test.ts`.
  */
 
 import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidPinyinToneReader';

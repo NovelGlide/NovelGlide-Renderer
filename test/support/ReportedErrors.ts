@@ -55,7 +55,7 @@ export class ReportedErrors {
         console.error = jest.fn();
         jest.spyOn(window, 'addEventListener').mockImplementation(() => undefined);
         this._flutterChannelDataSource = new FakeFlutterChannelDataSource();
-        new FlutterLogDataSource({ flutterChannelDataSource: this._flutterChannelDataSource }).install();
+        new FlutterLogDataSource(this._flutterChannelDataSource).install();
         const appApi = new FakeAppApi();
         this._postMessage = appApi.postMessage;
         this._flutterChannelDataSource.setChannel(appApi);

@@ -1,3 +1,4 @@
+import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 
 /**
@@ -27,9 +28,10 @@ class SpreadCallRecord {
 }
 
 describe('FoliatePatchDataSource.installFixedLayoutArrivalSide', () => {
-    const installer = new FoliatePatchDataSource({
-        foliateStaleColumnizeDataSource: new FakeStaleColumnizePatcher() as never,
-    });
+    const installer = new FoliatePatchDataSource(
+        new FakeStaleColumnizePatcher() as never,
+        new FoliateFixedLayoutOverlayDataSource(),
+    );
 
     it('patches nothing and does not throw while foliate-fxl is not registered', () => {
         expect(customElements.get('foliate-fxl')).toBeUndefined();

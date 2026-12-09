@@ -5,7 +5,7 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 describe('HighlightHostRepositoryImpl', () => {
     it('clearSelection calls the listener once', () => {
         const channel = new FakeFlutterChannelDataSource();
-        const repository = new HighlightHostRepositoryImpl({ flutterChannelDataSource: channel });
+        const repository = new HighlightHostRepositoryImpl(channel);
         const onClear = jest.fn();
         repository.listenClearSelection(onClear);
 

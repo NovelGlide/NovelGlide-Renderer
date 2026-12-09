@@ -1,23 +1,24 @@
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import {
-    LookupDocumentRepositoryImpl,
-    type LookupPointerEventFields,
-} from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { LookupPointerEntity } from '@src/features/lookup/domain/entities/LookupPointerEntity';
+import { LookupTapEntity } from '@src/features/lookup/domain/entities/LookupTapEntity';
 import type { LookupService } from '@src/features/lookup/domain/services/LookupService';
+import { buildBookTextDocumentRepository } from './CoreParts';
 
 /** The repository a test's `LookupService` reads the document through. */
 export function buildLookupDocumentRepository(): LookupDocumentRepositoryImpl {
-    return new LookupDocumentRepositoryImpl({ bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+    return new LookupDocumentRepositoryImpl(buildBookTextDocumentRepository());
 }
 
-const EVENT_READER = buildLookupDocumentRepository();
-
-/** Hands [service] a `pointerdown` [event], as its document's listener would. */
-export function pressLookup(service: LookupService, event: LookupPointerEventFields): void {
-    service.onTapStart(EVENT_READER.readTapStart(event));
+/** Hands [service] a `pointerdown` at ([clientX], [clientY]), as its document's listener would. */
+export function pressLookup(service: LookupService, event: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
+    service.onTapStart(new LookupPointerEntity(event.clientX, event.clientY));
 }
 
-/** Hands [service] a `pointerup` [event] in [doc], as its document's listener would. */
-export function releaseLookup(service: LookupService, doc: Document, event: LookupPointerEventFields): void {
-    service.onTapEnd(EVENT_READER.readTapEnd(doc, event));
+/** Hands [service] a `pointerup` [event] in [doc], over its `target`, as its document's listener would. */
+export function releaseLookup(
+    service: LookupService,
+    doc: Document,
+    event: Pick<MouseEvent, 'clientX' | 'clientY'> & Partial<Pick<MouseEvent, 'target'>>,
+): void {
+    service.onTapEnd(new LookupTapEntity(doc, event.clientX, event.clientY, event.target ?? null));
 }

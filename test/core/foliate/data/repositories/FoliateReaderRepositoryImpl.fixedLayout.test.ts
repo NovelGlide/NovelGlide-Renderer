@@ -2,10 +2,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { SearchHostRepositoryImpl } from '@src/features/search/data/repositories/SearchHostRepositoryImpl';
 import { ReaderPage } from '../../../../support/ReaderPage';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
@@ -569,9 +565,10 @@ describe('a fixed-layout book', () => {
 
         /** The search service, which the reader's graph does not hold: it registers its routes when built. */
         function buildSearchService(): SearchService {
-            return new SearchService({
-                searchHostRepository: new SearchHostRepositoryImpl({ flutterChannelDataSource: page.graph.flutterChannelDataSource }), foliateReaderRepository: page.graph.foliateReaderRepository,
-            });
+            return new SearchService(
+                new SearchHostRepositoryImpl(page.graph.flutterChannelDataSource),
+                page.graph.foliateReaderRepository,
+            );
         }
 
         it('a search result is looked up to draw it, on the overlayer its page has', async () => {

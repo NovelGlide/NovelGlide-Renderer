@@ -13,10 +13,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 // foliate's `FootnoteHandler` decides which links open the panel and renders the
 // target in a temporary view, both inside the submodule: a link marked
 // `noteref` is taken, any other is left for the reader.
@@ -52,7 +48,6 @@ import { FakeOverlayer } from '../support/FakeOverlayer';
 import { ReaderPlace } from '../support/ReaderPlace';
 import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
 import type { FakeLoadedContent } from '../support/FakeLoadedContent';
-import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import { FakeAppApi } from '../support/FakeAppApi';
 
 const OPS_NAMESPACE = 'http://www.idpf.org/2007/ops';
@@ -208,10 +203,11 @@ describe('the reader behind Flutter\'s routes', () => {
         jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => undefined);
         jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
 
+        // The page's own book entry data source, with no reader server behind it.
         const { FoliateBookEntryDataSource } = require('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource');
-        FoliateBookEntryDataSource.fetchAsync.mockResolvedValue(
-            new FakeBookEntryLoader(jest.fn(async () => new FoliateBookFake(layout))),
-        );
+        jest.spyOn(FoliateBookEntryDataSource.prototype, 'fetchListingAsync').mockResolvedValue(undefined);
+        jest.spyOn(FoliateBookEntryDataSource.prototype, 'openBookAsync')
+            .mockImplementation(async () => new FoliateBookFake(layout));
         require('@src/app/index.js');
         postMessage.mockClear();
     }

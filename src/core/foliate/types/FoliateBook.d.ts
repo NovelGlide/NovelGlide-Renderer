@@ -7,7 +7,7 @@ export interface FoliateBook {
     rendition?: import('./FoliateRendition').FoliateRendition;
     splitTOCHref?(href: string): Promise<[string, string] | null>;
     getTOCFragment?(doc: Document, fragment: string): Element | null;
-    resolveHref(href: string): import('./FoliateHrefTarget').FoliateHrefTarget;
+    resolveHref(href: string): import('./FoliateHrefTarget').FoliateHrefTarget | null;
     resolveCFI?(cfi: string): import('./FoliateCfiTarget').FoliateCfiTarget;
     isExternal?(href: string): boolean;
     landmarks?: import('./FoliateLandmark').FoliateLandmark[];

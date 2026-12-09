@@ -1,4 +1,3 @@
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 // tapping a note's number opens the panel with the note's text;
 // the panel offers "go to" only while the note's content is still on the page
@@ -48,10 +47,20 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
 import type { FoliateHrefTarget } from '@src/core/foliate/types/FoliateHrefTarget';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateFixedLayoutDataSource } from '../../../../support/CoreParts';
 
 const OPS = 'http://www.idpf.org/2007/ops';
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
+
+/** A `FootnoteService` over the fake channel and a fresh fake `FootnoteHandler`, built as the container builds it. */
+function buildFootnoteService(): FootnoteService {
+    return new FootnoteService(
+        new FootnoteHostRepositoryImpl(flutterChannelDataSource),
+        new FootnoteNoteRepositoryImpl(new FootnoteHandler(), buildFoliateFixedLayoutDataSource(), buildBookTextBlockDataSource()),
+        buildBookTextDocumentRepository(),
+    );
+}
 
 /** The fake handler the service under test created. */
 function findHandlerOf(): any {
@@ -196,7 +205,7 @@ function listFootnoteContents(): unknown[] {
 
 /** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]; a fixed-layout book when [isFixedLayout]. */
 async function openNote(notes: () => Promise<Document>, isFixedLayout: boolean = false): Promise<unknown[]> {
-    const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+    const service = buildFootnoteService();
     const view = findViewOf(buildBookOf(notes), isFixedLayout);
     service.attachToView(view);
     const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -225,7 +234,7 @@ describe('FootnoteService', () => {
     describe('attaching to a view', () => {
         /** A service attached to a fresh view of a book with an empty notes file. */
         function attachNew(): { service: FootnoteService; view: EventTarget } {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view as never);
             return { service, view };
@@ -267,7 +276,7 @@ describe('FootnoteService', () => {
 
     describe('the tapped link, before foliate decides whether it opens the panel', () => {
         it('a link with only a plain epub:type="noteref" carries it in the OPS namespace when handle() runs', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildHtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -280,7 +289,7 @@ describe('FootnoteService', () => {
         });
 
         it('the link keeps its plain attribute, and the chapter gains no node', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildHtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -296,7 +305,7 @@ describe('FootnoteService', () => {
         });
 
         it('the other links in the chapter are left as they are', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildHtml(
@@ -310,7 +319,7 @@ describe('FootnoteService', () => {
         });
 
         it('a link that already has the namespaced attribute is handed over unchanged', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -325,7 +334,7 @@ describe('FootnoteService', () => {
         });
 
         it('a link with no epub:type gains none', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildHtml('<p>Text<sup><a href="notes.xhtml#fn1">1</a></sup>.</p>');
@@ -430,7 +439,7 @@ describe('FootnoteService', () => {
         });
 
         it('an href with no fragment names no target, and the section start it leads to is on the page', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('<aside epub:type="footnote"><p>Note.</p></aside>')));
             service.attachToView(view);
             const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml">1</a>.</p>');
@@ -445,7 +454,7 @@ describe('FootnoteService', () => {
 
         it('two notes rendered close together, the first one\'s lookup ending last: both are sent, each with its own href', async () => {
             const pending: Array<(doc: Document) => void> = [];
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(() => new Promise<Document>((resolve) => { pending.push(resolve); })));
             service.attachToView(view);
             const notes = buildXhtml(
@@ -468,7 +477,7 @@ describe('FootnoteService', () => {
         });
 
         it('the rendered note has no text: footnoteContentFailed with its href, and no footnoteContent', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('<aside epub:type="footnote" id="fn1"></aside>')));
             service.attachToView(view);
             const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -512,7 +521,7 @@ describe('FootnoteService', () => {
             async function renderSpread(
                 resolveNavigation: (href: string) => { index: number } | undefined,
             ): Promise<void> {
-                const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+                const service = buildFootnoteService();
                 service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>')), true));
                 const neighbour = buildHtml('<p>The neighbour page.</p>');
                 const notes = buildHtml('<p>The note.</p>');
@@ -543,7 +552,7 @@ describe('FootnoteService', () => {
         it('getContents() throws: footnoteContentFailed with its href, only the error\'s name is logged, and the temporary view is still removed', async () => {
             const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             try {
-                const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+                const service = buildFootnoteService();
                 service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
                 const tempView = findTempViewOf(() => { throw new RangeError('boom "A Secret Title"'); });
                 fireRender('notes.xhtml#fn1', tempView);
@@ -562,7 +571,7 @@ describe('FootnoteService', () => {
         it('a thrown value that is not an Error is logged by its type only', async () => {
             const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             try {
-                const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+                const service = buildFootnoteService();
                 service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
                 fireRender('notes.xhtml#fn1', findTempViewOf(() => { throw 'A Secret Title'; }));
                 await flush();
@@ -575,7 +584,7 @@ describe('FootnoteService', () => {
         });
 
         it('a rendered note\'s temporary view is detached from the page once the render event has been handled', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
 
             const tempView = render('notes.xhtml#fn1', 'The note.');
@@ -586,7 +595,7 @@ describe('FootnoteService', () => {
         });
 
         it('a section that cannot parse a document of its own: treated as on the page', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const book = buildBookOf(async () => buildXhtml(''));
             delete book.sections[0].createDocument;
             service.attachToView(findViewOf(book));
@@ -606,7 +615,7 @@ describe('FootnoteService', () => {
          * text of each footnoteContent sent.
          */
         async function readRenderedText(bodyXhtml: string): Promise<string[]> {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
             const doc = buildXhtml(bodyXhtml);
             fireRender('notes.xhtml#fn1', findTempViewOf(() => [new FakeLoadedContent(doc, 0)]));
@@ -693,7 +702,7 @@ describe('FootnoteService', () => {
 
     describe('footnoteClick and the failures before content (the panel opens first)', () => {
         it('a link foliate takes as a footnote: footnoteClick with only the href, sent at once, before any render', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -705,7 +714,7 @@ describe('FootnoteService', () => {
         });
 
         it('foliate\'s handling rejects: footnoteContentFailed with the href, and the log has no message text', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             findHandlerOf().result = Promise.reject(new Error('cannot load "A Secret Title"'));
@@ -721,7 +730,7 @@ describe('FootnoteService', () => {
         });
 
         it('foliate\'s handling rejects with a value that is not an Error: the log names its type only', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             findHandlerOf().result = Promise.reject('A Secret Title');
@@ -735,7 +744,7 @@ describe('FootnoteService', () => {
         });
 
         it('a link foliate does not take as a footnote: no footnote message at all', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(buildBookOf(async () => buildXhtml('')));
             service.attachToView(view);
             findHandlerOf().result = undefined;
@@ -753,7 +762,7 @@ describe('FootnoteService', () => {
     describe('the book the handler is given', () => {
         /** Taps a note's number in a view whose book is [book]; returns the book `handle()` was given. */
         function tapNoteIn(book: FakeNotesBook): any {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             const view = findViewOf(book);
             service.attachToView(view);
             const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -785,7 +794,7 @@ describe('FootnoteService', () => {
         }
 
         it('the temporary view is hidden and put in the page, and the log says so', () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml(''))));
             const tempView = document.createElement('div');
 
@@ -798,7 +807,7 @@ describe('FootnoteService', () => {
         });
 
         it('attaching a second view does not make a rendered note arrive twice', async () => {
-            const service = new FootnoteService({ footnoteHostRepository: new FootnoteHostRepositoryImpl({ flutterChannelDataSource }), footnoteNoteRepository: new FootnoteNoteRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl() });
+            const service = buildFootnoteService();
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">The note.</p>'))));
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">The note.</p>'))));
 

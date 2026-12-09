@@ -58,12 +58,12 @@ class TappableText {
             },
         });
         const foliateReaderRepository = new FakeLookupReaderRepository([new FakeLoadedContent(this._doc, 0)]);
-        this._service = new LookupService({
-            lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }),
-            foliateReaderRepository: foliateReaderRepository as never,
-            readingAidService: createPlainReadingAidService(flutterChannelDataSource),
-            lookupDocumentRepository: buildLookupDocumentRepository(),
-        });
+        this._service = new LookupService(
+            new LookupHostRepositoryImpl(flutterChannelDataSource),
+            foliateReaderRepository as never,
+            createPlainReadingAidService(flutterChannelDataSource),
+            buildLookupDocumentRepository(),
+        );
     }
 
     /** Taps the first character and waits for the lookup to finish. */

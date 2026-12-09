@@ -2,10 +2,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource', () => ({
-    FoliateBookEntryDataSource: { fetchAsync: jest.fn() },
-}));
-
 import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
 import { ColumnLayoutHostRepositoryImpl } from '@src/features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
@@ -41,10 +37,10 @@ describe('ColumnLayoutService', () => {
     it('registers setSpreadMode and setMaxInlineSize, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new ColumnLayoutService({
-            columnLayoutHostRepository: new ColumnLayoutHostRepositoryImpl({ flutterChannelDataSource: channel }),
-            foliateReaderRepository: page.graph.foliateReaderRepository,
-        });
+        new ColumnLayoutService(
+            new ColumnLayoutHostRepositoryImpl(channel),
+            page.graph.foliateReaderRepository,
+        );
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['setMaxInlineSize', 'setSpreadMode']);

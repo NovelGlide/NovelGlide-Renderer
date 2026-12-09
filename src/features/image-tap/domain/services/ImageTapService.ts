@@ -17,13 +17,6 @@ const TAP_SLOP_PX = 10;
 // a request to open the picture. The platform's long press is 500 ms.
 const TAP_MAX_HOLD_MS = 500;
 
-/** What the container hands a `ImageTapService`. */
-export interface ImageTapServiceDependencies {
-    readonly imageTapHostRepository: ImageTapHostRepository;
-    readonly imageTapImageRepository: ImageTapImageRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 /**
  * Opens the tapped EPUB image in Flutter's photo viewer.
  *
@@ -44,10 +37,6 @@ export interface ImageTapServiceDependencies {
  * finger makes a pinch. A reflowable book has the movement guard alone.
  */
 export class ImageTapService implements ImageTapPointerListener {
-    private readonly _imageTapHostRepository: ImageTapHostRepository;
-    private readonly _imageTapImageRepository: ImageTapImageRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
     /** Section docs already wired with the pointer listeners (attach-once). */
     private readonly _attachedDocs: WeakSet<Document> = new WeakSet();
 
@@ -60,15 +49,11 @@ export class ImageTapService implements ImageTapPointerListener {
      */
     private readonly _tapOriginMap: Map<number, ImageTapOriginEntity> = new Map();
 
-    constructor({
-        imageTapHostRepository,
-        imageTapImageRepository,
-        foliateReaderRepository,
-    }: ImageTapServiceDependencies) {
-        this._imageTapHostRepository = imageTapHostRepository;
-        this._imageTapImageRepository = imageTapImageRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-    }
+    constructor(
+        private readonly _imageTapHostRepository: ImageTapHostRepository,
+        private readonly _imageTapImageRepository: ImageTapImageRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {}
 
     /**
      * Wire the tap listeners for one section document. Idempotent per Document.

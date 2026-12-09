@@ -44,7 +44,7 @@ export class ReadingAidFuriganaAligner {
 
     // Splits the surface into maximal same-class (kana vs non-kana) segments,
     // iterating by code point so non-BMP kanji stay intact.
-    private _segment(surface: string): ReadingAidFuriganaSegmentEntity[] {
+    private _splitIntoSegments(surface: string): ReadingAidFuriganaSegmentEntity[] {
         const segments: ReadingAidFuriganaSegmentEntity[] = [];
         let buffer = '';
         let isBufferKana: boolean | null = null;
@@ -91,7 +91,7 @@ export class ReadingAidFuriganaAligner {
     ): ReadingAidFuriganaRunEntity[] {
         // Normalize once; both anchors and output slices are hiragana.
         const reading = this.convertKatakanaToHiragana(readingKana);
-        const segments = this._segment(surface);
+        const segments = this._splitIntoSegments(surface);
 
         // Degenerate shapes resolve before any anchor work: no reading → bare
         // runs; no kanji → kana annotates itself.

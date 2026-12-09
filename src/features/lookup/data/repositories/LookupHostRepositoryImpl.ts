@@ -5,18 +5,9 @@ import type { LookupHostRepository } from '../../domain/repositories/LookupHostR
 import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';
 import { LookupWordTappedDto } from '../data_transfer_objects/LookupWordTappedDto';
 
-/** What the container hands a `LookupHostRepositoryImpl`. */
-export interface LookupHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The lookup's routes on Flutter's channel. Each payload is handed on as Flutter sent it. */
 export class LookupHostRepositoryImpl implements LookupHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: LookupHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenClearLookupHighlight(onClear: () => void): void {
         this._flutterChannelDataSource.register('clearLookupHighlight', () => onClear());

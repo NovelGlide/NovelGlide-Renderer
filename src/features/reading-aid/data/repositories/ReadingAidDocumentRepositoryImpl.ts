@@ -30,9 +30,9 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     readTextStyle(node: Text): ReadingAidTextStyleEntity {
         const parent = node.parentElement;
         const style = parent
-            ? node.ownerDocument.defaultView?.getComputedStyle(parent) ?? null
-            : null;
-        if (style === null) {
+            ? node.ownerDocument.defaultView?.getComputedStyle(parent)
+            : undefined;
+        if (!style) {
             return new ReadingAidTextStyleEntity(0, 0, undefined);
         }
         return new ReadingAidTextStyleEntity(

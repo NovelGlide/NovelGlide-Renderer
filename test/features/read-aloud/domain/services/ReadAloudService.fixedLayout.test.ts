@@ -1,15 +1,8 @@
-import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
-import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
-import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
-import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
-import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import * as CFI from '@foliate/epubcfi.js';
 
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
-import { buildReadAloudService, buildReadAloudServiceMarking } from '../../../../support/ReadAloudServiceBuilder';
+import type { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
+import { buildReadAloudService, buildReadAloudServiceMarking, buildTextMarkServiceOver } from '../../../../support/ReadAloudServiceBuilder';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
@@ -129,9 +122,8 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
         const foliateReaderRepository = new FakeSpreadReaderRepository([left, right], shown);
-        const readingAidService = new ReadingAidService({ readingAidDocumentRepository: new ReadingAidDocumentRepositoryImpl(), readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
-        const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl() });
-        buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextDocumentRepositoryImpl());
+        const textMarkService = buildTextMarkServiceOver(foliateReaderRepository as never, flutterChannelDataSource);
+        buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, buildBookTextDocumentRepository());
         return [foliateReaderRepository, left, right];
     }
 

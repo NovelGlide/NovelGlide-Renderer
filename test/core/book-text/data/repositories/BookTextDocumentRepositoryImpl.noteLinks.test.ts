@@ -1,11 +1,10 @@
-import type { View } from '@foliate/view.js';
+import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { LinkedBookFile, openLinkedBookAsync } from '../../../../support/LinkedBookFake';
+import { buildBookTextDocumentRepository, buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 
-const blockReader = new BookTextBlockDataSource();
+const bookTextBlockDataSource = buildBookTextBlockDataSource();
 
 /*
  * A link that is not marked as a footnote reference is not read when the
@@ -38,10 +37,10 @@ async function readChapterOneAsync(
 }
 
 /** The read text of each block of section 0 of [book], laid out from [bodyHtml]. */
-async function readLaidOutAsync(book: View['book'], bodyHtml: string): Promise<string[]> {
+async function readLaidOutAsync(book: FoliateBook, bodyHtml: string): Promise<string[]> {
     const { doc } = layOut(bodyHtml);
-    const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(doc, book, 0);
-    return blocks.map((block) => blockReader.readBlock(block).text);
+    const blocks = await buildBookTextDocumentRepository().listBlocksAsync(doc, book, 0);
+    return blocks.map((block) => bookTextBlockDataSource.readBlock(block).text);
 }
 
 afterEach(() => {
@@ -138,13 +137,13 @@ describe('BookTextDocumentRepositoryImpl — a link that leads to a note', () =>
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextDocumentRepositoryImpl();
-        await readableFinder.listBlocksAsync(layOut(body).doc, book, 0);
+        const bookTextDocumentRepository = buildBookTextDocumentRepository();
+        await bookTextDocumentRepository.listBlocksAsync(layOut(body).doc, book, 0);
 
         // Another laid-out document of the chapter, as a preload slot's.
-        const blocks = await readableFinder.listBlocksAsync(layOut(body).doc, book, 0);
+        const blocks = await bookTextDocumentRepository.listBlocksAsync(layOut(body).doc, book, 0);
 
-        expect(blocks.map((block) => blockReader.readBlock(block).text)).toEqual(['一。二。']);
+        expect(blocks.map((block) => bookTextBlockDataSource.readBlock(block).text)).toEqual(['一。二。']);
         expect(parse).toHaveBeenCalledTimes(1);
     });
 
@@ -152,14 +151,14 @@ describe('BookTextDocumentRepositoryImpl — a link that leads to a note', () =>
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextDocumentRepositoryImpl();
+        const bookTextDocumentRepository = buildBookTextDocumentRepository();
         const { doc } = layOut(body);
-        await readableFinder.listBlocksAsync(doc, book, 0);
+        await bookTextDocumentRepository.listBlocksAsync(doc, book, 0);
 
-        readableFinder.forgetJudgements();
-        const blocks = await readableFinder.listBlocksAsync(doc, book, 0);
+        bookTextDocumentRepository.forgetJudgements();
+        const blocks = await bookTextDocumentRepository.listBlocksAsync(doc, book, 0);
 
-        expect(blocks.map((block) => blockReader.readBlock(block).text)).toEqual(['一。二。']);
+        expect(blocks.map((block) => bookTextBlockDataSource.readBlock(block).text)).toEqual(['一。二。']);
         expect(parse).toHaveBeenCalledTimes(1);
     });
 
@@ -167,14 +166,14 @@ describe('BookTextDocumentRepositoryImpl — a link that leads to a note', () =>
         const body = '<p>一。<a href="notes.xhtml#en1">1</a>二。</p>';
         const book = await openLinkedBookAsync([new LinkedBookFile('c1.xhtml', body), NOTES]);
         const parse = jest.spyOn(book.sections[1], 'createDocument');
-        const readableFinder = new BookTextDocumentRepositoryImpl();
+        const bookTextDocumentRepository = buildBookTextDocumentRepository();
 
         const both = await Promise.all([
-            readableFinder.listBlocksAsync(layOut(body).doc, book, 0),
-            readableFinder.listBlocksAsync(layOut(body).doc, book, 0),
+            bookTextDocumentRepository.listBlocksAsync(layOut(body).doc, book, 0),
+            bookTextDocumentRepository.listBlocksAsync(layOut(body).doc, book, 0),
         ]);
 
-        expect(both.map((blocks) => blocks.map((block) => blockReader.readBlock(block).text)))
+        expect(both.map((blocks) => blocks.map((block) => bookTextBlockDataSource.readBlock(block).text)))
             .toEqual([['一。二。'], ['一。二。']]);
         expect(parse).toHaveBeenCalledTimes(1);
     });

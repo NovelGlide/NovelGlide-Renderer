@@ -3,7 +3,7 @@ import { ReadingPositionService } from '@src/features/reading-position/domain/se
 /** The service's TOC breadcrumb search, which `onPositionChanged` sends as the breadcrumb. */
 const breadcrumbBuilder = {
     findBreadcrumb: (toc: unknown, href: string): string | null => (
-        new ReadingPositionService({ readingPositionHostRepository: {} as never, foliateReaderRepository: {} as never }) as any
+        new ReadingPositionService({} as never, {} as never) as any
     )._findBreadcrumb(toc, href),
 };
 

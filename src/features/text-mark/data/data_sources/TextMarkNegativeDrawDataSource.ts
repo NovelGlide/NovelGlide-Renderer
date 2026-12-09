@@ -1,17 +1,7 @@
-import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
+import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
-
-/**
- * The part of [piece] outside [box], cut the way the document's lines run:
- * {@link BookTextViewportRectEntity.splitAroundInRows} across,
- * {@link BookTextViewportRectEntity.splitAroundInColumns} down a vertical page.
- */
-type TextMarkPieceSplitter = (
-    piece: BookTextViewportRectEntity,
-    box: DOMRectReadOnly,
-) => BookTextViewportRectEntity[];
 
 /**
  * How far each box reaches past its text on every side: half the 6 px stroke
@@ -29,7 +19,7 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The negative of one range of a section document: a group
+ * The negative of a range of a section document: a group
  * filled white and blended by `difference`, so the page under it, the text
  * and the page colour behind it alike, is inverted, over one closed box per
  * piece of the range's text. The boxes are read from the layout on each
@@ -76,71 +66,66 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
  * across the whole box, and the characters in it go with it.
  */
 export class TextMarkNegativeDrawDataSource {
-    private readonly _blockReader = new BookTextBlockDataSource();
-    private readonly _range: Range;
-
-    private readonly _readingAidAreas: TextMarkReadingAidAreasEntity;
-
-    constructor(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity) {
-        this._range = range;
-        this._readingAidAreas = readingAidAreas;
-    }
+    constructor(private readonly _bookTextBlockDataSource: BookTextBlockDataSource) {}
 
     /**
-     * The elements holding the text of the range the negative inverts, each
+     * The elements holding the text of [range] the negative inverts, each
      * once, in document order: the parent of each of its text nodes, the
      * readings a book writes and the text of an `svg` left out. Read from the
      * document alone, never the layout, so erasing finds the elements
      * painting found.
      */
-    findElementsHoldingText(): Element[] {
-        const elements = this._findTextNodes(this._range)
+    findElementsHoldingText(range: Range): Element[] {
+        const elements = this._findTextNodes(range)
             .filter((node) => this._isMarkableText(node))
             // A text node in a section document's body has a parent element.
             .map((node) => node.parentElement!);
         return [...new Set(elements)];
     }
 
-    /** The range's negative, from the layout now; an empty group when none of its text shows. */
-    draw(): SVGGElement {
+    /**
+     * [range]'s negative, from the layout now, reaching over or around what
+     * [readingAidAreas] gives; an empty group when none of its text shows.
+     */
+    draw(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity): SVGGElement {
         const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
         group.setAttribute('fill', '#fff');
         group.style.setProperty('mix-blend-mode', 'difference');
         const path = document.createElementNS(SHARED_SVG_NAMESPACE, 'path');
-        path.setAttribute('d', this._findShownBoxes().map((box) => this._buildBoxPathData(box)).join(''));
+        path.setAttribute('d', this._findShownBoxes(range, readingAidAreas).map((box) => this._buildBoxPathData(box)).join(''));
         group.append(path);
         return group;
     }
 
     /**
-     * The boxes of every piece of the range's text that shows, cut to what
+     * The boxes of every piece of [range]'s text that shows, cut to what
      * its ancestors leave, around the readings and pictures beside it and
-     * around the readings the reading aid draws above it.
+     * around the readings the reading aid draws above it ([readingAidAreas]).
      */
-    private _findShownBoxes(): BookTextViewportRectEntity[] {
-        const isDrawingZhuyin = this._readingAidAreas.isDrawingZhuyinInDocument;
+    private _findShownBoxes(
+        range: Range,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
+    ): BookTextViewportRectEntity[] {
+        const isDrawingZhuyin = readingAidAreas.isDrawingZhuyinInDocument;
         // A range of a section document starts in a node of it.
-        const doc = this._range.startContainer.ownerDocument!;
+        const doc = range.startContainer.ownerDocument!;
         // Whether the body computes to `vertical-rl` reads the computed style, which
         // forces a layout; the same expression is in `FoliateReaderRepository` and
         // `ReadingAidService`.
         const isVertical = doc.defaultView
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';
-        const splitAround: TextMarkPieceSplitter = isVertical
-            ? (piece, box) => piece.splitAroundInColumns(box)
-            : (piece, box) => piece.splitAroundInRows(box);
-        const aboveReadingBoxes = this._readingAidAreas.findAboveReadingBoxes(doc);
+        const aboveReadingBoxes = readingAidAreas.findAboveReadingBoxes(doc);
         const aboveReadingBounds = this._buildBoundingBox(aboveReadingBoxes);
         // Each block's floated pictures, found once in this draw.
         const floatBoxesByBlock = new Map<Element, DOMRect[]>();
-        return this._findNodeRanges()
+        return this._findNodeRanges(range)
             .filter((nodeRange) => {
                 const node = nodeRange.startContainer as Text;
-                return this._isMarkableText(node) && this._blockReader.isShown(node);
+                return this._isMarkableText(node) && this._bookTextBlockDataSource.isShown(node);
             })
             .flatMap((nodeRange) => {
                 const node = nodeRange.startContainer as Text;
-                const uncutArea = this._blockReader.findUncutArea(nodeRange);
+                const uncutArea = this._bookTextBlockDataSource.findUncutArea(nodeRange);
                 const besideBoxes = this._findBoxesBeside(
                     nodeRange,
                     floatBoxesByBlock,
@@ -149,18 +134,18 @@ export class TextMarkNegativeDrawDataSource {
                 // out, or it would invert a band of empty page.
                 return this._findCharacterBoxes(nodeRange).flatMap((glyphBox) => {
                     const box = isDrawingZhuyin
-                        ? this._reachOverZhuyinColumn(node, glyphBox)
+                        ? this._reachOverZhuyinColumn(node, glyphBox, readingAidAreas)
                         : glyphBox;
                     return this._cutOutBoxesBeside(
                         uncutArea.cutTo(this._buildStrokeOutsetBox(box)),
                         this._buildViewportRect(glyphBox),
                         besideBoxes,
-                        splitAround,
+                        isVertical,
                     ).flatMap((piece) => this._cutOutAboveReadings(
                         piece,
                         aboveReadingBoxes,
                         aboveReadingBounds,
-                        splitAround,
+                        isVertical,
                     ));
                 });
             })
@@ -168,11 +153,10 @@ export class TextMarkNegativeDrawDataSource {
     }
 
     /**
-     * One range per text node the range holds a character of, over those
+     * One range per text node [range] holds a character of, over those
      * characters, in document order.
      */
-    private _findNodeRanges(): Range[] {
-        const range = this._range;
+    private _findNodeRanges(range: Range): Range[] {
         return this._findTextNodes(range)
             .map((node) => this._buildNodeRange(
                 node,
@@ -251,7 +235,7 @@ export class TextMarkNegativeDrawDataSource {
         if (found !== undefined) {
             return found;
         }
-        const boxes = this._blockReader.findPicturesUnder(block)
+        const boxes = this._bookTextBlockDataSource.findPicturesUnder(block)
             .filter((picture) => view.getComputedStyle(picture).getPropertyValue('float') !== 'none')
             .map((picture) => picture.getBoundingClientRect());
         floatBoxesByBlock.set(block, boxes);
@@ -261,16 +245,20 @@ export class TextMarkNegativeDrawDataSource {
     /**
      * [box], a box of [node] on one line holding a character, reaching right
      * over the zhuyin column the reading aid draws beside its characters
-     * (`findZhuyinColumnBox`), where that column ends further right
-     * than the box.
+     * (`findZhuyinColumnBox` of [readingAidAreas]), where that column ends
+     * further right than the box.
      */
-    private _reachOverZhuyinColumn(node: Text, box: DOMRect): DOMRect {
+    private _reachOverZhuyinColumn(
+        node: Text,
+        box: DOMRect,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
+    ): DOMRect {
         // A text node with boxes sits in an element of a document a frame shows.
         const style = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
         const fontSize = parseFloat(style.fontSize);
         // `normal` parses as NaN: no spacing, as the reading aid reads it.
         const letterSpacing = parseFloat(style.letterSpacing) || 0;
-        const column = this._readingAidAreas.findZhuyinColumnBox(box, fontSize, letterSpacing);
+        const column = readingAidAreas.findZhuyinColumnBox(box, fontSize, letterSpacing);
         const right = Math.max(box.right, column.right);
         return new DOMRect(box.left, box.top, right - box.left, box.height);
     }
@@ -323,14 +311,14 @@ export class TextMarkNegativeDrawDataSource {
      * its picture.
      */
     private _isMarkableText(node: Text): boolean {
-        return !this._blockReader.isUnderRubyReading(node)
-            && !this._blockReader.isUnderSvg(node);
+        return !this._bookTextBlockDataSource.isUnderRubyReading(node)
+            && !this._bookTextBlockDataSource.isUnderSvg(node);
     }
 
     /** Whether an ancestor of [node] is a picture. */
     private _isInsidePicture(node: Node): boolean {
         for (let at = node.parentElement; at !== null; at = at.parentElement) {
-            if (this._blockReader.isPicture(at)) {
+            if (this._bookTextBlockDataSource.isPicture(at)) {
                 return true;
             }
         }
@@ -346,7 +334,7 @@ export class TextMarkNegativeDrawDataSource {
         }
         const walker = node.ownerDocument.createTreeWalker(ruby, NodeFilter.SHOW_TEXT);
         for (let at = walker.nextNode(); at !== null; at = walker.nextNode()) {
-            if (this._blockReader.isUnderRubyReading(at)) {
+            if (this._bookTextBlockDataSource.isUnderRubyReading(at)) {
                 yield* this._findNodeCharacterBoxes(at as Text);
             }
         }
@@ -363,7 +351,7 @@ export class TextMarkNegativeDrawDataSource {
         if (this._isInsidePicture(at)) {
             return NodeFilter.FILTER_REJECT;
         }
-        return at.nodeType === Node.TEXT_NODE || this._blockReader.isPicture(at)
+        return at.nodeType === Node.TEXT_NODE || this._bookTextBlockDataSource.isPicture(at)
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_SKIP;
     }
@@ -388,7 +376,7 @@ export class TextMarkNegativeDrawDataSource {
             // The only element the walk yields is a picture.
             if (at.nodeType === Node.ELEMENT_NODE) {
                 yield (at as Element).getBoundingClientRect();
-            } else if (this._blockReader.isUnderRubyReading(at)) {
+            } else if (this._bookTextBlockDataSource.isUnderRubyReading(at)) {
                 yield* this._findNodeCharacterBoxes(at as Text);
             } else if (this._findNodeCharacterBoxes(at as Text).length > 0) {
                 yield* this._findRubyReadingBoxes(at as Text);
@@ -431,6 +419,20 @@ export class TextMarkNegativeDrawDataSource {
     }
 
     /**
+     * The part of [piece] outside [box], cut the way the document's lines run:
+     * {@link BookTextViewportRectEntity.splitAroundInRows} across,
+     * {@link BookTextViewportRectEntity.splitAroundInColumns} down a vertical
+     * page ([isVertical]).
+     */
+    private _splitAround(
+        piece: BookTextViewportRectEntity,
+        box: DOMRectReadOnly,
+        isVertical: boolean,
+    ): BookTextViewportRectEntity[] {
+        return isVertical ? piece.splitAroundInColumns(box) : piece.splitAroundInRows(box);
+    }
+
+    /**
      * [box], one box of a node's text reaching out, with every one of
      * [besideBoxes] beside the text cut out of it: at most four pieces per box
      * cut out. One that meets [glyphBox], the box of the characters themselves,
@@ -441,12 +443,14 @@ export class TextMarkNegativeDrawDataSource {
         box: BookTextViewportRectEntity,
         glyphBox: BookTextViewportRectEntity,
         besideBoxes: readonly DOMRect[],
-        splitAround: TextMarkPieceSplitter,
+        isVertical: boolean,
     ): BookTextViewportRectEntity[] {
         return besideBoxes
             .filter((beside) => glyphBox.cutTo(beside).isTooSlimToSee)
             .reduce(
-                (pieces, beside) => pieces.flatMap((piece) => splitAround(piece, beside)),
+                (pieces, beside) => pieces.flatMap((piece) => (
+                    this._splitAround(piece, beside, isVertical)
+                )),
                 [box],
             );
     }
@@ -474,13 +478,15 @@ export class TextMarkNegativeDrawDataSource {
         piece: BookTextViewportRectEntity,
         readingBoxes: readonly DOMRect[],
         readingBounds: DOMRect | null,
-        splitAround: TextMarkPieceSplitter,
+        isVertical: boolean,
     ): BookTextViewportRectEntity[] {
         if (readingBounds === null || !piece.hasOverlapWith(readingBounds)) {
             return [piece];
         }
         return readingBoxes.reduce(
-            (pieces, reading) => pieces.flatMap((part) => splitAround(part, reading)),
+            (pieces, reading) => pieces.flatMap((part) => (
+                this._splitAround(part, reading, isVertical)
+            )),
             [piece],
         );
     }

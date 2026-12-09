@@ -4,7 +4,7 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageDataSource } from '@src/core/foliate/data/data_sources/FoliateVoicePageDataSource';
+import { FakeVoicePageFollower } from '../../../../support/FakeVoicePageFollower';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -120,7 +120,7 @@ class FakeFollowReaderRepository {
 
     readonly isPageMoving = false;
 
-    private readonly _follower = new FoliateVoicePageDataSource(this as never);
+    private readonly _follower = new FakeVoicePageFollower(this as never);
 
     findShownSectionIndex(): number | null {
         const [active] = this.view.renderer.getContents();

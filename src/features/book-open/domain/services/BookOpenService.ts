@@ -4,24 +4,11 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { PageNavigationService } from '../../../page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 
-/** What the container hands a `BookOpenService`. */
-export interface BookOpenServiceDependencies {
-    readonly bookOpenHostRepository: BookOpenHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly readAloudService: ReadAloudService;
-    readonly pageNavigationService: PageNavigationService;
-}
-
 /**
  * Opens the book: Flutter's `main` route, and what it tells Flutter while it
  * does — `loadDone`, `loadFailed` and `chapterLoadFailed`.
  */
 export class BookOpenService {
-    private readonly _bookOpenHostRepository: BookOpenHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _readAloudService: ReadAloudService;
-    private readonly _pageNavigationService: PageNavigationService;
-
     /** Whether `main` has sent `loadDone`, so the Dart reader is in its loaded state. */
     private _isLoadDone: boolean = false;
 
@@ -39,18 +26,13 @@ export class BookOpenService {
      */
     private readonly _toldChapterLoadFailures = new Set<string>();
 
-    constructor({
-        bookOpenHostRepository,
-        foliateReaderRepository,
-        readAloudService,
-        pageNavigationService,
-    }: BookOpenServiceDependencies) {
-        this._bookOpenHostRepository = bookOpenHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._readAloudService = readAloudService;
-        this._pageNavigationService = pageNavigationService;
-
-        bookOpenHostRepository.listenMain(this._openBookAsync.bind(this));
+    constructor(
+        private readonly _bookOpenHostRepository: BookOpenHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readAloudService: ReadAloudService,
+        private readonly _pageNavigationService: PageNavigationService,
+    ) {
+        this._bookOpenHostRepository.listenMain(this._openBookAsync.bind(this));
     }
 
     /**

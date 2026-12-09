@@ -2,6 +2,7 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeReadingAidService } from '../../../../support/FakeReadingAidService';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { BookTextViewportRectEntity } from '@src/core/book-text/domain/entities/BookTextViewportRectEntity';
 import { FLOWED_PAGE_WIDTH, layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions, FakeBox, FakePageBox } from '../../../../support/FakeLayout';
@@ -60,6 +61,9 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
  * a vertical one (the document's body `vertical-rl`), so the sub-pixel gap
  * between two readings side by side drops no slice of the characters.
  */
+
+/** The data source under test, built as the container builds it. */
+const textMarkNegativeDrawDataSource = new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource());
 
 /** The read-aloud layer's first overlayer key, as `TextMarkDrawingRepositoryImpl` writes it. */
 const FIRST_KEY = 'ng-read-aloud:0';
@@ -187,10 +191,9 @@ class DrawnPage extends FakeReadingAidService {
      * what it drew: foliate appends a key's drawing last on each add.
      */
     register(range: Range, key: string = FIRST_KEY): Element {
-        const negativeDrawer = new TextMarkNegativeDrawDataSource(range, this as never);
         const start = range.cloneRange();
         start.collapse(true);
-        this.overlayer.add(key, start, () => negativeDrawer.draw());
+        this.overlayer.add(key, start, () => textMarkNegativeDrawDataSource.draw(range, this as never));
         return this.overlayer.element.lastElementChild!;
     }
 }
@@ -207,8 +210,10 @@ function readBoxEdges(group: Element): BoxEdges[] {
 
 /** The characters of [section] under each box [range] is drawn with. */
 function readTextsUnder(section: FakeLaidOutSection, range: Range): string[] {
-    const negativeDrawer = new TextMarkNegativeDrawDataSource(range, new FakeReadingAidService() as never);
-    return readTextsUnderDrawing(section.doc, () => negativeDrawer.draw());
+    return readTextsUnderDrawing(
+        section.doc,
+        () => textMarkNegativeDrawDataSource.draw(range, new FakeReadingAidService() as never),
+    );
 }
 
 /**
@@ -1164,8 +1169,10 @@ describe('TextMarkNegativeDrawDataSource', () => {
 
             expect(outerRight).toBeGreaterThan(40);
             expect(readBoxEdges(page.register(range))).toEqual([[0, 0, roundEdge(outerRight + OUTSET), 10 + OUTSET]]);
-            const negativeDrawer = new TextMarkNegativeDrawDataSource(range, new FakeReadingAidService(true) as never);
-            expect(readTextsUnderDrawing(section.doc, () => negativeDrawer.draw())).toEqual(['甲乙丙丁']);
+            expect(readTextsUnderDrawing(
+                section.doc,
+                () => textMarkNegativeDrawDataSource.draw(range, new FakeReadingAidService(true) as never),
+            )).toEqual(['甲乙丙丁']);
         });
 
         // The book's own rt sits right of its base, where the zhuyin column

@@ -4,18 +4,9 @@ import type { SearchHostRepository } from '../../domain/repositories/SearchHostR
 import { SearchResultDto } from '../data_transfer_objects/SearchResultDto';
 import { SearchResultListDto } from '../data_transfer_objects/SearchResultListDto';
 
-/** What the container hands a `SearchHostRepositoryImpl`. */
-export interface SearchHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The search's routes on Flutter's channel. Each payload is handed on as Flutter sent it. */
 export class SearchHostRepositoryImpl implements SearchHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: SearchHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenSearchInWholeBook(onSearch: (query: string) => Promise<void>): void {
         this._flutterChannelDataSource.register('searchInWholeBook', (data: unknown) => onSearch(data as string));

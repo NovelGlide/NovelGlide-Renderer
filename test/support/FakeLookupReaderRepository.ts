@@ -1,4 +1,4 @@
-import { FoliateFrameScaleDataSource } from '@src/core/foliate/data/data_sources/FoliateFrameScaleDataSource';
+import { buildFoliateFixedLayoutDataSource } from './CoreParts';
 import { FakeLoadedContent } from './FakeLoadedContent';
 
 /** The paginator: the sections it holds, which a test may change with `getContents.mockReturnValue`. */
@@ -31,7 +31,7 @@ class FakeLookupView {
 export class FakeLookupReaderRepository {
     readonly view: FakeLookupView;
 
-    private readonly _frameScaleDataSource = new FoliateFrameScaleDataSource();
+    private readonly _foliateFixedLayoutDataSource = buildFoliateFixedLayoutDataSource();
 
     constructor(contents: FakeLoadedContent[] = [], cfi: string = 'epubcfi(/6/4!/4/2/1:0)') {
         this.view = new FakeLookupView(contents, cfi);
@@ -39,6 +39,6 @@ export class FakeLookupReaderRepository {
 
     /** The frame's scale, read as the real repository reads it. */
     readFrameScale(doc: Document): number {
-        return this._frameScaleDataSource.readScale(doc);
+        return this._foliateFixedLayoutDataSource.readFrameScale(doc);
     }
 }

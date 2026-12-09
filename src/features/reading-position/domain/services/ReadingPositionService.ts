@@ -7,12 +7,6 @@ import type { FoliatePositionListener } from '../../../../core/foliate/domain/re
 import type { FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateWritingModeListener } from '../../../../core/foliate/domain/repositories/FoliateWritingModeListener';
 
-/** What the container hands a `ReadingPositionService`. */
-export interface ReadingPositionServiceDependencies {
-    readonly readingPositionHostRepository: ReadingPositionHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-}
-
 /**
  * Tells Flutter where the reader is and when it has painted: `setState`,
  * `setWritingMode`, `paintConfirmed` and `layoutSettled`. It registers no
@@ -21,16 +15,10 @@ export interface ReadingPositionServiceDependencies {
  */
 export class ReadingPositionService implements
     FoliateWritingModeListener, FoliatePositionListener, FoliatePaintConfirmedListener {
-    private readonly _readingPositionHostRepository: ReadingPositionHostRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-
-    constructor({
-        readingPositionHostRepository,
-        foliateReaderRepository,
-    }: ReadingPositionServiceDependencies) {
-        this._readingPositionHostRepository = readingPositionHostRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-    }
+    constructor(
+        private readonly _readingPositionHostRepository: ReadingPositionHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {}
 
     onWritingModeChanged(isVerticalRl: boolean): void {
         this._readingPositionHostRepository.sendWritingMode(isVerticalRl);
@@ -40,9 +28,7 @@ export class ReadingPositionService implements
         const { detail } = position;
         const { tocItem } = detail;
         const breadcrumb: string | null = tocItem
-            ? this._findBreadcrumb(
-                this._foliateReaderRepository.view.book.toc, tocItem.href,
-            )
+            ? this._findBreadcrumb(this._foliateReaderRepository.view.book.toc ?? [], tocItem.href)
             : '';
 
         this._readingPositionHostRepository.sendState(new ReadingPositionStateEntity(

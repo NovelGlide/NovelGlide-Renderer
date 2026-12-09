@@ -4,22 +4,13 @@ import { ImageTapReleaseEntity } from '../../domain/entities/ImageTapReleaseEnti
 import type { ImageTapImageRepository } from '../../domain/repositories/ImageTapImageRepository';
 import type { ImageTapPointerListener } from '../../domain/repositories/ImageTapPointerListener';
 
-/** What the container hands an `ImageTapImageRepositoryImpl`. */
-export interface ImageTapImageRepositoryImplDependencies {
-    readonly foliateBlobDataSource: FoliateBlobDataSource;
-}
-
 /**
  * Reads a picture's bytes the CSP way (gotcha #15, #18): a `blob:` URL from
  * the Blob foliate registered when it minted the URL, never `fetch(blob:)`;
  * anything else by a same-origin fetch.
  */
 export class ImageTapImageRepositoryImpl implements ImageTapImageRepository {
-    private readonly _foliateBlobDataSource: FoliateBlobDataSource;
-
-    constructor({ foliateBlobDataSource }: ImageTapImageRepositoryImplDependencies) {
-        this._foliateBlobDataSource = foliateBlobDataSource;
-    }
+    constructor(private readonly _foliateBlobDataSource: FoliateBlobDataSource) {}
 
     listenImagePointers(doc: Document, listener: ImageTapPointerListener): void {
         // SVG `<image>` too: calibre's full-page covers wrap the picture in

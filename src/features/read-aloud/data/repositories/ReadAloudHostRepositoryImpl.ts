@@ -18,37 +18,28 @@ import { ReadAloudOffsetInRangeRequestDto } from '../data_transfer_objects/ReadA
 import { ReadAloudSentenceBeforeRequestDto } from '../data_transfer_objects/ReadAloudSentenceBeforeRequestDto';
 import { ReadAloudSentencesRequestDto } from '../data_transfer_objects/ReadAloudSentencesRequestDto';
 
-/** What the container hands a `ReadAloudHostRepositoryImpl`. */
-export interface ReadAloudHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** Read-aloud's routes on Flutter's channel. */
 export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: ReadAloudHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenSentences(onRequest: (request: ReadAloudSentencesRequestEntity) => void): void {
-        this._listenParsed('readAloudSentences', (data) => ReadAloudSentencesRequestDto.parse(data)?.toEntity() ?? null, onRequest);
+        this._listenParsed('readAloudSentences', (data) => ReadAloudSentencesRequestDto.parse(data)?.toEntity(), onRequest);
     }
 
     listenSentenceBefore(onRequest: (request: ReadAloudSentenceBeforeRequestEntity) => void): void {
-        this._listenParsed('readAloudSentenceBefore', (data) => ReadAloudSentenceBeforeRequestDto.parse(data)?.toEntity() ?? null, onRequest);
+        this._listenParsed('readAloudSentenceBefore', (data) => ReadAloudSentenceBeforeRequestDto.parse(data)?.toEntity(), onRequest);
     }
 
     listenElementRanges(onRequest: (request: ReadAloudElementRangesRequestEntity) => void): void {
-        this._listenParsed('readAloudElementRanges', (data) => ReadAloudElementRangesRequestDto.parse(data)?.toEntity() ?? null, onRequest);
+        this._listenParsed('readAloudElementRanges', (data) => ReadAloudElementRangesRequestDto.parse(data)?.toEntity(), onRequest);
     }
 
     listenOffsetInRange(onRequest: (request: ReadAloudOffsetInRangeRequestEntity) => void): void {
-        this._listenParsed('readAloudOffsetInRange', (data) => ReadAloudOffsetInRangeRequestDto.parse(data)?.toEntity() ?? null, onRequest);
+        this._listenParsed('readAloudOffsetInRange', (data) => ReadAloudOffsetInRangeRequestDto.parse(data)?.toEntity(), onRequest);
     }
 
     listenHighlight(onHighlight: (highlight: ReadAloudHighlightEntity) => void): void {
-        this._listenParsed('readAloudHighlight', (data) => ReadAloudHighlightDto.parse(data)?.toEntity() ?? null, onHighlight);
+        this._listenParsed('readAloudHighlight', (data) => ReadAloudHighlightDto.parse(data)?.toEntity(), onHighlight);
     }
 
     listenClearHighlight(onClear: () => void): void {
@@ -60,7 +51,7 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
     }
 
     listenFollowCfi(onFollow: (cfi: string) => void): void {
-        this._listenParsed('narrationFollowCfi', (data) => ReadAloudFollowCfiDto.parse(data)?.cfi ?? null, onFollow);
+        this._listenParsed('narrationFollowCfi', (data) => ReadAloudFollowCfiDto.parse(data)?.cfi, onFollow);
     }
 
     sendReply(route: string, reply: ReadAloudReplyEntity): void {
@@ -87,16 +78,17 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
     }
 
     /**
-     * Registers [route], handing [onValue] what [parse] reads; a malformed payload is warned of and
-     * dropped.
+     * Registers [route], handing [onValue] what [parse] reads; a malformed
+     * payload, which [parse] reads as nothing, is warned of and dropped.
      */
     private _listenParsed<T>(
         route: string,
-        parse: (data: unknown) => T | null, onValue: (value: T) => void,
+        parse: (data: unknown) => T | undefined,
+        onValue: (value: T) => void,
     ): void {
         this._flutterChannelDataSource.register(route, (data: unknown) => {
             const value = parse(data);
-            if (value === null) {
+            if (value === undefined) {
                 console.warn(`${route}: malformed payload`);
                 return;
             }

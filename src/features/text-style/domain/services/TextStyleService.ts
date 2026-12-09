@@ -4,14 +4,6 @@ import type { ReadingAidService } from '../../../reading-aid/domain/services/Rea
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
 import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
-/** What the container hands a `TextStyleService`. */
-export interface TextStyleServiceDependencies {
-    readonly textStyleDocumentRepository: TextStyleDocumentRepository;
-    readonly textStyleHostRepository: TextStyleHostRepository;
-    readonly foliateReaderRepository: FoliateReaderRepository;
-    readonly readingAidService: ReadingAidService;
-}
-
 /** The class every document's root takes while text is justified. */
 const JUSTIFIED_ROOT_CLASS = 'reader-justified';
 
@@ -22,29 +14,21 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
  * document when one changes, and on a document when it loads.
  */
 export class TextStyleService {
-    private readonly _textStyleDocumentRepository: TextStyleDocumentRepository;
-    private readonly _foliateReaderRepository: FoliateReaderRepository;
-    private readonly _readingAidService: ReadingAidService;
-
     private _fontColor: string = 'unset';
     private _fontSize: number = 16;
     private _lineHeight: number = 1.5;
     private _isJustified: boolean = false;
 
-    constructor({
-        textStyleDocumentRepository,
-        textStyleHostRepository,
-        foliateReaderRepository,
-        readingAidService,
-    }: TextStyleServiceDependencies) {
-        this._textStyleDocumentRepository = textStyleDocumentRepository;
-        this._foliateReaderRepository = foliateReaderRepository;
-        this._readingAidService = readingAidService;
-
-        textStyleHostRepository.listenFontColor(this._onSetFontColor.bind(this));
-        textStyleHostRepository.listenFontSize(this._onSetFontSize.bind(this));
-        textStyleHostRepository.listenLineHeight(this._onSetLineHeight.bind(this));
-        textStyleHostRepository.listenJustified(this._onSetJustified.bind(this));
+    constructor(
+        private readonly _textStyleDocumentRepository: TextStyleDocumentRepository,
+        private readonly _textStyleHostRepository: TextStyleHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidService: ReadingAidService,
+    ) {
+        this._textStyleHostRepository.listenFontColor(this._applyFontColor.bind(this));
+        this._textStyleHostRepository.listenFontSize(this._applyFontSize.bind(this));
+        this._textStyleHostRepository.listenLineHeight(this._applyLineHeight.bind(this));
+        this._textStyleHostRepository.listenJustified(this._applyJustified.bind(this));
     }
 
     /**
@@ -83,7 +67,7 @@ export class TextStyleService {
         }
     }
 
-    private _onSetFontColor(color: string): void {
+    private _applyFontColor(color: string): void {
         if (color !== this._fontColor) {
             this._fontColor = color;
             this.applyStyleToLoadedDocuments();
@@ -94,7 +78,7 @@ export class TextStyleService {
         }
     }
 
-    private _onSetFontSize(fontSize: number): void {
+    private _applyFontSize(fontSize: number): void {
         if (fontSize === this._fontSize) {
             return;
         }
@@ -102,7 +86,7 @@ export class TextStyleService {
         this._relayoutAfterDrag();
     }
 
-    private _onSetLineHeight(lineHeight: number): void {
+    private _applyLineHeight(lineHeight: number): void {
         if (lineHeight === this._lineHeight) {
             return;
         }
@@ -119,7 +103,7 @@ export class TextStyleService {
      * `book-content.sass` only matches when the class is present, so
      * toggling the root class is the entire mechanism.
      */
-    private _onSetJustified(isJustified: boolean): void {
+    private _applyJustified(isJustified: boolean): void {
         if (isJustified === this._isJustified) {
             return;
         }
@@ -141,8 +125,8 @@ export class TextStyleService {
      */
     private _relayoutAfterDrag(): void {
         this.applyStyleToLoadedDocuments();
-        const reader = this._foliateReaderRepository;
-        if (reader.view.renderer && !reader.isFixedLayout) {
+        const { view, isFixedLayout } = this._foliateReaderRepository;
+        if (view.renderer && !isFixedLayout) {
             this._readingAidService.handleBaseStyleChanging();
             this._foliateReaderRepository.startLayoutSettleTimer();
         }

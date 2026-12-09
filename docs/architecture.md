@@ -25,14 +25,14 @@ waives them. The folders are written down here and nowhere else.
 
 | Folder | Holds |
 |---|---|
-| `domain/entities/` | Plain values the domain passes around; a class ends in `Entity`, an enum in `Enum` |
+| `domain/entities/` | Plain values the domain passes around; a class ends in `Entity`, an enum in `Enum`; no interface: a value with fields is a class |
 | `domain/exceptions/` | The module's errors; a class ends in `Error` (the shared config's `require-error-suffix` asks it of every error class, so not `Exception` as in Dart) |
 | `domain/repositories/` | Interfaces only: what the domain needs of the world (the host, foliate, the dictionaries), ending in `Repository`, and the `Listener` interfaces a repository calls |
-| `domain/services/` | The module's Services only: each class ends in `Service`, with its `Dependencies` interface; nothing else is declared there |
-| `domain/services/<module>/` | Pure logic a Service builds with `new` (language rules, sentence splitting), in a folder named after its own module; a class is named by role (`Finder`, `Splitter`, …), never `Service` or an ending another folder owns. It reaches the world only through a repository interface it is handed, as a Service does |
-| `data/data_sources/` | What touches I/O or foliate directly; a class ends in `DataSource` |
+| `domain/services/` | The module's Services only: each class ends in `Service`; nothing else is declared there |
+| `domain/services/<module>/` | Pure logic a Service is handed (language rules, the reading finders), in a folder named after its own module; a class is named by role (`Finder`, `Splitter`, …), never `Service` or an ending another folder owns. It reaches the world only through a repository interface it is handed, as a Service does |
+| `data/data_sources/` | The low-level I/O on one outside thing (foliate's view or book, a document's DOM and layout, the host channel, the reader server); a class ends in `DataSource`; no interface |
 | `data/data_transfer_objects/` | The wire shapes of the host bridge, each parsing its payload and mapping to an entity; ends in `Dto` |
-| `data/repositories/` | The implementations, `<Name>RepositoryImpl` |
+| `data/repositories/` | The implementations, `<Name>RepositoryImpl`; no interface |
 | `types/` | `.d.ts` files only: shapes that are not ours (foliate-js, kuromoji, the host's `window.appApi`) |
 
 A module holds only the folders it needs; a file sits in one of them, never
@@ -63,9 +63,22 @@ reading aid's answers to the text-mark drawing without the drawing holding
 
 A name is `<Prefix><Concept><Kind>`; Prefix is the module's PascalCase
 (`read-aloud/` is `ReadAloud…`, `app/` is `App…`). Every exported class,
-interface, enum and type follows it, not only the file name. A
-`<Name>Dependencies` interface (the one object the container hands a class)
-is free of the folder's ending.
+interface, enum and type follows it, not only the file name. A method or
+function name starts with a verb (`find…`, `read…`, `build…`, `is…`); a
+getter is a noun. A field holding a part is named after the part's class
+(`_bookTextBlockDataSource`), never a role alias.
+
+## Building the parts
+
+Every part with behaviour (data source, repository, Service, a part in
+`domain/services/<module>/`) is built only in `src/app/AppContainer.ts`, one
+singleton each, and takes its collaborators as constructor parameters: no
+`…Dependencies` interface, no `new` of a part inside a class, no static
+factory, no part built per call with data in its constructor. A helper of
+one or two methods is not a data source: it is a private method of the class
+that uses it, or a method of the data source that works on the same thing.
+A type is named: no indexed access type (`View['book']` is `FoliateBook`),
+no tuple, no object literal type standing for a value.
 
 ## Dependency direction
 
@@ -101,7 +114,7 @@ is free of the folder's ending.
 
 | Rule | Blocks |
 |---|---|
-| `novel-glide/name-matches-folder` | A file outside the folders above; an exported class, interface, enum or type not starting with the module's Prefix; the endings of the table above; a `types/` file that is not `.d.ts`; an export form other than the two allowed below |
+| `novel-glide/name-matches-folder` | A file outside the folders above; an exported class, interface, enum or type not starting with the module's Prefix; the endings of the table above; an exported interface in `domain/services/`, `domain/entities/`, `data/data_sources/` or `data/repositories/`; a `types/` file that is not `.d.ts`; an export form other than the two allowed below |
 | `novel-glide/module-boundary` | `core/` importing a feature; a module importing `app/`; a module importing another module's file outside its `domain/` and `types/`, except a `data/` file importing `core/`'s `data/` |
 | `novel-glide/layer-direction` | `domain/` importing `data/`; `data/` importing a Service; entities or exceptions importing a service or repository, a repository importing a service; a DTO importing a data source or repository; `domain/` importing a foliate value other than `@foliate/overlayer.js` |
 | `novel-glide/no-dom-in-domain` | In `core/` and `features/` `domain/`: a value reference to a browser global (`typeof x` in a type is free), or a member in its list of members only the DOM has, reached as `.x` or `['x']` |

@@ -1,18 +1,9 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { TextStyleHostRepository } from '../../domain/repositories/TextStyleHostRepository';
 
-/** What the container hands a `TextStyleHostRepositoryImpl`. */
-export interface TextStyleHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The text style's routes on Flutter's channel. */
 export class TextStyleHostRepositoryImpl implements TextStyleHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: TextStyleHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenFontColor(onFontColor: (color: string) => void): void {
         this._flutterChannelDataSource.register('setFontColor', (data: unknown) => onFontColor(data as string));

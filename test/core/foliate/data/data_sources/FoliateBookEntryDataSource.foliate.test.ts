@@ -121,7 +121,8 @@ async function loadSectionDocumentAsync(book: Awaited<ReturnType<FoliateBookEntr
 }
 
 it('loads a refused section as a blank page, so the reader can go to it', async () => {
-    const loader = await FoliateBookEntryDataSource.fetchAsync();
+    const loader = new FoliateBookEntryDataSource();
+    await loader.fetchListingAsync();
     const book = await loader.openBookAsync();
 
     const refused = await loadSectionDocumentAsync(book, 1);
@@ -132,7 +133,8 @@ it('loads a refused section as a blank page, so the reader can go to it', async 
 });
 
 it('loads the sections around it as they are, with no cause kept', async () => {
-    const loader = await FoliateBookEntryDataSource.fetchAsync();
+    const loader = new FoliateBookEntryDataSource();
+    await loader.fetchListingAsync();
     const book = await loader.openBookAsync();
 
     const before = await loadSectionDocumentAsync(book, 0);
@@ -165,7 +167,8 @@ class QuietMediaQuery {
 it('searches the whole book past the refused section, and finishes', async () => {
     Object.assign(global, { ResizeObserver: IdleResizeObserver });
     window.matchMedia = jest.fn(() => new QuietMediaQuery()) as never;
-    const loader = await FoliateBookEntryDataSource.fetchAsync();
+    const loader = new FoliateBookEntryDataSource();
+    await loader.fetchListingAsync();
     const book = await loader.openBookAsync();
     const view = document.createElement('foliate-view') as View;
     document.body.append(view);

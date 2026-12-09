@@ -1,22 +1,22 @@
-import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
 /**
  * Unit tests for what `ReadingAidZhReadingFinder`
- * (src/features/reading-aid/domain/services/ReadingAidZhReadingFinder.ts) gives the
- * tap-to-lookup, through the two Finders that extend it: the word of the
- * table at a tapped offset, and none before a table was received. Their
- * readings are in `ReadingAidZhuyinFinder.test.ts` and
- * `ReadingAidPinyinFinder.test.ts`.
+ * (src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder.ts) gives the
+ * tap-to-lookup, through the two Finders the container builds of it: the word of the
+ * table at a tapped offset, and none before a table was loaded. Their
+ * readings are in `ReadingAidZhReadingFinder.zhuyin.test.ts` and
+ * `ReadingAidZhReadingFinder.pinyin.test.ts`.
  */
 
-import { ReadingAidPinyinFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidPinyinFinder';
-import { ReadingAidZhuyinFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinFinder';
+import {
+    buildReadingAidPinyinReadingFinder, buildReadingAidZhuyinReadingFinder,
+} from '../../../../../support/ReadingAidParts';
 import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 import { makePinyinFinder, makeZhuyinFinder } from '../../../../../support/ReadingFinderFixtures';
 
 describe('ReadingAidZhReadingFinder — findToken', () => {
     it.each([
-        ['zhuyin', () => new ReadingAidZhuyinFinder(new ReadingAidDictionaryRepositoryImpl())],
-        ['pinyin', () => new ReadingAidPinyinFinder(new ReadingAidDictionaryRepositoryImpl())],
+        ['zhuyin', () => buildReadingAidZhuyinReadingFinder()],
+        ['pinyin', () => buildReadingAidPinyinReadingFinder()],
     ])('the %s Finder with no table found no word, and does not fail', (_name, makeFinder) => {
         const finder = makeFinder();
 

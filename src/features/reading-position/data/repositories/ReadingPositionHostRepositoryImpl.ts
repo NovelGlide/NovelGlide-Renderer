@@ -5,18 +5,9 @@ import { ReadingPositionPaintConfirmedDto } from '../data_transfer_objects/Readi
 import { ReadingPositionStateDto } from '../data_transfer_objects/ReadingPositionStateDto';
 import { ReadingPositionWritingModeDto } from '../data_transfer_objects/ReadingPositionWritingModeDto';
 
-/** What the container hands a `ReadingPositionHostRepositoryImpl`. */
-export interface ReadingPositionHostRepositoryImplDependencies {
-    readonly flutterChannelDataSource: FlutterChannelDataSource;
-}
-
 /** The reading position's messages on Flutter's channel. */
 export class ReadingPositionHostRepositoryImpl implements ReadingPositionHostRepository {
-    private readonly _flutterChannelDataSource: FlutterChannelDataSource;
-
-    constructor({ flutterChannelDataSource }: ReadingPositionHostRepositoryImplDependencies) {
-        this._flutterChannelDataSource = flutterChannelDataSource;
-    }
+    constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     sendWritingMode(isVerticalRl: boolean): void {
         this._flutterChannelDataSource.send('setWritingMode', new ReadingPositionWritingModeDto(isVerticalRl));

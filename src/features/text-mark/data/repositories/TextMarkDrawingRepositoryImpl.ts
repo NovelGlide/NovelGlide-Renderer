@@ -6,7 +6,7 @@ import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum'
 import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
-import { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
+import type { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
 
 /**
  * The variable that holds the page colour Flutter paints behind the WebView,
@@ -53,10 +53,7 @@ const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  * would show what the book hid.
  */
 export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository {
-    /** Whether a document can be painted: foliate has given it [overlayer]. */
-    canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer {
-        return overlayer !== null;
-    }
+    constructor(private readonly _textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource) {}
 
     /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
     paintLayerInDocument(
@@ -77,11 +74,14 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             if (range.collapsed) {
                 return;
             }
-            const drawing = new TextMarkNegativeDrawDataSource(range, readingAidAreas);
             const start = range.cloneRange();
             start.collapse(true);
-            overlayer.add(this._buildOverlayerKey(layer, index), start, () => drawing.draw());
-            drawing.findElementsHoldingText()
+            overlayer.add(
+                this._buildOverlayerKey(layer, index),
+                start,
+                () => this._textMarkNegativeDrawDataSource.draw(range, readingAidAreas),
+            );
+            this._textMarkNegativeDrawDataSource.findElementsHoldingText(range)
                 // Text a book hides with a transparent colour would show in
                 // the theme's.
                 .filter((element) => !new SharedCssColorEntity(
@@ -100,16 +100,14 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         layer: TextMarkLayerEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
-        overlayer: Overlayer | null,
-        readingAidAreas: TextMarkReadingAidAreasEntity,
+        overlayer: Overlayer | undefined,
     ): void {
         const textAttributeName = this._buildTextAttributeName(layer);
         ranges.forEach((markRange, index) => {
             overlayer?.remove(this._buildOverlayerKey(layer, index));
             const range = this._buildRange(markRange, doc);
             if (!range.collapsed) {
-                new TextMarkNegativeDrawDataSource(range, readingAidAreas)
-                    .findElementsHoldingText()
+                this._textMarkNegativeDrawDataSource.findElementsHoldingText(range)
                     .forEach((element) => element.removeAttribute(textAttributeName));
             }
         });

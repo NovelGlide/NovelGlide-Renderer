@@ -1,18 +1,19 @@
 /**
  * Unit tests for `ReadingAidZhWordMatcher`
- * (src/features/reading-aid/domain/services/ReadingAidZhWordMatcher.ts) — the longest-
+ * (src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher.ts) — the longest-
  * word matching and the 成語典 read-aloud forms, shared by the zhuyin and the
  * pinyin Finder; the matcher no longer turns readings into display form or
- * applies 一/不 sandhi (`ReadingAidPinyinConverter`, `ReadingAidToneSandhiRule`).
+ * applies 一/不 sandhi (`ReadingAidPinyinToneReader`, `ReadingAidToneSandhiRule`).
  *
  * The blocks below that read readings (table parsing, the guard of a number
  * word before 一, the sandhi switch, the mode contract) are the ones that use
  * both notations; each runs through the zhuyin and the pinyin Finder.
- * `findToken` is the tap-to-lookup word boundary; the matcher's
- * constructor takes the table alone, with no reading mode.
+ * `findToken` is the tap-to-lookup word boundary; the matcher keeps no table
+ * and knows no reading mode: each call is handed the table.
  *
- * Shapes these tests assume: see `ReadingAidZhuyinFinder.test.ts`; the
- * matcher is built from a table with `new ReadingAidZhWordMatcher(map)`.
+ * Shapes these tests assume: see `ReadingAidZhReadingFinder.zhuyin.test.ts`; a
+ * table is built with `wordMatcher.buildTable(map)` or parsed with
+ * `wordMatcher.parseTable(text)`.
  */
 
 import {
@@ -23,10 +24,11 @@ import { ReadingAidToneSandhiEntity } from '@src/features/reading-aid/domain/ent
 import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 
 describe('ReadingAidZhWordMatcher', () => {
+    const wordMatcher = new ReadingAidZhWordMatcher();
 
-    // ── createFromMapText: parsing (equivalence partitioning + error guessing) ──
+    // ── parseTable: parsing (equivalence partitioning + error guessing) ──
 
-    describe('createFromMapText — map-text parsing '
+    describe('parseTable — map-text parsing '
         + '(equivalence partitioning + error guessing)', () => {
 
         it('lines starting with "#" are skipped — they do not '
@@ -99,7 +101,7 @@ describe('ReadingAidZhWordMatcher', () => {
             warnSpy.mockRestore();
         });
 
-        it('TaiwanZhuyin createFromMapText emits stored 注音 verbatim '
+        it('TaiwanZhuyin parseTable emits stored 注音 verbatim '
             + '(mode contract: no conversion applied)', async () => {
             const text = '行\tㄒㄧㄥˊ\n銀行\tㄧㄣˊ ㄏㄤˊ\n';
             const zhuyinFinder = await makeZhuyinFinder(text);
@@ -220,9 +222,9 @@ describe('ReadingAidZhWordMatcher', () => {
 
     // ── findToken: word-boundary lookup for tap-to-lookup (whole-word lookup) ──────
     //
-    // `findToken(text, offset)` is the read-only forward-maximum-matching word-
-    // boundary API added for tap-to-lookup. It reuses the same `_map` +
-    // `_maxKeyLen` the overlay's `readingsFor` walks, so word boundaries are
+    // `findToken(table, text, offset)` is the read-only forward-maximum-matching word-
+    // boundary API added for tap-to-lookup. It reuses the same `readings` +
+    // `maxKeyLength` of the table the overlay's `match` walks, so word boundaries are
     // identical between the two paths.
     //
     // Contract (from source, ReadingAidZhWordMatcher.ts §findToken):
@@ -250,30 +252,30 @@ describe('ReadingAidZhWordMatcher', () => {
     describe('findToken — word-boundary lookup for tap-to-lookup '
         + '(boundary value + decision-table + error guessing)', () => {
 
-        const wordMatcher = new ReadingAidZhWordMatcher(makePolyMap());
+        const table = wordMatcher.buildTable(makePolyMap());
 
         // ── Null / out-of-range cases ────────────────────────────────────────
 
         it('offset < 0 → null '
             + '(boundary: below-range guard)', () => {
-            expect(wordMatcher.findToken('銀行', -1)).toBeNull();
+            expect(wordMatcher.findToken(table, '銀行', -1)).toBeNull();
         });
 
         it('offset === text.length → null '
             + '(boundary: past-end; offset=2 on a 2-char string)', () => {
-            expect(wordMatcher.findToken('銀行', 2)).toBeNull();
+            expect(wordMatcher.findToken(table, '銀行', 2)).toBeNull();
         });
 
         it('empty string, offset 0 → null '
             + '(boundary: empty text; offset >= length fires)', () => {
-            expect(wordMatcher.findToken('', 0)).toBeNull();
+            expect(wordMatcher.findToken(table, '', 0)).toBeNull();
         });
 
         it('non-Han char at valid offset → null '
             + '(equivalence: non-Han guard; mutation pin: skipping the Han '
             + 'guard would walk the FMM and may return a spurious token)', () => {
             // Offset 0 is "A" — non-Han, even though Han chars follow.
-            expect(wordMatcher.findToken('A銀行', 0)).toBeNull();
+            expect(wordMatcher.findToken(table, 'A銀行', 0)).toBeNull();
         });
 
         // ── In-map word: offset at first character ────────────────────────────
@@ -282,7 +284,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + '{start:0, length:2, surface:"銀行"} '
             + '(happy path; mutation pin: returning per-char gives length:1 '
             + 'and sends the wrong single-char headword to the popover)', () => {
-            const result = wordMatcher.findToken('銀行', 0);
+            const result = wordMatcher.findToken(table, '銀行', 0);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(0);
             expect(result!.length).toBe(2);
@@ -295,7 +297,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'the whole token {start:0, length:2, surface:"銀行"} '
             + '(boundary: mid-word; mutation pin: using offset as start would '
             + 'give start:1 instead of the word boundary start:0)', () => {
-            const result = wordMatcher.findToken('銀行', 1);
+            const result = wordMatcher.findToken(table, '銀行', 1);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(0);
             expect(result!.length).toBe(2);
@@ -309,7 +311,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + '(equivalence: single-char FMM match)', () => {
             // '音' is in makePolyMap() as a single-char entry.
             // '音A' has no 2-char map key → matchLen=1.
-            const result = wordMatcher.findToken('音A', 0);
+            const result = wordMatcher.findToken(table, '音A', 0);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(0);
             expect(result!.length).toBe(1);
@@ -323,7 +325,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'mutation pin: returning null would silently suppress the lookup '
             + 'for rare / domain-specific characters)', () => {
             // '龰' is not in makePolyMap().
-            const result = wordMatcher.findToken('龰', 0);
+            const result = wordMatcher.findToken(table, '龰', 0);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(0);
             expect(result!.length).toBe(1);
@@ -336,7 +338,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'offset 1 (first Han char) → {start:1, length:2, surface:"銀行"} '
             + '(boundary: FMM skips the non-Han code unit; start must be 1, '
             + 'not 0)', () => {
-            const result = wordMatcher.findToken('A銀行', 1);
+            const result = wordMatcher.findToken(table, 'A銀行', 1);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(1);
             expect(result!.length).toBe(2);
@@ -348,7 +350,7 @@ describe('ReadingAidZhWordMatcher', () => {
         it('two consecutive 2-char words "音樂銀行"; offset 2 → '
             + 'second word {start:2, length:2, surface:"銀行"} '
             + '(equivalence: FMM walk correctly advances past the first word)', () => {
-            const result = wordMatcher.findToken('音樂銀行', 2);
+            const result = wordMatcher.findToken(table, '音樂銀行', 2);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(2);
             expect(result!.length).toBe(2);
@@ -362,7 +364,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'no off-by-one at string end '
             + '(boundary: last index; mutation pin: step overflow would '
             + 'give OOB array access)', () => {
-            const result = wordMatcher.findToken('音樂銀行', 3);
+            const result = wordMatcher.findToken(table, '音樂銀行', 3);
             expect(result).not.toBeNull();
             expect(result!.start).toBe(2);
             expect(result!.length).toBe(2);
@@ -376,7 +378,7 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'would send the wrong headword to the dictionary popover)', () => {
             const text = '因為還有';
             // '因為' is in makePolyMap() — FMM picks it at offset 0.
-            const result = wordMatcher.findToken(text, 0);
+            const result = wordMatcher.findToken(table, text, 0);
             expect(result).not.toBeNull();
             expect(result!.surface).toBe(text.slice(result!.start, result!.start + result!.length));
         });
@@ -384,15 +386,15 @@ describe('ReadingAidZhWordMatcher', () => {
 
     describe('match — a table word with fewer syllables than characters', () => {
         it('the characters past the last syllable read as nothing', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['銀行', 'yin2']]));
+            const table = wordMatcher.buildTable(new Map([['銀行', 'yin2']]));
 
-            expect(matcher.match('銀行').syllables).toEqual(['yin2', '']);
+            expect(wordMatcher.match(table, '銀行').syllables).toEqual(['yin2', '']);
         });
     });
 
     // ── Straight at the matcher: what the Finders' tests cannot tell apart ──
 
-    describe('createFromMapText — which lines are data and which are recovered from', () => {
+    describe('parseTable — which lines are data and which are recovered from', () => {
         let warnSpy: jest.SpyInstance;
 
         beforeEach(() => {
@@ -404,11 +406,11 @@ describe('ReadingAidZhWordMatcher', () => {
         });
 
         it('header and blank lines are skipped without a warning, and a line that only starts with # is no entry', () => {
-            const matcher = ReadingAidZhWordMatcher.createFromMapText('# header\n\n行\txing2\n#行\tzzz\n');
+            const table = wordMatcher.parseTable('# header\n\n行\txing2\n#行\tzzz\n');
 
             expect(warnSpy).not.toHaveBeenCalled();
-            expect(matcher.findCitationSyllable('行')).toBe('xing2');
-            expect(matcher.findCitationSyllable('#行')).toBe('');
+            expect(wordMatcher.findCitationSyllable(table, '行')).toBe('xing2');
+            expect(wordMatcher.findCitationSyllable(table, '#行')).toBe('');
         });
 
         it.each([
@@ -416,18 +418,18 @@ describe('ReadingAidZhWordMatcher', () => {
             ['an empty surface', '\txing2'],
             ['an empty 本調', '行\t'],
         ])('a line with %s is skipped with one warning and the next line still counts', (_name, line) => {
-            const matcher = ReadingAidZhWordMatcher.createFromMapText(`${line}\n音\tyin1\n`);
+            const table = wordMatcher.parseTable(`${line}\n音\tyin1\n`);
 
             expect(warnSpy).toHaveBeenCalledTimes(1);
-            expect(matcher.findCitationSyllable('行')).toBe('');
-            expect(matcher.findCitationSyllable('')).toBe('');
-            expect(matcher.findCitationSyllable('音')).toBe('yin1');
+            expect(wordMatcher.findCitationSyllable(table, '行')).toBe('');
+            expect(wordMatcher.findCitationSyllable(table, '')).toBe('');
+            expect(wordMatcher.findCitationSyllable(table, '音')).toBe('yin1');
         });
 
         it('the warning of a skipped line names the line cut at 20 characters and nothing after it', () => {
             const line = `行${'x'.repeat(30)}`;
 
-            ReadingAidZhWordMatcher.createFromMapText(`${line}\n`);
+            wordMatcher.parseTable(`${line}\n`);
 
             expect(warnSpy).toHaveBeenCalledWith(
                 `[ReadingAidZhWordMatcher] malformed reading-map line skipped: ${line.slice(0, 20)}`,
@@ -435,74 +437,74 @@ describe('ReadingAidZhWordMatcher', () => {
         });
 
         it('a line without a col2, or with an empty one, has no read-aloud form and no warning', () => {
-            const matcher = ReadingAidZhWordMatcher.createFromMapText('行\txing2\n銀行\tyin2 hang2\t\n');
+            const table = wordMatcher.parseTable('行\txing2\n銀行\tyin2 hang2\t\n');
 
             expect(warnSpy).not.toHaveBeenCalled();
-            expect(matcher.match('行').metas.map((meta) => meta.readAloud)).toEqual([null]);
-            expect(matcher.match('銀行').metas.map((meta) => meta.readAloud)).toEqual([null, null]);
+            expect(wordMatcher.match(table, '行').metas.map((meta) => meta.readAloud)).toEqual([undefined]);
+            expect(wordMatcher.match(table, '銀行').metas.map((meta) => meta.readAloud)).toEqual([undefined, undefined]);
         });
 
         it('a well-formed col2 is each character\'s read-aloud syllable', () => {
-            const matcher = ReadingAidZhWordMatcher.createFromMapText('一定\tyi1 ding4\tyi2 ding4\n');
+            const table = wordMatcher.parseTable('一定\tyi1 ding4\tyi2 ding4\n');
 
             expect(warnSpy).not.toHaveBeenCalled();
-            expect(matcher.match('一定').metas.map((meta) => meta.readAloud)).toEqual(['yi2', 'ding4']);
+            expect(wordMatcher.match(table, '一定').metas.map((meta) => meta.readAloud)).toEqual(['yi2', 'ding4']);
         });
 
         it('a col2 with the wrong number of syllables is dropped with a warning that names the surface', () => {
-            const matcher = ReadingAidZhWordMatcher.createFromMapText('一定\tyi1 ding4\tyi2\n');
+            const table = wordMatcher.parseTable('一定\tyi1 ding4\tyi2\n');
 
             expect(warnSpy).toHaveBeenCalledWith('[ReadingAidZhWordMatcher] malformed read-aloud (col2) dropped for 一定');
-            expect(matcher.match('一定').metas.map((meta) => meta.readAloud)).toEqual([null, null]);
+            expect(wordMatcher.match(table, '一定').metas.map((meta) => meta.readAloud)).toEqual([undefined, undefined]);
         });
     });
 
     describe('match — one entry per UTF-16 unit', () => {
         it('each unit of the text has one syllable and one context, none past the end', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['行', 'xing2']]));
+            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
 
-            expect(matcher.match('行').syllables).toEqual(['xing2']);
-            expect(matcher.match('行').metas).toHaveLength(1);
-            expect(matcher.match('').syllables).toEqual([]);
+            expect(wordMatcher.match(table, '行').syllables).toEqual(['xing2']);
+            expect(wordMatcher.match(table, '行').metas).toHaveLength(1);
+            expect(wordMatcher.match(table, '').syllables).toEqual([]);
         });
 
         it('a unit that is not Han has no syllable and a context of no word, not final, not a number word, no read-aloud', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['行', 'xing2']]));
+            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
 
-            const { syllables, metas } = matcher.match('a行');
+            const { syllables, metas } = wordMatcher.match(table, 'a行');
 
             expect(syllables).toEqual(['', 'xing2']);
-            expect(metas[0]).toEqual(new ReadingAidToneSandhiEntity(0, false, false, null));
+            expect(metas[0]).toEqual(new ReadingAidToneSandhiEntity(0, false, false, undefined));
         });
 
         it('a key that is not Han never matches the text that spells it', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['a', 'x']]));
+            const table = wordMatcher.buildTable(new Map([['a', 'x']]));
 
-            expect(matcher.match('a').syllables).toEqual(['']);
-            expect(matcher.findToken('a', 0)).toBeNull();
+            expect(wordMatcher.match(table, 'a').syllables).toEqual(['']);
+            expect(wordMatcher.findToken(table, 'a', 0)).toBeNull();
         });
     });
 
     describe('findToken — the walk to the tapped offset', () => {
         it('a tap on a character that is not Han finds no word, in the middle of Han text too', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['行', 'xing2']]));
+            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
 
-            expect(matcher.findToken('a行', 0)).toBeNull();
-            expect(matcher.findToken('行a行', 1)).toBeNull();
+            expect(wordMatcher.findToken(table, 'a行', 0)).toBeNull();
+            expect(wordMatcher.findToken(table, '行a行', 1)).toBeNull();
         });
 
         it('a tap before the text or at its end finds no word', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['行', 'xing2']]));
+            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
 
-            expect(matcher.findToken('行', -1)).toBeNull();
-            expect(matcher.findToken('行', 1)).toBeNull();
-            expect(matcher.findToken('行', 2)).toBeNull();
+            expect(wordMatcher.findToken(table, '行', -1)).toBeNull();
+            expect(wordMatcher.findToken(table, '行', 1)).toBeNull();
+            expect(wordMatcher.findToken(table, '行', 2)).toBeNull();
         });
 
         it('the last character after an unknown one is the one-character word, not a longer one cut short by the end', () => {
-            const matcher = new ReadingAidZhWordMatcher(new Map([['乙', 'b'], ['甲乙', 'ab']]));
+            const table = wordMatcher.buildTable(new Map([['乙', 'b'], ['甲乙', 'ab']]));
 
-            expect(matcher.findToken('丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity(1, 1, '乙'));
+            expect(wordMatcher.findToken(table, '丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity(1, 1, '乙'));
         });
     });
 });

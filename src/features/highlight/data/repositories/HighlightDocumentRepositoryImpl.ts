@@ -23,7 +23,7 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
             const { index } = (e as CustomEvent).detail;
             listener.onSectionOverlayCreated(view, index);
         });
-        view.addEventListener('draw-annotation', (e: Event) => this._onDrawAnnotation(view, e, listener));
+        view.addEventListener('draw-annotation', (e: Event) => this._drawAnnotation(view, e, listener));
         view.addEventListener('show-annotation', (e: Event) => {
             const { value } = (e as CustomEvent).detail;
             listener.onAnnotationTapped(value);
@@ -56,7 +56,7 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     }
 
     /** Apply style + color when foliate asks to draw an annotation. */
-    private _onDrawAnnotation(view: View, e: Event, listener: HighlightAnnotationListener): void {
+    private _drawAnnotation(view: View, e: Event, listener: HighlightAnnotationListener): void {
         const {
             draw, annotation, doc, range,
         } = (e as CustomEvent).detail;
