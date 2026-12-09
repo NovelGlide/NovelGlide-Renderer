@@ -90,6 +90,14 @@ class FakeSectionBridge {
 
     readonly isViewSettled = false;
 
+    findShownSectionIndex(): number {
+        return 0;
+    }
+
+    findActiveDocument(index: number): Document | null {
+        return index === 0 ? this.doc : null;
+    }
+
     constructor() {
         this.doc.body.innerHTML = '<p>甲乙丙。</p>';
         this.view = new FakeView(

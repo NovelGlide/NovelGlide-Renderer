@@ -82,6 +82,15 @@ class CurrentSectionViewStub {
 class CurrentSectionBridgeStub {
     readonly view: CurrentSectionViewStub;
 
+    findShownSectionIndex(): number | null {
+        const [active] = this.view.renderer.getContents();
+        return active === undefined ? null : active.index;
+    }
+
+    findActiveDocument(index: number): Document | null {
+        return this.view.renderer.getContents().find((content) => content.index === index)?.doc ?? null;
+    }
+
     constructor(sections: BookSectionStub[], index: number | null) {
         this.view = new CurrentSectionViewStub(sections, index);
     }

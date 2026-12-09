@@ -31,7 +31,7 @@ describe('FoliatePatchInstaller.installFixedLayoutArrivalSide', () => {
         foliateStaleColumnizePatcher: new FakeStaleColumnizePatcher() as never,
     });
 
-    it.skip('patches nothing and does not throw while foliate-fxl is not registered (not implemented yet)', () => {
+    it('patches nothing and does not throw while foliate-fxl is not registered', () => {
         expect(customElements.get('foliate-fxl')).toBeUndefined();
 
         expect(() => installer.installFixedLayoutArrivalSide()).not.toThrow();
@@ -63,13 +63,13 @@ describe('FoliatePatchInstaller.installFixedLayoutArrivalSide', () => {
             return layout;
         }
 
-        it.skip.each([
+        it.each([
             ['[B8] a left-to-right book arriving from the back (right asked)', false, 'right', 'left'],
             ['[B8] a left-to-right book arriving from the front (left asked)', false, 'left', 'left'],
             ['[B8] a right-to-left book arriving from the back (left asked)', true, 'left', 'right'],
             ['[B8] a right-to-left book arriving from the front (right asked)', true, 'right', 'right'],
             ['[B8] a spread of one page, centre asked, left-to-right', false, 'center', 'left'],
-        ])('%s: the spread opens on its first page (not implemented yet)', async (_name, rtl, asked, arrived) => {
+        ])('%s: the spread opens on its first page', async (_name, rtl, asked, arrived) => {
             installer.installFixedLayoutArrivalSide();
 
             await buildLayout(rtl).goToSpread(3, asked, 'page');
@@ -77,7 +77,7 @@ describe('FoliatePatchInstaller.installFixedLayoutArrivalSide', () => {
             expect(calls.map((call) => call.side)).toEqual([arrived]);
         });
 
-        it.skip('[B8] keeps the index, the reason, the receiver and the result as foliate gives them (not implemented yet)', async () => {
+        it('[B8] keeps the index, the reason, the receiver and the result as foliate gives them', async () => {
             installer.installFixedLayoutArrivalSide();
             const layout = buildLayout(false);
 
@@ -87,7 +87,7 @@ describe('FoliatePatchInstaller.installFixedLayoutArrivalSide', () => {
             expect(calls).toEqual([new SpreadCallRecord(5, 'left', 'navigation', layout)]);
         });
 
-        it.skip('[B8] a call with no reason still gives none (not implemented yet)', async () => {
+        it('[B8] a call with no reason still gives none', async () => {
             installer.installFixedLayoutArrivalSide();
 
             await buildLayout(true).goToSpread(1, 'left');
@@ -95,7 +95,7 @@ describe('FoliatePatchInstaller.installFixedLayoutArrivalSide', () => {
             expect(calls[0].reason).toBeUndefined();
         });
 
-        it.skip('[B8] a layout whose direction changes between calls arrives on the side of the direction it has now (not implemented yet)', async () => {
+        it('[B8] a layout whose direction changes between calls arrives on the side of the direction it has now', async () => {
             installer.installFixedLayoutArrivalSide();
             const layout = buildLayout(false);
 

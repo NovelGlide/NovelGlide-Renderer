@@ -641,7 +641,7 @@ describe('a fixed-layout book', () => {
             expect(page.listSentOf('readAloudSentences')).toHaveLength(1);
         });
 
-        it.skip('[S1] lays no section out to read the page in view (not implemented yet)', async () => {
+        it('[S1] lays no section out to read the page in view', async () => {
             const renderer = openAsFixedLayout();
             showBlankPageOfSectionZero(renderer);
             await page.graph.flutter.sendMainAsync({});
@@ -653,7 +653,7 @@ describe('a fixed-layout book', () => {
             expect(page.views).toHaveLength(viewsBefore);
         });
 
-        it.skip('[S1] resolves the position of a highlight and of a followed sentence, as a reflowable book\'s (not implemented yet)', async () => {
+        it('[S1] resolves the position of a highlight and of a followed sentence, as a reflowable book\'s', async () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             const resolveCFI = jest.fn(() => { throw new Error('unreadable'); });

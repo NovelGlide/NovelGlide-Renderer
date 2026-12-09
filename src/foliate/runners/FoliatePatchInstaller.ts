@@ -12,6 +12,11 @@ interface FoliateFixedLayoutElement extends HTMLElement {
     getContents(): FoliateLoadedContent[];
 }
 
+interface FoliateFixedLayoutSpreadElement extends HTMLElement {
+    rtl: boolean;
+    goToSpread(index: number, side: string, reason?: string): Promise<unknown>;
+}
+
 /** What the container hands a `FoliatePatchInstaller`. */
 export interface FoliatePatchInstallerDependencies {
     readonly foliateStaleColumnizePatcher: FoliateStaleColumnizePatcher;
@@ -143,6 +148,36 @@ export class FoliatePatchInstaller {
             this: FoliateFixedLayoutElement,
         ): FoliateLoadedContent[] {
             return mounter.listContents(this);
+        };
+    }
+
+    /**
+     * Makes a spread of a fixed-layout book always arrive on its first page
+     * (gotcha #43): `goToSpread` takes the side the reader comes from, and
+     * `FixedLayout.index` follows it, so one spread reported two different
+     * pages, and with them two `cfi`s, chapters and slot keys, by the way it
+     * was reached. `open()` always fills the first side of a spread first, so
+     * the left page of a left-to-right book (the right page of a right-to-left
+     * one) is the spread's lowest section; `#showSpread` itself moves a side
+     * with no page to the one that has one, and a centred page ignores it.
+     * Nothing is looked up, so a section that belongs to no spread needs no
+     * answer.
+     */
+    installFixedLayoutArrivalSide(): void {
+        const fixedLayout: CustomElementConstructor | undefined = customElements.get('foliate-fxl');
+        if (fixedLayout === undefined) {
+            return;
+        }
+
+        const proto = fixedLayout.prototype as FoliateFixedLayoutSpreadElement;
+        const goToFoliateSpread = proto.goToSpread;
+        proto.goToSpread = function goToSpreadOnFirstPage(
+            this: FoliateFixedLayoutSpreadElement,
+            index: number,
+            side: string,
+            reason?: string,
+        ): Promise<unknown> {
+            return goToFoliateSpread.call(this, index, this.rtl ? 'right' : 'left', reason);
         };
     }
 

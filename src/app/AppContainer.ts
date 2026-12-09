@@ -106,6 +106,7 @@ export class AppContainer {
         foliateBlobRegistry.installIframeSrcdocPolyfill();
         foliatePatchInstaller.installPaginatorGuard();
         foliatePatchInstaller.installFixedLayoutOverlayer();
+        foliatePatchInstaller.installFixedLayoutArrivalSide();
 
         // Every part that registers its own FlutterChannel routes is built before
         // Flutter sends, so each handler is ready.

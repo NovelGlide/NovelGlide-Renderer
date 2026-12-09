@@ -255,10 +255,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
             return [findLatestState(), page.listSentOf('narrationCurrentSection').pop()];
         }
 
-        it.skip.each([
+        it.each([
             ['preloaded', true],
             ['not preloaded', false],
-        ])('[S13] a spread of two chapters reached backward reports what it does reached forward, %s (not implemented yet)', async (_name, isPreloaded) => {
+        ])('[S13] a spread of two chapters reached backward reports what it does reached forward, %s', async (_name, isPreloaded) => {
             const forward = await readArrivalAsync('forward', isPreloaded);
             page.tearDown();
             page.setUp();
@@ -272,10 +272,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(back[1]).toEqual(['narrationCurrentSection', { sectionHref: '3' }]);
         });
 
-        it.skip.each([
+        it.each([
             ['preloaded', true],
             ['not preloaded', false],
-        ])('[B10] the last spread reached on the side a backward arrival asks for reports what the forward one does, %s (not implemented yet)', async (_name, isPreloaded) => {
+        ])('[B10] the last spread reached on the side a backward arrival asks for reports what the forward one does, %s', async (_name, isPreloaded) => {
             await openAtAsync(3);
             if (isPreloaded) {
                 await page.graph.flutter.sendNextPageAsync();
@@ -540,7 +540,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             });
         });
 
-        it.skip('[B4] turning the highlight on and off twice leaves no mark on any document of the spread, the second page included (not implemented yet)', async () => {
+        it('[B4] turning the highlight on and off twice leaves no mark on any document of the spread, the second page included', async () => {
             layOutPages(() => '甲乙丙。');
             await openAtAsync(1);
             giveViewsCfiSupport();

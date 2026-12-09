@@ -129,10 +129,10 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         return [foliateBridge, left, right];
     }
 
-    it.skip.each([
+    it.each([
         ['[S2] the right page', RIGHT_SECTION, 1],
         ['[S2] the left page', LEFT_SECTION, 0],
-    ])('%s: the sentence is marked on its own page only, measured there, and the page is not turned (not implemented yet)', async (_name, section, markedIndex) => {
+    ])('%s: the sentence is marked on its own page only, measured there, and the page is not turned', async (_name, section, markedIndex) => {
         const [foliateBridge, ...pages] = buildServiceOverSpread(LEFT_SECTION);
         const node = pages[markedIndex].doc.getElementById('a')!.firstChild!;
 
@@ -147,7 +147,7 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         expect(foliateBridge.followVoiceAsync.mock.calls.every(([move]) => move.target.index === section)).toBe(true);
     });
 
-    it.skip('[S13] the section in view is the one the reader says it stands at, not the first document it holds (not implemented yet)', () => {
+    it('[S13] the section in view is the one the reader says it stands at, not the first document it holds', () => {
         const left = buildPage(LEFT_SECTION);
         const right = buildPage(RIGHT_SECTION);
         const foliateBridge = new FakeSpreadBridge([right, left], LEFT_SECTION);

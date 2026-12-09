@@ -283,6 +283,27 @@ export class FoliateBridge {
         return this._coordinator.readLaidOutSectionAsync(index, read);
     }
 
+    /**
+     * The document of section [index] in the view in viewport, null when it
+     * holds none of it: a fixed-layout pair holds two sections, the paginator
+     * one (delegates to the coordinator).
+     */
+    public findActiveDocument(index: number): Document | null {
+        return this._coordinator.findActiveDocument(index);
+    }
+
+    /**
+     * The section in view: the paginator's, or the key of the fixed-layout
+     * spread (its first page, gotcha #43). Null while none is laid out.
+     */
+    public findShownSectionIndex(): number | null {
+        if (this.isFixedLayout) {
+            return this._fixedLayoutSectionIndex;
+        }
+        const [active] = this.view.renderer.getContents();
+        return active === undefined ? null : active.index;
+    }
+
     /** The read-aloud voice reads section [index] now (delegates to the coordinator). */
     public followVoiceSection(index: number): void {
         this._coordinator.followVoiceSection(index);
@@ -336,6 +357,9 @@ export class FoliateBridge {
         this._coordinator.setBookOpener(
             () => this._openShapedBookAsync(loader, this._fixedLayoutShape),
         );
+        this._coordinator.setTemporaryBookOpener(
+            () => this._openAloneBookAsync(loader),
+        );
         this._attachSelectionScrollLock();
     }
 
@@ -352,6 +376,17 @@ export class FoliateBridge {
         const book = await loader.openBookAsync();
         this._fixedLayoutShaper.apply(book, shape);
         return book;
+    }
+
+    /**
+     * One more EPUB of [loader]'s book as a temporary view shows one section
+     * on its own: a fixed-layout book a page at a time, whatever shape the
+     * reader's view has, so only that section is loaded (as the footnote
+     * sheet's view does). Not applied to the book itself: `showAlone` reads
+     * it through a view of it.
+     */
+    private async _openAloneBookAsync(loader: FoliateBookEntryLoader): Promise<EpubBook> {
+        return this._fixedLayoutShaper.showAlone(await loader.openBookAsync());
     }
 
     /** What the reader's request and the container's width call for now. */
@@ -1360,6 +1395,11 @@ export class FoliateBridge {
 
     /** Whether [rect] (in section content space) overlaps the visible page column. */
     isRectOnCurrentPage(rect: DOMRect): boolean {
+        // A fixed-layout page is one section laid out whole, and a pair shows
+        // both its pages: whatever is laid out is on the page.
+        if (this.isFixedLayout) {
+            return true;
+        }
         const { renderer } = this.view;
         const pageEnd = renderer.start;
         const pageStart = pageEnd - renderer.size;
@@ -1383,6 +1423,10 @@ export class FoliateBridge {
      * division by zero would hand them an unbounded count.
      */
     findPageIndexOfRect(rect: DOMRect): number {
+        // A fixed-layout section is one page.
+        if (this.isFixedLayout) {
+            return 0;
+        }
         const { renderer } = this.view;
         // A negative size is no layout either; a zero, NaN or missing one
         // divides to a non-finite page below.

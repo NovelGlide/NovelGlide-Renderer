@@ -216,14 +216,11 @@ export class ReadAloudHighlightPainter {
     }
 
     /**
-     * The active view's document when it holds [sentence]'s section; null
-     * when it holds another, or none.
+     * The active view's document of [sentence]'s section; null when it holds
+     * none of it (a pair holds two sections).
      */
     private _findActiveDocumentOf(sentence: ReadAloudHighlightedSentenceEntity): Document | null {
-        const [active] = this._foliateBridge.view.renderer.getContents();
-        return active?.index === sentence.range.sectionIndex
-            ? active.doc
-            : null;
+        return this._foliateBridge.findActiveDocument(sentence.range.sectionIndex);
     }
 
     /** [sentence] measured in [doc]; null when it was replaced or cleared meanwhile. */

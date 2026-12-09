@@ -92,6 +92,10 @@ export class PagedBookBridge {
         this._follower.stop(voice);
     }
 
+    findActiveDocument(index: number): Document | null {
+        return this.view.renderer.getContents().find((content) => content.index === index)?.doc ?? null;
+    }
+
     isNodeOnCurrentPage(node: Node): boolean {
         return this._book.isOnShownPage(node);
     }

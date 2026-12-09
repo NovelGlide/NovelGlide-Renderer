@@ -47,7 +47,6 @@ export interface ReadAloudServiceDependencies {
  */
 export class ReadAloudService {
     private readonly _flutterChannel: FlutterChannel;
-    private readonly _foliateBridge: FoliateBridge;
 
     private readonly _readAloudSentenceFinder: ReadAloudSentenceFinder;
     private readonly _readAloudHighlightPainter: ReadAloudHighlightPainter;
@@ -61,7 +60,6 @@ export class ReadAloudService {
         bookTextReadableFinder,
     }: ReadAloudServiceDependencies) {
         this._flutterChannel = flutterChannel;
-        this._foliateBridge = foliateBridge;
         this._readAloudSentenceFinder = new ReadAloudSentenceFinder(
             foliateBridge,
             bookTextReadableFinder,
@@ -198,11 +196,6 @@ export class ReadAloudService {
     }
 
     private _onHighlight(data: unknown): void {
-        // A fixed-layout book has no sentence to mark: Dart is told it has none
-        // to read (`readAloudSentencesFailed`) and never sends one (gotcha #43).
-        if (this._foliateBridge.isFixedLayout) {
-            return;
-        }
         const highlight = ReadAloudHighlightDto.parse(data);
         if (highlight === null) {
             console.warn('readAloudHighlight: malformed payload');
@@ -235,9 +228,6 @@ export class ReadAloudService {
     }
 
     private _onFollowCfi(data: unknown): void {
-        if (this._foliateBridge.isFixedLayout) {
-            return;
-        }
         const follow = ReadAloudFollowCfiDto.parse(data);
         if (follow === null) {
             console.warn('narrationFollowCfi: malformed payload');

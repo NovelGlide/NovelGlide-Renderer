@@ -241,6 +241,15 @@ class FakeReaderBridge {
 
     readonly stopFollowingVoice = jest.fn();
 
+    findShownSectionIndex(): number | null {
+        const [active] = this.view.renderer.getContents();
+        return active === undefined ? null : active.index;
+    }
+
+    findActiveDocument(index: number): Document | null {
+        return this.view.renderer.getContents().find((content) => content.index === index)?.doc ?? null;
+    }
+
     constructor(private readonly _reader: FakeReader) {
         this.view = new FakeReaderView(_reader);
     }

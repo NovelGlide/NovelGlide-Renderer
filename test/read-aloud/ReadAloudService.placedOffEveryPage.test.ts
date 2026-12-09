@@ -100,6 +100,15 @@ class FakeFollowBridge {
 
     private readonly _follower = new FoliateVoicePageFollower(this as never);
 
+    findShownSectionIndex(): number | null {
+        const [active] = this.view.renderer.getContents();
+        return active === undefined ? null : active.index;
+    }
+
+    findActiveDocument(index: number): Document | null {
+        return this.view.renderer.getContents().find((content) => content.index === index)?.doc ?? null;
+    }
+
     constructor(private readonly _config: FakeApiConfig) {
         this.view = new FakeFollowView(_config.contents);
         this.isRectOnCurrentPage = _config.isOnPage;

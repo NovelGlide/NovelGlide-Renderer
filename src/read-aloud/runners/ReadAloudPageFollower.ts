@@ -100,11 +100,11 @@ export class ReadAloudPageFollower {
 
     /** Whether the first character at [anchor] is on the page in view. */
     private _isAnchorInView(index: number, anchor: (doc: Document) => Range): boolean {
-        const active = this._foliateBridge.view.renderer.getContents()[0];
-        if (active?.index !== index) {
+        const doc = this._foliateBridge.findActiveDocument(index);
+        if (doc === null) {
             return false;
         }
-        const character = this._findFirstCharacter(anchor(active.doc));
+        const character = this._findFirstCharacter(anchor(doc));
         return this._foliateBridge.isRectOnCurrentPage(character.getBoundingClientRect());
     }
 

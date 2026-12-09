@@ -78,12 +78,12 @@ export class FoliateFixedLayoutShaper {
      * through a view that gives `rendition` another spread. A reflowed book
      * is returned as it is.
      */
-    showAlone(book: FoliateBook): FoliateBook {
+    showAlone<TBook extends FoliateBook>(book: TBook): TBook {
         if (!this.isFixedLayoutBook(book)) {
             return book;
         }
         return new Proxy(book, {
-            get(target: FoliateBook, key: string | symbol): unknown {
+            get(target: TBook, key: string | symbol): unknown {
                 if (key === 'rendition') {
                     return { ...target.rendition, spread: FoliateFixedLayoutShapeEnum.Single };
                 }

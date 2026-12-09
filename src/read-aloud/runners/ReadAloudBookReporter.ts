@@ -157,16 +157,15 @@ export class ReadAloudBookReporter {
      * the chapter it maps to.
      */
     buildCurrentSection(): ReadAloudCurrentSectionDto | null {
-        // Read the section currently in view (one entry for the paginator).
-        const active = this._foliateBridge.view.renderer.getContents()[0];
-        if (active === undefined) {
+        const index = this._foliateBridge.findShownSectionIndex();
+        if (index === null) {
             // Mid-navigation window with nothing laid out yet — the next
             // relocate reports once a section is on screen.
             return null;
         }
 
         // Resolve its container-relative file name.
-        const id = this._foliateBridge.view.book.sections[active.index]?.id;
+        const id = this._foliateBridge.view.book.sections[index]?.id;
         const href = typeof id === 'string' ? this._sectionHrefResolver.readSectionFileName(id) : null;
         if (href === null || href === this._lastReportedSectionHref) {
             // Unknown section or no change since the last report — nothing to send.
