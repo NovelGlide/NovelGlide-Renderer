@@ -1,11 +1,15 @@
+import type { EpubBook } from '@foliate/epub.js';
 import { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import { FoliateChapterResizeWatcher } from './runners/FoliateChapterResizeWatcher';
+import { FoliateFixedLayoutChapterFinder } from './runners/FoliateFixedLayoutChapterFinder';
 import { FoliateFixedLayoutPlaceFinder } from './runners/FoliateFixedLayoutPlaceFinder';
+import { FoliateFixedLayoutShaper } from './runners/FoliateFixedLayoutShaper';
 import { FoliateImageDocumentViewportRepairer } from './runners/FoliateImageDocumentViewportRepairer';
 import type { FoliateStaleColumnizePatcher } from './runners/FoliateStaleColumnizePatcher';
 import { FoliateContainerSizeEntity } from './entities/FoliateContainerSizeEntity';
-import type { FoliateGoToTargetEntity } from './entities/FoliateGoToTargetEntity';
+import { FoliateFixedLayoutShapeEnum } from './entities/FoliateFixedLayoutShapeEnum';
+import { FoliateGoToTargetEntity } from './entities/FoliateGoToTargetEntity';
 import { FoliateMutexEntity } from './entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from './entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from './entities/FoliateVoiceMoveEntity';
@@ -92,14 +96,43 @@ export class FoliateBridge {
     private readonly _onLinkEvent: EventListener;
     private readonly _textNodeMeasurer = new FoliateTextNodeMeasurer();
     private readonly _fixedLayoutPlaceFinder = new FoliateFixedLayoutPlaceFinder();
+    private readonly _fixedLayoutChapterFinder = new FoliateFixedLayoutChapterFinder();
+    private readonly _fixedLayoutShaper = new FoliateFixedLayoutShaper();
     private readonly _imageDocumentViewportRepairer = new FoliateImageDocumentViewportRepairer();
 
     /**
-     * How many pages a fixed-layout book shows on screen (1 or 2), as of the
-     * last relocate; stays 1 for a book that is not. A paginator's column
-     * count is read from its container instead (`getActualColumnCount`).
+     * How many pages the spread of a fixed-layout book in view lays out (1 or
+     * 2), as of the last relocate; stays 1 for a book that is not. A
+     * paginator's column count is read from its container instead
+     * (`getActualColumnCount`).
      */
-    private _fixedLayoutPageCount: number = 1;
+    private _fixedLayoutColumnCount: number = 1;
+
+    /**
+     * How the open fixed-layout book's pages are grouped: the reader's choice
+     * (`setMaxColumnCount`) and the container's width decide it
+     * (`FoliateFixedLayoutShaper`), and the active renderer was opened with
+     * it. Changes only through `_reshapeFixedLayoutAsync`.
+     */
+    private _fixedLayoutShape: FoliateFixedLayoutShapeEnum = FoliateFixedLayoutShapeEnum.Single;
+
+    /**
+     * The section the reader is on in the open fixed-layout book, as of the
+     * last relocate; null until the first page is shown.
+     */
+    private _fixedLayoutSectionIndex: number | null = null;
+
+    /**
+     * The index of each chapter's first section of the open fixed-layout
+     * book; none for a book with no table of contents.
+     */
+    private _fixedLayoutChapterStarts: number[] = [];
+
+    /** The column count `setMaxColumnCount` last set; null before Flutter has set one. */
+    private _requestedColumnCount: number | null = null;
+
+    /** The pixel width `setMaxInlineSize` last set; null before Flutter has set one. */
+    private _requestedMaxInlineSize: number | null = null;
 
     /**
      * `#container` resize observer for the ACTIVE view.
@@ -285,7 +318,13 @@ export class FoliateBridge {
         // attach exactly once via the handledDocs WeakSet.
         this._coordinator.addSlotCreatedListener(this._onSlotCreated.bind(this));
 
-        await this.view.open(await loader.openBookAsync());
+        const shape = this._decideFixedLayoutShape();
+        await this.view.open(await this._openShapedBookAsync(loader, shape));
+        this._fixedLayoutShape = shape;
+        if (this.isFixedLayout) {
+            this._fixedLayoutChapterStarts = await this._fixedLayoutChapterFinder
+                .findChapterStartsAsync(this.view.book);
+        }
         // Apply the settings cached before `main` (notably the spread
         // column count set by a pre-`main` `setMaxColumnCount`) to the
         // freshly-opened active slot BEFORE the opening navigation.
@@ -294,8 +333,34 @@ export class FoliateBridge {
         this._coordinator.applyCachedSettingsToActiveView();
         // Preload slots open their own EPUB of the book, over the same
         // loader, when the preload trigger fires.
-        this._coordinator.setBookOpener(loader.openBookAsync.bind(loader));
+        this._coordinator.setBookOpener(
+            () => this._openShapedBookAsync(loader, this._fixedLayoutShape),
+        );
         this._attachSelectionScrollLock();
+    }
+
+    /**
+     * One more EPUB of [loader]'s book, its spreads grouped as [shape] says (a
+     * reflowed book is not touched). Every view opens its own, and a
+     * fixed-layout renderer builds its spreads from the book it is given, so
+     * the preload slots are opened with the shape the active renderer has.
+     */
+    private async _openShapedBookAsync(
+        loader: FoliateBookEntryLoader,
+        shape: FoliateFixedLayoutShapeEnum,
+    ): Promise<EpubBook> {
+        const book = await loader.openBookAsync();
+        this._fixedLayoutShaper.apply(book, shape);
+        return book;
+    }
+
+    /** What the reader's request and the container's width call for now. */
+    private _decideFixedLayoutShape(): FoliateFixedLayoutShapeEnum {
+        return this._fixedLayoutShaper.decide(
+            this._requestedColumnCount,
+            this.view.getBoundingClientRect().width,
+            this._requestedMaxInlineSize,
+        );
     }
 
     /**
@@ -471,6 +536,7 @@ export class FoliateBridge {
         if (previous !== null && (previous.width !== width || previous.height !== height)) {
             this.startLayoutSettleTimer();
         }
+        this._requestFixedLayoutReshape();
     }
 
     /**
@@ -633,9 +699,9 @@ export class FoliateBridge {
      * count instead of trusting the requested spread mode.
      */
     public getActualColumnCount(): number {
-        // A fixed-layout book has pages, not columns: the pages on screen.
+        // A fixed-layout book has pages, not columns: the pages its spread lays out.
         if (this.isFixedLayout) {
-            return this._fixedLayoutPageCount;
+            return this._fixedLayoutColumnCount;
         }
         const renderer = this.view.renderer as HTMLElement;
         const { shadowRoot } = renderer;
@@ -678,11 +744,13 @@ export class FoliateBridge {
      * `setState` after layout will report the correct value.
      */
     public get canRenderSpread(): boolean | null {
-        // A fixed-layout book shows a spread when its own `rendition:spread`
-        // and the screen's shape say so, whatever the reader asks for: the
-        // always-spread option does nothing there, so it is reported off.
+        // A fixed-layout book pairs its pages by the same test as columns:
+        // the container is wider than one column's limit.
         if (this.isFixedLayout) {
-            return false;
+            return this._fixedLayoutShaper.hasRoomForSpread(
+                this.view.getBoundingClientRect().width,
+                this._requestedMaxInlineSize,
+            );
         }
         const renderer = this.view.renderer as HTMLElement;
         const { shadowRoot } = renderer;
@@ -707,27 +775,29 @@ export class FoliateBridge {
     }
 
     /**
-     * Where a fixed-layout book is. It has no pages to count: the spread in
-     * view is one page of one, so the book's ends are what `atStart` and
-     * `atEnd` tell. Nothing is preloaded either: `FixedLayout` loads the
-     * spread it shows, and a preload slot would hold a second renderer of the
-     * same book for nothing.
+     * Where a fixed-layout book is. It has no text to lay out into pages, so a
+     * page is the spread in view and a chapter the run of spreads the table of
+     * contents marks, in the fields a reflowed book's pages fill: the page of
+     * the chapter, how many it holds and how far into the book the page ends
+     * (foliate reports where the spread's section starts, in bytes, which is
+     * no place in a run of pictures).
      */
     private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
-        this._chapterCurrentPage = 1;
-        this._chapterTotalPage = 1;
-        const place = this._fixedLayoutPlaceFinder.findPlace(this.view.renderer, this.view.book);
+        const place = this._fixedLayoutPlaceFinder.findPlace(
+            this.view.renderer, this.view.book, this._fixedLayoutChapterStarts,
+        );
         if (place === null) {
             return new FoliatePositionEntity(detail, 1, 1, false, false);
         }
-        this._fixedLayoutPageCount = place.pageCount;
+        this._fixedLayoutSectionIndex = place.sectionIndex;
+        this._chapterCurrentPage = place.chapterCurrentPage;
+        this._chapterTotalPage = place.chapterTotalPage;
+        this._fixedLayoutColumnCount = place.columnCount;
         this._isAtEnd = place.isAtEnd;
-        // foliate reports where the spread's section starts, so the last
-        // spread would never read as the end of the book.
         return new FoliatePositionEntity(
-            place.isAtEnd ? { ...detail, fraction: 1 } : detail,
-            1,
-            1,
+            { ...detail, fraction: place.bookFraction },
+            place.chapterCurrentPage,
+            place.chapterTotalPage,
             place.isAtStart,
             place.isAtEnd,
         );
@@ -1171,6 +1241,7 @@ export class FoliateBridge {
      * the visible view, and a slot built later takes the latest count.
      */
     setMaxColumnCount(count: number): void {
+        this._requestedColumnCount = count;
         this._coordinator.broadcastColumnCount(count);
         // Flutter sends this before `main` (gotchas 26–28), while foliate has
         // not set the view's renderer yet (it does in `open`): nothing is laid
@@ -1179,6 +1250,7 @@ export class FoliateBridge {
         if (this.view.renderer && !this.isFixedLayout) {
             this.startLayoutSettleTimer();
         }
+        this._requestFixedLayoutReshape();
     }
 
     /**
@@ -1192,10 +1264,59 @@ export class FoliateBridge {
      * slot built later takes the latest value.
      */
     setMaxInlineSize(pixels: number): void {
+        this._requestedMaxInlineSize = pixels;
         this._coordinator.broadcastMaxInlineSize(String(pixels));
         // Flutter may send this before `main`, while the view has no renderer
         // and nothing is laid out: no settle starts (as in `setMaxColumnCount`).
         if (this.view.renderer && !this.isFixedLayout) {
+            this.startLayoutSettleTimer();
+        }
+        this._requestFixedLayoutReshape();
+    }
+
+    /**
+     * Regroups a fixed-layout book's pages when the reader's request or the
+     * container's width now calls for another shape than the one it was opened
+     * with. A fixed-layout book lays out no column, so the setters and a
+     * resize change nothing there by themselves. Nobody waits on it; a failed
+     * regroup is reported as a failed link jump is.
+     */
+    private _requestFixedLayoutReshape(): void {
+        if (!this.isFixedLayout) {
+            return;
+        }
+        this._reshapeFixedLayoutAsync().catch((err: unknown) => {
+            console.error('[FixedLayout] regroup failed:', err);
+        });
+    }
+
+    /**
+     * Opens the book again with its pages grouped as now called for and puts
+     * the reader back on the page they were on. `FixedLayout` builds its spreads
+     * once, when it opens a book, and shows them from state it keeps itself,
+     * so a view is closed and opened afresh rather than patched. It is a jump:
+     * it waits for the page moves asked for before it, and holds those after.
+     * The call is judged inside the lock, so a request made while an earlier
+     * one runs finds the shape that one left.
+     */
+    private async _reshapeFixedLayoutAsync(): Promise<void> {
+        const isReshaped = await this._jumpAsync(async () => {
+            const shape = this._decideFixedLayoutShape();
+            const sectionIndex = this._fixedLayoutSectionIndex;
+            // No page shown yet: the reader has no place to be put back on,
+            // and the page about to open takes the shape it opens with.
+            if (sectionIndex === null || shape === this._fixedLayoutShape) {
+                return false;
+            }
+            const { view } = this;
+            this._fixedLayoutShape = shape;
+            this._fixedLayoutShaper.apply(view.book, shape);
+            view.close();
+            await view.open(view.book);
+            await view.renderer.goTo(new FoliateGoToTargetEntity(sectionIndex, null));
+            return true;
+        });
+        if (isReshaped) {
             this.startLayoutSettleTimer();
         }
     }

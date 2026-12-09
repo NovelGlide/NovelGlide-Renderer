@@ -3,42 +3,62 @@ import type { View } from '@foliate/view.js';
 
 import { FoliateFixedLayoutPlaceEntity } from '../entities/FoliateFixedLayoutPlaceEntity';
 import type { FoliateBook } from '../types/FoliateBook';
-import type { FoliateSection } from '../types/FoliateSection';
+
+/** What `FixedLayout.getSpreadOf` calls the side of a page that stands on its own. */
+const CENTER_SIDE = 'center';
 
 /**
  * Works out where the spread in view of a fixed-layout book sits, which
- * foliate's `FixedLayout` does not say: it has no page count and no sense of
- * the book's ends. It knows the section on screen and which spread holds any
- * section, and the spreads are built from the sections in spine order, so
- * the book's first spread holds the first section and its last the last.
+ * foliate's `FixedLayout` does not say: it has no page count, no chapter and
+ * no sense of the book's ends. It knows the section on screen and which
+ * spread holds any section, and the spreads are built from the sections in
+ * spine order, so the book's first spread holds the first section and its
+ * last the last.
+ *
+ * The page is the spread, in a book shown a page at a time and in pairs
+ * alike: a pair turns as one page, as two columns of a reflowed book do.
+ * The reader's chapter is the run of sections the book's table of contents
+ * marks (`FoliateFixedLayoutChapterFinder`), counted in spreads.
  */
 export class FoliateFixedLayoutPlaceFinder {
     /**
      * The place of [renderer]'s spread in [book]; null when [renderer] is not
-     * a fixed-layout one. Only valid once a spread has been shown:
-     * `FixedLayout.index` reads a spread that does not exist before.
+     * a fixed-layout one. [chapterStarts] is the index of each chapter's first
+     * section, ascending; none makes the whole book one chapter. Only valid
+     * once a spread has been shown: `FixedLayout.index` reads a spread that
+     * does not exist before.
      */
-    findPlace(renderer: View['renderer'], book: FoliateBook): FoliateFixedLayoutPlaceEntity | null {
+    findPlace(
+        renderer: View['renderer'],
+        book: FoliateBook,
+        chapterStarts: number[],
+    ): FoliateFixedLayoutPlaceEntity | null {
         if (!this._isFixedLayout(renderer)) {
             return null;
         }
         const { sections } = book;
-        const at = this._findSpreadIndex.bind(this, renderer);
         const sectionIndex = renderer.index;
-        const spreadIndex = at(sections[sectionIndex]);
-        const pageCount = this._countVisiblePages(renderer);
-        // Two pages on screen are the whole spread; one is a spread shown a
-        // page at a time (a portrait screen), where it is the book's first or
-        // last place only on the spread's first or last page.
-        const isWholeSpread = pageCount >= 2;
-        const isFirstSpread = spreadIndex === at(sections[0]);
-        const isLastSpread = spreadIndex === at(sections[sections.length - 1]);
-        const isFirstPage = at(sections[sectionIndex - 1]) !== spreadIndex;
-        const isLastPage = at(sections[sectionIndex + 1]) !== spreadIndex;
+        const here = renderer.getSpreadOf(sections[sectionIndex]);
+        const spreadIndex = here?.index ?? 0;
+        const bookLastSpreadIndex = this._findSpreadIndex(renderer, book, sections.length - 1);
+
+        // The chapter holds the sections from the last start at or before the
+        // one in view up to the section before the next start.
+        const firstSection = chapterStarts.filter((start) => start <= sectionIndex).pop() ?? 0;
+        const nextFirstSection = chapterStarts.find((start) => start > sectionIndex)
+            ?? sections.length;
+        const firstSpreadIndex = this._findSpreadIndex(renderer, book, firstSection);
+        const lastSpreadIndex = this._findSpreadIndex(renderer, book, nextFirstSection - 1);
+
+        const isPair = here !== undefined && here.side !== CENTER_SIDE;
         return new FoliateFixedLayoutPlaceEntity(
-            isFirstSpread && (isWholeSpread || isFirstPage),
-            isLastSpread && (isWholeSpread || isLastPage),
-            pageCount,
+            sectionIndex,
+            spreadIndex === 0,
+            spreadIndex === bookLastSpreadIndex,
+            isPair ? 2 : 1,
+            spreadIndex - firstSpreadIndex + 1,
+            lastSpreadIndex - firstSpreadIndex + 1,
+            (spreadIndex + 1) / (bookLastSpreadIndex + 1),
         );
     }
 
@@ -54,30 +74,14 @@ export class FoliateFixedLayoutPlaceFinder {
     }
 
     /**
-     * The index of the spread that holds [section]; null for no section (the
-     * one before the first, the one after the last), which `getSpreadOf`
-     * must not be asked for: it would match a spread's empty side.
+     * The index of the spread that holds [book]'s section [sectionIndex]; 0 for
+     * a section no spread holds, which only a foliate fault leaves out.
      */
     private _findSpreadIndex(
         renderer: FixedLayout,
-        section: FoliateSection | undefined,
-    ): number | null {
-        if (section === undefined) {
-            return null;
-        }
-        return renderer.getSpreadOf(section)?.index ?? null;
-    }
-
-    /**
-     * How many pages `FixedLayout` shows now, read from its frames: a blank
-     * side and the side a portrait screen leaves out are both hidden. Never
-     * less than 1.
-     */
-    private _countVisiblePages(renderer: FixedLayout): number {
-        const frames = Array.from(renderer.shadowRoot?.querySelectorAll('iframe') ?? []);
-        const visible = frames.filter(
-            (frame) => frame.style.display !== 'none' && frame.parentElement?.style.display !== 'none',
-        );
-        return Math.max(visible.length, 1);
+        book: FoliateBook,
+        sectionIndex: number,
+    ): number {
+        return renderer.getSpreadOf(book.sections[sectionIndex])?.index ?? 0;
     }
 }

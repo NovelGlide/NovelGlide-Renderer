@@ -3,7 +3,7 @@ import {
 } from './FakeFoliateViewElement';
 import { FakeBookSection } from './FakeBookSection';
 import { FoliateBookEntryLoader } from '@src/foliate/runners/FoliateBookEntryLoader';
-import { FakeResizeObserverRegistry } from './FakeResizeObserver';
+import { FakeLaidOutSize, FakeResizeObserverRegistry } from './FakeResizeObserver';
 import { FakeBookEntryLoader } from './FakeBookEntryLoader';
 import { ReaderGraph } from './ReaderGraph';
 import { tearDownLayout } from './FakeLayout';
@@ -127,6 +127,11 @@ export class ReaderPage {
         this.findActiveView().dispatchEvent(
             new CustomEvent('relocate', { detail: { cfi: 'epubcfi(/6/4)', fraction: 0.1, ...detail } }),
         );
+    }
+
+    /** Every observer watching a node of the page hears that it is laid out at [width] by [height] now. */
+    reportContainerSize(width: number, height: number): void {
+        this._resizeObservers.reportSizeIn(document, new FakeLaidOutSize(width, height));
     }
 
     /** Lets every queued microtask and timer callback run. */

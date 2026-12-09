@@ -45,13 +45,26 @@ describe('a fixed-layout book', () => {
         page.tearDown();
     });
 
-    /** Has the view in viewport open [spreadOfSection]'s book as a fixed-layout one, showing [pageCount] pages. */
-    function openAsFixedLayout(pageCount = 2): FakeFixedLayoutRenderer {
+    /**
+     * Has the view in viewport open [spreadOfSection]'s book as a fixed-layout
+     * one, its sections on [sideOfSection] (a pair, by default) and its table
+     * of contents starting a chapter at each of [chapterStarts].
+     */
+    function openAsFixedLayout(
+        sideOfSection?: string[],
+        chapterStarts: number[] = [],
+    ): FakeFixedLayoutRenderer {
         const view = page.findActiveView();
-        const renderer = new FakeFixedLayoutRenderer(SPREAD_OF_SECTION, pageCount);
+        const renderer = new FakeFixedLayoutRenderer(SPREAD_OF_SECTION, sideOfSection);
         view.isFixedLayout = true;
         view.renderer = renderer;
-        view.book = new FakeEmptyBook(SPREAD_OF_SECTION.map((_, index) => new FakeBookSection(String(index))));
+        view.book = Object.assign(
+            new FakeEmptyBook(SPREAD_OF_SECTION.map((_, index) => new FakeBookSection(String(index)))),
+            {
+                toc: chapterStarts.map((start) => ({ label: `c${start}`, href: String(start) })),
+                splitTOCHref: async (href: string) => [href, ''],
+            },
+        );
         return renderer;
     }
 
@@ -82,14 +95,31 @@ describe('a fixed-layout book', () => {
             expect(page.listSentOf('loadDone')).toEqual([['loadDone', { isFixedLayout: false }]]);
         });
 
-        it('a spread is one chapter page, as it is no text to count pages of', async () => {
+        it('a book with no table of contents is one chapter of its spreads', async () => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
             await relocateToAsync(renderer, 2, 0.4);
 
-            expect(findLatestState()).toMatchObject({ chapterCurrentPage: 1, chapterTotalPage: 1 });
+            expect(findLatestState()).toMatchObject({ chapterCurrentPage: 2, chapterTotalPage: 3 });
+        });
+
+        it('the page is its spread\'s place in the chapter the table of contents marks', async () => {
+            // Chapters start at sections 0 and 4: spreads 0 and 1, then spread 2.
+            const renderer = openAsFixedLayout(undefined, [0, 4]);
+            await page.graph.flutter.sendMainAsync({});
+            page.sent.mockClear();
+
+            await relocateToAsync(renderer, 3, 0.4);
+            const inFirstChapter = findLatestState();
+            await relocateToAsync(renderer, 4, 0.4);
+            const inSecondChapter = findLatestState();
+
+            expect([
+                [inFirstChapter.chapterCurrentPage, inFirstChapter.chapterTotalPage],
+                [inSecondChapter.chapterCurrentPage, inSecondChapter.chapterTotalPage],
+            ]).toEqual([[2, 2], [1, 1]]);
         });
 
         it('the first spread is the start of the book and the others are not', async () => {
@@ -115,37 +145,69 @@ describe('a fixed-layout book', () => {
             expect(findLatestState()).toMatchObject({ atEnd: true, bookFraction: 1 });
         });
 
-        it('a spread before the last keeps the fraction foliate gave', async () => {
+        it.each([
+            [0, 1 / 3],
+            [2, 2 / 3],
+            [4, 1],
+        ])('section %i reads as the book read to %p, by its spreads and not foliate\'s bytes', async (index, fraction) => {
+            const renderer = openAsFixedLayout();
+            await page.graph.flutter.sendMainAsync({});
+            page.sent.mockClear();
+
+            await relocateToAsync(renderer, index, 0.4);
+
+            expect(findLatestState().bookFraction).toBeCloseTo(fraction);
+        });
+
+        it('a spread before the last is not the end of the book', async () => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
             await relocateToAsync(renderer, 2, 0.4);
 
-            expect(findLatestState()).toMatchObject({ atEnd: false, bookFraction: 0.4 });
+            expect(findLatestState()).toMatchObject({ atEnd: false });
         });
 
         it.each([
-            ['two pages on screen', 2],
-            ['one page on screen', 1],
-        ])('the column count is the pages on screen: %s', async (_name, pageCount) => {
-            const renderer = openAsFixedLayout(pageCount);
+            ['a pair', ['left', 'right', 'left', 'right', 'left'], 2],
+            ['a page on its own', ['center', 'center', 'center', 'center', 'center'], 1],
+        ])('the column count is the pages the spread lays out: %s', async (_name, sides, columnCount) => {
+            const renderer = openAsFixedLayout(sides as string[]);
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
             await relocateToAsync(renderer, 0, 0);
 
-            expect(findLatestState()).toMatchObject({ actualColumnCount: pageCount });
+            expect(findLatestState()).toMatchObject({ actualColumnCount: columnCount });
         });
 
-        it('a spread cannot be asked for: canSpread is false, not unknown', async () => {
+        it.each([
+            ['too narrow for two pages', 600, false],
+            ['wide enough for two pages', 1000, true],
+        ])('canSpread follows the container, as a reflowed book\'s: %s', async (_name, width, canSpread) => {
             const renderer = openAsFixedLayout();
+            jest.spyOn(page.findActiveView(), 'getBoundingClientRect')
+                .mockReturnValue({ width } as DOMRect);
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
 
             await relocateToAsync(renderer, 0, 0);
 
-            expect(findLatestState()).toMatchObject({ canSpread: false });
+            expect(findLatestState()).toMatchObject({ canSpread });
+        });
+
+        it('canSpread measures the container against the column limit Flutter set', async () => {
+            const renderer = openAsFixedLayout();
+            jest.spyOn(page.findActiveView(), 'getBoundingClientRect')
+                .mockReturnValue({ width: 1000 } as DOMRect);
+            page.graph.foliateBridge.setMaxInlineSize(800);
+            await page.graph.flutter.sendMainAsync({});
+            page.sent.mockClear();
+
+            await relocateToAsync(renderer, 0, 0);
+
+            expect(findLatestState()).toMatchObject({ canSpread: true });
         });
 
         it('a book whose renderer is not told apart still reports one page and no end', async () => {

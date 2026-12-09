@@ -6,57 +6,32 @@ import { FakeBookSection } from '../../support/FakeBookSection';
  * `FoliateFixedLayoutPlaceFinder`: where the spread of a fixed-layout book in
  * view sits, which foliate's `FixedLayout` does not say.
  *
- * The renderer is a stand-in with the three things the finder reads: `index`
- * (the section on screen), `getSpreadOf(section)` and the frames in its shadow
- * root. A spread holds the sections the test gives the same spread number.
+ * The renderer is a stand-in with the two things the finder reads: `index`
+ * (the section on screen) and `getSpreadOf(section)`. The test gives each
+ * section the spread it sits in and the side it is on.
  *
- * Techniques: equivalence partitioning (a spread shown whole, a spread shown a
- * page at a time), boundary-value (the first and last section, a one-section
- * book), decision-table (`atStart` / `atEnd` over spread and page).
+ * Techniques: equivalence partitioning (a book shown a page at a time, in
+ * pairs, a section no spread holds), boundary-value (the first and last
+ * spread, a one-spread book, a chapter's first and last spread), decision
+ * table (the chapter of a section over the table of contents' starts).
  */
 
-/** One page's frame, as `FixedLayout` builds it: an `iframe` in a `div`. */
-class FakePageFrame {
-    constructor(readonly isFrameHidden = false, readonly isParentHidden = false) {}
+/** Where one section sits: the spread it is in and the side of it. */
+interface SectionPlace {
+    spread: number;
+    side: string;
 }
 
-/** The stand-in `FixedLayout`: [spreadOfSection] holds the spread number of each section. */
+/** The stand-in `FixedLayout`: [placeOfSection] holds the place of each section. */
 class FakeFixedLayout extends HTMLElement {
     index = 0;
 
-    /** The spread number of each section; undefined for a section no spread holds. */
-    spreadOfSection: (number | undefined)[] = [];
+    /** The place of each section; undefined for a section no spread holds. */
+    placeOfSection: (SectionPlace | undefined)[] = [];
 
     getSpreadOf(section: FakeBookSection): { index: number; side: string } | undefined {
-        const index = this.spreadOfSection[Number(section.id)];
-        return index === undefined ? undefined : { index, side: 'left' };
-    }
-
-    /** Fills the shadow root with a frame for each of [frames]. */
-    showFrames(frames: FakePageFrame[]): void {
-        const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
-        root.replaceChildren(...frames.map((frame) => {
-            const parent = document.createElement('div');
-            const iframe = document.createElement('iframe');
-            parent.style.display = frame.isParentHidden ? 'none' : 'block';
-            iframe.style.display = frame.isFrameHidden ? 'none' : 'block';
-            parent.append(iframe);
-            return parent;
-        }));
-    }
-
-    /**
-     * Fills the shadow root with a frame for each of [frames], each straight
-     * in the root: an element whose parent is a shadow root has no
-     * `parentElement`.
-     */
-    showBareFrames(frames: FakePageFrame[]): void {
-        const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
-        root.replaceChildren(...frames.map((frame) => {
-            const iframe = document.createElement('iframe');
-            iframe.style.display = frame.isFrameHidden ? 'none' : 'block';
-            return iframe;
-        }));
+        const place = this.placeOfSection[Number(section.id)];
+        return place === undefined ? undefined : { index: place.spread, side: place.side };
     }
 }
 
@@ -65,163 +40,182 @@ customElements.define('fake-fixed-layout', FakeFixedLayout);
 describe('FoliateFixedLayoutPlaceFinder', () => {
     const finder = new FoliateFixedLayoutPlaceFinder();
 
-    /** A book of one section for each of [spreadOfSection]'s entries, named by their position. */
-    function buildBook(spreadOfSection: number[]): FoliateBook {
-        return { sections: spreadOfSection.map((_, index) => new FakeBookSection(String(index))) } as never;
+    /** A book of [count] sections, named by their position. */
+    function buildBook(count: number): FoliateBook {
+        const sections = Array.from({ length: count }, (_, index) => new FakeBookSection(String(index)));
+        return { sections } as never;
     }
 
-    /** A renderer showing section [index] of the sections [spreadOfSection] lays out in spreads. */
+    /** A renderer showing section [index] of sections [placeOfSection] lays out in spreads. */
     function buildRenderer(
-        spreadOfSection: (number | undefined)[],
+        placeOfSection: (SectionPlace | undefined)[],
         index: number,
-        frames: FakePageFrame[],
     ): FakeFixedLayout {
         const renderer = document.createElement('fake-fixed-layout') as FakeFixedLayout;
         renderer.index = index;
-        renderer.spreadOfSection = spreadOfSection;
-        renderer.showFrames(frames);
+        renderer.placeOfSection = placeOfSection;
         return renderer;
     }
 
-    /** Two pages on screen: a spread shown whole. */
-    const TWO_PAGES = [new FakePageFrame(), new FakePageFrame()];
+    /** Every section on its own spread, centred: a book shown a page at a time. */
+    function singles(count: number): SectionPlace[] {
+        return Array.from({ length: count }, (_, spread) => ({ spread, side: 'center' }));
+    }
 
-    /** One page on screen: a spread shown a page at a time. */
-    const ONE_PAGE = [new FakePageFrame(), new FakePageFrame(true)];
+    /**
+     * Sections paired from the second: the first alone, then two to a spread,
+     * right side first. Spreads of a book of 6: [0] [1 2] [3 4] [5].
+     */
+    function pairs(count: number): SectionPlace[] {
+        return Array.from({ length: count }, (_, section) => ({
+            spread: Math.ceil(section / 2),
+            side: section % 2 === 0 ? 'right' : 'left',
+        }));
+    }
 
-    // Sections 0 and 1 are the first spread, 2 and 3 the second, 4 the last.
-    const SPREADS = [0, 0, 1, 1, 2];
+    function findAt(placeOfSection: SectionPlace[], index: number, chapterStarts: number[] = []) {
+        return finder.findPlace(
+            buildRenderer(placeOfSection, index),
+            buildBook(placeOfSection.length),
+            chapterStarts,
+        );
+    }
+
+    /** The page and the page count of the chapter [place] says. */
+    function chapterOf(place: ReturnType<typeof findAt>): number[] {
+        return [place!.chapterCurrentPage, place!.chapterTotalPage];
+    }
 
     it('has no place for a renderer that is not fixed-layout', () => {
         const paginator = document.createElement('div');
 
-        expect(finder.findPlace(paginator as never, buildBook(SPREADS))).toBeNull();
+        expect(finder.findPlace(paginator as never, buildBook(3), [])).toBeNull();
     });
 
-    describe('a spread shown whole', () => {
-        it('is the start of the book on its first spread', () => {
-            const place = finder.findPlace(buildRenderer(SPREADS, 0, TWO_PAGES) as never, buildBook(SPREADS));
+    describe('the book\'s ends', () => {
+        it.each([
+            [0, true, false],
+            [1, false, false],
+            [2, false, false],
+            [3, false, true],
+        ])('reads spread %i of a book shown a page at a time as start %s, end %s', (
+            index,
+            isAtStart,
+            isAtEnd,
+        ) => {
+            const place = findAt(singles(4), index)!;
 
-            expect(place).toMatchObject({ isAtStart: true, isAtEnd: false, pageCount: 2 });
+            expect({ isAtStart: place.isAtStart, isAtEnd: place.isAtEnd }).toEqual({ isAtStart, isAtEnd });
         });
 
-        it('is the start of the book on its first spread even when the section on screen is the right one', () => {
-            const place = finder.findPlace(buildRenderer(SPREADS, 1, TWO_PAGES) as never, buildBook(SPREADS));
+        it.each([
+            [0, true, false],
+            [1, false, false],
+            [2, false, false],
+            [3, false, false],
+            [4, false, false],
+            [5, false, true],
+        ])('reads section %i of a paired book as start %s, end %s', (index, isAtStart, isAtEnd) => {
+            const place = findAt(pairs(6), index)!;
 
-            expect(place).toMatchObject({ isAtStart: true, isAtEnd: false });
+            expect({ isAtStart: place.isAtStart, isAtEnd: place.isAtEnd }).toEqual({ isAtStart, isAtEnd });
         });
 
-        it('is neither end of the book on a spread in the middle', () => {
-            const place = finder.findPlace(buildRenderer(SPREADS, 2, TWO_PAGES) as never, buildBook(SPREADS));
+        it('is both ends for a book of one spread', () => {
+            const place = findAt(singles(1), 0)!;
 
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: false });
-        });
-
-        it('is the end of the book on its last spread, whichever of its sections is on screen', () => {
-            const lastSpread = [0, 1, 1];
-
-            const place = finder.findPlace(buildRenderer(lastSpread, 1, TWO_PAGES) as never, buildBook(lastSpread));
-
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: true, pageCount: 2 });
-        });
-
-        it('is both ends of a book with one spread', () => {
-            const one = [0, 0];
-
-            const place = finder.findPlace(buildRenderer(one, 0, TWO_PAGES) as never, buildBook(one));
-
-            expect(place).toMatchObject({ isAtStart: true, isAtEnd: true });
-        });
-    });
-
-    describe('a section no spread holds', () => {
-        it('is neither end of the book, and asking for it does not throw', () => {
-            // Section 1 is on screen but the renderer places only sections 0 and 2.
-            const renderer = buildRenderer([0, undefined, 1], 1, TWO_PAGES);
-
-            const place = finder.findPlace(renderer as never, buildBook([0, 0, 1]));
-
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: false, pageCount: 2 });
+            expect({ isAtStart: place.isAtStart, isAtEnd: place.isAtEnd }).toEqual({
+                isAtStart: true,
+                isAtEnd: true,
+            });
         });
     });
 
-    describe('a spread shown a page at a time', () => {
-        it('is the start of the book on the first page of its first spread', () => {
-            const place = finder.findPlace(buildRenderer(SPREADS, 0, ONE_PAGE) as never, buildBook(SPREADS));
-
-            expect(place).toMatchObject({ isAtStart: true, isAtEnd: false, pageCount: 1 });
+    describe('how many pages the spread lays out', () => {
+        it('is one for a page on its own', () => {
+            expect(findAt(singles(3), 1)!.columnCount).toBe(1);
         });
 
-        it('is not the start of the book on the second page of its first spread', () => {
-            const place = finder.findPlace(buildRenderer(SPREADS, 1, ONE_PAGE) as never, buildBook(SPREADS));
-
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: false });
+        it.each([[0], [1], [2]])('is two for section %i of a pair, a blank side too', (index) => {
+            expect(findAt(pairs(3), index)!.columnCount).toBe(2);
         });
 
-        it('is not the end of the book on the first page of its last spread', () => {
-            const lastSpread = [0, 1, 1];
+        it('is one for a section no spread holds', () => {
+            const places: (SectionPlace | undefined)[] = [{ spread: 0, side: 'left' }, undefined];
 
-            const place = finder.findPlace(buildRenderer(lastSpread, 1, ONE_PAGE) as never, buildBook(lastSpread));
+            const place = finder.findPlace(buildRenderer(places, 1), buildBook(2), [])!;
 
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: false });
-        });
-
-        it('is the end of the book on the last page of its last spread', () => {
-            const lastSpread = [0, 1, 1];
-
-            const place = finder.findPlace(buildRenderer(lastSpread, 2, ONE_PAGE) as never, buildBook(lastSpread));
-
-            expect(place).toMatchObject({ isAtStart: false, isAtEnd: true });
-        });
-
-        it('is both ends of a book with one section', () => {
-            const place = finder.findPlace(buildRenderer([0], 0, ONE_PAGE) as never, buildBook([0]));
-
-            expect(place).toMatchObject({ isAtStart: true, isAtEnd: true, pageCount: 1 });
+            expect(place.columnCount).toBe(1);
         });
     });
 
-    describe('the pages on screen', () => {
-        it('count a frame hidden by itself out', () => {
-            const frames = [new FakePageFrame(), new FakePageFrame(true)];
+    describe('the section in view', () => {
+        it.each([[0], [3], [5]])('is reported as %i', (index) => {
+            expect(findAt(pairs(6), index)!.sectionIndex).toBe(index);
+        });
+    });
 
-            const place = finder.findPlace(buildRenderer(SPREADS, 0, frames) as never, buildBook(SPREADS));
-
-            expect(place?.pageCount).toBe(1);
+    describe('the page of the chapter', () => {
+        it('counts a book with no table of contents as one chapter', () => {
+            expect(chapterOf(findAt(singles(5), 3))).toEqual([4, 5]);
         });
 
-        it('count a frame whose parent is hidden out', () => {
-            const frames = [new FakePageFrame(), new FakePageFrame(false, true)];
-
-            const place = finder.findPlace(buildRenderer(SPREADS, 0, frames) as never, buildBook(SPREADS));
-
-            expect(place?.pageCount).toBe(1);
+        it.each([
+            [0, 1, 3],
+            [2, 3, 3],
+            [3, 1, 3],
+            [5, 3, 3],
+            [6, 1, 2],
+            [7, 2, 2],
+        ])('numbers section %i as page %i of the %i its chapter holds', (index, page, total) => {
+            // Chapters start at sections 0, 3 and 6 of 8.
+            expect(chapterOf(findAt(singles(8), index, [0, 3, 6]))).toEqual([page, total]);
         });
 
-        it('count a frame with no parent element by its own display', () => {
-            const renderer = buildRenderer(SPREADS, 0, TWO_PAGES);
-            renderer.showBareFrames([new FakePageFrame(), new FakePageFrame(true)]);
-
-            const place = finder.findPlace(renderer as never, buildBook(SPREADS));
-
-            expect(place?.pageCount).toBe(1);
+        it('takes the sections before the first chapter start as a chapter of their own', () => {
+            expect(chapterOf(findAt(singles(6), 1, [2, 4]))).toEqual([2, 2]);
+            expect(chapterOf(findAt(singles(6), 2, [2, 4]))).toEqual([1, 2]);
         });
 
-        it('are never fewer than one, with every frame hidden', () => {
-            const frames = [new FakePageFrame(true), new FakePageFrame(false, true)];
-
-            const place = finder.findPlace(buildRenderer(SPREADS, 0, frames) as never, buildBook(SPREADS));
-
-            expect(place?.pageCount).toBe(1);
+        it('counts spreads, not sections, in a paired book', () => {
+            // Spreads of 6: [0] [1 2] [3 4] [5]; chapters start at sections 1 and 5.
+            expect(chapterOf(findAt(pairs(6), 2, [1, 5]))).toEqual([1, 2]);
+            expect(chapterOf(findAt(pairs(6), 4, [1, 5]))).toEqual([2, 2]);
+            expect(chapterOf(findAt(pairs(6), 5, [1, 5]))).toEqual([1, 1]);
         });
 
-        it('are one before the renderer has a shadow root', () => {
-            const renderer = document.createElement('fake-fixed-layout') as FakeFixedLayout;
-            renderer.spreadOfSection = SPREADS;
+        it('numbers a chapter that starts mid-spread from the spread it starts in', () => {
+            // [0] [1 2] [3 4] [5]; a chapter starts at section 2, the right side of [1 2].
+            expect(chapterOf(findAt(pairs(6), 3, [2]))).toEqual([2, 3]);
+        });
 
-            const place = finder.findPlace(renderer as never, buildBook(SPREADS));
+        it('reads a section no spread holds as the first spread', () => {
+            const places: (SectionPlace | undefined)[] = [
+                { spread: 0, side: 'left' },
+                undefined,
+                { spread: 1, side: 'left' },
+            ];
 
-            expect(place?.pageCount).toBe(1);
+            const place = finder.findPlace(buildRenderer(places, 1), buildBook(3), [])!;
+
+            expect({ isAtStart: place.isAtStart, chapter: chapterOf(place) })
+                .toEqual({ isAtStart: true, chapter: [1, 2] });
+        });
+    });
+
+    describe('how far into the book the page ends', () => {
+        it.each([
+            [0, 0.25],
+            [1, 0.5],
+            [2, 0.75],
+            [3, 1],
+        ])('reads spread %i of 4 as ending %p of the way through', (index, fraction) => {
+            expect(findAt(singles(4), index)!.bookFraction).toBe(fraction);
+        });
+
+        it('counts a pair as one page', () => {
+            // Spreads of 6: [0] [1 2] [3 4] [5].
+            expect(findAt(pairs(6), 2)!.bookFraction).toBe(0.5);
         });
     });
 });
