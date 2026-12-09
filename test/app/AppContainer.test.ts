@@ -34,6 +34,7 @@ import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
 import { firePointer } from '../support/FirePointer';
+import { waitUntilAsync } from '../support/WaitUntil';
 
 /**
  * `src/app/AppContainer.ts`: the one Awilix container the page builds its
@@ -296,11 +297,12 @@ describe('AppContainer', () => {
 
             firePointer(img, 'pointerdown', 5, 5);
             firePointer(img, 'pointerup', 5, 5);
-            await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
-
-            const imageClicks = postedMessages.mock.calls
+            const findImageClicks = (): { route: string; data: { src: string } }[] => postedMessages.mock.calls
                 .map(([message]) => JSON.parse(message as string))
                 .filter((message) => message.route === 'imageClick');
+            await waitUntilAsync(() => findImageClicks().length > 0, 'the imageClick message');
+
+            const imageClicks = findImageClicks();
             expect(imageClicks).toEqual([{ route: 'imageClick', data: { src: 'data:image/png;base64,eA==' } }]);
         } finally {
             URL.createObjectURL = originalCreate;

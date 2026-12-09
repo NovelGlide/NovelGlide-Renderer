@@ -1,6 +1,7 @@
 import { ImageTapService } from '@src/image-tap/ImageTapService';
 import { FakeFlutterChannel } from '../support/FakeFlutterChannel';
 import { firePointer } from '../support/FirePointer';
+import { waitUntilAsync } from '../support/WaitUntil';
 import { FakeFoliateBlobRegistry } from '../support/FakeFoliateBlobRegistry';
 
 /**
@@ -18,8 +19,17 @@ import { FakeFoliateBlobRegistry } from '../support/FakeFoliateBlobRegistry';
  * by source kind), error guessing (a missing blob, a failed fetch).
  */
 
-/** Lets the async send (blob, then the file reader) run to its end. */
-async function settleAsync(): Promise<void> {
+/**
+ * Lets the async send (blob, then the file reader) run to its end. A tap that
+ * opens the picture is waited for until its message is posted ([isOpened]);
+ * for one that must open nothing there is no event to wait for, so it is a
+ * short fixed wait, which a slow runner can only make a false pass, never a failure.
+ */
+async function settleAsync(isOpened?: () => boolean): Promise<void> {
+    if (isOpened) {
+        await waitUntilAsync(isOpened, 'the picture to open');
+        return;
+    }
     await new Promise((resolve) => {
         setTimeout(resolve, 20);
     });
@@ -47,15 +57,15 @@ describe('ImageTapService', () => {
     });
 
     /** A finger down at (10, 10) then up [dx] along x after [ms]. */
-    async function tap(dx: number = 0, ms: number = 50): Promise<void> {
+    async function tap(dx: number = 0, ms: number = 50, isExpectedToOpen: boolean = false): Promise<void> {
         firePointer(image, 'pointerdown', 10, 10, { timeStamp: 1000 });
         firePointer(image, 'pointerup', 10 + dx, 10, { timeStamp: 1000 + ms });
-        await settleAsync();
+        await settleAsync(isExpectedToOpen ? () => channel.sendMock.mock.calls.length > 0 : undefined);
     }
 
     describe('a tap', () => {
         it('opens the picture: the bytes go to the host as a data URL', async () => {
-            await tap();
+            await tap(0, 50, true);
 
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
             expect(channel.sendMock).toHaveBeenCalledWith('imageClick', expect.objectContaining({
@@ -74,7 +84,7 @@ describe('ImageTapService', () => {
         });
 
         it('may move as far as the slop, and no further (10 screen px)', async () => {
-            await tap(10);
+            await tap(10, 50, true);
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
 
             channel.sendMock.mockClear();
@@ -83,7 +93,7 @@ describe('ImageTapService', () => {
         });
 
         it('may be held as long as the limit, and no longer (500 ms)', async () => {
-            await tap(0, 500);
+            await tap(0, 500, true);
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
 
             channel.sendMock.mockClear();
@@ -129,7 +139,7 @@ describe('ImageTapService', () => {
             firePointer(image, 'pointerup', 10, 10, { pointerId: 1, timeStamp: 50 });
             firePointer(image, 'pointerup', 30, 10, { pointerId: 2, isPrimary: false, timeStamp: 50 });
 
-            await tap();
+            await tap(0, 50, true);
 
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
         });
@@ -163,18 +173,18 @@ describe('ImageTapService', () => {
             return doc;
         }
 
-        async function tapScaledOnce(doc: Document, dx: number): Promise<void> {
+        async function tapScaledOnce(doc: Document, dx: number, isExpectedToOpen: boolean = false): Promise<void> {
             const scaled = doc.getElementById('scaled')!;
             firePointer(scaled, 'pointerdown', 10, 10);
             firePointer(scaled, 'pointerup', 10 + dx, 10, { timeStamp: 50 });
-            await settleAsync();
+            await settleAsync(isExpectedToOpen ? () => channel.sendMock.mock.calls.length > 0 : undefined);
         }
 
         it('judges the slop on the screen: a page shrunk to a third lets a finger travel three times the pixels', async () => {
             const doc = buildScaledDocument(200);
             service.attachToDoc(doc);
 
-            await tapScaledOnce(doc, 30);
+            await tapScaledOnce(doc, 30, true);
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
 
             channel.sendMock.mockClear();
@@ -186,7 +196,7 @@ describe('ImageTapService', () => {
             const doc = buildScaledDocument(1200);
             service.attachToDoc(doc);
 
-            await tapScaledOnce(doc, 5);
+            await tapScaledOnce(doc, 5, true);
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
 
             channel.sendMock.mockClear();
@@ -213,7 +223,7 @@ describe('ImageTapService', () => {
 
             firePointer(svgImage, 'pointerdown', 10, 10);
             firePointer(svgImage, 'pointerup', 10, 10, { timeStamp: 50 });
-            await settleAsync();
+            await settleAsync(() => channel.sendMock.mock.calls.length > 0);
 
             expect(registry.getMock).toHaveBeenCalledWith('blob:http://x/svg');
             expect(channel.sendMock).toHaveBeenCalledTimes(1);
@@ -227,7 +237,7 @@ describe('ImageTapService', () => {
 
             firePointer(svgImage, 'pointerdown', 10, 10);
             firePointer(svgImage, 'pointerup', 10, 10, { timeStamp: 50 });
-            await settleAsync();
+            await settleAsync(() => channel.sendMock.mock.calls.length > 0);
 
             expect(registry.getMock).toHaveBeenCalledWith('blob:http://x/xlink');
         });
@@ -279,7 +289,7 @@ describe('ImageTapService', () => {
             });
             global.fetch = fetchMock;
 
-            await tap();
+            await tap(0, 50, true);
 
             expect(fetchMock).toHaveBeenCalledWith('http://localhost/pic.png');
             expect(channel.sendMock).toHaveBeenCalledWith('imageClick', expect.objectContaining({
