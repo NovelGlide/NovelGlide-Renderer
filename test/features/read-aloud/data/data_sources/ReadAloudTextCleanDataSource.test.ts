@@ -1,7 +1,7 @@
-import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudTextCleaner';
+import { ReadAloudTextCleanDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudTextCleanDataSource';
 
 /**
- * Unit tests for `ReadAloudTextCleaner` (`src/features/read-aloud/domain/services/ReadAloudTextCleaner.ts`).
+ * Unit tests for `ReadAloudTextCleanDataSource` (`src/features/read-aloud/domain/services/ReadAloudTextCleanDataSource.ts`).
  * The host keys its audio by the (cleaned) sentence text, so the cleaning must
  * stay stable, character class by character
  * class: a tab, vertical tab, form feed,
@@ -14,7 +14,7 @@ import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/r
  * idempotence.
  */
 
-const cleaner = new ReadAloudTextCleaner();
+const cleaner = new ReadAloudTextCleanDataSource();
 
 function clean(text: string): string {
     return cleaner.clean(text);
@@ -24,7 +24,7 @@ function formatCodePoint(codePoint: number): string {
     return `U+${codePoint.toString(16).toUpperCase()}`;
 }
 
-describe('ReadAloudTextCleaner', () => {
+describe('ReadAloudTextCleanDataSource', () => {
     describe('text with nothing to clean', () => {
         it('comes back as it is, in any script, with its spaces and line breaks', () => {
             const text = '今日は  晴れ。\nHello, world!\n안녕 𠮷野家';

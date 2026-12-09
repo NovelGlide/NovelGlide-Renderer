@@ -64,6 +64,7 @@ export default tseslint.config(
             'novel-glide/module-boundary': 'error',
             'novel-glide/layer-direction': 'error',
             'novel-glide/flutter-channel-in-data': 'error',
+            'novel-glide/no-dom-in-domain': 'error',
 
             // ── airbnb-typescript semantic overrides ──────────────────
             // These replace base JS rules with their type-aware

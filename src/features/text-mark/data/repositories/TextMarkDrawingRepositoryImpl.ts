@@ -1,6 +1,6 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
-import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum';
 import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
@@ -8,11 +8,6 @@ import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum'
 import { TEXT_MARK_PAGE_COLOR_VARIABLE } from '../../domain/entities/TextMarkPageColorVariable';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
 import { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
-
-/** What the container hands a `TextMarkDrawingRepositoryImpl`. */
-export interface TextMarkDrawingRepositoryImplDependencies {
-    readonly readingAidService: ReadingAidService;
-}
 
 /**
  * Paints a layer of marks over the text of one section document, or erases
@@ -53,12 +48,6 @@ export interface TextMarkDrawingRepositoryImplDependencies {
  * would show what the book hid.
  */
 export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository {
-    private readonly _readingAidService: ReadingAidService;
-
-    constructor({ readingAidService }: TextMarkDrawingRepositoryImplDependencies) {
-        this._readingAidService = readingAidService;
-    }
-
     /** Whether a document can be painted: foliate has given it [overlayer]. */
     canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer {
         return overlayer !== null;
@@ -71,6 +60,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
     ): void {
         const textAttributeName = this._buildTextAttributeName(layer);
         // A section document is shown in a frame, so it has a window.
@@ -82,7 +72,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             if (range.collapsed) {
                 return;
             }
-            const drawing = new TextMarkNegativeDrawDataSource(range, this._readingAidService);
+            const drawing = new TextMarkNegativeDrawDataSource(range, readingAidAreas);
             const start = range.cloneRange();
             start.collapse(true);
             overlayer.add(this._buildOverlayerKey(layer, index), start, () => drawing.draw());
@@ -106,13 +96,14 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer | null,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
     ): void {
         const textAttributeName = this._buildTextAttributeName(layer);
         ranges.forEach((markRange, index) => {
             overlayer?.remove(this._buildOverlayerKey(layer, index));
             const range = markRange.buildRangeInDocument(doc);
             if (!range.collapsed) {
-                new TextMarkNegativeDrawDataSource(range, this._readingAidService)
+                new TextMarkNegativeDrawDataSource(range, readingAidAreas)
                     .findElementsHoldingText()
                     .forEach((element) => element.removeAttribute(textAttributeName));
             }

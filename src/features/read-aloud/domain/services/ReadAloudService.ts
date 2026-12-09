@@ -1,10 +1,15 @@
 import type { ReadAloudElementRangesRequestEntity } from '../entities/ReadAloudElementRangesRequestEntity';
 import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
 import type { ReadAloudOffsetInRangeRequestEntity } from '../entities/ReadAloudOffsetInRangeRequestEntity';
-import type { ReadAloudPageTurnsEntity } from '../entities/ReadAloudPageTurnsEntity';
 import type { ReadAloudReplyEntity } from '../entities/ReadAloudReplyEntity';
 import type { ReadAloudSentenceBeforeRequestEntity } from '../entities/ReadAloudSentenceBeforeRequestEntity';
 import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLayerEnum';
+import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
+import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
+import type { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
+import { ReadAloudPageTurnsEntity } from '../entities/ReadAloudPageTurnsEntity';
 import type { ReadAloudBookRepository } from '../repositories/ReadAloudBookRepository';
 import type { ReadAloudHighlightRepository } from '../repositories/ReadAloudHighlightRepository';
 import type { ReadAloudHostRepository } from '../repositories/ReadAloudHostRepository';
@@ -16,6 +21,8 @@ export interface ReadAloudServiceDependencies {
     readonly readAloudTextRepository: ReadAloudTextRepository;
     readonly readAloudHighlightRepository: ReadAloudHighlightRepository;
     readonly readAloudBookRepository: ReadAloudBookRepository;
+    readonly foliateReaderRepository: FoliateReaderRepository;
+    readonly textMarkService: TextMarkService;
 }
 
 /**
@@ -45,13 +52,29 @@ export class ReadAloudService {
     private readonly _readAloudTextRepository: ReadAloudTextRepository;
     private readonly _readAloudHighlightRepository: ReadAloudHighlightRepository;
     private readonly _readAloudBookRepository: ReadAloudBookRepository;
+    private readonly _foliateReaderRepository: FoliateReaderRepository;
+    private readonly _textMarkService: TextMarkService;
+
+    /** The sentence marked now; null when none is. */
+    private _sentence: ReadAloudHighlightedSentenceEntity | null = null;
+
+    /**
+     * The latest page move bringing what {@link _sentence} marks into view;
+     * resolved once it has landed. A highlight marking the same thing waits
+     * for it rather than moving the page again.
+     */
+    private _markArrival: Promise<void> = Promise.resolve();
 
     constructor({
         readAloudHostRepository,
         readAloudTextRepository,
         readAloudHighlightRepository,
         readAloudBookRepository,
+        foliateReaderRepository,
+        textMarkService,
     }: ReadAloudServiceDependencies) {
+        this._foliateReaderRepository = foliateReaderRepository;
+        this._textMarkService = textMarkService;
         this._readAloudHostRepository = readAloudHostRepository;
         this._readAloudTextRepository = readAloudTextRepository;
         this._readAloudHighlightRepository = readAloudHighlightRepository;
@@ -103,7 +126,7 @@ export class ReadAloudService {
      * settled that none is.
      */
     async remeasureAsync(): Promise<void> {
-        await this._sendPageTurnsAsync(this._readAloudHighlightRepository.remeasureAsync());
+        await this._sendPageTurnsAsync(this._remeasureAsync());
     }
 
     private _onSentencesRequest(request: ReadAloudSentencesRequestEntity): void {
@@ -160,12 +183,123 @@ export class ReadAloudService {
         // later highlight or a clear withholds. Only a programming error
         // rejects, and `console.error` hands it to `FlutterLogDataSource`, which
         // reports it with its stack.
-        this._sendPageTurnsAsync(this._readAloudHighlightRepository.highlightAsync(highlight))
+        this._sendPageTurnsAsync(this._highlightAsync(highlight))
             .catch((error: unknown) => console.error(error));
     }
 
+    /**
+     * Read-aloud ended: Dart asks for this when it stops, never when it
+     * pauses. The clear before each new highlight is no end, so it is not
+     * this; only an end lets the voice sections go (gotcha #41).
+     */
     private _onClearHighlight(): void {
-        this._readAloudHighlightRepository.clearHighlight();
+        this._clearMark();
+        this._foliateReaderRepository.releaseVoiceSections();
+    }
+
+    /**
+     * Marks [highlight] and brings the page to it: a sentence, or the
+     * element the recorded voice reads, marked as the read-aloud layer of
+     * `TextMarkService`. Resolves to where it turns a page, once the page
+     * moved; to null when it was replaced or cleared meanwhile, or is
+     * unreadable. One that names the element marked already leaves the mark
+     * and the page as they are and is only answered; a sentence sent again
+     * is marked and followed again, which brings the page back to its start.
+     * Each one marked anew tells the preload coordinator the section the
+     * voice reads, which it keeps laid out (gotcha #41).
+     */
+    private async _highlightAsync(
+        highlight: ReadAloudHighlightEntity,
+    ): Promise<ReadAloudPageTurnsEntity | null> {
+        const sentence = this._readAloudHighlightRepository.resolveSentence(highlight);
+        if (sentence !== null && this._isElementMarkedAlready(sentence)) {
+            this._sentence = sentence;
+            return this._answerOnArrivalAsync(sentence);
+        }
+        this._clearMark();
+        if (sentence === null) {
+            console.warn('readAloudHighlight: unreadable position');
+            return null;
+        }
+        this._sentence = sentence;
+        this._foliateReaderRepository.followVoiceSection(sentence.range.sectionIndex);
+        this._textMarkService.setLayerRanges(
+            TextMarkLayerEnum.ReadAloud,
+            [this._readAloudHighlightRepository.findMarkedRange(sentence)],
+            TextMarkStyleEnum.Negative,
+        );
+        this._markArrival = this._readAloudHighlightRepository.followSentenceAsync(sentence);
+        return this._answerOnArrivalAsync(sentence);
+    }
+
+    /**
+     * The layout settled: the mark moves with it by itself, but the pages
+     * the text spans do not. Brings the page back to the marked sentence and
+     * measures where it turns a page now; null once it is settled that none
+     * is wanted, or when it was not brought back into view (Dart keeps the
+     * turns it was given, which an answer of no turns would wipe out).
+     */
+    private async _remeasureAsync(): Promise<ReadAloudPageTurnsEntity | null> {
+        const sentence = this._sentence;
+        if (sentence === null) {
+            return null;
+        }
+        this._markArrival = this._readAloudHighlightRepository.followSentenceAsync(sentence);
+        await this._markArrival;
+        return this._measureIfCurrentAsync(sentence);
+    }
+
+    /**
+     * Once the page moved to [sentence], where it turns a page: length 0
+     * and no turns when the page in view holds no document of its section;
+     * null when [sentence] was replaced or cleared.
+     */
+    private async _answerOnArrivalAsync(
+        sentence: ReadAloudHighlightedSentenceEntity,
+    ): Promise<ReadAloudPageTurnsEntity | null> {
+        await this._markArrival;
+        if (!this._isCurrentSentence(sentence)) {
+            return null;
+        }
+        const pageTurns = await this._measureIfCurrentAsync(sentence);
+        if (pageTurns !== null || !this._isCurrentSentence(sentence)) {
+            return pageTurns;
+        }
+        const { startCfi, endCfi } = sentence.highlight;
+        return new ReadAloudPageTurnsEntity(startCfi, endCfi, 0, []);
+    }
+
+    /** [sentence] measured, unless it was replaced or cleared before or while it was. */
+    private async _measureIfCurrentAsync(
+        sentence: ReadAloudHighlightedSentenceEntity,
+    ): Promise<ReadAloudPageTurnsEntity | null> {
+        if (!this._isCurrentSentence(sentence)) {
+            return null;
+        }
+        const pageTurns = await this._readAloudHighlightRepository.measurePageTurnsAsync(sentence);
+        return this._isCurrentSentence(sentence) ? pageTurns : null;
+    }
+
+    /**
+     * Whether [sentence] names the element marked now, in the same section.
+     * A sentence without an element never is: sent again, it brings the page
+     * back to its start.
+     */
+    private _isElementMarkedAlready(sentence: ReadAloudHighlightedSentenceEntity): boolean {
+        const current = this._sentence;
+        return current !== null
+            && sentence.highlight.elementId !== null
+            && current.highlight.elementId === sentence.highlight.elementId
+            && current.range.sectionIndex === sentence.range.sectionIndex;
+    }
+
+    private _isCurrentSentence(sentence: ReadAloudHighlightedSentenceEntity): boolean {
+        return this._sentence === sentence;
+    }
+
+    private _clearMark(): void {
+        this._sentence = null;
+        this._textMarkService.clearLayer(TextMarkLayerEnum.ReadAloud);
     }
 
     /** Sends [pageTurns] once measured, unless it came to nothing. */

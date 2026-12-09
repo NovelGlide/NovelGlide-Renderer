@@ -4,10 +4,10 @@ import { ReadAloudSentencesEntity } from '../../domain/entities/ReadAloudSentenc
 import type { ReadAloudBlockCfiDataSource } from './ReadAloudBlockCfiDataSource';
 import { ReadAloudBlockSentencesEntity } from '../../domain/entities/ReadAloudBlockSentencesEntity';
 import { ReadAloudSentencePlaceEntity } from '../../domain/entities/ReadAloudSentencePlaceEntity';
-import type { ReadAloudSentenceSplitter } from '../../domain/services/read-aloud/ReadAloudSentenceSplitter';
-import type { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
+import type { ReadAloudSentenceSplitDataSource } from './ReadAloudSentenceSplitDataSource';
+import type { ReadAloudTextCleanDataSource } from './ReadAloudTextCleanDataSource';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadAloudTextPointLocator } from '../../domain/services/read-aloud/ReadAloudTextPointLocator';
+import { ReadAloudTextPointDataSource } from './ReadAloudTextPointDataSource';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
@@ -19,15 +19,15 @@ import { BookTextPositionEntity } from '../../../../core/book-text/domain/entiti
  * sentence, never the whole section.
  *
  * A position is a `Range` in the same document, placed among the read
- * characters by {@link ReadAloudTextPointLocator}.
+ * characters by {@link ReadAloudTextPointDataSource}.
  */
 export class ReadAloudSentenceCutDataSource {
     private readonly _blockReader = new BookTextBlockDataSource();
     constructor(
         private readonly _blocks: readonly BookTextBlockEntity[],
         private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
-        private readonly _splitter: ReadAloudSentenceSplitter,
-        private readonly _cleaner: ReadAloudTextCleaner,
+        private readonly _splitter: ReadAloudSentenceSplitDataSource,
+        private readonly _cleaner: ReadAloudTextCleanDataSource,
     ) {}
 
     /**
@@ -84,7 +84,7 @@ export class ReadAloudSentenceCutDataSource {
     }
 
     private _findStartAt(point: Range): ReadAloudSentencePlaceEntity | null {
-        const locator = new ReadAloudTextPointLocator(point);
+        const locator = new ReadAloudTextPointDataSource(point);
         const blockIndex = locator.findLastBlockStartingBefore(this._blocks);
         if (blockIndex >= 0) {
             const block = this._cut(blockIndex);
@@ -109,7 +109,7 @@ export class ReadAloudSentenceCutDataSource {
     private _measureReadFromOffset(place: ReadAloudSentencePlaceEntity, point: Range): number {
         const { span } = place;
         const { positions, text } = place.block.reading;
-        const before = new ReadAloudTextPointLocator(point).countBefore(
+        const before = new ReadAloudTextPointDataSource(point).countBefore(
             span.endOffset - span.startOffset,
             (index) => positions[span.startOffset + index],
         );
@@ -119,7 +119,7 @@ export class ReadAloudSentenceCutDataSource {
     }
 
     private _findLastStartingBefore(point: Range): ReadAloudSentencePlaceEntity | null {
-        const locator = new ReadAloudTextPointLocator(point);
+        const locator = new ReadAloudTextPointDataSource(point);
         const blockIndex = locator.findLastBlockStartingBefore(this._blocks);
         if (blockIndex >= 0) {
             const block = this._cut(blockIndex);

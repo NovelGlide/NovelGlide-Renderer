@@ -8,6 +8,7 @@ import avoidEmptyCatch from './avoid-empty-catch.js';
 import avoidThenInAsync from './avoid-then-in-async.js';
 import flutterChannelInData from './flutter-channel-in-data.js';
 import layerDirection from './layer-direction.js';
+import noDomInDomain from './no-dom-in-domain.js';
 import moduleBoundary from './module-boundary.js';
 import nameMatchesFolder from './name-matches-folder.js';
 
@@ -20,5 +21,6 @@ export default {
         'layer-direction': layerDirection,
         'module-boundary': moduleBoundary,
         'name-matches-folder': nameMatchesFolder,
+        'no-dom-in-domain': noDomInDomain,
     },
 };

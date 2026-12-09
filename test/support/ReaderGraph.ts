@@ -103,7 +103,7 @@ export class ReaderGraph {
         this.foliateReaderRepository = foliateReaderRepository;
         this.readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository, readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository });
         const { readingAidService } = this;
-        this.textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }), bookTextDocumentRepository });
+        this.textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl(), bookTextDocumentRepository });
         const { textMarkService } = this;
         this.highlightService = new HighlightService({ highlightHostRepository: new HighlightHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository });
         this.lookupService = new LookupService({ lookupHostRepository: new LookupHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository, readingAidService, bookTextDocumentRepository });
@@ -116,8 +116,10 @@ export class ReaderGraph {
         this.readAloudService = new ReadAloudService({
             readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
             readAloudTextRepository: new ReadAloudTextRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
-            readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({ foliateReaderRepository, textMarkService, bookTextDocumentRepository }),
+            readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
             readAloudBookRepository: new ReadAloudBookRepositoryImpl({ foliateReaderRepository }),
+        foliateReaderRepository,
+        textMarkService,
         });
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 

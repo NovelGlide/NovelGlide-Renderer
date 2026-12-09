@@ -1,5 +1,5 @@
-import { ReadAloudSentenceSpanEntity } from '../../entities/ReadAloudSentenceSpanEntity';
-import { ReadAloudTextCleaner } from './ReadAloudTextCleaner';
+import { ReadAloudSentenceSpanEntity } from '../../domain/entities/ReadAloudSentenceSpanEntity';
+import { ReadAloudTextCleanDataSource } from './ReadAloudTextCleanDataSource';
 
 const FULL_WIDTH_END_MARKS: ReadonlySet<string> = new Set(['。', '！', '？']);
 const ASCII_END_MARKS: ReadonlySet<string> = new Set(['!', '?', '.']);
@@ -28,7 +28,7 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
  * row is a text and the sentences it must cut into, and this splitter's tests
  * check every row.
  *
- * The text is cleaned first, by [ReadAloudTextCleaner]. A line break always
+ * The text is cleaned first, by [ReadAloudTextCleanDataSource]. A line break always
  * ends a sentence: a heading with no end mark is its own sentence, never the
  * start of the paragraph after it. Within a line, a sentence ends after
  * `。！？`, or after an ASCII `.!?` followed by a space, a closing mark or the
@@ -36,8 +36,8 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
  * with it. A sentence is never cut inside, however long. Sentences are
  * trimmed, and one with no letter or digit (`◇◆◇`, `……。`) is dropped.
  */
-export class ReadAloudSentenceSplitter {
-    private readonly _cleaner = new ReadAloudTextCleaner();
+export class ReadAloudSentenceSplitDataSource {
+    private readonly _cleaner = new ReadAloudTextCleanDataSource();
 
     split(text: string): ReadAloudSentenceSpanEntity[] {
         const sentences: ReadAloudSentenceSpanEntity[] = [];

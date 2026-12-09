@@ -1,6 +1,6 @@
 /**
- * Unit tests for `ReadingAidZhuyinSplitter`
- * (src/features/reading-aid/domain/services/ReadingAidZhuyinSplitter.ts) — the split
+ * Unit tests for `ReadingAidZhuyinSyllableEntity.fromReading`
+ * (src/features/reading-aid/domain/entities/ReadingAidZhuyinSyllableEntity.ts) — the split
  * of a zhuyin reading into its symbols and tone mark, taken out of
  * `ReadingAidZhuyinDrawDataSource` (the same inputs and expected splits
  * `ReadingAidZhuyinDrawDataSource.splitZhuyin` pinned, through the new entry point).
@@ -12,15 +12,15 @@
  * - TRAILING ˙ (pinyin-derived form): base = `reading.slice(0, -1)`, tone = `'˙'`.
  * - No tone mark: base = `reading`, tone = `''` (first-tone, unmarked).
  *
- * Shape this test assumes: `new ReadingAidZhuyinSplitter().splitZhuyin(reading)`,
+ * Shape this test assumes: `ReadingAidZhuyinSyllableEntity.fromReading(reading)`,
  * answering a `ReadingAidZhuyinSyllableEntity` with `base` and `tone`.
  */
 
-import { ReadingAidZhuyinSplitter } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinSplitter';
+import { ReadingAidZhuyinSyllableEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhuyinSyllableEntity';
 
-const splitter = new ReadingAidZhuyinSplitter();
+const splitter = { splitZhuyin: (reading: string) => ReadingAidZhuyinSyllableEntity.fromReading(reading) };
 
-describe('ReadingAidZhuyinSplitter.splitZhuyin (public) — leading-˙ 教育部 neutral tone contract', () => {
+describe('ReadingAidZhuyinSyllableEntity.fromReading (public) — leading-˙ 教育部 neutral tone contract', () => {
 
     // ── leading-˙ neutral tone (教育部 convention) ─────────────────────────
 

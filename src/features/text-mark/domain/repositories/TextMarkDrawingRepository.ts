@@ -1,6 +1,7 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
+import type { TextMarkReadingAidAreasEntity } from '../entities/TextMarkReadingAidAreasEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
 
@@ -13,13 +14,17 @@ export interface TextMarkDrawingRepository {
     /** Whether a document can be painted: foliate has given it [overlayer]. */
     canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer;
 
-    /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
+    /**
+     * Paints [layer], [ranges] in [style], in [doc] through its [overlayer];
+     * the negative reaches over or around what [readingAidAreas] gives.
+     */
     paintLayerInDocument(
         layer: TextMarkLayerEnum,
         style: TextMarkStyleEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
     ): void;
 
     /**
@@ -31,5 +36,6 @@ export interface TextMarkDrawingRepository {
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer | null,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
     ): void;
 }

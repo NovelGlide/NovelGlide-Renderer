@@ -1,28 +1,36 @@
+import type { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
 import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
+import type { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
 import type { ReadAloudPageTurnsEntity } from '../entities/ReadAloudPageTurnsEntity';
 
 /**
- * What a read-aloud voice reads, on the page: the mark over it (the
- * read-aloud layer of `TextMarkService`), the page brought to it, and where
- * it goes on to a later page.
+ * The page side of what a read-aloud voice reads. It keeps no state: the
+ * Service decides what is marked, and when the page moves.
  */
 export interface ReadAloudHighlightRepository {
     /**
-     * Marks [highlight] and brings the page to it. Resolves to where it turns
-     * a page once the page moved; to null when it was replaced or cleared
-     * meanwhile, or is unreadable.
+     * [highlight] resolved in the book; null when foliate cannot read either
+     * position, or when they name two sections.
      */
-    highlightAsync(highlight: ReadAloudHighlightEntity): Promise<ReadAloudPageTurnsEntity | null>;
+    resolveSentence(highlight: ReadAloudHighlightEntity): ReadAloudHighlightedSentenceEntity | null;
+
+    /** What [sentence] marks and is measured over: the element it names, else itself. */
+    findMarkedRange(sentence: ReadAloudHighlightedSentenceEntity): TextMarkRangeEntity;
 
     /**
-     * The layout settled: brings the page back to the highlighted sentence
-     * and measures where it turns a page now; null once it is settled that
-     * none is wanted.
+     * Brings the page to the first character of what [sentence] marks, one
+     * navigation at a time (gotcha #30). Resolves once it landed, or once the
+     * move failed (warned of): the sentence is then measured on the page in view.
      */
-    remeasureAsync(): Promise<ReadAloudPageTurnsEntity | null>;
+    followSentenceAsync(sentence: ReadAloudHighlightedSentenceEntity): Promise<void>;
 
-    /** Read-aloud ended: removes the mark and lets the voice sections go (gotcha #41). */
-    clearHighlight(): void;
+    /**
+     * Where what [sentence] marks turns a page, in the active view's
+     * document of its section: the read characters from the first not
+     * before its start to the first not before its end. Null when the
+     * active view holds no document of that section (a pair holds two).
+     */
+    measurePageTurnsAsync(sentence: ReadAloudHighlightedSentenceEntity): Promise<ReadAloudPageTurnsEntity | null>;
 
     /** Shows [cfi]'s first character, navigating only when it is not on the page in view. */
     followCfiAsync(cfi: string): Promise<void>;

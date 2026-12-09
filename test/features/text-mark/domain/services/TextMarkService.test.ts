@@ -93,7 +93,7 @@ function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
         textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }),
         foliateReaderRepository: reader as any,
         readingAidService,
-        textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }),
+        textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl(),
     });
 }
 

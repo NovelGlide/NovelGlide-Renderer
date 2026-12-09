@@ -1,5 +1,5 @@
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
-import { ReadingAidZhuyinSplitter, ZHUYIN_NEUTRAL_TONE } from '../../domain/services/reading-aid/ReadingAidZhuyinSplitter';
+import { ReadingAidZhuyinSyllableEntity, ZHUYIN_NEUTRAL_TONE } from '../../domain/entities/ReadingAidZhuyinSyllableEntity';
 
 // Bopomofo symbol size relative to the base glyph.
 const SYMBOL_SCALE = 0.4;
@@ -12,7 +12,6 @@ const HALF_SYMBOL_SCALE = 0.5;
 
 /** Draws and locates the zhuyin (注音) readings to the RIGHT of the base character. */
 export class ReadingAidZhuyinDrawDataSource {
-    private readonly _splitter = new ReadingAidZhuyinSplitter();
 
     /**
      * The column a zhuyin reading takes beside a character whose box is
@@ -87,7 +86,7 @@ export class ReadingAidZhuyinDrawDataSource {
         // `ReadingAidAboveDrawDataSource.drawReading`.
         const baseFontSize = Number(options.baseFontSize) || rect.height;
         const symbolSize = baseFontSize * SYMBOL_SCALE;
-        const { base, tone } = this._splitter.splitZhuyin(reading);
+        const { base, tone } = ReadingAidZhuyinSyllableEntity.fromReading(reading);
         const symbols = Array.from(base);
         const count = Math.max(symbols.length, 1);
 

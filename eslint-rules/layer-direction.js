@@ -5,6 +5,8 @@
 //   `domain/services/` or `domain/repositories/`; `domain/repositories/`
 //   imports no `domain/services/`. Of any module: an entity is no less
 //   plain for the service being another module's.
+// - `data/` imports no `domain/services/`, of any module, parts included:
+//   a repository serves the Services, never calls one.
 // - `data/data_transfer_objects/` imports no `data/data_sources/` or
 //   `data/repositories/`.
 // - `domain/` imports foliate-js (`@foliate/…`) only as types; the one
@@ -55,6 +57,9 @@ export default {
             domainImportsData:
                 '`domain/` must not import `data/` (`import type` included): '
                 + 'reach it through a repository interface in `domain/repositories/`.',
+            dataImportsService:
+                '`data/` must not import `domain/services/` (`import type` included): data serves the '
+                + 'domain, so what it needs of the domain is an entity, or a value the caller hands it.',
             kindImportsHigher:
                 '`{{ layer }}/{{ kind }}/` must not import `{{ layer }}/{{ target }}/`.',
             foliateValueInDomain:
@@ -84,6 +89,9 @@ export default {
         function judge(target) {
             if (from.layer === DOMAIN_LAYER && target.layer === DATA_LAYER) {
                 return 'domainImportsData';
+            }
+            if (from.layer === DATA_LAYER && target.layer === DOMAIN_LAYER && target.kind === SERVICES_KIND) {
+                return 'dataImportsService';
             }
             const isForbidden = target.layer === from.layer && forbiddenKinds.includes(target.kind);
             return isForbidden ? 'kindImportsHigher' : null;

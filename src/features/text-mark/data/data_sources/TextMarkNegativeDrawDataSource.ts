@@ -1,6 +1,6 @@
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
-import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
 /**
@@ -79,11 +79,11 @@ export class TextMarkNegativeDrawDataSource {
     private readonly _blockReader = new BookTextBlockDataSource();
     private readonly _range: Range;
 
-    private readonly _readingAidService: ReadingAidService;
+    private readonly _readingAidAreas: TextMarkReadingAidAreasEntity;
 
-    constructor(range: Range, readingAidService: ReadingAidService) {
+    constructor(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity) {
         this._range = range;
-        this._readingAidService = readingAidService;
+        this._readingAidAreas = readingAidAreas;
     }
 
     /**
@@ -118,7 +118,7 @@ export class TextMarkNegativeDrawDataSource {
      * around the readings the reading aid draws above it.
      */
     private _findShownBoxes(): BookTextViewportRectEntity[] {
-        const isDrawingZhuyin = this._readingAidService.isDrawingZhuyinInDocument;
+        const isDrawingZhuyin = this._readingAidAreas.isDrawingZhuyinInDocument;
         // A range of a section document starts in a node of it.
         const doc = this._range.startContainer.ownerDocument!;
         // Whether the body computes to `vertical-rl` reads the computed style, which
@@ -129,7 +129,7 @@ export class TextMarkNegativeDrawDataSource {
         const splitAround: TextMarkPieceSplitter = isVertical
             ? (piece, box) => piece.splitAroundInColumns(box)
             : (piece, box) => piece.splitAroundInRows(box);
-        const aboveReadingBoxes = this._readingAidService.findAboveReadingBoxes(doc);
+        const aboveReadingBoxes = this._readingAidAreas.findAboveReadingBoxes(doc);
         const aboveReadingBounds = this._buildBoundingBox(aboveReadingBoxes);
         // Each block's floated pictures, found once in this draw.
         const floatBoxesByBlock = new Map<Element, DOMRect[]>();
@@ -270,7 +270,7 @@ export class TextMarkNegativeDrawDataSource {
         const fontSize = parseFloat(style.fontSize);
         // `normal` parses as NaN: no spacing, as the reading aid reads it.
         const letterSpacing = parseFloat(style.letterSpacing) || 0;
-        const column = this._readingAidService.findZhuyinColumnBox(box, fontSize, letterSpacing);
+        const column = this._readingAidAreas.findZhuyinColumnBox(box, fontSize, letterSpacing);
         const right = Math.max(box.right, column.right);
         return new DOMRect(box.left, box.top, right - box.left, box.height);
     }

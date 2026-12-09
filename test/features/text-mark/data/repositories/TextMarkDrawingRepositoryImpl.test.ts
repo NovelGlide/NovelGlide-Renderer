@@ -1,3 +1,4 @@
+import type { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/domain/entities/TextMarkReadingAidAreasEntity';
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
@@ -47,8 +48,38 @@ const READ_ALOUD_LAYER_NAME = 'ng-read-aloud';
 const THREE_SENTENCES_HTML = '<p id="a">甲乙丙。丁戊己。庚辛。</p>';
 
 /** A painter for a document the reading aid draws no zhuyin and no reading above the text in. */
-function createPainter(): TextMarkDrawingRepositoryImpl {
-    return new TextMarkDrawingRepositoryImpl({ readingAidService: new FakeReadingAidService() as never });
+function createPainter(): TextMarkPainter {
+    return new TextMarkPainter(new FakeReadingAidService() as never);
+}
+
+/** The repository, painting and erasing with the reading aid's areas [readingAidAreas]. */
+class TextMarkPainter {
+    private readonly _repository = new TextMarkDrawingRepositoryImpl();
+
+    constructor(private readonly _readingAidAreas: TextMarkReadingAidAreasEntity) {}
+
+    canPaintInDocument(overlayer: Overlayer | null): overlayer is Overlayer {
+        return this._repository.canPaintInDocument(overlayer);
+    }
+
+    paintLayerInDocument(
+        layer: TextMarkLayerEnum,
+        style: TextMarkStyleEnum,
+        ranges: readonly TextMarkRangeEntity[],
+        doc: Document,
+        overlayer: Overlayer,
+    ): void {
+        this._repository.paintLayerInDocument(layer, style, ranges, doc, overlayer, this._readingAidAreas);
+    }
+
+    eraseLayerFromDocument(
+        layer: TextMarkLayerEnum,
+        ranges: readonly TextMarkRangeEntity[],
+        doc: Document,
+        overlayer: Overlayer | null,
+    ): void {
+        this._repository.eraseLayerFromDocument(layer, ranges, doc, overlayer, this._readingAidAreas);
+    }
 }
 
 /**

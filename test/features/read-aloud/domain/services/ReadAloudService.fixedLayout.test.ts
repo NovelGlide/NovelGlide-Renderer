@@ -129,7 +129,7 @@ describe('ReadAloudService over a fixed-layout spread', () => {
         const right = buildPage(RIGHT_SECTION);
         const foliateReaderRepository = new FakeSpreadReaderRepository([left, right], shown);
         const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
-        const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }) });
+        const textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl() });
         buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository as never, textMarkService, new BookTextDocumentRepositoryImpl());
         return [foliateReaderRepository, left, right];
     }

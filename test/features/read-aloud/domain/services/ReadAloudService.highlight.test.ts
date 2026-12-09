@@ -301,7 +301,7 @@ class FakeReader {
     listTextMarksOver(foliateReaderRepository: FakeReaderReaderRepository): TextMarkService {
         if (this._textMarkService === null) {
             const readingAidService = new ReadingAidService({ readingAidHostRepository: new ReadingAidHostRepositoryImpl({ flutterChannelDataSource }), readingAidDrawingRepository: new ReadingAidDrawingRepositoryImpl(), bookTextDocumentRepository: new BookTextDocumentRepositoryImpl(), readingAidDictionaryRepository: new ReadingAidDictionaryRepositoryImpl(), foliateReaderRepository: foliateReaderRepository as never });
-            this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl({ readingAidService }) });
+            this._textMarkService = new TextMarkService({ textMarkHostRepository: new TextMarkHostRepositoryImpl({ flutterChannelDataSource }), foliateReaderRepository: foliateReaderRepository as never, readingAidService, textMarkDrawingRepository: new TextMarkDrawingRepositoryImpl() });
         }
         return this._textMarkService;
     }

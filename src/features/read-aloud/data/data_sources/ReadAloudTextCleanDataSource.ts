@@ -26,7 +26,7 @@ const REMOVED_RANGES: ReadonlyArray<readonly [number, number]> = [
  * The host keys its audio by the sentence as cleaned here, so the cleaning
  * must not change.
  */
-export class ReadAloudTextCleaner {
+export class ReadAloudTextCleanDataSource {
     clean(text: string): string {
         let cleaned = '';
         for (const char of text) {

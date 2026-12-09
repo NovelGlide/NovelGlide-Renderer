@@ -3,6 +3,7 @@ import type { Overlayer } from '@foliate/overlayer.js';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { TextMarkHostRepository } from '../repositories/TextMarkHostRepository';
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
+import { TextMarkReadingAidAreasEntity } from '../entities/TextMarkReadingAidAreasEntity';
 import { TextMarkLayerMarksEntity } from '../entities/TextMarkLayerMarksEntity';
 import type { TextMarkRangeEntity } from '../entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../entities/TextMarkStyleEnum';
@@ -42,6 +43,9 @@ export class TextMarkService {
 
     private readonly _textMarkDrawingRepository: TextMarkDrawingRepository;
 
+    /** What the reading aid draws beside the text, read on every draw. */
+    private readonly _readingAidAreas: TextMarkReadingAidAreasEntity;
+
     private readonly _layerMarksMap = new Map<TextMarkLayerEnum, TextMarkLayerMarksEntity>();
 
     /**
@@ -63,6 +67,12 @@ export class TextMarkService {
         this._foliateReaderRepository = foliateReaderRepository;
         this._readingAidService = readingAidService;
         this._textMarkDrawingRepository = textMarkDrawingRepository;
+        this._readingAidAreas = new TextMarkReadingAidAreasEntity(
+            () => readingAidService.isDrawingZhuyinInDocument,
+            (doc) => readingAidService.findAboveReadingBoxes(doc),
+            (glyphBox, baseFontSize, letterSpacing) => readingAidService
+                .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
+        );
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
         textMarkHostRepository.listenPageColor(
             this._onSetPageColor.bind(this),
@@ -131,6 +141,7 @@ export class TextMarkService {
                 marks.findRangesInSection(index),
                 doc,
                 overlayer ?? null,
+                this._readingAidAreas,
             );
         }
     }
@@ -194,6 +205,7 @@ export class TextMarkService {
                 sectionRanges,
                 doc,
                 overlayer,
+                this._readingAidAreas,
             );
             this._findOrCreateDrawnDocuments(layer).add(doc);
         }

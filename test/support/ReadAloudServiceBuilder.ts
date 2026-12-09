@@ -45,11 +45,9 @@ export function buildReadAloudServiceMarking(
     return new ReadAloudService({
         readAloudHostRepository: new ReadAloudHostRepositoryImpl({ flutterChannelDataSource }),
         readAloudTextRepository: new ReadAloudTextRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
-        readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({
-            foliateReaderRepository,
-            textMarkService,
-            bookTextDocumentRepository,
-        }),
+        readAloudHighlightRepository: new ReadAloudHighlightRepositoryImpl({ foliateReaderRepository, bookTextDocumentRepository }),
         readAloudBookRepository: new ReadAloudBookRepositoryImpl({ foliateReaderRepository }),
+        foliateReaderRepository,
+        textMarkService,
     });
 }

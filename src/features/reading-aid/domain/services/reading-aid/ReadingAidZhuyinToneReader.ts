@@ -1,13 +1,12 @@
 import type { ReadingAidToneReader } from './ReadingAidToneReader';
 import { ReadingAidToneEnum } from '../../entities/ReadingAidToneEnum';
-import { ReadingAidZhuyinSplitter } from './ReadingAidZhuyinSplitter';
+import { ReadingAidZhuyinSyllableEntity } from '../../entities/ReadingAidZhuyinSyllableEntity';
 
 /**
  * Tone sandhi primitives over STORED 教育部 注音 syllables, which leave tone 1
  * bare and mark 輕聲 with a LEADING ˙.
  */
 export class ReadingAidZhuyinToneReader implements ReadingAidToneReader {
-    private readonly _splitter = new ReadingAidZhuyinSplitter();
 
     /**
      * Trailing ˊ / ˇ / ˋ → 2 / 3 / 4; bare → 1; leading ˙ → neutral.
@@ -17,7 +16,7 @@ export class ReadingAidZhuyinToneReader implements ReadingAidToneReader {
         if (syllable === '') {
             return ReadingAidToneEnum.Neutral;
         }
-        switch (this._splitter.splitZhuyin(syllable).tone) {
+        switch (ReadingAidZhuyinSyllableEntity.fromReading(syllable).tone) {
         case '':
             return ReadingAidToneEnum.First;
         case 'ˊ':
@@ -27,7 +26,7 @@ export class ReadingAidZhuyinToneReader implements ReadingAidToneReader {
         case 'ˋ':
             return ReadingAidToneEnum.Fourth;
         default:
-            // '˙' 輕聲 (教育部 leading-˙; splitZhuyin also maps a trailing ˙ here).
+            // '˙' 輕聲 (教育部 leading-˙; fromReading also maps a trailing ˙ here).
             return ReadingAidToneEnum.Neutral;
         }
     }

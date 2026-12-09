@@ -4,7 +4,7 @@ import type { ReadAloudSentencesEntity } from '@src/features/read-aloud/domain/e
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { buildReadAloudServiceReading } from '../../../../support/ReadAloudServiceBuilder';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
-import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudSentenceSplitter';
+import { ReadAloudSentenceSplitDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudSentenceSplitDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 import { buildFoliateCfiAt, buildSectionCfi } from '../../../../support/FoliateCfi';
@@ -610,7 +610,7 @@ describe('ReadAloudService — reads only the blocks it needs', () => {
 
     it('cuts no block after the window\'s last', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>Four.</p><p>Five.</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split');
+        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
 
         askSentences(buildRequestFromSectionStart('r-1', 2));
 
@@ -623,7 +623,7 @@ describe('ReadAloudService — reads only the blocks it needs', () => {
 
     it('looks past blocks with no sentence only as far as the next block that has one', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>◇◆◇</p><p>Three.</p><p>Four.</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split');
+        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
 
         askSentences(buildRequestFromSectionStart('r-1', 2));
 
@@ -634,7 +634,7 @@ describe('ReadAloudService — reads only the blocks it needs', () => {
     it('from a position, cuts no block after the window\'s last either', async () => {
         const doc = layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>Four.</p><p>Five.</p><p>Six.</p>');
         serve(doc);
-        const split = jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split');
+        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
 
         askSentences(buildRequestFromCfi('r-1', writeCfiAt(buildTextNode(doc, 'Three.'), 0), 1));
 
@@ -748,7 +748,7 @@ describe('ReadAloudService — readAloudSentenceBefore', () => {
 describe('ReadAloudService — failures and malformed requests', () => {
     /** Makes splitting any block throw [programmingError]. */
     function failSplitWith(programmingError: TypeError): void {
-        jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split').mockImplementation(() => {
+        jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split').mockImplementation(() => {
             throw programmingError;
         });
     }
@@ -923,7 +923,7 @@ describe('ReadAloudService — the sentences are the ones the splitter cuts', ()
     it('the same sentences as the splitter cuts from each block\'s reading text', async () => {
         const doc = layOutSectionDoc(BODY);
         const blocks = await new BookTextDocumentRepositoryImpl().listBlocksAsync(doc, UNLINKED_BOOK, INDEX);
-        const splitter = new ReadAloudSentenceSplitter();
+        const splitter = new ReadAloudSentenceSplitDataSource();
         const blockReader = new BookTextBlockDataSource();
 
         const cut = blocks.flatMap(
@@ -1123,7 +1123,7 @@ describe('ReadAloudService — looks back only as far as it needs', () => {
     it('to tell the section start, cuts back only to the previous block that has a sentence', async () => {
         const doc = layOutSectionDoc('<p>One.</p><p>Two.</p><p>◇◆◇</p><p>Three.</p>');
         serve(doc);
-        const split = jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split');
+        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
 
         askSentences(buildRequestFromCfi('r-1', writeCfiAt(buildTextNode(doc, 'Three.'), 0), 1));
 
@@ -1134,7 +1134,7 @@ describe('ReadAloudService — looks back only as far as it needs', () => {
 
     it('for the section\'s last sentence, cuts back from the end only to the block before it that has one', async () => {
         serve(layOutSectionDoc('<p>One.</p><p>Two.</p><p>Three.</p><p>◇◆◇</p>'));
-        const split = jest.spyOn(ReadAloudSentenceSplitter.prototype, 'split');
+        const split = jest.spyOn(ReadAloudSentenceSplitDataSource.prototype, 'split');
 
         askSentenceBefore(buildRequestBefore('r-1', null));
 

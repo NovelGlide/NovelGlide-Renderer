@@ -2,7 +2,7 @@
  * Unit tests for the zhuyin column `ReadingAidZhuyinDrawDataSource.drawReading` draws
  * beside a character and `findZhuyinColumnBox` gives the read-aloud mark
  * (`src/features/reading-aid/domain/services/ReadingAidZhuyinDrawDataSource.ts`). The split of
- * a reading into symbols and tone mark is `ReadingAidZhuyinSplitter`'s now,
+ * a reading into symbols and tone mark is `ReadingAidZhuyinSyllableEntity.fromReading`'s now,
  * tested in its own file.
  *
  * `drawReading` is the old `drawReading` under the name every

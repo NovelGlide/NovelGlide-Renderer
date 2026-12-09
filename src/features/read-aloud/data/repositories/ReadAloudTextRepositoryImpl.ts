@@ -13,8 +13,8 @@ import type { ReadAloudSentencesRequestEntity } from '../../domain/entities/Read
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { ReadAloudBlockCfiDataSource } from '../data_sources/ReadAloudBlockCfiDataSource';
 import { ReadAloudReplyBuildError } from '../../domain/exceptions/ReadAloudReplyBuildError';
-import { ReadAloudSentenceSplitter } from '../../domain/services/read-aloud/ReadAloudSentenceSplitter';
-import { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
+import { ReadAloudSentenceSplitDataSource } from '../data_sources/ReadAloudSentenceSplitDataSource';
+import { ReadAloudTextCleanDataSource } from '../data_sources/ReadAloudTextCleanDataSource';
 import { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { ReadAloudSentenceCutDataSource } from '../data_sources/ReadAloudSentenceCutDataSource';
 import { ReadAloudTextMeasureDataSource } from '../data_sources/ReadAloudTextMeasureDataSource';
@@ -63,9 +63,9 @@ export class ReadAloudTextRepositoryImpl implements ReadAloudTextRepository {
     private readonly _foliateReaderRepository: FoliateReaderRepository;
     private readonly _bookTextDocumentRepository: BookTextDocumentRepository;
 
-    private readonly _splitter = new ReadAloudSentenceSplitter();
+    private readonly _splitter = new ReadAloudSentenceSplitDataSource();
 
-    private readonly _cleaner = new ReadAloudTextCleaner();
+    private readonly _cleaner = new ReadAloudTextCleanDataSource();
     private readonly _sectionHrefResolver = new FoliateSectionHrefDataSource();
 
     constructor({

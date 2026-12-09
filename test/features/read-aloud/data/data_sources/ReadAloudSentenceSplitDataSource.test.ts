@@ -1,13 +1,13 @@
 import * as fs from 'fs';
 
 import { ReadAloudSentenceSpanEntity } from '@src/features/read-aloud/domain/entities/ReadAloudSentenceSpanEntity';
-import { ReadAloudSentenceSplitter } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudSentenceSplitter';
-import { ReadAloudTextCleaner } from '@src/features/read-aloud/domain/services/read-aloud/ReadAloudTextCleaner';
-import { resolveRepoPath } from '../../../../../support/RepoPath';
+import { ReadAloudSentenceSplitDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudSentenceSplitDataSource';
+import { ReadAloudTextCleanDataSource } from '@src/features/read-aloud/data/data_sources/ReadAloudTextCleanDataSource';
+import { resolveRepoPath } from '../../../../support/RepoPath';
 
 /**
- * Unit tests for `ReadAloudSentenceSplitter`
- * (`src/features/read-aloud/domain/services/ReadAloudSentenceSplitter.ts`). The host
+ * Unit tests for `ReadAloudSentenceSplitDataSource`
+ * (`src/features/read-aloud/domain/services/ReadAloudSentenceSplitDataSource.ts`). The host
  * keys its audio by the (cleaned) sentence text, so the cut must stay stable for
  * any input, including the cuts that look odd ("U.S.'s"): every row of
  * `test/fixtures/sentence_splitter/sentence_cases.json` holds a text and
@@ -28,7 +28,7 @@ const fixtureCases: ReadAloudSentenceCaseFixture[] = JSON.parse(
     fs.readFileSync(resolveRepoPath('test/fixtures/sentence_splitter/sentence_cases.json'), 'utf-8'),
 );
 
-const splitter = new ReadAloudSentenceSplitter();
+const splitter = new ReadAloudSentenceSplitDataSource();
 
 function split(text: string): ReadAloudSentenceSpanEntity[] {
     return splitter.split(text);
@@ -38,7 +38,7 @@ function splitIntoTexts(text: string): string[] {
     return split(text).map((sentence) => sentence.text);
 }
 
-describe('ReadAloudSentenceSplitter', () => {
+describe('ReadAloudSentenceSplitDataSource', () => {
     describe('shared fixture with Dart', () => {
         it.each(fixtureCases.map((row) => [row.name, row] as const))(
             '%s',
@@ -50,7 +50,7 @@ describe('ReadAloudSentenceSplitter', () => {
         it.each(fixtureCases.map((row) => [row.name, row] as const))(
             '%s: each sentence\'s span, cleaned, is its text',
             (_name, row) => {
-                const cleaner = new ReadAloudTextCleaner();
+                const cleaner = new ReadAloudTextCleanDataSource();
 
                 for (const sentence of split(row.text)) {
                     expect(sentence.startOffset).toBeLessThan(sentence.endOffset);

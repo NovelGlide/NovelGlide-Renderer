@@ -1,5 +1,5 @@
-import type { BookTextBlockEntity } from '../../../../../core/book-text/domain/entities/BookTextBlockEntity';
-import { BookTextPositionEntity } from '../../../../../core/book-text/domain/entities/BookTextPositionEntity';
+import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
+import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 
 /**
  * Where a DOM point falls among a section's read characters: how many of
@@ -8,7 +8,7 @@ import { BookTextPositionEntity } from '../../../../../core/book-text/domain/ent
  * the text nodes themselves, since a CFI names a place in the DOM, not in
  * the read text.
  */
-export class ReadAloudTextPointLocator {
+export class ReadAloudTextPointDataSource {
     constructor(private readonly _point: Range) {}
 
     /** The index of the last of [blocks] that starts before the point; -1 when none does. */

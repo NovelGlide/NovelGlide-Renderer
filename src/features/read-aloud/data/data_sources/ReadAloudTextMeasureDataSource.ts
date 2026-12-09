@@ -3,9 +3,9 @@ import { ReadAloudElementRangesEntity } from '../../domain/entities/ReadAloudEle
 import { ReadAloudOffsetInRangeEntity } from '../../domain/entities/ReadAloudOffsetInRangeEntity';
 import type { ReadAloudBlockCfiDataSource } from './ReadAloudBlockCfiDataSource';
 import { ReadAloudBlockTextSliceEntity } from '../../domain/entities/ReadAloudBlockTextSliceEntity';
-import type { ReadAloudTextCleaner } from '../../domain/services/read-aloud/ReadAloudTextCleaner';
+import type { ReadAloudTextCleanDataSource } from './ReadAloudTextCleanDataSource';
 import { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
-import { ReadAloudTextPointLocator } from '../../domain/services/read-aloud/ReadAloudTextPointLocator';
+import { ReadAloudTextPointDataSource } from './ReadAloudTextPointDataSource';
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 import type { BookTextReadingEntity } from '../../../../core/book-text/domain/entities/BookTextReadingEntity';
@@ -19,7 +19,7 @@ import type { BookTextReadingEntity } from '../../../../core/book-text/domain/en
  * cleaned text.
  *
  * A place is a `Range` in the same document, placed among the read
- * characters by {@link ReadAloudTextPointLocator}: a character counts as after
+ * characters by {@link ReadAloudTextPointDataSource}: a character counts as after
  * it from the place's own position on.
  */
 export class ReadAloudTextMeasureDataSource {
@@ -31,7 +31,7 @@ export class ReadAloudTextMeasureDataSource {
         private readonly _doc: Document,
         private readonly _blocks: readonly BookTextBlockEntity[],
         private readonly _cfiWriter: ReadAloudBlockCfiDataSource,
-        private readonly _cleaner: ReadAloudTextCleaner,
+        private readonly _cleaner: ReadAloudTextCleanDataSource,
     ) {}
 
     /** The reply to [requestId]: the range of each element [elementIds] names, in order. */
@@ -100,8 +100,8 @@ export class ReadAloudTextMeasureDataSource {
      * ones between the two places are one run.
      */
     private _sliceBetween(start: Range, end: Range): ReadAloudBlockTextSliceEntity[] {
-        const startLocator = new ReadAloudTextPointLocator(start);
-        const endLocator = new ReadAloudTextPointLocator(end);
+        const startLocator = new ReadAloudTextPointDataSource(start);
+        const endLocator = new ReadAloudTextPointDataSource(end);
         const lastIndex = endLocator.findLastBlockStartingBefore(this._blocks);
         const slices: ReadAloudBlockTextSliceEntity[] = [];
         for (let index = Math.max(0, startLocator.findLastBlockStartingBefore(this._blocks));
