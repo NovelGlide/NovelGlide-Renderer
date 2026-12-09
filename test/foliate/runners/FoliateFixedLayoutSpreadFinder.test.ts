@@ -90,6 +90,13 @@ describe('FoliateFixedLayoutSpreadFinder', () => {
             expect([1, 2, 3, 4].map((index) => finder.findKey(renderer, book, index))).toEqual([null, 2, 3, 3]);
         });
 
+        it('a renderer that is no fixed-layout one has no key for any section', async () => {
+            const book = buildFixedLayoutBook(PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both);
+            const finder = await buildFinderAsync();
+
+            expect(finder.findKey(document.createElement('div'), book, 1)).toBeNull();
+        });
+
         it('[B9] the same book a page at a time shows the section as a spread of its own', async () => {
             const book = buildFixedLayoutBook(5, PageDirectionEnum.Ltr, SpreadGroupingEnum.None, CENTER_PLACEMENTS);
             const finder = await buildFinderAsync();

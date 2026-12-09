@@ -28,6 +28,7 @@ import { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTarget
 import { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '@src/foliate/entities/FoliateVoicePageMoveError';
 import { ReadAloudPageFollower } from '@src/read-aloud/runners/ReadAloudPageFollower';
+import { FoliatePreloadCoordinator } from '@src/foliate/runners/FoliatePreloadCoordinator';
 import { FoliatePatchInstaller } from '@src/foliate/runners/FoliatePatchInstaller';
 
 /**
@@ -317,6 +318,20 @@ describe('a fixed-layout book as a reflowed one is', () => {
             ]);
         });
 
+        it('[B7] the next slot that has the same key in both groupings is thrown away too, and the page that comes is one page', async () => {
+            await openAtAsync(0);
+            ask(1);
+            await settleRoundsAsync();
+
+            await page.graph.flutter.sendNextPageAsync();
+            await settleRoundsAsync();
+
+            const active = findViewIn('active');
+            expect([active.book.rendition.spread, active.findLayout().getContents()]).toEqual([
+                SpreadGroupingEnum.None, [expect.objectContaining({ index: 1 })],
+            ]);
+        });
+
         it('[B3] a preload still on its way when the grouping changes leaves no slot of the old grouping', async () => {
             page.openBookAsync.mockImplementation(async () => buildBookOf(PageDirectionEnum.Ltr, PAGE_COUNT));
             ask(2);
@@ -354,6 +369,27 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(page.listSentOf('layoutSettled')).toHaveLength(1);
             expect([findViewIn('prev').book.rendition.spread, findViewIn('next').book.rendition.spread])
                 .toEqual([SpreadGroupingEnum.None, SpreadGroupingEnum.None]);
+        });
+    });
+
+    describe('a preload that cannot start', () => {
+        it.each([
+            ['previous', 'startPreloadPrevAsync', '[Preload] spread prev trigger failed'],
+            ['next', 'startPreloadNextAsync', '[Preload] spread next trigger failed'],
+        ] as const)('[F2] the %s spread failing to start is logged once and the turn still shows the next page', async (_name, method, message) => {
+            await openAtAsync(3);
+            jest.spyOn(FoliatePreloadCoordinator.prototype, method).mockRejectedValue(new Error('no preload'));
+            const warn = jest.spyOn(console, 'warn');
+            warn.mockClear();
+
+            await page.graph.flutter.sendNextPageAsync();
+            await settleRoundsAsync();
+
+            expect([
+                warn.mock.calls.filter((call: unknown[]) => call[0] === message).length,
+                findShownSection(),
+                findLatestState(),
+            ]).toEqual([1, 5, expect.objectContaining({ chapterCurrentPage: 2, chapterTotalPage: 2 })]);
         });
     });
 
