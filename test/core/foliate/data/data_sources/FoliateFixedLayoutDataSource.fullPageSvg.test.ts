@@ -8,13 +8,18 @@ import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_source
  * 1500 `viewBox` drawn 2250 x 1500), and the page overflows to the left.
  *
  * jsdom lays nothing out, so each test says what the engine drew by giving the
- * `svg` a box, and the frame's `style` is changed as `FixedLayout` does once it
- * has sized the page, which is what the data source waits for.
+ * `svg` a box and the frame's window a width, and the frame's `style` is
+ * changed as `FixedLayout` does once it has sized the page, which is what the
+ * data source waits for. A laid-out page answers `getComputedStyle` in used
+ * pixels (`2250px`, not `100%`), which jsdom does not: one test has it do so,
+ * as a real engine does, and the size the page asked for is read from the
+ * `svg` itself.
  *
  * Techniques: equivalence partitioning (an engine that is right, one that is
- * wrong, a page that is not the case), boundary value (the tolerance, a
- * `viewBox` with no area or with a wrong count of numbers), decision table
- * (writing mode, width of the `body`, size of the `svg`).
+ * wrong, a page that is not the case), boundary value (the tolerance, the
+ * width of the page, a `viewBox` with no area or with a wrong count of
+ * numbers), decision table (writing mode, size the `svg` asks for, size it
+ * was drawn at).
  */
 describe('FoliateFixedLayoutDataSource', () => {
     const repairer = new FoliateFixedLayoutDataSource();
@@ -24,9 +29,13 @@ describe('FoliateFixedLayoutDataSource', () => {
     /** What [builder] was told, to give the page its parts. */
     class Page {
         bodyStyle: string = 'writing-mode: vertical-rl; margin: 0';
-        svgStyle: string = 'width: 100%; height: 100%';
+        /** The `width` and `height` attributes of the `svg`, as the book writes them. */
+        svgAttributes: string = 'width="100%" height="100%"';
+        svgStyle: string = '';
         viewBox: string | null = '0 0 1000 1500';
         box: { width: number; height: number } = { width: 2250, height: 1500 };
+        /** The width of the frame's window, which a page of `100%` is never wider than. */
+        pageWidth: number = 1000;
         /** What `body > svg` is nested in, when the page nests it. */
         wrapper: string | null = null;
 
@@ -42,7 +51,8 @@ describe('FoliateFixedLayoutDataSource', () => {
         document.body.append(frame);
         const doc = frame.contentDocument!;
         const viewBox = page.viewBox === null ? '' : ` viewBox="${page.viewBox}"`;
-        const svg = `<svg${viewBox} style="${page.svgStyle}"></svg>`;
+        const svg = `<svg${viewBox} ${page.svgAttributes} style="${page.svgStyle}"></svg>`;
+        Object.defineProperty(frame.contentWindow!, 'innerWidth', { value: page.pageWidth, configurable: true });
         doc.body.setAttribute('style', page.bodyStyle);
         doc.body.innerHTML = page.wrapper === null ? svg : `<${page.wrapper}>${svg}</${page.wrapper}>`;
         const element = doc.querySelector('svg')!;
@@ -80,7 +90,7 @@ describe('FoliateFixedLayoutDataSource', () => {
         await sizeFrameAsync();
 
         expect(svg.style.getPropertyValue('width')).toBe('800px');
-        expect(svg.style.getPropertyValue('height')).toBe('100%');
+        expect(svg.style.getPropertyValue('height')).toBe('');
     });
 
     it('leaves an svg an engine drew in its viewBox\'s shape alone', async () => {
@@ -88,7 +98,7 @@ describe('FoliateFixedLayoutDataSource', () => {
 
         await sizeFrameAsync();
 
-        expect(svg.style.getPropertyValue('width')).toBe('100%');
+        expect(svg.style.getPropertyValue('width')).toBe('');
     });
 
     it('lets a box off by less than 1/128 of the shape be', async () => {
@@ -96,7 +106,7 @@ describe('FoliateFixedLayoutDataSource', () => {
 
         await sizeFrameAsync();
 
-        expect(svg.style.getPropertyValue('width')).toBe('100%');
+        expect(svg.style.getPropertyValue('width')).toBe('');
     });
 
     it('lets a box off by exactly 1/128 of the shape be', async () => {
@@ -104,7 +114,7 @@ describe('FoliateFixedLayoutDataSource', () => {
 
         await sizeFrameAsync();
 
-        expect(svg.style.getPropertyValue('width')).toBe('100%');
+        expect(svg.style.getPropertyValue('width')).toBe('');
     });
 
     it('puts right a box off by more than 1/128 of the shape', async () => {
@@ -118,7 +128,7 @@ describe('FoliateFixedLayoutDataSource', () => {
     it('does nothing before the frame is sized', () => {
         const svg = build();
 
-        expect(svg.style.getPropertyValue('width')).toBe('100%');
+        expect(svg.style.getPropertyValue('width')).toBe('');
     });
 
     it('acts again each time the frame is sized', async () => {
@@ -134,10 +144,12 @@ describe('FoliateFixedLayoutDataSource', () => {
 
     it.each([
         ['a horizontal page', { bodyStyle: 'margin: 0' }],
-        ['a page of vertical-lr that has its width', { bodyStyle: 'writing-mode: vertical-lr; width: 1000px' }],
-        ['a body with a width of its own', { bodyStyle: 'writing-mode: vertical-rl; width: 100%' }],
-        ['an svg with a size of its own', { svgStyle: 'width: 50%; height: 100%' }],
-        ['an svg with only a width', { svgStyle: 'width: 100%' }],
+        ['an svg that asks for another size', { svgAttributes: 'width="50%" height="100%"' }],
+        ['an svg that asks for pixels', { svgAttributes: 'width="800" height="100%"' }],
+        ['an svg that asks for only a width', { svgAttributes: 'width="100%"' }],
+        ['an svg that asks for only a height', { svgAttributes: 'height="100%"' }],
+        ['an svg that asks for nothing', { svgAttributes: '' }],
+        ['an svg whose inline style asks for another size', { svgStyle: 'width: 50%' }],
         ['an svg that is not directly in the body', { wrapper: 'div' }],
         ['an svg with no viewBox', { viewBox: null }],
         ['an svg with a viewBox of no width', { viewBox: '0 0 0 1500' }],
@@ -148,6 +160,9 @@ describe('FoliateFixedLayoutDataSource', () => {
         ['an svg with a viewBox of three numbers', { viewBox: '0 0 1000' }],
         ['an svg with a viewBox of five numbers', { viewBox: '0 0 1000 1500 7' }],
         ['an svg with no box (not laid out)', { box: { width: 0, height: 0 } }],
+        ['an svg with a width and no height', { box: { width: 2250, height: 0 } }],
+        ['an svg narrower than the page', { box: { width: 900, height: 1500 } }],
+        ['an svg as wide as the page, in another shape', { viewBox: '0 0 500 1500', box: { width: 1000, height: 1500 } }],
     ] as [string, Partial<Page>][])('leaves %s as it is', async (_name, declared) => {
         const svg = build(declared);
         const before = svg.getAttribute('style');
@@ -159,6 +174,54 @@ describe('FoliateFixedLayoutDataSource', () => {
         expect(svg.getAttribute('style')).toBe(before);
     });
 
+    it('puts right an svg a pixel wider than the page, in another shape', async () => {
+        const svg = build({ viewBox: '0 0 500 1500', box: { width: 1001, height: 1500 } });
+
+        await sizeFrameAsync();
+
+        expect(svg.style.getPropertyValue('width')).toBe('500px');
+    });
+
+    it('reads the size an svg asks for from its inline style, as well as its attributes', async () => {
+        const svg = build({ svgAttributes: '', svgStyle: 'width: 100%; height: 100%' });
+
+        await sizeFrameAsync();
+
+        expect(svg.style.getPropertyValue('width')).toBe('1000px');
+    });
+
+    it('takes the inline style over the attribute, as the cascade does', async () => {
+        const svg = build({ svgAttributes: 'width="50%" height="100%"', svgStyle: 'width: 100%' });
+
+        await sizeFrameAsync();
+
+        expect(svg.style.getPropertyValue('width')).toBe('1000px');
+    });
+
+    it.each([
+        ['vertical-rl', 'writing-mode: vertical-rl; margin: 0'],
+        ['vertical-lr', 'writing-mode: vertical-lr; margin: 0'],
+    ])('puts right the svg of a %s page', async (_name, bodyStyle) => {
+        const svg = build({ bodyStyle });
+
+        await sizeFrameAsync();
+
+        expect(svg.style.getPropertyValue('width')).toBe('1000px');
+    });
+
+    it('reads what the svg asks for, not the pixels a laid-out page answers with', async () => {
+        const svg = build();
+        const view = frame.contentWindow!;
+        const real = view.getComputedStyle.bind(view);
+        jest.spyOn(view, 'getComputedStyle').mockImplementation((element: Element) => (
+            { writingMode: real(element).writingMode, width: '2250px', height: '1500px' } as CSSStyleDeclaration
+        ));
+
+        await sizeFrameAsync();
+
+        expect(svg.style.getPropertyValue('width')).toBe('1000px');
+    });
+
     it.each([
         ['commas', '0,0,1000,1500'],
         ['commas and spaces', '0, 0, 1000, 1500'],
@@ -166,14 +229,6 @@ describe('FoliateFixedLayoutDataSource', () => {
         ['spaces around it', '  0 0 1000 1500\n'],
     ])('reads a viewBox written with %s', async (_name, viewBox) => {
         const svg = build({ viewBox });
-
-        await sizeFrameAsync();
-
-        expect(svg.style.getPropertyValue('width')).toBe('1000px');
-    });
-
-    it('takes a body whose width is auto as one with no width of its own', async () => {
-        const svg = build({ bodyStyle: 'writing-mode: vertical-rl; width: auto' });
 
         await sizeFrameAsync();
 

@@ -592,6 +592,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
       `FoliateFixedLayoutDataSource.watchFullPageSvg` (called in `_onLoad`) puts
       the width right, as an `!important` inline size, once foliate has sized the
       page's frame. Measured on a simulator; the cause inside WebKit is not known.
+      A laid-out page answers `getComputedStyle` in used pixels (`2250px`, never
+      `100%` or `auto`), so it reads what the `svg` asks for from its own inline
+      style or `width` / `height` attributes (a size a stylesheet gives it is not
+      seen), and takes a `100%` that resolved against the page as one that is not
+      wider than the page. jsdom answers `getComputedStyle` with the declared value,
+      so a unit test of such a check passes on a page a real engine fails: check
+      it in a real browser.
     - **A bare JPEG or PNG spine item** is a document the browser writes, with
       its own `<meta name="viewport" content="width=device-width…">`; foliate
       reads that before the image's size, gets NaN and draws a cropped strip,

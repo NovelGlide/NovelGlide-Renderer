@@ -26,7 +26,7 @@ const CENTER_SIDE = 'center';
  */
 const SVG_RATIO_TOLERANCE = 1 / 128;
 
-/** What a computed `width` or `height` reads when it asks for all of the containing block. */
+/** What a page's `svg` says its `width` and `height` are when it asks for all of the page. */
 const FULL_SIZE = '100%';
 
 /**
@@ -79,7 +79,12 @@ const FULL_SIZE = '100%';
  *   WebKit before iOS 16.4 (measured on 16.0) takes the shape the wrong way
  *   round, a 1000 x 1500 `viewBox` drawn 2250 x 1500, which a vertical
  *   document overflows to the left, showing only the right of the page. The
- *   size is put right once the frame is laid out.
+ *   size is put right once the frame is laid out. Once a page is laid out
+ *   `getComputedStyle` answers in used pixels (`2250px`, never `100%` or
+ *   `auto`), so what the author asked for is read from the `svg`'s own
+ *   `width` and `height` (an inline style or the attributes), and a
+ *   `100%` that resolved against the page is told by the `svg` not being
+ *   wider than the page. A size a stylesheet gives it is not seen.
  */
 export class FoliateFixedLayoutDataSource {
     /**
@@ -310,40 +315,49 @@ export class FoliateFixedLayoutDataSource {
     /**
      * Gives each `svg` that fills a vertical page the width its `viewBox` and
      * its height call for, when the engine drew it in another shape. Only an
-     * `svg` directly in the `body`, sized `100%` by `100%`, in a `body` of no
-     * width of its own: a `body` with a width makes the percentage a number
-     * every engine reads alike, and an `svg` of another size, or in another
-     * element, is no page-size one. An `svg` already in its `viewBox`'s shape
-     * is left as it is, so an engine that is right is not touched.
+     * `svg` directly in the `body` that asks for `100%` by `100%` is a page-size
+     * one; any other size, or an `svg` in another element, is the author's.
+     * Writing mode is the one computed value read here: a keyword, it is the
+     * same before and after the layout.
      */
     private _fitFullPageSvgs(doc: Document): void {
         const view = doc.defaultView;
-        const { body } = doc;
-        if (!view || !body) {
+        if (!view || !doc.body) {
             return;
         }
-        const bodyStyle = view.getComputedStyle(body);
-        const hasWidthOfItsOwn = !['', 'auto'].includes(bodyStyle.width);
-        if (!bodyStyle.writingMode.startsWith('vertical') || hasWidthOfItsOwn) {
+        if (!view.getComputedStyle(doc.body).writingMode.startsWith('vertical')) {
             return;
         }
         doc.querySelectorAll<SVGSVGElement>('body > svg')
             .forEach((svg) => this._fitFullPageSvg(view, svg));
     }
 
-    /** [svg] at its `viewBox`'s shape, taking its height as given. */
+    /**
+     * [svg] at its `viewBox`'s shape, taking its height as given. It is left
+     * as it is when it asks for another size, or is no wider than the page (a
+     * `100%` that resolved against the page is never wider than it), or is
+     * already in its `viewBox`'s shape, so an engine that is right is not
+     * touched.
+     */
     private _fitFullPageSvg(view: Window, svg: SVGSVGElement): void {
-        const style = view.getComputedStyle(svg);
         const ratio = this._readViewBoxRatio(svg);
-        const box = svg.getBoundingClientRect();
-        const isFullSize = style.width === FULL_SIZE && style.height === FULL_SIZE;
-        if (!isFullSize || ratio === null || box.height === 0) {
+        const isFullSize = this._readAskedSize(svg, 'width') === FULL_SIZE
+            && this._readAskedSize(svg, 'height') === FULL_SIZE;
+        if (!isFullSize || ratio === null) {
             return;
         }
-        if (Math.abs(box.width / box.height - ratio) <= ratio * SVG_RATIO_TOLERANCE) {
+        const box = svg.getBoundingClientRect();
+        const isOnPage = box.width <= view.innerWidth;
+        const isInShape = Math.abs(box.width / box.height - ratio) <= ratio * SVG_RATIO_TOLERANCE;
+        if (isOnPage || box.height === 0 || isInShape) {
             return;
         }
         svg.style.setProperty('width', `${box.height * ratio}px`, 'important');
+    }
+
+    /** What [svg] asks its [name] to be: its inline style, else its attribute; null for neither. */
+    private _readAskedSize(svg: SVGSVGElement, name: string): string | null {
+        return svg.style.getPropertyValue(name) || svg.getAttribute(name);
     }
 
     /**
