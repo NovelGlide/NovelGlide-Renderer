@@ -64,6 +64,7 @@
   "dependencies": {
     "@sglkc/kuromoji": "1.1.0",
     "awilix": "14.0.1",
+    "construct-style-sheets-polyfill": "3.1.0",
     "core-js": "3.51.0",
     "zod": "4.6.7"
   },
