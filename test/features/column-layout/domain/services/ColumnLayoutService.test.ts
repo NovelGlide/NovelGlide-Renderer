@@ -72,7 +72,7 @@ describe('ColumnLayoutService', () => {
     it('a pixel size sets the column width limit on every slot', () => {
         page.graph.flutter.sendSetMaxInlineSize({ pixels: 720 });
 
-        expect(listAttributeWrites('max-inline-size')).toEqual(['720', '720', '720']);
+        expect(listAttributeWrites('max-inline-size')).toEqual(['720px', '720px', '720px']);
     });
 
     it('a pixel size the layout already has is not sent again, and a new one is', () => {
@@ -83,7 +83,7 @@ describe('ColumnLayoutService', () => {
         expect(listAttributeWrites('max-inline-size')).toEqual([]);
 
         page.graph.flutter.sendSetMaxInlineSize({ pixels: 640 });
-        expect(listAttributeWrites('max-inline-size')).toEqual(['640', '640', '640']);
+        expect(listAttributeWrites('max-inline-size')).toEqual(['640px', '640px', '640px']);
     });
 
     it.each([
@@ -129,7 +129,7 @@ describe('ColumnLayoutService', () => {
         await page.graph.flutter.sendMainAsync({});
 
         expect(listAttributeWrites('max-column-count')).toContain('2');
-        expect(listAttributeWrites('max-inline-size')).toContain('640');
+        expect(listAttributeWrites('max-inline-size')).toContain('640px');
     });
 
     it('a change of the layout sends layoutSettled once it settles, and a repeat sends nothing', async () => {

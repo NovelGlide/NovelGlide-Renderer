@@ -51,4 +51,45 @@ describe('findFloorViolations', () => {
         expect(violation).toMatch(/^does not parse as ES2022: /);
         expect(rest).toEqual([]);
     });
+
+    describe('nested CSS', () => {
+        it('names a rule nested in a rule of a <style> block, with its line', () => {
+            const source = 'const a = 1;\nel.innerHTML = `<style>\n#top { display: grid; &.vertical { --a: 1 } }\n</style>`;';
+
+            expect(findFloorViolations(source)).toEqual(['line 2: nested CSS rule &.vertical (iOS 16.5)']);
+        });
+
+        it('names a conditional rule nested in a rule', () => {
+            const source = "const css = '.a { @container (min-width: 1px) { .b { c: d } } }';";
+
+            expect(findFloorViolations(source)).toEqual(['line 1: nested CSS @container rule (iOS 16.5)']);
+        });
+
+        it('names a nested rule that has no & in its selector', () => {
+            expect(findFloorViolations('const css = `.a { .b { c: d } }`;')).toEqual([
+                'line 1: nested CSS rule .b (iOS 16.5)',
+            ]);
+        });
+
+        it('finds nothing in a flat stylesheet, in a <style> block or on its own', () => {
+            const source = 'a(`<style>:host { display: block } #a.b { c: d } @media (min-width: 1px) { #a { c: e } }</style>`);'
+                + "b('.x { y: z } @container (min-width: 1px) { .x { y: w } }');";
+
+            expect(findFloorViolations(source)).toEqual([]);
+        });
+
+        it('does not take a string of JSON for a stylesheet', () => {
+            expect(findFloorViolations('const json = \'{"a":{"b":1}}\';')).toEqual([]);
+        });
+
+        it('does not take a string that is not CSS, or has no braces, for one', () => {
+            expect(findFloorViolations("const a = 'a { b: '; const b = 'plain text'; const c = '{';")).toEqual([]);
+        });
+
+        it('reads only the <style> blocks of a template that has them', () => {
+            const source = 'el.innerHTML = `<p>{ .a { b: c } }</p><style>.x { y: z }</style>`;';
+
+            expect(findFloorViolations(source)).toEqual([]);
+        });
+    });
 });

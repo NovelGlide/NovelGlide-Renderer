@@ -36,10 +36,10 @@ describe('FoliateReaderRepositoryImpl settings', () => {
         expect(listAttributeWrites('max-column-count')).toEqual(['2', '2', '2']);
     });
 
-    it('setMaxInlineSize gives every slot the width as pixels', () => {
+    it('setMaxInlineSize gives every slot the width as a CSS length, with its unit', () => {
         page.graph.foliateReaderRepository.setMaxInlineSize(640);
 
-        expect(listAttributeWrites('max-inline-size')).toEqual(['640', '640', '640']);
+        expect(listAttributeWrites('max-inline-size')).toEqual(['640px', '640px', '640px']);
     });
 
     it('the slot the book opens in takes the latest count and width, though they were set before it opened', async () => {
@@ -50,7 +50,7 @@ describe('FoliateReaderRepositoryImpl settings', () => {
         await page.graph.flutter.sendMainAsync({});
 
         expect(listAttributeWrites('max-column-count')).toContain('2');
-        expect(listAttributeWrites('max-inline-size')).toContain('640');
+        expect(listAttributeWrites('max-inline-size')).toContain('640px');
     });
 
     it('the latest value wins for a slot built after several changes', async () => {

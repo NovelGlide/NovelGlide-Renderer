@@ -7,6 +7,7 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 import { FakeFixedLayoutRenderer } from '../../../../support/FakeFixedLayoutRenderer';
+import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
@@ -493,6 +494,27 @@ describe('a fixed-layout book', () => {
             page.loadSectionInView(doc, 0);
 
             expect(doc.querySelector('meta[name="viewport"]')).not.toBeNull();
+        });
+
+        it('has a fixed-layout page watched for an svg drawn in the wrong shape when it loads', async () => {
+            const watch = jest.spyOn(FoliateFixedLayoutDataSource.prototype, 'watchFullPageSvg');
+            openAsFixedLayout();
+            await page.graph.flutter.sendMainAsync({});
+            const doc = page.createSectionDocument();
+
+            page.loadSectionInView(doc, 0);
+
+            expect(watch).toHaveBeenCalledTimes(1);
+            expect(watch).toHaveBeenCalledWith(doc);
+        });
+
+        it('watches no reflowable page for it, as the control of the case above', async () => {
+            const watch = jest.spyOn(FoliateFixedLayoutDataSource.prototype, 'watchFullPageSvg');
+            await page.graph.flutter.sendMainAsync({});
+
+            page.loadSectionInView(page.createSectionDocument(), 0);
+
+            expect(watch).not.toHaveBeenCalled();
         });
 
         it('still reports a section whose load was refused', async () => {

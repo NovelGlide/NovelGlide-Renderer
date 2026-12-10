@@ -2553,13 +2553,13 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             () => {
                 flutter.sendSetMaxInlineSize({ pixels: 640 });
 
-                expect(mockRenderer.getAttribute('max-inline-size')).toBe('640');
+                expect(mockRenderer.getAttribute('max-inline-size')).toBe('640px');
                 expect(mockRenderer.render).toHaveBeenCalled();
 
                 mockRenderer.render!.mockClear();
                 flutter.sendSetMaxInlineSize({ pixels: 800 });
 
-                expect(mockRenderer.getAttribute('max-inline-size')).toBe('800');
+                expect(mockRenderer.getAttribute('max-inline-size')).toBe('800px');
                 expect(mockRenderer.render).toHaveBeenCalled();
             }
         );

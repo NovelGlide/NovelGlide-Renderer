@@ -14,17 +14,71 @@
 // static block (iOS 16.4) and `#x in object`. A regex `v` flag is ES2024, so
 // the ES2022 read already refuses it.
 //
+// It also reads the strings and template text that look like a stylesheet
+// (the page builds some in script) and refuses a rule nested in another
+// rule, which is CSS nesting: Safari before 16.5 drops it, and with it the
+// declarations. Babel flattens the nesting of the `<style>` blocks of our
+// code and foliate's (scripts/babel-plugin-foliate-nested-css.cjs).
+//
 // It looks at syntax only. A built-in that is missing is the polyfills' work.
 
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
+const postcss = require('postcss');
 
 const LOOKBEHIND_RE = /(?<!\\)\(\?<[=!]/;
+const STYLE_BLOCK_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+// At-rules that can sit inside a style rule only through nesting.
+const NESTED_AT_RULES = new Set(['media', 'supports', 'container', 'layer', 'scope']);
 
 function describeLine(source, offset) {
     const line = source.slice(0, offset).split('\n').length;
     return `line ${line}`;
+}
+
+/** The stylesheets [text] holds: its `<style>` blocks, or [text] itself when it has none. */
+function listStylesheets(text) {
+    const blocks = Array.from(text.matchAll(STYLE_BLOCK_RE), (match) => match[1]);
+    return blocks.length > 0 ? blocks : [text];
+}
+
+/**
+ * Whether [selector] reads as the key of a JSON object (`"a":`) and not as a
+ * selector, which is what a string of JSON looks like to a CSS parser.
+ */
+function isJsonKey(selector) {
+    return /^["']/.test(selector) || selector.endsWith(':');
+}
+
+/** What of [text], read as CSS, Safari before 16.5 drops: the first nested rule, or null. */
+function findNestedRule(text) {
+    if (!text.includes('{') || !text.includes('}')) {
+        return null;
+    }
+    return listStylesheets(text).reduce((found, css) => found ?? findNestedRuleIn(css), null);
+}
+
+function findNestedRuleIn(css) {
+    let root;
+    try {
+        root = postcss.parse(css);
+    } catch {
+        // Not a stylesheet: a string that only has braces in it.
+        return null;
+    }
+    let found = null;
+    root.walkRules((rule) => {
+        if (found === null && rule.parent.type === 'rule' && !isJsonKey(rule.selector.trim())) {
+            found = `nested CSS rule ${rule.selector.slice(0, 40)} (iOS 16.5)`;
+        }
+    });
+    root.walkAtRules((atRule) => {
+        if (found === null && atRule.parent.type === 'rule' && NESTED_AT_RULES.has(atRule.name)) {
+            found = `nested CSS @${atRule.name} rule (iOS 16.5)`;
+        }
+    });
+    return found;
 }
 
 /** What in `source` an iOS 15.0 WebKit cannot parse, one sentence each. */
@@ -44,6 +98,12 @@ function findFloorViolations(source) {
     tokens.forEach((token, index) => {
         const next = tokens[index + 1];
         const where = () => describeLine(source, token.start);
+        if (token.type.label === 'template' || token.type.label === 'string') {
+            const nested = findNestedRule(token.value);
+            if (nested !== null) {
+                violations.push(`${where()}: ${nested}`);
+            }
+        }
         if (token.type.label === 'regexp') {
             const { pattern } = token.value;
             if (LOOKBEHIND_RE.test(pattern)) {

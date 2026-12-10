@@ -217,13 +217,15 @@ export class FoliatePreloadDataSource {
      * Broadcasts the `max-inline-size` attribute to every slot's
      * paginator and forces an immediate re-layout for already-opened
      * slots. The value is cached so IDLE slots inherit it on first
-     * `view.open()`.
+     * `view.open()`. [length] is a CSS length with its unit (`720px`): the
+     * paginator uses it in `calc()` with percentages, where a bare number is
+     * invalid.
      */
-    public broadcastMaxInlineSize(pixels: string): void {
-        this._latestMaxInlineSize = pixels;
+    public broadcastMaxInlineSize(length: string): void {
+        this._latestMaxInlineSize = length;
         for (const slot of this._listAllSlots()) {
             if (this._hasPaginator(slot)) {
-                slot.view.renderer.setAttribute('max-inline-size', pixels);
+                slot.view.renderer.setAttribute('max-inline-size', length);
                 slot.view.renderer.render();
             }
         }

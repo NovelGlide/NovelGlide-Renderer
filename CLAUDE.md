@@ -373,6 +373,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
 8. **Column count:** foliate's `divisor = min(--_max-column-count-spread,
    ceil(containerWidth / --_max-inline-size))`, readable from the paginator's
    shadow `#top` via `getComputedStyle`. Below 720 px it is one column.
+   `max-inline-size` is a CSS length and goes with its unit
+   (`FoliateReaderRepositoryImpl.setMaxInlineSize` sends `720px`): the paginator
+   uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
+   WebKit then drops `#top`'s grid template (no margins, a background 98 px wide,
+   a column of the wrong height). Chromium does the same.
 10. **A page turn across sections fires `relocate` twice** (the old chapter's
     trailing page, then the new one). Run once-per-navigation side effects
     after the navigation `await`, never inside the `relocate` handler.
@@ -578,6 +583,22 @@ entry, give a new one the next number, and delete entries for code that's gone.
       highlights, search, the swipe blocker and read-aloud run as on a
       reflowed page: a page is one section, so a sentence never crosses one
       and `readAloudPageTurns` answers no turns.
+    - **A page that is one `svg`** (a `vertical-rl` page with
+      `<svg width="100%" height="100%" viewBox=…>` directly in its `body`, the
+      usual shape of a Japanese fixed-layout book) is drawn with its width taken
+      from the wrong side of the `viewBox` on WebKit 16.0: 2250 x 1500 for a
+      1000 x 1500 `viewBox`, so a vertical document overflows to the left and
+      shows only the right of the page. iOS 26.5 draws it right.
+      `FoliateFixedLayoutDataSource.watchFullPageSvg` (called in `_onLoad`) puts
+      the width right, as an `!important` inline size, once foliate has sized the
+      page's frame. Measured on a simulator; the cause inside WebKit is not known.
+      A laid-out page answers `getComputedStyle` in used pixels (`2250px`, never
+      `100%` or `auto`), so it reads what the `svg` asks for from its own inline
+      style or `width` / `height` attributes (a size a stylesheet gives it is not
+      seen), and takes a `100%` that resolved against the page as one that is not
+      wider than the page. jsdom answers `getComputedStyle` with the declared value,
+      so a unit test of such a check passes on a page a real engine fails: check
+      it in a real browser.
     - **A bare JPEG or PNG spine item** is a document the browser writes, with
       its own `<meta name="viewport" content="width=device-width…">`; foliate
       reads that before the image's size, gets NaN and draws a cropped strip,
@@ -605,7 +626,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     - **Packages under `node_modules` are not run through Babel.** `npm run
       check:floor` (`scripts/check-bundle-floor.cjs`) reads the built bundle as
       ES2022 and refuses a lookbehind, a class static block or `#x in object`,
-      so an update that brings one fails CI. It checks syntax only.
+      and a style rule nested in another (inside a `<style>` block or a CSS
+      string in the bundle), so an update that brings one fails CI. It checks
+      syntax only.
     - **Constructable stylesheets are iOS 16.4.** foliate's `FixedLayout` builds
       `new CSSStyleSheet()` and sets `adoptedStyleSheets` in its constructor, so
       a fixed-layout book (#43) could not be opened before that.
@@ -615,10 +638,18 @@ entry, give a new one the next number, and delete entries for code that's gone.
       puts back when foliate's `replaceChildren()` clears the root, a
       microtask later: the host's `:host` rule is in place before the first
       layout, not in the same call.
-    - **Known gap below the floor, not fixed:** foliate's paginator stylesheet
-      nests rules (`&.vertical`, a nested `@container`), which iOS before 16.5
-      drops: the vertical-writing size caps and the portrait column cap of
-      `#top` are lost there, and layout is otherwise as on a wide-enough page.
+    - **Nested CSS is iOS 16.5.** foliate's paginator stylesheet nests rules
+      (`&.vertical`, a nested `@container`), which Safari before 16.5 drops, and
+      with them the vertical-writing size caps and the portrait column cap of
+      `#top`. `scripts/babel-plugin-foliate-nested-css.cjs` runs
+      `postcss-nesting` over each `<style>` block of a template literal at build
+      time, so the bundle holds the flat rules (CSS with no nesting comes out
+      byte for byte; nested CSS it cannot rewrite safely fails the build).
+      It is removable when foliate drops the nesting: grep `foliate-nested-css`.
+      On a phone in portrait the caps change nothing, so the effect shows on a
+      wide or landscape page.
+    - **Known gap below the floor, not fixed:** container queries are iOS 16.0,
+      so on iOS 15 the portrait column cap of `#top` stays lost.
     - **Never run on an iOS 15 / 16 WebKit.** What is checked is the syntax
       (`check:floor`), that the polyfills install when the built-ins are
       removed (Chromium with them deleted; with constructable stylesheets
