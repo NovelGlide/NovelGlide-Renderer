@@ -55,7 +55,6 @@ export default tseslint.config(
         rules: {
             // ── Project-local rules ───────────────────────────────────
             // Rules written for this project.
-            'novel-glide/async-name-suffix': 'error',
             'novel-glide/avoid-empty-catch': 'error',
             'novel-glide/avoid-then-in-async': 'error',
 
@@ -132,6 +131,16 @@ export default tseslint.config(
                     modifiers: ['private'],
                     format: ['camelCase'],
                     leadingUnderscore: 'require',
+                },
+                // The shared options give async members their own option,
+                // which beats the one above, so a private async member would
+                // lose the underscore. This one asks for both.
+                {
+                    selector: ['classMethod', 'classProperty'],
+                    modifiers: ['private', 'async'],
+                    format: ['camelCase'],
+                    leadingUnderscore: 'require',
+                    suffix: ['Async'],
                 },
             ],
 

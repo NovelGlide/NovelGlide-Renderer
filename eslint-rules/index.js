@@ -3,7 +3,6 @@
 // plugin namespace. Wired into eslint.config.js as the `novel-glide`
 // plugin.
 
-import asyncNameSuffix from './async-name-suffix.js';
 import avoidEmptyCatch from './avoid-empty-catch.js';
 import avoidThenInAsync from './avoid-then-in-async.js';
 import flutterChannelInData from './flutter-channel-in-data.js';
@@ -14,7 +13,6 @@ import nameMatchesFolder from './name-matches-folder.js';
 
 export default {
     rules: {
-        'async-name-suffix': asyncNameSuffix,
         'avoid-empty-catch': avoidEmptyCatch,
         'avoid-then-in-async': avoidThenInAsync,
         'flutter-channel-in-data': flutterChannelInData,

@@ -24,14 +24,17 @@ code cannot tell you. Other docs:
   run `npm run lint && npm run build`; a host loads the built bundle, not the
   source.
 - Lint: `eslint.config.js` spreads `kaiTw.configs.browser` from
-  `@kai-tw/eslint-config` (0.2.0, pinned by tag in `package.json`); its rules
+  `@kai-tw/eslint-config` (0.3.0, pinned by tag in `package.json`); its rules
   (no top-level function, `prefer-enum`, complexity 8, floating promises,
-  question getters, naming) are the shared ones, and changing one means
-  changing that package and bumping the tag. No `eslint-disable` (the config
-  ignores inline comments), option or override waives them. The project's own
-  `naming-convention` takes the shared options from that config and appends the
-  underscore rule for private members: ESLint replaces a rule's options whole,
-  so it is never written without them. `tsconfig.json` has `strictNullChecks`
+  question getters, the `Async` suffix on async functions, naming) are the
+  shared ones, and changing one means changing that package and bumping the
+  tag. No `eslint-disable` (the config ignores inline comments), option or
+  override waives them. The project's own `naming-convention` takes the shared
+  options from that config and appends the underscore rule for private
+  members, and a second one for private async members: the shared option for
+  async members is the more specific, so without it a private async member
+  would need no underscore. ESLint replaces a rule's options whole, so it is
+  never written without them. `tsconfig.json` has `strictNullChecks`
   on for the rules that read types; `tsc` blocks nothing and still reports errors.
 - Browser floor: iOS 15.0 (the app's), set in `babel.config.js`; #44 says what
   it covers. `npm run check:floor` (CI runs it after the build) fails when the
