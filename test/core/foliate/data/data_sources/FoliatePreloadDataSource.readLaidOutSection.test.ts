@@ -1214,12 +1214,12 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
 
             coordinator.broadcastStyles(css);
             coordinator.broadcastColumnCount(2);
-            coordinator.broadcastMaxInlineSize('720');
+            coordinator.broadcastMaxInlineSize('720px');
             coordinator.broadcastRootClass('reader-justified', true);
 
             expect(renderer.setStyles).toHaveBeenLastCalledWith(css);
             expect(renderer.setAttribute).toHaveBeenCalledWith('max-column-count', '2');
-            expect(renderer.setAttribute).toHaveBeenCalledWith('max-inline-size', '720');
+            expect(renderer.setAttribute).toHaveBeenCalledWith('max-inline-size', '720px');
             expect(renderer.render).toHaveBeenCalledTimes(2);
             expect(findDocOf(kept).documentElement.classList.contains('reader-justified')).toBe(true);
             expect(findLoadedSections()).toEqual([4, 11]);

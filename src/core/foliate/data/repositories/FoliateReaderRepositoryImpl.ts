@@ -497,8 +497,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 // is the author's, not the stretch #12 works around. A bare
                 // image gets the browser's viewport meta taken out here, inside
                 // foliate's own `load`, before foliate reads the page's size
-                // from the document (gotcha #43).
+                // from the document (gotcha #43). A page that is one `svg` is
+                // put right once its frame is sized, which comes after.
                 this._foliateFixedLayoutDataSource.removeImageViewport(doc);
+                this._foliateFixedLayoutDataSource.watchFullPageSvg(doc);
             } else {
                 this._normalizeSvgAspectRatio(doc);
             }
@@ -1466,10 +1468,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * The paginator's `attributeChangedCallback` updates `--_max-inline-size`
      * on the `#top` shadow DOM element; each slot re-lays out at once, and a
      * slot built later takes the latest value.
+     *
+     * The attribute is a CSS length and is sent with its unit. The paginator
+     * puts it into custom properties used in `calc()`: with a bare `720`,
+     * `calc(var(--_max-width) - var(--_gap))` becomes a number minus a
+     * percentage, which is invalid, so `#top`'s grid template is dropped and
+     * the page lays out on an implicit grid (no margins, a background of no
+     * width, a column of the wrong height).
      */
     setMaxInlineSize(pixels: number): void {
         this._requestedMaxInlineSize = pixels;
-        this._foliatePreloadDataSource.broadcastMaxInlineSize(String(pixels));
+        this._foliatePreloadDataSource.broadcastMaxInlineSize(`${pixels}px`);
         // Flutter may send this before `main`, while the view has no renderer
         // and nothing is laid out: no settle starts (as in `setMaxColumnCount`).
         if (this.view.renderer && !this.isFixedLayout) {

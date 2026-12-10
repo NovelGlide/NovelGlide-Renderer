@@ -670,14 +670,14 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
     ) => {
         const css = 'body { font-size: 24px !important; }';
         coordinator.broadcastStyles(css);
-        coordinator.broadcastMaxInlineSize('720');
+        coordinator.broadcastMaxInlineSize('720px');
         coordinator.broadcastColumnCount(2);
 
         const renderer = await preloadAfterBroadcastAsync(role, page);
 
         expect(renderer.setStyles.mock.calls).toEqual([[css]]);
         expect(renderer.setAttribute.mock.calls).toEqual([
-            ['max-inline-size', '720'],
+            ['max-inline-size', '720px'],
             ['max-column-count', '2'],
         ]);
         const turnedAt = findFirstCallOrder(renderer.goTo);
@@ -692,8 +692,8 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
     it.each([
         ['styles', (coordinator: FoliatePreloadDataSource) => coordinator.broadcastStyles('body { font-size: 24px !important; }'),
             [['body { font-size: 24px !important; }']], []],
-        ['the inline size', (coordinator: FoliatePreloadDataSource) => coordinator.broadcastMaxInlineSize('720'),
-            [], [['max-inline-size', '720']]],
+        ['the inline size', (coordinator: FoliatePreloadDataSource) => coordinator.broadcastMaxInlineSize('720px'),
+            [], [['max-inline-size', '720px']]],
         ['the column count', (coordinator: FoliatePreloadDataSource) => coordinator.broadcastColumnCount(2),
             [], [['max-column-count', '2']]],
     ] as const)('a next slot preloading after only %s was broadcast is set that one alone', async (

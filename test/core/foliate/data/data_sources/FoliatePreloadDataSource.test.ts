@@ -214,12 +214,12 @@ describe('FoliatePreloadDataSource', () => {
                 v.renderer = renderers[i];
             });
 
-            coordinator.broadcastMaxInlineSize('720');
+            coordinator.broadcastMaxInlineSize('720px');
 
             for (const r of renderers) {
                 expect(r.setAttribute).toHaveBeenCalledWith(
                     'max-inline-size',
-                    '720'
+                    '720px'
                 );
                 expect(r.render).toHaveBeenCalledTimes(1);
             }

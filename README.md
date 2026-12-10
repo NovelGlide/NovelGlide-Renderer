@@ -76,9 +76,11 @@ The page targets the WebView of iOS 15.0 and later, and the last two Chrome
 versions. Babel transforms newer syntax and adds the polyfills the code needs,
 and `npm run check:floor` fails CI when the built page holds syntax iOS 15.0
 cannot parse. A polyfill gives a fixed-layout book the constructable
-stylesheets it needs below iOS 16.4. Below 16.5 the vertical-writing size caps
-and the portrait column cap of foliate's stylesheet are lost. None of this has
-been run on an iOS 15 or 16 device yet; CLAUDE.md gotcha #44 has the detail.
+stylesheets it needs below iOS 16.4, and a build step rewrites the nested rules
+of foliate's stylesheet, which Safari before 16.5 drops. On iOS 15 the portrait
+column cap of that stylesheet is still lost, as container queries start at
+iOS 16.0. The syntax and the stylesheet are checked in CI; the page has not been
+run on an iOS 15 device yet. CLAUDE.md gotcha #44 has the detail.
 
 ## Releases
 

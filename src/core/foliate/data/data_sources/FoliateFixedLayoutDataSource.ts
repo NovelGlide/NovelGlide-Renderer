@@ -18,6 +18,18 @@ const PAIR_COLUMN_COUNT = 2;
 const CENTER_SIDE = 'center';
 
 /**
+ * How far a page's `svg` may be from its `viewBox`'s shape, as a share of the
+ * shape, before it counts as drawn at the wrong size: rounding of a box to
+ * device pixels is far below it, a width taken from the wrong side is not. A
+ * power of two (a little under 1%), so a box exactly at the limit is exact in
+ * floating point.
+ */
+const SVG_RATIO_TOLERANCE = 1 / 128;
+
+/** What a computed `width` or `height` reads when it asks for all of the containing block. */
+const FULL_SIZE = '100%';
+
+/**
  * foliate's `FixedLayout` and the book it shows (gotcha #43): what it reads
  * of a pre-paginated book, what it is told to group its pages by, and what it
  * answers of its spreads and frames.
@@ -59,6 +71,15 @@ const CENTER_SIDE = 'center';
  *   `device-width` is no number, and the page is drawn as a small, cropped
  *   strip. An image document has no author's markup, so the meta is the
  *   browser's and is taken out.
+ * - **A page that is one `svg`.** A page of `writing-mode: vertical-rl` with
+ *   an `svg` of `width="100%" height="100%"` directly in its `body` (the usual
+ *   shape of a Japanese fixed-layout book) gives the `svg` a width of
+ *   `100%` of a `body` whose width is `auto`: a percentage of nothing, so
+ *   the `svg` takes its width from its height and its `viewBox`'s shape.
+ *   WebKit before iOS 16.4 (measured on 16.0) takes the shape the wrong way
+ *   round, a 1000 x 1500 `viewBox` drawn 2250 x 1500, which a vertical
+ *   document overflows to the left, showing only the right of the page. The
+ *   size is put right once the frame is laid out.
  */
 export class FoliateFixedLayoutDataSource {
     /**
@@ -267,6 +288,77 @@ export class FoliateFixedLayoutDataSource {
             return;
         }
         doc.querySelectorAll('meta[name="viewport"]').forEach((meta) => meta.remove());
+    }
+
+    /**
+     * Puts right the width of a page's full-size `svg` whenever [doc]'s frame
+     * is sized: foliate's `FixedLayout` sets the frame's `style` once the page
+     * is loaded and shown, so that is when the page has a layout to read. A
+     * document in no frame is left alone. Called in the `load` event.
+     */
+    watchFullPageSvg(doc: Document): void {
+        const frame = doc.defaultView?.frameElement;
+        if (!frame) {
+            return;
+        }
+        new MutationObserver(this._fitFullPageSvgs.bind(this, doc)).observe(frame, {
+            attributes: true,
+            attributeFilter: ['style'],
+        });
+    }
+
+    /**
+     * Gives each `svg` that fills a vertical page the width its `viewBox` and
+     * its height call for, when the engine drew it in another shape. Only an
+     * `svg` directly in the `body`, sized `100%` by `100%`, in a `body` of no
+     * width of its own: a `body` with a width makes the percentage a number
+     * every engine reads alike, and an `svg` of another size, or in another
+     * element, is no page-size one. An `svg` already in its `viewBox`'s shape
+     * is left as it is, so an engine that is right is not touched.
+     */
+    private _fitFullPageSvgs(doc: Document): void {
+        const view = doc.defaultView;
+        const { body } = doc;
+        if (!view || !body) {
+            return;
+        }
+        const bodyStyle = view.getComputedStyle(body);
+        const hasWidthOfItsOwn = !['', 'auto'].includes(bodyStyle.width);
+        if (!bodyStyle.writingMode.startsWith('vertical') || hasWidthOfItsOwn) {
+            return;
+        }
+        doc.querySelectorAll<SVGSVGElement>('body > svg')
+            .forEach((svg) => this._fitFullPageSvg(view, svg));
+    }
+
+    /** [svg] at its `viewBox`'s shape, taking its height as given. */
+    private _fitFullPageSvg(view: Window, svg: SVGSVGElement): void {
+        const style = view.getComputedStyle(svg);
+        const ratio = this._readViewBoxRatio(svg);
+        const box = svg.getBoundingClientRect();
+        const isFullSize = style.width === FULL_SIZE && style.height === FULL_SIZE;
+        if (!isFullSize || ratio === null || box.height === 0) {
+            return;
+        }
+        if (Math.abs(box.width / box.height - ratio) <= ratio * SVG_RATIO_TOLERANCE) {
+            return;
+        }
+        svg.style.setProperty('width', `${box.height * ratio}px`, 'important');
+    }
+
+    /**
+     * The width of [svg]'s `viewBox` over its height; null with no `viewBox`,
+     * one of not four numbers, or a ratio that is not above zero. A height of
+     * zero gives an infinite ratio: the distance to it and its share of it are
+     * both infinite, so `_fitFullPageSvg` takes the page as right and leaves it.
+     */
+    private _readViewBoxRatio(svg: Element): number | null {
+        const numbers = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+        if (numbers?.length !== 4) {
+            return null;
+        }
+        const ratio = numbers[2] / numbers[3];
+        return ratio > 0 ? ratio : null;
     }
 
     /** The first section of the chapter holding [sectionIndex]: the last start at or before it. */

@@ -730,7 +730,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             flutter.sendSetMaxInlineSize({ pixels: 720 });
 
             expect(warn).not.toHaveBeenCalled();
-            expect(broadcast).toHaveBeenCalledWith('720');
+            expect(broadcast).toHaveBeenCalledWith('720px');
             expect(log).toHaveBeenCalledWith('[MaxInlineSize] set max-inline-size=720');
         });
 
@@ -739,7 +739,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
             flutter.sendSetMaxInlineSize({ pixels: 0.5 });
 
-            expect(broadcast).toHaveBeenCalledWith('0.5');
+            expect(broadcast).toHaveBeenCalledWith('0.5px');
         });
     });
 

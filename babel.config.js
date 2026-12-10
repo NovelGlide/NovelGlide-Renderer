@@ -1,5 +1,6 @@
 const path = require('path');
 const foliateLookbehind = require('./scripts/babel-plugin-foliate-lookbehind.cjs');
+const foliateNestedCss = require('./scripts/babel-plugin-foliate-nested-css.cjs');
 
 // Jest loads every module as CommonJS, where `import.meta` is a syntax error.
 // The `.mjs` build tools under test locate themselves with `import.meta.url`,
@@ -49,7 +50,7 @@ module.exports = (api) => {
             }],
             '@babel/preset-typescript',
         ],
-        plugins: [foliateLookbehind],
+        plugins: [foliateLookbehind, foliateNestedCss],
         include: [
             path.resolve(__dirname, 'src/'),
             path.resolve(__dirname, 'foliate-js/'),
