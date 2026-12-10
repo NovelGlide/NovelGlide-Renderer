@@ -5,7 +5,8 @@ import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/Foli
  * `FoliatePatchDataSource.installFixedLayoutArrivalSide`: a wrap of
  * `FixedLayout.prototype.goToSpread` that always arrives on the spread's first
  * page (the left page of a left-to-right book, the right page of a
- * right-to-left one), whatever side the caller asked for. Every other
+ * right-to-left one), whatever side the caller asked for, except a centred
+ * page, which keeps `center` (`#render` hides a centred frame on any other side). Every other
  * argument and the result are foliate's own.
  *
  * `foliate-fxl` is defined here by a stand-in whose `goToSpread` records what
@@ -70,7 +71,8 @@ describe('FoliatePatchDataSource.installFixedLayoutArrivalSide', () => {
             ['[B8] a left-to-right book arriving from the front (left asked)', false, 'left', 'left'],
             ['[B8] a right-to-left book arriving from the back (left asked)', true, 'left', 'right'],
             ['[B8] a right-to-left book arriving from the front (right asked)', true, 'right', 'right'],
-            ['[B8] a spread of one page, centre asked, left-to-right', false, 'center', 'left'],
+            ['[B8] a spread of one page, centre asked, left-to-right', false, 'center', 'center'],
+            ['[B8] a spread of one page, centre asked, right-to-left', true, 'center', 'center'],
         ])('%s: the spread opens on its first page', async (_name, rtl, asked, arrived) => {
             installer.installFixedLayoutArrivalSide();
 

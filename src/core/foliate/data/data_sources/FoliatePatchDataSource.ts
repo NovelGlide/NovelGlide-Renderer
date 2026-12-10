@@ -5,6 +5,9 @@ import type { FoliateFixedLayoutOverlayDataSource } from './FoliateFixedLayoutOv
 import type { FoliateStaleColumnizeDataSource } from './FoliateStaleColumnizeDataSource';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 
+/** What `FixedLayout.getSpreadOf` calls the side of a page that stands on its own. */
+const CENTER_SIDE = 'center';
+
 /**
  * Global foliate-js DOM patches that let foliate-js run under our 3-view preload +
  * text-selection model WITHOUT forking the foliate-js submodule. Both install once
@@ -140,9 +143,13 @@ export class FoliatePatchDataSource {
      * was reached. `open()` always fills the first side of a spread first, so
      * the left page of a left-to-right book (the right page of a right-to-left
      * one) is the spread's lowest section; `#showSpread` itself moves a side
-     * with no page to the one that has one, and a centred page ignores it.
-     * Nothing is looked up, so a section that belongs to no spread needs no
-     * answer.
+     * with no page to the one that has one. A centred page keeps `center`:
+     * `goToSpread` onto the spread already shown only re-renders it on the
+     * side given, and `#render` hides a centred frame for any other side, so
+     * every page of a one-page shape (`spread: none`) went blank when a
+     * left-to-right book came back to it (`right` reaches the centred frame,
+     * so a right-to-left one did not). Nothing is looked up, so a section
+     * that belongs to no spread needs no answer.
      */
     installFixedLayoutArrivalSide(): void {
         const fixedLayout: CustomElementConstructor | undefined = customElements.get('foliate-fxl');
@@ -158,7 +165,9 @@ export class FoliatePatchDataSource {
             side: string,
             reason?: string,
         ): Promise<unknown> {
-            return goToFoliateSpread.call(this, index, this.rtl ? 'right' : 'left', reason);
+            const firstSide = this.rtl ? 'right' : 'left';
+            const arrivalSide = side === CENTER_SIDE ? side : firstSide;
+            return goToFoliateSpread.call(this, index, arrivalSide, reason);
         };
     }
 
