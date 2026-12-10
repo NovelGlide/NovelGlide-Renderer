@@ -1,0 +1,25 @@
+{
+  "note": "The enum codes that cross the reader's WebView bridge, per enum. The consumer's suite checks that its converter for each enum writes exactly the codes listed here; the renderer suite feeds each code to the branch that handles it. A code changes here, in the converter and in src together. neverSent lists codes the consumer's converter owns but it never puts on the bridge: the renderer has no branch of their own for them.",
+  "enums": {
+    "ZhReadingMode": {
+      "codes": ["auto", "taiwanZhuyin", "hanyuPinyin"],
+      "neverSent": ["auto"]
+    },
+    "ReadingAidLanguage": {
+      "codes": ["auto", "japanese", "chinese"],
+      "neverSent": []
+    },
+    "HighlightStyle": {
+      "codes": ["highlight", "underline", "squiggly", "strikethrough"],
+      "neverSent": []
+    },
+    "SpreadMode": {
+      "codes": ["single", "spread"],
+      "neverSent": []
+    },
+    "ChapterLoadFailureCause": {
+      "codes": ["tooLarge", "unsupportedCompression", "damaged", "unreadable"],
+      "neverSent": []
+    }
+  }
+}
