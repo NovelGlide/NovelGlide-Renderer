@@ -1,4 +1,5 @@
 const path = require('path');
+const foliateLookbehind = require('./scripts/babel-plugin-foliate-lookbehind.cjs');
 
 // Jest loads every module as CommonJS, where `import.meta` is a syntax error.
 // The `.mjs` build tools under test locate themselves with `import.meta.url`,
@@ -32,14 +33,23 @@ module.exports = (api) => {
     }
 
     // Production / development (used by webpack).
+    //
+    // The floor is iOS 15.0, the app's own: syntax newer than that is
+    // transformed, and a built-in newer than that (`Object.groupBy`,
+    // `Array.prototype.at`, ...) gets its core-js polyfill where the code uses
+    // it, which only installs it when the engine lacks it. Chrome stays at
+    // the last two versions, as an Android WebView updates with the browser.
+    // CLAUDE.md #44 says what this covers and what it does not.
     return {
         presets: [
             ['@babel/preset-env', {
-                targets: 'last 2 Chrome versions, last 2 Safari versions',
-                useBuiltIns: false,
+                targets: 'last 2 Chrome versions, ios_saf 15.0',
+                useBuiltIns: 'usage',
+                corejs: '3.51',
             }],
             '@babel/preset-typescript',
         ],
+        plugins: [foliateLookbehind],
         include: [
             path.resolve(__dirname, 'src/'),
             path.resolve(__dirname, 'foliate-js/'),

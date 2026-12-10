@@ -43,6 +43,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Syntax an iOS 15.0 WebKit cannot parse stops the whole page. Babel
+      # keeps it out of our code; this meets one a package brings (CLAUDE.md #44).
+      - name: Check the bundle against the iOS 15.0 syntax floor
+        run: npm run check:floor
+
       - name: Test
         run: npm test
 

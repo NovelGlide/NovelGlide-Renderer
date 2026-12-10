@@ -138,6 +138,10 @@ module.exports = (evn, argv) => {
                         to: 'licenses/LICENSE-zod.txt',
                     },
                     {
+                        from: path.resolve(__dirname, 'node_modules', 'core-js', 'LICENSE'),
+                        to: 'licenses/LICENSE-core-js.txt',
+                    },
+                    {
                         from: path.resolve(__dirname, 'node_modules', 'async', 'LICENSE'),
                         to: 'licenses/LICENSE-async.txt',
                     },

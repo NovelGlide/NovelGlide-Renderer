@@ -33,6 +33,9 @@ code cannot tell you. Other docs:
   underscore rule for private members: ESLint replaces a rule's options whole,
   so it is never written without them. `tsconfig.json` has `strictNullChecks`
   on for the rules that read types; `tsc` blocks nothing and still reports errors.
+- Browser floor: iOS 15.0 (the app's), set in `babel.config.js`; #44 says what
+  it covers. `npm run check:floor` (CI runs it after the build) fails when the
+  built page holds syntax an iOS 15.0 WebKit cannot parse.
 - Tests: `npm test` (jest); the architecture lint rules are tested by
   `npm run test:lint-rules` (`node --test`, not jest; `npm run lint` runs it
   first); mutation: `npm run mutation` (see `docs/testing.md`).
@@ -585,3 +588,33 @@ entry, give a new one the next number, and delete entries for code that's gone.
       does), a zoom route, and iOS opening a bare JPEG or SVG spine item
       through the `srcdoc` swap (#17), unchecked on a device. The host is told
       nothing of the layout: `loadDone` carries no payload.
+44. **The floor is iOS 15.0, and parts of it are only checked, not run.**
+    `babel.config.js` targets `ios_saf 15.0` and the last two Chromes, with
+    core-js polyfills (`useBuiltIns: 'usage'`) for the built-ins our code and
+    foliate's use that iOS 15.0 lacks (`Object.groupBy` / `Map.groupBy`, which
+    foliate's `epub.js` calls to open any book, are iOS 17.4; `Array.at`,
+    `findLastIndex` iOS 15.4). A polyfill installs only where the engine lacks
+    the built-in. A new built-in in our code or foliate's gets its polyfill by
+    itself; a new one on a receiver Babel cannot see through may not.
+    - **A regex lookbehind is a syntax error before iOS 16.4**, which stops the
+      whole bundle. foliate's `paginator.js` has one, in the call that strips
+      `-epub-`; `scripts/babel-plugin-foliate-lookbehind.cjs` rewrites that one
+      call at build time into an equal one without it, and fails the build for
+      any other lookbehind in code Babel handles. It is removable when foliate
+      drops it: grep `foliate-lookbehind`.
+    - **Packages under `node_modules` are not run through Babel.** `npm run
+      check:floor` (`scripts/check-bundle-floor.cjs`) reads the built bundle as
+      ES2022 and refuses a lookbehind, a class static block or `#x in object`,
+      so an update that brings one fails CI. It checks syntax only.
+    - **Known gaps below the floor, not fixed:** a fixed-layout book (#43)
+      needs iOS 16.4: foliate's `FixedLayout` builds a constructable
+      `CSSStyleSheet` in its constructor, which throws before that. foliate's
+      paginator stylesheet nests rules (`&.vertical`, a nested `@container`),
+      which iOS before 16.5 drops: the vertical-writing size caps and the
+      portrait column cap of `#top` are lost there, and layout is otherwise as
+      on a wide-enough page.
+    - **Never run on an iOS 15 / 16 WebKit.** What is checked is the syntax
+      (`check:floor`), that the polyfills install when the built-ins are
+      removed (Chromium with them deleted), and the unit tests. Run a
+      reflowed book, a vertical-rl book and a search on a real device or an
+      old simulator before saying a version supports it.
