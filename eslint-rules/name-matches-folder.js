@@ -1,33 +1,69 @@
-// Every exported class, interface, enum and type under `src/<folder>/`
-// starts with the folder's PascalCase name; a feature folder's root exports
-// only `<Prefix>Service` and `<Prefix>ServiceDependencies`; `entities/`,
-// `dto/` and `runners/` constrain the ending of a name; `types/` holds only
-// `.d.ts` files; a folder holds only `entities/`, `dto/`, `runners/` and
-// `types/` below it. The exported name is the outside name:
+// Every exported class, interface, enum and type under a module starts with
+// the module's PascalCase name (`core/foliate/` → `Foliate`, `app/` →
+// `App`); a file sits only in a layer's kind folder or in `types/` (and
+// `app/` itself); `types/` holds only `.d.ts` files. A kind folder fixes
+// the ending of what it holds, as in the Flutter app:
+// - `domain/entities/`: a class ends with `Entity`, an enum with `Enum`; no
+//   interface (a value with fields is a class).
+// - `domain/exceptions/`: a class ends with `Error` (the shared
+//   `require-error-suffix` asks it of every error class).
+// - `domain/repositories/`: an interface ends with `Repository` or
+//   `Listener`; no class (the implementation is in `data/repositories/`).
+// - `domain/services/`: only a module's Services: a class ends with
+//   `Service`, and nothing but a class is declared there (a `const` or a
+//   function aside).
+// - `domain/services/<module>/`: the parts the module's Services build,
+//   named by role: a class ends with none of the endings another folder
+//   owns, nor with `Service`.
+// - `data/data_sources/`: a class ends with `DataSource`; no interface.
+// - `data/data_transfer_objects/`: a class or interface ends with `Dto`.
+// - `data/repositories/`: a class ends with `RepositoryImpl`; no interface.
+// A class takes its collaborators as constructor parameters, so no folder
+// has room for a `…Dependencies` interface. The exported name is the outside name:
 // `export { X as Y }` is judged by `Y`. Only two export forms are allowed:
 // `export` straight before a declaration, and `export { X }` of a name
-// declared in the same file by `export`-able forms (no `var`, no `namespace`);
-// every other export node is reported once and
-// its names are not looked at. Names inside `declare module` and
-// `declare global` are not looked at. Folder classification:
-// `src-layout.js`.
+// declared in the same file by `export`-able forms (no `var`, no
+// `namespace`); every other export node is reported once and its names are
+// not looked at. Names inside `declare module` and `declare global` are not
+// looked at. Folder classification: `src-layout.js`.
 
 import {
-    GROUP_FEATURE,
-    DTO_ENDING,
-    DTO_FOLDER,
-    ENTITIES_FOLDER,
-    PLACEMENT_FOLDER_ROOT,
-    PLACEMENT_NESTED,
-    PLACEMENT_SRC_ROOT,
-    RUNNERS_FOLDER,
-    SERVICE_ENDING,
-    TYPES_FOLDER,
+    DATA_LAYER,
+    DATA_SOURCES_KIND,
+    DOMAIN_LAYER,
+    DTO_KIND,
+    ENTITIES_KIND,
+    EXCEPTIONS_KIND,
+    PLACEMENT_MISPLACED,
+    PLACEMENT_TYPES_FOLDER,
+    PLACEMENT_UNCHECKED,
+    REPOSITORIES_KIND,
+    SERVICES_KIND,
     classify,
     getKeyName,
     getPathUnderSrc,
     getFolderPrefix,
 } from './src-layout.js';
+
+const SERVICE_ENDING = 'Service';
+const OWNED_ENDINGS = ['Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'];
+
+// What each kind folder asks of a name, by layer and kind: for each declared
+// kind ('class', 'interface', 'enum'), the endings it may have, or null for
+// a kind not allowed at all. A kind left out is free.
+const ENDINGS = {
+    [DOMAIN_LAYER]: {
+        [SERVICES_KIND]: { class: [SERVICE_ENDING], interface: null, enum: null, type: null },
+        [ENTITIES_KIND]: { class: ['Entity'], enum: ['Enum'], interface: null },
+        [EXCEPTIONS_KIND]: { class: ['Error'] },
+        [REPOSITORIES_KIND]: { class: null, interface: ['Repository', 'Listener'] },
+    },
+    [DATA_LAYER]: {
+        [DATA_SOURCES_KIND]: { class: ['DataSource'], interface: null },
+        [DTO_KIND]: { class: ['Dto'], interface: ['Dto'] },
+        [REPOSITORIES_KIND]: { class: ['RepositoryImpl'], interface: null },
+    },
+};
 
 const NAMED_KINDS = {
     ClassDeclaration: 'class',
@@ -35,9 +71,6 @@ const NAMED_KINDS = {
     TSEnumDeclaration: 'enum',
     TSTypeAliasDeclaration: 'type',
 };
-const RUNNER_FORBIDDEN_ENDINGS = [SERVICE_ENDING, 'Entity', 'Enum', 'Error', DTO_ENDING];
-const ENTITY_ENDINGS = ['Entity', 'Enum', 'Error'];
-
 const OTHER_KIND = 'other';
 const BLOCKED_EXPORT_NODES = [
     'ExportDefaultDeclaration',
@@ -121,29 +154,21 @@ export default {
         },
         schema: [],
         messages: {
-            fileUnderSrc:
-                'A file must sit in one of the folders under `src/`, '
-                + 'not straight under `src/`.',
-            badSubFolder:
-                '`{{ folder }}/` holds only `entities/`, `dto/`, `runners/` '
-                + 'and `types/` below it, each one level deep.',
+            misplaced:
+                'A file sits in a layer\'s kind folder (`domain/{entities,exceptions,repositories,services}/`, '
+                + '`data/{data_sources,data_transfer_objects,repositories}/`), in `domain/services/<module>/`, '
+                + 'in `types/`, or straight in `app/`.',
             typesNeedDts:
                 '`types/` holds only `.d.ts` files.',
             namePrefix:
-                '`{{ name }}` must start with `{{ prefix }}`, the name of '
-                + 'its folder.',
-            nameAtRoot:
-                '`{{ name }}` is not allowed at the root of `{{ folder }}/`: '
-                + 'only `{{ prefix }}Service` and '
-                + '`{{ prefix }}ServiceDependencies`.',
-            entityEnding:
-                '`{{ name }}` in `entities/` must end with `Entity`, '
-                + '`Enum` or `Error`.',
-            dtoEnding:
-                '`{{ name }}` in `dto/` must end with `Dto`.',
-            runnerEnding:
-                '`{{ name }}` in `runners/` must not end with `Service`, '
-                + '`Entity`, `Enum`, `Error` or `Dto`.',
+                '`{{ name }}` must start with `{{ prefix }}`, the name of its module.',
+            nameEnding:
+                '`{{ name }}` in `{{ folder }}/` must end with {{ endings }}.',
+            kindNotAllowed:
+                '`{{ folder }}/` holds no {{ kind }}: `{{ name }}` belongs in another folder.',
+            servicePartEnding:
+                '`{{ name }}` in `domain/services/<module>/` must not end with `{{ ending }}`: '
+                + 'a Service sits in `domain/services/`, and another folder owns every other ending.',
             exportForm:
                 'Export a declaration with `export` straight before it, '
                 + 'or a name declared in this file with `export { X }`; '
@@ -157,26 +182,45 @@ export default {
             return {};
         }
         const from = classify(fromPath);
-        if (from.folder !== null && from.group === null) {
+        if (from.placement === PLACEMENT_UNCHECKED) {
             return {};
         }
-        const prefix = from.folder === null ? null : getFolderPrefix(from.folder);
-        const isFeatureRoot = from.group === GROUP_FEATURE && from.placement === PLACEMENT_FOLDER_ROOT;
-        const rootNames = [`${prefix}Service`, `${prefix}ServiceDependencies`];
+        const prefix = from.module === null ? null : getFolderPrefix(from.module);
+        const endings = from.layer === null ? {} : (ENDINGS[from.layer]?.[from.kind] ?? {});
+        const folder = `${from.layer}/${from.kind}`;
+
+        function checkServicePartEnding(node, name, kind) {
+            if (kind !== 'class') {
+                return;
+            }
+            const ending = [...OWNED_ENDINGS, SERVICE_ENDING].find((owned) => name.endsWith(owned));
+            if (ending !== undefined) {
+                context.report({ node, messageId: 'servicePartEnding', data: { name, ending } });
+            }
+        }
+
+        function checkEnding(node, name, kind) {
+            if (from.isServicePart) {
+                checkServicePartEnding(node, name, kind);
+                return;
+            }
+            const allowed = endings[kind];
+            if (allowed === undefined) {
+                return;
+            }
+            if (allowed === null) {
+                context.report({ node, messageId: 'kindNotAllowed', data: { folder, kind, name } });
+                return;
+            }
+            if (!allowed.some((ending) => name.endsWith(ending))) {
+                const list = allowed.map((ending) => `\`${ending}\``).join(' or ');
+                context.report({ node, messageId: 'nameEnding', data: { name, folder, endings: list } });
+            }
+        }
 
         // Checks one exported name. `kind` is 'class', 'interface', 'enum',
         // 'type' or 'other'.
         function checkName(node, name, kind) {
-            if (isFeatureRoot) {
-                if (!rootNames.includes(name)) {
-                    context.report({
-                        node,
-                        messageId: 'nameAtRoot',
-                        data: { name, folder: from.folder, prefix },
-                    });
-                }
-                return;
-            }
             if (kind === OTHER_KIND) {
                 return;
             }
@@ -184,32 +228,15 @@ export default {
                 context.report({ node, messageId: 'namePrefix', data: { name, prefix } });
                 return;
             }
-            if (from.subFolder === ENTITIES_FOLDER) {
-                const isChecked = kind === 'class' || kind === 'enum';
-                if (isChecked && !ENTITY_ENDINGS.some((ending) => name.endsWith(ending))) {
-                    context.report({ node, messageId: 'entityEnding', data: { name } });
-                }
-            } else if (from.subFolder === DTO_FOLDER) {
-                if (!name.endsWith(DTO_ENDING)) {
-                    context.report({ node, messageId: 'dtoEnding', data: { name } });
-                }
-            } else if (from.subFolder === RUNNERS_FOLDER) {
-                if (RUNNER_FORBIDDEN_ENDINGS.some((ending) => name.endsWith(ending))) {
-                    context.report({ node, messageId: 'runnerEnding', data: { name } });
-                }
-            }
+            checkEnding(node, name, kind);
         }
 
         function hasExportsToCheck(program) {
-            if (from.placement === PLACEMENT_SRC_ROOT) {
-                context.report({ node: program, messageId: 'fileUnderSrc' });
+            if (from.placement === PLACEMENT_MISPLACED) {
+                context.report({ node: program, messageId: 'misplaced' });
                 return false;
             }
-            if (from.placement === PLACEMENT_NESTED) {
-                context.report({ node: program, messageId: 'badSubFolder', data: { folder: from.folder } });
-                return false;
-            }
-            if (from.subFolder === TYPES_FOLDER && !from.fileName.endsWith('.d.ts')) {
+            if (from.placement === PLACEMENT_TYPES_FOLDER && !from.fileName.endsWith('.d.ts')) {
                 context.report({ node: program, messageId: 'typesNeedDts' });
             }
             return true;

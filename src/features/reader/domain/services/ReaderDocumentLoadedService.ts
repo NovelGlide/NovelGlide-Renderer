@@ -1,0 +1,35 @@
+import type { FoliateDocumentLoadedListener } from '../../../../core/foliate/domain/repositories/FoliateDocumentLoadedListener';
+import type { HighlightService } from '../../../highlight/domain/services/HighlightService';
+import type { ImageTapService } from '../../../image-tap/domain/services/ImageTapService';
+import type { LookupService } from '../../../lookup/domain/services/LookupService';
+import type { PageNavigationService } from '../../../page-navigation/domain/services/PageNavigationService';
+import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
+
+/**
+ * What the reader does to every section document as it loads, on screen,
+ * preloaded or kept for read-aloud alike, in the order foliate's document
+ * needs: the listeners first, then the text style and the reading aid's
+ * room, both before the first layout.
+ */
+export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListener {
+    constructor(
+        private readonly _pageNavigationService: PageNavigationService,
+        private readonly _imageTapService: ImageTapService,
+        private readonly _highlightService: HighlightService,
+        private readonly _lookupService: LookupService,
+        private readonly _textStyleService: TextStyleService,
+        private readonly _readingAidService: ReadingAidService,
+    ) {}
+
+    onDocumentLoaded(doc: Document): void {
+        this._pageNavigationService.attachSwipeBlocker(doc);
+        this._imageTapService.attachToDoc(doc);
+        this._highlightService.attachSelectionListener(doc);
+        this._lookupService.attachTapListener(doc);
+        this._textStyleService.applyStyleOnLoad(doc);
+        // The reading aid reserves its room on a doc as it loads, before
+        // the first layout, so no layout settle is started.
+        this._readingAidService.applySpacingOnLoad(doc);
+    }
+}

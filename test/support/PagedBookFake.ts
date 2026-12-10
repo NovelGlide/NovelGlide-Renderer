@@ -1,8 +1,8 @@
-import { FoliateMutexEntity } from '@src/foliate/entities/FoliateMutexEntity';
-import type { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageFollower } from '@src/foliate/runners/FoliateVoicePageFollower';
+import { FoliateMutexEntity } from '@src/core/foliate/domain/entities/FoliateMutexEntity';
+import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FakeVoicePageFollower } from './FakeVoicePageFollower';
 import { FakeLoadedContent } from './FakeLoadedContent';
-import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
+import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 /** Where the reader is: a section and a page in it. */
 export class PagedBookPlace {
@@ -65,7 +65,7 @@ class PagedBookView {
 }
 
 /** The bridge over a paged book: every page move goes through the book's queue, a voice's through the bridge's own follower. */
-export class PagedBookBridge {
+export class PagedBookReaderRepository {
     readonly view: PagedBookView;
 
     isRectOnCurrentPage?: (rect: unknown) => boolean;
@@ -74,7 +74,7 @@ export class PagedBookBridge {
         return this._follower.followAsync(move);
     }
 
-    private readonly _follower = new FoliateVoicePageFollower(this as never);
+    private readonly _follower = new FakeVoicePageFollower(this as never);
 
     constructor(private readonly _book: PagedBookFake) {
         this.view = new PagedBookView(_book);
@@ -90,6 +90,10 @@ export class PagedBookBridge {
 
     stopFollowingVoice(voice: object): void {
         this._follower.stop(voice);
+    }
+
+    findActiveDocument(index: number): Document | null {
+        return this.view.renderer.getContents().find((content) => content.index === index)?.doc ?? null;
     }
 
     isNodeOnCurrentPage(node: Node): boolean {
@@ -236,8 +240,8 @@ export class PagedBookFake {
     }
 
     /** The bridge / foliate view surface the services under test read. */
-    buildApi(): PagedBookBridge {
-        return new PagedBookBridge(this);
+    buildApi(): PagedBookReaderRepository {
+        return new PagedBookReaderRepository(this);
     }
 
     /** Whether a page move is under way. */

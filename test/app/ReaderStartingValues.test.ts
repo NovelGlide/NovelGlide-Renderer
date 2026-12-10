@@ -9,10 +9,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/foliate/runners/FoliateBookEntryLoader', () => ({
-    FoliateBookEntryLoader: { fetchAsync: jest.fn() },
-}));
-
 const mockRenderer = new FakeFoliateRenderer();
 mockRenderer.render = jest.fn();
 
@@ -35,12 +31,11 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
 import { View } from '@foliate/view.js';
-import type { FoliateBridge } from '@src/foliate/FoliateBridge';
+import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import type { FlutterRouteCaller } from '../support/FlutterRouteCaller';
-import { FoliateBookEntryLoader } from '@src/foliate/runners/FoliateBookEntryLoader';
-import { ReadAloudService } from '@src/read-aloud/ReadAloudService';
-import { FoliatePreloadCoordinator } from '@src/foliate/runners/FoliatePreloadCoordinator';
-import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
+import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
+import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
+import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReaderGraph } from '../support/ReaderGraph';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import { FakeResizeObserverRegistry } from '../support/FakeResizeObserver';
@@ -49,7 +44,6 @@ import { tearDownLayout } from '../support/FakeLayout';
 // `beforeEach` builds a fresh graph of the reader's parts and points these at its channel.
 let mockSend: jest.Mock;
 let mockRegister: jest.Mock;
-const mockFetchLoaderAsync = FoliateBookEntryLoader.fetchAsync as jest.Mock;
 
 const loaderBook = new FakeEmptyBook();
 const mockOpenBookAsync = jest.fn();
@@ -75,7 +69,8 @@ function listSentOf(route: string): unknown[][] {
 describe('the reader — behaviour the other suites leave unpinned', () => {
     let flutter: FlutterRouteCaller;
     let graph: ReaderGraph;
-    let bridge: FoliateBridge;
+    let bookEntryLoader: FakeBookEntryLoader;
+    let bridge: FoliateReaderRepositoryImpl;
     const resizeObservers = new FakeResizeObserverRegistry();
     const sectionFrames: HTMLIFrameElement[] = [];
 
@@ -95,14 +90,14 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
         mockOpenBookAsync.mockResolvedValue(loaderBook);
         mockChapterLoadFailureOf.mockReturnValue(null);
-        mockFetchLoaderAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf));
+        bookEntryLoader = new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf);
 
         jest.useFakeTimers({ advanceTimers: 1 });
-        graph = new ReaderGraph();
-        bridge = graph.foliateBridge;
+        graph = new ReaderGraph(bookEntryLoader as never);
+        bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
-        mockSend = graph.flutterChannel.sendMock;
-        mockRegister = graph.flutterChannel.registerMock;
+        mockSend = graph.flutterChannelDataSource.sendMock;
+        mockRegister = graph.flutterChannelDataSource.registerMock;
     });
 
     afterEach(() => {
@@ -151,7 +146,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             const define = jest.spyOn(customElements, 'define').mockImplementation(() => undefined);
             jest.spyOn(customElements, 'get').mockReturnValue(undefined);
 
-            new ReaderGraph();
+            new ReaderGraph(bookEntryLoader as never);
 
             expect(define).toHaveBeenCalledWith('foliate-view', View);
         });
@@ -160,7 +155,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             const define = jest.spyOn(customElements, 'define').mockImplementation(() => undefined);
             jest.spyOn(customElements, 'get').mockReturnValue(class extends HTMLElement {});
 
-            new ReaderGraph();
+            new ReaderGraph(bookEntryLoader as never);
 
             expect(define).not.toHaveBeenCalled();
         });
@@ -240,7 +235,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
         it('logs why an open failed and sends loadFailed', async () => {
             const cause = new Error('HTTP 422');
-            mockFetchLoaderAsync.mockRejectedValueOnce(cause);
+            bookEntryLoader.fetchListingAsync.mockRejectedValueOnce(cause);
             const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
             await flutter.sendMainAsync({});
@@ -490,9 +485,9 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             let preloadNext: jest.SpyInstance;
 
             beforeEach(() => {
-                preloadPrev = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadPrevAsync')
+                preloadPrev = jest.spyOn(FoliatePreloadDataSource.prototype, 'startPreloadPrevAsync')
                     .mockResolvedValue(undefined);
-                preloadNext = jest.spyOn(FoliatePreloadCoordinator.prototype, 'startPreloadNextAsync')
+                preloadNext = jest.spyOn(FoliatePreloadDataSource.prototype, 'startPreloadNextAsync')
                     .mockResolvedValue(undefined);
             });
 
@@ -721,7 +716,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it.each([
             [Number.NaN], [Number.POSITIVE_INFINITY], [0], [-1], [-720],
         ])('refuses %p pixels, warns and broadcasts nothing', (pixels) => {
-            const broadcast = jest.spyOn(FoliatePreloadCoordinator.prototype, 'broadcastMaxInlineSize');
+            const broadcast = jest.spyOn(FoliatePreloadDataSource.prototype, 'broadcastMaxInlineSize');
 
             flutter.sendSetMaxInlineSize({ pixels });
 
@@ -730,7 +725,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         });
 
         it('takes a positive pixel size, broadcasts it and logs it', () => {
-            const broadcast = jest.spyOn(FoliatePreloadCoordinator.prototype, 'broadcastMaxInlineSize');
+            const broadcast = jest.spyOn(FoliatePreloadDataSource.prototype, 'broadcastMaxInlineSize');
 
             flutter.sendSetMaxInlineSize({ pixels: 720 });
 
@@ -740,7 +735,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         });
 
         it('takes the smallest size a pixel allows', () => {
-            const broadcast = jest.spyOn(FoliatePreloadCoordinator.prototype, 'broadcastMaxInlineSize');
+            const broadcast = jest.spyOn(FoliatePreloadDataSource.prototype, 'broadcastMaxInlineSize');
 
             flutter.sendSetMaxInlineSize({ pixels: 0.5 });
 
@@ -752,7 +747,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it('logs that it is sending, then sends it', async () => {
             const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
 
-            await graph.readerLayoutSettledRunner.onLayoutSettledAsync();
+            await graph.readerLayoutSettledService.onLayoutSettledAsync();
 
             expect(log).toHaveBeenCalledWith('[LayoutSettled] sending');
             expect(listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
@@ -851,6 +846,21 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
 
             measured.mockReturnValue(buildRect(900, 0, 10, 10));
             expect(bridge.isNodeOnCurrentPage(node)).toBe(false);
+        });
+
+        it('a node is measured by a range around the node itself', () => {
+            const doc = createSectionDocument();
+            doc.body.append('before', doc.createElement('br'), 'text');
+            const node = doc.body.lastChild!;
+            const measuredRanges: Array<[Node, number, Node, number]> = [];
+            (doc.defaultView as any).Range.prototype.getBoundingClientRect = function (this: Range): DOMRect {
+                measuredRanges.push([this.startContainer, this.startOffset, this.endContainer, this.endOffset]);
+                return buildRect(500, 0, 10, 10);
+            };
+
+            bridge.isNodeOnCurrentPage(node);
+
+            expect(measuredRanges).toEqual([[doc.body, 2, doc.body, 3]]);
         });
     });
 

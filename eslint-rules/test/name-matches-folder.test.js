@@ -13,144 +13,169 @@ const ruleTester = new RuleTester({
     languageOptions: { parser, ecmaVersion: 'latest', sourceType: 'module' },
 });
 
+const LOOKUP = 'src/features/lookup';
+const SERVICE_ROOT = `${LOOKUP}/domain/services/LookupFoo.ts`;
+// The parts a Service builds, where names are free of the Service ending.
+const SERVICES = `${LOOKUP}/domain/services/lookup/LookupFoo.ts`;
+const ENTITIES = `${LOOKUP}/domain/entities/LookupFoo.ts`;
+const EXCEPTIONS = `${LOOKUP}/domain/exceptions/LookupFoo.ts`;
+const REPOSITORIES = `${LOOKUP}/domain/repositories/LookupFoo.ts`;
+const DATA_SOURCES = `${LOOKUP}/data/data_sources/LookupFoo.ts`;
+const DTOS = `${LOOKUP}/data/data_transfer_objects/LookupFoo.ts`;
+const IMPLS = `${LOOKUP}/data/repositories/LookupFoo.ts`;
+
 ruleTester.run('novel-glide/name-matches-folder', rule, {
     valid: [
-        // Prefix match, all four kinds, in a feature folder's subfolders.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export class LookupFoo {}' },
-        { filename: 'src/lookup/runners/LookupFooRunner.ts', code: 'export interface LookupFooRunner {}' },
-        { filename: 'src/lookup/runners/LookupFooRunner.ts', code: 'export type LookupFooRunner = string;' },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export class Lookup {}' },
-        { filename: 'src/text-mark/runners/TextMarkPainter.ts', code: 'export class TextMarkPainter {}' },
-        // Feature root: the Service and its Dependencies only.
-        { filename: 'src/lookup/LookupService.ts', code: 'export class LookupService {}' },
-        { filename: 'src/lookup/LookupService.ts', code: 'export interface LookupServiceDependencies {}' },
-        // entities/: Entity, Enum, Error endings.
-        { filename: 'src/lookup/entities/LookupRectEntity.ts', code: 'export class LookupRectEntity {}' },
-        { filename: 'src/lookup/entities/LookupModeEnum.ts', code: 'export enum LookupModeEnum { A }' },
-        { filename: 'src/lookup/entities/LookupFailedError.ts', code: 'export class LookupFailedError extends Error {}' },
-        // dto/: Dto ending.
-        { filename: 'src/lookup/dto/LookupRectDto.ts', code: 'export class LookupRectDto {}' },
-        // runners/: none of the other kinds' endings.
-        { filename: 'src/lookup/runners/LookupFinder.ts', code: 'export class LookupFinder {}' },
-        // types/: only .d.ts files.
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'export interface FoliateBook {}' },
+        // domain/services/: a Service and a const.
+        { filename: SERVICE_ROOT, code: 'export class LookupService {}' },
+        { filename: SERVICE_ROOT, code: 'export const LOOKUP_LIMIT = 1;' },
+        // domain/services/<module>/: the module prefix, all four kinds, named by role.
+        { filename: SERVICES, code: 'export class LookupFinder {}' },
+        { filename: SERVICES, code: 'export type LookupFoo = string;' },
+        { filename: SERVICES, code: 'export enum LookupModeKind { A }' },
+        { filename: SERVICES, code: 'export class Lookup {}' },
+        // A module in core/ and a two-word module.
+        { filename: 'src/core/book-text/domain/services/book-text/BookTextBlockReader.ts', code: 'export class BookTextBlockReader {}' },
+        { filename: 'src/features/text-mark/domain/services/TextMarkService.ts', code: 'export class TextMarkService {}' },
+        // domain/entities/: Entity and Enum.
+        { filename: ENTITIES, code: 'export class LookupRectEntity {}' },
+        { filename: ENTITIES, code: 'export enum LookupModeEnum { A }' },
+        // domain/exceptions/: Error.
+        { filename: EXCEPTIONS, code: 'export class LookupFailedError extends Error {}' },
+        // domain/repositories/: interfaces ending with Repository or Listener.
+        { filename: REPOSITORIES, code: 'export interface LookupHostRepository {}' },
+        { filename: REPOSITORIES, code: 'export interface LookupTapListener {}' },
+        { filename: REPOSITORIES, code: 'export type LookupTap = string;' },
+        { filename: REPOSITORIES, code: 'export const LOOKUP_LIMIT = 1;' },
+        // data/data_sources/: DataSource.
+        { filename: DATA_SOURCES, code: 'export class LookupCaretDataSource {}' },
+        // data/data_transfer_objects/: Dto, class or interface.
+        { filename: DTOS, code: 'export class LookupRectDto {}' },
+        { filename: DTOS, code: 'export interface LookupRectDto {}' },
+        // data/repositories/: RepositoryImpl.
+        { filename: IMPLS, code: 'export class LookupHostRepositoryImpl {}' },
+        // types/: only .d.ts files, in a module and in app/.
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'export interface FoliateBook {}' },
+        { filename: `${LOOKUP}/types/LookupCaretDocument.d.ts`, code: 'export interface LookupCaretDocument {}' },
+        // app/: the App prefix, straight in app/.
+        { filename: 'src/app/AppContainer.ts', code: 'export class AppContainer {}' },
         // The prefix check skips const and function.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export const FOO = 1;' },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export function helper() {}' },
+        { filename: SERVICES, code: 'export const FOO = 1;' },
+        { filename: SERVICES, code: 'export function helper() {}' },
         // declare module / declare global names are not checked.
         { filename: 'src/app/types/globals.d.ts', code: 'declare global { interface Window { a: string } }' },
         { filename: 'src/app/types/modules.d.ts', code: "declare module 'x' { export interface Whatever {} }" },
-        // Shared base folders, app and reader are not feature folders.
-        { filename: 'src/foliate/FoliateBridge.ts', code: 'export class FoliateBridge {}' },
-        { filename: 'src/flutter/FlutterChannel.ts', code: 'export class FlutterChannel {}' },
-        { filename: 'src/book-text/runners/BookTextFinder.ts', code: 'export class BookTextFinder {}' },
-        { filename: 'src/shared/SharedSectionHrefResolver.ts', code: 'export class SharedSectionHrefResolver {}' },
-        { filename: 'src/app/AppContainer.ts', code: 'export class AppContainer {}' },
-        // reader/runners/ as the source: reader/ is not a feature folder.
-        { filename: 'src/reader/runners/ReaderPageChangedRunner.ts', code: 'export class ReaderPageChangedRunner {}' },
-        // export { X as Y } checks the outside name Y.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class Foo {} export { Foo as LookupFoo };' },
-        // export { X }: a local declaration, checked with its own kind.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class LookupFoo {} export { LookupFoo };' },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'function helper() {} export { helper };' },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'const Foo = 1; export { Foo as LookupFoo };' },
-        // export type { X } of a local type, and an empty export, are allowed.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'interface LookupFoo {} export type { LookupFoo };' },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export {};' },
-        // export let: a var-kind declaration passes when its name is lowerCamel with the prefix.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export let lookupX = 1;' },
-        // export default inside declare module is not checked.
         { filename: 'src/app/types/modules.d.ts', code: "declare module 'x' { export default class Whatever {} }" },
-        // A path with src/ at the very start counts, and so does an absolute one.
-        { filename: '/work/src/lookup/LookupService.ts', code: 'export class LookupService {}' },
-        // A folder outside the list is not checked.
+        // export { X as Y } checks the outside name Y.
+        { filename: SERVICES, code: 'class Foo {} export { Foo as LookupFoo };' },
+        // export { X }: a local declaration, checked with its own kind.
+        { filename: SERVICES, code: 'class LookupFoo {} export { LookupFoo };' },
+        { filename: SERVICES, code: 'function helper() {} export { helper };' },
+        { filename: SERVICES, code: 'const Foo = 1; export { Foo as LookupFoo };' },
+        { filename: ENTITIES, code: 'class LookupFooEntity {} export { LookupFooEntity };' },
+        // export type { X } of a local type, and an empty export, are allowed.
+        { filename: SERVICES, code: 'interface LookupFoo {} export type { LookupFoo };' },
+        { filename: SERVICES, code: 'export {};' },
+        { filename: SERVICES, code: 'export let lookupX = 1;' },
+        // A folder outside the classification is not checked.
         { filename: 'src/sass/anything.ts', code: 'export class Whatever {}' },
-        // The path counts from the last /src/.
-        { filename: '/work/src/clone/src/lookup/LookupService.ts', code: 'export class LookupService {}' },
+        // The path counts from the last /src/, absolute or not.
+        { filename: `/work/${SERVICE_ROOT}`, code: 'export class LookupService {}' },
+        { filename: `/work/src/clone/${SERVICE_ROOT}`, code: 'export class LookupService {}' },
     ],
     invalid: [
-        // A feature root re-exporting everything leaks more than the Service.
-        { filename: 'src/lookup/LookupService.ts', code: "export * from './runners/LookupFoo';", errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: "export * as ns from './runners/LookupFoo';", errors: 1 },
         // Prefix: each of the four kinds.
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export class Foo {}', errors: 1 },
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export interface Foo {}', errors: 1 },
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export enum Foo { A }', errors: 1 },
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export type Foo = string;', errors: 1 },
-        // Prefix must be followed by a capital letter.
-        { filename: 'src/text-mark/runners/TextMarkerFoo.ts', code: 'export class TextMarkerFoo {}', errors: 1 },
-        // Feature root: any other name, of any kind of export.
-        { filename: 'src/lookup/LookupHelper.ts', code: 'export class LookupHelper {}', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export const LOOKUP_X = 1;', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export function lookupHelper() {}', errors: 1 },
-        // entities/: wrong ending.
-        { filename: 'src/lookup/entities/LookupFoo.ts', code: 'export class LookupFoo {}', errors: 1 },
-        { filename: 'src/lookup/entities/LookupFooDto.ts', code: 'export class LookupFooDto {}', errors: 1 },
-        // dto/: wrong ending, all four kinds.
-        { filename: 'src/lookup/dto/LookupFoo.ts', code: 'export class LookupFoo {}', errors: 1 },
-        { filename: 'src/lookup/dto/LookupFoo.ts', code: 'export interface LookupFoo {}', errors: 1 },
-        { filename: 'src/lookup/dto/LookupFoo.ts', code: 'export enum LookupFoo { A }', errors: 1 },
-        { filename: 'src/lookup/dto/LookupFoo.ts', code: 'export type LookupFoo = string;', errors: 1 },
-        // runners/: each forbidden ending.
-        { filename: 'src/lookup/runners/LookupFooService.ts', code: 'export class LookupFooService {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooEntity.ts', code: 'export class LookupFooEntity {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooEnum.ts', code: 'export enum LookupFooEnum { A }', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooError.ts', code: 'export class LookupFooError extends Error {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooDto.ts', code: 'export class LookupFooDto {}', errors: 1 },
+        { filename: SERVICES, code: 'export class Foo {}', errors: 1 },
+        { filename: SERVICES, code: 'export interface Foo {}', errors: 1 },
+        { filename: SERVICES, code: 'export enum Foo { A }', errors: 1 },
+        { filename: SERVICES, code: 'export type Foo = string;', errors: 1 },
+        // No folder has room for a Dependencies interface: a class takes its
+        // collaborators as constructor parameters.
+        { filename: SERVICE_ROOT, code: 'export interface LookupServiceDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: DATA_SOURCES, code: 'export interface LookupCaretDataSourceDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: IMPLS, code: 'export interface LookupHostRepositoryImplDependencies {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        // A value with fields is a class, not an interface; a data source or
+        // repository needs no interface of its own.
+        { filename: ENTITIES, code: 'export interface LookupRectShape {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: DATA_SOURCES, code: 'export interface LookupCaretMover {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        // The prefix must be followed by a capital letter.
+        { filename: 'src/features/text-mark/domain/services/TextMarkerFoo.ts', code: 'export class TextMarkerFoo {}', errors: 1 },
+        // app/ names take App.
+        { filename: 'src/app/AppContainer.ts', code: 'export class Container {}', errors: 1 },
+        // domain/services/: a class not ending with Service, and every other kind.
+        { filename: SERVICE_ROOT, code: 'export class LookupFinder {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: SERVICE_ROOT, code: 'export class LookupFooEntity {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: SERVICE_ROOT, code: 'export interface LookupFoo {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: SERVICE_ROOT, code: 'export enum LookupFooEnum { A }', errors: [{ messageId: 'kindNotAllowed' }] },
+        { filename: SERVICE_ROOT, code: 'export type LookupFoo = string;', errors: [{ messageId: 'kindNotAllowed' }] },
+        // domain/services/<module>/: Service and each ending another folder owns.
+        ...['Service', 'Entity', 'Enum', 'Error', 'Exception', 'Repository', 'RepositoryImpl', 'DataSource', 'Dto'].map((ending) => (
+            { filename: SERVICES, code: `export class LookupFoo${ending} {}`, errors: [{ messageId: 'servicePartEnding' }] }
+        )),
+        // domain/entities/: wrong ending for a class and an enum.
+        { filename: ENTITIES, code: 'export class LookupFoo {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: ENTITIES, code: 'export class LookupFooDto {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: ENTITIES, code: 'export enum LookupFooEntity { A }', errors: [{ messageId: 'nameEnding' }] },
+        // domain/exceptions/: Exception is not the ending.
+        { filename: EXCEPTIONS, code: 'export class LookupFailedException extends Error {}', errors: [{ messageId: 'nameEnding' }] },
+        // domain/repositories/: an interface with another ending, and any class.
+        { filename: REPOSITORIES, code: 'export interface LookupHost {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: REPOSITORIES, code: 'export class LookupHostRepository {}', errors: [{ messageId: 'kindNotAllowed' }] },
+        // data/: wrong endings.
+        { filename: DATA_SOURCES, code: 'export class LookupCaret {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: DTOS, code: 'export class LookupRect {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: DTOS, code: 'export interface LookupRect {}', errors: [{ messageId: 'nameEnding' }] },
+        { filename: IMPLS, code: 'export class LookupHostRepository {}', errors: [{ messageId: 'nameEnding' }] },
         // types/: a file that is not .d.ts.
-        { filename: 'src/foliate/types/FoliateBook.ts', code: 'export interface FoliateBook {}', errors: 1 },
-        // A file straight under src/.
-        { filename: 'src/Foo.ts', code: 'export class Foo {}', errors: 1 },
-        // A subfolder of a feature folder that is not entities/dto/runners/types.
-        { filename: 'src/lookup/helpers/LookupX.ts', code: 'export class LookupX {}', errors: 1 },
-        // Subfolders outside the four kinds, under a shared base folder, app/ and reader/.
-        { filename: 'src/foliate/helpers/FoliateX.ts', code: 'export class FoliateX {}', errors: 1 },
-        { filename: 'src/app/helpers/AppX.ts', code: 'export class AppX {}', errors: 1 },
-        { filename: 'src/reader/helpers/ReaderX.ts', code: 'export class ReaderX {}', errors: 1 },
-        // A folder nested under one of the four kinds.
-        { filename: 'src/lookup/runners/sub/LookupX.ts', code: 'export class LookupX {}', errors: 1 },
-        // runners/ ending: all four kinds.
-        { filename: 'src/lookup/runners/LookupFooService.ts', code: 'export interface LookupFooService {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooDto.ts', code: 'export type LookupFooDto = string;', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooEnum.ts', code: 'export interface LookupFooEnum {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFooError.ts', code: 'export type LookupFooError = string;', errors: 1 },
+        { filename: 'src/core/foliate/types/FoliateBook.ts', code: 'export interface FoliateBook {}', errors: [{ messageId: 'typesNeedDts' }] },
+        { filename: 'src/app/types/AppX.ts', code: 'export interface AppX {}', errors: [{ messageId: 'typesNeedDts' }] },
+        // Misplaced: straight under src/, a module or a layer, an unknown layer or kind, nested deeper.
+        ...[
+            'src/Foo.ts',
+            'src/features/Foo.ts',
+            'src/core/foliate/FoliateX.ts',
+            `${LOOKUP}/LookupX.ts`,
+            `${LOOKUP}/domain/LookupX.ts`,
+            `${LOOKUP}/runners/LookupX.ts`,
+            `${LOOKUP}/domain/data_sources/LookupX.ts`,
+            `${LOOKUP}/data/services/LookupX.ts`,
+            `${LOOKUP}/domain/services/sub/LookupX.ts`,
+            `${LOOKUP}/domain/services/text-mark/LookupX.ts`,
+            `${LOOKUP}/domain/services/lookup/deeper/LookupX.ts`,
+            `${LOOKUP}/domain/entities/lookup/LookupX.ts`,
+            `${LOOKUP}/types/sub/LookupX.d.ts`,
+            'src/app/helpers/AppX.ts',
+        ].map((filename) => ({ filename, code: 'export class X {}', errors: [{ messageId: 'misplaced' }] })),
         // export { X as Y } checks Y, not X.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class LookupFoo {} export { LookupFoo as Foo };', errors: 1 },
+        { filename: SERVICES, code: 'class LookupFoo {} export { LookupFoo as Foo };', errors: 1 },
         // export default is blocked, named or not.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export default class LookupFoo {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export default function () {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class LookupFoo {} export { LookupFoo as default };', errors: 1 },
-        // Re-exports are blocked outside a feature root too.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "export { LookupX } from './LookupX';", errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "export * from './LookupX';", errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "export * as ns from './LookupX';", errors: 1 },
+        { filename: SERVICES, code: 'export default class LookupFoo {}', errors: 1 },
+        { filename: SERVICES, code: 'export default function () {}', errors: 1 },
+        { filename: SERVICES, code: 'class LookupFoo {} export { LookupFoo as default };', errors: 1 },
+        { filename: SERVICES, code: 'export default class {}', errors: 1 },
+        { filename: SERVICES, code: 'export default interface Foo {}', errors: 1 },
+        // Re-exports are blocked.
+        { filename: SERVICES, code: "export { LookupX } from './LookupX';", errors: 1 },
+        { filename: SERVICES, code: "export * from './LookupX';", errors: 1 },
+        { filename: SERVICES, code: "export * as ns from './LookupX';", errors: 1 },
         // export { x } of an imported name is blocked.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { LookupX } from './LookupX'; export { LookupX };", errors: 1 },
-        // An unnamed class or interface default stays blocked.
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export default class Foo {}', errors: 1 },
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export default class {}', errors: 1 },
-        { filename: 'src/lookup/runners/Foo.ts', code: 'export default interface Foo {}', errors: 1 },
+        { filename: SERVICES, code: "import { LookupX } from './LookupX'; export { LookupX };", errors: 1 },
+        { filename: SERVICES, code: "import { a, b } from './x'; export { a, b };", errors: 2 },
         // The other export forms are blocked: export =, export as namespace, export import.
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'declare const x: number; export = x;', errors: 1 },
-        { filename: 'src/foliate/types/FoliateBook.d.ts', code: 'export as namespace X;', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'namespace N { export type Y = string; } export import X = N.Y;', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "export import X = require('./y');", errors: 1 },
-        // A destructured export at a feature root: a is not the Service.
-        { filename: 'src/lookup/LookupService.ts', code: 'const obj = { a: 1 }; export const { a } = obj;', errors: 1 },
-        // Namespaces, var and the export-list form of both are exports too.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export namespace LookupN {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export declare namespace LookupN {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'export var lookupX = 1', errors: 1 },
-        { filename: 'src/lookup/LookupService.ts', code: 'export namespace LookupService {}', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'var lookupX = 1; export { lookupX }', errors: 1 },
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'namespace LookupN {} export { LookupN }', errors: 1 },
-        // Each name in one export list is its own node.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: "import { a, b } from './x'; export { a, b };", errors: 2 },
-        // One of the name's declarations is a namespace.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'class LookupFoo {} namespace LookupFoo {} export { LookupFoo }', errors: 1 },
-        // The namespace comes before the class.
-        { filename: 'src/lookup/runners/LookupFoo.ts', code: 'namespace LookupFoo {} class LookupFoo {} export { LookupFoo };', errors: 1 },
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'declare const x: number; export = x;', errors: 1 },
+        { filename: 'src/core/foliate/types/FoliateBook.d.ts', code: 'export as namespace X;', errors: 1 },
+        { filename: SERVICES, code: 'namespace N { export type Y = string; } export import X = N.Y;', errors: 1 },
+        { filename: SERVICES, code: "export import X = require('./y');", errors: 1 },
+        // Namespaces, var and the export-list form of both.
+        { filename: SERVICES, code: 'export namespace LookupN {}', errors: 1 },
+        { filename: SERVICES, code: 'export declare namespace LookupN {}', errors: 1 },
+        { filename: SERVICES, code: 'export var lookupX = 1', errors: 1 },
+        { filename: SERVICES, code: 'var lookupX = 1; export { lookupX }', errors: 1 },
+        { filename: SERVICES, code: 'namespace LookupN {} export { LookupN }', errors: 1 },
+        // One of the name's declarations is a namespace, before or after the class.
+        { filename: SERVICES, code: 'class LookupFoo {} namespace LookupFoo {} export { LookupFoo }', errors: 1 },
+        { filename: SERVICES, code: 'namespace LookupFoo {} class LookupFoo {} export { LookupFoo };', errors: 1 },
         // The path counts from the last /src/.
-        { filename: '/work/src/clone/src/lookup/runners/Foo.ts', code: 'export class Foo {}', errors: 1 },
+        { filename: `/work/src/clone/${SERVICES}`, code: 'export class Foo {}', errors: 1 },
     ],
 });

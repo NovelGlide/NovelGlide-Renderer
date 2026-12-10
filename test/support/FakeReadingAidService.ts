@@ -1,4 +1,4 @@
-import type { ReadingAidService } from '@src/reading-aid/ReadingAidService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 
 import { createPlainReadingAidService } from './PlainReadingAidService';
 

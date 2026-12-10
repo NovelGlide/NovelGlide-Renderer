@@ -161,8 +161,10 @@ module.exports = (evn, argv) => {
                 ],
             }),
             // Exclude format parsers and features we don't need (EPUB-only).
+            // `fixed-layout.js` is not among them: it is the renderer of a
+            // pre-paginated book (CLAUDE.md gotcha #43).
             new webpack.IgnorePlugin({
-                resourceRegExp: /\.\/(pdf|mobi|fb2|comic-book|fixed-layout|dict|tts)\.js$/,
+                resourceRegExp: /\.\/(pdf|mobi|fb2|comic-book|dict|tts)\.js$/,
                 contextRegExp: /foliate-js/,
             }),
             // zip.js too: the book is read one entry at a time from the reader

@@ -1,0 +1,283 @@
+import { Overlayer } from '@foliate/overlayer.js';
+
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
+import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
+import type { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupTapEntity } from '../entities/LookupTapEntity';
+import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
+import type { LookupDocumentRepository } from '../repositories/LookupDocumentRepository';
+import type { LookupTapListener } from '../repositories/LookupTapListener';
+import type { LookupHostRepository } from '../repositories/LookupHostRepository';
+
+// Overlayer key for the transient tap-to-lookup selection highlight. A single
+// fixed key means each tap's `overlayer.add` replaces the previous highlight
+// (Overlayer.add removes a duplicate key first).
+const LOOKUP_HIGHLIGHT_KEY = 'lookup-highlight';
+
+// Max pointer movement (screen px) between pointerdown and pointerup that
+// still counts as a tap rather than a drag / scroll. In screen pixels: a
+// fixed-layout page is drawn scaled to fit (gotcha #43), so the document's own
+// pixels are a different distance on the screen.
+const TAP_SLOP_PX = 8;
+
+/**
+ * Tap-to-lookup hit-tester.
+ *
+ * On a single tap on a CJK word, resolves the tapped token, builds a CFI +
+ * bounding rect over its character span, and sends `onWordTapped` to
+ * Flutter, which drives the dictionary-lookup popover. Mirrors
+ * `HighlightService`'s per-doc attach + `view.getCFI` pattern.
+ *
+ * THREAT MODEL (inherited from `ReadingAidService`).
+ * The only EPUB-derived string sent across the bridge is the looked-up
+ * `surface` (which the user must see in the popover anyway). The content
+ * DOM is never mutated — the `Range` only selects characters to compute the
+ * CFI + rect (CFI-safety). No new network access: tokenization
+ * is the reading aid's (kuromoji for Japanese, the reading map of the book's
+ * script for Chinese word segmentation; `connect-src 'self'`).
+ */
+export class LookupService implements LookupTapListener {
+    /** Documents already wired with the tap listener (attach-once). */
+    private _attachedDocs: WeakSet<Document> = new WeakSet();
+
+    // Pointer-down position, so a `pointerup` can be distinguished from a
+    // drag-to-select or a scroll by the distance travelled.
+    private _pointerDownX: number = 0;
+    private _pointerDownY: number = 0;
+
+    // Fill color (CSS) for the transient selection highlight, pushed from Flutter
+    // (the theme's primary) so it tracks light/dark; the neutral grey is only a
+    // pre-push fallback. Rendered at the overlayer's ~0.3 opacity → a pale fill.
+    private _highlightColor: string = 'rgb(127, 127, 127)';
+
+    // The newest committed tap's controller. A tap aborts the one before it, and
+    // the async resolution bails when its signal is aborted, so a slow cold-load
+    // lookup can't paint its highlight / reopen the popover after the user has
+    // moved on.
+    private _tapController: AbortController | null = null;
+
+    // Whether a lookup popover is open on the Flutter side: set when
+    // `onWordTapped` is sent, cleared by `clearLookupHighlight` (every Flutter
+    // dismiss sends it) or when this service asks Flutter to dismiss.
+    private _isLookupOpen: boolean = false;
+
+    // `_isLookupOpen` as it was at pointerdown, so the matching pointerup closes
+    // the popover rather than looking a word up. It's sampled at pointerdown
+    // because Flutter's own tap-outside dismiss lands between down and up: on
+    // iOS the WebView receives that same touch, and the `clearLookupHighlight`
+    // Flutter sends may already have cleared `_isLookupOpen` by pointerup.
+    private _isTapStartedWithLookupOpen: boolean = false;
+
+    constructor(
+        private readonly _lookupHostRepository: LookupHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidService: ReadingAidService,
+        private readonly _lookupDocumentRepository: LookupDocumentRepository,
+    ) {
+        this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
+        this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
+    }
+
+    /**
+     * Wire the tap listeners for one section document. Idempotent per
+     * Document — re-attaching the same doc is a no-op.
+     */
+    attachTapListener(doc: Document): void {
+        if (this._attachedDocs.has(doc)) {
+            return;
+        }
+        this._attachedDocs.add(doc);
+        this._lookupDocumentRepository.listenTaps(doc, this);
+    }
+
+    onTapStart(pointer: LookupPointerEntity): void {
+        this._pointerDownX = pointer.x;
+        this._pointerDownY = pointer.y;
+        this._isTapStartedWithLookupOpen = this._isLookupOpen;
+    }
+
+    onTapEnd(tap: LookupTapEntity): void {
+        // Tap check: ignore when text is selected (drag-to-select), or when
+        // the pointer moved appreciably since pointerdown (scroll / swipe).
+        if (this._lookupDocumentRepository.hasSelection(tap.doc) || this._hasPointerMoved(tap)) {
+            return;
+        }
+
+        // A tap while the popover is open closes it, wherever it lands.
+        // Flutter's tap-outside catcher can't guarantee that alone: it loses a
+        // tap held past the WebView's long-press recognizer, and on iOS the
+        // WebView sees the touch even when the catcher wins
+        // (flutter/flutter#179916).
+        if (this._isTapStartedWithLookupOpen) {
+            this._isLookupOpen = false;
+            this._clearHighlight();
+            this._lookupHostRepository.sendLookupDismissRequested();
+            return;
+        }
+
+        // A tap on a control belongs to the control: the `click` that ends
+        // this same tap does its own action, and a lookup would open over it.
+        if (this._lookupDocumentRepository.isOnControl(tap)) {
+            return;
+        }
+
+        // Resolve the caret under the finger; bail when there's no text node
+        // or the tapped character is not CJK Han / kana.
+        const point = this._lookupDocumentRepository.findTappedText(tap);
+        if (!point) {
+            return;
+        }
+        this._startLookupAt(tap.doc, point);
+    }
+
+    private _startLookupAt(doc: Document, point: LookupTextPointEntity): void {
+        // charAt gives '' past the end of the line, which is no lookup character.
+        if (!this._readingAidService.isLookupCharacter(point.text.charAt(point.offset))) {
+            return;
+        }
+
+        // Committing to a CJK lookup: proactively clear any native selection the
+        // tap created (a collapsed caret, or an OS word-select) so the lookup
+        // popover isn't fighting selection handles / the iOS magnifier. The
+        // CFI/rect Range built downstream is detached and never added to the
+        // selection, so this only removes the platform's own tap selection.
+        this._lookupDocumentRepository.clearSelection(doc);
+
+        // Abort the tap before this one and claim a controller, so the async
+        // resolution of the older tap can detect it was superseded before it
+        // paints or sends.
+        this._tapController?.abort();
+        const controller = new AbortController();
+        this._tapController = controller;
+
+        this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
+            .catch(() => this._reportLookupError());
+    }
+
+    private _hasPointerMoved(tap: LookupTapEntity): boolean {
+        const scale = this._foliateReaderRepository.readFrameScale(tap.doc);
+        return Math.abs(tap.x - this._pointerDownX) * scale > TAP_SLOP_PX
+            || Math.abs(tap.y - this._pointerDownY) * scale > TAP_SLOP_PX;
+    }
+
+    /**
+     * Resolve the tapped token, build its CFI + rect, and send
+     * `onWordTapped`. The lookup surface is language-specific: Japanese
+     * sends the kuromoji **dictionary (基本) form** (JMdict is keyed on it);
+     * Chinese sends the whole segmented **word** containing the tap (whole-word lookup),
+     * falling back to the single Han character.
+     */
+    private async _paintHighlightAndSendWordTappedAsync(
+        doc: Document,
+        point: LookupTextPointEntity,
+        signal: AbortSignal,
+    ): Promise<void> {
+        // The word under the tap, in the language it is looked up in, with its
+        // readings: the host shows them (they come from the reading map /
+        // tokenizer). Still only EPUB-derived strings the user already sees.
+        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
+        if (!word) {
+            return;
+        }
+
+        // A read-only Range over the token's character span, used for BOTH
+        // the CFI and the anchor rect. The content DOM is never mutated.
+        const place = this._lookupDocumentRepository.findWordPlace(
+            doc,
+            point,
+            word.start,
+            word.length,
+            this._foliateReaderRepository.readFrameScale(doc),
+        );
+        if (!place) {
+            return;
+        }
+
+        // Resolve this section's index, exactly like HighlightService.
+        const content = this._findContentOf(doc);
+        if (!content) {
+            return;
+        }
+        const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
+        if (!cfi) {
+            return;
+        }
+
+        // Stale-tap guard: a newer tap superseded this lookup
+        // while its word resolution awaited a possibly-cold segmenter/tokenizer.
+        // Bail before any side effect so a slow lookup can't paint its
+        // transient selected highlight over — or reopen the popover for — a word
+        // the user has already moved on from.
+        if (signal.aborted) {
+            return;
+        }
+
+        // Draw the transient "selected" highlight over the tapped word through
+        // the section's overlayer — the same overlay layer user highlights use,
+        // so it maps iframe→screen coordinates correctly. Cleared on popover
+        // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
+        this._clearHighlight();
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, place.range, Overlayer.highlight, {
+            color: this._highlightColor,
+        });
+
+        this._sendWordTapped(place.rect, cfi, word);
+    }
+
+    private _findContentOf(doc: Document) {
+        return this._foliateReaderRepository.view.renderer
+            .getContents()
+            .find((c) => c.doc === doc);
+    }
+
+    /**
+     * The looked-up surface, its readings (whole-word / per-char), and
+     * the display runs are the only EPUB-derived strings sent — all
+     * repackagings of the same word the user sees in the popover head.
+     */
+    private _sendWordTapped(
+        rect: LookupRectEntity,
+        cfi: string,
+        word: ReadingAidWordEntity,
+    ): void {
+        this._isLookupOpen = true;
+        this._lookupHostRepository.sendWordTapped(
+            word,
+            cfi,
+            rect,
+        );
+    }
+
+    private _reportLookupError(): void {
+        // The hit-test / tokenize pass failed. Reading continues; surface a
+        // content-free signal (reuses the reading-aid error route) and log
+        // locally — never forward any EPUB text.
+        console.warn('[ReaderLookup] lookup pass failed');
+        this._lookupHostRepository.sendReadingAidError();
+    }
+
+    /** The `clearLookupHighlight` route: Flutter dismissed the popover. */
+    private _closeLookup(): void {
+        this._isLookupOpen = false;
+        this._clearHighlight();
+    }
+
+    /**
+     * Remove the transient selection highlight from every loaded section's
+     * overlayer. Run on every popover dismiss and before drawing the next tap's
+     * highlight, so a stale highlight never lingers in a section the tap didn't
+     * land in.
+     */
+    private _clearHighlight(): void {
+        for (const content of this._foliateReaderRepository.view.renderer.getContents()) {
+            content.overlayer?.remove(LOOKUP_HIGHLIGHT_KEY);
+        }
+    }
+
+    /** Cache the selection-highlight fill color pushed from Flutter (theme). */
+    private _setHighlightColor(color: string): void {
+        this._highlightColor = color;
+    }
+}

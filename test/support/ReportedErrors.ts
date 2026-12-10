@@ -1,5 +1,5 @@
-import { FlutterLogForwarder } from '@src/flutter/runners/FlutterLogForwarder';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
+import { FlutterLogDataSource } from '@src/core/flutter/data/data_sources/FlutterLogDataSource';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { FakeAppApi } from './FakeAppApi';
 
 /** One `reportError` message as Flutter receives it from an `Error`. */
@@ -28,9 +28,9 @@ interface SentMessage {
 
 /**
  * What Flutter is told about the errors a service lets go unhandled: a
- * `FakeFlutterChannel` (see {@link flutterChannel}) whose channel `postMessage` is a `jest.fn`, and
- * the real `FlutterLogForwarder` installed, which is what turns a `console.error(error)`
- * into a `reportError {message, stack}` (as in `FlutterLogForwarder.test.ts`, "once the
+ * `FakeFlutterChannelDataSource` (see {@link flutterChannelDataSource}) whose channel `postMessage` is a `jest.fn`, and
+ * the real `FlutterLogDataSource` installed, which is what turns a `console.error(error)`
+ * into a `reportError {message, stack}` (as in `FlutterLogDataSource.test.ts`, "once the
  * channel is connected").
  *
  * Call {@link install} before the service under test is built, and
@@ -45,7 +45,7 @@ export class ReportedErrors {
 
     private _postMessage: jest.Mock | null = null;
 
-    private _flutterChannel: FakeFlutterChannel | null = null;
+    private _flutterChannelDataSource: FakeFlutterChannelDataSource | null = null;
 
     install(): void {
         // A fresh channel per install, so no route of an earlier test is still registered.
@@ -54,11 +54,11 @@ export class ReportedErrors {
         console.warn = jest.fn();
         console.error = jest.fn();
         jest.spyOn(window, 'addEventListener').mockImplementation(() => undefined);
-        this._flutterChannel = new FakeFlutterChannel();
-        new FlutterLogForwarder({ flutterChannel: this._flutterChannel }).install();
+        this._flutterChannelDataSource = new FakeFlutterChannelDataSource();
+        new FlutterLogDataSource(this._flutterChannelDataSource).install();
         const appApi = new FakeAppApi();
         this._postMessage = appApi.postMessage;
-        this._flutterChannel.setChannel(appApi);
+        this._flutterChannelDataSource.setChannel(appApi);
         this._postMessage.mockClear();
     }
 
@@ -71,8 +71,8 @@ export class ReportedErrors {
     }
 
     /** The channel the services under test are built with; set by [install]. */
-    get flutterChannel(): FakeFlutterChannel {
-        return this._flutterChannel as FakeFlutterChannel;
+    get flutterChannelDataSource(): FakeFlutterChannelDataSource {
+        return this._flutterChannelDataSource as FakeFlutterChannelDataSource;
     }
 
     /** Every `reportError` Flutter was sent, in order. */

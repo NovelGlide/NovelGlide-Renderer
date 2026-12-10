@@ -1,6 +1,6 @@
 import kuromoji from '@sglkc/kuromoji';
 
-import { ReadingAidKuromojiTokenEntity } from '@src/reading-aid/entities/ReadingAidKuromojiTokenEntity';
+import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 
 /** Where the 教育部 注音 table is served from: the zhuyin Finder loads it. */
 export const ZHUYIN_TABLE_PATH = 'dict/taiwan_reading_map.txt';

@@ -1,8 +1,8 @@
-import { ReadingAidLookupLanguageEnum } from '@src/reading-aid/entities/ReadingAidLookupLanguageEnum';
-import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
-import { ReadingAidWordEntity } from '@src/reading-aid/entities/ReadingAidWordEntity';
+import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 
-import type { FakeFlutterChannel } from './FakeFlutterChannel';
+import type { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from './PlainReadingAidService';
 
 /**
@@ -18,8 +18,8 @@ export class LookupReadingAid {
     /** Answers each `findWordAtAsync` the lookup makes. */
     readonly findWord: jest.SpyInstance<Promise<ReadingAidWordEntity | null>, [string, number]>;
 
-    constructor(flutterChannel: FakeFlutterChannel) {
-        this.service = createPlainReadingAidService(flutterChannel);
+    constructor(flutterChannelDataSource: FakeFlutterChannelDataSource) {
+        this.service = createPlainReadingAidService(flutterChannelDataSource);
         this.findWord = jest.spyOn(this.service, 'findWordAtAsync');
         this.findLoneCharacter();
     }

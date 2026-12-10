@@ -1,0 +1,999 @@
+import type { Overlayer, OverlayerDrawFn } from '@foliate/overlayer.js';
+import type { View } from '@foliate/view.js';
+import type { ReadingAidDocumentRepository } from '../repositories/ReadingAidDocumentRepository';
+
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { ReadingAidLanguageResolver } from './reading-aid/ReadingAidLanguageResolver';
+import { ReadingAidLookupLanguageEnum } from '../entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidLanguageEnum } from '../entities/ReadingAidLanguageEnum';
+import { ReadingAidNotationEnum } from '../entities/ReadingAidNotationEnum';
+import { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
+import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
+import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
+import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
+import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
+import { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
+import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
+import type { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
+import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
+import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
+import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
+import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
+import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
+import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
+
+/**
+ * THREAT MODEL.
+ *
+ * This service is the only renderer code that walks **untrusted EPUB
+ * text** to draw phonetic readings. It never mutates the section
+ * content DOM (which would shift foliate's node-index CFIs and silently
+ * break highlights / search / TTS — the load-bearing
+ * constraint): readings are drawn purely into foliate's SVG overlay
+ * sibling layer (the same layer highlights use). Every reading glyph is
+ * created with `document.createElementNS` + `textContent` — never
+ * `innerHTML`, never `<foreignObject>` (which would re-introduce an HTML
+ * parse context). No EPUB-derived string is ever forwarded to the
+ * Flutter bridge: the only messages this service sends are a content-free
+ * `onReadingAidError` and `setBookScript`, which carries only the
+ * classification `'hant' | 'hans' | 'unknown'`, never book text. The tokenizer dict is fetched
+ * same-origin from the local reader server (`connect-src 'self'`).
+ */
+
+// Safety bound on reading overlays drawn for ONE visible page. Windowing
+// (`_drawVisible` → the `isNodeOnCurrentPage` filter) already keeps each pass to
+// the current page's nodes — a few hundred overlays, redrawn on page turn — so
+// this only caps a pathological single dense page, keeping the per-turn draw
+// bounded (overlay draw measured ~0.3 ms/entry on-device). A page past the bound
+// leaves its tail un-annotated (rare; the text stays readable). Drawing the whole
+// section instead made a dense chapter paint ~5000 overlays (~1.9 s) and lag every
+// highlight op — the overlay is shared with highlights.
+const MAX_READINGS_PER_PAGE = 2000;
+
+// Reading scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
+// scale so the extent budget below measures what the draw will actually paint.
+const READING_SCALE = 0.55;
+
+// The horizontal envelope (fraction of the token's width) that per-run reading
+// extents must stay inside — the same footprint today's whole-token reading
+// occupies after its 85% cap, so neighbouring tokens keep the same gap.
+const TOKEN_ENVELOPE = 0.85;
+
+// Per-document overlay key prefix so reading entries never collide with
+// highlight / search keys in the shared overlayer `#map`.
+const READING_KEY_PREFIX = 'reading:';
+
+// The root classes that reserve the room: `book-content.sass` matches them.
+const ABOVE_ROOT_CLASS = 'reader-reading-aid';
+const RIGHT_ROOT_CLASS = 'reader-reading-aid-zhuyin';
+
+// Vertical-rl only: a block-start (right) padding on the column host (html) that
+// insets the first column so its right-side reading clears foliate's page clip —
+// the column otherwise sits flush to the clip edge and the reading is cut off.
+// ~0.6em covers the reading's footprint past the glyph with a small buffer.
+const VERTICAL_EDGE_RESERVE = '0.6em';
+
+/**
+ * Draws furigana (Japanese) / pinyin / zhuyin (Chinese) phonetic
+ * readings above CJK base text, as a non-DOM-mutating overlay on
+ * foliate's SVG overlayer layer.
+ *
+ * Windowed to the active section's CURRENT page (`_drawVisible` →
+ * `isNodeOnCurrentPage`), keyed per (doc, page) so a repeat is a no-op:
+ * `ReaderActiveSectionLoadedService` draws the first page, `ReaderPageChangedService`
+ * redraws on each page turn, and off-screen preload siblings are never drawn.
+ * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
+ * highlights stay fast even in a dense CJK chapter. Each notation's table
+ * is loaded the first time it is needed, same-origin from the reader server;
+ * a failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
+ *
+ * Per-reading drawing is delegated to the draw module of the notation: the
+ * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
+ */
+export class ReadingAidService {
+    // The book script last reported to Dart via `setBookScript`. `null` until the
+    // first report; once a conclusive `'hant'`/`'hans'` is sent it sticks, so a
+    // later Han-less section can't downgrade it to `'unknown'`. Re-reported only
+    // when the value would actually change (idempotent across sections). It also
+    // chooses the Chinese table a lookup segments with.
+    private _reportedBookScript: ReadingAidBookScriptEnum | null = null;
+
+    // The one "load and report" of each Finder's table, made the first time the
+    // table is needed and kept whatever its outcome. A failed load is reported
+    // once and never tried again.
+    private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
+
+    private _isEnabled: boolean = false;
+    // The Chinese notation in effect: `Pinyin` (大陸 pinyin, drawn above) or `Zhuyin`
+    // (台灣 注音, drawn right). Set from `setReadingAid`; defaults to 大陸 pinyin until
+    // Dart sends a value. Held only here; the resolver gets it as an argument.
+    private _zhReadingMode: ReadingAidNotationEnum = ReadingAidNotationEnum.Pinyin;
+    private _language: ReadingAidLanguageEnum = ReadingAidLanguageEnum.Auto;
+    // Whether 一/不 tone sandhi is applied to Chinese readings; flipped live via
+    // `setReadingAid`. Defaults on (the linguistically-correct reading).
+    private _isToneSandhiEnabled = true;
+
+    // Page signature (`sectionIndex:page`) each doc's readings were last drawn
+    // for. Windowing draws only the active section's visible page; a repeat call
+    // for the same page is a no-op, and a page turn redraws. Absence = not drawn.
+    private _pageKeyByDoc: WeakMap<Document, string> = new WeakMap();
+
+    // The readings last drawn on each document's page, so eviction can
+    // target only this section's readings (and the previous page's, on a
+    // page turn), and the read-aloud mark can be told where they are
+    // (`findAboveReadingBoxes`). Kept once they are taken off, until the
+    // document's next page replaces it: foliate's `remove` of a key it no
+    // longer holds does nothing, and a drawing taken off has no box. Weak:
+    // a document left behind by a chapter change is never cleared here.
+    private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
+
+    // Live base-style drag (font-size / line-height): while suspended the
+    // readings are dropped so each per-tick reflow stays cheap; they are drawn
+    // again when the layout settles (`handleLayoutSettled`).
+    private _isSuspended: boolean = false;
+
+    // The reserve each document was last given; a document with no entry has
+    // none (`Off`). Weak, so a slot's document goes with the slot.
+    private readonly _spacingModeByDoc = new WeakMap<Document, ReadingAidSpacingModeEnum>();
+
+    private readonly _readingsAddedListeners: Array<(doc: Document) => void> = [];
+
+    /**
+     * One Finder per notation, each loading its own table: 教育部 for Zhuyin
+     * ([_readingAidZhuyinReadingFinder]), CC-CEDICT for Pinyin
+     * ([_readingAidPinyinReadingFinder]), kuromoji for Furigana; and the word
+     * a tap falls in, from the tables the Finders hold ([_readingAidWordFinder]).
+     */
+    constructor(
+        private readonly _readingAidDocumentRepository: ReadingAidDocumentRepository,
+        private readonly _readingAidHostRepository: ReadingAidHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _readingAidDrawingRepository: ReadingAidDrawingRepository,
+        private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
+        private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver,
+        private readonly _readingAidWordFinder: ReadingAidWordFinder,
+        private readonly _readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder,
+        private readonly _readingAidPinyinReadingFinder: ReadingAidZhReadingFinder,
+        private readonly _readingAidFuriganaFinder: ReadingAidFuriganaFinder,
+    ) {
+        _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
+    }
+
+    /** Whether the aid is currently on. */
+    get isEnabled(): boolean {
+        return this._isEnabled;
+    }
+
+    /**
+     * Where the readings sit for a doc of the given orientation, so the aid
+     * reserves the matching room per doc. 台灣 注音 (`taiwanZhuyin`) renders to the
+     * RIGHT; 大陸 pinyin (`hanyuPinyin`) + Japanese furigana render ABOVE. Depends on
+     * the reading mode AND the resolved book language — the right-side reserve is
+     * taken ONLY by 注音 over CHINESE text. A Japanese book renders furigana above
+     * even under the zhuyin mode (kana, and a zhuyin-mode Japanese book's Han, both route
+     * to the above furigana module), so it must take the line-height (`Above`)
+     * reserve, never the zhuyin letter-spacing — otherwise the 0.65em reserve stays
+     * stuck when switching from zhuyin to Japanese furigana in a horizontal section.
+     *
+     * Vertical writing is the exception: the letter-spacing reserve buys
+     * horizontal room BETWEEN glyphs, which only helps the right-side zhuyin
+     * column when text flows horizontally. In vertical text the right-side room
+     * comes from the inter-column gap (line-height), so letter-spacing is both
+     * useless (it widens the inline/vertical advance) AND harmful (it holds
+     * line-height at 1.8 — too narrow for the reading column to clear the next
+     * column). Vertical always takes the line-height (`Above`) reserve. Decided
+     * per doc (not the global active-view flag) so a horizontal→vertical page
+     * turn in a mixed book drops the letter-spacing on the vertical section.
+     * A disabled aid returns before the doc style is read: the read forces a layout.
+     */
+    findSpacingModeForDoc(doc: Document): ReadingAidSpacingModeEnum {
+        if (!this._isEnabled) {
+            return ReadingAidSpacingModeEnum.Off;
+        }
+        // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawDataSource`.
+        if (this._readingAidDocumentRepository.readWritingMode(doc) === 'vertical-rl') {
+            return ReadingAidSpacingModeEnum.Above;
+        }
+        return this._isZhuyinOverChinese
+            ? ReadingAidSpacingModeEnum.Right
+            : ReadingAidSpacingModeEnum.Above;
+    }
+
+    /**
+     * Whether the aid draws zhuyin beside the Chinese characters of a section
+     * document now, horizontal or vertical, so the read-aloud mark reaches
+     * over it. The answer is the same for every document of
+     * the book, as the mode and the book's language are; it changes when the
+     * aid is turned on or off or the mode changes, so it is asked on each
+     * draw, not kept.
+     */
+    get isDrawingZhuyinInDocument(): boolean {
+        return this._isEnabled
+            && !this._foliateReaderRepository.isFixedLayout
+            && this._isZhuyinOverChinese;
+    }
+
+    /**
+     * The box on the page now of each reading the aid draws above the text
+     * (right of it in vertical text: pinyin and kana, never zhuyin) in [doc],
+     * one per reading drawn, none for a reading foliate drew as an empty
+     * group or took off; none when it draws none there. The read-aloud mark
+     * cuts them out of the text it inverts. Read from the
+     * drawings foliate holds, so a box is where its reading was last drawn.
+     */
+    findAboveReadingBoxes(doc: Document): DOMRect[] {
+        // A document the aid has drawn no page of has no record.
+        const record = this._drawRecordByDoc.get(doc);
+        return record === undefined
+            ? []
+            : this._readingAidDrawingRepository.findAboveReadingBoxesOf(
+                [...record.aboveReadingMap.values()],
+            );
+    }
+
+    /**
+     * Tells [listener] each time a page's readings have all been added to a
+     * document's overlayer, with that document. foliate stacks its drawings
+     * in the order added, and the readings come after whatever was drawn
+     * before the page turned or the layout changed; a drawing that has to
+     * sit over them is added again then.
+     */
+    addReadingsAddedListener(onReadingsAdded: (doc: Document) => void): void {
+        this._readingsAddedListeners.push(onReadingsAdded);
+    }
+
+    /**
+     * Whether the mode draws 注音 over this book's Han: a Japanese book
+     * takes furigana above even under the 注音 mode.
+     */
+    private get _isZhuyinOverChinese(): boolean {
+        return this._zhReadingMode === ReadingAidNotationEnum.Zhuyin
+            && this._readingAidLanguageResolver.resolveLanguage()
+                === ReadingAidLookupLanguageEnum.Zh;
+    }
+
+    /**
+     * Detect the book's Han script from this section and report it to Dart
+     * (`setBookScript`). Runs on every active-section load REGARDLESS of the aid
+     * toggle — Dart needs the signal to resolve the 'auto' reading mode even
+     * before the aid is turned on. The renderer owns the script signal;
+     * Dart decides whether to use the reported script.
+     */
+    reportBookScript(doc: Document): void {
+        // debt: textContent includes <script>/<style> text — a 繁體 EPUB whose
+        // stylesheet/script carried simplified-only Han could mis-classify as
+        // hans. Near-zero in practice (CSS/JS identifiers are ASCII); switch to
+        // a text-node walk excluding script/style if it ever surfaces.
+        // A fixed-layout page of one picture is an SVG document with no body.
+        const script = this._readingAidLanguageResolver
+            .detectBookScript(this._readingAidDocumentRepository.readBodyText(doc));
+        if (script === ReadingAidBookScriptEnum.Unknown && this._reportedBookScript !== null) {
+            return;
+        }
+        if (script === this._reportedBookScript) {
+            return;
+        }
+        this._reportedBookScript = script;
+        this._readingAidHostRepository.sendBookScript(script);
+    }
+
+    /**
+     * Whether [char] can start a lookup: a Han ideograph or a kana.
+     */
+    isLookupCharacter(char: string): boolean {
+        return READING_AID_HAN_PATTERN.test(char) || READING_AID_KANA_PATTERN.test(char);
+    }
+
+    /**
+     * The word the character at [offset] of [text] falls in, in the language
+     * it is looked up in; null when there is none (Japanese: no token covers
+     * the offset, or the kuromoji dictionary did not load). Awaits the load of
+     * the one table the lookup needs, the same load drawing awaits, so the
+     * lookup works with the aid off and a failed load is reported once.
+     */
+    async findWordAtAsync(text: string, offset: number): Promise<ReadingAidWordEntity | null> {
+        if (this._chooseLookupLanguage(text[offset]) === ReadingAidLookupLanguageEnum.Ja) {
+            await this._findTableLoad(ReadingAidNotationEnum.Furigana);
+            return this._readingAidWordFinder
+                .findJapaneseWord(this._readingAidFuriganaFinder, text, offset);
+        }
+        // Segment with the table of the book's script (繁→教育部, 簡→CC-CEDICT),
+        // whatever notation the aid draws in: traditional and simplified never
+        // cross data sources.
+        // Limitation: the simplified (大陸 CC-CEDICT) map shipped to the renderer is
+        // pruned to the polyphonic-disambiguating set and lacks common words like
+        // 国家, so simplified segmentation under-segments to single characters.
+        const notation = this._reportedBookScript === ReadingAidBookScriptEnum.Hans
+            ? ReadingAidNotationEnum.Pinyin
+            : ReadingAidNotationEnum.Zhuyin;
+        await this._findTableLoad(notation);
+        return this._readingAidWordFinder
+            .findChineseWord(this._findZhFinder(notation), text, offset);
+    }
+
+    /**
+     * Lookup language follows the TOKENIZATION path, not the book: kana under
+     * the finger is definitively Japanese even inside a Chinese book, so it is
+     * looked up in JMdict (lang 'ja'). Tagging the payload with the book's 'zh'
+     * would route Flutter to CC-CEDICT with a Japanese surface form and silently
+     * miss.
+     */
+    private _chooseLookupLanguage(tappedChar: string): ReadingAidLookupLanguageEnum {
+        const language = this._readingAidLanguageResolver.resolveLanguage();
+        return (language === ReadingAidLookupLanguageEnum.Ja
+            || READING_AID_KANA_PATTERN.test(tappedChar))
+            ? ReadingAidLookupLanguageEnum.Ja
+            : ReadingAidLookupLanguageEnum.Zh;
+    }
+
+    /**
+     * The box of the zhuyin column beside a character whose box is [glyphBox]:
+     * where `ReadingAidZhuyinDrawDataSource` draws it, for the read-aloud mark to reach
+     * over.
+     */
+    findZhuyinColumnBox(
+        glyphBox: DOMRect,
+        baseFontSize: number,
+        letterSpacing: number,
+    ): DOMRect {
+        return this._readingAidDrawingRepository.findZhuyinColumnBox(
+            glyphBox,
+            baseFontSize,
+            letterSpacing,
+        );
+    }
+
+    /**
+     * Draw readings for the active view's current section. No-op when the
+     * aid is off or this document was already annotated for the current
+     * toggle generation.
+     */
+    annotateActive(view: View, doc: Document): void {
+        const content = view.renderer?.getContents()
+            .find((c) => c.doc === doc);
+        if (content?.overlayer) {
+            this._drawVisible(doc, content.overlayer, content.index, view.renderer.page);
+        }
+    }
+
+    /**
+     * Re-window the readings after a page turn on the active view — draws the
+     * now-visible page and evicts the previous page's overlays. No-op when the
+     * aid is off / suspended, or when the visible page hasn't actually changed.
+     * Called from `ReaderPageChangedService.onPageChanged` (active view only).
+     */
+    handlePageChanged(): void {
+        const { renderer } = this._foliateReaderRepository.view;
+        const content = renderer?.getContents()[0];
+        if (content?.doc && content.overlayer) {
+            this._drawVisible(content.doc, content.overlayer, content.index, renderer.page);
+        }
+    }
+
+    /**
+     * Draw readings for the ACTIVE section's currently-visible page only —
+     * windowed so the overlay stays ~one page regardless of chapter length, and
+     * off-screen preload siblings are never drawn. Idempotent per (doc, page):
+     * a repeat call for the same page short-circuits. A page turn / toggle draws
+     * the new page after `_clearDoc` evicts the old one.
+     */
+    private _drawVisible(
+        doc: Document,
+        overlayer: Overlayer,
+        activeIndex: number,
+        page: number,
+    ): void {
+        // A fixed-layout page is shown as the book drew it: no reading is drawn
+        // over it, whatever its pages are (gotcha #43).
+        if (!this._isEnabled || this._isSuspended || this._foliateReaderRepository.isFixedLayout) {
+            return;
+        }
+        const pageKey = `${activeIndex}:${page}`;
+        if (this._pageKeyByDoc.get(doc) === pageKey) {
+            return;
+        }
+        this._clearDoc(doc, overlayer);
+        this._pageKeyByDoc.set(doc, pageKey);
+        this._annotateDocAsync(doc, overlayer).catch(() => this._reportAnnotateError());
+    }
+
+    /** Remove just this doc's reading overlays (leaves highlights untouched). */
+    private _clearDoc(doc: Document, overlayer: Overlayer): void {
+        // A document the aid has drawn no page of has no record.
+        const record = this._drawRecordByDoc.get(doc);
+        if (record !== undefined) {
+            for (const key of record.keys) {
+                overlayer.remove(key);
+            }
+        }
+    }
+
+    /**
+     * Called when the base font-size / line-height is changing live (a slider
+     * drag). Drops the readings so each per-tick reflow stays cheap (no large
+     * per-section redraw) until {@link handleLayoutSettled}. No-op while the aid
+     * is off.
+     */
+    handleBaseStyleChanging(): void {
+        if (!this._isEnabled || this._isSuspended) {
+            return;
+        }
+        this._isSuspended = true;
+        this._clearAll();
+    }
+
+    /** The layout settled: readings dropped for a live restyle are drawn again. */
+    handleLayoutSettled(): void {
+        if (!this._isSuspended) {
+            return;
+        }
+        this._isSuspended = false;
+        this._reannotateActive();
+    }
+
+    /**
+     * Drops every slot's readings and draws the active page's again, so they
+     * take the text colour now in effect; a slot's page is drawn again when it
+     * becomes active. Draws nothing while the aid is off or a live restyle has
+     * it suspended.
+     */
+    redrawReadings(): void {
+        this._clearAll();
+        this._reannotateActive();
+    }
+
+    private _setReadingAid(data: ReadingAidSettingsEntity): void {
+        // Redraw only when something the overlay depends on actually flips
+        // (enabled / mode / language / sandhi).
+        const isChanged = data.isEnabled !== this._isEnabled
+            || data.zhReadingMode !== this._zhReadingMode
+            || data.language !== this._language
+            || data.isToneSandhiOn !== this._isToneSandhiEnabled;
+        if (!isChanged) {
+            return;
+        }
+
+        // A toggle / mode / language change starts a new generation:
+        // clear every section's drawn readings, drop the cached resolved
+        // language, and reset idempotence so the next `annotateActive`
+        // redraws (or leaves them cleared when off).
+        this._isEnabled = data.isEnabled;
+        this._zhReadingMode = data.zhReadingMode;
+        this._language = data.language;
+        this._isToneSandhiEnabled = data.isToneSandhiOn;
+        this._readingAidLanguageResolver.setLanguage(data.language);
+
+        // Reserve (or release) room for the overlay readings BEFORE (re)drawing,
+        // so each token lays out against the reserved space — above readings
+        // need line-height, right-side zhuyin needs letter-spacing. The reserve
+        // also reflects the new mode (hanyuPinyin↔taiwanZhuyin switches above↔right).
+        this._applySpacingToLoadedDocuments();
+
+        // A toggle / mode change supersedes any in-flight live-restyle
+        // suspension, so the redraw below isn't blocked.
+        this._isSuspended = false;
+        this.redrawReadings();
+    }
+
+    /**
+     * Gives a document the room its readings need as it loads, before its
+     * first layout, so no layout settle starts. A later document is chosen
+     * by its own writing mode, in a mixed-orientation book. A fixed-layout
+     * page gives no room for readings (gotcha #43).
+     */
+    applySpacingOnLoad(doc: Document): void {
+        if (this._foliateReaderRepository.isFixedLayout) {
+            return;
+        }
+        this._applySpacingToDocument(doc);
+    }
+
+    /**
+     * Reserves room for the overlays across all loaded documents: they
+     * reserve no layout space themselves, so without it a reading overlaps
+     * its neighbour. `Above` (pinyin / furigana) needs extra line-height,
+     * `Right` (zhuyin) a right-side column via letter-spacing; the rules in
+     * `book-content.sass` match only while the class is on the root. Each
+     * document by its own writing mode, so a vertical section never takes
+     * the letter-spacing reserve. A reserve that changed lays the page out
+     * again.
+     */
+    private _applySpacingToLoadedDocuments(): void {
+        // A fixed-layout page is not text to draw readings over, and gives no
+        // room for them: it is shown as the book drew it (gotcha #43).
+        if (this._foliateReaderRepository.isFixedLayout) {
+            return;
+        }
+        let isAnyChanged = false;
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (this._applySpacingToDocument(doc)) {
+                isAnyChanged = true;
+            }
+        }
+        if (isAnyChanged) {
+            this._foliateReaderRepository.startLayoutSettleTimer();
+        }
+    }
+
+    /**
+     * Sets the reserve's root classes on one document, chosen by THAT
+     * document's own writing mode, not the active view's. Returns whether
+     * the document's reserve changed.
+     */
+    private _applySpacingToDocument(doc: Document): boolean {
+        // Preload race guard: a mid-navigation slot can expose a body-less doc
+        // (Gotcha #16); its own load applies once the body is present.
+        if (!this._readingAidDocumentRepository.hasBody(doc)) {
+            return false;
+        }
+
+        const mode = this.findSpacingModeForDoc(doc);
+        const isChanged = (this._spacingModeByDoc.get(doc) ?? ReadingAidSpacingModeEnum.Off)
+            !== mode;
+        this._spacingModeByDoc.set(doc, mode);
+        this._foliateReaderRepository.applyRootClass(
+            doc, ABOVE_ROOT_CLASS, mode === ReadingAidSpacingModeEnum.Above,
+        );
+        this._foliateReaderRepository.applyRootClass(
+            doc, RIGHT_ROOT_CLASS, mode === ReadingAidSpacingModeEnum.Right,
+        );
+        return isChanged;
+    }
+
+    /**
+     * Redraw the active section's visible page after a toggle / style change /
+     * settled drag. Only the active view — preload siblings are off-screen and
+     * are windowed in when they become active (their swap-in load / a relocate).
+     * Passes the page-key guard because the callers clear the keys first
+     * (`_clearAll`): the page is unchanged but the generation (style / enabled) is.
+     */
+    private _reannotateActive(): void {
+        const { renderer } = this._foliateReaderRepository.view;
+        const content = renderer?.getContents()[0];
+        if (content?.doc && content.overlayer) {
+            this._drawVisible(content.doc, content.overlayer, content.index, renderer.page);
+        }
+    }
+
+    /**
+     * Remove every reading overlay this service has drawn and forget which
+     * pages were drawn, so each is drawn afresh.
+     */
+    private _clearAll(): void {
+        // Clear across ALL slots (active + preloaded prev/next), not just the
+        // active section: a preloaded sibling chapter keeps its overlay
+        // otherwise and shows stale readings when navigated back to after a
+        // toggle-off.
+        for (const { overlayer, doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (overlayer) {
+                this._clearDoc(doc, overlayer);
+            }
+
+            // Release the vertical edge reserve (the draw pass re-applies it when
+            // the aid is on + vertical). Harmless no-op where it was never set.
+            this._readingAidDocumentRepository.releaseVerticalEdge(doc);
+        }
+        this._pageKeyByDoc = new WeakMap();
+        this._drawRecordByDoc = new WeakMap();
+    }
+
+    private async _annotateDocAsync(doc: Document, overlayer: Overlayer): Promise<void> {
+        // The overlayer (the same layer highlights draw on) is passed in by the
+        // caller so this works for any loaded slot, not only the active view.
+        const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
+        this._reserveVerticalEdge(doc, writingMode);
+
+        // Collect text nodes up front so the (lazy) tables can be awaited once
+        // before the synchronous draw pass — no await inside the per-node loop.
+        const nodes = this._collectVisibleTextNodes(doc);
+        await this._loadTablesAsync(nodes);
+
+        const ctx = new ReadingAidDrawContextEntity(
+            overlayer,
+            writingMode,
+            new ReadingAidPageDrawRecordEntity([], new Map()),
+        );
+        this._annotateTextNodes(nodes, ctx);
+
+        this._drawRecordByDoc.set(doc, ctx.record);
+        for (const onReadingsAdded of this._readingsAddedListeners) {
+            onReadingsAdded(doc);
+        }
+    }
+
+    /**
+     * Vertical edge reserve: inset the column host so the first column's
+     * reading clears foliate's page clip. Set in the draw pass, BEFORE we read
+     * rects — foliate re-asserts html padding (inline !important) on every
+     * render, so a stylesheet rule never wins; re-applying it per draw keeps
+     * the reading positioned against the inset layout. Removed in `_clearAll`
+     * when the aid goes off.
+     */
+    private _reserveVerticalEdge(doc: Document, writingMode: string): void {
+        if (writingMode === 'vertical-rl') {
+            this._readingAidDocumentRepository.reserveVerticalEdge(doc, VERTICAL_EDGE_RESERVE);
+        }
+    }
+
+    /**
+     * Windowed: only nodes on the active view's CURRENT page — bounds the
+     * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
+     * on page turn by `handlePageChanged`. Only text the reader can see on
+     * that page is annotated, judged on the layout of this pass: a
+     * reading beside hidden, transparent or clipped text floats alone.
+     */
+    private _collectVisibleTextNodes(doc: Document): Text[] {
+        return this._readingAidDocumentRepository.listTextNodes(doc)
+            .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
+                && this._bookTextDocumentRepository.isVisibleOnPage(node));
+    }
+
+    /**
+     * Await the table of every notation the nodes need, in parallel, before
+     * the synchronous draw pass — a mixed section can need the kuromoji
+     * dictionary AND a Chinese table (e.g. stray kana in a Chinese-resolved
+     * book). A notation whose load failed draws nothing.
+     */
+    private async _loadTablesAsync(nodes: Text[]): Promise<void> {
+        const needed = new Set<ReadingAidNotationEnum>();
+        for (const node of nodes) {
+            const notation = this._resolveNotationOf(node.data);
+            if (notation !== null) {
+                needed.add(notation);
+            }
+        }
+        await Promise.all([...needed].map((notation) => this._findTableLoad(notation)));
+    }
+
+    private _resolveNotationOf(text: string): ReadingAidNotationEnum | null {
+        return this._readingAidLanguageResolver.resolveNotation(text, this._zhReadingMode);
+    }
+
+    /**
+     * The "load and report" of [notation]'s table, made the first time it is
+     * asked for and kept.
+     */
+    private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
+        let load = this._tableLoadByNotation.get(notation);
+        if (load === undefined) {
+            load = this._loadAndReportAsync(this._findFinder(notation));
+            this._tableLoadByNotation.set(notation, load);
+        }
+        return load;
+    }
+
+    /**
+     * Has [finder] load its table and keep it. A failed load sends the
+     * content-free `onReadingAidError` and leaves the reader without that
+     * notation's readings; the reader keeps working.
+     */
+    private async _loadAndReportAsync(
+        finder: ReadingAidZhReadingFinder | ReadingAidFuriganaFinder,
+    ): Promise<void> {
+        try {
+            await finder.loadTableAsync();
+        } catch {
+            this._reportError();
+        }
+    }
+
+    private _findFinder(
+        notation: ReadingAidNotationEnum,
+    ): ReadingAidZhReadingFinder | ReadingAidFuriganaFinder {
+        return notation === ReadingAidNotationEnum.Furigana
+            ? this._readingAidFuriganaFinder
+            : this._findZhFinder(notation);
+    }
+
+    private _findZhFinder(notation: ReadingAidNotationEnum): ReadingAidZhReadingFinder {
+        return notation === ReadingAidNotationEnum.Pinyin
+            ? this._readingAidPinyinReadingFinder
+            : this._readingAidZhuyinReadingFinder;
+    }
+
+    /** The groups of [text] in [notation], from that notation's Finder. */
+    private _findReadingGroups(
+        notation: ReadingAidNotationEnum,
+        text: string,
+    ): ReadingAidReadingGroupEntity[] {
+        return notation === ReadingAidNotationEnum.Furigana
+            ? this._readingAidFuriganaFinder.findReadingGroups(text)
+            : this._findZhFinder(notation).findReadingGroups(text, this._isToneSandhiEnabled);
+    }
+
+    private _annotateTextNodes(
+        nodes: Text[],
+        ctx: ReadingAidDrawContextEntity,
+    ): void {
+        let drawn = 0;
+        for (const node of nodes) {
+            if (drawn >= MAX_READINGS_PER_PAGE) {
+                break;
+            }
+            drawn = this._annotateTextNode(node, drawn, ctx);
+        }
+    }
+
+    /**
+     * Draw readings for the groups of one text node. The resolver picks the
+     * node's notation (kana, or Han in a Japanese book, is furigana; other Han
+     * is Chinese in the Chinese notation in effect), that notation's Finder
+     * gives the groups, and each group is drawn whole or not at all. Each
+     * reading is anchored by a `Range` over its character span (the overlay
+     * reads `getClientRects()` — the content DOM is never touched). Returns
+     * the running drawn-count.
+     */
+    private _annotateTextNode(
+        node: Text,
+        drawnSoFar: number,
+        ctx: ReadingAidDrawContextEntity,
+    ): number {
+        const notation = this._resolveNotationOf(node.data);
+        if (notation === null) {
+            return drawnSoFar;
+        }
+        const groups = this._findReadingGroups(notation, node.data);
+        let drawn = drawnSoFar;
+        for (const group of groups) {
+            drawn += this._drawGroup(node, group, notation, drawn, ctx);
+        }
+        return drawn;
+    }
+
+    /**
+     * Draw one group. The page-cap BUDGET is per group, atomic: when its
+     * readings don't all fit under the cap the group draws nothing — a word
+     * annotated on its leading kanji only would read as a (wrong) furigana
+     * split. (A mid-group rect-less draw failure could theoretically still
+     * split a word, but a page-visible non-empty Han sub-span always yields a
+     * rect under foliate's laid-out columns — no realistic trigger.)
+     * Returns how many readings were drawn.
+     */
+    private _drawGroup(
+        node: Text,
+        group: ReadingAidReadingGroupEntity,
+        notation: ReadingAidNotationEnum,
+        drawnSoFar: number,
+        ctx: ReadingAidDrawContextEntity,
+    ): number {
+        const readings = this._chooseReadings(node, group);
+        if (drawnSoFar + readings.length > MAX_READINGS_PER_PAGE) {
+            return 0;
+        }
+        let drawn = 0;
+        for (const reading of readings) {
+            if (this._drawToken(node, reading, notation, drawnSoFar + drawn, ctx)) {
+                drawn += 1;
+            }
+        }
+        return drawn;
+    }
+
+    /**
+     * What a group draws: its readings, or its whole reading. A Japanese word
+     * that splits (its readings do not cover the whole word's span) draws
+     * per-run mono-ruby when every run's reading extent fits the word's
+     * envelope, else the whole-word reading (incl. its over-wide condensation).
+     * Anything else draws its readings. The font-size probe only pays when a
+     * split actually exists to be budgeted.
+     */
+    private _chooseReadings(
+        node: Text,
+        group: ReadingAidReadingGroupEntity,
+    ): ReadingAidReadingEntity[] {
+        const whole = group.wholeReading;
+        if (whole === null || !this._isSplit(group.readings, whole)) {
+            return group.readings;
+        }
+        const runs = this._buildRuns(node.data, group.readings, whole);
+        const surface = node.data.slice(whole.start, whole.start + whole.length);
+        const baseFontSize = this._readingAidDocumentRepository.readTextStyle(node).fontSize;
+        const isFit = this._isEachRunWithinBudget(runs, surface, baseFontSize);
+        return isFit ? group.readings : [whole];
+    }
+
+    /**
+     * Whether [readings] are not the one reading that covers all of [whole]'s span.
+     * A group has at least one reading, all inside [whole]: a first reading as long
+     * as [whole] starts with it and leaves room for no other.
+     */
+    private _isSplit(
+        readings: ReadingAidReadingEntity[],
+        whole: ReadingAidReadingEntity,
+    ): boolean {
+        return readings[0].length !== whole.length;
+    }
+
+    /**
+     * The runs of a word in text order: each reading's characters, cut from
+     * [text], carry the reading; the characters of [whole]'s span that no
+     * reading covers, before a reading, are kana runs, which carry none; what
+     * follows the last reading is no run (nothing after it needs its place).
+     */
+    private _buildRuns(
+        text: string,
+        readings: ReadingAidReadingEntity[],
+        whole: ReadingAidReadingEntity,
+    ): ReadingAidFuriganaRunEntity[] {
+        const runs: ReadingAidFuriganaRunEntity[] = [];
+        let cursor = whole.start;
+        for (const reading of readings) {
+            if (reading.start > cursor) {
+                runs.push(new ReadingAidFuriganaRunEntity(text.slice(cursor, reading.start), null));
+            }
+            runs.push(new ReadingAidFuriganaRunEntity(
+                text.slice(reading.start, reading.start + reading.length),
+                reading.reading,
+            ));
+            cursor = reading.start + reading.length;
+        }
+        return runs;
+    }
+
+    /**
+     * Whether every reading extent — centered on its own run, kana overhang
+     * allowed — stays inside the token envelope without touching a sibling
+     * extent (else the group falls back). Widths come from the shared canvas
+     * proxy (the same ratio
+     * proxy the over-wide condensation uses); a failed measurement is treated
+     * as over-budget — conservative, never a guessed layout. The model is
+     * flow-axis-agnostic on purpose: CJK glyphs and kana advance ~1em on
+     * either axis, so the horizontal proxy's RATIOS bound vertical-rl
+     * extents too (the draw module owns the axis geometry).
+     */
+    private _isEachRunWithinBudget(
+        runs: ReadingAidFuriganaRunEntity[],
+        surface: string,
+        fontSizePx: number,
+    ): boolean {
+        if (fontSizePx <= 0) {
+            return false;
+        }
+        const tokenWidth = this._readingAidDrawingRepository
+            .measureReadingWidth(surface, fontSizePx);
+        if (tokenWidth <= 0) {
+            return false;
+        }
+
+        // Extent walk: the envelope is the central 85% of the token — the same
+        // footprint the condensed whole-token reading occupies today, so the
+        // inter-token reading gap is preserved.
+        const margin = (tokenWidth * (1 - TOKEN_ENVELOPE)) / 2;
+        let cursor = 0;
+        let previousEnd = Number.NEGATIVE_INFINITY;
+        for (const run of runs) {
+            const runWidth = this._readingAidDrawingRepository
+                .measureReadingWidth(run.text, fontSizePx);
+            if (run.reading) {
+                const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
+                    run.reading,
+                    fontSizePx * READING_SCALE,
+                );
+                const center = cursor + runWidth / 2;
+                const extentStart = center - readingWidth / 2;
+                const extentEnd = center + readingWidth / 2;
+                if (this._isExtentOutside(
+                    extentStart,
+                    extentEnd,
+                    margin,
+                    tokenWidth,
+                    previousEnd,
+                )) {
+                    return false;
+                }
+                previousEnd = extentEnd;
+            }
+            cursor += runWidth;
+        }
+        return true;
+    }
+
+    private _isExtentOutside(
+        extentStart: number,
+        extentEnd: number,
+        margin: number,
+        tokenWidth: number,
+        previousEnd: number,
+    ): boolean {
+        return extentStart < margin
+            || extentEnd > tokenWidth - margin
+            || extentStart < previousEnd;
+    }
+
+    /**
+     * Anchor a reading to a character span and hand it to the overlayer.
+     * Returns true when an overlay was added. The `Range` is read-only
+     * (it selects characters; it never edits them) so CFIs are untouched.
+     * The draw module is chosen by [notation]: zhuyin renders to the right,
+     * pinyin and furigana above.
+     */
+    private _drawToken(
+        node: Text,
+        reading: ReadingAidReadingEntity,
+        notation: ReadingAidNotationEnum,
+        index: number,
+        ctx: ReadingAidDrawContextEntity,
+    ): boolean {
+        // The range is handed to the overlayer, which keeps it and re-reads
+        // `getClientRects()` on every `redraw()` (reflow / spread toggle) to
+        // reposition the reading — so it must NOT be detached here. It only
+        // ever reads the character span; the content DOM is never mutated.
+        const range = this._readingAidDocumentRepository
+            .buildReadingRange(node, reading.start, reading.length);
+        if (range === null) {
+            return false;
+        }
+
+        // Capture the base glyph's font-size ONCE here, at annotate time — NOT in
+        // the redraw hot path (a per-redraw `getComputedStyle` thrashed
+        // pagination). The draw module uses it directly as the reading's scale.
+        // Captured per-token from the parent's computed style, so a heading's
+        // larger font yields a proportionally larger reading; re-captured on every
+        // re-annotate (incl. after a live font-size change), so it stays current.
+        // NOT recovered from `rect.height ÷ ratio`: in vertical writing a
+        // multi-char token's rect can break per-character or whole, which mis-sized
+        // the reading 2× / 0.5×.
+        const parentStyle = this._readingAidDocumentRepository.readTextStyle(node);
+        const fontSizePx = parentStyle.fontSize;
+
+        const key = `${READING_KEY_PREFIX}${index}`;
+        const drawFn = notation === ReadingAidNotationEnum.Zhuyin
+            ? this._buildZhuyinDraw()
+            : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
+        ctx.overlayer.add(key, range, drawFn, {
+            reading: reading.reading,
+            // Match the base glyph's rendered color so readings track the reader's
+            // text color (light in dark mode) and any EPUB-custom color — the SVG
+            // overlay otherwise defaults to black, invisible on a dark background.
+            color: parentStyle.color,
+            // Trailing letter-spacing width — lets the zhuyin column anchor from
+            // the glyph's RIGHT edge (rect.right − this), which the first CJK glyph
+            // after an English run needs (it carries leading space, so rect.left no
+            // longer marks the glyph's left edge).
+            letterSpacing: parentStyle.letterSpacing,
+            writingMode: ctx.writingMode,
+            baseFontSize: fontSizePx,
+        });
+        ctx.record.keys.push(key);
+        return true;
+    }
+
+    private _reportAnnotateError(): void {
+        // The overlay pass itself failed (not the tokenizer build). Reading
+        // continues; surface a content-free signal and log locally.
+        console.warn('[ReadingAid] annotate pass failed');
+        this._reportError();
+    }
+
+    /**
+     * Send the content-free error signal. NEVER include token / reading /
+     * EPUB text — only the static route.
+     */
+    private _reportError(): void {
+        this._readingAidHostRepository.sendReadingAidError();
+    }
+
+    private _buildZhuyinDraw(): OverlayerDrawFn {
+        return (rects, options) => this._readingAidDrawingRepository
+            .drawZhuyinReading(rects, options);
+    }
+
+    /**
+     * `drawReading`, keeping each group it draws in [aboveReadingMap] under
+     * the reading's overlay [key]: the first draw, which foliate's `add` runs at
+     * once, and every redraw set it there, so the entry always holds the latest
+     * drawing.
+     */
+    private _buildAboveReadingDraw(
+        aboveReadingMap: Map<string, SVGElement>,
+        key: string,
+    ): OverlayerDrawFn {
+        return (rects, options) => {
+            const group = this._readingAidDrawingRepository.drawAboveReading(rects, options);
+            aboveReadingMap.set(key, group);
+            return group;
+        };
+    }
+}

@@ -1,0 +1,39 @@
+import type { ReadingAidTextStyleEntity } from '../entities/ReadingAidTextStyleEntity';
+
+/** A section document as the reading aid reads it: its text, its layout and its reserve. */
+export interface ReadingAidDocumentRepository {
+    /** Whether [doc] has a body yet: a preload slot mid-load may not (gotcha #16). */
+    hasBody(doc: Document): boolean;
+
+    /** The writing mode [doc]'s body computes to; '' once its frame is gone. Forces a layout. */
+    readWritingMode(doc: Document): string;
+
+    /**
+     * All the text of [doc]'s body, `<script>` and `<style>` included; none
+     * when it has no body (a fixed-layout page of one picture is an SVG
+     * document).
+     */
+    readBodyText(doc: Document): string | undefined;
+
+    /** Every text node of [doc]'s body, in document order. */
+    listTextNodes(doc: Document): Text[];
+
+    /** How [node]'s parent computes its text. */
+    readTextStyle(node: Text): ReadingAidTextStyleEntity;
+
+    /**
+     * A read-only range over [length] characters of [node] from [start],
+     * for the overlayer to anchor a reading to; null when they have no box.
+     * The overlayer keeps it and reads its boxes again on every redraw.
+     */
+    buildReadingRange(node: Text, start: number, length: number): Range | null;
+
+    /**
+     * Insets [doc]'s column host by [reserve] at the block start, so the
+     * first column's reading clears foliate's page clip.
+     */
+    reserveVerticalEdge(doc: Document, reserve: string): void;
+
+    /** Takes the vertical edge reserve off [doc]; nothing where none was set. */
+    releaseVerticalEdge(doc: Document): void;
+}

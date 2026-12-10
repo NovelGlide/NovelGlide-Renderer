@@ -1,0 +1,14 @@
+import type { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
+import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
+
+/** What Flutter asks of the reading aid, and what it is told back. */
+export interface ReadingAidHostRepository {
+    /** Hands [onSettings] the settings each `setReadingAid` sends, read leniently. */
+    listenReadingAid(onSettings: (settings: ReadingAidSettingsEntity) => void): void;
+
+    /** Tells Flutter which script the book is written in. */
+    sendBookScript(script: ReadingAidBookScriptEnum): void;
+
+    /** Tells Flutter the aid failed, with nothing of the book. */
+    sendReadingAidError(): void;
+}

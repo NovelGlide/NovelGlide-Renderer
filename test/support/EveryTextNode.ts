@@ -1,5 +1,5 @@
 /**
- * Every text node of [doc]: what `BookTextBlockReader.collect` is told is
+ * Every text node of [doc]: what `BookTextBlockDataSource.collect` is told is
  * shown for a document that is not laid out, so only its markup decides.
  */
 export function listEveryTextNodeOf(doc: Document): ReadonlySet<Text> {

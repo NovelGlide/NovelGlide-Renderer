@@ -4,11 +4,11 @@
 // (gotcha 30). The views are stateful foliate fakes, so a slot keeps the
 // section and page it was left at.
 
-import type { FoliateBridge } from '@src/foliate/FoliateBridge';
+import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import type { FlutterRouteCaller } from '../support/FlutterRouteCaller';
-import type { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
-import { FoliateSlotRoleEnum } from '@src/foliate/entities/FoliateSlotRoleEnum';
-import { FoliateSlotStateEnum } from '@src/foliate/entities/FoliateSlotStateEnum';
+import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
+import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import { FakeResizeObserverRegistry } from '../support/FakeResizeObserver';
 import {
     buildCfiOf,
@@ -25,15 +25,11 @@ import { ReaderPlace } from '../support/ReaderPlace';
 import { UncaughtErrors } from '../support/UncaughtErrors';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import { HeldViewLoad } from '../support/HeldViewLoad';
-import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
-import type { FoliatePreloadSlotEntity } from '@src/foliate/entities/FoliatePreloadSlotEntity';
+import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
+import type { FoliatePreloadSlotEntity } from '@src/core/foliate/domain/entities/FoliatePreloadSlotEntity';
 
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
-}));
-
-jest.mock('@src/foliate/runners/FoliateBookEntryLoader', () => ({
-    FoliateBookEntryLoader: { fetchAsync: jest.fn() },
 }));
 
 const originalCreateElement = document.createElement.bind(document);
@@ -76,7 +72,7 @@ function buildRangeOn(page: number): (doc: Document) => Range {
 
 describe('the reader page moves with preloaded sections', () => {
     let flutter: FlutterRouteCaller;
-    let bridge: FoliateBridge;
+    let bridge: FoliateReaderRepositoryImpl;
     let mockSend: jest.Mock;
     let mockOpenBookAsync: jest.Mock;
     let layout: FoliateBookLayout;
@@ -103,14 +99,12 @@ describe('the reader page moves with preloaded sections', () => {
         document.body.appendChild(app);
 
         layout = buildUniformLayout(10, 4);
-        const { FoliateBookEntryLoader } = require('@src/foliate/runners/FoliateBookEntryLoader');
         mockOpenBookAsync = jest.fn(async () => new FoliateBookFake(layout));
-        FoliateBookEntryLoader.fetchAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync));
         const { ReaderGraph } = require('../support/ReaderGraph');
-        const graph = new ReaderGraph();
-        bridge = graph.foliateBridge;
+        const graph = new ReaderGraph(new FakeBookEntryLoader(mockOpenBookAsync) as never);
+        bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
-        mockSend = graph.flutterChannel.sendMock;
+        mockSend = graph.flutterChannelDataSource.sendMock;
     });
 
     afterEach(() => {
@@ -1068,7 +1062,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     /** The coordinator's slots: the view, state and section each holds. */
     function listSlotsOf(): FoliatePreloadSlotEntity[] {
-        const coordinator = (bridge as any)._coordinator;
+        const coordinator = (bridge as any)._foliatePreloadDataSource;
         return [coordinator._activeSlot, coordinator._prevSlot, coordinator._nextSlot];
     }
 

@@ -1,7 +1,11 @@
-import { TextMarkService } from '@src/text-mark/TextMarkService';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
+import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 
-import { FakeBooklessFoliateBridge } from './FakeBooklessFoliateBridge';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
+import { buildBookTextBlockDataSource } from './CoreParts';
+import { FakeBooklessFoliateReaderRepository } from './FakeBooklessFoliateReaderRepository';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from './PlainReadingAidService';
 
 /**
@@ -11,11 +15,14 @@ import { createPlainReadingAidService } from './PlainReadingAidService';
  */
 export class FakeTextMarkService extends TextMarkService {
     constructor() {
-        super({
-            flutterChannel: new FakeFlutterChannel(),
-            foliateBridge: new FakeBooklessFoliateBridge() as never,
-            readingAidService: createPlainReadingAidService(),
-        });
+        super(
+            new TextMarkHostRepositoryImpl(new FakeFlutterChannelDataSource() as never),
+            new FakeBooklessFoliateReaderRepository() as never,
+            createPlainReadingAidService(),
+            new TextMarkDrawingRepositoryImpl(
+                new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource()),
+            ),
+        );
         jest.spyOn(this, 'setLayerRanges').mockImplementation(() => undefined);
         jest.spyOn(this, 'clearLayer').mockImplementation(() => undefined);
     }

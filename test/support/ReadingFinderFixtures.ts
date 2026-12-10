@@ -1,10 +1,9 @@
-import { ReadingAidPinyinFinder } from '@src/reading-aid/runners/ReadingAidPinyinFinder';
-import { ReadingAidZhuyinFinder } from '@src/reading-aid/runners/ReadingAidZhuyinFinder';
-import type { ReadingAidReadingFinder } from '@src/reading-aid/runners/ReadingAidReadingFinder';
-import type { ReadingAidZhReadingFinder } from '@src/reading-aid/runners/ReadingAidZhReadingFinder';
+import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
     FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from './FakeReadingDictionaries';
+import { buildReadingAidPinyinReadingFinder, buildReadingAidZhuyinReadingFinder } from './ReadingAidParts';
 
 /**
  * The table text the 教育部 / CC-CEDICT table files hold: `surface\t本調`, plus
@@ -22,13 +21,15 @@ export function writeMapText(
     return `${lines.join('\n')}\n`;
 }
 
-/** Has [finder] load its own table, which [dictionaries] serves, and take it. */
-export async function loadFinderAsync<TTable>(finder: ReadingAidReadingFinder<TTable>): Promise<void> {
-    finder.receiveTable(await finder.loadTableAsync());
+/** Has [finder] load its own table and keep it. */
+export async function loadFinderAsync(
+    finder: ReadingAidZhReadingFinder | ReadingAidFuriganaFinder,
+): Promise<void> {
+    await finder.loadTableAsync();
 }
 
-async function loadServedAsync<TTable>(
-    finder: ReadingAidReadingFinder<TTable>,
+async function loadServedAsync(
+    finder: ReadingAidZhReadingFinder,
     path: string,
     mapText: string,
 ): Promise<void> {
@@ -43,15 +44,15 @@ async function loadServedAsync<TTable>(
 }
 
 /** A zhuyin Finder that has loaded [mapText] as the 教育部 table. */
-export async function makeZhuyinFinder(mapText: string): Promise<ReadingAidZhuyinFinder> {
-    const finder = new ReadingAidZhuyinFinder();
+export async function makeZhuyinFinder(mapText: string): Promise<ReadingAidZhReadingFinder> {
+    const finder = buildReadingAidZhuyinReadingFinder();
     await loadServedAsync(finder, ZHUYIN_TABLE_PATH, mapText);
     return finder;
 }
 
 /** A pinyin Finder that has loaded [mapText] as the CC-CEDICT table. */
-export async function makePinyinFinder(mapText: string): Promise<ReadingAidPinyinFinder> {
-    const finder = new ReadingAidPinyinFinder();
+export async function makePinyinFinder(mapText: string): Promise<ReadingAidZhReadingFinder> {
+    const finder = buildReadingAidPinyinReadingFinder();
     await loadServedAsync(finder, PINYIN_TABLE_PATH, mapText);
     return finder;
 }

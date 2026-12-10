@@ -6,14 +6,10 @@ jest.mock('@foliate/view.js', () => ({
 // Mock the entry loader: the book-open service builds every book through it, and asks it
 // which sections' documents were refused. Each test gets the loader stubbed in
 // `beforeEach`, answering "none refused" unless the test says otherwise.
-jest.mock('@src/foliate/runners/FoliateBookEntryLoader', () => ({
-    FoliateBookEntryLoader: { fetchAsync: jest.fn() },
-}));
-
 const mockRenderer = new FakeFoliateRenderer();
 
-// `FoliatePreloadCoordinator` creates 3 `<foliate-view>` instances per
-// reader: active (first), prev (second), next (third). Bridge handlers
+// `FoliatePreloadDataSource` creates 3 `<foliate-view>` instances per
+// reader: active (first), prev (second), next (third). FoliateReaderRepositoryImpl handlers
 // (`main`, `goto`, `prevPage`, `nextPage`, etc.) route through
 // `coordinator.activeView`, which delegates to the FIRST slot. Tests must
 // assert against that active slot specifically — `mockView` (kept for
@@ -55,27 +51,27 @@ import { FakeBookSection } from '../support/FakeBookSection';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { FoliateBridge } from '@src/foliate/FoliateBridge';
-import { ColumnLayoutSpreadModeEnum } from '@src/column-layout/entities/ColumnLayoutSpreadModeEnum';
-import { BookOpenService } from '@src/book-open/BookOpenService';
-import { ColumnLayoutService } from '@src/column-layout/ColumnLayoutService';
-import { PageNavigationService } from '@src/page-navigation/PageNavigationService';
-import { ReaderLayoutSettledRunner } from '@src/reader/runners/ReaderLayoutSettledRunner';
-import { ReadingPositionService } from '@src/reading-position/ReadingPositionService';
-import { TextStyleService } from '@src/text-style/TextStyleService';
-import { FoliateBookEntryLoader } from '@src/foliate/runners/FoliateBookEntryLoader';
-import { FoliateChapterLoadFailureCauseEnum } from '@src/foliate/entities/FoliateChapterLoadFailureCauseEnum';
-import { FoliatePreloadCoordinator } from '@src/foliate/runners/FoliatePreloadCoordinator';
-import { ReadAloudService } from '@src/read-aloud/ReadAloudService';
-import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
-import { BookTextReadableFinder } from '@src/book-text/BookTextReadableFinder';
-import { TextMarkService } from '@src/text-mark/TextMarkService';
-import { BookTextBlockReader } from '@src/book-text/runners/BookTextBlockReader';
-import { TextMarkLayerEnum } from '@src/text-mark/entities/TextMarkLayerEnum';
-import { TextMarkRangeEntity } from '@src/text-mark/entities/TextMarkRangeEntity';
-import { TextMarkStyleEnum } from '@src/text-mark/entities/TextMarkStyleEnum';
-import type { FoliateVoiceMoveEntity } from '@src/foliate/entities/FoliateVoiceMoveEntity';
-import { FakeFlutterChannel } from '../support/FakeFlutterChannel';
+import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import { ColumnLayoutSpreadModeEnum } from '@src/features/column-layout/domain/entities/ColumnLayoutSpreadModeEnum';
+import { BookOpenService } from '@src/features/book-open/domain/services/BookOpenService';
+import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
+import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
+import { ReaderLayoutSettledService } from '@src/features/reader/domain/services/ReaderLayoutSettledService';
+import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
+import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
+import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
+import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
+import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
+import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
+import { buildBookTextBlockDataSource } from '../support/CoreParts';
+import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
+import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
+import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
+import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FakeFlutterChannelDataSource } from '../support/FakeFlutterChannelDataSource';
 import { FlutterRouteCaller } from '../support/FlutterRouteCaller';
 import { ReaderGraph } from '../support/ReaderGraph';
 import { loadBookContentCss, removeCssComments } from '../support/BookContentCss';
@@ -96,17 +92,18 @@ import {
     splitFootnoteBodySelector,
 } from '../support/FootnoteCss';
 import { SpyOverlayer } from '../support/SpyOverlayer';
+import { firePointer } from '../support/FirePointer';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
-import type { ReadingPositionStateDto } from '@src/reading-position/dto/ReadingPositionStateDto';
-import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
+import type { ReadingPositionStateDto } from '@src/features/reading-position/data/data_transfer_objects/ReadingPositionStateDto';
+import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 // The parts the reader is built from; `beforeEach` builds a fresh graph, and these read its
 // channel (what is sent and registered) and its blob registry (the bytes behind a `blob:` URL).
 let graph: ReaderGraph;
+let bookEntryLoader: FakeBookEntryLoader;
 let mockSend: jest.Mock;
 let mockRegister: jest.Mock;
 let mockGet: jest.Mock;
-const mockFetchLoaderAsync = FoliateBookEntryLoader.fetchAsync as jest.Mock;
 
 /** The book the stubbed entry loader builds for every `openBookAsync()`. */
 const loaderBook = new FakeEmptyBook();
@@ -169,16 +166,16 @@ class FakeLaidOutChapter {
 }
 
 /// The active view is the FIRST `<foliate-view>` the coordinator creates.
-/// Bridge methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
+/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
 /// `init`, `resolveNavigation`) all route to this slot via
-/// `coordinator.activeView` → `FoliateBridge.view` (a getter, not a field).
+/// `coordinator.activeView` → `FoliateReaderRepositoryImpl.view` (a getter, not a field).
 function findActiveView(): FakeFoliateViewElement {
     return createdViews[0];
 }
 
 describe('the reader behind Flutter\'s routes, driven through the bridge', () => {
     let flutter: FlutterRouteCaller;
-    let bridge: FoliateBridge;
+    let bridge: FoliateReaderRepositoryImpl;
     const resizeObservers = new FakeResizeObserverRegistry();
 
     /** Lets every queued microtask and timer callback run. */
@@ -198,7 +195,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         mockOpenBookAsync.mockResolvedValue(loaderBook);
         mockChapterLoadFailureOf.mockReturnValue(null);
-        mockFetchLoaderAsync.mockResolvedValue(new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf));
+        bookEntryLoader = new FakeBookEntryLoader(mockOpenBookAsync, mockChapterLoadFailureOf);
 
         // A layout change starts a 150 ms settle timer that sends
         // `layoutSettled` through the shared fake channel's `send`.
@@ -208,12 +205,12 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         // clock still see its frames and timeouts run.
         jest.useFakeTimers({ advanceTimers: 1 });
 
-        graph = new ReaderGraph();
-        bridge = graph.foliateBridge;
+        graph = new ReaderGraph(bookEntryLoader as never);
+        bridge = graph.foliateReaderRepository;
         flutter = graph.flutter;
-        mockSend = graph.flutterChannel.sendMock;
-        mockRegister = graph.flutterChannel.registerMock;
-        mockGet = graph.foliateBlobRegistry.getMock;
+        mockSend = graph.flutterChannelDataSource.sendMock;
+        mockRegister = graph.flutterChannelDataSource.registerMock;
+        mockGet = graph.foliateBlobDataSource.getMock;
 
         // Spy on addEventListener for every coordinator-created view so
         // tests can inspect listener registration on the active slot or
@@ -299,7 +296,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         // text-mark service's (CLAUDE.md §Services).
         describe('the page colour is not the reader\'s', () => {
             it('leaves Flutter\'s page colour route to the text-mark service', () => {
-                const channel = new FakeFlutterChannel();
+                const channel = new FakeFlutterChannelDataSource();
                 graph.buildRouteServices(channel);
                 const routes = channel.registerMock.mock.calls.map((call: unknown[]) => call[0]);
 
@@ -307,7 +304,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
 
             it('holds no page colour of its own', () => {
-                for (const service of graph.buildRouteServices(new FakeFlutterChannel())) {
+                for (const service of graph.buildRouteServices(new FakeFlutterChannelDataSource())) {
                     expect(['pageColor', '_pageColor', 'setPageColor'].filter((member) => member in service)).toEqual([]);
                 }
             });
@@ -325,7 +322,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             + 'never fetching the book itself', async () => {
             await flutter.sendMainAsync({});
 
-            // Bridge handlers route through `coordinator.activeView`,
+            // FoliateReaderRepositoryImpl handlers route through `coordinator.activeView`,
             // which is the first slot the coordinator created.
             expect(findActiveView().open).toHaveBeenCalledWith(loaderBook);
             expect(global.fetch).not.toHaveBeenCalled();
@@ -333,7 +330,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it('hands the preload slots an opener that builds the book over the '
             + 'same entry loader', async () => {
-            const setBookOpener = jest.spyOn(FoliatePreloadCoordinator.prototype, 'setBookOpener');
+            const setBookOpener = jest.spyOn(FoliatePreloadDataSource.prototype, 'setBookOpener');
             try {
                 await flutter.sendMainAsync({});
 
@@ -348,7 +345,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         });
 
         it('sends loadFailed when the entry listing cannot be fetched', async () => {
-            mockFetchLoaderAsync.mockRejectedValueOnce(new Error('HTTP 422'));
+            bookEntryLoader.fetchListingAsync.mockRejectedValueOnce(new Error('HTTP 422'));
 
             await flutter.sendMainAsync({});
 
@@ -363,7 +360,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             + '`coordinator.addSlotCreatedListener`', async () => {
             await flutter.sendMainAsync({});
 
-            // FoliateBridge registers `_onSlotCreated` for
+            // FoliateReaderRepositoryImpl registers `_onSlotCreated` for
             // every slot via `addSlotCreatedListener`. Each existing slot gets
             // the listener invoked once at registration time, attaching
             // `relocate` + `load` listeners. Walk every created view
@@ -1618,6 +1615,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(mockRenderer.goTo).toHaveBeenCalledWith({ index: 1 });
         });
 
+        it('a turn to a section a preload slot holds swaps that slot in and lays nothing out', async () => {
+            const anchor = (doc: Document): Range => doc.createRange();
+            const swap = jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(true);
+
+            await bridge.goToSectionAsync({ index: 1, anchor });
+
+            expect(swap).toHaveBeenCalledWith(1, anchor);
+            expect(mockRenderer.goTo).not.toHaveBeenCalled();
+        });
+
+        it('a turn to a section no slot holds lays it out', async () => {
+            jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(false);
+            mockRenderer.goTo.mockResolvedValue(undefined);
+            const target = { index: 1, anchor: (doc: Document): Range => doc.createRange() };
+
+            await bridge.goToSectionAsync(target);
+
+            expect(mockRenderer.goTo).toHaveBeenCalledWith(target);
+        });
+
         it('a turn that fails to land still lets the next page move run',
             async () => {
                 mockRenderer.goTo.mockRejectedValueOnce(new Error('no section'));
@@ -1969,8 +1986,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         }
 
         function tap(el: Element): void {
-            el.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-            el.dispatchEvent(new MouseEvent('pointerup', { clientX: 6, clientY: 6 }));
+            firePointer(el, 'pointerdown', 5, 5);
+            firePointer(el, 'pointerup', 6, 6);
         }
 
         it(
@@ -2074,8 +2091,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockSend.mockClear();
                 mockGet.mockClear();
 
-                img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 0, clientY: 0 }));
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 80, clientY: 80 }));
+                firePointer(img, 'pointerdown', 0, 0);
+                firePointer(img, 'pointerup', 80, 80);
                 await flush();
 
                 expect(mockGet).not.toHaveBeenCalled();
@@ -2101,9 +2118,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockSend.mockClear();
                 mockGet.mockClear();
 
-                img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-                img.dispatchEvent(new MouseEvent('pointercancel'));
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 5, clientY: 5 }));
+                firePointer(img, 'pointerdown', 5, 5);
+                firePointer(img, 'pointercancel', 5, 5);
+                firePointer(img, 'pointerup', 5, 5);
                 await flush();
 
                 expect(mockGet).not.toHaveBeenCalled();
@@ -2132,7 +2149,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                 tap(img);
                 await flush();
-                img.dispatchEvent(new MouseEvent('pointerup', { clientX: 6, clientY: 6 }));
+                firePointer(img, 'pointerup', 6, 6);
                 await flush();
 
                 expect(mockGet).toHaveBeenCalledTimes(1);
@@ -2460,7 +2477,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.render = jest.fn();
             mockRenderer.setAttribute.mockImplementation((k: string, v: string) => { attributes.set(k, v); });
             broadcastColumnCount = jest
-                .spyOn(FoliatePreloadCoordinator.prototype, 'broadcastColumnCount')
+                .spyOn(FoliatePreloadDataSource.prototype, 'broadcastColumnCount')
                 .mockImplementation(() => undefined);
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
             await flutter.sendMainAsync({});
@@ -2739,7 +2756,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 + 'and layoutSettled sent last',
                 async () => {
                     handleLayoutSettled = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-                    forgetJudgements = jest.spyOn(graph.bookTextReadableFinder, 'forgetJudgements');
+                    forgetJudgements = jest.spyOn(graph.bookTextDocumentRepository, 'forgetJudgements');
                     remeasure = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
 
                     flutter.sendSetFontSize(23);
@@ -2777,7 +2794,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             // The page-turn screenshot is taken again only on layoutSettled,
             // so a failed measurement must not leave the old one in use. The
             // failure is a program error: the settle rejects with it as it
-            // was, for FlutterLogForwarder to report as an unhandled rejection, and is
+            // was, for FlutterLogDataSource to report as an unhandled rejection, and is
             // not turned into a device-only warning.
             it('a highlight measurement that fails still sends layoutSettled, '
                 + 'and the settle rejects with the failure as it was',
@@ -2787,11 +2804,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         .mockRejectedValue(failure);
                     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
                     const outcomes: Promise<unknown>[] = [];
-                    const sendAsync = (ReaderLayoutSettledRunner.prototype as any).onLayoutSettledAsync;
+                    const sendAsync = (ReaderLayoutSettledService.prototype as any).onLayoutSettledAsync;
                     // The timer drops the settle's promise, so its outcome is
                     // read off it here, as soon as it is made.
-                    const send = jest.spyOn(ReaderLayoutSettledRunner.prototype as any, 'onLayoutSettledAsync')
-                        .mockImplementation(function (this: ReaderLayoutSettledRunner): Promise<void> {
+                    const send = jest.spyOn(ReaderLayoutSettledService.prototype as any, 'onLayoutSettledAsync')
+                        .mockImplementation(function (this: ReaderLayoutSettledService): Promise<void> {
                             const settling: Promise<void> = sendAsync.call(this);
                             outcomes.push(readRejectionAsync(settling));
                             return settling;
@@ -2814,9 +2831,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             it('the read text is judged again on the new layout', async () => {
                 const local: FakeSheet = { late: new FakeStyle() };
                 const { doc } = layOutSection('<p>kept</p><p class="late">later hidden</p>', local);
-                const blockReader = new BookTextBlockReader();
+                const blockReader = buildBookTextBlockDataSource();
                 async function readAsync(): Promise<string[]> {
-                    const blocks = await graph.bookTextReadableFinder.listBlocksAsync(doc, UNLINKED_BOOK, 0);
+                    const blocks = await graph.bookTextDocumentRepository.listBlocksAsync(doc, UNLINKED_BOOK, 0);
                     return blocks.map((block) => blockReader.readBlock(block).text);
                 }
                 expect(await readAsync()).toEqual(['kept', 'later hidden']);
@@ -2958,7 +2975,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     const chapter = await loadChapterAsync();
                     await waitUntilSettledAsync();
                     handleLayoutSettled = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-                    forgetJudgements = jest.spyOn(graph.bookTextReadableFinder, 'forgetJudgements');
+                    forgetJudgements = jest.spyOn(graph.bookTextDocumentRepository, 'forgetJudgements');
                     remeasure = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
 
                     await relayOutAsync(chapter, reflowed);
@@ -3055,7 +3072,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             // The stubbed paginator cannot re-lay out, so the broadcast is
             // observed and not run.
             broadcastColumnCount = jest
-                .spyOn(FoliatePreloadCoordinator.prototype, 'broadcastColumnCount')
+                .spyOn(FoliatePreloadDataSource.prototype, 'broadcastColumnCount')
                 .mockImplementation(() => undefined);
         });
 

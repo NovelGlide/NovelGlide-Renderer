@@ -1,4 +1,4 @@
-import type { FakeFlutterChannel } from './FakeFlutterChannel';
+import type { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 
 /**
  * Flutter sending to the page: calls the callback a service registered for a
@@ -9,7 +9,7 @@ import type { FakeFlutterChannel } from './FakeFlutterChannel';
  * so a test names the route, never the service that holds it.
  */
 export class FlutterRouteCaller {
-    constructor(private readonly _flutterChannel: FakeFlutterChannel) {}
+    constructor(private readonly _flutterChannelDataSource: FakeFlutterChannelDataSource) {}
 
     /** The route Flutter opens a book with; [data] is what Flutter sends, `{}` for none. */
     sendMainAsync(data: unknown = {}): Promise<void> {
@@ -63,11 +63,11 @@ export class FlutterRouteCaller {
 
     /** The routes registered on the channel, each once, in the order they were first registered. */
     listRegisteredRoutes(): string[] {
-        return [...new Set(this._flutterChannel.registerMock.mock.calls.map((call: unknown[]) => call[0] as string))];
+        return [...new Set(this._flutterChannelDataSource.registerMock.mock.calls.map((call: unknown[]) => call[0] as string))];
     }
 
     private _call(route: string, data: unknown): unknown {
-        const calls = this._flutterChannel.registerMock.mock.calls
+        const calls = this._flutterChannelDataSource.registerMock.mock.calls
             .filter((call: unknown[]) => call[0] === route);
         if (calls.length === 0) {
             throw new Error(`no service registered the route ${route}`);

@@ -1,49 +1,79 @@
-import { BookOpenService } from '@src/book-open/BookOpenService';
-import { BookTextReadableFinder } from '@src/book-text/BookTextReadableFinder';
-import { ColumnLayoutService } from '@src/column-layout/ColumnLayoutService';
-import { FoliateBridge } from '@src/foliate/FoliateBridge';
-import { FoliateStaleColumnizePatcher } from '@src/foliate/runners/FoliateStaleColumnizePatcher';
-import { FootnoteService } from '@src/footnote/FootnoteService';
-import { HighlightService } from '@src/highlight/HighlightService';
-import { ImageTapService } from '@src/image-tap/ImageTapService';
-import { LookupService } from '@src/lookup/LookupService';
-import { PageNavigationService } from '@src/page-navigation/PageNavigationService';
-import { ReadAloudService } from '@src/read-aloud/ReadAloudService';
-import { ReaderActiveSectionLoadedRunner } from '@src/reader/runners/ReaderActiveSectionLoadedRunner';
-import { ReaderDocumentLoadedRunner } from '@src/reader/runners/ReaderDocumentLoadedRunner';
-import { ReaderLayoutSettledRunner } from '@src/reader/runners/ReaderLayoutSettledRunner';
-import { ReaderPageChangedRunner } from '@src/reader/runners/ReaderPageChangedRunner';
-import { ReadingAidService } from '@src/reading-aid/ReadingAidService';
-import { ReadingPositionService } from '@src/reading-position/ReadingPositionService';
-import { TextMarkService } from '@src/text-mark/TextMarkService';
-import { TextStyleService } from '@src/text-style/TextStyleService';
-import { FakeFlutterChannel } from './FakeFlutterChannel';
-import { FakeFoliateBlobRegistry } from './FakeFoliateBlobRegistry';
+import { FootnoteHandler } from '@foliate/footnotes.js';
+import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
+import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
+import { PageNavigationSwipeRepositoryImpl } from '@src/features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
+import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
+import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
+import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
+import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
+import { FootnoteHostRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteHostRepositoryImpl';
+import { BookOpenHostRepositoryImpl } from '@src/features/book-open/data/repositories/BookOpenHostRepositoryImpl';
+import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { ImageTapImageRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapImageRepositoryImpl';
+import { ImageTapHostRepositoryImpl } from '@src/features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
+import { ReadingPositionHostRepositoryImpl } from '@src/features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
+import { TextStyleHostRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleHostRepositoryImpl';
+import { PageNavigationHostRepositoryImpl } from '@src/features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
+import { BookOpenService } from '@src/features/book-open/domain/services/BookOpenService';
+import { ColumnLayoutHostRepositoryImpl } from '@src/features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
+import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
+import { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
+import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
+import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
+import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
+import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
+import { LookupService } from '@src/features/lookup/domain/services/LookupService';
+import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
+import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
+import { buildReadAloudServiceMarking } from './ReadAloudServiceBuilder';
+import { ReaderActiveSectionLoadedService } from '@src/features/reader/domain/services/ReaderActiveSectionLoadedService';
+import { ReaderDocumentLoadedService } from '@src/features/reader/domain/services/ReaderDocumentLoadedService';
+import { ReaderLayoutSettledService } from '@src/features/reader/domain/services/ReaderLayoutSettledService';
+import { ReaderPageChangedService } from '@src/features/reader/domain/services/ReaderPageChangedService';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
+import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
+import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
+import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
+import { FakeFoliateBlobDataSource } from './FakeFoliateBlobDataSource';
 import { FlutterRouteCaller } from './FlutterRouteCaller';
+import { buildBookTextBlockDataSource, buildBookTextDocumentRepository } from './CoreParts';
+import { buildReadingAidService } from './ReadingAidParts';
 
 /**
- * The reader's parts built by hand, each with the `<Class>Dependencies` the
- * container hands it, over a `FakeFlutterChannel` and a
- * `FakeFoliateBlobRegistry`: the five reader services, the four
- * `reader/` runners, and the services they call (`ReadAloudService` builds its own
- * runners), one of each, with no Awilix in between. The seven foliate listeners are set the way `AppContainer.start()`
+ * The reader's parts built by hand, each given positionally the collaborators
+ * the container hands it, over a `FakeFlutterChannelDataSource` and a
+ * `FakeFoliateBlobDataSource`: the five reader services, the four
+ * `reader/` runners, and the services they call, one of each, with no Awilix in between. The seven foliate listeners are set the way `AppContainer.start()`
  * sets them, before anything connects. Build it in `beforeEach`, after the
  * test's `jest.mock` calls and a `document.getElementById('app')` exist: the
  * bridge reads `#app` when built.
  */
 export class ReaderGraph {
-    readonly flutterChannel = new FakeFlutterChannel();
+    readonly flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
-    /** Flutter sending to the routes the services registered on `flutterChannel`. */
-    readonly flutter = new FlutterRouteCaller(this.flutterChannel);
+    /** Flutter sending to the routes the services registered on `flutterChannelDataSource`. */
+    readonly flutter = new FlutterRouteCaller(this.flutterChannelDataSource);
 
-    readonly foliateBlobRegistry = new FakeFoliateBlobRegistry();
+    readonly foliateBlobDataSource = new FakeFoliateBlobDataSource();
 
-    readonly foliateStaleColumnizePatcher = new FoliateStaleColumnizePatcher();
+    readonly foliateStaleColumnizeDataSource = new FoliateStaleColumnizeDataSource();
 
-    readonly foliateBridge: FoliateBridge;
+    readonly foliateFixedLayoutDataSource = new FoliateFixedLayoutDataSource();
 
-    readonly bookTextReadableFinder = new BookTextReadableFinder();
+    readonly foliateSectionHrefDataSource = new FoliateSectionHrefDataSource();
+
+    readonly foliatePreloadDataSource: FoliatePreloadDataSource;
+
+    readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
+
+    readonly bookTextDocumentRepository = buildBookTextDocumentRepository();
 
     readonly readingAidService: ReadingAidService;
 
@@ -69,74 +99,108 @@ export class ReaderGraph {
 
     readonly columnLayoutService: ColumnLayoutService;
 
-    readonly readerDocumentLoadedRunner: ReaderDocumentLoadedRunner;
+    readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
 
-    readonly readerActiveSectionLoadedRunner: ReaderActiveSectionLoadedRunner;
+    readonly readerActiveSectionLoadedService: ReaderActiveSectionLoadedService;
 
-    readonly readerPageChangedRunner: ReaderPageChangedRunner;
+    readonly readerPageChangedService: ReaderPageChangedService;
 
-    readonly readerLayoutSettledRunner: ReaderLayoutSettledRunner;
+    readonly readerLayoutSettledService: ReaderLayoutSettledService;
 
-    constructor() {
-        const { flutterChannel, foliateBlobRegistry, foliateStaleColumnizePatcher, bookTextReadableFinder } = this;
-        const foliateBridge = new FoliateBridge({ foliateStaleColumnizePatcher });
-        this.foliateBridge = foliateBridge;
-        this.readingAidService = new ReadingAidService({ flutterChannel, foliateBridge });
+    /**
+     * [foliateBookEntryDataSource] reads the open book's entries: the real
+     * one unless the test hands a fake (`ReaderPage` does).
+     */
+    constructor(
+        readonly foliateBookEntryDataSource: FoliateBookEntryDataSource = new FoliateBookEntryDataSource(),
+    ) {
+        const { flutterChannelDataSource, foliateBlobDataSource, foliateStaleColumnizeDataSource, bookTextDocumentRepository } = this;
+        this.foliatePreloadDataSource = new FoliatePreloadDataSource(
+            document.getElementById('app')!,
+            foliateStaleColumnizeDataSource,
+            this.foliateFixedLayoutDataSource,
+        );
+        const foliateReaderRepository = new FoliateReaderRepositoryImpl(
+            this.foliatePreloadDataSource,
+            foliateStaleColumnizeDataSource,
+            foliateBookEntryDataSource,
+            this.foliateFixedLayoutDataSource,
+            this.foliateSectionHrefDataSource,
+        );
+        this.foliateReaderRepository = foliateReaderRepository;
+        this.readingAidService = buildReadingAidService(foliateReaderRepository, flutterChannelDataSource, bookTextDocumentRepository);
         const { readingAidService } = this;
-        this.textMarkService = new TextMarkService({ flutterChannel, foliateBridge, readingAidService });
+        this.textMarkService = new TextMarkService(new TextMarkHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())));
         const { textMarkService } = this;
-        this.highlightService = new HighlightService({ flutterChannel, foliateBridge });
-        this.lookupService = new LookupService({ flutterChannel, foliateBridge, readingAidService });
-        this.footnoteService = new FootnoteService({ flutterChannel });
-        this.imageTapService = new ImageTapService({ flutterChannel, foliateBlobRegistry });
-        this.readAloudService = new ReadAloudService({
-            flutterChannel, foliateBridge, textMarkService, bookTextReadableFinder,
-        });
+        this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
+        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository));
+        this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
+        this.imageTapService = new ImageTapService(
+            new ImageTapHostRepositoryImpl(flutterChannelDataSource),
+            new ImageTapImageRepositoryImpl(foliateBlobDataSource),
+            foliateReaderRepository,
+        );
+        this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
-        this.pageNavigationService = new PageNavigationService({ flutterChannel, foliateBridge });
+        this.pageNavigationService = new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { pageNavigationService } = this;
-        this.bookOpenService = new BookOpenService({
-            flutterChannel, foliateBridge, readAloudService, pageNavigationService,
-        });
+        this.bookOpenService = new BookOpenService(
+            new BookOpenHostRepositoryImpl(flutterChannelDataSource),
+            foliateReaderRepository,
+            readAloudService,
+            pageNavigationService,
+        );
         const { bookOpenService } = this;
-        this.readingPositionService = new ReadingPositionService({ flutterChannel, foliateBridge });
+        this.readingPositionService = new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { readingPositionService } = this;
-        this.textStyleService = new TextStyleService({ flutterChannel, foliateBridge, readingAidService });
+        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService);
         const { textStyleService } = this;
-        this.columnLayoutService = new ColumnLayoutService({ flutterChannel, foliateBridge });
+        this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
 
-        this.readerDocumentLoadedRunner = new ReaderDocumentLoadedRunner({
-            pageNavigationService, imageTapService, highlightService, lookupService, textStyleService, readingAidService,
-        });
-        this.readerActiveSectionLoadedRunner = new ReaderActiveSectionLoadedRunner({
-            foliateBridge, textStyleService, bookOpenService, highlightService, footnoteService, readingAidService,
-        });
-        this.readerPageChangedRunner = new ReaderPageChangedRunner({
-            readAloudService, textMarkService, readingAidService,
-        });
-        this.readerLayoutSettledRunner = new ReaderLayoutSettledRunner({
-            foliateBridge, readingAidService, bookTextReadableFinder, readAloudService, readingPositionService,
-        });
+        this.readerDocumentLoadedService = new ReaderDocumentLoadedService(
+            pageNavigationService,
+            imageTapService,
+            highlightService,
+            lookupService,
+            textStyleService,
+            readingAidService,
+        );
+        this.readerActiveSectionLoadedService = new ReaderActiveSectionLoadedService(
+            foliateReaderRepository,
+            textStyleService,
+            bookOpenService,
+            highlightService,
+            footnoteService,
+            readingAidService,
+        );
+        this.readerPageChangedService = new ReaderPageChangedService(readAloudService, textMarkService, readingAidService);
+        this.readerLayoutSettledService = new ReaderLayoutSettledService(
+            foliateReaderRepository,
+            readingAidService,
+            bookTextDocumentRepository,
+            readAloudService,
+            readingPositionService,
+        );
 
-        foliateBridge.setDocumentLoadedListener(this.readerDocumentLoadedRunner);
-        foliateBridge.setActiveSectionLoadedListener(this.readerActiveSectionLoadedRunner);
-        foliateBridge.setWritingModeListener(readingPositionService);
-        foliateBridge.setPositionListener(readingPositionService);
-        foliateBridge.setPageChangedListener(this.readerPageChangedRunner);
-        foliateBridge.setPaintConfirmedListener(readingPositionService);
-        foliateBridge.setLayoutSettledListener(this.readerLayoutSettledRunner);
+        foliateReaderRepository.setDocumentLoadedListener(this.readerDocumentLoadedService);
+        foliateReaderRepository.setActiveSectionLoadedListener(this.readerActiveSectionLoadedService);
+        foliateReaderRepository.setWritingModeListener(readingPositionService);
+        foliateReaderRepository.setPositionListener(readingPositionService);
+        foliateReaderRepository.setPageChangedListener(this.readerPageChangedService);
+        foliateReaderRepository.setPaintConfirmedListener(readingPositionService);
+        foliateReaderRepository.setLayoutSettledListener(this.readerLayoutSettledService);
     }
 
-    /** The five services Flutter's routes were once one class, built again over [flutterChannel], so a test reads the routes they alone register. */
-    buildRouteServices(flutterChannel: FakeFlutterChannel): object[] {
-        const { foliateBridge, readAloudService, pageNavigationService, readingAidService } = this;
+    /** The five services Flutter's routes were once one class, built again over [flutterChannelDataSource], so a test reads the routes they alone register. */
+    buildRouteServices(flutterChannelDataSource: FakeFlutterChannelDataSource): object[] {
+        const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService } = this;
         return [
-            new BookOpenService({ flutterChannel, foliateBridge, readAloudService, pageNavigationService }),
-            new PageNavigationService({ flutterChannel, foliateBridge }),
-            new ReadingPositionService({ flutterChannel, foliateBridge }),
-            new TextStyleService({ flutterChannel, foliateBridge, readingAidService }),
-            new ColumnLayoutService({ flutterChannel, foliateBridge }),
+            new BookOpenService(new BookOpenHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readAloudService, pageNavigationService),
+            new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
+            new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
+            new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService),
+            new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
         ];
     }
 }

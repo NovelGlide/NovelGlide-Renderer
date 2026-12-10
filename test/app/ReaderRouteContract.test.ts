@@ -13,10 +13,6 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
-jest.mock('@src/foliate/runners/FoliateBookEntryLoader', () => ({
-    FoliateBookEntryLoader: { fetchAsync: jest.fn() },
-}));
-
 // foliate's `FootnoteHandler` decides which links open the panel and renders the
 // target in a temporary view, both inside the submodule: a link marked
 // `noteref` is taken, any other is left for the reader.
@@ -35,8 +31,8 @@ jest.mock('@foliate/footnotes.js', () => {
     return { FootnoteHandler: FakeFootnoteHandler };
 });
 
-import { FoliateSlotRoleEnum } from '@src/foliate/entities/FoliateSlotRoleEnum';
-import { ReadingAidNotationEnum } from '@src/reading-aid/entities/ReadingAidNotationEnum';
+import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
+import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import {
     buildCfiOf,
     createFoliateViewFake,
@@ -52,7 +48,6 @@ import { FakeOverlayer } from '../support/FakeOverlayer';
 import { ReaderPlace } from '../support/ReaderPlace';
 import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
 import type { FakeLoadedContent } from '../support/FakeLoadedContent';
-import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import { FakeAppApi } from '../support/FakeAppApi';
 
 const OPS_NAMESPACE = 'http://www.idpf.org/2007/ops';
@@ -183,7 +178,7 @@ describe('the reader behind Flutter\'s routes', () => {
     });
 
     afterEach(() => {
-        // `FlutterLogForwarder` takes the console over for the page's life.
+        // `FlutterLogDataSource` takes the console over for the page's life.
         Object.assign(console, originalConsole);
         jest.restoreAllMocks();
         jest.useRealTimers();
@@ -204,14 +199,15 @@ describe('the reader behind Flutter\'s routes', () => {
         ({ postMessage } = appApi);
         window.appApi = appApi;
         // jsdom has no `URL.createObjectURL`, which the registry wraps when the page starts.
-        const { FoliateBlobRegistry } = require('@src/foliate/runners/FoliateBlobRegistry');
-        jest.spyOn(FoliateBlobRegistry.prototype, 'install').mockImplementation(() => undefined);
-        jest.spyOn(FoliateBlobRegistry.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
+        const { FoliateBlobDataSource } = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
+        jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => undefined);
+        jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => undefined);
 
-        const { FoliateBookEntryLoader } = require('@src/foliate/runners/FoliateBookEntryLoader');
-        FoliateBookEntryLoader.fetchAsync.mockResolvedValue(
-            new FakeBookEntryLoader(jest.fn(async () => new FoliateBookFake(layout))),
-        );
+        // The page's own book entry data source, with no reader server behind it.
+        const { FoliateBookEntryDataSource } = require('@src/core/foliate/data/data_sources/FoliateBookEntryDataSource');
+        jest.spyOn(FoliateBookEntryDataSource.prototype, 'fetchListingAsync').mockResolvedValue(undefined);
+        jest.spyOn(FoliateBookEntryDataSource.prototype, 'openBookAsync')
+            .mockImplementation(async () => new FoliateBookFake(layout));
         require('@src/app/index.js');
         postMessage.mockClear();
     }
@@ -301,9 +297,9 @@ describe('the reader behind Flutter\'s routes', () => {
         it('ReadAloudService hears of the book after the settings cached before main are applied and before the '
             + 'reader navigates', async () => {
             startPage();
-            const { FoliatePreloadCoordinator } = require('@src/foliate/runners/FoliatePreloadCoordinator');
-            const { ReadAloudService } = require('@src/read-aloud/ReadAloudService');
-            const appliesCachedSettings = jest.spyOn(FoliatePreloadCoordinator.prototype, 'applyCachedSettingsToActiveView');
+            const { FoliatePreloadDataSource } = require('@src/core/foliate/data/data_sources/FoliatePreloadDataSource');
+            const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
+            const appliesCachedSettings = jest.spyOn(FoliatePreloadDataSource.prototype, 'applyCachedSettingsToActiveView');
             const hearsOfBook = jest.spyOn(ReadAloudService.prototype, 'handleBookOpened');
             send('setSpreadMode', { mode: 'spread' });
 
@@ -317,7 +313,7 @@ describe('the reader behind Flutter\'s routes', () => {
 
         it('with a saved position, ReadAloudService hears of the book before the reader goes there', async () => {
             startPage();
-            const { ReadAloudService } = require('@src/read-aloud/ReadAloudService');
+            const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
             const hearsOfBook = jest.spyOn(ReadAloudService.prototype, 'handleBookOpened');
 
             await openAtAsync(2, 2);
@@ -329,12 +325,12 @@ describe('the reader behind Flutter\'s routes', () => {
     describe('a page move', () => {
         /** Spies the four calls a relocate makes, whose order no message shows. */
         function spyOnRelocateCalls(): Record<RelocateCallName, jest.SpyInstance> {
-            const { FoliateStaleColumnizePatcher } = require('@src/foliate/runners/FoliateStaleColumnizePatcher');
-            const { ReadAloudService } = require('@src/read-aloud/ReadAloudService');
-            const { TextMarkService } = require('@src/text-mark/TextMarkService');
-            const { ReadingAidService } = require('@src/reading-aid/ReadingAidService');
+            const { FoliateStaleColumnizeDataSource } = require('@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource');
+            const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
+            const { TextMarkService } = require('@src/features/text-mark/domain/services/TextMarkService');
+            const { ReadingAidService } = require('@src/features/reading-aid/domain/services/ReadingAidService');
             return {
-                columnPatch: jest.spyOn(FoliateStaleColumnizePatcher.prototype, 'recolumnizeActiveIfStale'),
+                columnPatch: jest.spyOn(FoliateStaleColumnizeDataSource.prototype, 'recolumnizeActiveIfStale'),
                 narration: jest.spyOn(ReadAloudService.prototype, 'reportCurrentSection'),
                 textMarks: jest.spyOn(TextMarkService.prototype, 'drawInNewlyLoadedDocuments'),
                 readingAid: jest.spyOn(ReadingAidService.prototype, 'handlePageChanged'),
@@ -398,7 +394,7 @@ describe('the reader behind Flutter\'s routes', () => {
             startPage();
             await openAtAsync(4, 1);
             const view = findActiveView();
-            const { FootnoteService } = require('@src/footnote/FootnoteService');
+            const { FootnoteService } = require('@src/features/footnote/domain/services/FootnoteService');
             const attaches = jest.spyOn(FootnoteService.prototype, 'attachToView');
             const addListener = jest.spyOn(view, 'addEventListener');
             // A chapter put in view runs the reader's load work again on the view in viewport.
@@ -566,7 +562,7 @@ describe('the reader behind Flutter\'s routes', () => {
             await openAtAsync(4, 1);
             sendReadingAid(ReadingAidNotationEnum.Pinyin);
             await jest.advanceTimersByTimeAsync(1000);
-            const { ReadingAidService } = require('@src/reading-aid/ReadingAidService');
+            const { ReadingAidService } = require('@src/features/reading-aid/domain/services/ReadingAidService');
             const redraws = jest.spyOn(ReadingAidService.prototype, 'redrawReadings');
             const relayouts = findActiveView().renderer!.render;
             relayouts.mockClear();
@@ -614,11 +610,11 @@ describe('the reader behind Flutter\'s routes', () => {
             + 'and layoutSettled sent last', async () => {
             startPage();
             await openAtAsync(4, 2);
-            const { ReadingAidService } = require('@src/reading-aid/ReadingAidService');
-            const { BookTextReadableFinder } = require('@src/book-text/BookTextReadableFinder');
-            const { ReadAloudService } = require('@src/read-aloud/ReadAloudService');
+            const { ReadingAidService } = require('@src/features/reading-aid/domain/services/ReadingAidService');
+            const { BookTextDocumentRepositoryImpl } = require('@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl');
+            const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
             const aidSettles = jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled');
-            const forgets = jest.spyOn(BookTextReadableFinder.prototype, 'forgetJudgements');
+            const forgets = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements');
             const remeasures = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync');
             postMessage.mockClear();
 
@@ -651,9 +647,9 @@ describe('the reader behind Flutter\'s routes', () => {
         it('both read-aloud services read through the one service that forgets on a settled layout', async () => {
             startPage();
             await openAtAsync(4, 2);
-            const { BookTextReadableFinder } = require('@src/book-text/BookTextReadableFinder');
-            const reads = jest.spyOn(BookTextReadableFinder.prototype, 'listBlocksAsync');
-            const forgets = jest.spyOn(BookTextReadableFinder.prototype, 'forgetJudgements');
+            const { BookTextDocumentRepositoryImpl } = require('@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl');
+            const reads = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'listBlocksAsync');
+            const forgets = jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements');
             send('readAloudSentences', { requestId: 'r1', sectionHref: buildSectionIdOf(4), cfi: null, count: 2 });
             await jest.advanceTimersByTimeAsync(100);
             const readsBySentences = reads.mock.calls.length;
@@ -671,16 +667,16 @@ describe('the reader behind Flutter\'s routes', () => {
         it('a measurement that fails still sends layoutSettled', async () => {
             startPage();
             await openAtAsync(4, 2);
-            const { ReadAloudService } = require('@src/read-aloud/ReadAloudService');
+            const { ReadAloudService } = require('@src/features/read-aloud/domain/services/ReadAloudService');
             jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
                 .mockRejectedValue(new TypeError('a bug of our own'));
-            // The settle's rejection is no one's to catch: the page reports it through `FlutterLogForwarder`. The timer drops
+            // The settle's rejection is no one's to catch: the page reports it through `FlutterLogDataSource`. The timer drops
             // the settle's promise, so each is caught as the settle makes it. The settle is a method
-            // of `ReaderLayoutSettledRunner`, the one that sends `layoutSettled`.
-            const { ReaderLayoutSettledRunner } = require('@src/reader/runners/ReaderLayoutSettledRunner');
-            const settleAsync = ReaderLayoutSettledRunner.prototype.onLayoutSettledAsync as () => Promise<void>;
+            // of `ReaderLayoutSettledService`, the one that sends `layoutSettled`.
+            const { ReaderLayoutSettledService } = require('@src/features/reader/domain/services/ReaderLayoutSettledService');
+            const settleAsync = ReaderLayoutSettledService.prototype.onLayoutSettledAsync as () => Promise<void>;
             const outcomes: Array<Promise<unknown>> = [];
-            jest.spyOn(ReaderLayoutSettledRunner.prototype, 'onLayoutSettledAsync').mockImplementation(
+            jest.spyOn(ReaderLayoutSettledService.prototype, 'onLayoutSettledAsync').mockImplementation(
                 function (this: unknown): Promise<void> {
                     const settling = settleAsync.call(this);
                     outcomes.push(readRejectionAsync(settling));
@@ -729,11 +725,11 @@ describe('the reader behind Flutter\'s routes', () => {
 
         it('tapping a Han character looks the word up', async () => {
             startPage();
-            const { BookTextBlockReader } = require('@src/book-text/runners/BookTextBlockReader');
+            const { BookTextBlockDataSource } = require('@src/core/book-text/data/data_sources/BookTextBlockDataSource');
             const { FakeReadingDictionaries } = require('../support/FakeReadingDictionaries');
             const dictionaries = new FakeReadingDictionaries();
             dictionaries.install();
-            jest.spyOn(BookTextBlockReader.prototype, 'isVisibleOnPage').mockReturnValue(true);
+            jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             await openAtAsync(4, 2);
             const doc = findDocInView();
             const paragraph = doc.getElementById('p2')!;

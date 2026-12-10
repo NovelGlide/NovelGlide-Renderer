@@ -1,7 +1,7 @@
 import { FakeBookSection } from './FakeBookSection';
 import { findChildRealmWindow, SectionWindowProxyHandler } from './ChildRealm';
 import { FakeLoadedContent } from './FakeLoadedContent';
-import type { FoliateGoToTargetEntity } from '@src/foliate/entities/FoliateGoToTargetEntity';
+import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 /** One section of a book: its pages at 16 px in one column, and `'no'` when it is out of the reading order, else null. */
 export class FoliateSectionLayout {
@@ -42,7 +42,7 @@ type PageDirectionName = 'ltr' | 'rtl';
 /**
  * A foliate `EPUB` as a view opens it: the sections, and how an href inside
  * the book resolves. Each preload slot opens one of its own over the same
- * [layout], as `FoliateBookEntryLoader.openBookAsync` builds one per view.
+ * [layout], as `FoliateBookEntryDataSource.openBookAsync` builds one per view.
  */
 export class FoliateBookFake {
     readonly sections: FakeBookSection[];
@@ -133,7 +133,7 @@ function findElementOf(anchor: unknown): Element | null {
 }
 
 /**
- * foliate's paginator as `FoliateBridge` and `FoliatePreloadCoordinator` drive it: one
+ * foliate's paginator as `FoliateReaderRepositoryImpl` and `FoliatePreloadDataSource` drive it: one
  * section laid out at a time, on pages counted as foliate counts them (page 1
  * is the first page of text). It lands where an anchor points, a fraction
  * `f` landing on page `round(f × (pages − 1)) + 1`; it fires `load` on its
@@ -396,6 +396,8 @@ export class FoliatePaginatorFake {
  * {@link createFoliateViewFake}.
  */
 export class FoliateViewFake extends HTMLElement {
+    // foliate-js `View.isFixedLayout` is false until a pre-paginated book opens.
+    isFixedLayout = false;
     book: FoliateBookFake | null = null;
     renderer: FoliatePaginatorFake | null = null;
     lastLocation: unknown = null;

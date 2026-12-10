@@ -18,21 +18,23 @@ jest.mock('awilix/browser', () => {
 });
 
 // The real bridge, noting the moment it is built.
-jest.mock('@src/foliate/FoliateBridge', () => {
-    const actual = jest.requireActual('@src/foliate/FoliateBridge');
-    class RecordingFoliateBridge extends actual.FoliateBridge {
+jest.mock('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl', () => {
+    const actual = jest.requireActual('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl');
+    class RecordingFoliateReaderRepository extends actual.FoliateReaderRepositoryImpl {
         constructor(...args: unknown[]) {
-            mockStartupOrder.push('FoliateBridge');
+            mockStartupOrder.push('FoliateReaderRepositoryImpl');
             super(...args);
         }
     }
-    return { ...actual, FoliateBridge: RecordingFoliateBridge };
+    return { ...actual, FoliateReaderRepositoryImpl: RecordingFoliateReaderRepository };
 });
 
 import * as fs from 'fs';
 import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
+import { firePointer } from '../support/FirePointer';
+import { waitUntilAsync } from '../support/WaitUntil';
 
 /**
  * `src/app/AppContainer.ts`: the one Awilix container the page builds its
@@ -45,13 +47,13 @@ import { FakeAppApi } from '../support/FakeAppApi';
 
 /** Every registration of the page: the class name in lowerCamelCase. */
 const EXPECTED_REGISTRATIONS: readonly string[] = [
-    'flutterChannel',
-    'flutterLogForwarder',
-    'foliateBridge',
-    'foliatePatchInstaller',
-    'foliateStaleColumnizePatcher',
-    'foliateBlobRegistry',
-    'bookTextReadableFinder',
+    'flutterChannelDataSource',
+    'flutterLogDataSource',
+    'foliateReaderRepository',
+    'foliatePatchDataSource',
+    'foliateStaleColumnizeDataSource',
+    'foliateBlobDataSource',
+    'bookTextDocumentRepository',
     'highlightService',
     'lookupService',
     'footnoteService',
@@ -64,10 +66,10 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'readingPositionService',
     'textStyleService',
     'columnLayoutService',
-    'readerDocumentLoadedRunner',
-    'readerActiveSectionLoadedRunner',
-    'readerPageChangedRunner',
-    'readerLayoutSettledRunner',
+    'readerDocumentLoadedService',
+    'readerActiveSectionLoadedService',
+    'readerPageChangedService',
+    'readerLayoutSettledService',
     'readAloudService',
 ];
 
@@ -103,6 +105,30 @@ customElements.define = (name: string, constructor: CustomElementConstructor, op
         defineElement(name, constructor, options);
     }
 };
+
+/**
+ * foliate's `FixedLayout` as the page finds it once `app/index.js` has imported it: the two
+ * methods the page's patches wrap, and nothing else. `goToSpread` answers the side it was asked
+ * for; `getContents` lists each frame's document. It is registered before the page starts, so the
+ * page's own import of foliate's `FixedLayout` finds the name taken and leaves it to the stand-in.
+ */
+class FakeFixedLayoutFrame {
+    constructor(readonly doc: Document) {}
+}
+
+class FakeFixedLayout extends HTMLElement {
+    rtl = false;
+
+    async goToSpread(_index: number, side: string): Promise<string> {
+        return side;
+    }
+
+    getContents(): FakeFixedLayoutFrame[] {
+        return Array.from(this.shadowRoot!.querySelectorAll('iframe'), (frame) => new FakeFixedLayoutFrame(frame.contentDocument!));
+    }
+}
+
+customElements.define('foliate-fxl', FakeFixedLayout);
 
 /** The part of Awilix's container options these tests read. */
 interface AwilixOptionsView {
@@ -154,43 +180,43 @@ function startPage(isBlobRegistryReal = false): StartedPage {
     mockStartupOrder.length = 0;
     mockContainers.length = 0;
     window.communicationService = undefined as never;
-    window.foliateBridge = undefined as never;
+    window.foliateReaderRepository = undefined as never;
     const app = document.createElement('div');
     app.id = 'app';
     document.body.appendChild(app);
 
-    const { FlutterChannel } = require('@src/flutter/FlutterChannel');
+    const { FlutterChannelDataSource } = require('@src/core/flutter/data/data_sources/FlutterChannelDataSource');
     const registeredRoutes: string[] = [];
-    const register = FlutterChannel.prototype.register;
-    jest.spyOn(FlutterChannel.prototype, 'register').mockImplementation(
+    const register = FlutterChannelDataSource.prototype.register;
+    jest.spyOn(FlutterChannelDataSource.prototype, 'register').mockImplementation(
         function (this: unknown, route: string, callback: (data: unknown) => void) {
             registeredRoutes.push(route);
             register.call(this, route, callback);
         },
     );
-    const { FoliatePatchInstaller } = require('@src/foliate/runners/FoliatePatchInstaller');
-    jest.spyOn(FoliatePatchInstaller.prototype, 'installShadowDomOpenMode').mockImplementation(() => {
+    const { FoliatePatchDataSource } = require('@src/core/foliate/data/data_sources/FoliatePatchDataSource');
+    jest.spyOn(FoliatePatchDataSource.prototype, 'installShadowDomOpenMode').mockImplementation(() => {
         mockStartupOrder.push('installShadowDomOpenMode');
     });
-    jest.spyOn(FoliatePatchInstaller.prototype, 'installPaginatorGuard').mockImplementation(() => {
+    jest.spyOn(FoliatePatchDataSource.prototype, 'installPaginatorGuard').mockImplementation(() => {
         mockStartupOrder.push('installPaginatorGuard');
     });
-    const { FoliateBridge } = require('@src/foliate/FoliateBridge');
+    const { FoliateReaderRepositoryImpl } = require('@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl');
     for (const setter of LISTENER_SETTERS) {
-        recordCall(FoliateBridge.prototype, setter);
+        recordCall(FoliateReaderRepositoryImpl.prototype, setter);
     }
-    const sendChannelReady = FlutterChannel.prototype.setChannel;
-    jest.spyOn(FlutterChannel.prototype, 'setChannel').mockImplementation(function (this: unknown, channel: never) {
+    const sendChannelReady = FlutterChannelDataSource.prototype.setChannel;
+    jest.spyOn(FlutterChannelDataSource.prototype, 'setChannel').mockImplementation(function (this: unknown, channel: never) {
         mockStartupOrder.push('channelReady');
         return sendChannelReady.call(this, channel);
     });
-    const { FoliateBlobRegistry } = require('@src/foliate/runners/FoliateBlobRegistry');
+    const { FoliateBlobDataSource } = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
     if (!isBlobRegistryReal) {
-        jest.spyOn(FoliateBlobRegistry.prototype, 'install').mockImplementation(() => {
-            mockStartupOrder.push('foliateBlobRegistry.install');
+        jest.spyOn(FoliateBlobDataSource.prototype, 'install').mockImplementation(() => {
+            mockStartupOrder.push('foliateBlobDataSource.install');
         });
-        jest.spyOn(FoliateBlobRegistry.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => {
-            mockStartupOrder.push('foliateBlobRegistry.installIframeSrcdocPolyfill');
+        jest.spyOn(FoliateBlobDataSource.prototype, 'installIframeSrcdocPolyfill').mockImplementation(() => {
+            mockStartupOrder.push('foliateBlobDataSource.installIframeSrcdocPolyfill');
         });
     }
     const appApi = new FakeAppApi();
@@ -206,7 +232,7 @@ describe('AppContainer', () => {
     const originalConsole = { log: console.log, warn: console.warn, error: console.error };
 
     afterEach(() => {
-        // `FlutterLogForwarder` takes the console over for the page's life.
+        // `FlutterLogDataSource` takes the console over for the page's life.
         Object.assign(console, originalConsole);
         jest.restoreAllMocks();
         document.getElementById('app')?.remove();
@@ -227,6 +253,27 @@ describe('AppContainer', () => {
         for (const name of names) {
             expect(() => container.resolve(name)).not.toThrow();
         }
+    });
+
+    it('every registration resolves to an instance of the class its name names', () => {
+        const { container } = startPage();
+
+        // An implementation is registered under its interface's name; the two Chinese reading
+        // finders are one class, registered once per notation.
+        const SHARED_CLASSES: Record<string, string> = {
+            readingAidZhuyinReadingFinder: 'ReadingAidZhReadingFinder',
+            readingAidPinyinReadingFinder: 'ReadingAidZhReadingFinder',
+        };
+        const misbuilt = Object.keys(container.registrations).filter((name) => {
+            const expected = SHARED_CLASSES[name] ?? name[0].toUpperCase() + name.slice(1);
+            // Up the prototype chain: this file wraps the reader repository in a recording subclass.
+            const classNames: string[] = [];
+            for (let proto = Object.getPrototypeOf(container.resolve(name) ?? {}); proto !== null; proto = Object.getPrototypeOf(proto)) {
+                classNames.push(proto.constructor.name);
+            }
+            return !classNames.includes(expected) && !classNames.includes(`${expected}Impl`);
+        });
+        expect(misbuilt).toEqual([]);
     });
 
     it('every registration is a singleton', () => {
@@ -269,13 +316,14 @@ describe('AppContainer', () => {
             container.resolve('imageTapService').attachToDoc(doc);
             postedMessages.mockClear();
 
-            img.dispatchEvent(new MouseEvent('pointerdown', { clientX: 5, clientY: 5 }));
-            img.dispatchEvent(new MouseEvent('pointerup', { clientX: 5, clientY: 5 }));
-            await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
-
-            const imageClicks = postedMessages.mock.calls
+            firePointer(img, 'pointerdown', 5, 5);
+            firePointer(img, 'pointerup', 5, 5);
+            const findImageClicks = (): { route: string; data: { src: string } }[] => postedMessages.mock.calls
                 .map(([message]) => JSON.parse(message as string))
                 .filter((message) => message.route === 'imageClick');
+            await waitUntilAsync(() => findImageClicks().length > 0, 'the imageClick message');
+
+            const imageClicks = findImageClicks();
             expect(imageClicks).toEqual([{ route: 'imageClick', data: { src: 'data:image/png;base64,eA==' } }]);
         } finally {
             URL.createObjectURL = originalCreate;
@@ -305,8 +353,8 @@ describe('AppContainer', () => {
 
         for (const name of [
             'bookOpenService', 'pageNavigationService', 'readingPositionService', 'textStyleService',
-            'columnLayoutService', 'readerDocumentLoadedRunner', 'readerActiveSectionLoadedRunner',
-            'readerPageChangedRunner', 'readerLayoutSettledRunner',
+            'columnLayoutService', 'readerDocumentLoadedService', 'readerActiveSectionLoadedService',
+            'readerPageChangedService', 'readerLayoutSettledService',
         ]) {
             expect(container.cache.has(name)).toBe(true);
         }
@@ -341,11 +389,11 @@ describe('AppContainer', () => {
         expect(Object.keys(container.registrations)).not.toContain('readerApi');
     });
 
-    it('window.communicationService and window.foliateBridge are the container\'s instances', () => {
+    it('window.communicationService and window.foliateReaderRepository are the container\'s instances', () => {
         const { container } = startPage();
 
-        expect(window.communicationService).toBe(container.resolve('flutterChannel'));
-        expect(window.foliateBridge).toBe(container.resolve('foliateBridge'));
+        expect(window.communicationService).toBe(container.resolve('flutterChannelDataSource'));
+        expect(window.foliateReaderRepository).toBe(container.resolve('foliateReaderRepository'));
     });
 
     it('a message Flutter sends through window.communicationService reaches the registered route', () => {
@@ -361,9 +409,9 @@ describe('AppContainer', () => {
     it('the blob registry module has no instance of its own: it exports the class alone', () => {
         jest.resetModules();
 
-        const registryModule = require('@src/foliate/runners/FoliateBlobRegistry');
+        const registryModule = require('@src/core/foliate/data/data_sources/FoliateBlobDataSource');
 
-        expect(Object.keys(registryModule)).toEqual(['FoliateBlobRegistry']);
+        expect(Object.keys(registryModule)).toEqual(['FoliateBlobDataSource']);
     });
 
     it('resolves with PROXY injection', () => {
@@ -382,12 +430,12 @@ describe('AppContainer', () => {
     it('global patches are installed before the bridge is built', () => {
         startPage();
 
-        const bridgeAt = mockStartupOrder.indexOf('FoliateBridge');
+        const bridgeAt = mockStartupOrder.indexOf('FoliateReaderRepositoryImpl');
         expect(bridgeAt).toBeGreaterThan(-1);
         expect(mockStartupOrder.slice(0, bridgeAt)).toEqual(expect.arrayContaining([
             'installShadowDomOpenMode',
-            'foliateBlobRegistry.install',
-            'foliateBlobRegistry.installIframeSrcdocPolyfill',
+            'foliateBlobDataSource.install',
+            'foliateBlobDataSource.installIframeSrcdocPolyfill',
             'installPaginatorGuard',
         ]));
     });
@@ -395,6 +443,55 @@ describe('AppContainer', () => {
     it('the bridge is built once', () => {
         startPage();
 
-        expect(mockStartupOrder.filter((step) => step === 'FoliateBridge')).toHaveLength(1);
+        expect(mockStartupOrder.filter((step) => step === 'FoliateReaderRepositoryImpl')).toHaveLength(1);
+    });
+});
+
+describe('AppContainer with a fixed-layout book', () => {
+    const originalConsole = { log: console.log, warn: console.warn, error: console.error };
+    let renderer: FakeFixedLayout;
+    let frame: HTMLIFrameElement;
+
+    beforeEach(() => {
+        startPage();
+        renderer = document.createElement('foliate-fxl') as FakeFixedLayout;
+        // jsdom loads no iframe inside a shadow tree, so the "shadow root" is a plain element.
+        const pages = document.createElement('div');
+        renderer.append(pages);
+        Object.defineProperty(renderer, 'shadowRoot', { value: pages });
+        document.body.append(renderer);
+        frame = document.createElement('iframe');
+        pages.append(frame);
+    });
+
+    afterEach(() => {
+        renderer.remove();
+        Object.assign(console, originalConsole);
+        jest.restoreAllMocks();
+        document.getElementById('app')?.remove();
+        tearDownLayout();
+    });
+
+    it.each([
+        ['[B8] a left-to-right spread reached from the back', false, 'right', 'left'],
+        ['[B8] a right-to-left spread reached from the front', true, 'left', 'right'],
+    ])('%s: once the page has started, it opens on its first page', async (_name, rtl, asked, arrived) => {
+        renderer.rtl = rtl;
+
+        await expect(renderer.goToSpread(3, asked)).resolves.toBe(arrived);
+    });
+
+    it('[S5] once the page has started, a document foliate loads in a spread gets an overlayer', () => {
+        const overlayer = {
+            element: document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+            redraw: jest.fn(),
+        };
+        renderer.addEventListener('create-overlayer', (event) => {
+            (event as CustomEvent).detail.attach(overlayer);
+        });
+
+        renderer.dispatchEvent(new CustomEvent('load', { detail: { doc: frame.contentDocument, index: 2 } }));
+
+        expect(renderer.getContents()).toEqual([{ doc: frame.contentDocument, index: 2, overlayer }]);
     });
 });

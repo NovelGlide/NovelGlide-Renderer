@@ -34,6 +34,17 @@ app can do: read one entry of the open book's archive), and call
 snapshot repositories for that book. The package registers nothing in a
 service locator: you wire it.
 
+A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
+the same way and is shown page by page as its author drew it. One page or two
+side by side follows the column count the app asks for, as for a reflowed
+book, and a page is a spread: the page numbers `setState` reports count
+spreads within the chapter the table of contents marks, and always name a
+spread's first page. Highlights, text selection, word lookup, footnote
+sheets, search marks, image taps and read-aloud work on the pages that have
+text or images (a page with only pictures has no sentences). The font size,
+line height, colour and justification settings and the reading aid do
+nothing on such a book; the package does not report the layout.
+
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 

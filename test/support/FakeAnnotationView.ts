@@ -24,6 +24,6 @@ export class FakeAnnotationView extends EventTarget {
 }
 
 /** The bridge `HighlightService` reads: the view, and nothing else. */
-export class FakeAnnotationBridge {
+export class FakeAnnotationReaderRepository {
     constructor(readonly view: FakeAnnotationView) {}
 }

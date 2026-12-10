@@ -1,0 +1,67 @@
+import { ColumnLayoutSpreadModeEnum } from '../entities/ColumnLayoutSpreadModeEnum';
+import type { ColumnLayoutHostRepository } from '../repositories/ColumnLayoutHostRepository';
+import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+
+/**
+ * The page's column layout: Flutter's `setSpreadMode` and `setMaxInlineSize`
+ * routes. It keeps the layout mode and the column width limit last applied,
+ * refuses a bad value and a repeated one, and hands the bridge a column count
+ * and a pixel width.
+ */
+export class ColumnLayoutService {
+    private _spreadMode: ColumnLayoutSpreadModeEnum = ColumnLayoutSpreadModeEnum.Single;
+
+    /**
+     * The pixel value last applied; null until the first one. The paginator
+     * attribute is only its output.
+     */
+    private _maxInlineSize: number | null = null;
+
+    constructor(
+        private readonly _columnLayoutHostRepository: ColumnLayoutHostRepository,
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+    ) {
+        this._columnLayoutHostRepository.listenSpreadMode(this._applySpreadMode.bind(this));
+        this._columnLayoutHostRepository.listenMaxInlineSize(this._applyMaxInlineSize.bind(this));
+    }
+
+    /**
+     * Switches between single-column and dual-column (spread) layout. The
+     * paginator falls back to a single column when the container is narrower
+     * than the column width limit, so `spread` is an upper-bound hint, not a
+     * guarantee: Flutter must use the actual column count `setState` reports
+     * for page progress arithmetic rather than trust the requested mode.
+     */
+    private _applySpreadMode(mode: ColumnLayoutSpreadModeEnum): void {
+        if (mode === this._spreadMode) {
+            return;
+        }
+        this._spreadMode = mode;
+        const columnCount = mode === ColumnLayoutSpreadModeEnum.Spread
+            ? SPREAD_COLUMN_COUNT
+            : SINGLE_COLUMN_COUNT;
+        console.log(`[SpreadMode] setting max-column-count=${columnCount}`);
+        this._foliateReaderRepository.setMaxColumnCount(columnCount);
+    }
+
+    /**
+     * Pins the column width limit to a Flutter-owned pixel value. Flutter
+     * sends it once at startup (before the first navigation) so the
+     * `canSpread` capability bit in `setState` is computed against a known,
+     * Flutter-controlled threshold rather than foliate's built-in default
+     * (720 px). A repeated value does not re-lay out the page.
+     */
+    private _applyMaxInlineSize(pixels: number): void {
+        if (!Number.isFinite(pixels) || pixels <= 0) {
+            console.warn(`[MaxInlineSize] invalid pixels: ${pixels}`);
+            return;
+        }
+        if (pixels === this._maxInlineSize) {
+            return;
+        }
+        this._maxInlineSize = pixels;
+        this._foliateReaderRepository.setMaxInlineSize(pixels);
+        console.log(`[MaxInlineSize] set max-inline-size=${pixels}`);
+    }
+}

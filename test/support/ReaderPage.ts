@@ -2,8 +2,7 @@ import {
     FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement,
 } from './FakeFoliateViewElement';
 import { FakeBookSection } from './FakeBookSection';
-import { FoliateBookEntryLoader } from '@src/foliate/runners/FoliateBookEntryLoader';
-import { FakeResizeObserverRegistry } from './FakeResizeObserver';
+import { FakeLaidOutSize, FakeResizeObserverRegistry } from './FakeResizeObserver';
 import { FakeBookEntryLoader } from './FakeBookEntryLoader';
 import { ReaderGraph } from './ReaderGraph';
 import { tearDownLayout } from './FakeLayout';
@@ -15,8 +14,7 @@ const EMPTY_BOOK = new FakeEmptyBook();
  * A page of the reader over stand-in foliate views: a `ReaderGraph` whose three
  * slots are `div`s carrying the view's methods as mocks, over one shared
  * stand-in paginator, and the entry loader answering "no chapter refused". The
- * test file mocks `@foliate/view.js` and `@src/foliate/runners/FoliateBookEntryLoader`
- * (`jest.mock` is hoisted per file), calls [setUp] in `beforeEach` and
+ * test file mocks `@foliate/view.js` (`jest.mock` is hoisted per file), calls [setUp] in `beforeEach` and
  * [tearDown] in `afterEach`, then drives Flutter's routes through
  * `graph.flutter` and foliate's events through [activeView].
  */
@@ -37,6 +35,14 @@ export class ReaderPage {
 
     private _graph: ReaderGraph | null = null;
 
+    /** [createView] makes each `<foliate-view>`; the default stand-in has the paginator, a fixed-layout test gives one over `foliate-fxl`. */
+    constructor(
+        private readonly _createView: (
+            createElement: (tag: string) => HTMLElement,
+            renderer: FakeFoliateRenderer,
+        ) => FakeFoliateViewElement = createFakeFoliateView,
+    ) {}
+
     /** The reader's parts, built by [setUp]. */
     get graph(): ReaderGraph {
         if (this._graph === null) {
@@ -47,7 +53,7 @@ export class ReaderPage {
 
     /** The messages sent to Flutter, as `send` was called with them. */
     get sent(): jest.Mock {
-        return this.graph.flutterChannel.sendMock;
+        return this.graph.flutterChannelDataSource.sendMock;
     }
 
     setUp(): void {
@@ -68,10 +74,10 @@ export class ReaderPage {
 
         this.openBookAsync.mockResolvedValue(EMPTY_BOOK);
         this.findChapterLoadFailure.mockReturnValue(null);
-        (FoliateBookEntryLoader.fetchAsync as jest.Mock).mockResolvedValue(new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure));
-
         jest.useFakeTimers({ advanceTimers: 1 });
-        this._graph = new ReaderGraph();
+        this._graph = new ReaderGraph(
+            new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure) as never,
+        );
     }
 
     tearDown(): void {
@@ -129,6 +135,16 @@ export class ReaderPage {
         );
     }
 
+    /** Every observer watching a node of the page hears that it is laid out at [width] by [height] now. */
+    reportContainerSize(width: number, height: number): void {
+        this._resizeObservers.reportSizeIn(document, new FakeLaidOutSize(width, height));
+    }
+
+    /** Every observer watching a node of [doc] hears that it is laid out at [width] by [height] now. */
+    reportSizeIn(doc: Document, width: number, height: number): void {
+        this._resizeObservers.reportSizeIn(doc, new FakeLaidOutSize(width, height));
+    }
+
     /** Lets every queued microtask and timer callback run. */
     settleAsync(): Promise<void> {
         return new Promise<void>((resolve) => { setTimeout(resolve, 0); });
@@ -141,7 +157,7 @@ export class ReaderPage {
             if (tag !== 'foliate-view') {
                 return originalCreateElement(tag);
             }
-            const element = createFakeFoliateView(originalCreateElement, this.renderer);
+            const element = this._createView(originalCreateElement, this.renderer);
             this.views.push(element);
             return element;
         });
