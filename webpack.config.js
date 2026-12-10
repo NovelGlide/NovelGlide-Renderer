@@ -142,6 +142,10 @@ module.exports = (evn, argv) => {
                         to: 'licenses/LICENSE-core-js.txt',
                     },
                     {
+                        from: path.resolve(__dirname, 'node_modules', 'construct-style-sheets-polyfill', 'LICENSE.md'),
+                        to: 'licenses/LICENSE-construct-style-sheets-polyfill.txt',
+                    },
+                    {
                         from: path.resolve(__dirname, 'node_modules', 'async', 'LICENSE'),
                         to: 'licenses/LICENSE-async.txt',
                     },

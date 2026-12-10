@@ -606,15 +606,23 @@ entry, give a new one the next number, and delete entries for code that's gone.
       check:floor` (`scripts/check-bundle-floor.cjs`) reads the built bundle as
       ES2022 and refuses a lookbehind, a class static block or `#x in object`,
       so an update that brings one fails CI. It checks syntax only.
-    - **Known gaps below the floor, not fixed:** a fixed-layout book (#43)
-      needs iOS 16.4: foliate's `FixedLayout` builds a constructable
-      `CSSStyleSheet` in its constructor, which throws before that. foliate's
-      paginator stylesheet nests rules (`&.vertical`, a nested `@container`),
-      which iOS before 16.5 drops: the vertical-writing size caps and the
-      portrait column cap of `#top` are lost there, and layout is otherwise as
-      on a wide-enough page.
+    - **Constructable stylesheets are iOS 16.4.** foliate's `FixedLayout` builds
+      `new CSSStyleSheet()` and sets `adoptedStyleSheets` in its constructor, so
+      a fixed-layout book (#43) could not be opened before that.
+      `construct-style-sheets-polyfill` (the first import of `app/index.js`,
+      `test/app/AppEntryPolyfills.test.ts` holds the order) does nothing where the
+      engine has them, and elsewhere puts each adopted sheet in a `<style>` it
+      puts back when foliate's `replaceChildren()` clears the root, a
+      microtask later: the host's `:host` rule is in place before the first
+      layout, not in the same call.
+    - **Known gap below the floor, not fixed:** foliate's paginator stylesheet
+      nests rules (`&.vertical`, a nested `@container`), which iOS before 16.5
+      drops: the vertical-writing size caps and the portrait column cap of
+      `#top` are lost there, and layout is otherwise as on a wide-enough page.
     - **Never run on an iOS 15 / 16 WebKit.** What is checked is the syntax
       (`check:floor`), that the polyfills install when the built-ins are
-      removed (Chromium with them deleted), and the unit tests. Run a
+      removed (Chromium with them deleted; with constructable stylesheets
+      removed too, a `foliate-fxl` element gets its `:host` style, also after
+      `replaceChildren()`), and the unit tests. Run a
       reflowed book, a vertical-rl book and a search on a real device or an
       old simulator before saying a version supports it.

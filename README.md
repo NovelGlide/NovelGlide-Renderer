@@ -75,10 +75,10 @@ does not run `build_runner` for a git dependency; CI fails when they are stale.
 The page targets the WebView of iOS 15.0 and later, and the last two Chrome
 versions. Babel transforms newer syntax and adds the polyfills the code needs,
 and `npm run check:floor` fails CI when the built page holds syntax iOS 15.0
-cannot parse. Two things need a newer iOS: a fixed-layout book needs 16.4, and
-below 16.5 the vertical-writing size caps and the portrait column cap of
-foliate's stylesheet are lost. None of this has been run on an iOS 15 or 16
-device yet; CLAUDE.md gotcha #44 has the detail.
+cannot parse. A polyfill gives a fixed-layout book the constructable
+stylesheets it needs below iOS 16.4. Below 16.5 the vertical-writing size caps
+and the portrait column cap of foliate's stylesheet are lost. None of this has
+been run on an iOS 15 or 16 device yet; CLAUDE.md gotcha #44 has the detail.
 
 ## Releases
 

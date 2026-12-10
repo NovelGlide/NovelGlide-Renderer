@@ -16,6 +16,7 @@ next to the data they cover, the licence texts of the bundled packages into
 | awilix | npm dependency, bundled | MIT | `node_modules/awilix/LICENSE.md` |
 | zod | npm dependency, bundled | MIT | `node_modules/zod/LICENSE` |
 | core-js | npm dependency, bundled (the polyfills the build adds for iOS 15; CLAUDE.md #44) | MIT | `node_modules/core-js/LICENSE` |
+| construct-style-sheets-polyfill | npm dependency, bundled (constructable stylesheets for iOS before 16.4; CLAUDE.md #44) | MIT | `node_modules/construct-style-sheets-polyfill/LICENSE.md` |
 | async | npm dependency of kuromoji, bundled | MIT | `node_modules/async/LICENSE` |
 | doublearray | npm dependency of kuromoji, bundled | MIT | `node_modules/doublearray/LICENSE.txt` |
 | fflate | npm dependency of kuromoji, bundled | MIT | `node_modules/fflate/LICENSE` |
