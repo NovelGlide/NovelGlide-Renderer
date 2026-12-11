@@ -500,7 +500,6 @@ export class AppContainer {
         const flutterChannelDataSource = container.resolve('flutterChannelDataSource');
         window.communicationService = flutterChannelDataSource;
         const foliateReaderRepository = container.resolve('foliateReaderRepository');
-        window.foliateReaderRepository = foliateReaderRepository;
         container.resolve('readAloudService');
         container.resolve('textMarkService');
         container.resolve('searchService');
