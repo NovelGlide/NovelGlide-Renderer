@@ -180,7 +180,6 @@ function startPage(isBlobRegistryReal = false): StartedPage {
     mockStartupOrder.length = 0;
     mockContainers.length = 0;
     window.communicationService = undefined as never;
-    window.foliateReaderRepository = undefined as never;
     const app = document.createElement('div');
     app.id = 'app';
     document.body.appendChild(app);
@@ -389,11 +388,11 @@ describe('AppContainer', () => {
         expect(Object.keys(container.registrations)).not.toContain('readerApi');
     });
 
-    it('window.communicationService and window.foliateReaderRepository are the container\'s instances', () => {
+    it('window.communicationService is the container\'s flutterChannelDataSource', () => {
         const { container } = startPage();
 
         expect(window.communicationService).toBe(container.resolve('flutterChannelDataSource'));
-        expect(window.foliateReaderRepository).toBe(container.resolve('foliateReaderRepository'));
+        expect('foliateReaderRepository' in window).toBe(false);
     });
 
     it('a message Flutter sends through window.communicationService reaches the registered route', () => {

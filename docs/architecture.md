@@ -107,8 +107,7 @@ no tuple, no object literal type standing for a value.
   feature has a `<Prefix>HostRepository` (interface) and
   `<Prefix>HostRepositoryImpl` that register its routes, parse the payloads
   through its DTOs and send its messages. `window.communicationService` (the
-  host calls `receive` on it) and `window.foliateReaderRepository` are read and
-  written only in `app/`.
+  host calls `receive` on it) is read and written only in `app/`.
 
 ## The five rules
 
@@ -118,7 +117,7 @@ no tuple, no object literal type standing for a value.
 | `novel-glide/module-boundary` | `core/` importing a feature; a module importing `app/`; a module importing another module's file outside its `domain/` and `types/`, except a `data/` file importing `core/`'s `data/` |
 | `novel-glide/layer-direction` | `domain/` importing `data/`; `data/` importing a Service; entities or exceptions importing a service or repository, a repository importing a service; a DTO importing a data source or repository; `domain/` importing a foliate value other than `@foliate/overlayer.js` |
 | `novel-glide/no-dom-in-domain` | In `core/` and `features/` `domain/`: a value reference to a browser global (`typeof x` in a type is free), or a member in its list of members only the DOM has, reached as `.x` or `['x']` |
-| `novel-glide/flutter-channel-in-data` | `FlutterChannelDataSource` imported outside `data/` and `app/`; `window.communicationService` or `window.foliateReaderRepository` read or written outside `app/` |
+| `novel-glide/flutter-channel-in-data` | `FlutterChannelDataSource` imported outside `data/` and `app/`; `window.communicationService` read or written outside `app/` |
 
 ### How a file is judged
 

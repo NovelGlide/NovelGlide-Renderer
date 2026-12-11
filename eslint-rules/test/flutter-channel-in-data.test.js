@@ -29,7 +29,6 @@ ruleTester.run('novel-glide/flutter-channel-in-data', rule, {
         // window.communicationService in app/, and other window members anywhere.
         { filename: 'src/app/AppContainer.ts', code: 'window.communicationService = channel;' },
         { filename: 'src/app/AppContainer.ts', code: 'const { communicationService } = window;' },
-        { filename: 'src/app/AppContainer.ts', code: 'window.foliateReaderRepository = repository;' },
         { filename: LOOKUP_IMPL, code: 'window.appApi.postMessage(x);' },
         { filename: LOOKUP_IMPL, code: 'window[name] = 1;' },
         { filename: LOOKUP_IMPL, code: 'other.communicationService = 1;' },
@@ -48,7 +47,6 @@ ruleTester.run('novel-glide/flutter-channel-in-data', rule, {
         { filename: LOOKUP_IMPL, code: "globalThis['communicationService'].receive(x);", errors: 1 },
         { filename: LOOKUP_IMPL, code: '(window as Window).communicationService.receive(x);', errors: 1 },
         { filename: LOOKUP_IMPL, code: 'window!.communicationService;', errors: 1 },
-        { filename: 'src/features/lookup/domain/services/LookupService.ts', code: 'window.foliateReaderRepository.view;', errors: 1 },
         { filename: LOOKUP_IMPL, code: 'const { communicationService } = window;', errors: 1 },
         { filename: LOOKUP_IMPL, code: 'let c; ({ communicationService: c } = window);', errors: 1 },
         { filename: 'src/core/flutter/data/data_sources/FlutterChannelDataSource.ts', code: 'window.communicationService = this;', errors: 1 },

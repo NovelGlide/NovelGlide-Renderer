@@ -1,7 +1,7 @@
 // `FlutterChannelDataSource` (the channel to the host) is imported only by a
 // `data/` file of any module and by `app/`: a Service reaches the host
-// through its module's repository. `window.communicationService` and
-// `window.foliateReaderRepository` are read and written only in `app/`. Folder classification: `src-layout.js`.
+// through its module's repository. `window.communicationService` is read and
+// written only in `app/`. Folder classification: `src-layout.js`.
 
 import {
     APP_AREA,
@@ -15,7 +15,7 @@ import {
 
 const CHANNEL_NAME = 'FlutterChannelDataSource';
 const WINDOW_OBJECTS = ['window', 'globalThis'];
-const WINDOW_MEMBERS = ['communicationService', 'foliateReaderRepository'];
+const WINDOW_MEMBERS = ['communicationService'];
 const TRANSPARENT_WRAPPERS = ['TSAsExpression', 'TSNonNullExpression', 'TSTypeAssertion', 'TSSatisfiesExpression'];
 
 function unwrap(node) {
@@ -35,7 +35,7 @@ export default {
     meta: {
         type: 'problem',
         docs: {
-            description: 'Keep the Flutter channel in `data/` and the two `window` members in `app/`.',
+            description: 'Keep the Flutter channel in `data/` and `window.communicationService` in `app/`.',
         },
         schema: [],
         messages: {
