@@ -35,7 +35,7 @@ export default {
     meta: {
         type: 'problem',
         docs: {
-            description: 'Keep the Flutter channel in `data/` and the two `window` members in `app/`.',
+            description: 'Keep the Flutter channel in `data/` and `window.communicationService` in `app/`.',
         },
         schema: [],
         messages: {
