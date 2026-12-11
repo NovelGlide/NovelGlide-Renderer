@@ -1,0 +1,410 @@
+{
+  "_comment": [
+    "Shared parity corpus for the per-kanji furigana alignment function.",
+    "SSOT: owned by a consumer, used by BOTH test/reading-aid/runners/ReadingAidFuriganaAligner.test.ts",
+    "and the consumer's own test of its twin implementation. Never",
+    "bundled into the renderer build. Change this file first when the alignment rules change; both",
+    "implementations must then be updated to match, in lockstep.",
+    "",
+    "Schema: each case has {id, bucket, surface, reading, expected, note}. `bucket` is one of a-e",
+    "per the buckets (a: single-kanji-segment okurigana,",
+    "b: multi-kanji-segment compounds, c: 熟字訓 jukujikun, d: no-anchor pure-kanji compounds,",
+    "e: misalignment / edge cases). `expected` is the EXACT deterministic output as a list of runs.",
+    "",
+    "Reading-key convention: a run with NO ruby (kana anchors, pure-kana surface, bare segments",
+    "under an empty input reading) OMITS the `reading` key entirely. Both harnesses normalize a",
+    "missing key to the empty string before comparing — matching the consumer aligner's always-present",
+    "`reading: ''` convention and the TS aligner's optional `reading?: string` (undefined) convention.",
+    "A run WITH ruby always carries a non-empty `reading` string.",
+    "",
+    "Every case here was cross-derived by hand-tracing the written alignment rules against BOTH",
+    "src/features/reading-aid/domain/services/ReadingAidFuriganaAligner.ts and the consumer's twin implementation,",
+    "then confirmed both implementations independently produce",
+    "the same result before this file was committed as the SSOT expectation."
+  ],
+  "cases": [
+    {
+      "id": "a1",
+      "bucket": "a",
+      "surface": "食べる",
+      "reading": "たべる",
+      "expected": [
+        { "text": "食", "reading": "た" },
+        { "text": "べる" }
+      ],
+      "note": "EP: single-kanji-segment + trailing 2-char okurigana, unique anchor 'べる'. Mono split."
+    },
+    {
+      "id": "a2",
+      "bucket": "a",
+      "surface": "新しい",
+      "reading": "あたらしい",
+      "expected": [
+        { "text": "新", "reading": "あたら" },
+        { "text": "しい" }
+      ],
+      "note": "EP: い-adjective, 3-char kanji reading + 2-char trailing anchor."
+    },
+    {
+      "id": "a3",
+      "bucket": "a",
+      "surface": "高い",
+      "reading": "たかい",
+      "expected": [
+        { "text": "高", "reading": "たか" },
+        { "text": "い" }
+      ],
+      "note": "EP: い-adjective, 1-char trailing anchor."
+    },
+    {
+      "id": "a4",
+      "bucket": "a",
+      "surface": "読む",
+      "reading": "よむ",
+      "expected": [
+        { "text": "読", "reading": "よ" },
+        { "text": "む" }
+      ],
+      "note": "EP: godan verb, no interior kana, trailing single-kana anchor."
+    },
+    {
+      "id": "a5",
+      "bucket": "a",
+      "surface": "走る",
+      "reading": "はしる",
+      "expected": [
+        { "text": "走", "reading": "はし" },
+        { "text": "る" }
+      ],
+      "note": "EP: godan verb, 2-char kanji reading + 1-char trailing anchor."
+    },
+    {
+      "id": "a6",
+      "bucket": "a",
+      "surface": "見る",
+      "reading": "みる",
+      "expected": [
+        { "text": "見", "reading": "み" },
+        { "text": "る" }
+      ],
+      "note": "BVA: shortest possible kanji+kana pair (1-char reading slice, 1-char anchor)."
+    },
+    {
+      "id": "a7",
+      "bucket": "a",
+      "surface": "大きい",
+      "reading": "おおきい",
+      "expected": [
+        { "text": "大", "reading": "おお" },
+        { "text": "きい" }
+      ],
+      "note": "BVA: 2-char trailing kana anchor (distinguishes from the 1-char-anchor cases above)."
+    },
+    {
+      "id": "a8",
+      "bucket": "a",
+      "surface": "お寺",
+      "reading": "おてら",
+      "expected": [
+        { "text": "お" },
+        { "text": "寺", "reading": "てら" }
+      ],
+      "note": "EP: reversed segment order — LEADING kana anchor + trailing kanji (last-segment-is-kanji special case), instead of the bucket's usual trailing-kana shape."
+    },
+    {
+      "id": "b1",
+      "bucket": "b",
+      "surface": "話し合う",
+      "reading": "はなしあう",
+      "expected": [
+        { "text": "話", "reading": "はな" },
+        { "text": "し" },
+        { "text": "合", "reading": "あ" },
+        { "text": "う" }
+      ],
+      "note": "EP: two kanji segments, two unique single-kana anchors interleaved."
+    },
+    {
+      "id": "b2",
+      "bucket": "b",
+      "surface": "立ち上がる",
+      "reading": "たちあがる",
+      "expected": [
+        { "text": "立", "reading": "た" },
+        { "text": "ち" },
+        { "text": "上", "reading": "あ" },
+        { "text": "がる" }
+      ],
+      "note": "EP: two kanji segments, second anchor is 2-char 'がる'."
+    },
+    {
+      "id": "b3",
+      "bucket": "b",
+      "surface": "引っ越す",
+      "reading": "ひっこす",
+      "expected": [
+        { "text": "引", "reading": "ひ" },
+        { "text": "っ" },
+        { "text": "越", "reading": "こ" },
+        { "text": "す" }
+      ],
+      "note": "Error guessing: 促音 (small tsu) っ as a kana anchor character."
+    },
+    {
+      "id": "b4",
+      "bucket": "b",
+      "surface": "待ち合わせる",
+      "reading": "まちあわせる",
+      "expected": [
+        { "text": "待", "reading": "ま" },
+        { "text": "ち" },
+        { "text": "合", "reading": "あ" },
+        { "text": "わせる" }
+      ],
+      "note": "EP: two kanji segments, second anchor is 3-char 'わせる'."
+    },
+    {
+      "id": "b5",
+      "bucket": "b",
+      "surface": "繰り返す",
+      "reading": "くりかえす",
+      "expected": [
+        { "text": "繰", "reading": "く" },
+        { "text": "り" },
+        { "text": "返", "reading": "かえ" },
+        { "text": "す" }
+      ],
+      "note": "EP: second kanji segment ('返') carries a 2-char reading slice ('かえ')."
+    },
+    {
+      "id": "b6",
+      "bucket": "b",
+      "surface": "申し込み書",
+      "reading": "もうしこみしょ",
+      "expected": [
+        { "text": "申", "reading": "もう" },
+        { "text": "し" },
+        { "text": "込", "reading": "こ" },
+        { "text": "み" },
+        { "text": "書", "reading": "しょ" }
+      ],
+      "note": "BVA: THREE kanji segments chained (申/込/書), last segment is kanji (absorbs remaining slice via the trailing-kanji special case) rather than kana. The anchor 'し' also recurs later in the string ('しょ') but is infeasible at that position (checked by hand-trace), so no ambiguity fires."
+    },
+    {
+      "id": "b7",
+      "bucket": "b",
+      "surface": "会う書く泳ぐ話す勝つ死ぬ遊ぶ読む走る危ない",
+      "reading": "あうかくおよぐはなすかつしぬあそぶよむはしるあぶない",
+      "expected": [
+        { "text": "会", "reading": "あ" },
+        { "text": "う" },
+        { "text": "書", "reading": "か" },
+        { "text": "く" },
+        { "text": "泳", "reading": "およ" },
+        { "text": "ぐ" },
+        { "text": "話", "reading": "はな" },
+        { "text": "す" },
+        { "text": "勝", "reading": "か" },
+        { "text": "つ" },
+        { "text": "死", "reading": "し" },
+        { "text": "ぬ" },
+        { "text": "遊", "reading": "あそ" },
+        { "text": "ぶ" },
+        { "text": "読", "reading": "よ" },
+        { "text": "む" },
+        { "text": "走", "reading": "はし" },
+        { "text": "る" },
+        { "text": "危", "reading": "あぶ" },
+        { "text": "ない" }
+      ],
+      "note": "Synthetic-but-valid 21-char compound chain (all 9 godan-verb okurigana endings + one adjective 'ない' tail) — validates the linear single-forward-pointer scan across 20 segments (10 kanji + 10 kana). Includes ONE near-miss: at the 'ぶ' anchor (遊ぶ), a later 'ぶ' occurs (あぶない's ぶ), but hand-traced feasibility (alternativeIndex + anchorLen + minimalNeedAfter = 23+1+7 = 31 > 26 = readingLen) proves it is NOT feasible, so the guard correctly does not fire and the scan continues to a full mono split. Every anchor read left-to-right is otherwise unique."
+    },
+    {
+      "id": "c1",
+      "bucket": "c",
+      "surface": "今日",
+      "reading": "きょう",
+      "expected": [{ "text": "今日", "reading": "きょう" }],
+      "note": "熟字訓: idiosyncratic whole-word reading, no per-kanji decomposition possible → single group run."
+    },
+    {
+      "id": "c2",
+      "bucket": "c",
+      "surface": "大人",
+      "reading": "おとな",
+      "expected": [{ "text": "大人", "reading": "おとな" }],
+      "note": "熟字訓: おとな bears no relation to 大 (おお/だい) or 人 (ひと/じん) read separately."
+    },
+    {
+      "id": "c3",
+      "bucket": "c",
+      "surface": "明日",
+      "reading": "あした",
+      "expected": [{ "text": "明日", "reading": "あした" }],
+      "note": "熟字訓: standard 訓読み compound reading."
+    },
+    {
+      "id": "c4",
+      "bucket": "c",
+      "surface": "時計",
+      "reading": "とけい",
+      "expected": [{ "text": "時計", "reading": "とけい" }],
+      "note": "熟字訓: 計 alone is not native けい in this pairing's per-char sense; whole-word reading only."
+    },
+    {
+      "id": "c5",
+      "bucket": "c",
+      "surface": "風邪",
+      "reading": "かぜ",
+      "expected": [{ "text": "風邪", "reading": "かぜ" }],
+      "note": "熟字訓: classic idiom reading, no valid per-kanji anchor exists (pure-kanji surface path)."
+    },
+    {
+      "id": "d1",
+      "bucket": "d",
+      "surface": "学校",
+      "reading": "がっこう",
+      "expected": [{ "text": "学校", "reading": "がっこう" }],
+      "note": "No-anchor compound: pure kanji surface, on'yomi compound, no kana segment to anchor on."
+    },
+    {
+      "id": "d2",
+      "bucket": "d",
+      "surface": "図書館",
+      "reading": "としょかん",
+      "expected": [{ "text": "図書館", "reading": "としょかん" }],
+      "note": "No-anchor compound: 3-kanji on'yomi compound."
+    },
+    {
+      "id": "d3",
+      "bucket": "d",
+      "surface": "新幹線",
+      "reading": "しんかんせん",
+      "expected": [{ "text": "新幹線", "reading": "しんかんせん" }],
+      "note": "No-anchor compound: 3-kanji on'yomi compound."
+    },
+    {
+      "id": "d4",
+      "bucket": "d",
+      "surface": "携帯電話",
+      "reading": "けいたいでんわ",
+      "expected": [{ "text": "携帯電話", "reading": "けいたいでんわ" }],
+      "note": "No-anchor compound: 4-kanji on'yomi compound, the longest pure-kanji case in this corpus."
+    },
+    {
+      "id": "d5",
+      "bucket": "d",
+      "surface": "山",
+      "reading": "やま",
+      "expected": [{ "text": "山", "reading": "やま" }],
+      "note": "BVA: shortest possible pure-kanji surface (single glyph) — boundary of the no-kana-segment class."
+    },
+    {
+      "id": "e1",
+      "bucket": "e",
+      "surface": "食べる",
+      "reading": "たべ",
+      "expected": [{ "text": "食べる", "reading": "たべ" }],
+      "note": "Error guessing: reading is missing its tail entirely — anchor 'べる' is absent from 'たべ' → whole-group fallback."
+    },
+    {
+      "id": "e2",
+      "bucket": "e",
+      "surface": "食べる",
+      "reading": "",
+      "expected": [{ "text": "食" }, { "text": "べる" }],
+      "note": "Boundary: empty reading input → bare segment runs (no ruby anywhere), since an empty input carries no ruby."
+    },
+    {
+      "id": "e3",
+      "bucket": "e",
+      "surface": "ケーキ",
+      "reading": "ケーキ",
+      "expected": [{ "text": "ケーキ" }],
+      "note": "Boundary: pure-katakana surface (kana-only) → NO ruby at all, even though a matching reading was supplied — a pure-kana surface never carries ruby."
+    },
+    {
+      "id": "e4",
+      "bucket": "e",
+      "surface": "食べる",
+      "reading": "タベル",
+      "expected": [
+        { "text": "食", "reading": "た" },
+        { "text": "べる" }
+      ],
+      "note": "Error guessing: all-katakana reading input normalizes to hiragana before alignment; output ruby ('た') is display-ready hiragana, identical to case a1's hiragana-input result."
+    },
+    {
+      "id": "e5",
+      "bucket": "e",
+      "surface": "生き生き",
+      "reading": "いきいき",
+      "expected": [
+        { "text": "生", "reading": "い" },
+        { "text": "き" },
+        { "text": "生", "reading": "い" },
+        { "text": "き" }
+      ],
+      "note": "Error guessing: repeated kanji+kana pair. The first 'き' anchor has a later occurrence at index 3, but hand-traced feasibility (alternativeIndex 3 + anchorLen 1 + minimalNeedAfter 2 = 6 > 4 = readingLen) proves it INFEASIBLE — so the guard does not fire and the scan correctly mono-splits both repetitions."
+    },
+    {
+      "id": "e6",
+      "bucket": "e",
+      "surface": "見る見る明日",
+      "reading": "みるみるあした",
+      "expected": [{ "text": "見る見る明日", "reading": "みるみるあした" }],
+      "note": "Boundary + error guessing: a repeated 'る' anchor whose later occurrence IS feasible per the guard's bound (alternativeIndex 3 + anchorLen 1 + minimalNeedAfter 3 = 7, exactly equal to readingLen 7 — the guard's <= boundary hit exactly) → whole-group fallback, never guess between the two placements. Mutation pin: flipping the guard's <= to < would wrongly mono-split this case."
+    },
+    {
+      "id": "e7",
+      "bucket": "e",
+      "surface": "食べる",
+      "reading": "たべるる",
+      "expected": [{ "text": "食べる", "reading": "たべるる" }],
+      "note": "Error guessing: one extra trailing kana glyph beyond what any segment consumes — leftover reading after the last (kana) segment is resolved → whole-group fallback, distinct trigger from e1 (missing anchor) and e9 (empty slice)."
+    },
+    {
+      "id": "e8",
+      "bucket": "e",
+      "surface": "見る明日",
+      "reading": "みる",
+      "expected": [{ "text": "見る明日", "reading": "みる" }],
+      "note": "Error guessing: the trailing kanji segment ('明日') would receive an EMPTY reading slice once 'みる' is fully consumed by the preceding kanji+kana pair → whole-group fallback (the last-segment-kanji empty-slice trigger, distinct from e9's non-last empty-slice trigger)."
+    },
+    {
+      "id": "e9",
+      "bucket": "e",
+      "surface": "着る",
+      "reading": "る",
+      "expected": [{ "text": "着る", "reading": "る" }],
+      "note": "Error guessing: the anchor 'る' sits flush at the reading start (index 0 == pointer 0), leaving the preceding kanji segment ('着') an EMPTY slice → whole-group fallback (afterKanji empty-slice trigger, distinct from e8's last-segment-kanji trigger)."
+    },
+    {
+      "id": "e10",
+      "bucket": "e",
+      "surface": "お寺",
+      "reading": "あおてら",
+      "expected": [{ "text": "お寺", "reading": "あおてら" }],
+      "note": "Error guessing: leading kana anchor 'お' is not flush at the reading's start (an extra 'あ' precedes it) → whole-group fallback, distinct trigger from the afterKanji-flush checks above."
+    },
+    {
+      "id": "e11",
+      "bucket": "e",
+      "surface": "",
+      "reading": "たべる",
+      "expected": [],
+      "note": "Boundary: empty surface → [] regardless of reading content (resolved before any reading check)."
+    },
+    {
+      "id": "e12",
+      "bucket": "e",
+      "surface": "𠮟る",
+      "reading": "しかる",
+      "expected": [
+        { "text": "𠮟", "reading": "しか" },
+        { "text": "る" }
+      ],
+      "note": "Error guessing: 𠮟 (U+20B9F) is a non-BMP kanji (surrogate pair in UTF-16) — verifies codepoint-correct (not UTF-16-code-unit) segmentation keeps the glyph intact as one kanji segment."
+    }
+  ]
+}

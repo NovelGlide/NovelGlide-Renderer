@@ -1,0 +1,27 @@
+# Third-party notices
+
+This repository is licensed under AGPL-3.0-only (see `LICENSE`). The
+components below are not: each keeps its own licence, and the AGPL does not
+apply to it. A build copies the notices of the data files into `dist/dict/`
+next to the data they cover, the licence texts of the bundled packages into
+`dist/licenses/`, and `LICENSE` and this file into `dist/`.
+
+| Component | Where | Licence | Notice |
+|---|---|---|---|
+| foliate-js (John Factotum) | `foliate-js/` (git submodule), bundled into `dist/index.js` | MIT | `foliate-js/LICENSE` |
+| kuromoji.js, as `@sglkc/kuromoji` | npm dependency; its dictionary is copied to `dist/dict/` | Apache-2.0 | `node_modules/@sglkc/kuromoji/LICENSE-2.0.txt`; copied to `dist/dict/LICENSE-2.0-kuromoji.txt` |
+| mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary in `dist/dict/` | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/dict/NOTICE-kuromoji.md` |
+| `zhuyin_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-SA 4.0 (derived from CC-CEDICT; pinyin-pro, MIT, used at build time) | `data/reading-map/NOTICE-zhuyin_reading_map.md` |
+| `taiwan_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-ND 3.0 TW (three dictionaries of the Ministry of Education, R.O.C.; format conversion only) | `data/reading-map/NOTICE-taiwan_reading_map.md` |
+| awilix | npm dependency, bundled | MIT | `node_modules/awilix/LICENSE.md` |
+| zod | npm dependency, bundled | MIT | `node_modules/zod/LICENSE` |
+| core-js | npm dependency, bundled (the polyfills the build adds for iOS 15; CLAUDE.md #44) | MIT | `node_modules/core-js/LICENSE` |
+| construct-style-sheets-polyfill | npm dependency, bundled (constructable stylesheets for iOS before 16.4; CLAUDE.md #44) | MIT | `node_modules/construct-style-sheets-polyfill/LICENSE.md` |
+| async | npm dependency of kuromoji, bundled | MIT | `node_modules/async/LICENSE` |
+| doublearray | npm dependency of kuromoji, bundled | MIT | `node_modules/doublearray/LICENSE.txt` |
+| fflate | npm dependency of kuromoji, bundled | MIT | `node_modules/fflate/LICENSE` |
+
+The two reading maps and the kuromoji dictionary are data files. Anyone who
+redistributes `dist/dict/` must keep these notices with the files. The
+build and test tools in `devDependencies` are not part of the bundle and keep
+their own licences.
