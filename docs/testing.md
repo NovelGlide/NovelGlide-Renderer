@@ -32,10 +32,15 @@
 
 ## Mutation testing
 
-The mutation bar is no Survived or NoCoverage mutant on changed lines in
-`src/**/*.ts`. `npm run mutation` defaults to `--min 80`, looser than the bar;
-pass `--min 100` to hold it. `src/app/index.js` is out of scope. See the header
-of `scripts/mutation.mjs` for the flags.
+Mutation testing is a monthly spot check, not a bar a pull request has to
+pass: on pull requests it cost far more CI time than the bugs it found. CI
+runs it over all of `src/**/*.ts` on the first of each month and on a manual
+dispatch of `.github/workflows/ci.yml`, as a report that never blocks; each
+shard's scores are in the run's summary. Look at the survivors in code where a
+bug would hurt a reader and add a test there when it's worth it; nobody has to
+kill every mutant. `npm run mutation` runs it locally (changed lines since
+`origin/main` by default, `--min 80`). `src/app/index.js` is out of scope. See
+the header of `scripts/mutation.mjs` for the flags.
 
 CI splits the run into shards that run in parallel. `--plan` prints how many
 (one per about 300 lines to mutate, at most 16 and never more than the number
@@ -44,4 +49,4 @@ of files, none when nothing changed), and
 first, by the lines to mutate, into the shard with the fewest lines so far, so
 a file is never split and every shard's score is the one an unsharded run
 gives. The `mutation` job of `.github/workflows/ci.yml` waits for all shards;
-that is the check to require.
+a pull request plans none, so the job passes at once.
