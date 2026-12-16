@@ -45,7 +45,7 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
         try {
             start = view.resolveCFI(highlight.startCfi);
             end = view.resolveCFI(highlight.endCfi);
-        } catch (_error) {
+        } catch {
             // foliate throws untyped errors for a CFI it cannot parse; the
             // highlight stays cleared and Dart gets no answer for it.
             return null;

@@ -181,7 +181,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
     // first paginator in the right column count. Delivering it after `main`
     // instead lets the book render single-column then reflow to spread — the
     // reflow's relocate races an immediate page turn (device-verified flaky).
-    // Captured at [init]; non-null once init has run, which always precedes a
+    // Captured at [initialize]; non-null once initialize has run, which always precedes a
     // `channelReady`. Reuses the `spreadMode` setter (single `setSpreadMode`
     // message).
     final SpreadMode? initialSpreadMode = _spreadMode;
@@ -202,10 +202,10 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
 
   @override
   Future<void> reload() async {
-    // Capture the server URL pinned at init.
+    // Capture the server URL pinned at initialize.
     final Uri? serverUri = _serverUri;
 
-    // Contract guard: reload only follows a completed init, which sets
+    // Contract guard: reload only follows a completed initialize, which sets
     // _serverUri. A null here is a lifecycle bug, not a user condition.
     if (serverUri == null) {
       throw const ReaderRenderFailedException();

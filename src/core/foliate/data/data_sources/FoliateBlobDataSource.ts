@@ -107,7 +107,7 @@ export class FoliateBlobDataSource {
                     ? getBlob(value)
                     : undefined;
                 if (blob !== undefined) {
-                    setSrcdocAsync(this, blob).catch((_error: unknown) => {
+                    setSrcdocAsync(this, blob).catch(() => {
                         writeNativeSrc.call(this, value);
                     });
                     return;

@@ -153,7 +153,7 @@ export class LookupService implements LookupTapListener {
         this._tapController = controller;
 
         this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
-            .catch((_error) => this._reportLookupError());
+            .catch(() => this._reportLookupError());
     }
 
     private _hasPointerMoved(tap: LookupTapEntity): boolean {
