@@ -1672,3 +1672,14 @@ describe('TextMarkNegativeDrawDataSource: a range in a document with no window',
         expect(readNegativeShapes(drawRegistered(range))).toEqual([]);
     });
 });
+
+describe('TextMarkNegativeDrawDataSource.findElementsHoldingText', () => {
+    it('finds no element for text that sits in no element', () => {
+        const text = document.createTextNode('detached');
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, 4);
+
+        expect(textMarkNegativeDrawDataSource.findElementsHoldingText(range)).toEqual([]);
+    });
+});

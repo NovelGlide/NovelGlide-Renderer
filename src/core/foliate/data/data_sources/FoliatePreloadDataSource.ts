@@ -855,10 +855,8 @@ export class FoliatePreloadDataSource {
         laidOut: Promise<FoliatePreloadSlotEntity>,
         readsEnded: SharedSignalEntity,
     ): Promise<void> {
-        let slot: FoliatePreloadSlotEntity;
-        try {
-            slot = await laidOut;
-        } catch (_error) {
+        const slot = await laidOut.catch(() => null);
+        if (slot === null) {
             return;
         }
         await readsEnded.promise;

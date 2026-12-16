@@ -58,7 +58,9 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
         }
         listener.onNoteReadAsync(href, text)
             .finally(() => this._removeLater(view))
-            .catch((_error) => undefined);
+            .catch((error: unknown) => {
+                console.warn('Handling a read note failed', error);
+            });
     }
 
     /**
