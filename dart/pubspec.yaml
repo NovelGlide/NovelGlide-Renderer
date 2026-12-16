@@ -26,7 +26,7 @@ dependencies:
     git:
       url: https://github.com/kai-tw/kai-packages.git
       path: packages/log_system
-      ref: log_system-v0.5.0
+      ref: log_system-v0.6.0
   # Direct, not transitive-via-flutter: `domain/` may use its annotations but
   # may not import `flutter/foundation`.
   meta: ^1.16.0
