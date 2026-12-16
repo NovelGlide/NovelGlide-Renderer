@@ -34,7 +34,7 @@ const ReaderHighlightEntity testHighlightEntity2 = ReaderHighlightEntity(
 // ── Spine ───────────────────────────────────────────────────────────────────
 
 /// A spine of only linear sections, [hrefs] in order.
-ReaderSpineEntity linearReaderSpine(Iterable<String> hrefs) =>
+ReaderSpineEntity buildLinearReaderSpine(Iterable<String> hrefs) =>
     ReaderSpineEntity(
       sections: <ReaderSpineSectionEntity>[
         for (final String href in hrefs)

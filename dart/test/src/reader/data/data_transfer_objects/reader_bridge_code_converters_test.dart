@@ -200,7 +200,7 @@ void main() {
       test('${table.key}: the converter writes exactly the listed codes', () {
         expect(
           table.value,
-          unorderedEquals(_stringsAt(fixture, table.key, 'codes')),
+          unorderedEquals(_readStringsAt(fixture, table.key, 'codes')),
         );
       });
     }
@@ -210,7 +210,7 @@ void main() {
       expect(
         <String, List<String>>{
           for (final String enumName in fixture.keys)
-            enumName: _stringsAt(fixture, enumName, 'neverSent'),
+            enumName: _readStringsAt(fixture, enumName, 'neverSent'),
         },
         <String, List<String>>{
           'ZhReadingMode': <String>['auto'],
@@ -227,12 +227,14 @@ void main() {
 /// The corpus's `enums` object, read from the repository's `test/fixtures/`.
 Map<String, dynamic> _loadFixtureEnums() {
   final Object? document = jsonDecode(
-    RendererCorpora().file('reader_bridge_codes/codes.json').readAsStringSync(),
+    RendererCorpora()
+        .openFile('reader_bridge_codes/codes.json')
+        .readAsStringSync(),
   );
   return (document as Map<String, dynamic>)['enums'] as Map<String, dynamic>;
 }
 
-List<String> _stringsAt(
+List<String> _readStringsAt(
   Map<String, dynamic> enums,
   String enumName,
   String key,

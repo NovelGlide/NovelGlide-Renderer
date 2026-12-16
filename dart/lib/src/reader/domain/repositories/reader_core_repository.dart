@@ -17,24 +17,24 @@ import 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
 
 abstract class ReaderCoreRepository {
   /// Opens the EPUB file at [bookPath] in the renderer.
-  Future<void> init({
+  Future<void> initialize({
     required String bookPath,
     required SpreadMode spreadMode,
     String? pageIdentifier,
     EpubCfi? cfi,
   });
 
-  Future<void> goto({String? pageIdentifier, EpubCfi? cfi});
+  Future<void> goTo({String? pageIdentifier, EpubCfi? cfi});
 
   /// Re-attempt the current book's render in place after a render failure:
   /// re-arm the load-done signal and reload the WebView page on the existing
   /// controller + still-running server (a fresh renderer bootstrap). Throws
-  /// [ReaderRenderFailedException] on the same terms as [init].
+  /// [ReaderRenderFailedException] on the same terms as [initialize].
   Future<void> reload();
 
-  Future<void> nextPage();
+  Future<void> goToNextPage();
 
-  Future<void> previousPage();
+  Future<void> goToPreviousPage();
 
   /// Up to [count] consecutive sentences of the spine section named
   /// [sectionHref] (its decoded container-relative file name), from the one holding the first read character not before
@@ -242,7 +242,7 @@ abstract class ReaderCoreRepository {
   /// showing content (a dead in-text link / broken TOC target). Carries no
   /// payload — the current page is preserved; the UI shows a transient
   /// notice. Distinct from an initial-load failure, which surfaces as a
-  /// thrown [ReaderRenderFailedException] from [init].
+  /// thrown [ReaderRenderFailedException] from [initialize].
   Stream<void> get onNavigationFailed;
 
   /// Emits why a chapter the reader navigated to could not be read, so it

@@ -36,7 +36,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapp
 
 const String _cfiString = 'epubcfi(/6/4[chapter_03.xhtml]!/4/2/1:0)';
 
-Map<String, dynamic> _rectJson() => <String, dynamic>{
+Map<String, dynamic> _buildRectJson() => <String, dynamic>{
   'x': 10.0,
   'y': 20.0,
   'width': 30.0,
@@ -132,7 +132,7 @@ void main() {
         'surface': '茶',
         'cfi': _cfiString,
         'lang': 'zh',
-        'rect': _rectJson(),
+        'rect': _buildRectJson(),
       };
 
       expect(() => ReaderWordTappedDataDto.fromJson(payload), returnsNormally);
@@ -153,7 +153,7 @@ void main() {
           'surface': '行く',
           'cfi': _cfiString,
           'lang': 'ja',
-          'rect': _rectJson(),
+          'rect': _buildRectJson(),
           'runs': <Map<String, dynamic>>[
             <String, dynamic>{'text': '行', 'reading': 'ゆ'},
             <String, dynamic>{'text': 'く'},
@@ -181,7 +181,7 @@ void main() {
         'surface': '行く',
         'cfi': _cfiString,
         'lang': 'ja',
-        'rect': _rectJson(),
+        'rect': _buildRectJson(),
         'runs': <Map<String, dynamic>>[
           <String, dynamic>{'text': '行', 'reading': 'ゆ'},
           <String, dynamic>{'text': 'く'},
@@ -210,7 +210,7 @@ void main() {
         'surface': '茶',
         'cfi': _cfiString,
         'lang': 'zh',
-        'rect': _rectJson(),
+        'rect': _buildRectJson(),
       };
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
@@ -230,7 +230,7 @@ void main() {
           'surface': '行く',
           'cfi': _cfiString,
           'lang': 'ja',
-          'rect': _rectJson(),
+          'rect': _buildRectJson(),
         };
 
         expect(
@@ -247,7 +247,7 @@ void main() {
         'surface': '茶',
         'cfi': _cfiString,
         'lang': 'zh',
-        'rect': _rectJson(),
+        'rect': _buildRectJson(),
       };
 
       expect(
@@ -266,7 +266,7 @@ void main() {
         'surface': '行く',
         'cfi': _cfiString,
         'lang': 'ja',
-        'rect': _rectJson(),
+        'rect': _buildRectJson(),
         'readingPerChar': <String>['ギョウ'],
         'reading': 'いく',
         'runs': <Map<String, dynamic>>[

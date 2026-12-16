@@ -22,7 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 
-EpubCfi _cfi(String suffix) => EpubCfi(
+EpubCfi _buildCfi(String suffix) => EpubCfi(
   cfiString: 'epubcfi(/6/4[chapter_01.xhtml]!/4/2/1:$suffix)',
   chapterIdRef: 'chapter_$suffix',
 );
@@ -42,7 +42,7 @@ ReaderSetStateEntity _build({
   return ReaderSetStateEntity(
     breadcrumb: breadcrumb,
     chapterIdentifier: chapterIdentifier,
-    startCfi: startCfi ?? _cfi('1'),
+    startCfi: startCfi ?? _buildCfi('1'),
     chapterCurrentPage: chapterCurrentPage,
     chapterTotalPage: chapterTotalPage,
     atStart: atStart,
@@ -77,8 +77,8 @@ void main() {
     test('TC-RSSD-04 [Mutation]: differing only in startCfi makes instances '
         'unequal', () {
       expect(
-        _build(startCfi: _cfi('1')),
-        isNot(equals(_build(startCfi: _cfi('9')))),
+        _build(startCfi: _buildCfi('1')),
+        isNot(equals(_build(startCfi: _buildCfi('9')))),
       );
     });
 
@@ -133,11 +133,11 @@ void main() {
   });
 
   group('ReaderSetStateEntity.copyWith', () {
-    ReaderSetStateEntity original() => _build();
+    ReaderSetStateEntity buildOriginal() => _build();
 
     test('TC-RSSD-13 [EP]: copyWith() with no args keeps every field — all '
         'ten `?? this.field` fallback branches', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith();
 
@@ -146,7 +146,7 @@ void main() {
 
     test('TC-RSSD-14 [Mutation]: copyWith(breadcrumb:) overrides only '
         'breadcrumb', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(
         breadcrumb: 'New Breadcrumb',
@@ -158,7 +158,7 @@ void main() {
 
     test('TC-RSSD-15 [Mutation]: copyWith(chapterIdentifier:) overrides '
         'only chapterIdentifier', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(
         chapterIdentifier: 'chapter_02',
@@ -170,8 +170,8 @@ void main() {
 
     test('TC-RSSD-16 [Mutation]: copyWith(startCfi:) overrides only '
         'startCfi', () {
-      final ReaderSetStateEntity base = original();
-      final EpubCfi nextCfi = _cfi('9');
+      final ReaderSetStateEntity base = buildOriginal();
+      final EpubCfi nextCfi = _buildCfi('9');
 
       final ReaderSetStateEntity copy = base.copyWith(startCfi: nextCfi);
 
@@ -182,7 +182,7 @@ void main() {
     test('TC-RSSD-17 [Mutation]: copyWith(chapterCurrentPage:) overrides '
         'only chapterCurrentPage, not chapterTotalPage (kills a swapped-'
         'field mutant)', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(chapterCurrentPage: 7);
 
@@ -193,7 +193,7 @@ void main() {
     test('TC-RSSD-18 [Mutation]: copyWith(chapterTotalPage:) overrides only '
         'chapterTotalPage, not chapterCurrentPage (kills a swapped-field '
         'mutant)', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(chapterTotalPage: 20);
 
@@ -203,7 +203,7 @@ void main() {
 
     test('TC-RSSD-20 [Mutation]: copyWith(atStart:) overrides only atStart, '
         'not atEnd (kills a swapped-field mutant)', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(atStart: true);
 
@@ -213,7 +213,7 @@ void main() {
 
     test('TC-RSSD-21 [Mutation]: copyWith(atEnd:) overrides only atEnd, not '
         'atStart (kills a swapped-field mutant)', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(atEnd: true);
 
@@ -223,7 +223,7 @@ void main() {
 
     test('TC-RSSD-22 [Mutation]: copyWith(actualColumnCount:) overrides '
         'only actualColumnCount', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(actualColumnCount: 2);
 
@@ -233,7 +233,7 @@ void main() {
 
     test('TC-RSSD-23 [Mutation]: copyWith(canSpread:) overrides only '
         'canSpread', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(canSpread: false);
 
@@ -243,7 +243,7 @@ void main() {
 
     test('TC-RSSD-24 [Mutation]: copyWith(bookFraction:) overrides only '
         'bookFraction', () {
-      final ReaderSetStateEntity base = original();
+      final ReaderSetStateEntity base = buildOriginal();
 
       final ReaderSetStateEntity copy = base.copyWith(bookFraction: 0.75);
 

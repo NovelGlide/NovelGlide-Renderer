@@ -134,7 +134,7 @@ void main() {
       test('nextPage should send nextPage message', () async {
         when(() => mockDataSource.send(any())).thenReturn(null);
 
-        await repo.nextPage();
+        await repo.goToNextPage();
 
         verify(
           () =>
@@ -145,7 +145,7 @@ void main() {
       test('previousPage should send prevPage message', () async {
         when(() => mockDataSource.send(any())).thenReturn(null);
 
-        await repo.previousPage();
+        await repo.goToPreviousPage();
 
         verify(
           () =>
@@ -156,7 +156,7 @@ void main() {
       test('goto should send goto message with cfi', () async {
         when(() => mockDataSource.send(any())).thenReturn(null);
 
-        await repo.goto(cfi: testCfi);
+        await repo.goTo(cfi: testCfi);
 
         verify(
           () => mockDataSource.send(
@@ -269,7 +269,10 @@ void main() {
           'returned server URI', () async {
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
 
-        await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: SpreadMode.single,
+        );
 
         verify(() => mockServerRepository.start('book-1')).called(1);
         verify(() => mockDataSource.loadPage(serverUri)).called(1);
@@ -290,7 +293,10 @@ void main() {
           'origin while admitting the reader server origin', () async {
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
 
-        await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: SpreadMode.single,
+        );
 
         final List<dynamic> captured = verify(
           () => mockController.setNavigationDelegate(captureAny()),
@@ -355,7 +361,10 @@ void main() {
       test('TC-RCWV-7 [State Transition]: reload() after init() re-loads the '
           'SAME server URI without restarting the server', () async {
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: SpreadMode.single,
+        );
 
         await repo.reload();
 
@@ -400,7 +409,7 @@ void main() {
           'once', () async {
         when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(
+        await repo.initialize(
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: SpreadMode.single,
@@ -425,7 +434,7 @@ void main() {
         () async {
           when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
           final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-          await repo.init(
+          await repo.initialize(
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             cfi: testCfi,
@@ -452,7 +461,7 @@ void main() {
           when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
           final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
 
-          await repo.init(
+          await repo.initialize(
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: SpreadMode.single,
@@ -477,7 +486,7 @@ void main() {
           });
           final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
 
-          final Future<void> initFuture = repo.init(
+          final Future<void> initFuture = repo.initialize(
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: SpreadMode.single,
@@ -492,7 +501,7 @@ void main() {
           'the original destination', () async {
         when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(
+        await repo.initialize(
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: SpreadMode.single,
@@ -539,7 +548,7 @@ void main() {
         () async {
           when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
           final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-          await repo.init(
+          await repo.initialize(
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: SpreadMode.spread,
@@ -572,7 +581,7 @@ void main() {
           'bootstrap the same way `_destination` does', () async {
         when(() => mockDataSource.loadPage(any())).thenAnswer((_) async {});
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(
+        await repo.initialize(
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: SpreadMode.single,
@@ -636,7 +645,10 @@ void main() {
         when(() => mockDataSource.dispose()).thenAnswer((_) async {});
         when(() => mockServerRepository.stop()).thenAnswer((_) async {});
         repo = buildRepo();
-        await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: SpreadMode.single,
+        );
       });
 
       test('names each section by the title the renderer sent for it, the '
@@ -723,7 +735,10 @@ void main() {
           when(() => mockServerRepository.stop()).thenAnswer((_) async {});
 
           final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-          await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+          await repo.initialize(
+            bookPath: 'book-1',
+            spreadMode: SpreadMode.single,
+          );
           expect(mockDataSource.onReadyController.hasListener, isTrue);
 
           await repo.dispose();
@@ -751,7 +766,7 @@ void main() {
         when(() => mockServerRepository.stop()).thenAnswer((_) async {});
 
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(
+        await repo.initialize(
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: SpreadMode.single,
@@ -789,7 +804,10 @@ void main() {
         ).thenAnswer((_) async {});
 
         final ReaderCoreWebViewRepositoryImpl repo = buildRepo();
-        await repo.init(bookPath: 'book-1', spreadMode: SpreadMode.single);
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: SpreadMode.single,
+        );
 
         final List<dynamic> captured = verify(
           () => mockController.setNavigationDelegate(captureAny()),
@@ -952,7 +970,7 @@ void main() {
         'TC-RCWV-55 [Decision table]: goto(pageIdentifier only) forwards the '
         'page identifier as the destination',
         () async {
-          await repo.goto(pageIdentifier: 'chapter-3');
+          await repo.goTo(pageIdentifier: 'chapter-3');
 
           verify(
             () => mockDataSource.send(
@@ -966,7 +984,7 @@ void main() {
         'TC-RCWV-56 [Decision table]: goto(cfi + pageIdentifier) prefers the '
         'cfi — the precise anchor wins over the coarse one',
         () async {
-          await repo.goto(pageIdentifier: 'chapter-3', cfi: testCfi);
+          await repo.goTo(pageIdentifier: 'chapter-3', cfi: testCfi);
 
           verify(
             () => mockDataSource.send(
@@ -980,7 +998,7 @@ void main() {
       // destination rather than the repository substituting one.
       test('TC-RCWV-57 [Boundary]: goto() with neither anchor sends a null '
           'destination', () async {
-        await repo.goto();
+        await repo.goTo();
 
         verify(
           () => mockDataSource.send(const ReaderWebMessageDto(route: 'goto')),

@@ -28,12 +28,6 @@ bundles: [core, flutter, clean_arch, log_system]
 areas:
   production:
     paths: ["lib/**"]
-    disable:
-      # dart_lints 0.12.0's verb rule reports 5 names in lib/ and 17 in test/.
-      # Four are the public ReaderCoreRepository (init, goto, nextPage,
-      # previousPage): renaming them breaks every consumer, so the rule stays
-      # off in both areas and the rest are renamed with them in one pass.
-      - function_verb_naming
 
   test:
     paths: ["test/**"]
@@ -54,7 +48,6 @@ areas:
       # A test file is named for its SUBJECT, and the fakes it declares live
       # only inside it: nobody navigates to a test-local fake by filename.
       - public_class_names_its_file
-      - function_verb_naming
 
 options:
   # Every layered folder sits under `lib/src/<name>/{data,domain}/`. The
