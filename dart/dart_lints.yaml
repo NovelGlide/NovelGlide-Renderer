@@ -29,10 +29,10 @@ areas:
   production:
     paths: ["lib/**"]
     disable:
-      # dart_lints 0.12.0's verb rule reports 4 names here, all on the public
-      # ReaderCoreRepository (init, goto, nextPage, previousPage), and 18 in
-      # test/. Renaming the public ones breaks the app, so the rule stays off in
-      # both areas until the renames land with the app's.
+      # dart_lints 0.12.0's verb rule reports 5 names in lib/ and 17 in test/.
+      # Four are the public ReaderCoreRepository (init, goto, nextPage,
+      # previousPage): renaming them breaks every consumer, so the rule stays
+      # off in both areas and the rest are renamed with them in one pass.
       - function_verb_naming
 
   test:
