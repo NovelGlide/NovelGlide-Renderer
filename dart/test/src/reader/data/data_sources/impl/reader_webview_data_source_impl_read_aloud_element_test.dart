@@ -17,7 +17,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
@@ -45,7 +45,7 @@ void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     registerFallbackValue(Uri.parse('http://localhost:8080/'));
-    registerFallbackValue(Colors.transparent);
+    registerFallbackValue(const Color(0x00000000));
     registerFallbackValue(JavaScriptMode.unrestricted);
   });
 

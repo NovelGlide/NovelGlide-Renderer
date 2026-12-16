@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_element_range_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_element_range_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudElementRangeDtoCopyWith<ReaderReadAloudElementRangeDto> get copy
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudElementRangeDto&&(identical(other.elementId, elementId) || other.elementId == elementId)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length));
+  final _this = this as ReaderReadAloudElementRangeDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudElementRangeDto&&(identical(other.elementId, _this.elementId) || other.elementId == _this.elementId)&&(identical(other.startCfi, _this.startCfi) || other.startCfi == _this.startCfi)&&(identical(other.endCfi, _this.endCfi) || other.endCfi == _this.endCfi)&&(identical(other.length, _this.length) || other.length == _this.length));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,elementId,startCfi,endCfi,length);
+int get hashCode {
+  final _this = this as ReaderReadAloudElementRangeDto;
+  return Object.hash(runtimeType,_this.elementId,_this.startCfi,_this.endCfi,_this.length);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudElementRangeDto(elementId: $elementId, startCfi: $startCfi, endCfi: $endCfi, length: $length)';
+  final _this = this as ReaderReadAloudElementRangeDto;
+  return 'ReaderReadAloudElementRangeDto(elementId: ${_this.elementId}, startCfi: ${_this.startCfi}, endCfi: ${_this.endCfi}, length: ${_this.length})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudElementRangeDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudElementRangeDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? elementId = null,Object? startCfi = null,Object? endCfi = null,Object? length = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudElementRangeDto(
 elementId: null == elementId ? _self.elementId : elementId // ignore: cast_nullable_to_non_nullable
 as String,startCfi: null == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
 as String,endCfi: null == endCfi ? _self.endCfi : endCfi // ignore: cast_nullable_to_non_nullable
@@ -228,16 +234,18 @@ _$ReaderReadAloudElementRangeDtoCopyWith<_ReaderReadAloudElementRangeDto> get co
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudElementRangeDto&&(identical(other.elementId, elementId) || other.elementId == elementId)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudElementRangeDto&&(identical(other.elementId, elementId) || other.elementId == elementId)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,elementId,startCfi,endCfi,length);
+int get hashCode {
+    return Object.hash(runtimeType,elementId,startCfi,endCfi,length);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudElementRangeDto(elementId: $elementId, startCfi: $startCfi, endCfi: $endCfi, length: $length)';
+    return 'ReaderReadAloudElementRangeDto(elementId: $elementId, startCfi: $startCfi, endCfi: $endCfi, length: $length)';
 }
 
 

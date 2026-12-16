@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_set_state_data_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_set_state_data_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderSetStateDataDtoCopyWith<ReaderSetStateDataDto> get copyWith => _$ReaderSe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderSetStateDataDto&&(identical(other.breadcrumb, breadcrumb) || other.breadcrumb == breadcrumb)&&(identical(other.chapterIdentifier, chapterIdentifier) || other.chapterIdentifier == chapterIdentifier)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.chapterCurrentPage, chapterCurrentPage) || other.chapterCurrentPage == chapterCurrentPage)&&(identical(other.chapterTotalPage, chapterTotalPage) || other.chapterTotalPage == chapterTotalPage)&&(identical(other.atStart, atStart) || other.atStart == atStart)&&(identical(other.atEnd, atEnd) || other.atEnd == atEnd)&&(identical(other.actualColumnCount, actualColumnCount) || other.actualColumnCount == actualColumnCount)&&(identical(other.canSpread, canSpread) || other.canSpread == canSpread)&&(identical(other.bookFraction, bookFraction) || other.bookFraction == bookFraction));
+  final _this = this as ReaderSetStateDataDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderSetStateDataDto&&(identical(other.breadcrumb, _this.breadcrumb) || other.breadcrumb == _this.breadcrumb)&&(identical(other.chapterIdentifier, _this.chapterIdentifier) || other.chapterIdentifier == _this.chapterIdentifier)&&(identical(other.startCfi, _this.startCfi) || other.startCfi == _this.startCfi)&&(identical(other.chapterCurrentPage, _this.chapterCurrentPage) || other.chapterCurrentPage == _this.chapterCurrentPage)&&(identical(other.chapterTotalPage, _this.chapterTotalPage) || other.chapterTotalPage == _this.chapterTotalPage)&&(identical(other.atStart, _this.atStart) || other.atStart == _this.atStart)&&(identical(other.atEnd, _this.atEnd) || other.atEnd == _this.atEnd)&&(identical(other.actualColumnCount, _this.actualColumnCount) || other.actualColumnCount == _this.actualColumnCount)&&(identical(other.canSpread, _this.canSpread) || other.canSpread == _this.canSpread)&&(identical(other.bookFraction, _this.bookFraction) || other.bookFraction == _this.bookFraction));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,breadcrumb,chapterIdentifier,startCfi,chapterCurrentPage,chapterTotalPage,atStart,atEnd,actualColumnCount,canSpread,bookFraction);
+int get hashCode {
+  final _this = this as ReaderSetStateDataDto;
+  return Object.hash(runtimeType,_this.breadcrumb,_this.chapterIdentifier,_this.startCfi,_this.chapterCurrentPage,_this.chapterTotalPage,_this.atStart,_this.atEnd,_this.actualColumnCount,_this.canSpread,_this.bookFraction);
+}
 
 @override
 String toString() {
-  return 'ReaderSetStateDataDto(breadcrumb: $breadcrumb, chapterIdentifier: $chapterIdentifier, startCfi: $startCfi, chapterCurrentPage: $chapterCurrentPage, chapterTotalPage: $chapterTotalPage, atStart: $atStart, atEnd: $atEnd, actualColumnCount: $actualColumnCount, canSpread: $canSpread, bookFraction: $bookFraction)';
+  final _this = this as ReaderSetStateDataDto;
+  return 'ReaderSetStateDataDto(breadcrumb: ${_this.breadcrumb}, chapterIdentifier: ${_this.chapterIdentifier}, startCfi: ${_this.startCfi}, chapterCurrentPage: ${_this.chapterCurrentPage}, chapterTotalPage: ${_this.chapterTotalPage}, atStart: ${_this.atStart}, atEnd: ${_this.atEnd}, actualColumnCount: ${_this.actualColumnCount}, canSpread: ${_this.canSpread}, bookFraction: ${_this.bookFraction})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderSetStateDataDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderSetStateDataDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? breadcrumb = freezed,Object? chapterIdentifier = freezed,Object? startCfi = freezed,Object? chapterCurrentPage = freezed,Object? chapterTotalPage = freezed,Object? atStart = freezed,Object? atEnd = freezed,Object? actualColumnCount = freezed,Object? canSpread = freezed,Object? bookFraction = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderSetStateDataDto(
 breadcrumb: freezed == breadcrumb ? _self.breadcrumb : breadcrumb // ignore: cast_nullable_to_non_nullable
 as String?,chapterIdentifier: freezed == chapterIdentifier ? _self.chapterIdentifier : chapterIdentifier // ignore: cast_nullable_to_non_nullable
 as String?,startCfi: freezed == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
@@ -245,16 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderSetStateDataDto&&(identical(other.breadcrumb, breadcrumb) || other.breadcrumb == breadcrumb)&&(identical(other.chapterIdentifier, chapterIdentifier) || other.chapterIdentifier == chapterIdentifier)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.chapterCurrentPage, chapterCurrentPage) || other.chapterCurrentPage == chapterCurrentPage)&&(identical(other.chapterTotalPage, chapterTotalPage) || other.chapterTotalPage == chapterTotalPage)&&(identical(other.atStart, atStart) || other.atStart == atStart)&&(identical(other.atEnd, atEnd) || other.atEnd == atEnd)&&(identical(other.actualColumnCount, actualColumnCount) || other.actualColumnCount == actualColumnCount)&&(identical(other.canSpread, canSpread) || other.canSpread == canSpread)&&(identical(other.bookFraction, bookFraction) || other.bookFraction == bookFraction));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderSetStateDataDto&&(identical(other.breadcrumb, breadcrumb) || other.breadcrumb == breadcrumb)&&(identical(other.chapterIdentifier, chapterIdentifier) || other.chapterIdentifier == chapterIdentifier)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.chapterCurrentPage, chapterCurrentPage) || other.chapterCurrentPage == chapterCurrentPage)&&(identical(other.chapterTotalPage, chapterTotalPage) || other.chapterTotalPage == chapterTotalPage)&&(identical(other.atStart, atStart) || other.atStart == atStart)&&(identical(other.atEnd, atEnd) || other.atEnd == atEnd)&&(identical(other.actualColumnCount, actualColumnCount) || other.actualColumnCount == actualColumnCount)&&(identical(other.canSpread, canSpread) || other.canSpread == canSpread)&&(identical(other.bookFraction, bookFraction) || other.bookFraction == bookFraction));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,breadcrumb,chapterIdentifier,startCfi,chapterCurrentPage,chapterTotalPage,atStart,atEnd,actualColumnCount,canSpread,bookFraction);
+int get hashCode {
+    return Object.hash(runtimeType,breadcrumb,chapterIdentifier,startCfi,chapterCurrentPage,chapterTotalPage,atStart,atEnd,actualColumnCount,canSpread,bookFraction);
+}
 
 @override
 String toString() {
-  return 'ReaderSetStateDataDto(breadcrumb: $breadcrumb, chapterIdentifier: $chapterIdentifier, startCfi: $startCfi, chapterCurrentPage: $chapterCurrentPage, chapterTotalPage: $chapterTotalPage, atStart: $atStart, atEnd: $atEnd, actualColumnCount: $actualColumnCount, canSpread: $canSpread, bookFraction: $bookFraction)';
+    return 'ReaderSetStateDataDto(breadcrumb: $breadcrumb, chapterIdentifier: $chapterIdentifier, startCfi: $startCfi, chapterCurrentPage: $chapterCurrentPage, chapterTotalPage: $chapterTotalPage, atStart: $atStart, atEnd: $atEnd, actualColumnCount: $actualColumnCount, canSpread: $canSpread, bookFraction: $bookFraction)';
 }
 
 

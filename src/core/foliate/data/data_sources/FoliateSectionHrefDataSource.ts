@@ -49,7 +49,7 @@ export class FoliateSectionHrefDataSource {
         try {
             decodeURI(href);
             return true;
-        } catch {
+        } catch (_error) {
             return false;
         }
     }

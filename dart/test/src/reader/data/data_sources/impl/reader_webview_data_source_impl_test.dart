@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -88,7 +88,7 @@ void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     registerFallbackValue(Uri.parse('http://localhost:8080/'));
-    registerFallbackValue(Colors.transparent);
+    registerFallbackValue(const Color(0x00000000));
     registerFallbackValue(JavaScriptMode.unrestricted);
   });
 
@@ -198,7 +198,7 @@ void main() {
       expect(dataSource, isNotNull);
 
       verify(
-        () => mockController.setBackgroundColor(Colors.transparent),
+        () => mockController.setBackgroundColor(const Color(0x00000000)),
       ).called(1);
     });
 

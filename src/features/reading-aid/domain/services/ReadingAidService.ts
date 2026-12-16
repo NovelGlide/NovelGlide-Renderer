@@ -396,7 +396,7 @@ export class ReadingAidService {
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        this._annotateDocAsync(doc, overlayer).catch(() => this._reportAnnotateError());
+        this._annotateDocAsync(doc, overlayer).catch((_error) => this._reportAnnotateError());
     }
 
     /** Remove just this doc's reading overlays (leaves highlights untouched). */
@@ -674,7 +674,7 @@ export class ReadingAidService {
     ): Promise<void> {
         try {
             await finder.loadTableAsync();
-        } catch {
+        } catch (_error) {
             this._reportError();
         }
     }

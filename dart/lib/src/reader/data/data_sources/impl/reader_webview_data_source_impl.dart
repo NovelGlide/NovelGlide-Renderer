@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
@@ -46,7 +46,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     );
 
     controller.enableZoom(false);
-    controller.setBackgroundColor(Colors.transparent);
+    // Transparent: the host paints the page behind the WebView.
+    controller.setBackgroundColor(const Color(0x00000000));
     controller.setJavaScriptMode(JavaScriptMode.unrestricted);
     controller.addJavaScriptChannel(
       _channelName,

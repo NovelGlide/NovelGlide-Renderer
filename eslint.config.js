@@ -105,6 +105,10 @@ export default tseslint.config(
                 vars: 'all',
                 args: 'after-used',
                 ignoreRestSiblings: true,
+                // A leading underscore marks an error dropped on purpose, the
+                // way `@kai-tw/no-empty-catch` asks for it.
+                argsIgnorePattern: '^_',
+                caughtErrorsIgnorePattern: '^_',
             }],
 
             'no-use-before-define': 'off',

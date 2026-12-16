@@ -858,7 +858,7 @@ export class FoliatePreloadDataSource {
         let slot: FoliatePreloadSlotEntity;
         try {
             slot = await laidOut;
-        } catch {
+        } catch (_error) {
             return;
         }
         await readsEnded.promise;

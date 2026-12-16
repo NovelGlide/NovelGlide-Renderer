@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_sentences_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_sentences_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudSentencesDtoCopyWith<ReaderReadAloudSentencesDto> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudSentencesDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&const DeepCollectionEquality().equals(other.sentences, sentences)&&(identical(other.readFromOffset, readFromOffset) || other.readFromOffset == readFromOffset)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart)&&(identical(other.isSectionEnd, isSectionEnd) || other.isSectionEnd == isSectionEnd));
+  final _this = this as ReaderReadAloudSentencesDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudSentencesDto&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&const DeepCollectionEquality().equals(other.sentences, _this.sentences)&&(identical(other.readFromOffset, _this.readFromOffset) || other.readFromOffset == _this.readFromOffset)&&(identical(other.isSectionStart, _this.isSectionStart) || other.isSectionStart == _this.isSectionStart)&&(identical(other.isSectionEnd, _this.isSectionEnd) || other.isSectionEnd == _this.isSectionEnd));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,const DeepCollectionEquality().hash(sentences),readFromOffset,isSectionStart,isSectionEnd);
+int get hashCode {
+  final _this = this as ReaderReadAloudSentencesDto;
+  return Object.hash(runtimeType,_this.requestId,const DeepCollectionEquality().hash(_this.sentences),_this.readFromOffset,_this.isSectionStart,_this.isSectionEnd);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudSentencesDto(requestId: $requestId, sentences: $sentences, readFromOffset: $readFromOffset, isSectionStart: $isSectionStart, isSectionEnd: $isSectionEnd)';
+  final _this = this as ReaderReadAloudSentencesDto;
+  return 'ReaderReadAloudSentencesDto(requestId: ${_this.requestId}, sentences: ${_this.sentences}, readFromOffset: ${_this.readFromOffset}, isSectionStart: ${_this.isSectionStart}, isSectionEnd: ${_this.isSectionEnd})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudSentencesDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudSentencesDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? sentences = null,Object? readFromOffset = null,Object? isSectionStart = null,Object? isSectionEnd = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudSentencesDto(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,sentences: null == sentences ? _self.sentences : sentences // ignore: cast_nullable_to_non_nullable
 as List<ReaderReadAloudSentenceDto>,readFromOffset: null == readFromOffset ? _self.readFromOffset : readFromOffset // ignore: cast_nullable_to_non_nullable
@@ -211,7 +217,7 @@ return $default(_that.requestId,_that.sentences,_that.readFromOffset,_that.isSec
 @JsonSerializable(createToJson: false)
 
 class _ReaderReadAloudSentencesDto extends ReaderReadAloudSentencesDto {
-  const _ReaderReadAloudSentencesDto({required this.requestId, required final  List<ReaderReadAloudSentenceDto> sentences, required this.readFromOffset, required this.isSectionStart, required this.isSectionEnd}): _sentences = sentences,super._();
+  const _ReaderReadAloudSentencesDto({required this.requestId, required  List<ReaderReadAloudSentenceDto> sentences, required this.readFromOffset, required this.isSectionStart, required this.isSectionEnd}): _sentences = sentences,super._();
   factory _ReaderReadAloudSentencesDto.fromJson(Map<String, dynamic> json) => _$ReaderReadAloudSentencesDtoFromJson(json);
 
 @override final  String requestId;
@@ -236,16 +242,18 @@ _$ReaderReadAloudSentencesDtoCopyWith<_ReaderReadAloudSentencesDto> get copyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudSentencesDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&const DeepCollectionEquality().equals(other._sentences, _sentences)&&(identical(other.readFromOffset, readFromOffset) || other.readFromOffset == readFromOffset)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart)&&(identical(other.isSectionEnd, isSectionEnd) || other.isSectionEnd == isSectionEnd));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudSentencesDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&const DeepCollectionEquality().equals(other.sentences, _sentences)&&(identical(other.readFromOffset, readFromOffset) || other.readFromOffset == readFromOffset)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart)&&(identical(other.isSectionEnd, isSectionEnd) || other.isSectionEnd == isSectionEnd));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,const DeepCollectionEquality().hash(_sentences),readFromOffset,isSectionStart,isSectionEnd);
+int get hashCode {
+    return Object.hash(runtimeType,requestId,const DeepCollectionEquality().hash(_sentences),readFromOffset,isSectionStart,isSectionEnd);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudSentencesDto(requestId: $requestId, sentences: $sentences, readFromOffset: $readFromOffset, isSectionStart: $isSectionStart, isSectionEnd: $isSectionEnd)';
+    return 'ReaderReadAloudSentencesDto(requestId: $requestId, sentences: $sentences, readFromOffset: $readFromOffset, isSectionStart: $isSectionStart, isSectionEnd: $isSectionEnd)';
 }
 
 

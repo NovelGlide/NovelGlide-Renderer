@@ -121,7 +121,7 @@ export class ImageTapImageRepositoryImpl implements ImageTapImageRepository {
         // return it as-is so the fetch fallback surfaces a clean miss, not a throw.
         try {
             return new URL(href, image.ownerDocument.baseURI).href;
-        } catch {
+        } catch (_error) {
             return href;
         }
     }

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_page_turn_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_page_turn_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudPageTurnDtoCopyWith<ReaderReadAloudPageTurnDto> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudPageTurnDto&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.pageStartCfi, pageStartCfi) || other.pageStartCfi == pageStartCfi));
+  final _this = this as ReaderReadAloudPageTurnDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudPageTurnDto&&(identical(other.offset, _this.offset) || other.offset == _this.offset)&&(identical(other.pageStartCfi, _this.pageStartCfi) || other.pageStartCfi == _this.pageStartCfi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,offset,pageStartCfi);
+int get hashCode {
+  final _this = this as ReaderReadAloudPageTurnDto;
+  return Object.hash(runtimeType,_this.offset,_this.pageStartCfi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudPageTurnDto(offset: $offset, pageStartCfi: $pageStartCfi)';
+  final _this = this as ReaderReadAloudPageTurnDto;
+  return 'ReaderReadAloudPageTurnDto(offset: ${_this.offset}, pageStartCfi: ${_this.pageStartCfi})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudPageTurnDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudPageTurnDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? offset = null,Object? pageStartCfi = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudPageTurnDto(
 offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
 as int,pageStartCfi: null == pageStartCfi ? _self.pageStartCfi : pageStartCfi // ignore: cast_nullable_to_non_nullable
 as String,
@@ -224,16 +230,18 @@ _$ReaderReadAloudPageTurnDtoCopyWith<_ReaderReadAloudPageTurnDto> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudPageTurnDto&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.pageStartCfi, pageStartCfi) || other.pageStartCfi == pageStartCfi));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudPageTurnDto&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.pageStartCfi, pageStartCfi) || other.pageStartCfi == pageStartCfi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,offset,pageStartCfi);
+int get hashCode {
+    return Object.hash(runtimeType,offset,pageStartCfi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudPageTurnDto(offset: $offset, pageStartCfi: $pageStartCfi)';
+    return 'ReaderReadAloudPageTurnDto(offset: $offset, pageStartCfi: $pageStartCfi)';
 }
 
 
