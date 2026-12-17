@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # The monthly mutation spot check (see the mutation jobs below).
+  schedule:
+    - cron: '0 3 1 * *'
 
 permissions:
   contents: read
@@ -108,6 +111,10 @@ jobs:
 
   # Decides, once, what each event mutates. The plan needs only Node's
   # built-in modules and git, so there is no `npm ci`.
+  #
+  # Mutation testing no longer runs on pull requests: it cost far more CI
+  # time than it found bugs. It runs once a month (the schedule above) and on
+  # a manual dispatch, over all of `src/`, as a report that never blocks.
   mutation-plan:
     runs-on: ubuntu-latest
     outputs:
@@ -128,11 +135,9 @@ jobs:
         id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           case "$EVENT_NAME" in
-            pull_request) scope=(--base "origin/$BASE_REF"); min=100 ;;
-            workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
+            schedule | workflow_dispatch) scope=(--mutate 'src/**/*.ts'); min=0 ;;
             *) scope=(); min=0 ;;
           esac
           if [ "${#scope[@]}" -eq 0 ]; then
@@ -155,8 +160,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # A manual run is a measurement (the plan gives it --min 0), so its shards
-  # never block anything.
+  # A run is a measurement (the plan gives it --min 0), so its shards never
+  # block anything. The scores are in the run's summary.
   mutation-shard:
     needs: mutation-plan
     if: needs.mutation-plan.outputs.shards != '0'
@@ -213,8 +218,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-  # The one check a branch rule requires. No shards (nothing to mutate)
-  # counts as a pass.
+  # Kept because a branch rule may require this check. A pull request plans
+  # no shards, which counts as a pass.
   mutation:
     needs: [mutation-plan, mutation-shard]
     if: always()
