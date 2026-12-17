@@ -30,8 +30,10 @@ code cannot tell you. Other docs:
   question getters, the `Async` suffix on async functions, naming, no
   global variable, no empty catch, no double assertion, no returned non-null assertion, one document per JSDoc) are the
   shared ones, and changing one means changing that package and bumping the
-  tag. The naming and shape rules are warnings: they show in review but don't
-  fail the run. No `eslint-disable` (the config ignores inline comments), option or
+  tag. The naming and shape rules are warnings, and `npm run lint` passes
+  `--max-warnings 0`, so a warning fails it as an error does. On the Dart side
+  `dart run dart_lints` fails only on errors, so CI also fails its lint step
+  when the run reports a warning. No `eslint-disable` (the config ignores inline comments), option or
   override waives them. The project's own `naming-convention` takes the shared
   options from that config and appends the underscore rule for private
   members, and a second one for private async members: the shared option for

@@ -9,7 +9,7 @@
     "test": "jest",
     "mutation": "node scripts/mutation.mjs",
     "test:lint-rules": "node --test 'eslint-rules/test/*.test.js'",
-    "lint": "npm run test:lint-rules && eslint src/",
+    "lint": "npm run test:lint-rules && eslint --max-warnings 0 src/",
     "audit": "npm audit --omit=dev --audit-level=high",
     "check:floor": "node scripts/check-bundle-floor.cjs",
     "build": "webpack --config webpack.config.js --mode=production",
