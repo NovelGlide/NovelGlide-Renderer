@@ -522,6 +522,31 @@ describe('ReadAloudService — readAloudSentences from a position', () => {
         expect(reply.readFromOffset).toBe(0);
     });
 
+    // A fixed-layout page reports its place as the section's own CFI, with
+    // no point inside the document: it reads as the section's start.
+    it('from the section\'s own CFI, reads from the section start', async () => {
+        const doc = layOutSectionDoc('<p>他問。我說。</p>');
+        serve(doc);
+
+        askSentences(buildRequestFromCfi('r-1', buildSectionCfi(INDEX), 1));
+
+        const reply = await waitForSentencesAsync('r-1');
+        expect(reply.sentences.map((s) => s.text)).toStrictEqual(['他問。']);
+        expect(reply.isSectionStart).toBe(true);
+        expect(reply.readFromOffset).toBe(0);
+    });
+
+    it('from the section\'s own CFI in a section with nothing to read, gives an empty window, not a failure', async () => {
+        const doc = layOutSectionDoc('<svg xmlns="http://www.w3.org/2000/svg"><text>1</text></svg>');
+        serve(doc);
+
+        askSentences(buildRequestFromCfi('r-1', buildSectionCfi(INDEX), 1));
+
+        const reply = await waitForSentencesAsync('r-1');
+        expect(reply.sentences).toStrictEqual([]);
+        expect(reply.isSectionEnd).toBe(true);
+    });
+
     it('from the end of one text node, which reads as the start of the next, takes the next sentence whole', async () => {
         const doc = layOutAdjacentTextNodesDoc();
         serve(doc);

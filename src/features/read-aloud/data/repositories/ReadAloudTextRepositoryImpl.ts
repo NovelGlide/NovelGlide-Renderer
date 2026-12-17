@@ -141,7 +141,7 @@ export class ReadAloudTextRepositoryImpl implements ReadAloudTextRepository {
         }
         const sectionCfi = view.getCFI(index);
         try {
-            const anchors = cfis.map((cfi) => view.resolveCFI(cfi).anchor);
+            const anchors = cfis.map((cfi) => this._findAnchor(cfi, sectionCfi));
             return await this._foliateReaderRepository.readLaidOutSectionAsync(
                 index,
                 (doc) => this._buildReplyAsync(
@@ -164,6 +164,20 @@ export class ReadAloudTextRepositoryImpl implements ReadAloudTextRepository {
             console.warn(`${route}: section unreadable`, e);
             return new ReadAloudSentencesFailedEntity(requestId);
         }
+    }
+
+    /**
+     * Where [cfi] leads in a document of the section whose own CFI is
+     * [sectionCfi]. A fixed-layout page reports its place as the section's
+     * own CFI, which names no point inside the document and which foliate
+     * cannot resolve to a range: it leads to the document's start.
+     */
+    private _findAnchor(cfi: string, sectionCfi: string): (doc: Document) => Range {
+        if (cfi !== sectionCfi) {
+            return this._foliateReaderRepository.view.resolveCFI(cfi).anchor;
+        }
+        // A new range is collapsed at the document's start.
+        return (doc) => doc.createRange();
     }
 
     /**
