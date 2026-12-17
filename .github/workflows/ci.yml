@@ -96,7 +96,17 @@ jobs:
       # The stock analyzer and the custom rules, one entry point, so they
       # cannot disagree about scope. `dart_lints.yaml` carries the flags.
       - name: Lint
-        run: dart run dart_lints
+        # A warning fails CI too: the lint itself fails only on errors, and under
+        # GitHub Actions it writes each warning (and info) as a `::warning` or
+        # `::notice` line, so the step fails when it wrote one.
+        shell: bash
+        run: |
+          set -o pipefail
+          dart run dart_lints | tee "$RUNNER_TEMP/lint.log"
+          if grep -qE '^::(warning|notice) ' "$RUNNER_TEMP/lint.log"; then
+            echo '::error::Lint reported warnings. CI fails on warnings as well as errors.'
+            exit 1
+          fi
 
       # Generated files are committed (pub does not run `build_runner` for a
       # git dependency), so a stale or missing one has to fail here.
