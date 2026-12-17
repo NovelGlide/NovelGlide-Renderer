@@ -24,12 +24,14 @@ code cannot tell you. Other docs:
   run `npm run lint && npm run build`; a host loads the built bundle, not the
   source.
 - Lint: `eslint.config.js` spreads `kaiTw.configs.browser` from
-  `@kai-tw/eslint-config` (0.6.0, pinned by tag in `package.json`); its rules
-  (no top-level function, `prefer-enum`, complexity 8, floating promises,
+  `@kai-tw/eslint-config` (0.7.0, pinned by tag in `package.json`); its rules
+  (no top-level function, `prefer-enum`, complexity (a warning past 15, an
+  error past 25), floating promises,
   question getters, the `Async` suffix on async functions, naming, no
   global variable, no empty catch, no double assertion, no returned non-null assertion, one document per JSDoc) are the
   shared ones, and changing one means changing that package and bumping the
-  tag. No `eslint-disable` (the config ignores inline comments), option or
+  tag. The naming and shape rules are warnings: they show in review but don't
+  fail the run. No `eslint-disable` (the config ignores inline comments), option or
   override waives them. The project's own `naming-convention` takes the shared
   options from that config and appends the underscore rule for private
   members, and a second one for private async members: the shared option for

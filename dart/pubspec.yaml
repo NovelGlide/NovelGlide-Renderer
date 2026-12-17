@@ -40,12 +40,12 @@ dev_dependencies:
     git:
       url: https://github.com/kai-tw/kai-packages.git
       path: packages/dart_lints
-      ref: dart_lints-v0.13.0
+      ref: dart_lints-v0.14.0
   dart_mutants:
     git:
       url: https://github.com/kai-tw/kai-packages.git
       path: packages/dart_mutants
-      ref: dart_mutants-v0.18.0
+      ref: dart_mutants-v0.18.1
   fake_async: ^1.3.3
   flutter_lints: ^6.0.0
   flutter_test:
