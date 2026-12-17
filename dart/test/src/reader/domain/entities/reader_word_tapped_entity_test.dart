@@ -30,7 +30,7 @@ const ReaderRectEntity _rect = ReaderRectEntity(
   height: 1,
 );
 
-ReaderWordTappedEntity _data({
+ReaderWordTappedEntity _buildData({
   List<ReaderRubyRunEntity> runs = const <ReaderRubyRunEntity>[],
 }) {
   return ReaderWordTappedEntity(
@@ -61,7 +61,7 @@ void main() {
     test(
       'TC-RWTD-02 (EP): constructed with a non-empty runs list preserves it',
       () {
-        final ReaderWordTappedEntity data = _data(
+        final ReaderWordTappedEntity data = _buildData(
           runs: const <ReaderRubyRunEntity>[
             ReaderRubyRunEntity(text: '行', reading: 'ゆ'),
             ReaderRubyRunEntity(text: 'く', reading: ''),
@@ -85,12 +85,12 @@ void main() {
     test(
       'TC-RWTD-03 (MUT): instances differing only in runs are not equal',
       () {
-        final ReaderWordTappedEntity withRuns = _data(
+        final ReaderWordTappedEntity withRuns = _buildData(
           runs: const <ReaderRubyRunEntity>[
             ReaderRubyRunEntity(text: '行', reading: 'ゆ'),
           ],
         );
-        final ReaderWordTappedEntity withoutRuns = _data();
+        final ReaderWordTappedEntity withoutRuns = _buildData();
 
         expect(withRuns, isNot(equals(withoutRuns)));
       },

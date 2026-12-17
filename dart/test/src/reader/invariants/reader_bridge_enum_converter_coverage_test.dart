@@ -26,20 +26,20 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('every enum-typed field of a reader DTO carries a '
       '@Reader…Converter()', () {
-    final Set<String> enumNames = _enumNamesDeclaredInLib();
+    final Set<String> enumNames = _listEnumNamesDeclaredInLib();
     final List<String> converted = <String>[];
     final List<String> unconverted = <String>[];
     final List<String> unreadable = <String>[];
 
-    for (final File file in _readerDtoFiles()) {
+    for (final File file in _listReaderDtoFiles()) {
       final String fileName = file.uri.pathSegments.last;
-      final List<String> parameters = _freezedParameters(file);
+      final List<String> parameters = _readFreezedParameters(file);
       if (parameters.isEmpty && !_handWrittenDtos.contains(fileName)) {
         unreadable.add(fileName);
       }
 
       for (final String parameter in parameters) {
-        final String? field = _enumFieldName(parameter, enumNames);
+        final String? field = _findEnumFieldName(parameter, enumNames);
         if (field == null) {
           // Skip-flow: not an enum-typed field, nothing to require.
           continue;
@@ -85,7 +85,7 @@ void main() {
 }
 
 /// The reader's DTO source files, generated parts left out.
-List<File> _readerDtoFiles() {
+List<File> _listReaderDtoFiles() {
   final Directory root = Directory('lib/src/reader/data/data_transfer_objects');
   expect(
     root.existsSync(),
@@ -100,7 +100,7 @@ List<File> _readerDtoFiles() {
 
 /// The parameters of every freezed factory [file] declares, annotations
 /// included and comments removed. Empty when it declares none.
-List<String> _freezedParameters(File file) {
+List<String> _readFreezedParameters(File file) {
   final String source = file.readAsStringSync().replaceAll(_comment, '');
   return <String>[
     for (final RegExpMatch factory in _freezedFactory.allMatches(source))
@@ -110,7 +110,7 @@ List<String> _freezedParameters(File file) {
 
 /// The field [parameter] declares when its type names one of [enumNames],
 /// otherwise null.
-String? _enumFieldName(String parameter, Set<String> enumNames) {
+String? _findEnumFieldName(String parameter, Set<String> enumNames) {
   final List<String> words = <String>[
     for (final RegExpMatch word in _word.allMatches(
       parameter.replaceAll(_annotation, ' '),
@@ -128,7 +128,7 @@ String? _enumFieldName(String parameter, Set<String> enumNames) {
 }
 
 /// Every type name declared with `enum` in a hand-written file under `lib/`.
-Set<String> _enumNamesDeclaredInLib() {
+Set<String> _listEnumNamesDeclaredInLib() {
   final Set<String> names = <String>{};
   for (final File file in Directory(
     'lib',

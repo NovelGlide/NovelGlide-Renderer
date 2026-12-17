@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_reading_aid_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_reading_aid_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -27,16 +28,21 @@ $ReaderReadingAidDtoCopyWith<ReaderReadingAidDto> get copyWith => _$ReaderReadin
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadingAidDto&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.zhReadingMode, zhReadingMode) || other.zhReadingMode == zhReadingMode)&&(identical(other.language, language) || other.language == language)&&(identical(other.toneSandhi, toneSandhi) || other.toneSandhi == toneSandhi));
+  final _this = this as ReaderReadingAidDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadingAidDto&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.zhReadingMode, _this.zhReadingMode) || other.zhReadingMode == _this.zhReadingMode)&&(identical(other.language, _this.language) || other.language == _this.language)&&(identical(other.toneSandhi, _this.toneSandhi) || other.toneSandhi == _this.toneSandhi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,enabled,zhReadingMode,language,toneSandhi);
+int get hashCode {
+  final _this = this as ReaderReadingAidDto;
+  return Object.hash(runtimeType,_this.enabled,_this.zhReadingMode,_this.language,_this.toneSandhi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadingAidDto(enabled: $enabled, zhReadingMode: $zhReadingMode, language: $language, toneSandhi: $toneSandhi)';
+  final _this = this as ReaderReadingAidDto;
+  return 'ReaderReadingAidDto(enabled: ${_this.enabled}, zhReadingMode: ${_this.zhReadingMode}, language: ${_this.language}, toneSandhi: ${_this.toneSandhi})';
 }
 
 
@@ -65,7 +71,7 @@ class _$ReaderReadingAidDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadingAidDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? zhReadingMode = null,Object? language = null,Object? toneSandhi = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadingAidDto(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,zhReadingMode: null == zhReadingMode ? _self.zhReadingMode : zhReadingMode // ignore: cast_nullable_to_non_nullable
 as ReaderZhReadingMode,language: null == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
@@ -232,16 +238,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadingAidDto&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.zhReadingMode, zhReadingMode) || other.zhReadingMode == zhReadingMode)&&(identical(other.language, language) || other.language == language)&&(identical(other.toneSandhi, toneSandhi) || other.toneSandhi == toneSandhi));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadingAidDto&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.zhReadingMode, zhReadingMode) || other.zhReadingMode == zhReadingMode)&&(identical(other.language, language) || other.language == language)&&(identical(other.toneSandhi, toneSandhi) || other.toneSandhi == toneSandhi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,enabled,zhReadingMode,language,toneSandhi);
+int get hashCode {
+    return Object.hash(runtimeType,enabled,zhReadingMode,language,toneSandhi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadingAidDto(enabled: $enabled, zhReadingMode: $zhReadingMode, language: $language, toneSandhi: $toneSandhi)';
+    return 'ReaderReadingAidDto(enabled: $enabled, zhReadingMode: $zhReadingMode, language: $language, toneSandhi: $toneSandhi)';
 }
 
 

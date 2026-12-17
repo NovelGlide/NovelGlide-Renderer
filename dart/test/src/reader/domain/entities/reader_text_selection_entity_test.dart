@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 
-EpubCfi _cfi(String suffix) => EpubCfi(
+EpubCfi _buildCfi(String suffix) => EpubCfi(
   cfiString: 'epubcfi(/6/4[chapter_01.xhtml]!/4/2/1:$suffix)',
   chapterIdRef: 'chapter_$suffix',
 );
@@ -28,8 +28,8 @@ ReaderTextSelectionEntity _build({
   EpubCfi? endCfi,
   String text = 'selected text',
 }) => ReaderTextSelectionEntity(
-  startCfi: startCfi ?? _cfi('1'),
-  endCfi: endCfi ?? _cfi('2'),
+  startCfi: startCfi ?? _buildCfi('1'),
+  endCfi: endCfi ?? _buildCfi('2'),
   text: text,
 );
 
@@ -44,16 +44,16 @@ void main() {
     test('TC-RTS-02 [Mutation]: differing only in startCfi makes instances '
         'unequal', () {
       expect(
-        _build(startCfi: _cfi('1')),
-        isNot(equals(_build(startCfi: _cfi('9')))),
+        _build(startCfi: _buildCfi('1')),
+        isNot(equals(_build(startCfi: _buildCfi('9')))),
       );
     });
 
     test('TC-RTS-03 [Mutation]: differing only in endCfi makes instances '
         'unequal', () {
       expect(
-        _build(endCfi: _cfi('2')),
-        isNot(equals(_build(endCfi: _cfi('9')))),
+        _build(endCfi: _buildCfi('2')),
+        isNot(equals(_build(endCfi: _buildCfi('9')))),
       );
     });
 

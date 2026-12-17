@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_page_turns_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_page_turns_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudPageTurnsDtoCopyWith<ReaderReadAloudPageTurnsDto> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudPageTurnsDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length)&&const DeepCollectionEquality().equals(other.turns, turns));
+  final _this = this as ReaderReadAloudPageTurnsDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudPageTurnsDto&&(identical(other.startCfi, _this.startCfi) || other.startCfi == _this.startCfi)&&(identical(other.endCfi, _this.endCfi) || other.endCfi == _this.endCfi)&&(identical(other.length, _this.length) || other.length == _this.length)&&const DeepCollectionEquality().equals(other.turns, _this.turns));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,startCfi,endCfi,length,const DeepCollectionEquality().hash(turns));
+int get hashCode {
+  final _this = this as ReaderReadAloudPageTurnsDto;
+  return Object.hash(runtimeType,_this.startCfi,_this.endCfi,_this.length,const DeepCollectionEquality().hash(_this.turns));
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudPageTurnsDto(startCfi: $startCfi, endCfi: $endCfi, length: $length, turns: $turns)';
+  final _this = this as ReaderReadAloudPageTurnsDto;
+  return 'ReaderReadAloudPageTurnsDto(startCfi: ${_this.startCfi}, endCfi: ${_this.endCfi}, length: ${_this.length}, turns: ${_this.turns})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudPageTurnsDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudPageTurnsDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? startCfi = null,Object? endCfi = null,Object? length = null,Object? turns = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudPageTurnsDto(
 startCfi: null == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
 as String,endCfi: null == endCfi ? _self.endCfi : endCfi // ignore: cast_nullable_to_non_nullable
 as String,length: null == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
@@ -210,7 +216,7 @@ return $default(_that.startCfi,_that.endCfi,_that.length,_that.turns);case _:
 @JsonSerializable(createToJson: false)
 
 class _ReaderReadAloudPageTurnsDto extends ReaderReadAloudPageTurnsDto {
-  const _ReaderReadAloudPageTurnsDto({required this.startCfi, required this.endCfi, required this.length, required final  List<ReaderReadAloudPageTurnDto> turns}): _turns = turns,super._();
+  const _ReaderReadAloudPageTurnsDto({required this.startCfi, required this.endCfi, required this.length, required  List<ReaderReadAloudPageTurnDto> turns}): _turns = turns,super._();
   factory _ReaderReadAloudPageTurnsDto.fromJson(Map<String, dynamic> json) => _$ReaderReadAloudPageTurnsDtoFromJson(json);
 
 @override final  String startCfi;
@@ -234,16 +240,18 @@ _$ReaderReadAloudPageTurnsDtoCopyWith<_ReaderReadAloudPageTurnsDto> get copyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudPageTurnsDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length)&&const DeepCollectionEquality().equals(other._turns, _turns));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudPageTurnsDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.length, length) || other.length == length)&&const DeepCollectionEquality().equals(other.turns, _turns));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,startCfi,endCfi,length,const DeepCollectionEquality().hash(_turns));
+int get hashCode {
+    return Object.hash(runtimeType,startCfi,endCfi,length,const DeepCollectionEquality().hash(_turns));
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudPageTurnsDto(startCfi: $startCfi, endCfi: $endCfi, length: $length, turns: $turns)';
+    return 'ReaderReadAloudPageTurnsDto(startCfi: $startCfi, endCfi: $endCfi, length: $length, turns: $turns)';
 }
 
 

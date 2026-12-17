@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_highlight_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_highlight_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -27,16 +28,21 @@ $ReaderHighlightDtoCopyWith<ReaderHighlightDto> get copyWith => _$ReaderHighligh
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderHighlightDto&&(identical(other.id, id) || other.id == id)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.color, color) || other.color == color)&&(identical(other.style, style) || other.style == style));
+  final _this = this as ReaderHighlightDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderHighlightDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.cfi, _this.cfi) || other.cfi == _this.cfi)&&(identical(other.endCfi, _this.endCfi) || other.endCfi == _this.endCfi)&&(identical(other.color, _this.color) || other.color == _this.color)&&(identical(other.style, _this.style) || other.style == _this.style));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,cfi,endCfi,color,style);
+int get hashCode {
+  final _this = this as ReaderHighlightDto;
+  return Object.hash(runtimeType,_this.id,_this.cfi,_this.endCfi,_this.color,_this.style);
+}
 
 @override
 String toString() {
-  return 'ReaderHighlightDto(id: $id, cfi: $cfi, endCfi: $endCfi, color: $color, style: $style)';
+  final _this = this as ReaderHighlightDto;
+  return 'ReaderHighlightDto(id: ${_this.id}, cfi: ${_this.cfi}, endCfi: ${_this.endCfi}, color: ${_this.color}, style: ${_this.style})';
 }
 
 
@@ -65,7 +71,7 @@ class _$ReaderHighlightDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderHighlightDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? cfi = null,Object? endCfi = null,Object? color = null,Object? style = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderHighlightDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,cfi: null == cfi ? _self.cfi : cfi // ignore: cast_nullable_to_non_nullable
 as String,endCfi: null == endCfi ? _self.endCfi : endCfi // ignore: cast_nullable_to_non_nullable
@@ -234,16 +240,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderHighlightDto&&(identical(other.id, id) || other.id == id)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.color, color) || other.color == color)&&(identical(other.style, style) || other.style == style));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderHighlightDto&&(identical(other.id, id) || other.id == id)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.color, color) || other.color == color)&&(identical(other.style, style) || other.style == style));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,cfi,endCfi,color,style);
+int get hashCode {
+    return Object.hash(runtimeType,id,cfi,endCfi,color,style);
+}
 
 @override
 String toString() {
-  return 'ReaderHighlightDto(id: $id, cfi: $cfi, endCfi: $endCfi, color: $color, style: $style)';
+    return 'ReaderHighlightDto(id: $id, cfi: $cfi, endCfi: $endCfi, color: $color, style: $style)';
 }
 
 

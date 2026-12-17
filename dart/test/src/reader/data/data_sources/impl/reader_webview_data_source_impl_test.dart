@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
@@ -88,7 +88,7 @@ void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     registerFallbackValue(Uri.parse('http://localhost:8080/'));
-    registerFallbackValue(Colors.transparent);
+    registerFallbackValue(const Color(0x00000000));
     registerFallbackValue(JavaScriptMode.unrestricted);
   });
 
@@ -198,7 +198,7 @@ void main() {
       expect(dataSource, isNotNull);
 
       verify(
-        () => mockController.setBackgroundColor(Colors.transparent),
+        () => mockController.setBackgroundColor(const Color(0x00000000)),
       ).called(1);
     });
 
@@ -1793,7 +1793,7 @@ void main() {
       logCapture.stop();
     });
 
-    String? errorPayloadOf(Level level) {
+    String? findErrorPayloadOf(Level level) {
       for (final LogEvent event in events) {
         if (event.level == level && event.error != null) {
           return '${event.error}';
@@ -1856,7 +1856,7 @@ void main() {
 
       expect(logCapture.containsError('Renderer error'), isTrue);
       expect(
-        errorPayloadOf(Level.error),
+        findErrorPayloadOf(Level.error),
         'TypeError: x is undefined at index.js:42:7',
       );
     });
@@ -1874,7 +1874,7 @@ void main() {
           'line': 42,
         });
 
-        expect(errorPayloadOf(Level.error), 'boom at index.js:42');
+        expect(findErrorPayloadOf(Level.error), 'boom at index.js:42');
       },
     );
 
@@ -1889,7 +1889,7 @@ void main() {
         'column': 7,
       });
 
-      expect(errorPayloadOf(Level.error), 'boom at index.js');
+      expect(findErrorPayloadOf(Level.error), 'boom at index.js');
     });
 
     // The nesting is source-first: line and column are meaningless without
@@ -1908,7 +1908,7 @@ void main() {
           'column': 7,
         });
 
-        expect(errorPayloadOf(Level.error), 'boom');
+        expect(findErrorPayloadOf(Level.error), 'boom');
       },
     );
 
@@ -1921,7 +1921,10 @@ void main() {
 
       sendMessage('reportError', <String, dynamic>{'source': 'index.js'});
 
-      expect(errorPayloadOf(Level.error), 'Unknown renderer error at index.js');
+      expect(
+        findErrorPayloadOf(Level.error),
+        'Unknown renderer error at index.js',
+      );
     });
 
     // The `debugLog` route carries the renderer's own verbose tracing; the

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_text_selection_data_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_text_selection_data_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderTextSelectionDataDtoCopyWith<ReaderTextSelectionDataDto> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderTextSelectionDataDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.text, text) || other.text == text));
+  final _this = this as ReaderTextSelectionDataDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderTextSelectionDataDto&&(identical(other.startCfi, _this.startCfi) || other.startCfi == _this.startCfi)&&(identical(other.endCfi, _this.endCfi) || other.endCfi == _this.endCfi)&&(identical(other.text, _this.text) || other.text == _this.text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,startCfi,endCfi,text);
+int get hashCode {
+  final _this = this as ReaderTextSelectionDataDto;
+  return Object.hash(runtimeType,_this.startCfi,_this.endCfi,_this.text);
+}
 
 @override
 String toString() {
-  return 'ReaderTextSelectionDataDto(startCfi: $startCfi, endCfi: $endCfi, text: $text)';
+  final _this = this as ReaderTextSelectionDataDto;
+  return 'ReaderTextSelectionDataDto(startCfi: ${_this.startCfi}, endCfi: ${_this.endCfi}, text: ${_this.text})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderTextSelectionDataDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderTextSelectionDataDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? startCfi = null,Object? endCfi = null,Object? text = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderTextSelectionDataDto(
 startCfi: null == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
 as EpubCfi,endCfi: null == endCfi ? _self.endCfi : endCfi // ignore: cast_nullable_to_non_nullable
 as EpubCfi,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
@@ -231,16 +237,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderTextSelectionDataDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderTextSelectionDataDto&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,startCfi,endCfi,text);
+int get hashCode {
+    return Object.hash(runtimeType,startCfi,endCfi,text);
+}
 
 @override
 String toString() {
-  return 'ReaderTextSelectionDataDto(startCfi: $startCfi, endCfi: $endCfi, text: $text)';
+    return 'ReaderTextSelectionDataDto(startCfi: $startCfi, endCfi: $endCfi, text: $text)';
 }
 
 

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_search_result_data_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_search_result_data_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderSearchResultDataDtoCopyWith<ReaderSearchResultDataDto> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderSearchResultDataDto&&(identical(other.destination, destination) || other.destination == destination)&&(identical(other.excerpt, excerpt) || other.excerpt == excerpt)&&(identical(other.targetIndex, targetIndex) || other.targetIndex == targetIndex));
+  final _this = this as ReaderSearchResultDataDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderSearchResultDataDto&&(identical(other.destination, _this.destination) || other.destination == _this.destination)&&(identical(other.excerpt, _this.excerpt) || other.excerpt == _this.excerpt)&&(identical(other.targetIndex, _this.targetIndex) || other.targetIndex == _this.targetIndex));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,destination,excerpt,targetIndex);
+int get hashCode {
+  final _this = this as ReaderSearchResultDataDto;
+  return Object.hash(runtimeType,_this.destination,_this.excerpt,_this.targetIndex);
+}
 
 @override
 String toString() {
-  return 'ReaderSearchResultDataDto(destination: $destination, excerpt: $excerpt, targetIndex: $targetIndex)';
+  final _this = this as ReaderSearchResultDataDto;
+  return 'ReaderSearchResultDataDto(destination: ${_this.destination}, excerpt: ${_this.excerpt}, targetIndex: ${_this.targetIndex})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderSearchResultDataDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderSearchResultDataDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? destination = null,Object? excerpt = null,Object? targetIndex = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderSearchResultDataDto(
 destination: null == destination ? _self.destination : destination // ignore: cast_nullable_to_non_nullable
 as String,excerpt: null == excerpt ? _self.excerpt : excerpt // ignore: cast_nullable_to_non_nullable
 as String,targetIndex: freezed == targetIndex ? _self.targetIndex : targetIndex // ignore: cast_nullable_to_non_nullable
@@ -231,16 +237,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderSearchResultDataDto&&(identical(other.destination, destination) || other.destination == destination)&&(identical(other.excerpt, excerpt) || other.excerpt == excerpt)&&(identical(other.targetIndex, targetIndex) || other.targetIndex == targetIndex));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderSearchResultDataDto&&(identical(other.destination, destination) || other.destination == destination)&&(identical(other.excerpt, excerpt) || other.excerpt == excerpt)&&(identical(other.targetIndex, targetIndex) || other.targetIndex == targetIndex));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,destination,excerpt,targetIndex);
+int get hashCode {
+    return Object.hash(runtimeType,destination,excerpt,targetIndex);
+}
 
 @override
 String toString() {
-  return 'ReaderSearchResultDataDto(destination: $destination, excerpt: $excerpt, targetIndex: $targetIndex)';
+    return 'ReaderSearchResultDataDto(destination: $destination, excerpt: $excerpt, targetIndex: $targetIndex)';
 }
 
 

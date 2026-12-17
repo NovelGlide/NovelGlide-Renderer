@@ -252,7 +252,7 @@ void main() {
 
       expect(
         await result,
-        linearReaderSpine(<String>['OPS/a.xhtml', 'OPS/b.xhtml']),
+        buildLinearReaderSpine(<String>['OPS/a.xhtml', 'OPS/b.xhtml']),
       );
       verify(
         () =>
@@ -327,7 +327,10 @@ void main() {
       await first;
       await second;
 
-      expect(await repo.getSpine(), linearReaderSpine(<String>['OPS/a.xhtml']));
+      expect(
+        await repo.getSpine(),
+        buildLinearReaderSpine(<String>['OPS/a.xhtml']),
+      );
       verify(
         () =>
             dataSource.send(const ReaderWebMessageDto(route: 'readAloudSpine')),
@@ -355,10 +358,10 @@ void main() {
       final Future<ReaderSpineEntity> answered = zoned.getSpine();
       zonedSource.spine.add(_buildLinearSpineDto(<String>['OPS/a.xhtml']));
 
-      expect(await answered, linearReaderSpine(<String>['OPS/a.xhtml']));
+      expect(await answered, buildLinearReaderSpine(<String>['OPS/a.xhtml']));
       expect(
         await zoned.getSpine(),
-        linearReaderSpine(<String>['OPS/a.xhtml']),
+        buildLinearReaderSpine(<String>['OPS/a.xhtml']),
       );
       verify(
         () => zonedSource.send(

@@ -79,7 +79,7 @@ export class TextMarkNegativeDrawDataSource {
         const elements = this._findTextNodes(range)
             .filter((node) => this._isMarkableText(node))
             // A text node in a section document's body has a parent element.
-            .map((node) => node.parentElement!);
+            .flatMap((node) => node.parentElement ?? []);
         return [...new Set(elements)];
     }
 

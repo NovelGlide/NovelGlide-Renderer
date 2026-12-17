@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_element_ranges_request_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_element_ranges_request_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -27,16 +28,21 @@ $ReaderReadAloudElementRangesRequestDtoCopyWith<ReaderReadAloudElementRangesRequ
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudElementRangesRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&const DeepCollectionEquality().equals(other.elementIds, elementIds));
+  final _this = this as ReaderReadAloudElementRangesRequestDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudElementRangesRequestDto&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.sectionHref, _this.sectionHref) || other.sectionHref == _this.sectionHref)&&const DeepCollectionEquality().equals(other.elementIds, _this.elementIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sectionHref,const DeepCollectionEquality().hash(elementIds));
+int get hashCode {
+  final _this = this as ReaderReadAloudElementRangesRequestDto;
+  return Object.hash(runtimeType,_this.requestId,_this.sectionHref,const DeepCollectionEquality().hash(_this.elementIds));
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudElementRangesRequestDto(requestId: $requestId, sectionHref: $sectionHref, elementIds: $elementIds)';
+  final _this = this as ReaderReadAloudElementRangesRequestDto;
+  return 'ReaderReadAloudElementRangesRequestDto(requestId: ${_this.requestId}, sectionHref: ${_this.sectionHref}, elementIds: ${_this.elementIds})';
 }
 
 
@@ -65,7 +71,7 @@ class _$ReaderReadAloudElementRangesRequestDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudElementRangesRequestDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? sectionHref = null,Object? elementIds = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudElementRangesRequestDto(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,sectionHref: null == sectionHref ? _self.sectionHref : sectionHref // ignore: cast_nullable_to_non_nullable
 as String,elementIds: null == elementIds ? _self.elementIds : elementIds // ignore: cast_nullable_to_non_nullable
@@ -210,7 +216,7 @@ return $default(_that.requestId,_that.sectionHref,_that.elementIds);case _:
 @JsonSerializable(createFactory: false)
 
 class _ReaderReadAloudElementRangesRequestDto implements ReaderReadAloudElementRangesRequestDto {
-  const _ReaderReadAloudElementRangesRequestDto({required this.requestId, required this.sectionHref, required final  List<String> elementIds}): _elementIds = elementIds;
+  const _ReaderReadAloudElementRangesRequestDto({required this.requestId, required this.sectionHref, required  List<String> elementIds}): _elementIds = elementIds;
   
 
 @override final  String requestId;
@@ -236,16 +242,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudElementRangesRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&const DeepCollectionEquality().equals(other._elementIds, _elementIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudElementRangesRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&const DeepCollectionEquality().equals(other.elementIds, _elementIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sectionHref,const DeepCollectionEquality().hash(_elementIds));
+int get hashCode {
+    return Object.hash(runtimeType,requestId,sectionHref,const DeepCollectionEquality().hash(_elementIds));
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudElementRangesRequestDto(requestId: $requestId, sectionHref: $sectionHref, elementIds: $elementIds)';
+    return 'ReaderReadAloudElementRangesRequestDto(requestId: $requestId, sectionHref: $sectionHref, elementIds: $elementIds)';
 }
 
 

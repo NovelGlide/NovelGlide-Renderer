@@ -15,7 +15,7 @@ void main() {
   group('ReaderSpineEntity.findIndexOf — the match rule', () {
     test('TC-CHM-1 [EP]: an exact-equal chapterIdentifier matches', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'chapter_002.xhtml',
         ]).findIndexOf('chapter_002.xhtml'),
         0,
@@ -26,7 +26,7 @@ void main() {
         'prefixed chapterIdentifier matches the relative href at the `/` '
         'boundary', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'chapter_002.xhtml',
         ]).findIndexOf('OPS/chapter_002.xhtml'),
         0,
@@ -36,20 +36,24 @@ void main() {
     test('TC-CHM-3 [Boundary]: a file name carrying `&`, `#` and `?` is '
         'compared whole — the `#` is part of the name, not a fragment', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'a&b#c?d.xhtml',
         ]).findIndexOf('OPS/a&b#c?d.xhtml'),
         0,
       );
       expect(
-        linearReaderSpine(<String>['a&b']).findIndexOf('OPS/a&b#c?d.xhtml'),
+        buildLinearReaderSpine(<String>[
+          'a&b',
+        ]).findIndexOf('OPS/a&b#c?d.xhtml'),
         -1,
       );
     });
 
     test('TC-CHM-4 [EP]: a CJK file name matches unchanged', () {
       expect(
-        linearReaderSpine(<String>['第一章.xhtml']).findIndexOf('OPS/第一章.xhtml'),
+        buildLinearReaderSpine(<String>[
+          '第一章.xhtml',
+        ]).findIndexOf('OPS/第一章.xhtml'),
         0,
       );
     });
@@ -58,7 +62,7 @@ void main() {
       'TC-CHM-5 [Negative]: a genuinely different chapter does not match',
       () {
         expect(
-          linearReaderSpine(<String>[
+          buildLinearReaderSpine(<String>[
             'chapter_002.xhtml',
           ]).findIndexOf('OPS/chapter_003.xhtml'),
           -1,
@@ -70,7 +74,7 @@ void main() {
         'boundary must NOT match — proves the join is `endsWith(\'/\$href\')`, '
         'not bare `endsWith(href)`', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'chapter_002.xhtml',
         ]).findIndexOf('xchapter_002.xhtml'),
         -1,
@@ -82,7 +86,9 @@ void main() {
         '`ch1.html` when no longer href does, since it IS a `/`-bounded '
         'suffix; disambiguation is by the longest match', () {
       expect(
-        linearReaderSpine(<String>['ch1.html']).findIndexOf('OPS/sub/ch1.html'),
+        buildLinearReaderSpine(<String>[
+          'ch1.html',
+        ]).findIndexOf('OPS/sub/ch1.html'),
         0,
       );
     });
@@ -91,7 +97,7 @@ void main() {
   group('ReaderSpineEntity.findIndexOf — which section', () {
     test('[2.1] the longest matching href wins, wherever it sits', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'ch.xhtml',
           'part2/ch.xhtml',
           'end.xhtml',
@@ -99,7 +105,7 @@ void main() {
         1,
       );
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'part2/ch.xhtml',
           'ch.xhtml',
         ]).findIndexOf('OPS/part2/ch.xhtml'),
@@ -109,7 +115,7 @@ void main() {
 
     test('[2.1] a flat href is found when no longer one matches', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'part2/ch.xhtml',
           'ch.xhtml',
         ]).findIndexOf('OPS/ch.xhtml'),
@@ -119,15 +125,15 @@ void main() {
 
     test('[2.1] no match, or an empty spine, answers -1', () {
       expect(
-        linearReaderSpine(<String>['a.xhtml']).findIndexOf('OPS/b.xhtml'),
+        buildLinearReaderSpine(<String>['a.xhtml']).findIndexOf('OPS/b.xhtml'),
         -1,
       );
-      expect(linearReaderSpine(<String>[]).findIndexOf('OPS/b.xhtml'), -1);
+      expect(buildLinearReaderSpine(<String>[]).findIndexOf('OPS/b.xhtml'), -1);
     });
 
     test('[2.1] of two equally long matches the first is kept', () {
       expect(
-        linearReaderSpine(<String>[
+        buildLinearReaderSpine(<String>[
           'a.xhtml',
           'a.xhtml',
         ]).findIndexOf('a.xhtml'),
@@ -209,7 +215,9 @@ void main() {
         'OPS/other.xhtml',
       ]);
       expect(
-        linearReaderSpine(<String>[]).listChaptersOfRun('OPS/ch1.xhtml').hrefs,
+        buildLinearReaderSpine(
+          <String>[],
+        ).listChaptersOfRun('OPS/ch1.xhtml').hrefs,
         <String>['OPS/ch1.xhtml'],
       );
     });

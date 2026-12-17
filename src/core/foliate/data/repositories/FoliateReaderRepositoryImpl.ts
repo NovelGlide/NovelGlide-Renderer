@@ -970,7 +970,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * navigation method between its foliate `view.go*()` await and the
      * paint-confirmed moment.
      *
-     * ## Why two rAFs
+     * It waits for two rAFs, not one, because of the order the browser
+     * runs a frame in.
      *
      * Per the HTML "Update the rendering" step (see WHATWG HTML "event loop
      * processing model"), each `requestAnimationFrame` callback fires BEFORE that
@@ -991,7 +992,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Two ticks is the minimum spec-compliant guarantee. There is no
      * `requestPostAnimationFrame` (WICG proposal, stalled, never shipped).
      *
-     * ## Why outer-window rAF, not iframe-window rAF
+     * It registers the rAFs on the outer window, not the iframe's, and that is
+     * enough.
      *
      * Foliate renders content in a same-origin iframe. Per HTML
      * agent-cluster rules, same-origin parent + iframe share one event
@@ -1008,7 +1010,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * every Document attached to the same Page within a single rendering
      * update tick (current main; verify if you fork either engine).
      *
-     * ## Two compositors, two waits — serial, not redundant
+     * This wait and the host's own wait for a frame are serial, not redundant.
      *
      * This helper guarantees the WebView's compositor has committed the
      * destination frame. It does NOT cover what Flutter does after that, and
@@ -1034,7 +1036,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * the snapshot with `WKWebView.takeSnapshot` instead, with no
      * frame-end wait and no boundary snapshot.
      *
-     * ## When NOT to call this
+     * Call it only at a navigation point.
      *
      * Only after foliate's `view.goLeft` / `goRight` / `next` / `goTo` /
      * `init` resolves — those are layout-stable navigation points.
@@ -1042,7 +1044,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * `setFontSize`, `setLineHeight`) are not navigation stable points and
      * must not confirm a paint.
      *
-     * ## Hidden page — resolve now, don't wait for a paint that won't come
+     * On a hidden page it resolves at once, without waiting for a paint that
+     * won't come.
      *
      * While the page is hidden (screen locked / app backgrounded) the
      * compositor is suspended and rAF never fires, so the double-rAF would

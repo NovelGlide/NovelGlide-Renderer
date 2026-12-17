@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_sentence_before_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_sentence_before_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudSentenceBeforeDtoCopyWith<ReaderReadAloudSentenceBeforeDto> get 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudSentenceBeforeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart));
+  final _this = this as ReaderReadAloudSentenceBeforeDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudSentenceBeforeDto&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.sentence, _this.sentence) || other.sentence == _this.sentence)&&(identical(other.isSectionStart, _this.isSectionStart) || other.isSectionStart == _this.isSectionStart));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sentence,isSectionStart);
+int get hashCode {
+  final _this = this as ReaderReadAloudSentenceBeforeDto;
+  return Object.hash(runtimeType,_this.requestId,_this.sentence,_this.isSectionStart);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudSentenceBeforeDto(requestId: $requestId, sentence: $sentence, isSectionStart: $isSectionStart)';
+  final _this = this as ReaderReadAloudSentenceBeforeDto;
+  return 'ReaderReadAloudSentenceBeforeDto(requestId: ${_this.requestId}, sentence: ${_this.sentence}, isSectionStart: ${_this.isSectionStart})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudSentenceBeforeDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudSentenceBeforeDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? sentence = freezed,Object? isSectionStart = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudSentenceBeforeDto(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,sentence: freezed == sentence ? _self.sentence : sentence // ignore: cast_nullable_to_non_nullable
 as ReaderReadAloudSentenceDto?,isSectionStart: null == isSectionStart ? _self.isSectionStart : isSectionStart // ignore: cast_nullable_to_non_nullable
@@ -238,16 +244,18 @@ _$ReaderReadAloudSentenceBeforeDtoCopyWith<_ReaderReadAloudSentenceBeforeDto> ge
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudSentenceBeforeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudSentenceBeforeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.isSectionStart, isSectionStart) || other.isSectionStart == isSectionStart));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sentence,isSectionStart);
+int get hashCode {
+    return Object.hash(runtimeType,requestId,sentence,isSectionStart);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudSentenceBeforeDto(requestId: $requestId, sentence: $sentence, isSectionStart: $isSectionStart)';
+    return 'ReaderReadAloudSentenceBeforeDto(requestId: $requestId, sentence: $sentence, isSectionStart: $isSectionStart)';
 }
 
 

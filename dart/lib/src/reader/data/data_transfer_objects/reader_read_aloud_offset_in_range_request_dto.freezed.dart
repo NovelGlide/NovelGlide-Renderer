@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_offset_in_range_request_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_offset_in_range_request_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -27,16 +28,21 @@ $ReaderReadAloudOffsetInRangeRequestDtoCopyWith<ReaderReadAloudOffsetInRangeRequ
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudOffsetInRangeRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.cfi, cfi) || other.cfi == cfi));
+  final _this = this as ReaderReadAloudOffsetInRangeRequestDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudOffsetInRangeRequestDto&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.sectionHref, _this.sectionHref) || other.sectionHref == _this.sectionHref)&&(identical(other.startCfi, _this.startCfi) || other.startCfi == _this.startCfi)&&(identical(other.endCfi, _this.endCfi) || other.endCfi == _this.endCfi)&&(identical(other.cfi, _this.cfi) || other.cfi == _this.cfi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sectionHref,startCfi,endCfi,cfi);
+int get hashCode {
+  final _this = this as ReaderReadAloudOffsetInRangeRequestDto;
+  return Object.hash(runtimeType,_this.requestId,_this.sectionHref,_this.startCfi,_this.endCfi,_this.cfi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudOffsetInRangeRequestDto(requestId: $requestId, sectionHref: $sectionHref, startCfi: $startCfi, endCfi: $endCfi, cfi: $cfi)';
+  final _this = this as ReaderReadAloudOffsetInRangeRequestDto;
+  return 'ReaderReadAloudOffsetInRangeRequestDto(requestId: ${_this.requestId}, sectionHref: ${_this.sectionHref}, startCfi: ${_this.startCfi}, endCfi: ${_this.endCfi}, cfi: ${_this.cfi})';
 }
 
 
@@ -65,7 +71,7 @@ class _$ReaderReadAloudOffsetInRangeRequestDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudOffsetInRangeRequestDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? sectionHref = null,Object? startCfi = null,Object? endCfi = null,Object? cfi = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudOffsetInRangeRequestDto(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,sectionHref: null == sectionHref ? _self.sectionHref : sectionHref // ignore: cast_nullable_to_non_nullable
 as String,startCfi: null == startCfi ? _self.startCfi : startCfi // ignore: cast_nullable_to_non_nullable
@@ -234,16 +240,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudOffsetInRangeRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.cfi, cfi) || other.cfi == cfi));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudOffsetInRangeRequestDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.sectionHref, sectionHref) || other.sectionHref == sectionHref)&&(identical(other.startCfi, startCfi) || other.startCfi == startCfi)&&(identical(other.endCfi, endCfi) || other.endCfi == endCfi)&&(identical(other.cfi, cfi) || other.cfi == cfi));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,sectionHref,startCfi,endCfi,cfi);
+int get hashCode {
+    return Object.hash(runtimeType,requestId,sectionHref,startCfi,endCfi,cfi);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudOffsetInRangeRequestDto(requestId: $requestId, sectionHref: $sectionHref, startCfi: $startCfi, endCfi: $endCfi, cfi: $cfi)';
+    return 'ReaderReadAloudOffsetInRangeRequestDto(requestId: $requestId, sectionHref: $sectionHref, startCfi: $startCfi, endCfi: $endCfi, cfi: $cfi)';
 }
 
 

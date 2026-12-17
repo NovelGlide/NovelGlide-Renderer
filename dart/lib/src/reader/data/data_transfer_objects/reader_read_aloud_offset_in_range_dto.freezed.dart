@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_read_aloud_offset_in_range_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_read_aloud_offset_in_range_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -26,16 +27,21 @@ $ReaderReadAloudOffsetInRangeDtoCopyWith<ReaderReadAloudOffsetInRangeDto> get co
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudOffsetInRangeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.offset, offset) || other.offset == offset));
+  final _this = this as ReaderReadAloudOffsetInRangeDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderReadAloudOffsetInRangeDto&&(identical(other.requestId, _this.requestId) || other.requestId == _this.requestId)&&(identical(other.offset, _this.offset) || other.offset == _this.offset));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,offset);
+int get hashCode {
+  final _this = this as ReaderReadAloudOffsetInRangeDto;
+  return Object.hash(runtimeType,_this.requestId,_this.offset);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudOffsetInRangeDto(requestId: $requestId, offset: $offset)';
+  final _this = this as ReaderReadAloudOffsetInRangeDto;
+  return 'ReaderReadAloudOffsetInRangeDto(requestId: ${_this.requestId}, offset: ${_this.offset})';
 }
 
 
@@ -64,7 +70,7 @@ class _$ReaderReadAloudOffsetInRangeDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderReadAloudOffsetInRangeDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? requestId = null,Object? offset = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderReadAloudOffsetInRangeDto(
 requestId: null == requestId ? _self.requestId : requestId // ignore: cast_nullable_to_non_nullable
 as String,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
 as int,
@@ -224,16 +230,18 @@ _$ReaderReadAloudOffsetInRangeDtoCopyWith<_ReaderReadAloudOffsetInRangeDto> get 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudOffsetInRangeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.offset, offset) || other.offset == offset));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderReadAloudOffsetInRangeDto&&(identical(other.requestId, requestId) || other.requestId == requestId)&&(identical(other.offset, offset) || other.offset == offset));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,requestId,offset);
+int get hashCode {
+    return Object.hash(runtimeType,requestId,offset);
+}
 
 @override
 String toString() {
-  return 'ReaderReadAloudOffsetInRangeDto(requestId: $requestId, offset: $offset)';
+    return 'ReaderReadAloudOffsetInRangeDto(requestId: $requestId, offset: $offset)';
 }
 
 

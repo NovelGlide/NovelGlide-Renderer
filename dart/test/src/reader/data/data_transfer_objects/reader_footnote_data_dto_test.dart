@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 
-Map<String, dynamic> _message({required bool isTargetOnPage}) =>
+Map<String, dynamic> _buildMessage({required bool isTargetOnPage}) =>
     <String, dynamic>{
       'text': 'the note body',
       'href': 'notes.xhtml#fn1',
@@ -26,7 +26,7 @@ void main() {
       () {
         for (final bool onPage in <bool>[true, false]) {
           final Map<String, dynamic> json = ReaderFootnoteDataDto.fromJson(
-            _message(isTargetOnPage: onPage),
+            _buildMessage(isTargetOnPage: onPage),
           ).toJson();
 
           expect(json['isTargetOnPage'], onPage);
@@ -52,7 +52,7 @@ void main() {
       () {
         final Map<String, dynamic> json = ReaderFootnoteDataDto.fromJson(
           <String, dynamic>{
-            ..._message(isTargetOnPage: false),
+            ..._buildMessage(isTargetOnPage: false),
             'type': 'footnote',
           },
         ).toJson();
@@ -66,17 +66,17 @@ void main() {
       'it are different notes',
       () {
         final ReaderFootnoteEntity onPage = ReaderFootnoteDataDto.fromJson(
-          _message(isTargetOnPage: true),
+          _buildMessage(isTargetOnPage: true),
         ).toDomain();
         final ReaderFootnoteEntity offPage = ReaderFootnoteDataDto.fromJson(
-          _message(isTargetOnPage: false),
+          _buildMessage(isTargetOnPage: false),
         ).toDomain();
 
         expect(onPage, isNot(equals(offPage)));
         expect(
           onPage,
           ReaderFootnoteDataDto.fromJson(
-            _message(isTargetOnPage: true),
+            _buildMessage(isTargetOnPage: true),
           ).toDomain(),
         );
       },
@@ -85,10 +85,13 @@ void main() {
     test('[S2] the entity does not depend on a type: with or without one, the '
         'same note', () {
       final ReaderFootnoteEntity withType = ReaderFootnoteDataDto.fromJson(
-        <String, dynamic>{..._message(isTargetOnPage: true), 'type': 'endnote'},
+        <String, dynamic>{
+          ..._buildMessage(isTargetOnPage: true),
+          'type': 'endnote',
+        },
       ).toDomain();
       final ReaderFootnoteEntity withoutType = ReaderFootnoteDataDto.fromJson(
-        _message(isTargetOnPage: true),
+        _buildMessage(isTargetOnPage: true),
       ).toDomain();
 
       expect(withType, withoutType);

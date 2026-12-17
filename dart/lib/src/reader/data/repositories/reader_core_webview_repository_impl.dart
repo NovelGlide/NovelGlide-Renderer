@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/data/color_css_extension.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
@@ -82,19 +82,19 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   /// `readAloudSentencesFailed` reply.
   int _readAloudSentencesRequestCount = 0;
 
-  /// The tokenized server URL captured at [init]. [reload] reuses it — the
+  /// The tokenized server URL captured at [initialize]. [reload] reuses it — the
   /// server stays alive for the session, and `start()` is not idempotent (it
   /// mints a fresh capability token per call), so re-calling it would strand
   /// the loaded page's token.
   Uri? _serverUri;
 
-  /// The initial `main` destination (CFI or page id) captured at [init] and
+  /// The initial `main` destination (CFI or page id) captured at [initialize] and
   /// replayed on every renderer `channelReady` — including a [reload]'s fresh
   /// page load, which re-fires `channelReady` and must re-bootstrap to the same
   /// spot.
   String? _destination;
 
-  /// The resolved spread mode captured at [init] and delivered with the `main`
+  /// The resolved spread mode captured at [initialize] and delivered with the `main`
   /// bootstrap on every renderer `channelReady`. Sending it before the render (not
   /// after, in the cubit's finalize) makes the book paginate in the right
   /// layout from the first frame — a post-render `setSpreadMode` reflows and
@@ -116,7 +116,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   final Map<String, Future<bool>> _hasTextBySection = <String, Future<bool>>{};
 
   @override
-  Future<void> init({
+  Future<void> initialize({
     required String bookPath,
     required SpreadMode spreadMode,
     String? pageIdentifier,
@@ -181,7 +181,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
     // first paginator in the right column count. Delivering it after `main`
     // instead lets the book render single-column then reflow to spread — the
     // reflow's relocate races an immediate page turn (device-verified flaky).
-    // Captured at [init]; non-null once init has run, which always precedes a
+    // Captured at [initialize]; non-null once initialize has run, which always precedes a
     // `channelReady`. Reuses the `spreadMode` setter (single `setSpreadMode`
     // message).
     final SpreadMode? initialSpreadMode = _spreadMode;
@@ -202,10 +202,10 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
 
   @override
   Future<void> reload() async {
-    // Capture the server URL pinned at init.
+    // Capture the server URL pinned at initialize.
     final Uri? serverUri = _serverUri;
 
-    // Contract guard: reload only follows a completed init, which sets
+    // Contract guard: reload only follows a completed initialize, which sets
     // _serverUri. A null here is a lifecycle bug, not a user condition.
     if (serverUri == null) {
       throw const ReaderRenderFailedException();
@@ -218,7 +218,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   }
 
   @override
-  Future<void> goto({String? pageIdentifier, EpubCfi? cfi}) async {
+  Future<void> goTo({String? pageIdentifier, EpubCfi? cfi}) async {
     _dataSource.send(
       ReaderWebMessageDto(
         route: 'goto',
@@ -228,12 +228,12 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   }
 
   @override
-  Future<void> nextPage() async {
+  Future<void> goToNextPage() async {
     _dataSource.send(const ReaderWebMessageDto(route: 'nextPage'));
   }
 
   @override
-  Future<void> previousPage() async {
+  Future<void> goToPreviousPage() async {
     _dataSource.send(const ReaderWebMessageDto(route: 'prevPage'));
   }
 

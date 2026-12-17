@@ -10,7 +10,7 @@ class RendererCorpora {
   static const String _fixturesPath = '../test/fixtures';
 
   /// The corpus file at [relativePath] under the repository's `test/fixtures/`.
-  File file(String relativePath) {
+  File openFile(String relativePath) {
     return File('$_fixturesPath/$relativePath');
   }
 }

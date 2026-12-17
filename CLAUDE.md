@@ -24,9 +24,10 @@ code cannot tell you. Other docs:
   run `npm run lint && npm run build`; a host loads the built bundle, not the
   source.
 - Lint: `eslint.config.js` spreads `kaiTw.configs.browser` from
-  `@kai-tw/eslint-config` (0.3.0, pinned by tag in `package.json`); its rules
+  `@kai-tw/eslint-config` (0.6.0, pinned by tag in `package.json`); its rules
   (no top-level function, `prefer-enum`, complexity 8, floating promises,
-  question getters, the `Async` suffix on async functions, naming) are the
+  question getters, the `Async` suffix on async functions, naming, no
+  global variable, no empty catch, no double assertion, no returned non-null assertion, one document per JSDoc) are the
   shared ones, and changing one means changing that package and bumping the
   tag. No `eslint-disable` (the config ignores inline comments), option or
   override waives them. The project's own `naming-convention` takes the shared

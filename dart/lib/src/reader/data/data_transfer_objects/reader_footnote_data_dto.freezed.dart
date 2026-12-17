@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_footnote_data_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_footnote_data_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderFootnoteDataDtoCopyWith<ReaderFootnoteDataDto> get copyWith => _$ReaderFo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderFootnoteDataDto&&(identical(other.text, text) || other.text == text)&&(identical(other.href, href) || other.href == href)&&(identical(other.isTargetOnPage, isTargetOnPage) || other.isTargetOnPage == isTargetOnPage));
+  final _this = this as ReaderFootnoteDataDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderFootnoteDataDto&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.href, _this.href) || other.href == _this.href)&&(identical(other.isTargetOnPage, _this.isTargetOnPage) || other.isTargetOnPage == _this.isTargetOnPage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,href,isTargetOnPage);
+int get hashCode {
+  final _this = this as ReaderFootnoteDataDto;
+  return Object.hash(runtimeType,_this.text,_this.href,_this.isTargetOnPage);
+}
 
 @override
 String toString() {
-  return 'ReaderFootnoteDataDto(text: $text, href: $href, isTargetOnPage: $isTargetOnPage)';
+  final _this = this as ReaderFootnoteDataDto;
+  return 'ReaderFootnoteDataDto(text: ${_this.text}, href: ${_this.href}, isTargetOnPage: ${_this.isTargetOnPage})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderFootnoteDataDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderFootnoteDataDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? href = null,Object? isTargetOnPage = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderFootnoteDataDto(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,href: null == href ? _self.href : href // ignore: cast_nullable_to_non_nullable
 as String,isTargetOnPage: null == isTargetOnPage ? _self.isTargetOnPage : isTargetOnPage // ignore: cast_nullable_to_non_nullable
@@ -231,16 +237,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderFootnoteDataDto&&(identical(other.text, text) || other.text == text)&&(identical(other.href, href) || other.href == href)&&(identical(other.isTargetOnPage, isTargetOnPage) || other.isTargetOnPage == isTargetOnPage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderFootnoteDataDto&&(identical(other.text, text) || other.text == text)&&(identical(other.href, href) || other.href == href)&&(identical(other.isTargetOnPage, isTargetOnPage) || other.isTargetOnPage == isTargetOnPage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,href,isTargetOnPage);
+int get hashCode {
+    return Object.hash(runtimeType,text,href,isTargetOnPage);
+}
 
 @override
 String toString() {
-  return 'ReaderFootnoteDataDto(text: $text, href: $href, isTargetOnPage: $isTargetOnPage)';
+    return 'ReaderFootnoteDataDto(text: $text, href: $href, isTargetOnPage: $isTargetOnPage)';
 }
 
 

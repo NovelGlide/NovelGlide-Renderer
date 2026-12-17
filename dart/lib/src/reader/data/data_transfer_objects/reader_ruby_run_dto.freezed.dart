@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_ruby_run_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_ruby_run_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderRubyRunDtoCopyWith<ReaderRubyRunDto> get copyWith => _$ReaderRubyRunDtoCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderRubyRunDto&&(identical(other.text, text) || other.text == text)&&(identical(other.reading, reading) || other.reading == reading));
+  final _this = this as ReaderRubyRunDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderRubyRunDto&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.reading, _this.reading) || other.reading == _this.reading));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,reading);
+int get hashCode {
+  final _this = this as ReaderRubyRunDto;
+  return Object.hash(runtimeType,_this.text,_this.reading);
+}
 
 @override
 String toString() {
-  return 'ReaderRubyRunDto(text: $text, reading: $reading)';
+  final _this = this as ReaderRubyRunDto;
+  return 'ReaderRubyRunDto(text: ${_this.text}, reading: ${_this.reading})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderRubyRunDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderRubyRunDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? reading = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderRubyRunDto(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,reading: null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
 as String,
@@ -229,16 +235,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderRubyRunDto&&(identical(other.text, text) || other.text == text)&&(identical(other.reading, reading) || other.reading == reading));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderRubyRunDto&&(identical(other.text, text) || other.text == text)&&(identical(other.reading, reading) || other.reading == reading));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,reading);
+int get hashCode {
+    return Object.hash(runtimeType,text,reading);
+}
 
 @override
 String toString() {
-  return 'ReaderRubyRunDto(text: $text, reading: $reading)';
+    return 'ReaderRubyRunDto(text: $text, reading: $reading)';
 }
 
 

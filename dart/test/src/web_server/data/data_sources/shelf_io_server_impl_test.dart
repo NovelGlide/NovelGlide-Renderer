@@ -21,7 +21,7 @@ void main() {
   group('ShelfIoServerImpl.handlerOf', () {
     test('hands the route the URL query, percent-decoded', () async {
       WebServerRequestEntity? received;
-      final Handler handler = ShelfIoServerImpl.handlerOf(<
+      final Handler handler = ShelfIoServerImpl.buildHandlerOf(<
         String,
         Future<WebServerResponseEntity> Function(WebServerRequestEntity)
       >{
@@ -45,7 +45,7 @@ void main() {
 
     test('matches the route by path alone, so a query never changes which '
         'route answers', () async {
-      final Handler handler = ShelfIoServerImpl.handlerOf(<
+      final Handler handler = ShelfIoServerImpl.buildHandlerOf(<
         String,
         Future<WebServerResponseEntity> Function(WebServerRequestEntity)
       >{
@@ -64,7 +64,7 @@ void main() {
     test(
       'answers a served response with 200, its body and its headers',
       () async {
-        final Handler handler = ShelfIoServerImpl.handlerOf(<
+        final Handler handler = ShelfIoServerImpl.buildHandlerOf(<
           String,
           Future<WebServerResponseEntity> Function(WebServerRequestEntity)
         >{
@@ -91,7 +91,7 @@ void main() {
     );
 
     test('answers a refused response with its own status and body', () async {
-      final Handler handler = ShelfIoServerImpl.handlerOf(<
+      final Handler handler = ShelfIoServerImpl.buildHandlerOf(<
         String,
         Future<WebServerResponseEntity> Function(WebServerRequestEntity)
       >{
@@ -109,7 +109,7 @@ void main() {
     });
 
     test('answers 404 for a path no route has', () async {
-      final Handler handler = ShelfIoServerImpl.handlerOf(<
+      final Handler handler = ShelfIoServerImpl.buildHandlerOf(<
         String,
         Future<WebServerResponseEntity> Function(WebServerRequestEntity)
       >{
@@ -143,7 +143,7 @@ void main() {
 
     /// A server whose every bind lands on a port the system picks, recording
     /// in [binds] the address and port it was asked for and the port it got.
-    ShelfIoServerImpl serverBindingAnyPort(List<_ShelfIoBind> binds) {
+    ShelfIoServerImpl createServerBindingAnyPort(List<_ShelfIoBind> binds) {
       return ShelfIoServerImpl(
         serve: (Handler handler, Object address, int port) async {
           final HttpServer bound = await shelf_io.serve(handler, address, 0);
@@ -162,7 +162,7 @@ void main() {
     test('start binds where the server is named and answers by the '
         'routes', () async {
       final List<_ShelfIoBind> binds = <_ShelfIoBind>[];
-      final ShelfIoServerImpl source = serverBindingAnyPort(binds);
+      final ShelfIoServerImpl source = createServerBindingAnyPort(binds);
 
       await source.start(server, <
         String,
@@ -188,7 +188,7 @@ void main() {
     test('stop closes the server once, and a second stop finds nothing to '
         'close', () async {
       final List<_ShelfIoBind> binds = <_ShelfIoBind>[];
-      final ShelfIoServerImpl source = serverBindingAnyPort(binds);
+      final ShelfIoServerImpl source = createServerBindingAnyPort(binds);
       await source.start(
         server,
         <
@@ -218,41 +218,44 @@ void main() {
     // Built from parameters: a const call is folded at compile time, so its
     // constructor never runs and two equal constants are identical before
     // `props` is read; a const failure below 400 fails to compile instead.
-    WebServerResponseEntity servedWith(
+    WebServerResponseEntity buildServedWith(
       Object body, [
       Map<String, Object>? headers,
     ]) => WebServerResponseEntity(body: body, headers: headers);
-    WebServerResponseEntity failedWith(int status, [Object body = '']) =>
+    WebServerResponseEntity buildFailedWith(int status, [Object body = '']) =>
         WebServerResponseEntity.failed(status: status, body: body);
 
     test('a served response is 200', () {
-      expect(servedWith('').status, HttpStatus.ok);
+      expect(buildServedWith('').status, HttpStatus.ok);
     });
 
     test('a refused response below 400 is a programming error', () {
       expect(
-        () => failedWith(HttpStatus.badRequest - 1),
+        () => buildFailedWith(HttpStatus.badRequest - 1),
         throwsA(isA<AssertionError>()),
       );
     });
 
     test('a refused response may be 400 itself', () {
-      expect(failedWith(HttpStatus.badRequest).status, HttpStatus.badRequest);
+      expect(
+        buildFailedWith(HttpStatus.badRequest).status,
+        HttpStatus.badRequest,
+      );
     });
 
     test('two responses are equal when status, body and headers are', () {
       expect(
-        servedWith('a', <String, Object>{'h': 'v'}),
-        servedWith('a', <String, Object>{'h': 'v'}),
+        buildServedWith('a', <String, Object>{'h': 'v'}),
+        buildServedWith('a', <String, Object>{'h': 'v'}),
       );
-      expect(servedWith('a'), isNot(servedWith('b')));
+      expect(buildServedWith('a'), isNot(buildServedWith('b')));
       expect(
-        servedWith('a'),
-        isNot(servedWith('a', <String, Object>{'h': 'v'})),
+        buildServedWith('a'),
+        isNot(buildServedWith('a', <String, Object>{'h': 'v'})),
       );
       expect(
-        failedWith(HttpStatus.badRequest, 'a'),
-        isNot(failedWith(HttpStatus.notFound, 'a')),
+        buildFailedWith(HttpStatus.badRequest, 'a'),
+        isNot(buildFailedWith(HttpStatus.notFound, 'a')),
       );
     });
   });

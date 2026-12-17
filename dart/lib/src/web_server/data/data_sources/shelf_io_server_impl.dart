@@ -38,7 +38,7 @@ class ShelfIoServerImpl implements WebServerDataSource {
     routes,
   ) async {
     _servers[server] = await _serve(
-      handlerOf(routes),
+      buildHandlerOf(routes),
       server.host,
       server.port,
     );
@@ -48,7 +48,7 @@ class ShelfIoServerImpl implements WebServerDataSource {
   /// The shelf handler that answers a request by [routes], keyed by the URL
   /// path without its leading slash, or with 404 when no route has its path.
   @visibleForTesting
-  static Handler handlerOf(
+  static Handler buildHandlerOf(
     Map<
       String,
       Future<WebServerResponseEntity> Function(WebServerRequestEntity request)

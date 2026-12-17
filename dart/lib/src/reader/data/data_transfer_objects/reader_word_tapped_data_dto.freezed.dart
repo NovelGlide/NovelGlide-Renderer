@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'reader_word_tapped_data_dto.dart';
@@ -9,6 +9,7 @@ part of 'reader_word_tapped_data_dto.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ReaderWordTappedDataDtoCopyWith<ReaderWordTappedDataDto> get copyWith => _$Read
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderWordTappedDataDto&&(identical(other.surface, surface) || other.surface == surface)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.rect, rect) || other.rect == rect)&&const DeepCollectionEquality().equals(other.readingPerChar, readingPerChar)&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other.runs, runs));
+  final _this = this as ReaderWordTappedDataDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderWordTappedDataDto&&(identical(other.surface, _this.surface) || other.surface == _this.surface)&&(identical(other.cfi, _this.cfi) || other.cfi == _this.cfi)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.rect, _this.rect) || other.rect == _this.rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _this.readingPerChar)&&(identical(other.reading, _this.reading) || other.reading == _this.reading)&&const DeepCollectionEquality().equals(other.runs, _this.runs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,surface,cfi,lang,rect,const DeepCollectionEquality().hash(readingPerChar),reading,const DeepCollectionEquality().hash(runs));
+int get hashCode {
+  final _this = this as ReaderWordTappedDataDto;
+  return Object.hash(runtimeType,_this.surface,_this.cfi,_this.lang,_this.rect,const DeepCollectionEquality().hash(_this.readingPerChar),_this.reading,const DeepCollectionEquality().hash(_this.runs));
+}
 
 @override
 String toString() {
-  return 'ReaderWordTappedDataDto(surface: $surface, cfi: $cfi, lang: $lang, rect: $rect, readingPerChar: $readingPerChar, reading: $reading, runs: $runs)';
+  final _this = this as ReaderWordTappedDataDto;
+  return 'ReaderWordTappedDataDto(surface: ${_this.surface}, cfi: ${_this.cfi}, lang: ${_this.lang}, rect: ${_this.rect}, readingPerChar: ${_this.readingPerChar}, reading: ${_this.reading}, runs: ${_this.runs})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ReaderWordTappedDataDtoCopyWithImpl<$Res>
 /// Create a copy of ReaderWordTappedDataDto
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? surface = null,Object? cfi = null,Object? lang = null,Object? rect = null,Object? readingPerChar = null,Object? reading = null,Object? runs = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReaderWordTappedDataDto(
 surface: null == surface ? _self.surface : surface // ignore: cast_nullable_to_non_nullable
 as String,cfi: null == cfi ? _self.cfi : cfi // ignore: cast_nullable_to_non_nullable
 as EpubCfi,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
@@ -224,7 +230,7 @@ return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerCh
 @JsonSerializable()
 
 class _ReaderWordTappedDataDto extends ReaderWordTappedDataDto {
-  const _ReaderWordTappedDataDto({required this.surface, @ReaderEpubCfiConverter() required this.cfi, required this.lang, required this.rect, final  List<String> readingPerChar = const <String>[], this.reading = '', final  List<ReaderRubyRunDto> runs = const <ReaderRubyRunDto>[]}): _readingPerChar = readingPerChar,_runs = runs,super._();
+  const _ReaderWordTappedDataDto({required this.surface, @ReaderEpubCfiConverter() required this.cfi, required this.lang, required this.rect,  List<String> readingPerChar = const <String>[], this.reading = '',  List<ReaderRubyRunDto> runs = const <ReaderRubyRunDto>[]}): _readingPerChar = readingPerChar,_runs = runs,super._();
   factory _ReaderWordTappedDataDto.fromJson(Map<String, dynamic> json) => _$ReaderWordTappedDataDtoFromJson(json);
 
 @override final  String surface;
@@ -260,16 +266,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderWordTappedDataDto&&(identical(other.surface, surface) || other.surface == surface)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.rect, rect) || other.rect == rect)&&const DeepCollectionEquality().equals(other._readingPerChar, _readingPerChar)&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other._runs, _runs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderWordTappedDataDto&&(identical(other.surface, surface) || other.surface == surface)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.rect, rect) || other.rect == rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _readingPerChar)&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other.runs, _runs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,surface,cfi,lang,rect,const DeepCollectionEquality().hash(_readingPerChar),reading,const DeepCollectionEquality().hash(_runs));
+int get hashCode {
+    return Object.hash(runtimeType,surface,cfi,lang,rect,const DeepCollectionEquality().hash(_readingPerChar),reading,const DeepCollectionEquality().hash(_runs));
+}
 
 @override
 String toString() {
-  return 'ReaderWordTappedDataDto(surface: $surface, cfi: $cfi, lang: $lang, rect: $rect, readingPerChar: $readingPerChar, reading: $reading, runs: $runs)';
+    return 'ReaderWordTappedDataDto(surface: $surface, cfi: $cfi, lang: $lang, rect: $rect, readingPerChar: $readingPerChar, reading: $reading, runs: $runs)';
 }
 
 

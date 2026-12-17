@@ -583,6 +583,24 @@ describe('FootnoteService', () => {
             }
         });
 
+        it('a read note whose handling fails is logged on the device, and the temporary view is still removed', async () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            try {
+                const service = buildFootnoteService();
+                service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
+                const failure = new Error('handling failed');
+                jest.spyOn(service, 'onNoteReadAsync').mockRejectedValue(failure);
+
+                const tempView = render('notes.xhtml#fn1', 'The note.');
+                await flush();
+
+                expect(warn).toHaveBeenCalledWith('Handling a read note failed', failure);
+                expect(tempView.isConnected).toBe(false);
+            } finally {
+                warn.mockRestore();
+            }
+        });
+
         it('a rendered note\'s temporary view is detached from the page once the render event has been handled', async () => {
             const service = buildFootnoteService();
             service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
