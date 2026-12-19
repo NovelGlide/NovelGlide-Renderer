@@ -1,0 +1,168 @@
+# Marks over the text
+
+How the renderer draws over the book's text (the read-aloud highlight today). `CLAUDE.md` holds the short rule; this is the detail.
+
+- New drawing over the book's text goes through `TextMarkService`
+  (`textMarkService` in the cradle): one layer (`TextMarkLayerEnum`)
+  per feature, each holding `TextMarkRangeEntity`s in one style
+  (`TextMarkStyleEnum`). A feature gives a layer, ranges and a style, never
+  touches `CSS.highlights`, the overlayer or a class of its own.
+  User highlights, search results, the reading aid and lookup still draw on
+  foliate's overlayer themselves.
+- `TextMarkStyleEnum` has one member, `Negative`; the style
+  slot stays so a feature moved in later brings its own. It is drawn one way
+  on every engine, so Android and iOS show the same: `TextMarkDrawingRepositoryImpl`
+  registers each range on foliate's overlayer under `<layer>:<index>`, and
+  `TextMarkNegativeDrawDataSource` draws a `g` filled white with
+  `mix-blend-mode: difference`, the negative of the page under it, over the
+  glyph boxes it reads from the layout on each draw (foliate's `redraw` after
+  a relayout included). Not the CSS Custom Highlight API: WebKit paints no
+  text of an anonymous box or a ruby base through `::highlight`.
+- The blend sits on the `g`, not on each box: a sentence's boxes overlap
+  (adjacent lines, adjacent nodes), and the group composites
+  them into one white shape first, so an overlap is inverted once, not
+  twice back to the page.
+- A range is registered collapsed at its start: foliate hit-tests the boxes
+  of the range it holds, so a mark over the text would take the tap meant
+  for a reader highlight under it.
+- The drawing leaves out what is no text on the page: nodes under ruby's
+  `rt` / `rp` / `rtc` (`BookTextBlockDataSource.isUnderRubyReading`, narrower than
+  `isSkipped`, which also drops `aria-hidden` text, footnote markers, `svg`
+  and `math`), nodes `isShown` rejects, and the parts an ancestor cuts away
+  (`findUncutArea`, then `isTooSlimToSee`); inverting a place with no glyph
+  leaves a block of the inverted page colour. Transparent text is drawn: it
+  is read. A box is a text node's client rect on one line, letter spacing
+  inside it, so a sentence is one band with no gap between characters, and
+  the zhuyin the reading aid draws is inverted with it: across,
+  its column sits in the spacing the aid opens after each character; in
+  vertical text it sits right of the characters, so while
+  `ReadingAidService.isDrawingZhuyinInDocument` holds, each box reaches over the
+  column `ReadingAidZhuyinDrawDataSource.findZhuyinColumnBox` gives, the same one
+  `ReadingAidZhuyinDrawDataSource.drawReading` draws in. The drawing asks on every draw: the answer changes with the aid's
+  switch and mode. It asks through the `TextMarkReadingAidAreasEntity`
+  `TextMarkService` builds over `ReadingAidService` and hands to every
+  paint; the drawing holds no Service. The pinyin and kana the aid draws above the text (right
+  of it in vertical text) sit in the line gap, but their descenders reach
+  into the characters' box and the box reaches out past it (below), so
+  each box has every one of them it meets cut out, however much it meets
+  the characters (they are never under the text, unlike a picture), its own
+  line's and the next line's alike. The aid answers their boxes for the
+  whole page (`ReadingAidService.findAboveReadingBoxes`, from the drawings
+  `ReadingAidAboveDrawDataSource.drawReading` made, read by
+  `ReadingAidAboveDrawDataSource.findAboveReadingBoxesOf`, one
+  `ReadingAidAboveDrawDataSource.findAboveReadingBox` per drawing: the same
+  placing, not a second calculation), asked once per draw; a box is compared with
+  each only once it meets their bounds. The zhuyin is not cut out.
+- Inverted text alone can fall short of contrast on a picture or a mid-tone
+  background the book paints under it, so the marked text is stroked:
+  `TextMarkDrawingRepositoryImpl` puts the attribute `data-<layer>-text`
+  (`data-ng-read-aloud-text`) on the parent element of each text node the mark inverts, and
+  `book-content.sass` draws that element's text in the theme's colour
+  (`--reader-theme-font-color`) with a 6 px stroke of the page colour
+  (`--reader-page-color`) under the fill (`paint-order: stroke fill`), so
+  once inverted it is the theme's inverted text on the inverted page,
+  whatever is under it. The rest of the element's text, sentences not read
+  yet included, is stroked too until the layer is erased; on a plain page
+  the stroke is page colour on page colour. An attribute no book writes, not
+  an inline style or a class: the rule stays fixed and reads variables,
+  painting sets the attribute and erasing removes it, reading nothing back,
+  so the element's own `style` and `class` stay as the book wrote them (a
+  class would leave erasing to guess from `classList` whether the book wrote
+  a `class` attribute at all); an attribute moves no CFI. The elements are
+  worked out from the range on painting and on erasing alike. Readings
+  (`rt` / `rp` / `rtc`) give no element the attribute, and an element whose
+  computed colour is fully transparent gets none, as the theme's colour
+  would show what the book hid; "fully transparent" is
+  alpha 0 whatever the red, green and blue, judged by `SharedCssColorEntity`, which `TextMarkDrawingRepositoryImpl` and
+  `TextStyleService` (for a section's own background) both ask. A stroke and its paint order are
+  inherited, so `[data-ng-read-aloud-text] *` sets the stroke width to 0,
+  written before the attribute's rule of the same weight, which then wins
+  only on an element carrying the attribute itself. Each box of the negative reaches 3 px
+  past its text on every side, half the stroke, so the stroke is inverted
+  with the glyph; a box too slim to hold a character is dropped before it
+  reaches out, or it would invert a band of empty page. Reaching out must not
+  invert a ruby reading or a picture beside the text (`BookTextBlockDataSource.isPicture`;
+  an `svg`'s own text is a part of its picture, `isUnderSvg`, and is neither
+  drawn nor stroked), so their boxes are cut out of each box
+  (`BookTextViewportRectEntity.splitAroundInRows`, or `splitAroundInColumns` in a
+  `vertical-rl` document, chosen once per draw for these and the aid's
+  readings alike: the whole-length bands run along the line, so the
+  sub-pixel gap between two readings side by side drops no slice of the
+  characters), unless one meets the characters' own
+  box by more than a sliver: then it is under the text (text laid over a
+  picture) and the box stays whole. They are looked for near each text node,
+  never across the chapter: walking from the node each way up to the first
+  character past it, inside the range or not (with that character's ruby
+  readings), plus the floated pictures of the block the node is laid out in
+  (computed `display`, once per block per draw). A float reaching down from
+  the block before and the lines above and below are not looked at.
+- The mark shares foliate's SVG with reader highlights, search, lookup and
+  the reading aid, which stacks drawings in the order added. The reading
+  aid's readings are always under the mark, so its zhuyin is inverted with
+  the sentence: the aid adds a page's readings after a page turn or a
+  relayout, later than the mark, so once it has added them it tells its
+  listeners (`ReadingAidService.addReadingsAddedListener`, which `TextMarkService`
+  listens to from its constructor) and the service adds that document's
+  layers again (`redrawLayersInDocument`; a document unloaded meanwhile is
+  not among the loaded ones, and nothing is drawn). The reading aid never
+  imports `TextMarkService`. The rest keep the order added: a highlight
+  added before the mark is inverted with the text; one added after sits
+  over it, not inverted. A mark set again is added again, so it is usually
+  last.
+- The service records which documents each layer is painted in, and a page
+  change (`relocate`) paints only the loaded documents not recorded yet. In a
+  chapter of ten thousand paragraphs finding a range is slow: on an Android
+  test device a page turn with a sentence marked measures 142–177 ms with the
+  record against 332–356 ms when every page change repaints the layer, and
+  long-task time while dragging the font size from 16 to 24 about 7.3 s
+  against 10.3 s. A document with no overlayer yet
+  is not recorded, so it is painted once foliate gives it one; new
+  ranges, or a cleared layer, start from an empty record. Painting again
+  replaces what was there (one overlayer drawing per key), so a repaint is
+  safe.
+- Every rule for the book's own documents lives in `src/sass/book-content.sass`;
+  no code builds a rule. `main.sass` styles only the outer page and cannot
+  reach the section iframes, so webpack hands this file over as CSS text
+  (`asset/source`, kept out of `main.css`). Its text never changes:
+  `FoliateReaderRepositoryImpl` hands it to foliate once, through
+  `FoliatePreloadDataSource.broadcastStyles`, whose cache gives it to views opened
+  later. What changes is a variable on each document's root, as an inline
+  style, with no fallback in the rules: `TextStyleService` writes (through
+  `TextStyleDocumentRepository`)
+  `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
+  `--reader-font-color` and `--reader-theme-font-color` on every loaded
+  document when one changes and on a document when it loads, before its
+  first layout; `TextMarkService` writes `--reader-page-color` (below,
+  through `TextMarkDrawingRepository`). The
+  font colour is `inherit` while the section in view paints a solid
+  background of its own and no image, judged again on each change and each
+  load in view; the theme's font colour is always the theme's, for the
+  read-aloud stroke.
+- What counts as a footnote body is written in two places: the hand-written
+  selectors in `book-content.sass` (after its `@namespace`, which CSS takes
+  only before every rule) that hide it, and `BookTextEpubMarkerDataSource`'s table that answers
+  `isFootnoteBody`. `test/core/book-text/data/data_sources/BookTextEpubMarkerDataSource.test.ts` holds the two together.
+- The page colour belongs to `TextMarkService`, the only thing that needs it
+  inside the WebView: the WebView is transparent, Flutter paints the page
+  behind it, and a blend never reaches past the WebView, so without it a book
+  with no background of its own is inverted to white. The service handles
+  Flutter's `setPageColor` and writes `--reader-page-color` on the outer
+  page's root once per new value, and on the root of each loaded section
+  document then, at every page change, and on each document a mark is drawn
+  in (a preloaded or voice document loaded since the last page change). No
+  record of which roots hold it: the root itself does, and writing the same
+  value again costs WebKit no style work. The frame reads
+  the outer root's; the stroke reads its own document's, as a frame's
+  document inherits no variable of the outer page. `TextMarkDrawingRepositoryImpl` sets the inline
+  `background-color: var(--reader-page-color)` on the iframe element of a
+  document it draws a mark in, and takes it off when it erases the layer
+  there; every other frame stays transparent, so a theme change shows no seam
+  where no mark is. Not on the outer page: preloaded and voice views sit under
+  a transform, which a blend does not reach past. Not through
+  `foliate-view::part(filter)`: that also selects foliate's `#background` and
+  beats its inline style, so a book's own colour around the page would turn
+  into the theme's. A theme change only changes the variable: the blend is
+  worked out when the page is composited, so nothing is drawn again; while a
+  mark is shown the frame turns a few frames after Flutter's page (accepted).
+- Erasing takes the ranges the layer was painted from: overlayer keys are
+  `<layer>:<index>`, and foliate cannot list the keys it holds.
