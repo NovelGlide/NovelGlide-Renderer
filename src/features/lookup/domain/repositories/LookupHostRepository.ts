@@ -1,6 +1,5 @@
-import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
-import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 
 /** What Flutter asks of the lookup popover, and what it is told back. */
 export interface LookupHostRepository {
@@ -11,10 +10,7 @@ export interface LookupHostRepository {
     listenLookupHighlightColor(onColor: (color: string) => void): void;
 
     /** Tells Flutter the reader tapped [word] at [cfi], shown in [rect]. */
-    sendWordTapped(word: ReadingAidWordEntity, cfi: string, rect: LookupRectEntity): void;
-
-    /** Tells Flutter the reader tapped the English [word] at [cfi], shown in [rect]. */
-    sendEnglishWordTapped(word: LookupEnglishWordEntity, cfi: string, rect: LookupRectEntity): void;
+    sendWordTapped(word: LookupTappedWordEntity, cfi: string, rect: LookupRectEntity): void;
 
     /** Asks Flutter to close the popover. */
     sendLookupDismissRequested(): void;

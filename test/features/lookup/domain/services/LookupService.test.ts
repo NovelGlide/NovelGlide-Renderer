@@ -1,3 +1,4 @@
+import { LookupWordLanguageEnum } from '@src/features/lookup/domain/entities/LookupWordLanguageEnum';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
@@ -1821,5 +1822,6 @@ describe('LookupService: the language codes a tapped word is sent with', () => {
         const english = await readLanguageSentFor('word');
 
         expect([japanese, chinese, english]).toEqual(readBridgeCodesOf('WordLanguage').sent);
+        expect(Object.values(LookupWordLanguageEnum)).toEqual(readBridgeCodesOf('WordLanguage').sent);
     });
 });

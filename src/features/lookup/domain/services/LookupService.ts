@@ -6,6 +6,9 @@ import type { ReadingAidService } from '../../../reading-aid/domain/services/Rea
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
 import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
+import { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
+import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
+import { ReadingAidLookupLanguageEnum } from '../../../reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
@@ -204,19 +207,40 @@ export class LookupService implements LookupTapListener {
                 return;
             }
             this._paintHighlight(content, place.range);
-            this._sendEnglishWordTapped(place.rect, cfi, word);
+            this._sendWordTapped(place.rect, cfi, this._toTappedEnglishWord(word));
         } catch {
             this._reportLookupError();
         }
     }
 
-    private _sendEnglishWordTapped(
-        rect: LookupRectEntity,
-        cfi: string,
-        word: LookupEnglishWordEntity,
-    ): void {
-        this._isLookupOpen = true;
-        this._lookupHostRepository.sendEnglishWordTapped(word, cfi, rect);
+    /** The English [word] as the host is told of it: no readings. */
+    private _toTappedEnglishWord(word: LookupEnglishWordEntity): LookupTappedWordEntity {
+        return new LookupTappedWordEntity(
+            LookupWordLanguageEnum.En,
+            word.surface,
+            '',
+            [],
+            [],
+            word.compound,
+            word.wordsBefore,
+            word.wordsAfter,
+        );
+    }
+
+    /** The Chinese or Japanese [word] as the host is told of it: no context words. */
+    private _toTappedReadingAidWord(word: ReadingAidWordEntity): LookupTappedWordEntity {
+        return new LookupTappedWordEntity(
+            word.language === ReadingAidLookupLanguageEnum.Ja
+                ? LookupWordLanguageEnum.Ja
+                : LookupWordLanguageEnum.Zh,
+            word.surface,
+            word.reading,
+            word.readingPerChar,
+            word.runs,
+            '',
+            [],
+            [],
+        );
     }
 
     private _hasPointerMoved(tap: LookupTapEntity): boolean {
@@ -282,7 +306,7 @@ export class LookupService implements LookupTapListener {
         // so it maps iframe→screen coordinates correctly. Cleared on popover
         // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
         this._paintHighlight(content, place.range);
-        this._sendWordTapped(place.rect, cfi, word);
+        this._sendWordTapped(place.rect, cfi, this._toTappedReadingAidWord(word));
     }
 
     /** Replace the transient selected highlight with one over [range] of [content]. */
@@ -307,7 +331,7 @@ export class LookupService implements LookupTapListener {
     private _sendWordTapped(
         rect: LookupRectEntity,
         cfi: string,
-        word: ReadingAidWordEntity,
+        word: LookupTappedWordEntity,
     ): void {
         this._isLookupOpen = true;
         this._lookupHostRepository.sendWordTapped(
