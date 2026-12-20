@@ -21,6 +21,7 @@ abstract class ReaderSetStateDataDto with _$ReaderSetStateDataDto {
     @JsonKey(defaultValue: 1) int? actualColumnCount,
     bool? canSpread,
     double? bookFraction,
+    @ReaderEpubCfiConverter() List<EpubCfi>? pageCfis,
   }) = _ReaderSetStateDataDto;
 
   const ReaderSetStateDataDto._();
@@ -39,5 +40,6 @@ abstract class ReaderSetStateDataDto with _$ReaderSetStateDataDto {
     actualColumnCount: actualColumnCount ?? 1,
     canSpread: canSpread,
     bookFraction: bookFraction,
+    pageCfis: pageCfis ?? const <EpubCfi>[],
   );
 }

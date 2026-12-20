@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_set_state_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 
@@ -189,6 +190,7 @@ void main() {
         'chapterTotalPage': 24,
         'actualColumnCount': 2,
         'canSpread': true,
+        'pageCfis': <String>['epubcfi(/6/8[p3])', 'epubcfi(/6/10[p4])'],
       };
 
       final ReaderSetStateDataDto dto = ReaderSetStateDataDto.fromJson(payload);
@@ -235,6 +237,7 @@ void main() {
         'atEnd': false,
         'actualColumnCount': 2,
         'canSpread': true,
+        'pageCfis': <String>['epubcfi(/6/8[p3])', 'epubcfi(/6/10[p4])'],
       };
       final ReaderSetStateDataDto firstDecoded = ReaderSetStateDataDto.fromJson(
         payload,
@@ -375,6 +378,7 @@ void main() {
         'atEnd': false,
         'actualColumnCount': 2,
         'canSpread': true,
+        'pageCfis': <String>['epubcfi(/6/8[p3])', 'epubcfi(/6/10[p4])'],
       };
 
       final ReaderSetStateEntity domain = ReaderSetStateDataDto.fromJson(
@@ -389,6 +393,31 @@ void main() {
       expect(domain.atEnd, isFalse);
       expect(domain.actualColumnCount, equals(2));
       expect(domain.canSpread, isTrue);
+      expect(domain.pageCfis.map((EpubCfi cfi) => cfi.cfiString), <String>[
+        'epubcfi(/6/8[p3])',
+        'epubcfi(/6/10[p4])',
+      ]);
+    });
+
+    test('TC-DTO-SETSTATE-MAP-02: a payload with no `pageCfis` (a reflowed '
+        'book, or an older renderer) lists no page', () {
+      final ReaderSetStateEntity domain = ReaderSetStateDataDto.fromJson(
+        <String, dynamic>{'chapterIdentifier': 'chapter03.xhtml'},
+      ).toDomain();
+
+      expect(domain.pageCfis, isEmpty);
+    });
+
+    test('TC-DTO-SETSTATE-MAP-03: `pageCfis` round-trips as CFI strings', () {
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'pageCfis': <String>['epubcfi(/6/8[p3])'],
+      };
+
+      final Map<String, dynamic> json = ReaderSetStateDataDto.fromJson(
+        payload,
+      ).toJson();
+
+      expect(json['pageCfis'], <String>['epubcfi(/6/8[p3])']);
     });
   });
 }

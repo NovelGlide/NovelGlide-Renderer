@@ -70,6 +70,9 @@ export class FakeFoliateViewElement extends HTMLElement {
 
     readonly resolveNavigation = jest.fn().mockReturnValue({ index: 0 });
 
+    // foliate-js `View.getCFI` with no range: the section's own CFI, the spine step of section [index].
+    readonly getCFI = jest.fn((index: number) => `epubcfi(/6/${(index + 1) * 2})`);
+
     renderer: FakeFoliateRenderer | null = null;
 
     // foliate-js `View.isFixedLayout` is false until a pre-paginated book opens.

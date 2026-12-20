@@ -194,7 +194,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
       the page-move lock). `setState` keeps its fields: the page is the spread,
       the chapter the run of sections the table of contents marks
       (`FoliateFixedLayoutDataSource.findChapterStartsAsync`), `bookFraction` 1
-      on the last spread (`FoliateFixedLayoutDataSource.findPlace`).
+      on the last spread (`FoliateFixedLayoutDataSource.findPlace`), and
+      `pageCfis` lists the CFI of each page the spread shows, as `startCfi`
+      names its first page only, so a host can tell a bookmark on the second
+      page of a pair is in view.
       `FoliateFixedLayoutOverlayDataSource` (installed by
       `FoliatePatchDataSource` as a wrap of `dispatchEvent` and `getContents`)
       gives each frame an overlayer before any `load` listener hears of it and

@@ -157,6 +157,44 @@ describe('FoliateFixedLayoutDataSource.findPlace', () => {
         });
     });
 
+    describe('the pages the spread shows', () => {
+        it.each([[0], [1], [2]])('is section %i alone in a book shown a page at a time', (index) => {
+            expect(findAt(singles(3), index)!.pageSectionIndexes).toEqual([index]);
+        });
+
+        it.each([
+            [1, [1, 2]],
+            [2, [1, 2]],
+            [3, [3, 4]],
+            [4, [3, 4]],
+        ])('is both sections of a pair, in reading order, from section %i', (index, sections) => {
+            // Spreads of 6: [0] [1 2] [3 4] [5].
+            expect(findAt(pairs(6), index)!.pageSectionIndexes).toEqual(sections);
+        });
+
+        it.each([[1], [2]])('is in spine order in a right-to-left book too, from section %i', (index) => {
+            // A right-to-left book puts the earlier page on the right: [0] [1r 2l] [3r 4l].
+            const rtlPairs = pairs(5).map((place) => ({
+                ...place,
+                side: place.side === 'left' ? 'right' : 'left',
+            }));
+
+            expect(findAt(rtlPairs, index)!.pageSectionIndexes).toEqual([1, 2]);
+        });
+
+        it.each([[0], [5]])('is section %i alone when the other side of its pair is blank', (index) => {
+            expect(findAt(pairs(6), index)!.pageSectionIndexes).toEqual([index]);
+        });
+
+        it('is the section alone when no spread holds it, nor the one after it', () => {
+            const places: (SectionPlace | undefined)[] = [{ spread: 0, side: 'left' }, undefined];
+
+            const place = finder.findPlace(buildRenderer(places, 1), buildBook(2), [])!;
+
+            expect(place.pageSectionIndexes).toEqual([1]);
+        });
+    });
+
     describe('the page of the chapter', () => {
         it('counts a book with no table of contents as one chapter', () => {
             expect(chapterOf(findAt(singles(5), 3))).toEqual([4, 5]);

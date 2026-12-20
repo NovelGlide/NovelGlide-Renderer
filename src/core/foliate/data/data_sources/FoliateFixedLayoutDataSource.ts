@@ -240,6 +240,11 @@ export class FoliateFixedLayoutDataSource {
         );
 
         const isPair = here !== undefined && here.side !== CENTER_SIDE;
+        const spreadKey = this.findSpreadKey(renderer, book, sectionIndex);
+        // A section no spread holds is a page of its own.
+        const pageSectionIndexes = spreadKey === null
+            ? [sectionIndex]
+            : this._listSpreadSections(renderer, book, spreadKey);
         return new FoliateFixedLayoutPlaceEntity(
             sectionIndex,
             spreadIndex === 0,
@@ -248,6 +253,7 @@ export class FoliateFixedLayoutDataSource {
             spreadIndex - firstSpreadIndex + 1,
             lastSpreadIndex - firstSpreadIndex + 1,
             (spreadIndex + 1) / (bookLastSpreadIndex + 1),
+            pageSectionIndexes,
         );
     }
 
@@ -407,6 +413,15 @@ export class FoliateFixedLayoutDataSource {
         const isPairedAfter = this._findSpreadIndex(renderer, book, key + 1)
             === this._findSpreadIndex(renderer, book, key);
         return isPairedAfter ? key + 1 : key;
+    }
+
+    /**
+     * The sections of the spread keyed [key], in reading order: [key], and
+     * the next when it shares the spread.
+     */
+    private _listSpreadSections(renderer: FixedLayout, book: FoliateBook, key: number): number[] {
+        const last = this._findLastSectionOfSpread(renderer, book, key);
+        return last === key ? [key] : [key, last];
     }
 
     /** The position of the spread that holds section [sectionIndex]; null when no spread does. */
