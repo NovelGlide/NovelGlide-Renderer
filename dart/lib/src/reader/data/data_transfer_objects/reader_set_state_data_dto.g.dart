@@ -22,6 +22,9 @@ _ReaderSetStateDataDto _$ReaderSetStateDataDtoFromJson(
   actualColumnCount: (json['actualColumnCount'] as num?)?.toInt() ?? 1,
   canSpread: json['canSpread'] as bool?,
   bookFraction: (json['bookFraction'] as num?)?.toDouble(),
+  pageCfis: (json['pageCfis'] as List<dynamic>?)
+      ?.map((e) => const ReaderEpubCfiConverter().fromJson(e as String))
+      .toList(),
 );
 
 Map<String, dynamic> _$ReaderSetStateDataDtoToJson(
@@ -40,6 +43,9 @@ Map<String, dynamic> _$ReaderSetStateDataDtoToJson(
   'actualColumnCount': instance.actualColumnCount,
   'canSpread': instance.canSpread,
   'bookFraction': instance.bookFraction,
+  'pageCfis': instance.pageCfis
+      ?.map(const ReaderEpubCfiConverter().toJson)
+      .toList(),
 };
 
 Value? _$JsonConverterFromJson<Json, Value>(

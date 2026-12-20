@@ -873,7 +873,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this.view.renderer, this.view.book, this._fixedLayoutChapterStarts,
         );
         if (place === null) {
-            return new FoliatePositionEntity(detail, 1, 1, false, false);
+            return new FoliatePositionEntity(detail, 1, 1, false, false, []);
         }
         this._fixedLayoutSectionIndex = place.sectionIndex;
         this._chapterCurrentPage = place.chapterCurrentPage;
@@ -897,6 +897,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             place.chapterTotalPage,
             place.isAtStart,
             place.isAtEnd,
+            place.pageSectionIndexes.map((index) => this.view.getCFI(index)),
         );
     }
 
@@ -962,6 +963,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this._chapterTotalPage,
             isAtStart,
             this._isAtEnd,
+            [],
         );
     }
 

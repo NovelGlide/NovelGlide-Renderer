@@ -185,6 +185,20 @@ describe('a fixed-layout book', () => {
         });
 
         it.each([
+            ['the first of a pair', 2, ['epubcfi(/6/6)', 'epubcfi(/6/8)']],
+            ['the second of a pair', 3, ['epubcfi(/6/6)', 'epubcfi(/6/8)']],
+            ['a page whose pair has a blank side', 4, ['epubcfi(/6/10)']],
+        ])('the pages the spread shows are listed in reading order, from %s', async (_name, index, pageCfis) => {
+            const renderer = openAsFixedLayout();
+            await page.graph.flutter.sendMainAsync({});
+            page.sent.mockClear();
+
+            await relocateToAsync(renderer, index as number, 0);
+
+            expect(findLatestState()).toMatchObject({ pageCfis });
+        });
+
+        it.each([
             ['too narrow for two pages', 600, false],
             ['wide enough for two pages', 1000, true],
         ])('canSpread follows the container, as a reflowed book\'s: %s', async (_name, width, canSpread) => {
@@ -212,7 +226,7 @@ describe('a fixed-layout book', () => {
             expect(findLatestState()).toMatchObject({ canSpread: true });
         });
 
-        it('a book whose renderer is not told apart still reports one page and no end', async () => {
+        it('a book whose renderer is not told apart still reports one page and no end, and lists no page', async () => {
             const view = page.findActiveView();
             view.isFixedLayout = true;
             await page.graph.flutter.sendMainAsync({});
@@ -222,7 +236,7 @@ describe('a fixed-layout book', () => {
             await page.settleAsync();
 
             expect(findLatestState()).toMatchObject({
-                chapterCurrentPage: 1, chapterTotalPage: 1, atStart: false, atEnd: false,
+                chapterCurrentPage: 1, chapterTotalPage: 1, atStart: false, atEnd: false, pageCfis: [],
             });
         });
     });
