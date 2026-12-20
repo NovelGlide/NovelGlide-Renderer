@@ -1391,6 +1391,18 @@ describe('LookupService: an English word', () => {
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
     });
 
+    it('a failure while finding the word sends the content-free error and no word', () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+            prepare: (repository) => repository.view.getCFI.mockImplementation(() => {
+                throw new Error('no CFI');
+            }),
+        });
+
+        expect(mockSend).toHaveBeenCalledWith('onReadingAidError');
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
     it('a section with no overlayer yet still sends the word', () => {
         tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             content: (doc) => new FakeLoadedContent(doc, 0),
