@@ -44,12 +44,29 @@ export class FlutterLogDataSource {
             if (first instanceof Error) {
                 this._flutterChannelDataSource.send(
                     'reportError',
-                    new FlutterErrorReportDto(first.message, null, null, null, first.stack ?? null),
+                    new FlutterErrorReportDto(
+                        first.message,
+                        null,
+                        null,
+                        null,
+                        first.stack ?? null,
+                        first.name,
+                    ),
                 );
             } else {
+                // `console.error('Could not …', error)`: the name comes from the
+                // first Error among the arguments.
+                const error: unknown = args.find((arg: unknown) => arg instanceof Error);
                 this._flutterChannelDataSource.send(
                     'reportError',
-                    new FlutterErrorReportDto(args.map(String).join(' '), null, null, null, null),
+                    new FlutterErrorReportDto(
+                        args.map(String).join(' '),
+                        null,
+                        null,
+                        null,
+                        null,
+                        this._readErrorName(error),
+                    ),
                 );
             }
         };
@@ -68,6 +85,7 @@ export class FlutterLogDataSource {
             event.lineno,
             event.colno,
             event.error?.stack ?? null,
+            this._readErrorName(event.error),
         ));
     }
 
@@ -79,7 +97,13 @@ export class FlutterLogDataSource {
             null,
             null,
             reason?.stack ?? null,
+            this._readErrorName(reason),
         ));
+    }
+
+    // The class name of [value] when it is an Error, else null.
+    private _readErrorName(value: unknown): string | null {
+        return value instanceof Error ? value.name : null;
     }
 
     // Format console arguments into a single string for the bridge payload.

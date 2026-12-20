@@ -289,9 +289,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _searchResultStreamController.add(
         (data['searchResultList'] as List<dynamic>)
             .map<ReaderSearchResultEntity>(
-              (dynamic e) => ReaderSearchResultDataDto.fromJson(
-                e as Map<String, dynamic>,
-              ).toDomain(),
+              (dynamic e) =>
+                  ReaderSearchResultDataDto.fromJson(e as Map<String, dynamic>)
+                      .toDomain(),
             )
             .toList(),
       );
@@ -344,9 +344,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   void _handleOnWordTapped(dynamic data) {
     if (data is Map<String, dynamic>) {
-      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(
-        data,
-      ).toDomain();
+      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(data)
+          .toDomain();
       _wordTappedStreamController.add(word);
     }
   }
@@ -522,7 +521,21 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       // an attacker-controlled message that leads `Error.stack`, and
       // the stackTrace: channel is NOT redacted — forwarding it would
       // re-open the very CWE-532 egress this boundary closes.
-      LogSystem.error('Renderer error', error: details.toString());
+      //
+      // So that the reports can still be told apart off the device, the
+      // message names two things that never come from the book: the class
+      // of the error, only when it is one the platform defines, and whether
+      // the error was thrown by the page or by a book document.
+      final _RendererErrorName name = _RendererErrorName.fromWire(
+        data['name'] as String?,
+      );
+      final _RendererErrorOrigin origin = _RendererErrorOrigin.fromSource(
+        source,
+      );
+      LogSystem.error(
+        'Renderer error: $name from $origin',
+        error: details.toString(),
+      );
     }
   }
 
@@ -732,4 +745,85 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _readAloudSentencesFailedStreamController.close();
     await _setBookScriptStreamController.close();
   }
+}
+
+/// The class of a renderer error, kept only when the platform defines it:
+/// the page's own error classes, and anything a book's script throws, could
+/// carry a name that quotes the book.
+enum _RendererErrorName {
+  error('Error'),
+  aggregateError('AggregateError'),
+  evalError('EvalError'),
+  rangeError('RangeError'),
+  referenceError('ReferenceError'),
+  syntaxError('SyntaxError'),
+  typeError('TypeError'),
+  uriError('URIError'),
+  abortError('AbortError'),
+  dataCloneError('DataCloneError'),
+  encodingError('EncodingError'),
+  hierarchyRequestError('HierarchyRequestError'),
+  indexSizeError('IndexSizeError'),
+  invalidAccessError('InvalidAccessError'),
+  invalidCharacterError('InvalidCharacterError'),
+  invalidStateError('InvalidStateError'),
+  networkError('NetworkError'),
+  notAllowedError('NotAllowedError'),
+  notFoundError('NotFoundError'),
+  notSupportedError('NotSupportedError'),
+  quotaExceededError('QuotaExceededError'),
+  securityError('SecurityError'),
+  timeoutError('TimeoutError'),
+
+  /// An error class the platform does not define.
+  other(null),
+
+  /// No error object came with the report.
+  none(null);
+
+  const _RendererErrorName(this.wireName);
+
+  /// The `name` the page sends for this class.
+  final String? wireName;
+
+  static _RendererErrorName fromWire(String? wireName) {
+    if (wireName == null) {
+      return none;
+    }
+    for (final _RendererErrorName name in values) {
+      if (name.wireName == wireName) {
+        return name;
+      }
+    }
+    return other;
+  }
+
+  /// The class as the page names it, so a report reads `TypeError`.
+  @override
+  String toString() => wireName ?? name;
+}
+
+/// Where a renderer error was thrown.
+enum _RendererErrorOrigin {
+  /// The renderer page's own script.
+  page,
+
+  /// A book document: foliate loads each section from a `blob:` URL.
+  book,
+
+  /// The report names no script, as a logged or rejected error doesn't.
+  unknown;
+
+  static _RendererErrorOrigin fromSource(String? source) {
+    if (source == null || source.isEmpty) {
+      return unknown;
+    }
+    if (source.startsWith('blob:')) {
+      return book;
+    }
+    return page;
+  }
+
+  @override
+  String toString() => name;
 }

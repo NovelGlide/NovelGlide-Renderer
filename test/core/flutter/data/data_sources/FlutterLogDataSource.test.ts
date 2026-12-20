@@ -155,7 +155,7 @@ describe('FlutterLogDataSource once the channel is connected', () => {
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message: 'oops', source: 'a.js', line: 1, column: 2, stack: error.stack },
+            data: { message: 'oops', source: 'a.js', line: 1, column: 2, stack: error.stack, name: 'Error' },
         }));
     });
 
@@ -165,7 +165,7 @@ describe('FlutterLogDataSource once the channel is connected', () => {
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message: 'nope', source: null, line: null, column: null, stack: reason.stack },
+            data: { message: 'nope', source: null, line: null, column: null, stack: reason.stack, name: 'Error' },
         }));
     });
 
@@ -185,7 +185,25 @@ describe('FlutterLogDataSource once the channel is connected', () => {
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message: 'boom', source: null, line: null, column: null, stack: error.stack },
+            data: { message: 'boom', source: null, line: null, column: null, stack: error.stack, name: 'Error' },
+        }));
+    });
+
+    it('console.error with a message and an Error posts the Error\'s class name', () => {
+        const error = new TypeError('x is not a function');
+
+        console.error('Could not load the section', error);
+
+        expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
+            route: 'reportError',
+            data: {
+                message: 'Could not load the section TypeError: x is not a function',
+                source: null,
+                line: null,
+                column: null,
+                stack: null,
+                name: 'TypeError',
+            },
         }));
     });
 
@@ -194,16 +212,16 @@ describe('FlutterLogDataSource once the channel is connected', () => {
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message: 'failed 3', source: null, line: null, column: null, stack: null },
+            data: { message: 'failed 3', source: null, line: null, column: null, stack: null, name: null },
         }));
     });
 
-    it('an uncaught window error that carries no error object posts a null stack', () => {
+    it('an uncaught window error that carries no error object posts a null stack and no name', () => {
         handlers['error']({ message: 'oops', filename: 'a.js', lineno: 1, colno: 2 });
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message: 'oops', source: 'a.js', line: 1, column: 2, stack: null },
+            data: { message: 'oops', source: 'a.js', line: 1, column: 2, stack: null, name: null },
         }));
     });
 
@@ -211,12 +229,12 @@ describe('FlutterLogDataSource once the channel is connected', () => {
         ['null', null, 'null'],
         ['undefined', undefined, 'undefined'],
         ['a string', 'plain', 'plain'],
-    ])('an unhandled rejection with %s as its reason posts its text and a null stack', (_label, reason, message) => {
+    ])('an unhandled rejection with %s as its reason posts its text, a null stack and no name', (_label, reason, message) => {
         handlers['unhandledrejection']({ reason });
 
         expect(appApi.postMessage).toHaveBeenLastCalledWith(JSON.stringify({
             route: 'reportError',
-            data: { message, source: null, line: null, column: null, stack: null },
+            data: { message, source: null, line: null, column: null, stack: null, name: null },
         }));
     });
 });
