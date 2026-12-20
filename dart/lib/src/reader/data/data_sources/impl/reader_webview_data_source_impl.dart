@@ -344,9 +344,16 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   void _handleOnWordTapped(dynamic data) {
     if (data is Map<String, dynamic>) {
-      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(
+      final ReaderWordTappedEntity? word = ReaderWordTappedDataDto.fromJson(
         data,
       ).toDomain();
+      if (word == null) {
+        // A language this build does not know: a renderer out of step with
+        // the Dart side. Looking the word up in another language's
+        // dictionary would show the reader a wrong entry.
+        LogSystem.warning('Reader: a tapped word named no known language');
+        return;
+      }
       _wordTappedStreamController.add(word);
     }
   }

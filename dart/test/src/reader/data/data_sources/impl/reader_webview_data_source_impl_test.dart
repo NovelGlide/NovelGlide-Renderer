@@ -2040,5 +2040,38 @@ void main() {
       );
       expect(logCapture.containsWarning('melted'), isFalse);
     });
+
+    test('TC-WVDS-LOG-11 [EG]: `onWordTapped` naming no known language '
+        'logs one warning and passes no word on', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final List<ReaderWordTappedEntity> words = <ReaderWordTappedEntity>[];
+      dataSource.onWordTapped.listen(words.add);
+
+      sendMessage('onWordTapped', <String, dynamic>{
+        'surface': 'zebra',
+        'cfi': 'epubcfi(/6/4[chap01]!/4/2/1:0)',
+        'lang': 'ko',
+        'rect': <String, dynamic>{
+          'x': 0.0,
+          'y': 0.0,
+          'width': 1.0,
+          'height': 1.0,
+        },
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(words, isEmpty);
+      expect(
+        events.where((LogEvent event) => event.level == Level.warning),
+        hasLength(1),
+      );
+      expect(
+        logCapture.containsWarning(
+          'Reader: a tapped word named no known language',
+        ),
+        isTrue,
+      );
+      expect(logCapture.containsWarning('zebra'), isFalse);
+    });
   });
 }

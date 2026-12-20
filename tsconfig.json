@@ -12,6 +12,7 @@
       "@foliate/*": ["./foliate-js/*"],
       "@src/*": ["./src/*"]
     },
-    "baseUrl": "."
+    "baseUrl": ".",
+    "lib": ["es2020", "es2022.intl", "dom", "dom.iterable"]
   }
 }

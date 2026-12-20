@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ReaderWordTappedDataDto {
 
- String get surface;@ReaderEpubCfiConverter() EpubCfi get cfi; String get lang; ReaderRectDto get rect; List<String> get readingPerChar; String get reading; List<ReaderRubyRunDto> get runs;
+ String get surface;@ReaderEpubCfiConverter() EpubCfi get cfi;/// Null when the message names no language this app knows: a renderer
+/// built against a different language set.
+@ReaderWordLanguageConverter() ReaderWordLanguage? get lang; ReaderRectDto get rect; List<String> get readingPerChar; String get reading; List<ReaderRubyRunDto> get runs; String get compound; List<String> get wordsBefore; List<String> get wordsAfter;
 /// Create a copy of ReaderWordTappedDataDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $ReaderWordTappedDataDtoCopyWith<ReaderWordTappedDataDto> get copyWith => _$Read
 @override
 bool operator ==(Object other) {
   final _this = this as ReaderWordTappedDataDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderWordTappedDataDto&&(identical(other.surface, _this.surface) || other.surface == _this.surface)&&(identical(other.cfi, _this.cfi) || other.cfi == _this.cfi)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.rect, _this.rect) || other.rect == _this.rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _this.readingPerChar)&&(identical(other.reading, _this.reading) || other.reading == _this.reading)&&const DeepCollectionEquality().equals(other.runs, _this.runs));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReaderWordTappedDataDto&&(identical(other.surface, _this.surface) || other.surface == _this.surface)&&(identical(other.cfi, _this.cfi) || other.cfi == _this.cfi)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.rect, _this.rect) || other.rect == _this.rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _this.readingPerChar)&&(identical(other.reading, _this.reading) || other.reading == _this.reading)&&const DeepCollectionEquality().equals(other.runs, _this.runs)&&(identical(other.compound, _this.compound) || other.compound == _this.compound)&&const DeepCollectionEquality().equals(other.wordsBefore, _this.wordsBefore)&&const DeepCollectionEquality().equals(other.wordsAfter, _this.wordsAfter));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ReaderWordTappedDataDto;
-  return Object.hash(runtimeType,_this.surface,_this.cfi,_this.lang,_this.rect,const DeepCollectionEquality().hash(_this.readingPerChar),_this.reading,const DeepCollectionEquality().hash(_this.runs));
+  return Object.hash(runtimeType,_this.surface,_this.cfi,_this.lang,_this.rect,const DeepCollectionEquality().hash(_this.readingPerChar),_this.reading,const DeepCollectionEquality().hash(_this.runs),_this.compound,const DeepCollectionEquality().hash(_this.wordsBefore),const DeepCollectionEquality().hash(_this.wordsAfter));
 }
 
 @override
 String toString() {
   final _this = this as ReaderWordTappedDataDto;
-  return 'ReaderWordTappedDataDto(surface: ${_this.surface}, cfi: ${_this.cfi}, lang: ${_this.lang}, rect: ${_this.rect}, readingPerChar: ${_this.readingPerChar}, reading: ${_this.reading}, runs: ${_this.runs})';
+  return 'ReaderWordTappedDataDto(surface: ${_this.surface}, cfi: ${_this.cfi}, lang: ${_this.lang}, rect: ${_this.rect}, readingPerChar: ${_this.readingPerChar}, reading: ${_this.reading}, runs: ${_this.runs}, compound: ${_this.compound}, wordsBefore: ${_this.wordsBefore}, wordsAfter: ${_this.wordsAfter})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $ReaderWordTappedDataDtoCopyWith<$Res>  {
   factory $ReaderWordTappedDataDtoCopyWith(ReaderWordTappedDataDto value, $Res Function(ReaderWordTappedDataDto) _then) = _$ReaderWordTappedDataDtoCopyWithImpl;
 @useResult
 $Res call({
- String surface,@ReaderEpubCfiConverter() EpubCfi cfi, String lang, ReaderRectDto rect, List<String> readingPerChar, String reading, List<ReaderRubyRunDto> runs
+ String surface,@ReaderEpubCfiConverter() EpubCfi cfi,@ReaderWordLanguageConverter() ReaderWordLanguage? lang, ReaderRectDto rect, List<String> readingPerChar, String reading, List<ReaderRubyRunDto> runs, String compound, List<String> wordsBefore, List<String> wordsAfter
 });
 
 
@@ -71,16 +73,19 @@ class _$ReaderWordTappedDataDtoCopyWithImpl<$Res>
 
 /// Create a copy of ReaderWordTappedDataDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? surface = null,Object? cfi = null,Object? lang = null,Object? rect = null,Object? readingPerChar = null,Object? reading = null,Object? runs = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? surface = null,Object? cfi = null,Object? lang = freezed,Object? rect = null,Object? readingPerChar = null,Object? reading = null,Object? runs = null,Object? compound = null,Object? wordsBefore = null,Object? wordsAfter = null,}) {
   return _then(ReaderWordTappedDataDto(
 surface: null == surface ? _self.surface : surface // ignore: cast_nullable_to_non_nullable
 as String,cfi: null == cfi ? _self.cfi : cfi // ignore: cast_nullable_to_non_nullable
-as EpubCfi,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
-as String,rect: null == rect ? _self.rect : rect // ignore: cast_nullable_to_non_nullable
+as EpubCfi,lang: freezed == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as ReaderWordLanguage?,rect: null == rect ? _self.rect : rect // ignore: cast_nullable_to_non_nullable
 as ReaderRectDto,readingPerChar: null == readingPerChar ? _self.readingPerChar : readingPerChar // ignore: cast_nullable_to_non_nullable
 as List<String>,reading: null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
 as String,runs: null == runs ? _self.runs : runs // ignore: cast_nullable_to_non_nullable
-as List<ReaderRubyRunDto>,
+as List<ReaderRubyRunDto>,compound: null == compound ? _self.compound : compound // ignore: cast_nullable_to_non_nullable
+as String,wordsBefore: null == wordsBefore ? _self.wordsBefore : wordsBefore // ignore: cast_nullable_to_non_nullable
+as List<String>,wordsAfter: null == wordsAfter ? _self.wordsAfter : wordsAfter // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 /// Create a copy of ReaderWordTappedDataDto
@@ -174,10 +179,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi,  String lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi, @ReaderWordLanguageConverter()  ReaderWordLanguage? lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs,  String compound,  List<String> wordsBefore,  List<String> wordsAfter)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ReaderWordTappedDataDto() when $default != null:
-return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs);case _:
+return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs,_that.compound,_that.wordsBefore,_that.wordsAfter);case _:
   return orElse();
 
 }
@@ -195,10 +200,10 @@ return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerCh
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi,  String lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi, @ReaderWordLanguageConverter()  ReaderWordLanguage? lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs,  String compound,  List<String> wordsBefore,  List<String> wordsAfter)  $default,) {final _that = this;
 switch (_that) {
 case _ReaderWordTappedDataDto():
-return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs);case _:
+return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs,_that.compound,_that.wordsBefore,_that.wordsAfter);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -215,10 +220,10 @@ return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerCh
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi,  String lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String surface, @ReaderEpubCfiConverter()  EpubCfi cfi, @ReaderWordLanguageConverter()  ReaderWordLanguage? lang,  ReaderRectDto rect,  List<String> readingPerChar,  String reading,  List<ReaderRubyRunDto> runs,  String compound,  List<String> wordsBefore,  List<String> wordsAfter)?  $default,) {final _that = this;
 switch (_that) {
 case _ReaderWordTappedDataDto() when $default != null:
-return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs);case _:
+return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerChar,_that.reading,_that.runs,_that.compound,_that.wordsBefore,_that.wordsAfter);case _:
   return null;
 
 }
@@ -230,12 +235,14 @@ return $default(_that.surface,_that.cfi,_that.lang,_that.rect,_that.readingPerCh
 @JsonSerializable()
 
 class _ReaderWordTappedDataDto extends ReaderWordTappedDataDto {
-  const _ReaderWordTappedDataDto({required this.surface, @ReaderEpubCfiConverter() required this.cfi, required this.lang, required this.rect,  List<String> readingPerChar = const <String>[], this.reading = '',  List<ReaderRubyRunDto> runs = const <ReaderRubyRunDto>[]}): _readingPerChar = readingPerChar,_runs = runs,super._();
+  const _ReaderWordTappedDataDto({required this.surface, @ReaderEpubCfiConverter() required this.cfi, @ReaderWordLanguageConverter() required this.lang, required this.rect,  List<String> readingPerChar = const <String>[], this.reading = '',  List<ReaderRubyRunDto> runs = const <ReaderRubyRunDto>[], this.compound = '',  List<String> wordsBefore = const <String>[],  List<String> wordsAfter = const <String>[]}): _readingPerChar = readingPerChar,_runs = runs,_wordsBefore = wordsBefore,_wordsAfter = wordsAfter,super._();
   factory _ReaderWordTappedDataDto.fromJson(Map<String, dynamic> json) => _$ReaderWordTappedDataDtoFromJson(json);
 
 @override final  String surface;
 @override@ReaderEpubCfiConverter() final  EpubCfi cfi;
-@override final  String lang;
+/// Null when the message names no language this app knows: a renderer
+/// built against a different language set.
+@override@ReaderWordLanguageConverter() final  ReaderWordLanguage? lang;
 @override final  ReaderRectDto rect;
  final  List<String> _readingPerChar;
 @override@JsonKey() List<String> get readingPerChar {
@@ -252,6 +259,21 @@ class _ReaderWordTappedDataDto extends ReaderWordTappedDataDto {
   return EqualUnmodifiableListView(_runs);
 }
 
+@override@JsonKey() final  String compound;
+ final  List<String> _wordsBefore;
+@override@JsonKey() List<String> get wordsBefore {
+  if (_wordsBefore is EqualUnmodifiableListView) return _wordsBefore;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_wordsBefore);
+}
+
+ final  List<String> _wordsAfter;
+@override@JsonKey() List<String> get wordsAfter {
+  if (_wordsAfter is EqualUnmodifiableListView) return _wordsAfter;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_wordsAfter);
+}
+
 
 /// Create a copy of ReaderWordTappedDataDto
 /// with the given fields replaced by the non-null parameter values.
@@ -266,18 +288,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderWordTappedDataDto&&(identical(other.surface, surface) || other.surface == surface)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.rect, rect) || other.rect == rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _readingPerChar)&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other.runs, _runs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReaderWordTappedDataDto&&(identical(other.surface, surface) || other.surface == surface)&&(identical(other.cfi, cfi) || other.cfi == cfi)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.rect, rect) || other.rect == rect)&&const DeepCollectionEquality().equals(other.readingPerChar, _readingPerChar)&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other.runs, _runs)&&(identical(other.compound, compound) || other.compound == compound)&&const DeepCollectionEquality().equals(other.wordsBefore, _wordsBefore)&&const DeepCollectionEquality().equals(other.wordsAfter, _wordsAfter));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,surface,cfi,lang,rect,const DeepCollectionEquality().hash(_readingPerChar),reading,const DeepCollectionEquality().hash(_runs));
+    return Object.hash(runtimeType,surface,cfi,lang,rect,const DeepCollectionEquality().hash(_readingPerChar),reading,const DeepCollectionEquality().hash(_runs),compound,const DeepCollectionEquality().hash(_wordsBefore),const DeepCollectionEquality().hash(_wordsAfter));
 }
 
 @override
 String toString() {
-    return 'ReaderWordTappedDataDto(surface: $surface, cfi: $cfi, lang: $lang, rect: $rect, readingPerChar: $readingPerChar, reading: $reading, runs: $runs)';
+    return 'ReaderWordTappedDataDto(surface: $surface, cfi: $cfi, lang: $lang, rect: $rect, readingPerChar: $readingPerChar, reading: $reading, runs: $runs, compound: $compound, wordsBefore: $wordsBefore, wordsAfter: $wordsAfter)';
 }
 
 
@@ -288,7 +310,7 @@ abstract mixin class _$ReaderWordTappedDataDtoCopyWith<$Res> implements $ReaderW
   factory _$ReaderWordTappedDataDtoCopyWith(_ReaderWordTappedDataDto value, $Res Function(_ReaderWordTappedDataDto) _then) = __$ReaderWordTappedDataDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String surface,@ReaderEpubCfiConverter() EpubCfi cfi, String lang, ReaderRectDto rect, List<String> readingPerChar, String reading, List<ReaderRubyRunDto> runs
+ String surface,@ReaderEpubCfiConverter() EpubCfi cfi,@ReaderWordLanguageConverter() ReaderWordLanguage? lang, ReaderRectDto rect, List<String> readingPerChar, String reading, List<ReaderRubyRunDto> runs, String compound, List<String> wordsBefore, List<String> wordsAfter
 });
 
 
@@ -305,16 +327,19 @@ class __$ReaderWordTappedDataDtoCopyWithImpl<$Res>
 
 /// Create a copy of ReaderWordTappedDataDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? surface = null,Object? cfi = null,Object? lang = null,Object? rect = null,Object? readingPerChar = null,Object? reading = null,Object? runs = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? surface = null,Object? cfi = null,Object? lang = freezed,Object? rect = null,Object? readingPerChar = null,Object? reading = null,Object? runs = null,Object? compound = null,Object? wordsBefore = null,Object? wordsAfter = null,}) {
   return _then(_ReaderWordTappedDataDto(
 surface: null == surface ? _self.surface : surface // ignore: cast_nullable_to_non_nullable
 as String,cfi: null == cfi ? _self.cfi : cfi // ignore: cast_nullable_to_non_nullable
-as EpubCfi,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
-as String,rect: null == rect ? _self.rect : rect // ignore: cast_nullable_to_non_nullable
+as EpubCfi,lang: freezed == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as ReaderWordLanguage?,rect: null == rect ? _self.rect : rect // ignore: cast_nullable_to_non_nullable
 as ReaderRectDto,readingPerChar: null == readingPerChar ? _self._readingPerChar : readingPerChar // ignore: cast_nullable_to_non_nullable
 as List<String>,reading: null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
 as String,runs: null == runs ? _self._runs : runs // ignore: cast_nullable_to_non_nullable
-as List<ReaderRubyRunDto>,
+as List<ReaderRubyRunDto>,compound: null == compound ? _self.compound : compound // ignore: cast_nullable_to_non_nullable
+as String,wordsBefore: null == wordsBefore ? _self._wordsBefore : wordsBefore // ignore: cast_nullable_to_non_nullable
+as List<String>,wordsAfter: null == wordsAfter ? _self._wordsAfter : wordsAfter // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

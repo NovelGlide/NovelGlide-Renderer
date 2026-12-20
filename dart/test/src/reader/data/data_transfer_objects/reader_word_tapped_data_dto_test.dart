@@ -13,8 +13,8 @@
 //     renderers (or a lang == 'zh' payload, which never emits runs) omit the
 //     key entirely; must default to [], never throw.
 //   - toDomain maps every DTO field to the entity 1:1, including the `lang`
-//     wire-tag -> ReaderWordLanguage two-arm mapping ('ja' -> ja, anything else on
-//     this route -> zh) and the nested runs list via each run's own toDomain.
+//     wire-tag -> ReaderWordLanguage mapping ('ja' -> ja, 'en' -> en, anything
+//     else on this route -> zh) and the nested runs list via each run's own toDomain.
 //
 // Technique index:
 //   EP  — equivalence partitioning
@@ -190,7 +190,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(
         domain.runs,
@@ -215,7 +215,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.runs, isEmpty);
     });
@@ -234,7 +234,7 @@ void main() {
         };
 
         expect(
-          ReaderWordTappedDataDto.fromJson(payload).toDomain().lang,
+          ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
           ReaderWordLanguage.japanese,
         );
       },
@@ -251,9 +251,69 @@ void main() {
       };
 
       expect(
-        ReaderWordTappedDataDto.fromJson(payload).toDomain().lang,
+        ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
         ReaderWordLanguage.chinese,
       );
+    });
+
+    // TC-DTO-WT-08 (DT): 'en' maps to ReaderWordLanguage.english, with the
+    // compound and the words of the sentence forwarded as sent.
+    test("TC-DTO-WT-08 (DT): lang 'en' maps to ReaderWordLanguage.english "
+        'with its compound and context words', () {
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'surface': 'known',
+        'cfi': _cfiString,
+        'lang': 'en',
+        'rect': _buildRectJson(),
+        'compound': 'well-known',
+        'wordsBefore': <String>['a'],
+        'wordsAfter': <String>['man', 'came'],
+      };
+
+      final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
+        payload,
+      ).toDomain()!;
+
+      expect(domain.lang, ReaderWordLanguage.english);
+      expect(domain.surface, 'known');
+      expect(domain.compound, 'well-known');
+      expect(domain.wordsBefore, <String>['a']);
+      expect(domain.wordsAfter, <String>['man', 'came']);
+    });
+
+    // TC-DTO-WT-10 (EG): a language this build does not know, or none, is
+    // never looked up in another language's dictionary.
+    for (final Object? lang in <Object?>['ko', 'ZH', '', 42, null]) {
+      test('TC-DTO-WT-10 (EG): lang ${lang is String ? "'$lang'" : lang} '
+          'maps to no word', () {
+        final Map<String, dynamic> payload = <String, dynamic>{
+          'surface': 'word',
+          'cfi': _cfiString,
+          'lang': lang,
+          'rect': _buildRectJson(),
+        };
+
+        expect(ReaderWordTappedDataDto.fromJson(payload).toDomain(), isNull);
+      });
+    }
+
+    // TC-DTO-WT-09 (EP): a Chinese or Japanese payload carries no compound
+    // or context words; they default to empty.
+    test('TC-DTO-WT-09 (EP): compound and context words default to empty', () {
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'surface': '茶',
+        'cfi': _cfiString,
+        'lang': 'zh',
+        'rect': _buildRectJson(),
+      };
+
+      final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
+        payload,
+      ).toDomain()!;
+
+      expect(domain.compound, isEmpty);
+      expect(domain.wordsBefore, isEmpty);
+      expect(domain.wordsAfter, isEmpty);
     });
 
     // TC-DTO-WT-07: every renderer-supplied field is forwarded to the domain
@@ -277,7 +337,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.surface, '行く');
       expect(domain.cfi.cfiString, _cfiString);

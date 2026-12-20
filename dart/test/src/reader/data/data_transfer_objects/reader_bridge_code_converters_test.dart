@@ -13,8 +13,10 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_highlight_style_converter.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_reading_aid_language_converter.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_spread_mode_converter.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_language_converter.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_zh_reading_mode_converter.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/spread_mode.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_unknown_code_exception.dart';
@@ -34,6 +36,8 @@ void main() {
   const ReaderSpreadModeConverter spreadMode = ReaderSpreadModeConverter();
   const ReaderChapterLoadFailureCauseConverter failureCause =
       ReaderChapterLoadFailureCauseConverter();
+  const ReaderWordLanguageConverter wordLanguage =
+      ReaderWordLanguageConverter();
 
   final Matcher refusesTheMessage = throwsA(
     isA<ReaderBridgeUnknownCodeException>(),
@@ -168,6 +172,55 @@ void main() {
     }
   });
 
+  group('ReaderWordLanguageConverter', () {
+    const Map<ReaderWordLanguage, String> codes = <ReaderWordLanguage, String>{
+      ReaderWordLanguage.japanese: 'ja',
+      ReaderWordLanguage.chinese: 'zh',
+      ReaderWordLanguage.english: 'en',
+    };
+    late LogCapture logs;
+
+    setUp(() => logs = LogCapture()..start());
+    tearDown(() => logs.stop());
+
+    test('[Census] the code table names every member, each code once', () {
+      expect(codes.keys.toSet(), equals(ReaderWordLanguage.values.toSet()));
+      expect(codes.values.toSet(), hasLength(ReaderWordLanguage.values.length));
+    });
+
+    test('[DT] toJson writes each member as its pinned code', () {
+      codes.forEach((ReaderWordLanguage member, String code) {
+        expect(wordLanguage.toJson(member), equals(code), reason: '$member');
+      });
+    });
+
+    test('[BVA] toJson writes no language as null', () {
+      expect(wordLanguage.toJson(null), isNull);
+    });
+
+    test('[DT] fromJson reads each pinned code back as its member', () {
+      codes.forEach((ReaderWordLanguage member, String code) {
+        expect(wordLanguage.fromJson(code), equals(member), reason: code);
+      });
+    });
+
+    for (final Object? unreadable in <Object?>[
+      null,
+      'ko',
+      '',
+      'JA',
+      'japanese',
+      42,
+      <String>['ja'],
+    ]) {
+      test('[EG] fromJson reads ${jsonEncode(unreadable)} as no language, '
+          'without throwing or logging', () {
+        expect(wordLanguage.fromJson(unreadable), isNull);
+        expect(logs.messages, isEmpty);
+      });
+    }
+  });
+
   // The renderer compares these codes as literals of its own. The corpus is
   // the one list both suites read: this half pins the converters to it, and
   // the renderer's own tests feed the same codes to the branches that handle
@@ -188,6 +241,9 @@ void main() {
       'SpreadMode': SpreadMode.values.map(spreadMode.toJson).toList(),
       'ChapterLoadFailureCause': ReaderChapterLoadFailureCause.values
           .map(failureCause.toJson)
+          .toList(),
+      'WordLanguage': ReaderWordLanguage.values
+          .map(wordLanguage.toJson)
           .toList(),
     };
     final Map<String, dynamic> fixture = _loadFixtureEnums();
@@ -218,6 +274,7 @@ void main() {
           'HighlightStyle': <String>[],
           'SpreadMode': <String>[],
           'ChapterLoadFailureCause': <String>[],
+          'WordLanguage': <String>[],
         },
       );
     });

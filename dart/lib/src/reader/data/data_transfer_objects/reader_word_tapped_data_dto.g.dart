@@ -11,7 +11,7 @@ _ReaderWordTappedDataDto _$ReaderWordTappedDataDtoFromJson(
 ) => _ReaderWordTappedDataDto(
   surface: json['surface'] as String,
   cfi: const ReaderEpubCfiConverter().fromJson(json['cfi'] as String),
-  lang: json['lang'] as String,
+  lang: const ReaderWordLanguageConverter().fromJson(json['lang']),
   rect: ReaderRectDto.fromJson(json['rect'] as Map<String, dynamic>),
   readingPerChar:
       (json['readingPerChar'] as List<dynamic>?)
@@ -24,6 +24,17 @@ _ReaderWordTappedDataDto _$ReaderWordTappedDataDtoFromJson(
           ?.map((e) => ReaderRubyRunDto.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <ReaderRubyRunDto>[],
+  compound: json['compound'] as String? ?? '',
+  wordsBefore:
+      (json['wordsBefore'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
+  wordsAfter:
+      (json['wordsAfter'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
 );
 
 Map<String, dynamic> _$ReaderWordTappedDataDtoToJson(
@@ -31,9 +42,12 @@ Map<String, dynamic> _$ReaderWordTappedDataDtoToJson(
 ) => <String, dynamic>{
   'surface': instance.surface,
   'cfi': const ReaderEpubCfiConverter().toJson(instance.cfi),
-  'lang': instance.lang,
+  'lang': const ReaderWordLanguageConverter().toJson(instance.lang),
   'rect': instance.rect,
   'readingPerChar': instance.readingPerChar,
   'reading': instance.reading,
   'runs': instance.runs,
+  'compound': instance.compound,
+  'wordsBefore': instance.wordsBefore,
+  'wordsAfter': instance.wordsAfter,
 };

@@ -1,3 +1,6 @@
+import { LookupWordLanguageEnum } from '@src/features/lookup/domain/entities/LookupWordLanguageEnum';
+import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
+import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
@@ -48,6 +51,7 @@ jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
+import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -71,7 +75,7 @@ const findWord = readingAid.findWord;
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder());
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -521,6 +525,9 @@ describe('LookupService', () => {
             expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
                 surface: '漢字',
                 lang: 'zh',
+                compound: '',
+                wordsBefore: [],
+                wordsAfter: [],
             }));
         });
 
@@ -1192,7 +1199,7 @@ describe('LookupService', () => {
     });
 });
 
-describe('LookupService: a tap that is not on CJK text leaves the page as it is', () => {
+describe('LookupService: a tap that is neither CJK nor a Latin letter leaves the page as it is', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
@@ -1219,8 +1226,12 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
         return removeAllRanges.mock.calls.length;
     }
 
-    it('a Latin character: the native selection is not cleared', async () => {
-        expect(await tapAndCountClears('hello')).toBe(0);
+    it('a digit: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('42')).toBe(0);
+    });
+
+    it('punctuation: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('“')).toBe(0);
     });
 
     it('an empty text node: the native selection is not cleared', async () => {
@@ -1231,11 +1242,185 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
         expect(await tapAndCountClears('漢')).toBe(1);
     });
 
-    it('a Latin letter in a line that has Han: nothing is looked up and the selection is not cleared', async () => {
+    it('a Latin letter in a line that has Han is English: the reading aid is not asked', async () => {
         const clears = await tapAndCountClears('abc漢字', 1);
 
-        expect(clears).toBe(0);
+        expect(clears).toBe(1);
         expect(readingAid.findWord).not.toHaveBeenCalled();
+    });
+});
+
+describe('LookupService: an English word', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+    });
+
+    interface ParagraphTap {
+        overlayer: SpyOverlayer;
+        tapAgain: () => void;
+    }
+
+    interface ParagraphTapOptions {
+        finder?: LookupEnglishWordFinder;
+        prepare?: (repository: FakeLookupReaderRepository, content: FakeLoadedContent) => void;
+        content?: (doc: Document) => FakeLoadedContent;
+    }
+
+    /**
+     * Taps [offset] of the text node [tapped] of a paragraph built from
+     * [html], and returns the overlayer of its section and a way to tap there again.
+     */
+    function tapInParagraph(
+        html: string,
+        findTapped: (p: HTMLElement) => Text,
+        offset: number,
+        options: ParagraphTapOptions = {},
+    ): ParagraphTap {
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        const textNode = findTapped(p);
+        stubCaretRangeFromPoint(doc, textNode, offset);
+        const content = options.content?.(doc) ?? new FakeLoadedContent(doc, 0, new SpyOverlayer());
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
+        options.prepare?.(foliateReaderRepository, content);
+        const service = new LookupService(
+            new LookupHostRepositoryImpl(flutterChannelDataSource),
+            foliateReaderRepository as never,
+            readingAid.service,
+            buildLookupDocumentRepository(),
+            options.finder ?? new LookupEnglishWordFinder(),
+        );
+        invokeHandlers(service, doc);
+        return { overlayer: content.overlayer as SpyOverlayer, tapAgain: () => invokeHandlers(service, doc) };
+    }
+
+    /** A finder that finds no word anywhere. */
+    class NoWordFinder extends LookupEnglishWordFinder {
+        override findWordAt(): null {
+            return null;
+        }
+    }
+
+    it('sends the word with lang en and the words of its sentence across inline elements', () => {
+        tapInParagraph('Then she <em>finally gave</em> it up for good. Next.', (p) => p.querySelector('em')!.firstChild as Text, 8);
+
+        expect(readingAid.findWord).not.toHaveBeenCalled();
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'gave',
+            lang: 'en',
+            compound: '',
+            wordsBefore: ['Then', 'she', 'finally'],
+            wordsAfter: ['it', 'up', 'for', 'good'],
+            reading: '',
+            readingPerChar: [],
+            runs: [],
+        }));
+    });
+
+    it('marks the tapped word over its own characters', () => {
+        const { overlayer } = tapInParagraph('a well-known man', (p) => p.firstChild as Text, 8);
+
+        const range = overlayer.add.mock.calls[0][1] as Range;
+        expect(range.toString()).toBe('known');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'known',
+            compound: 'well-known',
+        }));
+    });
+
+    it('marks only the part of the word in the tapped text node', () => {
+        const { overlayer } = tapInParagraph('un<b>believ</b>able', (p) => p.querySelector('b')!.firstChild as Text, 2);
+
+        expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('believ');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'unbelievable' }));
+    });
+
+    it('a Latin letter in no word sends nothing', () => {
+        tapInParagraph('x', (p) => p.firstChild as Text, 1);
+
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
+    it('a Han character in a line with Latin letters is looked up by the reading aid', () => {
+        tapInParagraph('漢 abc', (p) => p.firstChild as Text, 0);
+
+        expect(readingAid.findWord).toHaveBeenCalled();
+    });
+
+    it('marks the word in a text node that starts after the start of its block', () => {
+        const { overlayer } = tapInParagraph('<em>The</em> brown fox', (p) => p.childNodes[1] as Text, 1);
+
+        expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('brown');
+    });
+
+    it('no word found under the tap marks and sends nothing', () => {
+        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2, { finder: new NoWordFinder() });
+
+        expect(overlayer.add).not.toHaveBeenCalled();
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+    });
+
+    it('a word with no place on the page marks and sends nothing', () => {
+        jest.spyOn(LookupDocumentRepositoryImpl.prototype, 'findWordPlace').mockReturnValueOnce(null);
+
+        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+
+        expect(overlayer.add).not.toHaveBeenCalled();
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+    });
+
+    it('a document no section of the view holds sends nothing', () => {
+        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+            prepare: (repository) => repository.view.renderer.getContents.mockReturnValue([]),
+        });
+
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+    });
+
+    it('a word with no CFI marks and sends nothing', () => {
+        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+            prepare: (repository) => repository.view.getCFI.mockReturnValue(null),
+        });
+
+        expect(overlayer.add).not.toHaveBeenCalled();
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
+    it('a failure while finding the word sends the content-free error and no word', () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+            prepare: (repository) => repository.view.getCFI.mockImplementation(() => {
+                throw new Error('no CFI');
+            }),
+        });
+
+        expect(mockSend).toHaveBeenCalledWith('onReadingAidError');
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
+    it('a section with no overlayer yet still sends the word', () => {
+        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+            content: (doc) => new FakeLoadedContent(doc, 0),
+        });
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'cat' }));
+        expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+    });
+
+    it('a tap after an English word opened the popover closes it', () => {
+        const { tapAgain } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+
+        tapAgain();
+
+        expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
+        expect(mockSend.mock.calls.filter(([route]) => route === 'onWordTapped')).toHaveLength(1);
     });
 });
 
@@ -1603,5 +1788,40 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         await settleAsync();
 
         expect(warn.mock.calls).toEqual([['[ReaderLookup] lookup pass failed']]);
+    });
+});
+
+// The language codes of `onWordTapped` are pinned in the shared corpus the
+// Dart suite reads too: the app looks a word up only in a language it knows.
+describe('LookupService: the language codes a tapped word is sent with', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+    });
+
+    /** Taps the first character of [text], waits for the lookup and returns the language sent. */
+    async function readLanguageSentFor(text: string): Promise<unknown> {
+        mockSend.mockClear();
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode(text);
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, 0);
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const call = mockSend.mock.calls.find(([route]) => route === 'onWordTapped');
+        return (call?.[1] as { lang?: unknown } | undefined)?.lang;
+    }
+
+    it('sends exactly the codes the shared corpus lists', async () => {
+        findWord.mockResolvedValueOnce(buildJaWord(0, 2, '食べる', 'タベ'));
+        const japanese = await readLanguageSentFor('食べる');
+        findWord.mockResolvedValueOnce(buildZhWord(0, '漢字'));
+        const chinese = await readLanguageSentFor('漢字');
+        const english = await readLanguageSentFor('word');
+
+        expect([japanese, chinese, english]).toEqual(readBridgeCodesOf('WordLanguage').sent);
+        expect(Object.values(LookupWordLanguageEnum)).toEqual(readBridgeCodesOf('WordLanguage').sent);
     });
 });

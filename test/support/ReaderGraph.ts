@@ -29,6 +29,7 @@ import { FootnoteService } from '@src/features/footnote/domain/services/Footnote
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
+import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { buildReadAloudServiceMarking } from './ReadAloudServiceBuilder';
@@ -133,7 +134,7 @@ export class ReaderGraph {
         this.textMarkService = new TextMarkService(new TextMarkHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())));
         const { textMarkService } = this;
         this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
-        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository));
+        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder());
         this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(
             new ImageTapHostRepositoryImpl(flutterChannelDataSource),
