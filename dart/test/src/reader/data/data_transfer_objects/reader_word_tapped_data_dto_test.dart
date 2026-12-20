@@ -190,7 +190,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(
         domain.runs,
@@ -215,7 +215,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.runs, isEmpty);
     });
@@ -234,7 +234,7 @@ void main() {
         };
 
         expect(
-          ReaderWordTappedDataDto.fromJson(payload).toDomain().lang,
+          ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
           ReaderWordLanguage.japanese,
         );
       },
@@ -251,7 +251,7 @@ void main() {
       };
 
       expect(
-        ReaderWordTappedDataDto.fromJson(payload).toDomain().lang,
+        ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
         ReaderWordLanguage.chinese,
       );
     });
@@ -272,7 +272,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.lang, ReaderWordLanguage.english);
       expect(domain.surface, 'known');
@@ -280,6 +280,22 @@ void main() {
       expect(domain.wordsBefore, <String>['a']);
       expect(domain.wordsAfter, <String>['man', 'came']);
     });
+
+    // TC-DTO-WT-10 (EG): a language this build does not know, or none, is
+    // never looked up in another language's dictionary.
+    for (final Object? lang in <Object?>['ko', 'ZH', '', 42, null]) {
+      test('TC-DTO-WT-10 (EG): lang ${lang is String ? "'$lang'" : lang} '
+          'maps to no word', () {
+        final Map<String, dynamic> payload = <String, dynamic>{
+          'surface': 'word',
+          'cfi': _cfiString,
+          'lang': lang,
+          'rect': _buildRectJson(),
+        };
+
+        expect(ReaderWordTappedDataDto.fromJson(payload).toDomain(), isNull);
+      });
+    }
 
     // TC-DTO-WT-09 (EP): a Chinese or Japanese payload carries no compound
     // or context words; they default to empty.
@@ -293,7 +309,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.compound, isEmpty);
       expect(domain.wordsBefore, isEmpty);
@@ -321,7 +337,7 @@ void main() {
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
-      ).toDomain();
+      ).toDomain()!;
 
       expect(domain.surface, '行く');
       expect(domain.cfi.cfiString, _cfiString);

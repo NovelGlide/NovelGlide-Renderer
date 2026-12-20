@@ -11,7 +11,7 @@ _ReaderWordTappedDataDto _$ReaderWordTappedDataDtoFromJson(
 ) => _ReaderWordTappedDataDto(
   surface: json['surface'] as String,
   cfi: const ReaderEpubCfiConverter().fromJson(json['cfi'] as String),
-  lang: json['lang'] as String,
+  lang: const ReaderWordLanguageConverter().fromJson(json['lang']),
   rect: ReaderRectDto.fromJson(json['rect'] as Map<String, dynamic>),
   readingPerChar:
       (json['readingPerChar'] as List<dynamic>?)
@@ -42,7 +42,7 @@ Map<String, dynamic> _$ReaderWordTappedDataDtoToJson(
 ) => <String, dynamic>{
   'surface': instance.surface,
   'cfi': const ReaderEpubCfiConverter().toJson(instance.cfi),
-  'lang': instance.lang,
+  'lang': const ReaderWordLanguageConverter().toJson(instance.lang),
   'rect': instance.rect,
   'readingPerChar': instance.readingPerChar,
   'reading': instance.reading,

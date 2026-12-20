@@ -1,5 +1,5 @@
 {
-  "note": "The enum codes that cross the reader's WebView bridge, per enum. The consumer's suite checks that its converter for each enum writes exactly the codes listed here; the renderer suite feeds each code to the branch that handles it. A code changes here, in the converter and in src together. neverSent lists codes the consumer's converter owns but it never puts on the bridge: the renderer has no branch of their own for them.",
+  "note": "The enum codes that cross the reader's WebView bridge, per enum. The consumer's suite checks that its converter for each enum writes exactly the codes listed here; the renderer suite feeds each code to the branch that handles it. A code changes here, in the converter and in src together. neverSent lists codes the consumer's converter owns but it never puts on the bridge: the renderer has no branch of their own for them. An enum only the renderer sends (WordLanguage, on onWordTapped) lists the codes it puts on the bridge, and the renderer suite checks it sends exactly those.",
   "enums": {
     "ZhReadingMode": {
       "codes": ["auto", "taiwanZhuyin", "hanyuPinyin"],
@@ -19,6 +19,10 @@
     },
     "ChapterLoadFailureCause": {
       "codes": ["tooLarge", "unsupportedCompression", "damaged", "unreadable"],
+      "neverSent": []
+    },
+    "WordLanguage": {
+      "codes": ["ja", "zh", "en"],
       "neverSent": []
     }
   }

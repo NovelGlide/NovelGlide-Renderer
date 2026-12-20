@@ -1,3 +1,4 @@
+import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
@@ -1786,5 +1787,39 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         await settleAsync();
 
         expect(warn.mock.calls).toEqual([['[ReaderLookup] lookup pass failed']]);
+    });
+});
+
+// The language codes of `onWordTapped` are pinned in the shared corpus the
+// Dart suite reads too: the app looks a word up only in a language it knows.
+describe('LookupService: the language codes a tapped word is sent with', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+    });
+
+    /** Taps the first character of [text], waits for the lookup and returns the language sent. */
+    async function readLanguageSentFor(text: string): Promise<unknown> {
+        mockSend.mockClear();
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const textNode = doc.createTextNode(text);
+        doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(doc, textNode, 0);
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const call = mockSend.mock.calls.find(([route]) => route === 'onWordTapped');
+        return (call?.[1] as { lang?: unknown } | undefined)?.lang;
+    }
+
+    it('sends exactly the codes the shared corpus lists', async () => {
+        findWord.mockResolvedValueOnce(buildJaWord(0, 2, '食べる', 'タベ'));
+        const japanese = await readLanguageSentFor('食べる');
+        findWord.mockResolvedValueOnce(buildZhWord(0, '漢字'));
+        const chinese = await readLanguageSentFor('漢字');
+        const english = await readLanguageSentFor('word');
+
+        expect([japanese, chinese, english]).toEqual(readBridgeCodesOf('WordLanguage').sent);
     });
 });
