@@ -1,0 +1,139 @@
+import 'dart:typed_data';
+
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_failed_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_spine_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
+
+abstract class ReaderWebViewDataSource {
+  Future<void> loadPage(Uri uri);
+
+  void send(ReaderWebMessageDto message);
+
+  /// Emits once per page load when the renderer's `AppContainer` has created
+  /// its `FlutterChannel` and registered its routes — the only reliable
+  /// "renderer JS is ready to receive" signal (the WebView's `onPageFinished`
+  /// fires too early / for `about:blank` on iOS). The core repository sends the
+  /// initial `main` on this, so a bootstrap message can never hit an undefined
+  /// `communicationService`.
+  Stream<void> get onReady;
+
+  /// Captures the visible viewport of the underlying WKWebView as PNG bytes on
+  /// iOS, or `null` off iOS / when the native view can't be resolved. iOS
+  /// composites the WKWebView above the Flutter surface, so the page-turn
+  /// animator cannot screenshot it via `RepaintBoundary.toImage()` and routes
+  /// through this native `WKWebView.takeSnapshot` path instead.
+  Future<Uint8List?> captureViewportSnapshot();
+
+  Stream<ReaderSetStateEntity> get onSetState;
+
+  /// Emits the CFI of a navigation that has been confirmed visually
+  /// stable by the renderer (post double rAF after `relocate`). Unlike
+  /// [onSetState], this fires only for nav code paths
+  /// (`nextPage` / `prevPage` / `goto` / etc.), not for resize / fonts.ready
+  /// / setSpreadMode reflows. Use this as the gate signal for
+  /// post-navigation overlay clear / recapture.
+  Stream<String> get onPaintConfirmed;
+
+  /// Emits once the renderer's `#container` has stopped resizing and the
+  /// re-columnized layout has painted. Carries no payload — the consumer
+  /// reads the current page identity itself. The complement of
+  /// [onPaintConfirmed]: that one means "a navigation painted", this one
+  /// means "the viewport changed and the layout re-settled".
+  ///
+  /// They are separate routes because their cache policies are opposite — a
+  /// navigation must not clobber a fresher cached frame, whereas after a
+  /// resize every cached frame is stale by definition. A single route with a
+  /// kind field would push that fork into every consumer.
+  Stream<void> get onLayoutSettled;
+
+  Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList;
+
+  Stream<void> get onSearchFailed;
+
+  Stream<String> get onImageClick;
+
+  Stream<bool> get onSetWritingMode;
+
+  Stream<ReaderTextSelectionEntity> get onTextSelected;
+
+  Stream<ReaderWordTappedEntity> get onWordTapped;
+
+  Stream<void> get onLookupDismissRequested;
+
+  Stream<String> get onHighlightTapped;
+
+  Stream<void> get onSelectionDismissed;
+
+  /// The href of a footnote link the reader tapped. The renderer starts
+  /// laying the note out at once and answers on [onFootnoteContent] or
+  /// [onFootnoteContentFailed].
+  Stream<String> get onFootnoteClick;
+
+  Stream<ReaderFootnoteEntity> get onFootnoteContent;
+
+  /// The href of a tapped footnote whose content the renderer could not get;
+  /// sent instead of [onFootnoteContent].
+  Stream<String> get onFootnoteContentFailed;
+
+  Stream<void> get onReadingAidError;
+
+  Stream<void> get onNavigationFailed;
+
+  /// A chapter of the open book failed to load while the reader was showing
+  /// content, so it shows blank; the rest of the book reads on.
+  Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed;
+
+  /// The container-relative href of the spine section now in view, pushed by the
+  /// renderer on section change.
+  Stream<String> get onNarrationCurrentSection;
+
+  /// The book's TOC chapter titles keyed by container-relative section href,
+  /// pushed once per book open.
+  Stream<Map<String, String>> get onChapterTitles;
+
+  /// Every section of the book's spine in spine order, answering a
+  /// `readAloudSpine` request.
+  Stream<ReaderSpineDto> get onReadAloudSpine;
+
+  /// Where the sentence a `readAloudHighlight` shows crosses onto following
+  /// pages, sent once the renderer has measured it.
+  Stream<ReaderReadAloudPageTurnsDto> get onReadAloudPageTurns;
+
+  /// A run of sentences answering the `readAloudSentences` request of the
+  /// same `requestId`.
+  Stream<ReaderReadAloudSentencesDto> get onReadAloudSentences;
+
+  /// The sentence before a position, answering the `readAloudSentenceBefore`
+  /// request of the same `requestId`.
+  Stream<ReaderReadAloudSentenceBeforeDto> get onReadAloudSentenceBefore;
+
+  /// The read range of each asked element, answering the
+  /// `readAloudElementRanges` request of the same `requestId`.
+  Stream<ReaderReadAloudElementRangesDto> get onReadAloudElementRanges;
+
+  /// The read characters between two positions, answering the
+  /// `readAloudOffsetInRange` request of the same `requestId`.
+  Stream<ReaderReadAloudOffsetInRangeDto> get onReadAloudOffsetInRange;
+
+  /// A `readAloudSentences`, `readAloudSentenceBefore`,
+  /// `readAloudElementRanges` or `readAloudOffsetInRange` request whose
+  /// section or position the renderer could not read; sent instead of its
+  /// reply, never with it.
+  Stream<ReaderReadAloudSentencesFailedDto> get onReadAloudSentencesFailed;
+
+  Stream<ReaderBookScript> get onSetBookScript;
+
+  Future<void> dispose();
+}
