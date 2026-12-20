@@ -1861,6 +1861,77 @@ void main() {
       );
     });
 
+    // The message is what a crash report shows off the device, so it names
+    // the error's class and where it was thrown, never anything the book
+    // could write.
+    test('TC-WVDS-LOG-4a [Decision table]: `reportError` names a class the '
+        'platform defines and a script in a book document', () {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      expect(dataSource, isNotNull);
+
+      sendMessage('reportError', <String, dynamic>{
+        'message': 'x is undefined',
+        'source': 'blob:http://localhost/1234',
+        'line': 3,
+        'name': 'TypeError',
+      });
+
+      expect(
+        logCapture.containsError('Renderer error: TypeError from book'),
+        isTrue,
+      );
+    });
+
+    test('TC-WVDS-LOG-4b [Decision table]: `reportError` from the page\'s own '
+        'script names it as the page', () {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      expect(dataSource, isNotNull);
+
+      sendMessage('reportError', <String, dynamic>{
+        'message': 'boom',
+        'source': 'http://localhost/abc/index.js',
+        'name': 'RangeError',
+      });
+
+      expect(
+        logCapture.containsError('Renderer error: RangeError from page'),
+        isTrue,
+      );
+    });
+
+    test('TC-WVDS-LOG-4c [EG]: a class name the platform does not define is '
+        'reported as `other`, so a book cannot write it into the report', () {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      expect(dataSource, isNotNull);
+
+      sendMessage('reportError', <String, dynamic>{
+        'message': 'boom',
+        'name': 'SecretChapterTitleError',
+      });
+
+      expect(
+        logCapture.containsError('Renderer error: other from unknown'),
+        isTrue,
+      );
+      expect(logCapture.containsError('SecretChapterTitleError'), isFalse);
+    });
+
+    test('TC-WVDS-LOG-4d [Boundary]: a report with no error object and no '
+        'script says so', () {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      expect(dataSource, isNotNull);
+
+      sendMessage('reportError', <String, dynamic>{
+        'message': 'boom',
+        'source': '',
+      });
+
+      expect(
+        logCapture.containsError('Renderer error: none from unknown'),
+        isTrue,
+      );
+    });
+
     test(
       'TC-WVDS-LOG-5 [Decision table]: `reportError` with source and line but '
       'no column stops the location at the line',

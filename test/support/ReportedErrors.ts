@@ -14,9 +14,12 @@ export class ReportedError {
 
     readonly stack: string | null;
 
-    constructor(message: string, stack: string | null) {
+    readonly name: string | null;
+
+    constructor(message: string, stack: string | null, name: string | null) {
         this.message = message;
         this.stack = stack;
+        this.name = name;
     }
 }
 
@@ -85,7 +88,7 @@ export class ReportedErrors {
 
     /** What Flutter is sent for [error]. */
     static reportOf(error: Error): ReportedError {
-        return new ReportedError(error.message, error.stack ?? null);
+        return new ReportedError(error.message, error.stack ?? null, error.name);
     }
 
     /** Lets every pending promise settle. */
