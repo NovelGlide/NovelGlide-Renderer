@@ -102,10 +102,12 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     when(() => mockController.enableZoom(any())).thenAnswer((_) async {});
-    when(() => mockController.setBackgroundColor(any()))
-        .thenAnswer((_) async {});
-    when(() => mockController.setJavaScriptMode(any()))
-        .thenAnswer((_) async {});
+    when(
+      () => mockController.setBackgroundColor(any()),
+    ).thenAnswer((_) async {});
+    when(
+      () => mockController.setJavaScriptMode(any()),
+    ).thenAnswer((_) async {});
     when(
       () => mockController.addJavaScriptChannel(
         any(),
@@ -113,8 +115,9 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     when(() => mockController.loadRequest(any())).thenAnswer((_) async {});
-    when(() => mockController.removeJavaScriptChannel(any()))
-        .thenAnswer((_) async {});
+    when(
+      () => mockController.removeJavaScriptChannel(any()),
+    ).thenAnswer((_) async {});
     runJavaScriptCalls = <String>[];
     when(() => mockController.runJavaScript(any())).thenAnswer((
       Invocation invocation,
@@ -194,8 +197,9 @@ void main() {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
       expect(dataSource, isNotNull);
 
-      verify(() => mockController.setBackgroundColor(const Color(0x00000000)))
-          .called(1);
+      verify(
+        () => mockController.setBackgroundColor(const Color(0x00000000)),
+      ).called(1);
     });
 
     test(
@@ -265,8 +269,9 @@ void main() {
       test('TC-WVDS-CFG-5 [Decision table]: on iOS with a controller that is '
           'not WebKit, nothing is set up', () {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        when(() => mockController.platform)
-            .thenReturn(MockPlatformWebViewController());
+        when(
+          () => mockController.platform,
+        ).thenReturn(MockPlatformWebViewController());
 
         expect(
           () => ReaderWebViewDataSourceImpl(
@@ -746,15 +751,17 @@ void main() {
       'removeJavaScriptChannel(appApi) BEFORE closing the stream controllers',
       () async {
         final Completer<void> removeChannelCompleter = Completer<void>();
-        when(() => mockController.removeJavaScriptChannel(any()))
-            .thenAnswer((_) => removeChannelCompleter.future);
+        when(
+          () => mockController.removeJavaScriptChannel(any()),
+        ).thenAnswer((_) => removeChannelCompleter.future);
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
         final Future<void> disposeFuture = dataSource.dispose();
         await pumpEventQueue();
 
-        verify(() => mockController.removeJavaScriptChannel('appApi'))
-            .called(1);
+        verify(
+          () => mockController.removeJavaScriptChannel('appApi'),
+        ).called(1);
 
         // While the channel removal is still pending, dispose() must not
         // yet have closed the stream controllers — a message that arrives
@@ -843,8 +850,9 @@ void main() {
     // this branch.
     test('TC-WVDS-SNAP-1 [Decision Table]: non-WebKit platform controller -> '
         'null, iOS snapshot data source never invoked', () async {
-      when(() => mockController.platform)
-          .thenReturn(MockPlatformWebViewController());
+      when(
+        () => mockController.platform,
+      ).thenReturn(MockPlatformWebViewController());
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
       final Uint8List? result = await dataSource.captureViewportSnapshot();
@@ -882,8 +890,9 @@ void main() {
         final Uint8List? result = await dataSource.captureViewportSnapshot();
 
         expect(result, same(bytes));
-        verify(() => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 7))
-            .called(1);
+        verify(
+          () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 7),
+        ).called(1);
       },
     );
 
@@ -1741,8 +1750,9 @@ void main() {
 
         await dataSource.dispose();
 
-        verify(() => mockController.removeJavaScriptChannel('appApi'))
-            .called(1);
+        verify(
+          () => mockController.removeJavaScriptChannel('appApi'),
+        ).called(1);
         expect(
           () => sendMessage('narrationCurrentSection', <String, dynamic>{
             'sectionHref': 'OEBPS/ch1.xhtml',

@@ -289,9 +289,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _searchResultStreamController.add(
         (data['searchResultList'] as List<dynamic>)
             .map<ReaderSearchResultEntity>(
-              (dynamic e) =>
-                  ReaderSearchResultDataDto.fromJson(e as Map<String, dynamic>)
-                      .toDomain(),
+              (dynamic e) => ReaderSearchResultDataDto.fromJson(
+                e as Map<String, dynamic>,
+              ).toDomain(),
             )
             .toList(),
       );
@@ -344,8 +344,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   void _handleOnWordTapped(dynamic data) {
     if (data is Map<String, dynamic>) {
-      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(data)
-          .toDomain();
+      final ReaderWordTappedEntity word = ReaderWordTappedDataDto.fromJson(
+        data,
+      ).toDomain();
       _wordTappedStreamController.add(word);
     }
   }
