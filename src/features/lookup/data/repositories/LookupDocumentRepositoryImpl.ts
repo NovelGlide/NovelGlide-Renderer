@@ -1,6 +1,7 @@
 import type {
     BookTextDocumentRepository,
 } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import { LookupBlockTextEntity } from '../../domain/entities/LookupBlockTextEntity';
 import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
 import { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
 import { LookupTapEntity } from '../../domain/entities/LookupTapEntity';
@@ -30,6 +31,18 @@ const TAPPED_CONTROL_SELECTOR = [
     'audio[controls]',
     'video[controls]',
 ].join(', ');
+
+/**
+ * Elements that sit inside a line of text. The block a tap is in is the
+ * nearest ancestor that is none of these, read by its tag rather than its
+ * laid-out style: a book's own CSS rarely makes a paragraph inline, and the
+ * tag needs no layout.
+ */
+const INLINE_TAGS: ReadonlySet<string> = new Set([
+    'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i',
+    'ins', 'kbd', 'mark', 'q', 'rb', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span',
+    'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
+]);
 
 /** Reads taps, carets and word boxes from a section document's DOM and layout. */
 export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
@@ -62,6 +75,19 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         const node = caret.startContainer as Text;
         const offset = this._findCharOffsetAtPoint(tap.doc, node, caret.startOffset, tap.x, tap.y);
         return new LookupTextPointEntity(node, offset, node.data);
+    }
+
+    readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity {
+        let block: Element = point.node.parentElement!;
+        while (block.parentElement && INLINE_TAGS.has(block.localName.toLowerCase())) {
+            block = block.parentElement;
+        }
+        const range = doc.createRange();
+        range.selectNodeContents(block);
+        const text = range.toString();
+        range.setEnd(point.node, point.offset);
+        const offset = range.toString().length;
+        return new LookupBlockTextEntity(text, offset, offset - point.offset);
     }
 
     clearSelection(doc: Document): void {

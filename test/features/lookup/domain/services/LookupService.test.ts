@@ -48,6 +48,7 @@ jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),
 }));
 
+import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -71,7 +72,7 @@ const findWord = readingAid.findWord;
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder());
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -1192,7 +1193,7 @@ describe('LookupService', () => {
     });
 });
 
-describe('LookupService: a tap that is not on CJK text leaves the page as it is', () => {
+describe('LookupService: a tap that is neither CJK nor a Latin letter leaves the page as it is', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
@@ -1219,8 +1220,12 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
         return removeAllRanges.mock.calls.length;
     }
 
-    it('a Latin character: the native selection is not cleared', async () => {
-        expect(await tapAndCountClears('hello')).toBe(0);
+    it('a digit: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('42')).toBe(0);
+    });
+
+    it('punctuation: the native selection is not cleared', async () => {
+        expect(await tapAndCountClears('“')).toBe(0);
     });
 
     it('an empty text node: the native selection is not cleared', async () => {
@@ -1231,11 +1236,76 @@ describe('LookupService: a tap that is not on CJK text leaves the page as it is'
         expect(await tapAndCountClears('漢')).toBe(1);
     });
 
-    it('a Latin letter in a line that has Han: nothing is looked up and the selection is not cleared', async () => {
+    it('a Latin letter in a line that has Han is English: the reading aid is not asked', async () => {
         const clears = await tapAndCountClears('abc漢字', 1);
 
-        expect(clears).toBe(0);
+        expect(clears).toBe(1);
         expect(readingAid.findWord).not.toHaveBeenCalled();
+    });
+});
+
+describe('LookupService: an English word', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+    });
+
+    /**
+     * Taps [offset] of the text node [tapped] of a paragraph built from
+     * [html], and returns the overlayer of its section.
+     */
+    function tapInParagraph(html: string, findTapped: (p: HTMLElement) => Text, offset: number): SpyOverlayer {
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        const textNode = findTapped(p);
+        stubCaretRangeFromPoint(doc, textNode, offset);
+        const content = new FakeLoadedContent(doc, 0, new SpyOverlayer());
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        return content.overlayer as SpyOverlayer;
+    }
+
+    it('sends the word with lang en and the words of its sentence across inline elements', () => {
+        tapInParagraph('Then she <em>finally gave</em> it up for good. Next.', (p) => p.querySelector('em')!.firstChild as Text, 8);
+
+        expect(readingAid.findWord).not.toHaveBeenCalled();
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'gave',
+            lang: 'en',
+            compound: '',
+            wordsBefore: ['Then', 'she', 'finally'],
+            wordsAfter: ['it', 'up', 'for', 'good'],
+            reading: '',
+            readingPerChar: [],
+            runs: [],
+        }));
+    });
+
+    it('marks the tapped word over its own characters', () => {
+        const overlayer = tapInParagraph('a well-known man', (p) => p.firstChild as Text, 8);
+
+        const range = overlayer.add.mock.calls[0][1] as Range;
+        expect(range.toString()).toBe('known');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'known',
+            compound: 'well-known',
+        }));
+    });
+
+    it('marks only the part of the word in the tapped text node', () => {
+        const overlayer = tapInParagraph('un<b>believ</b>able', (p) => p.querySelector('b')!.firstChild as Text, 2);
+
+        expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('believ');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'unbelievable' }));
+    });
+
+    it('a Latin letter in no word sends nothing', () => {
+        tapInParagraph('x', (p) => p.firstChild as Text, 1);
+
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
     });
 });
 

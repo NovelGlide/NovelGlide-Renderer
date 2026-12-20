@@ -24,6 +24,17 @@ _ReaderWordTappedDataDto _$ReaderWordTappedDataDtoFromJson(
           ?.map((e) => ReaderRubyRunDto.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <ReaderRubyRunDto>[],
+  compound: json['compound'] as String? ?? '',
+  wordsBefore:
+      (json['wordsBefore'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
+  wordsAfter:
+      (json['wordsAfter'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
 );
 
 Map<String, dynamic> _$ReaderWordTappedDataDtoToJson(
@@ -36,4 +47,7 @@ Map<String, dynamic> _$ReaderWordTappedDataDtoToJson(
   'readingPerChar': instance.readingPerChar,
   'reading': instance.reading,
   'runs': instance.runs,
+  'compound': instance.compound,
+  'wordsBefore': instance.wordsBefore,
+  'wordsAfter': instance.wordsAfter,
 };

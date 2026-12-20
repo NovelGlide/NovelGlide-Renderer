@@ -4,7 +4,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_enti
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
 
-/// Data sent from the WebView when the user single-taps a CJK word.
+/// Data sent from the WebView when the user single-taps a CJK or English word.
 ///
 /// [surface] is the resolved lookup head-word — for Japanese, kuromoji's
 /// dictionary (基本) form so it matches JMdict's headword keying; for
@@ -19,6 +19,12 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_lang
 /// [readingPerChar] is the per-character zh reading (注音 for 繁 / symbol-pinyin
 /// for 簡), [reading] the whole-word ja katakana reading. Either is empty when
 /// the reading can't be resolved.
+///
+/// For English ([lang] [ReaderWordLanguage.english]), [surface] is the tapped
+/// word with plain apostrophes, no punctuation and no possessive `'s`, case
+/// kept; [compound] is the hyphenated word it is part of (`well-known`), empty
+/// when none; [wordsBefore] / [wordsAfter] are up to four words of its
+/// sentence on each side, normalized the same way, for phrase matching.
 class ReaderWordTappedEntity extends Equatable {
   const ReaderWordTappedEntity({
     required this.surface,
@@ -28,6 +34,9 @@ class ReaderWordTappedEntity extends Equatable {
     this.readingPerChar = const <String>[],
     this.reading = '',
     this.runs = const <ReaderRubyRunEntity>[],
+    this.compound = '',
+    this.wordsBefore = const <String>[],
+    this.wordsAfter = const <String>[],
   });
 
   /// The resolved lookup surface (ja: dictionary form; zh: tapped char).
@@ -36,7 +45,7 @@ class ReaderWordTappedEntity extends Equatable {
   /// The EPUB CFI of the tapped token's character span.
   final EpubCfi cfi;
 
-  /// The resolved book language — selects the `ja` / `zh` dictionary.
+  /// The resolved language — selects the `ja` / `zh` / `en` dictionary.
   final ReaderWordLanguage lang;
 
   /// The tapped token's viewport bounding box (CSS px) for anchoring.
@@ -52,6 +61,18 @@ class ReaderWordTappedEntity extends Equatable {
   /// its own reading (per-kanji ruby); empty for zh / when unresolvable.
   final List<ReaderRubyRunEntity> runs;
 
+  /// The whole hyphenated English word the tapped part belongs to; empty when
+  /// none, and for Chinese and Japanese.
+  final String compound;
+
+  /// Up to four words of the English sentence before the tapped one, nearest
+  /// last; empty for Chinese and Japanese.
+  final List<String> wordsBefore;
+
+  /// Up to four words of the English sentence after the tapped one, nearest
+  /// first; empty for Chinese and Japanese.
+  final List<String> wordsAfter;
+
   @override
   List<Object?> get props => <Object?>[
     surface,
@@ -61,5 +82,8 @@ class ReaderWordTappedEntity extends Equatable {
     readingPerChar,
     reading,
     runs,
+    compound,
+    wordsBefore,
+    wordsAfter,
   ];
 }

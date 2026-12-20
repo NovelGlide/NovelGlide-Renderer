@@ -1,3 +1,4 @@
+import type { LookupBlockTextEntity } from '../entities/LookupBlockTextEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
 import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
 import type { LookupWordPlaceEntity } from '../entities/LookupWordPlaceEntity';
@@ -22,6 +23,12 @@ export interface LookupDocumentRepository {
      * there (gotcha #42); null for a tap on empty space.
      */
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null;
+
+    /**
+     * The text of the block [point] is in, read across its inline elements,
+     * with where [point] and its text node fall in it.
+     */
+    readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity;
 
     /** Takes away the selection the platform made for the tap in [doc]. */
     clearSelection(doc: Document): void;

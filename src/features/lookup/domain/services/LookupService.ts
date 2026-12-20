@@ -3,6 +3,8 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
+import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
+import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
 import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
@@ -25,7 +27,8 @@ const TAP_SLOP_PX = 8;
 /**
  * Tap-to-lookup hit-tester.
  *
- * On a single tap on a CJK word, resolves the tapped token, builds a CFI +
+ * On a single tap on a CJK word or an English word (a Latin letter, in any
+ * book), resolves the tapped token, builds a CFI +
  * bounding rect over its character span, and sends `onWordTapped` to
  * Flutter, which drives the dictionary-lookup popover. Mirrors
  * `HighlightService`'s per-doc attach + `view.getCFI` pattern.
@@ -36,7 +39,9 @@ const TAP_SLOP_PX = 8;
  * DOM is never mutated — the `Range` only selects characters to compute the
  * CFI + rect (CFI-safety). No new network access: tokenization
  * is the reading aid's (kuromoji for Japanese, the reading map of the book's
- * script for Chinese word segmentation; `connect-src 'self'`).
+ * script for Chinese word segmentation; `connect-src 'self'`) and the
+ * browser's own for English. An English tap also sends up to four words of
+ * its sentence on each side, for the host to find a phrase in.
  */
 export class LookupService implements LookupTapListener {
     /** Documents already wired with the tap listener (attach-once). */
@@ -75,6 +80,7 @@ export class LookupService implements LookupTapListener {
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
         private readonly _lookupDocumentRepository: LookupDocumentRepository,
+        private readonly _lookupEnglishWordFinder: LookupEnglishWordFinder,
     ) {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
@@ -134,7 +140,9 @@ export class LookupService implements LookupTapListener {
 
     private _startLookupAt(doc: Document, point: LookupTextPointEntity): void {
         // charAt gives '' past the end of the line, which is no lookup character.
-        if (!this._readingAidService.isLookupCharacter(point.text.charAt(point.offset))) {
+        const char = point.text.charAt(point.offset);
+        const isEnglish = this._lookupEnglishWordFinder.isWordCharacter(char);
+        if (!isEnglish && !this._readingAidService.isLookupCharacter(char)) {
             return;
         }
 
@@ -152,8 +160,62 @@ export class LookupService implements LookupTapListener {
         const controller = new AbortController();
         this._tapController = controller;
 
+        if (isEnglish) {
+            this._paintHighlightAndSendEnglishWordTapped(doc, point);
+            return;
+        }
         this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
             .catch(() => this._reportLookupError());
+    }
+
+    /**
+     * Find the English word under the tap with the words around it in its
+     * sentence, which may run across inline elements, then mark it and send
+     * `onWordTapped`. Synchronous: the segmenter is the browser's own, so no
+     * newer tap can land in between. The mark covers the part of the word in
+     * the tapped text node.
+     */
+    private _paintHighlightAndSendEnglishWordTapped(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): void {
+        try {
+            const block = this._lookupDocumentRepository.readBlockText(doc, point);
+            const word = this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
+            if (!word) {
+                return;
+            }
+            const start = Math.max(word.start - block.nodeStart, 0);
+            const end = Math.min(word.start + word.length - block.nodeStart, point.text.length);
+            const place = this._lookupDocumentRepository.findWordPlace(
+                doc,
+                point,
+                start,
+                end - start,
+                this._foliateReaderRepository.readFrameScale(doc),
+            );
+            const content = this._findContentOf(doc);
+            if (!place || !content) {
+                return;
+            }
+            const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
+            if (!cfi) {
+                return;
+            }
+            this._paintHighlight(doc, place.range);
+            this._sendEnglishWordTapped(place.rect, cfi, word);
+        } catch {
+            this._reportLookupError();
+        }
+    }
+
+    private _sendEnglishWordTapped(
+        rect: LookupRectEntity,
+        cfi: string,
+        word: LookupEnglishWordEntity,
+    ): void {
+        this._isLookupOpen = true;
+        this._lookupHostRepository.sendEnglishWordTapped(word, cfi, rect);
     }
 
     private _hasPointerMoved(tap: LookupTapEntity): boolean {
@@ -218,12 +280,16 @@ export class LookupService implements LookupTapListener {
         // the section's overlayer — the same overlay layer user highlights use,
         // so it maps iframe→screen coordinates correctly. Cleared on popover
         // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
+        this._paintHighlight(doc, place.range);
+        this._sendWordTapped(place.rect, cfi, word);
+    }
+
+    /** Replace the transient selected highlight with one over [range] of [doc]. */
+    private _paintHighlight(doc: Document, range: Range): void {
         this._clearHighlight();
-        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, place.range, Overlayer.highlight, {
+        this._findContentOf(doc)?.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
             color: this._highlightColor,
         });
-
-        this._sendWordTapped(place.rect, cfi, word);
     }
 
     private _findContentOf(doc: Document) {

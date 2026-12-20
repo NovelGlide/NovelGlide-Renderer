@@ -7,6 +7,7 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
+import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
@@ -21,7 +22,7 @@ const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder());
 }
 
 /**

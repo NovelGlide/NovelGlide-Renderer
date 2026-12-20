@@ -22,6 +22,9 @@ abstract class ReaderWordTappedDataDto with _$ReaderWordTappedDataDto {
     @Default(<String>[]) List<String> readingPerChar,
     @Default('') String reading,
     @Default(<ReaderRubyRunDto>[]) List<ReaderRubyRunDto> runs,
+    @Default('') String compound,
+    @Default(<String>[]) List<String> wordsBefore,
+    @Default(<String>[]) List<String> wordsAfter,
   }) = _ReaderWordTappedDataDto;
 
   const ReaderWordTappedDataDto._();
@@ -32,14 +35,13 @@ abstract class ReaderWordTappedDataDto with _$ReaderWordTappedDataDto {
   ReaderWordTappedEntity toDomain() => ReaderWordTappedEntity(
     surface: surface,
     cfi: cfi,
-    // The renderer only ever emits 'ja' / 'zh' on this route; map the wire
-    // tag to the language at the data boundary.
-    lang: lang == 'ja'
-        ? ReaderWordLanguage.japanese
-        : ReaderWordLanguage.chinese,
+    lang: _toLanguage(lang),
     readingPerChar: readingPerChar,
     reading: reading,
     runs: runs.map((ReaderRubyRunDto run) => run.toDomain()).toList(),
+    compound: compound,
+    wordsBefore: wordsBefore,
+    wordsAfter: wordsAfter,
     rect: ReaderRectEntity(
       x: rect.x,
       y: rect.y,
@@ -47,4 +49,12 @@ abstract class ReaderWordTappedDataDto with _$ReaderWordTappedDataDto {
       height: rect.height,
     ),
   );
+
+  /// Maps the wire tag to the language at the data boundary. The renderer
+  /// only sends 'ja', 'zh' and 'en' on this route.
+  static ReaderWordLanguage _toLanguage(String lang) => switch (lang) {
+    'ja' => ReaderWordLanguage.japanese,
+    'en' => ReaderWordLanguage.english,
+    _ => ReaderWordLanguage.chinese,
+  };
 }
