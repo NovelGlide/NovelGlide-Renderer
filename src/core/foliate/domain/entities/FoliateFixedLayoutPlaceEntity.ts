@@ -18,5 +18,7 @@ export class FoliateFixedLayoutPlaceEntity {
         readonly chapterTotalPage: number,
         /** How far into the book the end of the spread is, 0 to 1. */
         readonly bookFraction: number,
+        /** The section of each page the spread shows, in reading order: one, or two for a pair. */
+        readonly pageSectionIndexes: number[],
     ) {}
 }

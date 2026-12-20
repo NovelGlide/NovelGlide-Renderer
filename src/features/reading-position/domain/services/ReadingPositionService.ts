@@ -46,6 +46,7 @@ export class ReadingPositionService implements
             this._foliateReaderRepository.getActualColumnCount(),
             this._foliateReaderRepository.canRenderSpread,
             detail.fraction,
+            position.pageCfis,
         ));
     }
 

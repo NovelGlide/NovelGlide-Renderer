@@ -13,6 +13,7 @@ class ReaderSetStateEntity extends Equatable {
     this.actualColumnCount = 1,
     this.canSpread,
     this.bookFraction,
+    this.pageCfis = const <EpubCfi>[],
   });
 
   final String? breadcrumb;
@@ -29,6 +30,12 @@ class ReaderSetStateEntity extends Equatable {
   /// event. Null until the renderer has emitted at least one setState.
   final double? bookFraction;
 
+  /// The CFI of each page a fixed-layout spread shows, in reading order: one,
+  /// or two for a pair. Empty for a reflowed book, whose page is a range of
+  /// [startCfi]. A bookmark on the second page of a pair is in view when its
+  /// CFI is one of these.
+  final List<EpubCfi> pageCfis;
+
   @override
   List<Object?> get props => <Object?>[
     breadcrumb,
@@ -41,6 +48,7 @@ class ReaderSetStateEntity extends Equatable {
     actualColumnCount,
     canSpread,
     bookFraction,
+    pageCfis,
   ];
 
   ReaderSetStateEntity copyWith({
@@ -54,6 +62,7 @@ class ReaderSetStateEntity extends Equatable {
     int? actualColumnCount,
     bool? canSpread,
     double? bookFraction,
+    List<EpubCfi>? pageCfis,
   }) {
     return ReaderSetStateEntity(
       breadcrumb: breadcrumb ?? this.breadcrumb,
@@ -66,6 +75,7 @@ class ReaderSetStateEntity extends Equatable {
       actualColumnCount: actualColumnCount ?? this.actualColumnCount,
       canSpread: canSpread ?? this.canSpread,
       bookFraction: bookFraction ?? this.bookFraction,
+      pageCfis: pageCfis ?? this.pageCfis,
     );
   }
 }

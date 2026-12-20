@@ -60,6 +60,8 @@ describe('ReadingPositionService', () => {
             atStart: false,
             atEnd: false,
             bookFraction: 0.25,
+            // A reflowed book's page is a range of startCfi, so no page is listed.
+            pageCfis: [],
         })]);
     });
 

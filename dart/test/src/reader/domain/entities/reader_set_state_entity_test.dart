@@ -38,6 +38,7 @@ ReaderSetStateEntity _build({
   int? actualColumnCount = 1,
   bool? canSpread = true,
   double? bookFraction = 0.25,
+  List<EpubCfi>? pageCfis,
 }) {
   return ReaderSetStateEntity(
     breadcrumb: breadcrumb,
@@ -50,6 +51,7 @@ ReaderSetStateEntity _build({
     actualColumnCount: actualColumnCount,
     canSpread: canSpread,
     bookFraction: bookFraction,
+    pageCfis: pageCfis ?? <EpubCfi>[_buildCfi('1')],
   );
 }
 
@@ -128,6 +130,16 @@ void main() {
       expect(
         _build(bookFraction: 0.1),
         isNot(equals(_build(bookFraction: 0.9))),
+      );
+    });
+
+    test('TC-RSSD-12b [Mutation]: differing only in pageCfis makes '
+        'instances unequal', () {
+      expect(
+        _build(pageCfis: <EpubCfi>[_buildCfi('1')]),
+        isNot(
+          equals(_build(pageCfis: <EpubCfi>[_buildCfi('1'), _buildCfi('2')])),
+        ),
       );
     });
   });
@@ -249,6 +261,29 @@ void main() {
 
       expect(copy.bookFraction, 0.75);
       expect(copy.breadcrumb, base.breadcrumb);
+    });
+
+    test('TC-RSSD-25 [Mutation]: copyWith(pageCfis:) overrides only '
+        'pageCfis', () {
+      final ReaderSetStateEntity base = buildOriginal();
+      final List<EpubCfi> pair = <EpubCfi>[_buildCfi('1'), _buildCfi('2')];
+
+      final ReaderSetStateEntity copy = base.copyWith(pageCfis: pair);
+
+      expect(copy.pageCfis, pair);
+      expect(copy.startCfi, base.startCfi);
+    });
+
+    test('TC-RSSD-26 [EP]: copyWith() keeps pageCfis', () {
+      final ReaderSetStateEntity base = _build(
+        pageCfis: <EpubCfi>[_buildCfi('1'), _buildCfi('2')],
+      );
+
+      expect(base.copyWith().pageCfis, base.pageCfis);
+    });
+
+    test('TC-RSSD-27 [EP]: a state built without pageCfis lists no page', () {
+      expect(const ReaderSetStateEntity().pageCfis, isEmpty);
     });
   });
 }
