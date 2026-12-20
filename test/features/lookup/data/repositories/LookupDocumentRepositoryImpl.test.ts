@@ -1,4 +1,5 @@
 import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
+import { LookupTextPointEntity } from '@src/features/lookup/domain/entities/LookupTextPointEntity';
 
 /** A pointer event of [type] at ([x], [y]); jsdom has no `PointerEvent`. */
 function buildPointerEvent(type: string, x: number, y: number): Event {
@@ -33,5 +34,63 @@ describe('LookupDocumentRepositoryImpl.listenTaps', () => {
             doc, x: 56, y: 78, target: doc.body,
         }));
         expect(listener.onTapStart).not.toHaveBeenCalled();
+    });
+});
+
+describe('LookupDocumentRepositoryImpl.readBlockText', () => {
+    const INLINE = [
+        'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i',
+        'ins', 'kbd', 'mark', 'q', 'rb', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span',
+        'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
+    ];
+
+    /** Reads the block text of a tap at [offset] of the text inside <[tag]> in a paragraph. */
+    function readInside(tag: string, offset: number) {
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = `Then she <${tag}>gave</${tag}> up.`;
+        doc.body.appendChild(p);
+        const node = p.querySelector(tag)!.firstChild as Text;
+        const repository = buildLookupDocumentRepository();
+        return repository.readBlockText(doc, new LookupTextPointEntity(node, offset, node.data));
+    }
+
+    it.each(INLINE)('reads across <%s>, an element inside a line', (tag) => {
+        const block = readInside(tag, 2);
+        expect(block.text).toBe('Then she gave up.');
+        expect(block.nodeStart).toBe(9);
+        expect(block.offset).toBe(11);
+    });
+
+    it.each(['div', 'li', 'h1', 'blockquote', 'section'])('stops at <%s>, a block', (tag) => {
+        const block = readInside(tag, 1);
+        expect(block.text).toBe('gave');
+        expect(block.nodeStart).toBe(0);
+        expect(block.offset).toBe(1);
+    });
+
+    it('reads a tag written in capitals as the same tag', () => {
+        const doc = document.implementation.createDocument('http://www.w3.org/1999/xhtml', 'html', null);
+        const body = doc.createElementNS('http://www.w3.org/1999/xhtml', 'body');
+        doc.documentElement.appendChild(body);
+        const p = doc.createElementNS('http://www.w3.org/1999/xhtml', 'p');
+        const em = doc.createElementNS('http://www.w3.org/1999/xhtml', 'EM');
+        em.appendChild(doc.createTextNode('gave'));
+        p.append('she ', em, ' up');
+        body.appendChild(p);
+        const node = em.firstChild as Text;
+        const repository = buildLookupDocumentRepository();
+        expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('she gave up');
+    });
+
+    it('stops at the root when the text sits in inline elements only', () => {
+        const doc = document.implementation.createHTMLDocument('test');
+        doc.body.innerHTML = '';
+        const span = doc.createElement('span');
+        span.textContent = 'word';
+        doc.body.appendChild(span);
+        const node = span.firstChild as Text;
+        const repository = buildLookupDocumentRepository();
+        expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('word');
     });
 });

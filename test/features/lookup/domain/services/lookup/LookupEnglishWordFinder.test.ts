@@ -113,3 +113,58 @@ describe('LookupEnglishWordFinder.findWordAt', () => {
         expect(text.substr(word.start, word.length)).toBe('hello');
     });
 });
+
+describe('LookupEnglishWordFinder: words whose \'s is not a possessive', () => {
+    it.each([
+        'he\'s', 'here\'s', 'how\'s', 'it\'s', 'let\'s', 'she\'s', 'that\'s', 'there\'s',
+        'what\'s', 'when\'s', 'where\'s', 'who\'s', 'why\'s',
+    ])('%p is kept whole', (word) => {
+        expect(finder.normalizeWord(word)).toBe(word);
+        expect(finder.normalizeWord(word.replace('\'', '’'))).toBe(word);
+    });
+
+    it('every other \'s is a possessive', () => {
+        expect(finder.normalizeWord('hers\'s')).toBe('hers');
+        expect(finder.normalizeWord('ITS')).toBe('ITS');
+        expect(finder.normalizeWord('James’S')).toBe('James');
+    });
+});
+
+describe('LookupEnglishWordFinder: apostrophes and hyphens a book may print', () => {
+    it.each(['\u2018', '\u2019', '\u02BC', '\uFF07'])('%p reads as a plain apostrophe', (mark) => {
+        expect(finder.normalizeWord(`don${mark}t`)).toBe('don\'t');
+    });
+
+    it.each(['-', '\u2010', '\u2011'])('%p joins the parts of one word', (hyphen) => {
+        expect(findAt(`a well${hyphen}known man`, 'known')!.compound).toBe('well-known');
+    });
+
+    it('a dash that is not a hyphen does not join words', () => {
+        expect(findAt('well\u2013known', 'known')!.compound).toBe('');
+    });
+
+    it('keeps a word at the start and the end of the text whole', () => {
+        const text = 'Go home';
+        expect(findAt(text, 'Go')!.wordsAfter).toEqual(['home']);
+        expect(findAt(text, 'home')!.wordsBefore).toEqual(['Go']);
+        expect(findAt(text, 'home')!.compound).toBe('');
+    });
+
+    it('sends at most four words each side, the nearest ones', () => {
+        const text = 'one two three four five six seven eight nine';
+        const word = findAt(text, 'five')!;
+        expect(word.wordsBefore).toEqual(['one', 'two', 'three', 'four']);
+        expect(word.wordsAfter).toEqual(['six', 'seven', 'eight', 'nine']);
+        const late = findAt(text, 'six')!;
+        expect(late.wordsBefore).toEqual(['two', 'three', 'four', 'five']);
+        expect(late.wordsAfter).toEqual(['seven', 'eight', 'nine']);
+    });
+
+    it('drops a context word that is only punctuation once normalized', () => {
+        expect(findAt('go ’n come', 'come')!.wordsBefore).toEqual(['go', 'n']);
+    });
+
+    it('a tap past the end of the text finds nothing', () => {
+        expect(finder.findWordAt('word', 4)).toBeNull();
+    });
+});
