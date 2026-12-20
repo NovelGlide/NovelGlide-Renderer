@@ -168,3 +168,37 @@ describe('LookupEnglishWordFinder: apostrophes and hyphens a book may print', ()
         expect(finder.findWordAt('word', 4)).toBeNull();
     });
 });
+
+describe('LookupEnglishWordFinder: words at the edges of a sentence', () => {
+    it('trims every punctuation mark at either end, not just one', () => {
+        expect(finder.normalizeWord('"(word)"')).toBe('word');
+    });
+
+    it('keeps an apostrophe and s inside a word', () => {
+        expect(finder.normalizeWord('O\'sullivan')).toBe('O\'sullivan');
+    });
+
+    it('a tap on the first letter of a word finds that word, not the space before it', () => {
+        expect(finder.findWordAt('hello world', 6)?.surface).toBe('world');
+    });
+
+    it('leaves out a context word that is only punctuation', () => {
+        expect(finder.findWordAt('the ___ cat', 9)?.wordsBefore).toEqual(['the']);
+    });
+
+    it('joins a compound that starts the sentence', () => {
+        expect(finder.findWordAt('well-known', 7)?.compound).toBe('well-known');
+    });
+
+    it('a hyphen at the start of the sentence joins nothing', () => {
+        expect(finder.findWordAt('-word', 2)?.compound).toBe('');
+    });
+
+    it('a hyphen at the end of the sentence joins nothing', () => {
+        expect(finder.findWordAt('a well-', 3)?.compound).toBe('');
+    });
+
+    it('a hyphen after punctuation joins nothing', () => {
+        expect(finder.findWordAt(',-word', 3)?.compound).toBe('');
+    });
+});

@@ -54,17 +54,15 @@ export class LookupEnglishWordFinder {
         }
         const segments = Array.from(this._wordSegmenter.segment(sentence.segment));
         const local = offset - sentence.index;
-        const tappedIndex = segments.findIndex(
-            (s) => s.index <= local && local < s.index + s.segment.length,
-        );
+        // The segments run in order and cover the sentence, so the first that
+        // ends after the tap holds it.
+        const tappedIndex = segments.findIndex((s) => local < s.index + s.segment.length);
         const tapped = segments[tappedIndex];
-        if (!tapped?.isWordLike || !LATIN_LETTER_PATTERN.test(tapped.segment)) {
+        if (!tapped.isWordLike || !LATIN_LETTER_PATTERN.test(tapped.segment)) {
             return null;
         }
+        // A Latin letter is never trimmed, so the surface is never empty.
         const surface = this.normalizeWord(tapped.segment);
-        if (surface === '') {
-            return null;
-        }
         const words = segments.filter((s) => s.isWordLike);
         const wordIndex = words.indexOf(tapped);
         const before = words.slice(Math.max(0, wordIndex - CONTEXT_WORD_COUNT), wordIndex);

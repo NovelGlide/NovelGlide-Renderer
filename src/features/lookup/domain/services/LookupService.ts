@@ -1,6 +1,7 @@
 import { Overlayer } from '@foliate/overlayer.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
@@ -202,7 +203,7 @@ export class LookupService implements LookupTapListener {
             if (!cfi) {
                 return;
             }
-            this._paintHighlight(doc, place.range);
+            this._paintHighlight(content, place.range);
             this._sendEnglishWordTapped(place.rect, cfi, word);
         } catch {
             this._reportLookupError();
@@ -280,14 +281,14 @@ export class LookupService implements LookupTapListener {
         // the section's overlayer — the same overlay layer user highlights use,
         // so it maps iframe→screen coordinates correctly. Cleared on popover
         // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
-        this._paintHighlight(doc, place.range);
+        this._paintHighlight(content, place.range);
         this._sendWordTapped(place.rect, cfi, word);
     }
 
-    /** Replace the transient selected highlight with one over [range] of [doc]. */
-    private _paintHighlight(doc: Document, range: Range): void {
+    /** Replace the transient selected highlight with one over [range] of [content]. */
+    private _paintHighlight(content: FoliateLoadedContent, range: Range): void {
         this._clearHighlight();
-        this._findContentOf(doc)?.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
             color: this._highlightColor,
         });
     }
