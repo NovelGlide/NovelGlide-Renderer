@@ -6,8 +6,8 @@
 //
 // A regex lookbehind is a syntax error before Safari 16.4 (iOS 16.4), and a
 // syntax error stops the whole bundle from running, not just that call. Babel
-// has no transform for lookbehind, and the submodule is not ours to edit, so
-// the build rewrites this one call into the same thing without it: the
+// has no transform for lookbehind, and our fork keeps upstream's code so an
+// upstream merge doesn't conflict, so the build rewrites this one call into the same thing without it: the
 // character before the prefix becomes a captured group, put back by `$1`.
 //
 // The two are the same on every input: the match ends in `-`, which is not in

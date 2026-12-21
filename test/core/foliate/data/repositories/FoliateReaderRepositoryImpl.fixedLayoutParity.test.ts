@@ -1,4 +1,3 @@
-import { FoliateFixedLayoutOverlayDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -31,7 +30,6 @@ import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/Tex
 import { buildBookTextBlockDataSource, buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 import { buildReadAloudSectionTextDataSource } from '../../../../support/ReadAloudServiceBuilder';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
-import { FoliatePatchDataSource } from '@src/core/foliate/data/data_sources/FoliatePatchDataSource';
 
 /**
  * A fixed-layout book through the reader once it does what a reflowed book
@@ -56,10 +54,6 @@ describe('a fixed-layout book as a reflowed one is', () => {
     /** Three chapters over the pairs: sections 0-2, 3 and 4-6, so the spread 3+4 straddles two. */
     const CHAPTER_STARTS = [0, 3, 4];
     const CENTER_PLACEMENTS = [null, PageSpreadPlacementEnum.Center, PageSpreadPlacementEnum.Center, null, null];
-
-    beforeAll(() => {
-        new FoliatePatchDataSource({} as never, new FoliateFixedLayoutOverlayDataSource()).installFixedLayoutArrivalSide();
-    });
 
     beforeEach(() => {
         page.setUp();

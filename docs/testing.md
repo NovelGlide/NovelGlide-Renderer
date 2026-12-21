@@ -3,6 +3,10 @@
 ## Commands
 
 - `npm test` runs every jest suite under `test/`.
+- `test/foliate-js/` runs what our foliate fork changes on the real
+  `Paginator` and `FixedLayout` elements. jsdom loads no frame in a shadow
+  root, so `test/support/ShadowFrameLoader.ts` gives each of foliate's frames a
+  blank page; run these after you merge upstream into the fork.
 - `npm run test:lint-rules` runs the tests of the project's own lint rules in
   `eslint-rules/test/`; `npm run lint` runs them first.
 - `npm run mutation` runs mutation testing (below).

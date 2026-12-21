@@ -6,8 +6,8 @@
 // `@container (orientation: portrait) { … }` inside the `#top` rule. Safari
 // before 16.5 (iOS 16.5) does not know nesting and drops every nested rule,
 // so below that the vertical-writing size limits and the portrait column
-// limit of `#top` are gone. The submodule is not ours to edit, so the build
-// flattens the nesting with postcss-nesting: `#top { … &.vertical { … } }`
+// limit of `#top` are gone. Our fork keeps upstream's stylesheet so an
+// upstream merge doesn't conflict, so the build flattens the nesting with postcss-nesting: `#top { … &.vertical { … } }`
 // becomes `#top { … } #top.vertical { … }`, in the same order, so the cascade
 // is the same.
 //

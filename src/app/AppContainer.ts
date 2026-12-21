@@ -19,12 +19,10 @@ import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/Flut
 import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterLogDataSource';
 import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
-import { FoliatePatchDataSource } from '../core/foliate/data/data_sources/FoliatePatchDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
-import { FoliateFixedLayoutOverlayDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutOverlayDataSource';
 import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { FootnoteNoteRepositoryImpl } from '../features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
@@ -82,13 +80,11 @@ export interface AppCradle {
     readonly flutterChannelDataSource: FlutterChannelDataSource;
     readonly flutterLogDataSource: FlutterLogDataSource;
     readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
-    readonly foliatePatchDataSource: FoliatePatchDataSource;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
-    readonly foliateFixedLayoutOverlayDataSource: FoliateFixedLayoutOverlayDataSource;
     readonly foliateSectionHrefDataSource: FoliateSectionHrefDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
     readonly bookTextBlockDataSource: BookTextBlockDataSource;
@@ -181,10 +177,6 @@ export class AppContainer {
                 c.foliateFixedLayoutDataSource,
                 c.foliateSectionHrefDataSource,
             )).singleton(),
-            foliatePatchDataSource: asFunction((c: AppCradle) => new FoliatePatchDataSource(
-                c.foliateStaleColumnizeDataSource,
-                c.foliateFixedLayoutOverlayDataSource,
-            )).singleton(),
             foliateStaleColumnizeDataSource: asFunction(
                 () => new FoliateStaleColumnizeDataSource(),
             ).singleton(),
@@ -199,9 +191,6 @@ export class AppContainer {
             ).singleton(),
             foliateFixedLayoutDataSource: asFunction(
                 () => new FoliateFixedLayoutDataSource(),
-            ).singleton(),
-            foliateFixedLayoutOverlayDataSource: asFunction(
-                () => new FoliateFixedLayoutOverlayDataSource(),
             ).singleton(),
             foliateSectionHrefDataSource: asFunction(
                 () => new FoliateSectionHrefDataSource(),
@@ -488,16 +477,11 @@ export class AppContainer {
             ).singleton(),
         });
 
-        // Global DOM / blob: URL patches — must run before any view is created or any
-        // section (and its resource blob: URLs) loads, so before the bridge is built.
-        const foliatePatchDataSource = container.resolve('foliatePatchDataSource');
+        // Global blob: URL patches — must run before any section (and its resource
+        // blob: URLs) loads, so before the bridge is built.
         const foliateBlobDataSource = container.resolve('foliateBlobDataSource');
-        foliatePatchDataSource.installShadowDomOpenMode();
         foliateBlobDataSource.install();
         foliateBlobDataSource.installIframeSrcdocPolyfill();
-        foliatePatchDataSource.installPaginatorGuard();
-        foliatePatchDataSource.installFixedLayoutOverlayer();
-        foliatePatchDataSource.installFixedLayoutArrivalSide();
 
         // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.

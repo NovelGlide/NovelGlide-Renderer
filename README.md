@@ -1,7 +1,8 @@
 # NovelGlide EPUB renderer
 
 The EPUB rendering engine for a WebView. It is a TypeScript + Webpack page
-built on [foliate-js](https://github.com/johnfactotum/foliate-js): a host
+built on [foliate-js](https://github.com/johnfactotum/foliate-js) (through our fork,
+[NovelGlide/foliate-js](https://github.com/NovelGlide/foliate-js)): a host
 application loads the built page in a WebView, and the page opens a book,
 lays it out in columns, turns pages, draws highlights and search results,
 looks words up, and adds reading aids (furigana, pinyin, zhuyin) for CJK

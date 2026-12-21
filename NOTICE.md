@@ -8,7 +8,7 @@ next to the data they cover, the licence texts of the bundled packages into
 
 | Component | Where | Licence | Notice |
 |---|---|---|---|
-| foliate-js (John Factotum) | `foliate-js/` (git submodule), bundled into `dist/index.js` | MIT | `foliate-js/LICENSE` |
+| foliate-js (John Factotum) | `foliate-js/` (git submodule, our fork [NovelGlide/foliate-js](https://github.com/NovelGlide/foliate-js) of [johnfactotum/foliate-js](https://github.com/johnfactotum/foliate-js)), bundled into `dist/index.js` | MIT | `foliate-js/LICENSE` |
 | kuromoji.js, as `@sglkc/kuromoji` | npm dependency; its dictionary is copied to `dist/dict/` | Apache-2.0 | `node_modules/@sglkc/kuromoji/LICENSE-2.0.txt`; copied to `dist/dict/LICENSE-2.0-kuromoji.txt` |
 | mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary in `dist/dict/` | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/dict/NOTICE-kuromoji.md` |
 | `zhuyin_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-SA 4.0 (derived from CC-CEDICT; pinyin-pro, MIT, used at build time) | `data/reading-map/NOTICE-zhuyin_reading_map.md` |
