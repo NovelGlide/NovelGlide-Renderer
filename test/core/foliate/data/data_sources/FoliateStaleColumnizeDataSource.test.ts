@@ -4,10 +4,6 @@
  * What it pins:
  *  - `recolumnizeActiveIfStale` takes `(view, sectionCurrent, isVerticalRl)`
  *    explicitly.
- *  - `handleNullBodySkip` / `handleRealRender` are called directly, not driven
- *    through a fake `<foliate-paginator>` custom element; the deferral
- *    replay is theirs, while `FoliatePatchDataSource.test.ts` keeps the gotcha
- *    #16 null-body skip and the hand-off to this class.
  *  - `forcePromotionRecolumnize`, including its no-renderer / no-lastLocation
  *    no-op branch; `FoliatePreloadDataSource.test.ts`'s swap tests
  *    cover it end to end.
@@ -18,12 +14,9 @@
  *
  * Techniques: equivalence partitioning (width vs. height axis, renderer
  * present/absent), decision-table (`forcePromotionRecolumnize`'s 2-condition
- * branch), state-transition (null-body → ready → replay), boundary-value
- * (the ~1s / 60-frame cap), mutation sensitivity (section-change check,
- * WeakSet dedupe, supersede-on-real-render), FMEA-lite (undefined section,
- * no-op collaborator calls that must never throw).
+ * branch), mutation sensitivity (section-change check), FMEA-lite (undefined
+ * section, no-op collaborator calls that must never throw).
  */
-import { FoliateRelayoutablePaginator } from '@src/core/foliate/types/FoliateRelayoutablePaginator';
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
@@ -240,205 +233,6 @@ describe('FoliateStaleColumnizeDataSource', () => {
                 () => columnizePatcher.forcePromotionRecolumnize(view),
             ).not.toThrow();
             expect(dispatchEvent).not.toHaveBeenCalled();
-        });
-    });
-
-    // ── handleNullBodySkip / handleRealRender — (b) deferred relayout replay ───────
-
-    describe('handleNullBodySkip / handleRealRender (deferred relayout replay)', () => {
-        // Controllable requestAnimationFrame: tests drain frames explicitly
-        // so the bounded retry loop is deterministic (jsdom's rAF is a real
-        // 16ms timer). Same fake-timer/rAF-stub approach as
-        // `FoliatePatchDataSource.test.ts` used before this suite moved here.
-        let rafQueue: FrameRequestCallback[] = [];
-        function flushFrames(n: number): void {
-            for (let i = 0; i < n; i += 1) {
-                const batch = rafQueue;
-                rafQueue = [];
-                for (const cb of batch) {
-                    cb(0);
-                }
-            }
-        }
-
-        let rafSpy: jest.SpyInstance;
-
-        beforeEach(() => {
-            rafQueue = [];
-            rafSpy = jest
-                .spyOn(window, 'requestAnimationFrame')
-                .mockImplementation((cb: FrameRequestCallback): number => {
-                    rafQueue.push(cb);
-                    return rafQueue.length;
-                });
-        });
-
-        afterEach(() => {
-            rafSpy.mockRestore();
-        });
-
-        // A doc with a real <body>, and a doc whose body is null (the
-        // preload mid-navigation window the gotcha #16 guard skips).
-        function buildDocWithBody(): Document {
-            return document.implementation.createHTMLDocument('');
-        }
-        function buildDocWithNullBody(): Document {
-            const doc = document.implementation.createHTMLDocument('');
-            doc.body.remove();
-            return doc;
-        }
-
-        // Minimal stand-in for the `FoliateRelayoutablePaginator` shape — no
-        // `<foliate-paginator>` custom element needed now that the deferral
-        // logic is called directly instead of via `installPaginatorGuard`'s
-        // patched `render`.
-        class FakePaginator implements FoliateRelayoutablePaginator {
-            public renderCalls = 0;
-            public contents: FakeLoadedContent[] | undefined = [];
-
-            getContents(): FakeLoadedContent[] | undefined {
-                return this.contents;
-            }
-
-            render(): void {
-                this.renderCalls += 1;
-            }
-        }
-
-        it('[state-transition]: replays render() once the '
-            + 'body exists (the skipped settle-width relayout is not '
-            + 'lost)', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-            expect(p.renderCalls).toBe(0);
-
-            // Body becomes ready (iframe finished loading), then a frame ticks.
-            p.contents = [new FakeLoadedContent(buildDocWithBody())];
-            flushFrames(1);
-
-            expect(p.renderCalls).toBe(1);
-        });
-
-        it('[boundary-value]: the deferred loop is bounded — '
-            + 'a body that never appears stops re-scheduling after ~1s of '
-            + 'frames (no infinite spin)', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-
-            // Drain well past the frame cap; the loop must stop on its own.
-            flushFrames(200);
-
-            expect(p.renderCalls).toBe(0);
-            expect(rafQueue).toHaveLength(0);
-        });
-
-        it('[FMEA]: a discarded slot (getContents empty) '
-            + 'during the deferral stops cleanly — nothing to re-lay-out, '
-            + 'no render()', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-
-            // Slot torn down mid-defer: view destroyed → getContents empty.
-            p.contents = [];
-            flushFrames(5);
-
-            expect(p.renderCalls).toBe(0);
-            expect(rafQueue).toHaveLength(0);
-        });
-
-        it('[mutation-sensitivity]: repeated null-body skips '
-            + 'schedule only ONE loop per paginator (WeakSet dedupe)', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-
-            columnizePatcher.handleNullBodySkip(p);
-            columnizePatcher.handleNullBodySkip(p);
-            columnizePatcher.handleNullBodySkip(p);
-
-            // Three skips, one pending loop.
-            expect(rafSpy).toHaveBeenCalledTimes(1);
-        });
-
-        it('[mutation-sensitivity]: handleRealRender cancels a '
-            + 'pending deferred tick — a swap-forced re-columnize supersedes '
-            + 'it, so the stale tick fires no redundant second render (no '
-            + 'double relocate)', () => {
-            const p = new FakePaginator();
-            // A null-body resize schedules a deferred retry.
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-            expect(rafSpy).toHaveBeenCalledTimes(1);
-
-            // Body becomes ready AND a real render lands first (mirrors
-            // FoliatePatchDataSource' patched `render`, which calls handleRealRender
-            // BEFORE invoking the real paginator render) — it re-lays-out
-            // and clears the pending retry.
-            p.contents = [new FakeLoadedContent(buildDocWithBody())];
-            columnizePatcher.handleRealRender(p);
-            p.render();
-            expect(p.renderCalls).toBe(1);
-
-            // The still-pending tick now fires — it must NOT render a
-            // second time.
-            flushFrames(1);
-            expect(p.renderCalls).toBe(1);
-        });
-
-        it('[FMEA]: handleRealRender on a paginator with no '
-            + 'pending deferral is a safe no-op (never throws) — the common '
-            + 'case, since every ordinary render() with a body present '
-            + 'calls it', () => {
-            const p = new FakePaginator();
-
-            expect(() => columnizePatcher.handleRealRender(p)).not.toThrow();
-        });
-
-        it('a loop that ended because the slot was discarded lets a later skip '
-            + 'of the same paginator start a new loop', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-            p.contents = [];
-            flushFrames(1);
-            rafSpy.mockClear();
-
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-
-            expect(rafSpy).toHaveBeenCalledTimes(1);
-        });
-
-        it('a loop that replayed the relayout lets a later skip of the same '
-            + 'paginator start a new loop', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-            p.contents = [new FakeLoadedContent(buildDocWithBody())];
-            flushFrames(1);
-            expect(p.renderCalls).toBe(1);
-            rafSpy.mockClear();
-
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-
-            expect(rafSpy).toHaveBeenCalledTimes(1);
-        });
-
-        it('a loop that gave up at the frame cap lets a later skip of the same '
-            + 'paginator start a new loop', () => {
-            const p = new FakePaginator();
-            p.contents = [new FakeLoadedContent(buildDocWithNullBody())];
-            columnizePatcher.handleNullBodySkip(p);
-            flushFrames(200);
-            expect(rafQueue).toHaveLength(0);
-            rafSpy.mockClear();
-
-            columnizePatcher.handleNullBodySkip(p);
-
-            expect(rafSpy).toHaveBeenCalledTimes(1);
         });
     });
 });

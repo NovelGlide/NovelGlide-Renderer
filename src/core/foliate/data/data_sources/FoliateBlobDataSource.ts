@@ -57,20 +57,18 @@ export class FoliateBlobDataSource {
     }
 
     /**
-     * blob:-iframe → `srcdoc` polyfill for WebKit ONLY (keeps the foliate-js
-     * submodule un-forked). On iOS WKWebView a `blob:` URL assigned to an iframe
-     * `src` loads as an EMPTY document — no `load` event, no CSP violation, body
-     * stays `<body></body>`. Only iframe *navigation* is affected; blob:
-     * subresources (img/css) still work. foliate-js loads every EPUB section via a
-     * blob: iframe (`paginator.js` `#iframe.src = src`), so the section comes up
-     * empty → no pagination → the reader hangs at the host's loading overlay forever.
-     * Fix: when an iframe src is set to a blob: URL, load the blob's text through
-     * `srcdoc` instead (the section DOM — and thus every CFI — is identical either
-     * way). The blob is read straight from the `Blob` via the registry, NOT
-     * `fetch(blobURL)`: the strict CSP `connect-src 'self'` (gotcha #15) blocks
-     * fetching a blob: URL, and reading the `Blob` also avoids any revoke race.
-     * Applies to WebKit only, so Chromium (Android WebView), where blob: iframes work, keeps
-     * the cheaper blob: path. See CLAUDE.md gotcha #17.
+     * blob:-iframe → `srcdoc` polyfill for WebKit ONLY. On iOS WKWebView a `blob:` URL
+     * assigned to an iframe `src` loads as an EMPTY document — no `load` event, no CSP
+     * violation, body stays `<body></body>`. Only iframe *navigation* is affected; blob:
+     * subresources (img/css) still work. foliate-js loads every EPUB section via a blob:
+     * iframe (`paginator.js` `#iframe.src = src`), so the section comes up empty → no
+     * pagination → the reader hangs at the host's loading overlay forever. Fix: when an iframe
+     * src is set to a blob: URL, load the blob's text through `srcdoc` instead (the section
+     * DOM — and thus every CFI — is identical either way). The blob is read straight from the
+     * `Blob` via the registry, NOT `fetch(blobURL)`: the strict CSP `connect-src 'self'`
+     * (gotcha #15) blocks fetching a blob: URL, and reading the `Blob` also avoids any revoke
+     * race. Applies to WebKit only, so Chromium (Android WebView), where blob: iframes work,
+     * keeps the cheaper blob: path. See CLAUDE.md gotcha #17.
      */
     installIframeSrcdocPolyfill(): void {
         // WebKit-only: Chromium loads blob: iframes fine and keeps the blob: path.

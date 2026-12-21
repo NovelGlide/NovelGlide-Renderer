@@ -22,10 +22,11 @@ hostile:
 
 ## Upstream advisories
 
-`foliate-js` (the git submodule at `foliate-js/`) is third-party code that
-parses and lays out untrusted books, so its upstream advisories are tracked
-like this repository's own code. A fix lands here by updating the submodule or
-by a patch in our bundle (an edit inside the submodule never ships). The same
+`foliate-js` (the git submodule at `foliate-js/`, our fork of the upstream
+project) is third-party code that parses and lays out untrusted books, so its
+upstream advisories are tracked like this repository's own code. A fix lands
+here by merging upstream into the fork, or by a commit to the fork, and then
+moving the submodule to it. The same
 holds for runtime npm dependencies: `npm run audit` checks them.
 
 ## What never reaches a log

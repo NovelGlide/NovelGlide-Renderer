@@ -70,9 +70,13 @@ code cannot tell you. Other docs:
 
 ## Hard constraints
 
-- `foliate-js` is a git submodule: an edit there never ships. Patch foliate
-  from our bundle: prototype wraps in `FoliatePatchDataSource.ts`,
-  `FoliateBlobDataSource.ts` or `FoliateStaleColumnizeDataSource.ts`.
+- `foliate-js` is a git submodule pointing at our public fork
+  `NovelGlide/foliate-js`, which merges upstream from time to time. A fix to
+  foliate itself goes in the fork, in foliate's own style (no semicolons, no
+  lint of ours), as few lines as it takes, so an upstream merge rarely
+  conflicts; then the submodule moves to the fork's commit. Its tests are in
+  `test/foliate-js/`. What works around the browser rather than foliate stays
+  in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
   through `TextMarkService` (§Marks over the text, `docs/text-marks.md`) instead.

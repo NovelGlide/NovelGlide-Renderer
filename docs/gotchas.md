@@ -3,8 +3,9 @@
 Numbered because code comments cite them: keep a number when you edit its
 entry, give a new one the next number, and delete entries for code that's gone.
 
-1. **Shadow DOM is forced open** (`FoliatePatchDataSource.installShadowDomOpenMode`),
-   which scroll lock and #8 depend on. Don't add another patch or revert it.
+1. **Shadow DOM is open**: our foliate fork attaches every shadow root of its
+   own in `open` mode (upstream uses `closed`), which scroll lock and #8
+   depend on. Keep it when you merge upstream.
 2. **WebKit auto-scrolls the paginator during text selection**; `FoliateReaderRepositoryImpl`'s
    scroll lock resets it while a `Range` selection is active.
 4. **One section per view.** `getContents()` returns one entry; other
@@ -36,8 +37,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     cross-origin fetch, XHR, WebSocket or beacon); `style-src` keeps
     `'unsafe-inline'`; `blob:` / `data:` allowed for img, font, media, frame.
 16. **`Paginator.render()` meets a null `doc.body`** while a preload slot is
-    loading. `installPaginatorGuard` skips that re-layout (the initial layout
-    runs separately) and hands it to `FoliateStaleColumnizeDataSource` to replay.
+    loading. Our foliate fork's `render()` skips that re-layout and does it
+    once the section has loaded (`#renderPending`), at the width the container
+    has then.
 17. **iOS WKWebView loads a `blob:` iframe as an empty document** (no `load`,
     no CSP event), so the reader hangs. `FoliateBlobDataSource`'s WebKit-only polyfill
     swaps `src` for `srcdoc` read from the registered `Blob`. Never
@@ -55,8 +57,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `renderer.size` on a section change. It is removable: grep `[gotcha-23]`
     for its seams.
 25. **`Paginator.setStyles()` schedules a rAF repaint and a `fonts.ready`
-    re-expand that deref `#view` after a slot may be destroyed.**
-    `installPaginatorGuard` runs both only while the view is still live.
+    re-expand that deref `#view` after a slot may be destroyed.** Our foliate
+    fork runs both only while the view is still live. The `fonts.ready`
+    re-expand that `View.load` schedules has the same hole and is not guarded
+    yet.
 26. / 27. / 28. **Startup is renderer-driven.** `onPageFinished` is not "JS
     ready" (iOS fires it for `about:blank`), and Chrome 150+ injects
     `window.appApi` a tick after `index.js` runs, so `connect()` polls for it
@@ -198,15 +202,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
       `pageCfis` lists the CFI of each page the spread shows, as `startCfi`
       names its first page only, so a host can tell a bookmark on the second
       page of a pair is in view.
-      `FoliateFixedLayoutOverlayDataSource` (installed by
-      `FoliatePatchDataSource` as a wrap of `dispatchEvent` and `getContents`)
-      gives each frame an overlayer before any `load` listener hears of it and
-      fits its `viewBox` to the frame's scaled size; the SVG has no transform,
-      so `TextMarkService`'s blend still inverts the text. A spread always
-      reports its first page (`installFixedLayoutArrivalSide` wraps
-      `goToSpread` with the start side: right in a `rtl` book), as `index`,
-      the CFI and the chapter hang on the side it was entered from; recheck it
-      when the submodule moves. The previous and next spreads are preloaded,
+      Our foliate fork's `FixedLayout` gives each frame an overlayer before
+      any `load` listener hears of it, lists it in `getContents()` with its
+      `index`, and fits its `viewBox` to the frame's size on every layout; the
+      SVG has no transform, so `TextMarkService`'s blend still inverts the
+      text. A spread always reports its first page (the fork's `goToSpread`
+      enters it on the start side: right in a `rtl` book), as `index`, the CFI
+      and the chapter hang on the side it was entered from; recheck it when
+      you merge upstream. The previous and next spreads are preloaded,
       keyed by the spread's smallest section index (every `sectionIndex`
       `FoliatePreloadDataSource` stores is such a key), and a turn swaps the
       slot in the direction the book's `dir` gives; a change of shape drops

@@ -1,0 +1,237 @@
+import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
+import { FakeResizeObserver } from '../support/FakeResizeObserver';
+import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
+
+/**
+ * What our foliate fork changes in `Paginator` (`foliate-js/paginator.js`),
+ * run on the real element: an open shadow root (gotcha #1), a re-layout asked
+ * for while a section is still loading that waits for the section instead of
+ * throwing (gotcha #16, and the replay gotcha #23 needs), and the two
+ * callbacks `setStyles()` schedules, which do nothing once the view is gone
+ * (gotcha #25).
+ *
+ * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
+ * gives each frame a blank page, `Range` measures as an empty box, and the
+ * test runs animation frames itself.
+ *
+ * Techniques: state transition (loading, loaded, destroyed), error guessing
+ * (a re-layout in the loading window, a callback after `destroy()`).
+ */
+const observers: FakeResizeObserver[] = [];
+
+/** The `ResizeObserver` foliate builds with one argument, kept in [observers]. */
+class RecordedResizeObserver extends FakeResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+        super(callback, observers);
+    }
+}
+
+/** A `matchMedia` answer that never matches and never changes. */
+class StillMediaQueryList {
+    readonly matches = false;
+
+    addEventListener(): void {}
+
+    removeEventListener(): void {}
+}
+
+/** A section of a book, its page loaded as a blank document. */
+class TestSection {
+    readonly linear = 'yes';
+
+    async load(): Promise<string> {
+        return 'about:blank';
+    }
+
+    unload(): void {}
+}
+
+/** A book of [count] sections. */
+class TestBook {
+    readonly dir = 'ltr';
+
+    readonly sections: TestSection[];
+
+    constructor(count: number) {
+        this.sections = Array.from({ length: count }, () => new TestSection());
+    }
+}
+
+/** The fork's `Paginator` as these tests drive it. */
+interface PaginatorElement extends HTMLElement {
+    open(book: TestBook): void;
+    goTo(target: { index: number }): Promise<void>;
+    render(): void;
+    setStyles(styles: string): void;
+    getContents(): Array<{ doc: Document; index: number }>;
+    destroy(): void;
+}
+
+/** A promise and the function that fulfils it. */
+class Deferred {
+    readonly promise: Promise<void>;
+    resolve: () => void = () => undefined;
+
+    constructor() {
+        this.promise = new Promise((resolve) => {
+            this.resolve = resolve;
+        });
+    }
+}
+
+describe('the foliate fork\'s Paginator', () => {
+    const frames = new ShadowFrameLoader();
+    let paginator: PaginatorElement;
+    let layouts: number;
+    let frameQueue: FrameRequestCallback[];
+
+    /** Runs the animation frames asked for so far. */
+    function runFrames(): void {
+        for (const callback of frameQueue.splice(0)) {
+            callback(0);
+        }
+    }
+
+    beforeAll(async () => {
+        frames.install();
+        window.ResizeObserver = RecordedResizeObserver;
+        window.matchMedia = () => new StillMediaQueryList() as unknown as MediaQueryList;
+        // `expand()` measures the section's text once per layout: the tests count layouts by it.
+        Range.prototype.getBoundingClientRect = () => {
+            layouts += 1;
+            return new DOMRect();
+        };
+        Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+        await import('@foliate/paginator.js');
+    });
+
+    afterAll(() => {
+        frames.uninstall();
+    });
+
+    beforeEach(() => {
+        frames.hold = false;
+        frames.setFontsReady(Promise.resolve());
+        frameQueue = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+            frameQueue.push(callback);
+            return frameQueue.length;
+        });
+        layouts = 0;
+        paginator = document.createElement('foliate-paginator') as PaginatorElement;
+        document.body.append(paginator);
+        paginator.open(new TestBook(2));
+    });
+
+    afterEach(() => {
+        paginator.remove();
+        jest.restoreAllMocks();
+    });
+
+    it('[#1] has an open shadow root', () => {
+        expect(paginator.shadowRoot).not.toBeNull();
+    });
+
+    describe('[#16] a re-layout while the section is loading', () => {
+        /**
+         * Starts opening section 0 and stops while its frame has no page yet;
+         * the opening is returned in an array, which an `async` function does
+         * not wait for.
+         */
+        async function startLoading(): Promise<[Promise<void>]> {
+            frames.hold = true;
+            const opened = paginator.goTo({ index: 0 });
+            // Let the section's `load()` resolve and the frame be given its `src`.
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            return [opened];
+        }
+
+        it('does not throw', async () => {
+            const [opened] = await startLoading();
+
+            expect(() => paginator.render()).not.toThrow();
+
+            frames.release();
+            await opened;
+        });
+
+        it('is done once the section has loaded', async () => {
+            await paginator.goTo({ index: 1 });
+            const layoutsWithoutRelayout = layouts;
+            layouts = 0;
+
+            const [opened] = await startLoading();
+            paginator.render();
+            frames.release();
+            await opened;
+
+            expect(layouts).toBe(layoutsWithoutRelayout + 1);
+        });
+
+        it('is done once only, however many were asked for', async () => {
+            await paginator.goTo({ index: 1 });
+            const layoutsWithoutRelayout = layouts;
+            layouts = 0;
+
+            const [opened] = await startLoading();
+            paginator.render();
+            paginator.render();
+            frames.release();
+            await opened;
+
+            expect(layouts).toBe(layoutsWithoutRelayout + 1);
+        });
+
+        it('is not done again after a section that loaded with none asked for', async () => {
+            await paginator.goTo({ index: 1 });
+            const layoutsOfOneOpen = layouts;
+            layouts = 0;
+
+            await paginator.goTo({ index: 0 });
+
+            expect(layouts).toBe(layoutsOfOneOpen);
+        });
+    });
+
+    describe('[#25] setStyles callbacks after the view is gone', () => {
+        it('the background repaint does nothing', async () => {
+            await paginator.goTo({ index: 0 });
+            paginator.setStyles('p { color: red }');
+
+            paginator.destroy();
+
+            expect(() => runFrames()).not.toThrow();
+        });
+
+        it('the background repaint still runs while the view is live', async () => {
+            await paginator.goTo({ index: 0 });
+            runFrames();
+            paginator.setStyles('p { color: red }');
+
+            expect(frameQueue).toHaveLength(1);
+            expect(() => runFrames()).not.toThrow();
+        });
+
+        it('the re-expand once fonts are ready does nothing', async () => {
+            await paginator.goTo({ index: 0 });
+            // Only the fonts `setStyles()` waits for are held: the ones the
+            // section waited for at load were ready then.
+            const fontsReady = new Deferred();
+            const [{ doc }] = paginator.getContents();
+            Object.defineProperty(doc, 'fonts', { configurable: true, value: new FakeFontFaceSet(fontsReady.promise) });
+            paginator.setStyles('p { color: red }');
+            paginator.destroy();
+            const errors: unknown[] = [];
+            const onRejection = (reason: unknown): void => {
+                errors.push(reason);
+            };
+            process.on('unhandledRejection', onRejection);
+
+            fontsReady.resolve();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            process.off('unhandledRejection', onRejection);
+
+            expect(errors).toEqual([]);
+        });
+    });
+});

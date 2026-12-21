@@ -239,8 +239,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * it with `FixedLayout` and not the paginator, so it has no pages and no
      * text columns, so the features built on those (font settings, column
      * layout, the reading aid's spacing) stand down. It has an overlayer, which
-     * `FoliateFixedLayoutOverlayDataSource` gives it, so highlights, read-aloud
-     * and word lookup work.
+     * our foliate fork gives it, so highlights, read-aloud and word lookup work.
      * False until a book opens.
      */
     public readFrameScale(doc: Document): number {

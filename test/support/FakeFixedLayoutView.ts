@@ -96,8 +96,8 @@ function buildBlankDocument(): Document {
  * foliate's `open()` builds them (so a book with two `page-spread-center` in a
  * row leaves the first of them in no spread), `index` that follows the side the
  * spread was reached on, `goToSpread`, `goTo`, `next`, `prev`, `getSpreadOf` and
- * `getContents`. It is the element `foliate-fxl`, so a patch written on the
- * prototype of that element reaches it. It has no `page`, `pages`, `render` or
+ * `getContents`. Like our foliate fork, it always arrives on a spread's first
+ * page (gotcha #43). It has no `page`, `pages`, `render` or
  * `setStyles` of a paginator's worth.
  */
 export class FakeTurningFixedLayoutRenderer extends HTMLElement {
@@ -164,11 +164,13 @@ export class FakeTurningFixedLayoutRenderer extends HTMLElement {
         return this._frames;
     }
 
-    /** Shows spread [index], reached on [side], and reports where the reader is. */
-    async goToSpread(index: number, side: SpreadSideEnum, reason: string = 'navigation'): Promise<void> {
+    /** Shows spread [index] on its first page (or its centre page), and reports where the reader is. */
+    async goToSpread(index: number, askedSide: SpreadSideEnum, reason: string = 'navigation'): Promise<void> {
         if (index < 0 || index > this._spreads.length - 1) {
             return;
         }
+        const firstSide = this.rtl ? SpreadSideEnum.Right : SpreadSideEnum.Left;
+        const side = askedSide === SpreadSideEnum.Center ? askedSide : firstSide;
         if (index === this._spreadIndex) {
             this._side = side;
             return;
