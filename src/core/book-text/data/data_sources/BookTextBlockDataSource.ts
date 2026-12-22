@@ -40,6 +40,14 @@ const SKIPPED_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
     BookTextEpubMarkerKindEnum.Pullquote,
 ];
 
+/**
+ * Computed `display` values of a box laid out inside its parent's line, so
+ * not the block a float beside the text sits in.
+ */
+const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
+    'inline', 'contents', 'ruby', 'ruby-base', 'ruby-text', 'ruby-base-container', 'ruby-text-container',
+]);
+
 /** Elements whose text is never shown, whatever their styling. */
 const HIDDEN_TAGS: ReadonlySet<string> = new Set(['script', 'style', 'noscript', 'template']);
 
@@ -650,6 +658,23 @@ export class BookTextBlockDataSource {
         // walk runs for what its filter notes.
         walker.nextNode();
         return hasMarker;
+    }
+
+    /**
+     * The block [node], a text node with boxes, is laid out in: its nearest
+     * ancestor whose computed `display` lays it out in a box of its own, not in
+     * its parent's line. Read from the layout, not from the tag, as a book may
+     * lay a `div` out inline.
+     */
+    findLaidOutBlock(node: Text): Element {
+        // A text node with boxes sits in an element of a document a frame shows.
+        const view = node.ownerDocument.defaultView!;
+        let block = node.parentElement!;
+        while (block.parentElement !== null
+            && INLINE_DISPLAYS.has(view.getComputedStyle(block).display)) {
+            block = block.parentElement;
+        }
+        return block;
     }
 
     /** Whether [element] is a footnote marker: marked as a reference, or one of [noteLinks]. */

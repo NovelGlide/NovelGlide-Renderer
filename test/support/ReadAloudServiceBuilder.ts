@@ -9,13 +9,12 @@ import type { FoliateReaderRepository } from '@src/core/foliate/domain/repositor
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
-import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
-import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { buildReadingAidService } from './ReadingAidParts';
 import { FakeTextMarkService } from './FakeTextMarkService';
 import {
     buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateSectionHrefDataSource,
 } from './CoreParts';
+import { buildTextMarkDrawingRepository } from './TextMarkParts';
 
 /** A `ReadAloudSectionTextDataSource` built as the container builds it. */
 export function buildReadAloudSectionTextDataSource(): ReadAloudSectionTextDataSource {
@@ -35,7 +34,7 @@ export function buildTextMarkServiceOver(
         new TextMarkHostRepositoryImpl(flutterChannelDataSource),
         foliateReaderRepository,
         buildReadingAidService(foliateReaderRepository, flutterChannelDataSource),
-        new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())),
+        buildTextMarkDrawingRepository(),
     );
 }
 

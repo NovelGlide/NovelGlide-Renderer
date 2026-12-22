@@ -1,15 +1,13 @@
 import type { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/domain/entities/TextMarkReadingAidAreasEntity';
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
-import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
-import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
+import { buildTextMarkDrawingRepository } from '../../../../support/TextMarkParts';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
 import { installHighlightApi, installHighlightConstructorOnly } from '../../../../support/FakeHighlightApi';
-import { layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle, FakeLayoutOptions } from '../../../../support/FakeLayout';
+import { layOut, tearDownLayout, type FakeSheet, FakeStyle, FakeBox, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { FakeOverlayer } from '../../../../support/FakeOverlayer';
 import { type FakeOverlayerMark } from '../../../../support/FakeOverlayerMark';
 import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../../support/NegativeDrawing';
@@ -28,13 +26,9 @@ import { FakeReadingAidService } from '../../../../support/FakeReadingAidService
  * it an overlayer; `TextMarkService` asks before it paints, so the painter is
  * only handed a document that has one.
  *
- * Painting puts no class on the book's elements. The only thing it puts on
- * them is the stroke's attribute: the element
- * holding each text node the mark inverts gets `data-ng-read-aloud-text`,
- * which the stylesheet draws in the theme's text colour with a stroke of the
- * page colour, and erasing takes it off again, leaving the element as the book
- * wrote it, `class` attribute included. A book's reading (rt, rp, rtc) gives
- * its element none, and neither does text the book made transparent.
+ * Painting puts no class on the book's elements. The only thing it changes on
+ * them is the background of the blocks the marked text sits in
+ * (`TextMarkBackingDataSource`), an inline style erasing takes off again.
  *
  * Sections are laid out with the fake layout's flowing text, so what a mark
  * inverts is read back as the characters under its drawing.
@@ -56,9 +50,7 @@ function createPainter(): TextMarkPainter {
 
 /** The repository, painting and erasing with the reading aid's areas [readingAidAreas]. */
 class TextMarkPainter {
-    private readonly _repository = new TextMarkDrawingRepositoryImpl(
-        new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource()),
-    );
+    private readonly _repository = buildTextMarkDrawingRepository();
 
     constructor(private readonly _readingAidAreas: TextMarkReadingAidAreasEntity) {}
 
@@ -122,7 +114,9 @@ function createCollapsedRange(): TextMarkRangeEntity {
 
 /** A section document of [html], styled by [sheet], with text flowing, and an overlayer. */
 function createContent(html: string = THREE_SENTENCES_HTML, sheet: FakeSheet = {}): FakeLoadedContent<FakeOverlayer> {
-    return new FakeLoadedContent(layOut(html, sheet, FakeLayoutOptions.buildFlowingText()).doc, 0, new FakeOverlayer());
+    const { doc } = layOut(html, sheet, FakeLayoutOptions.buildFlowingText());
+    doc.documentElement.style.setProperty('--reader-page-color', 'rgba(255.0, 255.0, 255.0, 1.0)');
+    return new FakeLoadedContent(doc, 0, new FakeOverlayer());
 }
 
 /** A section document foliate has not given an overlayer yet. */
@@ -178,47 +172,6 @@ function eraseReadAloudLayer(
 /** Every element of [doc] that carries a class. */
 function findClassedElements(doc: Document): Element[] {
     return Array.from(doc.querySelectorAll('[class]'));
-}
-
-/**
- * The attribute the element holding a text node the mark inverts gets: the
- * stylesheet draws its text in the theme's text colour with a stroke of the
- * page colour.
- */
-const STROKE_ATTRIBUTE = 'data-ng-read-aloud-text';
-
-/** [element] as a selector of its tag, its id and its classes, e.g. `p#a.book`. */
-function describeElement(element: Element): string {
-    const id = element.id === '' ? '' : `#${element.id}`;
-    return `${element.localName}${id}${Array.from(element.classList, (name) => `.${name}`).join('')}`;
-}
-
-/** The elements of [content] that carry the stroke's attribute, described as {@link describeElement} does. */
-function findStrokedElements(content: FakeLoadedContent<FakeOverlayer>): string[] {
-    return Array.from(content.doc.querySelectorAll(`[${STROKE_ATTRIBUTE}]`), describeElement);
-}
-
-/**
- * The text of section [SECTION_INDEX] from character [startOffset] of the
- * text node [startText] to character [endOffset] of the text node [endText].
- */
-function createTextSpanRange(
-    startText: string,
-    startOffset: number,
-    endText: string,
-    endOffset: number,
-): TextMarkRangeEntity {
-    function resolveStartInDocument(doc: Document): Range {
-        const range = doc.createRange();
-        range.setStart(buildTextNode(doc, startText), startOffset);
-        return range;
-    }
-    function resolveEndInDocument(doc: Document): Range {
-        const range = doc.createRange();
-        range.setStart(buildTextNode(doc, endText), endOffset);
-        return range;
-    }
-    return new TextMarkRangeEntity(SECTION_INDEX, resolveStartInDocument, resolveEndInDocument);
 }
 
 /** The whole element [id] of section [SECTION_INDEX], as the recorded voice marks one. */
@@ -290,20 +243,18 @@ describe('TextMarkDrawingRepositoryImpl', () => {
                 .toEqual([content.doc.querySelector('#a')!.firstChild, 4]);
         });
 
-        it('painting puts no class on any element; the stroke\'s attribute is on the '
-            + 'element holding the sentence\'s text only, and the element beside it gets none', () => {
+        it('painting puts no class on any element', () => {
             const content = createContent('<p id="a">甲乙丙。丁戊己。庚辛。</p><div id="e"><p>壬癸。</p></div>');
 
             paintReadAloudLayer(createPainter(), [createSecondSentenceRange()], content);
 
             expect(findClassedElements(content.doc)).toEqual([]);
-            expect(findStrokedElements(content)).toEqual(['p#a']);
         });
     });
 
     describe('an element the recorded voice reads', () => {
         it('its range in the negative style inverts the element\'s text only; no element '
-            + 'gets a class, the elements holding its text get the stroke\'s attribute, and its rt none', () => {
+            + 'gets a class', () => {
             const content = createContent('<p id="a">甲乙丙。</p><div id="e"><p>丁戊。</p><p>己<ruby>庚<rt>こう</rt></ruby>。</p></div>');
             function resolveBeforeElement(doc: Document): Range {
                 const range = doc.createRange();
@@ -324,7 +275,6 @@ describe('TextMarkDrawingRepositoryImpl', () => {
 
             expect(readMarkedTexts(content)).toEqual(['丁戊。己庚。']);
             expect(findClassedElements(content.doc)).toEqual([]);
-            expect(findStrokedElements(content)).toEqual(['p', 'p', 'ruby']);
         });
     });
 
@@ -451,6 +401,7 @@ describe('TextMarkDrawingRepositoryImpl', () => {
         it('painting a range: the frame reads the page colour, and foliate\'s #background beside '
             + 'the frame stays as the book set it', () => {
             const content = createContent();
+            content.doc.documentElement.style.removeProperty('--reader-page-color');
             const background = document.createElement('div');
             background.id = 'background';
             background.style.background = 'rgb(51, 102, 153)';
@@ -519,231 +470,61 @@ describe('TextMarkDrawingRepositoryImpl', () => {
         });
     });
 
-    // while a sentence is read, the text of the
-    // passage holding it is the theme's text colour with a stroke of the page
-    // colour around it, the sentences not read yet included, and goes back as
-    // it was once read. The element holding each text node the mark inverts
-    // carries the attribute the stylesheet draws that from, not a class: a book
-    // may write its own `class` attribute, empty included, and erasing must
-    // leave it as written. No inline style is written, so the book's own is
-    // never touched.
-    describe('the stroke attribute on the elements holding the marked text', () => {
-        it('the element holding the sentence\'s text gets the attribute, and so does an <em> '
-            + 'inside it; a paragraph the sentence is not in gets none', () => {
-            const content = createContent('<p id="a">甲乙<em>丙</em>。丁戊己。</p><p id="b">庚辛。</p>');
+    // The colour behind the marked text is `TextMarkBackingDataSource`'s, which has
+    // its own tests; here, when it is painted and taken off.
+    describe('the colour behind the marked text', () => {
+        /** One paragraph whose box holds its text, on a picture. */
+        const PICTURE_SHEET = {
+            picture: new FakeStyle({ box: new FakeBox(400, 40), backgroundImage: 'url("sky.png")' }),
+        };
 
-            paintReadAloudLayer(createPainter(), [createTextSpanRange('甲乙', 0, '。丁戊己。', 1)], content);
+        /** A paragraph on a picture, and one after it. */
+        function createPictureContent(): FakeLoadedContent<FakeOverlayer> {
+            return createContent('<p id="a" class="picture">甲乙丙。丁戊己。</p><p id="b" class="picture">庚辛。</p>', PICTURE_SHEET);
+        }
 
-            expect(findStrokedElements(content)).toEqual(['p#a', 'em']);
+        /** The ids of the elements of [content] painted behind. */
+        function findBackedIds(content: FakeLoadedContent<FakeOverlayer>): string[] {
+            return Array.from(content.doc.querySelectorAll<HTMLElement>('[style*="linear-gradient"]'), ({ id }) => id);
+        }
+
+        it('is painted with the drawing in the paragraph holding the sentence, and taken off with the layer', () => {
+            const content = createPictureContent();
+            const painter = createPainter();
+            const ranges = [createFirstSentenceRange()];
+            paintReadAloudLayer(painter, ranges, content);
+            findReadAloudMarks(content).forEach(drawMark);
+            const idsWhilePainted = findBackedIds(content);
+
+            eraseReadAloudLayer(painter, ranges, content);
+
+            expect(idsWhilePainted).toEqual(['a']);
+            expect(findBackedIds(content)).toEqual([]);
+            expect(content.doc.getElementById('a')!.hasAttribute('style')).toBe(false);
         });
 
-        it('a sentence not read yet in the same paragraph is stroked with it, '
-            + 'and not inverted', () => {
-            const content = createContent();
-
+        it('its margins are filled over the negative', () => {
+            const content = createPictureContent();
             paintReadAloudLayer(createPainter(), [createFirstSentenceRange()], content);
 
-            expect(findStrokedElements(content)).toEqual(['p#a']);
-            expect(readMarkedTexts(content)).toEqual(['甲乙丙。']);
+            const [group] = findReadAloudMarks(content).map(drawMark);
+
+            expect(Array.from(group.children, ({ localName }) => localName)).toEqual(['g', 'path']);
+            expect(group.lastElementChild!.getAttribute('fill')).toBe('rgb(0, 0, 0)');
         });
 
-        it('text straight under a <div> beside an <h3>: the <div> holding it gets the attribute, '
-            + 'the heading none', () => {
-            const content = createContent('<div id="d"><h3>標題</h3>內文<br/>內文</div>');
-            // The first 內文, the text straight under the <div> after the heading.
-            function resolveStart(doc: Document): Range {
-                const range = doc.createRange();
-                range.setStart(doc.getElementById('d')!.childNodes[1], 0);
-                return range;
-            }
-            function resolveEnd(doc: Document): Range {
-                const range = doc.createRange();
-                range.setStart(doc.getElementById('d')!.childNodes[1], 2);
-                return range;
-            }
-
-            paintReadAloudLayer(createPainter(), [new TextMarkRangeEntity(SECTION_INDEX, resolveStart, resolveEnd)], content);
-
-            expect(findStrokedElements(content)).toEqual(['div#d']);
-        });
-
-        it('a ruby sentence: the ruby and the paragraph holding the base get the attribute; '
-            + 'rt, rp and rtc none, and rb its own', () => {
-            const content = createContent(
-                '<p id="a"><ruby id="r">漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby>字。'
-                + '<ruby id="s"><rb>山</rb><rtc>やま</rtc></ruby></p>',
-            );
-
-            paintReadAloudLayer(createPainter(), [createElementMarkRange('a')], content);
-
-            expect(findStrokedElements(content)).toEqual([
-                'p#a',
-                'ruby#r',
-                'rb',
-            ]);
-            expect(content.doc.querySelectorAll(`rt[${STROKE_ATTRIBUTE}], rp[${STROKE_ATTRIBUTE}], rtc[${STROKE_ATTRIBUTE}]`))
-                .toHaveLength(0);
-        });
-
-        // An inline svg is a picture: its <text> is drawn by the picture, not
-        // read, and is no text of the sentence.
-        it('an inline svg holding <text> inside the sentence: its <text> gets no attribute; '
-            + 'the elements holding the text before and after it do', () => {
-            const content = createContent(
-                '<p id="a"><span id="before">甲</span><svg><text id="t">AB</text></svg><span id="after">乙。</span></p>',
-            );
-
-            paintReadAloudLayer(createPainter(), [createTextSpanRange('甲', 0, '乙。', 2)], content);
-
-            expect(findStrokedElements(content)).toEqual(['span#before', 'span#after']);
-            expect(content.doc.querySelectorAll(`svg [${STROKE_ATTRIBUTE}], svg[${STROKE_ATTRIBUTE}]`)).toHaveLength(0);
-        });
-
-        it('a span inside an rt gets no attribute; the base\'s ruby does', () => {
-            const content = createContent('<p id="a"><ruby id="r">漢<rt><span>かん</span></rt></ruby></p>');
-
-            paintReadAloudLayer(createPainter(), [createElementMarkRange('a')], content);
-
-            expect(findStrokedElements(content)).toEqual(['ruby#r']);
-        });
-
-        it('an element whose text the book made fully transparent gets no attribute, nor '
-            + 'does a child that inherits the transparency; a half-transparent one does', () => {
-            const content = createContent(
-                '<p id="a">甲<span class="clearText">乙<b>丙</b></span><span class="faintText">丁</span>。</p>',
-                { clearText: new FakeStyle({ color: 'rgba(0, 0, 0, 0)' }), faintText: new FakeStyle({ color: 'rgba(0, 0, 0, 0.5)' }) },
-            );
-
-            paintReadAloudLayer(createPainter(), [createElementMarkRange('a')], content);
-
-            expect(findStrokedElements(content)).toEqual(['p#a', 'span.faintText']);
-        });
-
-        // The text is fully transparent whatever its red, green and blue are: the
-        // one test of that, shared with the reader's own, goes by the alpha.
-        it.each([
-            ['rgba(0, 0, 0, 0)', false],
-            ['rgba(200, 0, 0, 0)', false],
-            ['rgba(0, 0, 0, 0.5)', true],
-            ['rgb(0, 0, 0)', true],
-            // Only a colour that is rgba from its start to its alpha 0 at its end is transparent.
-            ['rgba(0,0,0,0)', false],
-            ['xrgba(0, 0, 0, 0)', true],
-            ['rgba(0, 0, 0, 0) x', true],
-        ])('text the book coloured %s: the stroke is on its element: %s', (color, isStroked) => {
-            const content = createContent(
-                '<p id="a">甲<span class="tinted">乙</span>丙。</p>',
-                { tinted: new FakeStyle({ color }) },
-            );
-
-            paintReadAloudLayer(createPainter(), [createElementMarkRange('a')], content);
-
-            expect(findStrokedElements(content)).toEqual(isStroked ? ['p#a', 'span.tinted'] : ['p#a']);
-        });
-
-        it('transparent text is still inverted: its place in the sentence has a box', () => {
-            const content = createContent(
-                '<p id="a">甲<span class="clearText">乙</span>丙。</p>',
-                { clearText: new FakeStyle({ color: 'rgba(0, 0, 0, 0)' }) },
-            );
-
-            paintReadAloudLayer(createPainter(), [createElementMarkRange('a')], content);
-
-            expect(readMarkedTexts(content)).toEqual(['甲乙丙。']);
-            expect(findStrokedElements(content)).toEqual(['p#a']);
-        });
-
-        it('erasing takes the attribute off every element it was put on; the book\'s own classes '
-            + 'and inline styles are as they were, while painted and after', () => {
-            const content = createContent(
-                '<p id="a" class="book" style="color: rgb(200, 0, 0)">甲乙<em style="paint-order: normal">丙</em>。</p>',
-            );
-            const paragraph = content.doc.getElementById('a')!;
-            const emphasis = content.doc.querySelector('em')!;
-            const inlineStylesBefore = [paragraph.getAttribute('style'), emphasis.getAttribute('style')];
+        it('two ranges of one paragraph: both are painted, and both taken off', () => {
+            const content = createPictureContent();
             const painter = createPainter();
-            const range = createElementMarkRange('a');
+            const ranges = [createFirstSentenceRange(), createSecondSentenceRange()];
+            paintReadAloudLayer(painter, ranges, content);
+            findReadAloudMarks(content).forEach(drawMark);
+            const image = content.doc.getElementById('a')!.style.backgroundImage;
 
-            paintReadAloudLayer(painter, [range], content);
-            const strokedWhilePainted = findStrokedElements(content);
-            const inlineStylesWhilePainted = [paragraph.getAttribute('style'), emphasis.getAttribute('style')];
-            eraseReadAloudLayer(painter, [range], content);
+            eraseReadAloudLayer(painter, ranges, content);
 
-            expect(strokedWhilePainted).toEqual(['p#a.book', 'em']);
-            expect(inlineStylesWhilePainted).toEqual(inlineStylesBefore);
-            expect(findStrokedElements(content)).toEqual([]);
-            expect(findClassedElements(content.doc).map(describeElement)).toEqual(['p#a.book']);
-            expect([paragraph.getAttribute('style'), emphasis.getAttribute('style')]).toEqual(inlineStylesBefore);
-            expect(emphasis.hasAttribute('class')).toBe(false);
-        });
-
-        // A book may write an empty `class` attribute; whether the element has one
-        // is the book's, so painting and erasing leave it exactly as written.
-        it('an element the book wrote class="" on has class="" after the mark is painted and '
-            + 'erased, and one with no class attribute has none', () => {
-            const content = createContent('<p id="a" class="">甲乙<em id="e">丙</em>。</p>');
-            const paragraph = content.doc.getElementById('a')!;
-            const emphasis = content.doc.getElementById('e')!;
-            const painter = createPainter();
-            const range = createElementMarkRange('a');
-
-            paintReadAloudLayer(painter, [range], content);
-            const classWhilePainted = [paragraph.getAttribute('class'), emphasis.getAttribute('class')];
-            eraseReadAloudLayer(painter, [range], content);
-
-            expect(classWhilePainted).toEqual(['', null]);
-            expect(paragraph.getAttribute('class')).toBe('');
-            expect(emphasis.hasAttribute('class')).toBe(false);
-            expect(findStrokedElements(content)).toEqual([]);
-        });
-
-        it('the mark moving to the next paragraph: the attribute leaves the old one and '
-            + 'comes to the new one', () => {
-            const content = createContent('<p id="a">甲乙丙。</p><p id="b">丁戊己。</p>');
-            const painter = createPainter();
-            paintReadAloudLayer(painter, [createElementMarkRange('a')], content);
-
-            eraseReadAloudLayer(painter, [createElementMarkRange('a')], content);
-            paintReadAloudLayer(painter, [createElementMarkRange('b')], content);
-
-            expect(findStrokedElements(content)).toEqual(['p#b']);
-        });
-
-        it('the same range painted twice: the attribute is on the element once, '
-            + 'and one erase takes it off', () => {
-            const content = createContent();
-            const painter = createPainter();
-            paintReadAloudLayer(painter, [createSecondSentenceRange()], content);
-            paintReadAloudLayer(painter, [createSecondSentenceRange()], content);
-            const strokedWhilePainted = findStrokedElements(content);
-
-            eraseReadAloudLayer(painter, [createSecondSentenceRange()], content);
-
-            expect(strokedWhilePainted).toEqual(['p#a']);
-            expect(content.doc.getElementById('a')!.hasAttribute(STROKE_ATTRIBUTE)).toBe(false);
-            expect(findStrokedElements(content)).toEqual([]);
-        });
-
-        it('only a collapsed range: no element gets the attribute or a class', () => {
-            const content = createContent();
-
-            paintReadAloudLayer(createPainter(), [createCollapsedRange()], content);
-
-            expect(findClassedElements(content.doc)).toEqual([]);
-            expect(findStrokedElements(content)).toEqual([]);
-        });
-
-        it('erasing a document never painted leaves the book\'s classes as they were, and the '
-            + 'attribute on another document painted with the same range', () => {
-            const painted = createContent();
-            const neverPainted = createContent('<p id="a" class="book">甲乙丙。丁戊己。庚辛。</p>');
-            const painter = createPainter();
-            paintReadAloudLayer(painter, [createSecondSentenceRange()], painted);
-
-            eraseReadAloudLayer(painter, [createSecondSentenceRange()], neverPainted);
-
-            expect(findClassedElements(neverPainted.doc).map(describeElement)).toEqual(['p#a.book']);
-            expect(findStrokedElements(painted)).toEqual(['p#a']);
+            expect(image.match(/linear-gradient/g)).toHaveLength(2);
+            expect(findBackedIds(content)).toEqual([]);
         });
     });
 

@@ -17,7 +17,10 @@ export interface TextMarkDrawingRepository {
      */
     writePageColorOnPage(color: string): void;
 
-    /** Writes [color] on [doc]'s root, where the stroke round the marked text reads it. */
+    /**
+     * Writes [color] on [doc]'s root, which the colour behind the marked text
+     * is chosen from.
+     */
     writePageColorOnDocument(doc: Document, color: string): void;
 
     /**

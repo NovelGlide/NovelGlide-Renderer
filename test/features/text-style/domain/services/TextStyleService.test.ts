@@ -50,6 +50,7 @@ describe('TextStyleService', () => {
             new TextStyleHostRepositoryImpl(channel),
             page.graph.foliateReaderRepository,
             page.graph.readingAidService,
+            page.graph.textMarkService,
         );
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
@@ -69,6 +70,20 @@ describe('TextStyleService', () => {
         expect(docs.map((doc) => readRootVariable(doc, variable as string))).toEqual([value, value]);
     });
 
+    it('a new text colour draws the marks again, once it is on every document; the same one does not', () => {
+        const doc = page.createSectionDocument();
+        reportLoadedDocuments([doc]);
+        const colorsAtRedraw: string[] = [];
+        jest.spyOn(page.graph.textMarkService, 'redrawLayers')
+            .mockImplementation(() => { colorsAtRedraw.push(readRootVariable(doc, '--reader-font-color')); });
+
+        page.graph.flutter.sendSetFontColor(FONT_COLOR);
+        page.graph.flutter.sendSetFontColor(FONT_COLOR);
+        page.graph.flutter.sendSetFontSize(21);
+
+        expect(colorsAtRedraw).toEqual([FONT_COLOR]);
+    });
+
     it('a document that loads after a change takes the reader\'s values before its first layout', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.graph.flutter.sendSetFontSize(21);
@@ -81,7 +96,6 @@ describe('TextStyleService', () => {
         expect(readRootVariable(doc, '--reader-font-size')).toBe('21px');
         expect(readRootVariable(doc, '--reader-line-height')).toBe('1.9');
         expect(readRootVariable(doc, '--reader-font-color')).toBe(FONT_COLOR);
-        expect(readRootVariable(doc, '--reader-theme-font-color')).toBe(FONT_COLOR);
     });
 
     it('a page of a fixed-layout book that loads takes no value: it is shown as the book drew it', async () => {
@@ -205,7 +219,6 @@ describe('TextStyleService', () => {
         page.graph.flutter.sendSetFontColor(FONT_COLOR);
 
         expect([inView, other].map((doc) => readRootVariable(doc, '--reader-font-color'))).toEqual(['inherit', 'inherit']);
-        expect([inView, other].map((doc) => readRootVariable(doc, '--reader-theme-font-color'))).toEqual([FONT_COLOR, FONT_COLOR]);
     });
 
     it('a section in view with no window takes the reader\'s font colour, without error', async () => {

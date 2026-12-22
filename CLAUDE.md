@@ -208,7 +208,7 @@ New drawing over the book's text goes through `TextMarkService` (`textMarkServic
 in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a style
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
-`src/sass/book-content.sass`; no code builds a rule. How the mark is drawn, stroked,
+`src/sass/book-content.sass`; no code builds a rule. How the mark is drawn, backed,
 ordered with the reading aid and repainted is in `docs/text-marks.md`: read it before
 you change any of them.
 

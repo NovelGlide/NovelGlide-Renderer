@@ -54,36 +54,42 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   placing, not a second calculation), asked once per draw; a box is compared with
   each only once it meets their bounds. The zhuyin is not cut out.
 - Inverted text alone can fall short of contrast on a picture or a mid-tone
-  background the book paints under it, so the marked text is stroked:
-  `TextMarkDrawingRepositoryImpl` puts the attribute `data-<layer>-text`
-  (`data-ng-read-aloud-text`) on the parent element of each text node the mark inverts, and
-  `book-content.sass` draws that element's text in the theme's colour
-  (`--reader-theme-font-color`) with a 6 px stroke of the page colour
-  (`--reader-page-color`) under the fill (`paint-order: stroke fill`), so
-  once inverted it is the theme's inverted text on the inverted page,
-  whatever is under it. The rest of the element's text, sentences not read
-  yet included, is stroked too until the layer is erased; on a plain page
-  the stroke is page colour on page colour. An attribute no book writes, not
-  an inline style or a class: the rule stays fixed and reads variables,
-  painting sets the attribute and erasing removes it, reading nothing back,
-  so the element's own `style` and `class` stay as the book wrote them (a
-  class would leave erasing to guess from `classList` whether the book wrote
-  a `class` attribute at all); an attribute moves no CFI. The elements are
-  worked out from the range on painting and on erasing alike. Readings
-  (`rt` / `rp` / `rtc`) give no element the attribute, and an element whose
-  computed colour is fully transparent gets none, as the theme's colour
-  would show what the book hid; "fully transparent" is
-  alpha 0 whatever the red, green and blue, judged by `SharedCssColorEntity`, which `TextMarkDrawingRepositoryImpl` and
-  `TextStyleService` (for a section's own background) both ask. A stroke and its paint order are
-  inherited, so `[data-ng-read-aloud-text] *` sets the stroke width to 0,
-  written before the attribute's rule of the same weight, which then wins
-  only on an element carrying the attribute itself. Each box of the negative reaches 3 px
-  past its text on every side, half the stroke, so the stroke is inverted
-  with the glyph; a box too slim to hold a character is dropped before it
+  background the book paints under it, so `TextMarkBackingDataSource` paints a
+  solid colour behind the marked text, and the negative inverts that. The
+  rest of the paragraph keeps the book's look. The colour has to be under the
+  glyphs and no node may be added, so it is extra background layers, one per
+  box of the negative, on the block the text is laid out in (computed
+  `display`, `findLaidOutBlock`), over the block's own background.
+  - The layers are `!important` inline styles, not a rule of
+    `book-content.sass`: that sheet does not reach a fixed-layout page (gotcha
+    #43). The block's `style` attribute is kept as the book wrote it and put
+    back when the last mark in the block goes.
+  - The colour is the nearest opaque background colour above the text, else
+    the page colour, as long as the inverted text has a contrast of 7 with
+    it, so on a plain page the mark is just the negative. Otherwise it is
+    black or white, whichever gives more. It is chosen on each draw, so
+    `TextMarkService.redrawLayers` runs when the page colour or the text
+    colour changes.
+  - Columns split a block into parts but place its background as if it were
+    in one piece: down the page in horizontal text, from right to left in
+    `vertical-rl`. The parts before a box are added to its place. A block
+    under a `transform` is measured scaled and painted unscaled.
+  - A background ends at its block's edge, and a browser moves it to whole
+    device pixels. On a picture either would leave a line along the mark's
+    edges, so the background is placed 1 px inside the box and `paint` answers
+    the margins left over (`TextMarkMarginEntity`), which
+    `TextMarkNegativeDrawDataSource.draw` fills over the negative in the
+    inverted colour. None where the text already sits on that colour.
+  - None is painted for text straight under the `body` (its background goes
+    over the whole page, and foliate copies it round the page), for fully
+    transparent text (it would hide a scan), or for a text colour not written
+    as `rgb()` / `rgba()`.
+- Each box of the negative reaches 3 px past its text on every side, a margin
+  round the glyphs; a box too slim to hold a character is dropped before it
   reaches out, or it would invert a band of empty page. Reaching out must not
   invert a ruby reading or a picture beside the text (`BookTextBlockDataSource.isPicture`;
-  an `svg`'s own text is a part of its picture, `isUnderSvg`, and is neither
-  drawn nor stroked), so their boxes are cut out of each box
+  an `svg`'s own text is a part of its picture, `isUnderSvg`, and is not
+  drawn), so their boxes are cut out of each box
   (`BookTextViewportRectEntity.splitAroundInRows`, or `splitAroundInColumns` in a
   `vertical-rl` document, chosen once per draw for these and the aid's
   readings alike: the whole-length bands run along the line, so the
@@ -130,14 +136,13 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   style, with no fallback in the rules: `TextStyleService` writes (through
   `TextStyleDocumentRepository`)
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
-  `--reader-font-color` and `--reader-theme-font-color` on every loaded
+  and `--reader-font-color` on every loaded
   document when one changes and on a document when it loads, before its
   first layout; `TextMarkService` writes `--reader-page-color` (below,
   through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
-  load in view; the theme's font colour is always the theme's, for the
-  read-aloud stroke.
+  load in view.
 - What counts as a footnote body is written in two places: the hand-written
   selectors in `book-content.sass` (after its `@namespace`, which CSS takes
   only before every rule) that hide it, and `BookTextEpubMarkerDataSource`'s table that answers
@@ -152,8 +157,8 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   in (a preloaded or voice document loaded since the last page change). No
   record of which roots hold it: the root itself does, and writing the same
   value again costs WebKit no style work. The frame reads
-  the outer root's; the stroke reads its own document's, as a frame's
-  document inherits no variable of the outer page. `TextMarkDrawingRepositoryImpl` sets the inline
+  the outer root's; the colour behind the marked text is chosen from its own
+  document's, as a frame's document inherits no variable of the outer page. `TextMarkDrawingRepositoryImpl` sets the inline
   `background-color: var(--reader-page-color)` on the iframe element of a
   document it draws a mark in, and takes it off when it erases the layer
   there; every other frame stays transparent, so a theme change shows no seam
@@ -161,8 +166,8 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   a transform, which a blend does not reach past. Not through
   `foliate-view::part(filter)`: that also selects foliate's `#background` and
   beats its inline style, so a book's own colour around the page would turn
-  into the theme's. A theme change only changes the variable: the blend is
-  worked out when the page is composited, so nothing is drawn again; while a
+  into the theme's. A theme change draws the marks again, as the colour
+  behind the text is chosen from the new one; while a
   mark is shown the frame turns a few frames after Flutter's page (accepted).
 - Erasing takes the ranges the layer was painted from: overlayer keys are
   `<layer>:<index>`, and foliate cannot list the keys it holds.

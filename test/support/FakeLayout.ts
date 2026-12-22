@@ -41,6 +41,10 @@ export class FakeStyle {
      * ancestor gives one. A browser gives `transparent` as `rgba(0, 0, 0, 0)`.
      */
     color?: string;
+    /** The computed `background-color`, not inherited; `rgba(0, 0, 0, 0)` when not given. */
+    backgroundColor?: string;
+    /** The computed `background-image`, not inherited; `none` when not given. */
+    backgroundImage?: string;
     /** The computed `float`, not inherited; `none` when not given. */
     float?: string;
 
@@ -410,6 +414,15 @@ function readComputedStyleOf(section: FakeLaidOutSection, element: Element): CSS
         'writing-mode': findInherited(section, element, (style) => style.writingMode) ?? 'horizontal-tb',
         color: findInherited(section, element, (style) => style.color) ?? 'rgb(0, 0, 0)',
         float: own.float ?? 'none',
+        'background-color': own.backgroundColor ?? 'rgba(0, 0, 0, 0)',
+        'background-image': own.backgroundImage ?? 'none',
+        'background-position': '0% 0%',
+        'background-size': 'auto',
+        'background-repeat': 'repeat',
+        'background-origin': 'padding-box',
+        'background-clip': 'border-box',
+        // A variable the reader writes on the root, which every element inherits.
+        '--reader-page-color': element.ownerDocument.documentElement.style.getPropertyValue('--reader-page-color'),
         // A flowed character is FLOWED_CHARACTER_SIZE high: the font it is set in.
         'font-size': `${FLOWED_CHARACTER_SIZE}px`,
     };

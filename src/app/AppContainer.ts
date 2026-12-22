@@ -71,6 +71,7 @@ import { SearchHostRepositoryImpl } from '../features/search/data/repositories/S
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
 import { TextMarkDrawingRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkBackingDataSource } from '../features/text-mark/data/data_sources/TextMarkBackingDataSource';
 import { TextMarkNegativeDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
@@ -141,6 +142,7 @@ export interface AppCradle {
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly textMarkDrawingRepository: TextMarkDrawingRepositoryImpl;
+    readonly textMarkBackingDataSource: TextMarkBackingDataSource;
     readonly textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
@@ -244,6 +246,7 @@ export class AppContainer {
                 c.textStyleHostRepository,
                 c.foliateReaderRepository,
                 c.readingAidService,
+                c.textMarkService,
             )).singleton(),
             textStyleHostRepository: asFunction((c: AppCradle) => new TextStyleHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -438,7 +441,11 @@ export class AppContainer {
             textMarkDrawingRepository: asFunction(
                 (c: AppCradle) => new TextMarkDrawingRepositoryImpl(
                     c.textMarkNegativeDrawDataSource,
+                    c.textMarkBackingDataSource,
                 ),
+            ).singleton(),
+            textMarkBackingDataSource: asFunction(
+                (c: AppCradle) => new TextMarkBackingDataSource(c.bookTextBlockDataSource),
             ).singleton(),
             textMarkNegativeDrawDataSource: asFunction(
                 (c: AppCradle) => new TextMarkNegativeDrawDataSource(c.bookTextBlockDataSource),
