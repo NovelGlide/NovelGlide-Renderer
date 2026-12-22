@@ -379,6 +379,8 @@ void main() {
         'actualColumnCount': 2,
         'canSpread': true,
         'pageCfis': <String>['epubcfi(/6/8[p3])', 'epubcfi(/6/10[p4])'],
+        'isFixedLayout': true,
+        'isRtl': true,
       };
 
       final ReaderSetStateEntity domain = ReaderSetStateDataDto.fromJson(
@@ -397,6 +399,7 @@ void main() {
         'epubcfi(/6/8[p3])',
         'epubcfi(/6/10[p4])',
       ]);
+      expect(<bool>[domain.isFixedLayout, domain.isRtl], <bool>[true, true]);
     });
 
     test('TC-DTO-SETSTATE-MAP-02: a payload with no `pageCfis` (a reflowed '
@@ -407,6 +410,21 @@ void main() {
 
       expect(domain.pageCfis, isEmpty);
     });
+
+    test(
+      'TC-DTO-SETSTATE-MAP-04: a payload with no `isFixedLayout` or '
+      '`isRtl` (an older renderer) is a reflowed file read left to right',
+      () {
+        final ReaderSetStateEntity domain = ReaderSetStateDataDto.fromJson(
+          <String, dynamic>{'chapterIdentifier': 'chapter03.xhtml'},
+        ).toDomain();
+
+        expect(
+          <bool>[domain.isFixedLayout, domain.isRtl],
+          <bool>[false, false],
+        );
+      },
+    );
 
     test('TC-DTO-SETSTATE-MAP-03: `pageCfis` round-trips as CFI strings', () {
       final Map<String, dynamic> payload = <String, dynamic>{

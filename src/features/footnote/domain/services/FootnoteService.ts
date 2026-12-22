@@ -122,15 +122,18 @@ export class FootnoteService implements FootnoteNoteListener {
     /**
      * Whether the note [href] names is still shown on the page: false when the
      * target, or an element around it, holds a footnote's content, which the
-     * content stylesheet hides (a fixed-layout book is not given it). The
+     * content stylesheet hides (a page laid out as one is not given it). The
      * target is found apart from any view, as foliate has moved it out of its
      * ancestors in the view it renders the note in by the time it fires
      * `render`.
      */
     private async _isTargetOnPageAsync(book: FoliateBook, href: string): Promise<boolean> {
-        // No stylesheet reaches a fixed-layout page (gotcha #43), so the book
-        // shows every note where it drew it.
-        if (this._view.isFixedLayout) {
+        // No stylesheet reaches a page laid out as one (gotcha #43), so the
+        // book shows every note there where it drew it. Our foliate fork gives
+        // every section its layout, a book may mix the two.
+        // foliate resolves a file outside the reading order to index -1.
+        const resolved = book.resolveHref(href);
+        if (resolved != null && book.sections[resolved.index]?.layout === 'pre-paginated') {
             return true;
         }
         // No element named, as an href with no fragment (the section's start),

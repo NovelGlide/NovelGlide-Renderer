@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
 // `FoliatePreloadDataSource` over a fixed-layout (pre-paginated) book: the
 // slots hold whole spreads, keyed by the smallest section index of the spread,
 // and every document of a spread is replayed, read and kept as the document of
@@ -24,7 +25,7 @@ import {
  */
 const PAIRED_PAGE_COUNT = 7;
 
-/** Five items whose second and third both say `page-spread-center`: item 1 is in no spread, the keys are 0, 2 and 3. */
+/** Five items whose second and third both say `page-spread-center`: each is a spread of its own, the keys are 0, 1, 2 and 3. */
 const CENTER_PLACEMENTS = [null, PageSpreadPlacementEnum.Center, PageSpreadPlacementEnum.Center, null, null];
 
 /** The slot roles a coordinator keeps; the voice is not among them on a fixed-layout book. */
@@ -49,6 +50,7 @@ function findAnchor(): number {
 describe('FoliatePreloadDataSource over a fixed-layout book', () => {
     let container: HTMLElement;
     let coordinator: FoliatePreloadDataSource;
+    let fixedLayout: FoliateFixedLayoutDataSource;
     let warn: jest.SpyInstance;
 
     /** The view in the slot [role]. */
@@ -81,6 +83,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         coordinator.setBookOpener(async () => build() as never);
         const active = findSlotView(FoliateSlotRoleEnum.Active);
         await active.open(build());
+        fixedLayout.buildSpreadTable(active.book as never, FoliateFixedLayoutShapeEnum.Paired);
         const layout = active.findLayout();
         const place = layout.getSpreadOf(layout.book!.sections[section])!;
         // Arrival is on the spread's first page, so the section on screen is the spread's key.
@@ -96,7 +99,8 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource());
+        fixedLayout = new FoliateFixedLayoutDataSource();
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), fixedLayout);
     });
 
     afterEach(() => {
@@ -170,7 +174,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             ]);
         });
 
-        it('[B9] the neighbours skip a section that is in no spread, and no slot holds it', async () => {
+        it('[B9] of two centered pages in a row, the second has the first as its previous spread', async () => {
             await openAtAsync(2, 5, CENTER_PLACEMENTS);
 
             expect([
@@ -178,13 +182,13 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
                 coordinator.getNextSlotState(),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Prev)),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Next)),
-            ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [0], [3, 4]]);
+            ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [1], [3, 4]]);
         });
 
-        it('[B9] from the spread before the gap, the next slot holds the spread after it', async () => {
+        it('[B9] from the spread before two centered pages, the next slot holds the first of them', async () => {
             await openAtAsync(0, 5, CENTER_PLACEMENTS);
 
-            expect(listShownSections(findSlotView(FoliateSlotRoleEnum.Next))).toEqual([2]);
+            expect(listShownSections(findSlotView(FoliateSlotRoleEnum.Next))).toEqual([1]);
         });
     });
 
@@ -275,6 +279,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             ) as never);
             const active = findSlotView(FoliateSlotRoleEnum.Active);
             await active.open(buildFixedLayoutBook(PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both));
+            fixedLayout.buildSpreadTable(active.book as never, FoliateFixedLayoutShapeEnum.Paired);
             await active.findLayout().goToSpread(2, SpreadSideEnum.Left);
             coordinator.notifyActiveSectionChanged(3);
             findSlotView(FoliateSlotRoleEnum.Next).open.mockRejectedValueOnce(new Error('refused'));
@@ -284,6 +289,31 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
             await expect(coordinator.swapToSectionAsync(5, findAnchor)).resolves.toBe(false);
             expect(warn).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('a spread opened afresh', () => {
+        it('lets the neighbours go first, so the spread is laid out in a new view rather than taken from a slot', async () => {
+            await openAtAsync(3);
+            const oldViews = [FoliateSlotRoleEnum.Active, FoliateSlotRoleEnum.Prev, FoliateSlotRoleEnum.Next]
+                .map((role) => findSlotView(role));
+
+            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(true);
+
+            const active = findSlotView(FoliateSlotRoleEnum.Active);
+            expect([oldViews.includes(active), listShownSections(active)]).toEqual([false, [1, 2]]);
+        });
+
+        it('lands nowhere and lets no neighbour go when no book opener is set', async () => {
+            await openAtAsync(3);
+            const active = findSlotView(FoliateSlotRoleEnum.Active);
+            // A reader that never set one, as before `main`.
+            coordinator.setBookOpener(undefined as never);
+
+            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(false);
+
+            expect([findSlotView(FoliateSlotRoleEnum.Active), coordinator.getPrevSlotState(), coordinator.getNextSlotState()])
+                .toEqual([active, FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready]);
         });
     });
 

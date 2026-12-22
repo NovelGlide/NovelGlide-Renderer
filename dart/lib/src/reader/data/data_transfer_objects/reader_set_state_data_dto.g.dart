@@ -25,6 +25,8 @@ _ReaderSetStateDataDto _$ReaderSetStateDataDtoFromJson(
   pageCfis: (json['pageCfis'] as List<dynamic>?)
       ?.map((e) => const ReaderEpubCfiConverter().fromJson(e as String))
       .toList(),
+  isFixedLayout: json['isFixedLayout'] as bool? ?? false,
+  isRtl: json['isRtl'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$ReaderSetStateDataDtoToJson(
@@ -46,6 +48,8 @@ Map<String, dynamic> _$ReaderSetStateDataDtoToJson(
   'pageCfis': instance.pageCfis
       ?.map(const ReaderEpubCfiConverter().toJson)
       .toList(),
+  'isFixedLayout': instance.isFixedLayout,
+  'isRtl': instance.isRtl,
 };
 
 Value? _$JsonConverterFromJson<Json, Value>(

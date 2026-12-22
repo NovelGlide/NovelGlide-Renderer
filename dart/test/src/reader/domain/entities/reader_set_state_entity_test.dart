@@ -39,6 +39,8 @@ ReaderSetStateEntity _build({
   bool? canSpread = true,
   double? bookFraction = 0.25,
   List<EpubCfi>? pageCfis,
+  bool isFixedLayout = false,
+  bool isRtl = false,
 }) {
   return ReaderSetStateEntity(
     breadcrumb: breadcrumb,
@@ -52,6 +54,8 @@ ReaderSetStateEntity _build({
     canSpread: canSpread,
     bookFraction: bookFraction,
     pageCfis: pageCfis ?? <EpubCfi>[_buildCfi('1')],
+    isFixedLayout: isFixedLayout,
+    isRtl: isRtl,
   );
 }
 
@@ -141,6 +145,16 @@ void main() {
           equals(_build(pageCfis: <EpubCfi>[_buildCfi('1'), _buildCfi('2')])),
         ),
       );
+    });
+
+    test('TC-RSSD-12c [Mutation]: differing only in isFixedLayout makes '
+        'instances unequal', () {
+      expect(_build(isFixedLayout: true), isNot(equals(_build())));
+    });
+
+    test('TC-RSSD-12d [Mutation]: differing only in isRtl makes instances '
+        'unequal', () {
+      expect(_build(isRtl: true), isNot(equals(_build())));
     });
   });
 
@@ -284,6 +298,37 @@ void main() {
 
     test('TC-RSSD-27 [EP]: a state built without pageCfis lists no page', () {
       expect(const ReaderSetStateEntity().pageCfis, isEmpty);
+    });
+
+    test('TC-RSSD-28 [Mutation]: copyWith(isFixedLayout:, isRtl:) overrides '
+        'only those', () {
+      final ReaderSetStateEntity base = buildOriginal();
+
+      final ReaderSetStateEntity copy = base.copyWith(
+        isFixedLayout: true,
+        isRtl: true,
+      );
+
+      expect(<bool>[copy.isFixedLayout, copy.isRtl], <bool>[true, true]);
+      expect(copy.pageCfis, base.pageCfis);
+    });
+
+    test('TC-RSSD-29 [EP]: copyWith() keeps isFixedLayout and isRtl', () {
+      final ReaderSetStateEntity base = _build(
+        isFixedLayout: true,
+        isRtl: true,
+      );
+
+      final ReaderSetStateEntity copy = base.copyWith();
+
+      expect(<bool>[copy.isFixedLayout, copy.isRtl], <bool>[true, true]);
+    });
+
+    test('TC-RSSD-30 [EP]: a state built without them is a reflowed file '
+        'read left to right', () {
+      const ReaderSetStateEntity state = ReaderSetStateEntity();
+
+      expect(<bool>[state.isFixedLayout, state.isRtl], <bool>[false, false]);
     });
   });
 }

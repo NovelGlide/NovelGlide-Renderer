@@ -1506,6 +1506,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             container: boolean = true;
             maxInlineSize: string = '720px';
             containerWidth: number = 1440;
+            /** The width our foliate fork keeps for a file it caps at one column; null when none is capped. */
+            uncappedSize: number | null = null;
+            /** Whether the file in view is capped, when the paginator keeps an uncapped width. */
+            isCapped: boolean = true;
 
             constructor(declared: Partial<SpreadLayout> = {}) {
                 Object.assign(this, declared);
@@ -1513,7 +1517,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         }
 
         function canRenderSpreadWith({
-            shadow, top, container, maxInlineSize, containerWidth,
+            shadow, top, container, maxInlineSize, containerWidth, uncappedSize, isCapped,
         }: SpreadLayout): boolean | null {
             const host = document.createElement('div');
             const shadowRoot = host.attachShadow({ mode: 'open' });
@@ -1522,8 +1526,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 topElement.id = 'top';
             }
             topElement.style.setProperty('--_max-inline-size', maxInlineSize);
-            // A spread cap of one must not change the answer.
-            topElement.style.setProperty('--_max-column-count-spread', '1');
+            if (uncappedSize !== null && isCapped) {
+                // A file capped at one column: the container shrank to it.
+                topElement.style.setProperty('--_max-column-count-spread', '1');
+            }
             if (container) {
                 const containerElement = document.createElement('div');
                 containerElement.id = 'container';
@@ -1533,7 +1539,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             shadowRoot.appendChild(topElement);
             Object.defineProperty(bridge, 'view', {
                 configurable: true,
-                get: () => new FakeShadowView(new FakeShadowRenderer(shadow ? shadowRoot : null)),
+                get: () => new FakeShadowView(Object.assign(
+                    new FakeShadowRenderer(shadow ? shadowRoot : null),
+                    uncappedSize === null ? {} : { uncappedSize },
+                )),
             });
             return bridge.canRenderSpread;
         }
@@ -1547,6 +1556,18 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             ['under one column width', 700, false],
         ])('a container of %s (%d px) can render a spread: %s', (_, width, canSpread) => {
             expect(canRenderSpreadWith(new SpreadLayout({ containerWidth: width }))).toBe(canSpread);
+        });
+
+        it.each([
+            ['room for two', 1440, true],
+            ['room for one', 720, false],
+        ])('a file capped at one column reads the room the container had before the cap: %s', (_, uncappedSize, canSpread) => {
+            expect(canRenderSpreadWith(new SpreadLayout({ containerWidth: 720, uncappedSize }))).toBe(canSpread);
+        });
+
+        it('a file not capped reads the container itself, whatever width the paginator kept', () => {
+            expect(canRenderSpreadWith(new SpreadLayout({ containerWidth: 720, uncappedSize: 1440, isCapped: false })))
+                .toBe(false);
         });
 
         it.each([

@@ -387,7 +387,11 @@ export class ReadingAidService {
     ): void {
         // A fixed-layout page is shown as the book drew it: no reading is drawn
         // over it, whatever its pages are (gotcha #43).
-        if (!this._isEnabled || this._isSuspended || this._foliateReaderRepository.isFixedLayout) {
+        if (
+            !this._isEnabled
+            || this._isSuspended
+            || this._foliateReaderRepository.isFixedLayoutDocument(doc)
+        ) {
             return;
         }
         const pageKey = `${activeIndex}:${page}`;
@@ -484,7 +488,7 @@ export class ReadingAidService {
      * page gives no room for readings (gotcha #43).
      */
     applySpacingOnLoad(doc: Document): void {
-        if (this._foliateReaderRepository.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             return;
         }
         this._applySpacingToDocument(doc);
@@ -501,14 +505,14 @@ export class ReadingAidService {
      * again.
      */
     private _applySpacingToLoadedDocuments(): void {
-        // A fixed-layout page is not text to draw readings over, and gives no
-        // room for them: it is shown as the book drew it (gotcha #43).
-        if (this._foliateReaderRepository.isFixedLayout) {
-            return;
-        }
         let isAnyChanged = false;
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
-            if (this._applySpacingToDocument(doc)) {
+            // A fixed-layout page is not text to draw readings over, and gives
+            // no room for them: it is shown as the book drew it (gotcha #43).
+            if (
+                !this._foliateReaderRepository.isFixedLayoutDocument(doc)
+                && this._applySpacingToDocument(doc)
+            ) {
                 isAnyChanged = true;
             }
         }

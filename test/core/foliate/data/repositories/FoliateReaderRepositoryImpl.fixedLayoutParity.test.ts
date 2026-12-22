@@ -22,7 +22,6 @@ import { FakeResolvedCfi } from '../../../../support/FakeLaidOutSectionReaderRep
 import { layOut, tearDownLayout, type FakeSheet } from '../../../../support/FakeLayout';
 import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
-import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
 import { ReadAloudHighlightEntity } from '@src/features/read-aloud/domain/entities/ReadAloudHighlightEntity';
 import { ReadAloudHighlightedSentenceEntity } from '@src/features/read-aloud/domain/entities/ReadAloudHighlightedSentenceEntity';
@@ -389,8 +388,8 @@ describe('a fixed-layout book as a reflowed one is', () => {
         });
     });
 
-    describe('a section that is in no spread', () => {
-        it('[B9] pages turn past it forward and back, with nothing thrown', async () => {
+    describe('two centered pages in a row', () => {
+        it('[B9] each is a spread of its own, and pages turn through both forward and back, with nothing thrown', async () => {
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
             const seen: number[] = [];
@@ -401,11 +400,11 @@ describe('a fixed-layout book as a reflowed one is', () => {
                 seen.push(findShownSection());
             }
 
-            expect(seen).toEqual([2, 3, 2, 0]);
+            expect(seen).toEqual([1, 2, 1, 0]);
             expect(consoleError).not.toHaveBeenCalled();
         });
 
-        it('[B9] read-aloud asking for it reads it in a view of its own and leaves the spread in view where it is', async () => {
+        it('[B9] read-aloud asking for the first reads it and leaves the spread in view where it is', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
 
             const doc = await page.graph.foliateReaderRepository.readLaidOutSectionAsync(1, (laidOut: Document) => laidOut);
@@ -414,21 +413,22 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(findShownSection()).toBe(0);
         });
 
-        it('[B9] a voice following into it is refused by the bridge, the screen stays and the page-move lock is free for the next turn', async () => {
+        it('[B9] a voice following into the first lands on it, and the page-move lock is free for the next turn', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
             const move = new FoliateVoiceMoveEntity(
                 {}, '1@x', new FoliateGoToTargetEntity(1, () => document.createRange()), 0, false, () => undefined,
             );
 
-            await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).rejects.toBeInstanceOf(FoliateVoicePageMoveError);
-            const shownAfterRefusal = findShownSection();
+            await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).resolves.toBe(true);
+            await settleRoundsAsync();
+            const shownAfterFollow = findShownSection();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect([shownAfterRefusal, findShownSection(), page.graph.foliateReaderRepository.isViewSettled]).toEqual([0, 2, true]);
+            expect([shownAfterFollow, findShownSection(), page.graph.foliateReaderRepository.isViewSettled]).toEqual([1, 2, true]);
         });
 
-        it('[B9] the narration following into it logs one warning and says nothing to the reader, whose next turn goes on', async () => {
+        it('[B9] the narration following into the first logs nothing and says nothing to the reader, whose next turn goes on', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
             const warn = jest.spyOn(console, 'warn');
             warn.mockClear();
@@ -450,7 +450,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual(['[Narration] follow goTo failed']);
+            expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual([]);
             expect([findShownSection(), consoleError.mock.calls]).toEqual([2, []]);
         });
     });

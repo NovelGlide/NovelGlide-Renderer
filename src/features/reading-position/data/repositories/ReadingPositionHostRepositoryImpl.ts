@@ -26,6 +26,8 @@ export class ReadingPositionHostRepositoryImpl implements ReadingPositionHostRep
             state.canSpread,
             state.bookFraction,
             state.pageCfis,
+            state.isFixedLayout,
+            state.isRightToLeft,
         ));
     }
 

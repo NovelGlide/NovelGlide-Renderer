@@ -19,6 +19,14 @@ export class TextStyleService {
     private _lineHeight: number = 1.5;
     private _isJustified: boolean = false;
 
+    /**
+     * Whether the last reflowed file in view painted a solid background of
+     * its own and no image; false before one was in view. A page laid out as one is
+     * no text to judge (an SVG page has no `body`), so the file before it
+     * decides while it is in view.
+     */
+    private _hasOwnBackground: boolean = false;
+
     constructor(
         private readonly _textStyleDocumentRepository: TextStyleDocumentRepository,
         private readonly _textStyleHostRepository: TextStyleHostRepository,
@@ -41,7 +49,7 @@ export class TextStyleService {
      * (gotcha #43).
      */
     applyStyleOnLoad(doc: Document): void {
-        if (this._foliateReaderRepository.isFixedLayout) {
+        if (this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
@@ -52,18 +60,16 @@ export class TextStyleService {
      * Writes the variables on every loaded document again, so each takes the
      * text colour judged from the section now in view. Judges the font colour
      * once for the whole round: judging reads a computed style, which
-     * recalculates styles early when it runs between two writes.
+     * recalculates styles early when it runs between two writes. A page laid
+     * out as one is shown as the book drew it: no stylesheet reads these
+     * variables there (gotcha #43).
      */
     applyStyleToLoadedDocuments(): void {
-        // A fixed-layout page is shown as the book drew it: no stylesheet
-        // reads these variables, and an SVG page has no `body` to judge
-        // the colour from (gotcha #43).
-        if (this._foliateReaderRepository.isFixedLayout) {
-            return;
-        }
         const fontColor = this._chooseFontColor();
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
-            this._writeVariablesOnDocument(doc, fontColor);
+            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+                this._writeVariablesOnDocument(doc, fontColor);
+            }
         }
     }
 
@@ -108,11 +114,10 @@ export class TextStyleService {
             return;
         }
         this._isJustified = isJustified;
-        if (this._foliateReaderRepository.isFixedLayout) {
-            return;
-        }
+        // A page laid out as one takes no class; only a paginator re-lays out.
         this._foliateReaderRepository.broadcastRootClass(JUSTIFIED_ROOT_CLASS, isJustified);
-        if (this._foliateReaderRepository.view.renderer) {
+        const { view, isFixedLayout } = this._foliateReaderRepository;
+        if (view.renderer && !isFixedLayout) {
             this._foliateReaderRepository.startLayoutSettleTimer();
         }
     }
@@ -150,16 +155,23 @@ export class TextStyleService {
     /**
      * The text colour every section takes: the reader's, unless the section in
      * view paints a solid background of its own and no image, where the book's
-     * own text colour stays (`inherit`).
+     * own text colour stays (`inherit`). A page laid out as one keeps the
+     * judgement of the reflowed file before it.
      */
     private _chooseFontColor(): string {
-        const { currentContentDoc } = this._foliateReaderRepository;
-        const background = currentContentDoc === null
-            ? null
-            : this._textStyleDocumentRepository.readBackground(currentContentDoc);
-        const hasSolidBackground = background !== null
+        const doc = this._foliateReaderRepository.currentContentDoc;
+        // Before the first file is in view there is nothing to judge.
+        if (doc !== null && !this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+            this._hasOwnBackground = this._readHasOwnBackground(doc);
+        }
+        return this._hasOwnBackground ? 'inherit' : this._fontColor;
+    }
+
+    /** Whether [doc] paints a solid background of its own and no image. */
+    private _readHasOwnBackground(doc: Document): boolean {
+        const background = this._textStyleDocumentRepository.readBackground(doc);
+        return background !== null
             && !background.color.isFullyTransparent
             && !background.hasImage;
-        return hasSolidBackground ? 'inherit' : this._fontColor;
     }
 }

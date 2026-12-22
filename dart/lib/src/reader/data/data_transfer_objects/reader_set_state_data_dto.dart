@@ -22,6 +22,8 @@ abstract class ReaderSetStateDataDto with _$ReaderSetStateDataDto {
     bool? canSpread,
     double? bookFraction,
     @ReaderEpubCfiConverter() List<EpubCfi>? pageCfis,
+    @JsonKey(defaultValue: false) bool? isFixedLayout,
+    @JsonKey(defaultValue: false) bool? isRtl,
   }) = _ReaderSetStateDataDto;
 
   const ReaderSetStateDataDto._();
@@ -41,5 +43,7 @@ abstract class ReaderSetStateDataDto with _$ReaderSetStateDataDto {
     canSpread: canSpread,
     bookFraction: bookFraction,
     pageCfis: pageCfis ?? const <EpubCfi>[],
+    isFixedLayout: isFixedLayout ?? false,
+    isRtl: isRtl ?? false,
   );
 }

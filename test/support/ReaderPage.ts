@@ -114,7 +114,10 @@ export class ReaderPage {
 
     /** Has the view in viewport load [doc] as section [index], as foliate does when it puts a section in view. */
     loadSectionInView(doc: Document, index = 0): void {
-        this.findActiveView().book = new FakeEmptyBook([new FakeBookSection('a.xhtml'), new FakeBookSection('b.xhtml')]);
+        // A book the test gave the view stays: its sections say how each is laid out.
+        if (this.findActiveView().book.sections.length === 0) {
+            this.findActiveView().book = new FakeEmptyBook([new FakeBookSection('a.xhtml'), new FakeBookSection('b.xhtml')]);
+        }
         // The stand-in paginator has no shadow root holding `#container`, which the reader reports as an error.
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         this.findActiveView().dispatchEvent(new CustomEvent('load', { detail: { doc, index } }));

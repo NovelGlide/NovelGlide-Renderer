@@ -8,6 +8,8 @@ import { ReadingAidService } from '@src/features/reading-aid/domain/services/Rea
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { ReaderPage } from '../../../../support/ReaderPage';
+import { FakeBookSection } from '../../../../support/FakeBookSection';
+import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
 
 /**
  * `TextStyleService`: Flutter's `setFontColor`, `setFontSize`, `setLineHeight`
@@ -84,7 +86,10 @@ describe('TextStyleService', () => {
 
     it('a page of a fixed-layout book that loads takes no value: it is shown as the book drew it', async () => {
         await page.graph.flutter.sendMainAsync({});
-        page.findActiveView().isFixedLayout = true;
+        const view = page.findActiveView();
+        view.isFixedLayout = true;
+        view.book = new FakeEmptyBook([new FakeBookSection('page.xhtml')]);
+        view.book.rendition = { layout: 'pre-paginated' };
         page.graph.flutter.sendSetFontSize(21);
         const doc = page.createSectionDocument();
 

@@ -14,6 +14,8 @@ class ReaderSetStateEntity extends Equatable {
     this.canSpread,
     this.bookFraction,
     this.pageCfis = const <EpubCfi>[],
+    this.isFixedLayout = false,
+    this.isRtl = false,
   });
 
   final String? breadcrumb;
@@ -36,6 +38,14 @@ class ReaderSetStateEntity extends Equatable {
   /// CFI is one of these.
   final List<EpubCfi> pageCfis;
 
+  /// Whether the file in view is laid out as pages. A book may mix
+  /// fixed-layout and reflowed files, so this can change from page to page.
+  final bool isFixedLayout;
+
+  /// Whether the pages turn from right to left: the one direction the
+  /// renderer turns them in for the whole book.
+  final bool isRtl;
+
   @override
   List<Object?> get props => <Object?>[
     breadcrumb,
@@ -49,6 +59,8 @@ class ReaderSetStateEntity extends Equatable {
     canSpread,
     bookFraction,
     pageCfis,
+    isFixedLayout,
+    isRtl,
   ];
 
   ReaderSetStateEntity copyWith({
@@ -63,6 +75,8 @@ class ReaderSetStateEntity extends Equatable {
     bool? canSpread,
     double? bookFraction,
     List<EpubCfi>? pageCfis,
+    bool? isFixedLayout,
+    bool? isRtl,
   }) {
     return ReaderSetStateEntity(
       breadcrumb: breadcrumb ?? this.breadcrumb,
@@ -76,6 +90,8 @@ class ReaderSetStateEntity extends Equatable {
       canSpread: canSpread ?? this.canSpread,
       bookFraction: bookFraction ?? this.bookFraction,
       pageCfis: pageCfis ?? this.pageCfis,
+      isFixedLayout: isFixedLayout ?? this.isFixedLayout,
+      isRtl: isRtl ?? this.isRtl,
     );
   }
 }
