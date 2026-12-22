@@ -1374,14 +1374,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /** Goes to [href], an in-text link's target, with foliate's `goTo` where it can. */
-    private async _goToHrefAsync(href: string): Promise<boolean> {
+    private async _goToHrefAsync(href: string): Promise<void> {
         const resolved = this.view.resolveNavigation(href);
         if (resolved == null || resolved.index < 0) {
             // foliate reports a link it cannot resolve itself.
             await this.view.goTo(href);
-            return false;
+            return;
         }
-        return this._moveAsync(() => resolved, () => this.view.goTo(href));
+        await this._moveAsync(() => resolved, () => this.view.goTo(href));
     }
 
     /**
@@ -1741,28 +1741,28 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * one runs finds the shape that one left.
      */
     private async _reshapeFixedLayoutAsync(): Promise<void> {
-        const isReshaped = await this._jumpAsync(async () => {
+        await this._jumpAsync(async () => {
             const { book } = this.view;
             // A book with no fixed-layout file has nothing to group: its
             // container is not even measured.
             if (!this._foliateFixedLayoutDataSource.hasFixedLayoutSection(book)) {
-                return false;
+                return;
             }
             const shape = this._decideFixedLayoutShape();
             if (shape === this._fixedLayoutShape) {
-                return false;
+                return;
             }
             // A reflowed file in view is laid out as it was: only the pages
             // a turn reaches next are grouped anew.
             if (!this.isFixedLayout) {
                 this._applyFixedLayoutShape(book, shape);
-                return false;
+                return;
             }
             // No page shown yet: the reader has no place to be put back on,
             // and the page about to open takes the shape it opens with.
             const sectionIndex = this._fixedLayoutSectionIndex;
             if (sectionIndex === null) {
-                return false;
+                return;
             }
             const oldShape = this._fixedLayoutShape;
             this._applyFixedLayoutShape(book, shape);
@@ -1771,11 +1771,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._applyFixedLayoutShape(book, oldShape);
                 throw new FoliateRegroupError();
             }
-            return true;
-        });
-        if (isReshaped) {
             this.startLayoutSettleTimer();
-        }
+        });
     }
 
     /**

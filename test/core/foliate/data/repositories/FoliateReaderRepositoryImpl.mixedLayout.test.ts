@@ -71,6 +71,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
      */
     function createMixedLayoutView(createElement: (tag: string) => HTMLElement): FakeFixedLayoutView {
         const view = createFakeFixedLayoutView(createElement);
+        // foliate's view holds no book until it opens one.
+        view.book = undefined as never;
         const openFixedLayoutAsync = view.open.getMockImplementation()!;
         view.open.mockImplementation(async (book: FakeFixedLayoutBook) => {
             view.isFixedLayout = book.rendition.layout === 'pre-paginated';
@@ -639,6 +641,31 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             expect([findViewInViewport() === textView, findViewInViewport().isFixedLayout]).toEqual([false, true]);
         });
 
+        it('on a page to the first file, text, opens it in a new view', async () => {
+            await openAsync();
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+            const pagesView = findViewInViewport();
+            pagesView.resolveNavigation.mockImplementation((href: unknown) => ({ index: Number(href) }));
+
+            await tapLinkAsync('0');
+
+            expect([findViewInViewport() === pagesView, findViewInViewport().isFixedLayout]).toEqual([false, false]);
+        });
+
+        it('on a page that resolves outside the reading order is handed to foliate in place', async () => {
+            await openAsync();
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+            const pagesView = findViewInViewport();
+            pagesView.resolveNavigation.mockReturnValue({ index: -1 });
+            pagesView.goTo.mockResolvedValue(undefined as never);
+
+            await tapLinkAsync('missing.xhtml');
+
+            expect([findViewInViewport(), pagesView.goTo.mock.calls]).toEqual([pagesView, [['missing.xhtml']]]);
+        });
+
         it.each([
             ['foliate cannot resolve', null],
             ['resolves outside the reading order', { index: -1 }],
@@ -699,6 +726,12 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
 
         it('with text in view lets the neighbours go and keeps the view, and the pages open in the new shape', async () => {
             await openAsync();
+            // A page was in view before: the reader is back on text.
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+            await relocateAsync(findViewInViewport(), 1);
+            await page.graph.flutter.sendGotoAsync('0');
+            await settleRoundsAsync();
             const textView = findViewInViewport();
             jest.spyOn(textView, 'getBoundingClientRect').mockReturnValue({ width: 1000 } as DOMRect);
             await page.graph.foliatePreloadDataSource.startPreloadNextAsync(0);
@@ -708,9 +741,11 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             page.graph.foliateReaderRepository.setMaxColumnCount(2);
             await settleRoundsAsync();
             const states = [nextState, page.graph.foliatePreloadDataSource.getNextSlotState()];
+            const viewAfterRegroup = findViewInViewport();
             await page.graph.flutter.sendGotoAsync('1');
             await settleRoundsAsync();
 
+            expect(viewAfterRegroup).toBe(textView);
             expect([states, findViewInViewport().book.rendition.spread])
                 .toEqual([[FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Idle], 'both']);
             expect(textView.close).not.toHaveBeenCalledWith(expect.anything());
