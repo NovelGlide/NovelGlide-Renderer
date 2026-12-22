@@ -1,6 +1,4 @@
-import { TextMarkDrawingRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
-import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { SHARED_SVG_NAMESPACE } from '@src/core/shared/domain/entities/SharedSvgNamespace';
@@ -11,7 +9,7 @@ import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextM
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
+import { buildTextMarkDrawingRepository } from '../../../../support/TextMarkParts';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
@@ -35,7 +33,7 @@ import {
  * shows is read from its overlayer, as the characters under each mark's
  * drawing. It also holds the page colour the negative inverts,
  * written on the outer page's root and on the root of each section document,
- * where the stroke around the marked text reads it,
+ * where the colour behind the marked text is chosen from it,
  * and draws a document's layers again once the reading aid has added that
  * document's readings, so the mark sits over them.
  *
@@ -91,7 +89,7 @@ function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
         new TextMarkHostRepositoryImpl(flutterChannelDataSource),
         reader as any,
         readingAidService,
-        new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource())),
+        buildTextMarkDrawingRepository(),
     );
 }
 
@@ -179,32 +177,6 @@ function readMarkedTexts(content: FakeLoadedContent<FakeOverlayer>): string[] {
     ).join(''));
 }
 
-/**
- * The attribute the element holding a text node the mark inverts gets: the
- * stylesheet draws its text in the theme's text colour with a stroke of the
- * page colour.
- */
-const STROKE_ATTRIBUTE = 'data-ng-read-aloud-text';
-
-/** The elements of [content] carrying the stroke's attribute, each as its tag and id, e.g. `p#a`. */
-function findStrokedElements(content: FakeLoadedContent<FakeOverlayer>): string[] {
-    return Array.from(
-        content.doc.querySelectorAll(`[${STROKE_ATTRIBUTE}]`),
-        (element) => `${element.localName}${element.id === '' ? '' : `#${element.id}`}`,
-    );
-}
-
-/**
- * Starts recording every change of a class or of the stroke's attribute in
- * [doc]; the observer's `takeRecords` gives the changes since, none meaning
- * neither was put on or taken off any element.
- */
-function watchStrokeChanges(doc: Document): MutationObserver {
-    const observer = new MutationObserver(() => undefined);
-    observer.observe(doc, { attributes: true, attributeFilter: ['class', STROKE_ATTRIBUTE], subtree: true });
-    return observer;
-}
-
 /** How many times anything was added to or removed from [content]'s overlayer since its calls were cleared. */
 function countOverlayerChanges(content: FakeLoadedContent<FakeOverlayer>): number {
     return content.overlayer!.add.mock.calls.length + content.overlayer!.remove.mock.calls.length;
@@ -239,7 +211,7 @@ describe('TextMarkService', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const other = createOverlayerContent(OTHER_SECTION_INDEX);
             const reader = new FakeTextMarkReader([active, other]);
-            const drawing = new TextMarkDrawingRepositoryImpl(new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource()));
+            const drawing = buildTextMarkDrawingRepository();
             const paint = jest.spyOn(drawing, 'paintLayerInDocument');
             const service = new TextMarkService(
                 new TextMarkHostRepositoryImpl(flutterChannelDataSource),
@@ -799,22 +771,19 @@ describe('TextMarkService', () => {
             document.documentElement.style.removeProperty(PAGE_COLOUR_VARIABLE);
         });
 
-        it('a new page colour changes the variable only: no mark is drawn again or erased', () => {
+        it('a new page colour changes the variable and draws each mark again, once', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const preloaded = createOverlayerContent(SECTION_INDEX);
-            const resolvedDocuments: Document[] = [];
             const service = buildTextMarkService(new FakeTextMarkReader([active, preloaded]));
             pushPageColour('rgba(255.0, 255.0, 255.0, 1.0)');
-            markReadAloud(service, [createRecordingMarkRange(SECTION_INDEX, 4, 8, resolvedDocuments)]);
-            const resolutionCountAfterSet = resolvedDocuments.length;
+            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
             clearOverlayerCalls([active, preloaded]);
 
             pushPageColour('rgba(18.0, 18.0, 18.0, 1.0)');
 
             expect(document.documentElement.style.getPropertyValue(PAGE_COLOUR_VARIABLE))
                 .toBe('rgba(18.0, 18.0, 18.0, 1.0)');
-            expect([active, preloaded].map(countOverlayerChanges)).toEqual([0, 0]);
-            expect(resolvedDocuments).toHaveLength(resolutionCountAfterSet);
+            expect([active, preloaded].map((content) => content.overlayer!.add.mock.calls.length)).toEqual([1, 1]);
             expect([active, preloaded].map(readMarkedTexts)).toEqual([['丁戊己。'], ['丁戊己。']]);
         });
 
@@ -835,23 +804,23 @@ describe('TextMarkService', () => {
         });
 
         it('a new page colour is written on the root of each loaded section document too, '
-            + 'which the stroke reads: no mark is drawn again and no element\'s class or stroke changes', () => {
+            + 'and the marks are drawn again after that, as the colour behind them is chosen from it', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const preloaded = createOverlayerContent(SECTION_INDEX);
             const service = buildTextMarkService(new FakeTextMarkReader([active, preloaded]));
             pushPageColour('rgba(255.0, 255.0, 255.0, 1.0)');
             markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
-            const strokedBefore = [active, preloaded].map(findStrokedElements);
             clearOverlayerCalls([active, preloaded]);
-            const classChanges = [active, preloaded].map((content) => watchStrokeChanges(content.doc));
+            const colorsAtDraw: string[] = [];
+            [active, preloaded].forEach((content) => content.overlayer!.add.mockImplementation(() => {
+                colorsAtDraw.push(content.doc.documentElement.style.getPropertyValue(PAGE_COLOUR_VARIABLE));
+            }));
 
             pushPageColour('rgba(18.0, 18.0, 18.0, 1.0)');
 
             expect([active, preloaded].map((content) => content.doc.documentElement.style
                 .getPropertyValue(PAGE_COLOUR_VARIABLE))).toEqual(['rgba(18.0, 18.0, 18.0, 1.0)', 'rgba(18.0, 18.0, 18.0, 1.0)']);
-            expect(strokedBefore).toEqual([['p#a'], ['p#a']]);
-            expect(classChanges.map((observer) => observer.takeRecords())).toEqual([[], []]);
-            expect([active, preloaded].map(countOverlayerChanges)).toEqual([0, 0]);
+            expect(colorsAtDraw).toEqual(['rgba(18.0, 18.0, 18.0, 1.0)', 'rgba(18.0, 18.0, 18.0, 1.0)']);
         });
     });
 
@@ -882,7 +851,7 @@ describe('TextMarkService', () => {
             return document.documentElement.style.getPropertyValue(PAGE_COLOUR_VARIABLE);
         }
 
-        /** The page colour the root of the section document [doc] carries, which its stroke reads; empty when none. */
+        /** The page colour the root of the section document [doc] carries, which the colour behind its marks is chosen from; empty when none. */
         function readDocumentPageColour(doc: Document): string {
             return doc.documentElement.style.getPropertyValue(PAGE_COLOUR_VARIABLE);
         }
@@ -925,7 +894,7 @@ describe('TextMarkService', () => {
         });
 
         it('a mark drawn into a preloaded or voice document loaded since the last page change: '
-            + 'its root has the colour and its text the stroke\'s attribute before it comes into view', () => {
+            + 'its root has the colour before it comes into view', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const reader = new FakeTextMarkReader([active]);
             const service = buildTextMarkService(reader);
@@ -936,7 +905,6 @@ describe('TextMarkService', () => {
             markReadAloud(service, [createSecondSentenceRange(OTHER_SECTION_INDEX)]);
 
             expect(readDocumentPageColour(voiceDocument.doc)).toBe(LIGHT_PAGE_COLOUR);
-            expect(findStrokedElements(voiceDocument)).toEqual(['p#a']);
             expect(readMarkedTexts(voiceDocument)).toEqual(['丁戊己。']);
         });
 
@@ -1025,31 +993,6 @@ describe('TextMarkService', () => {
 
             expect(writtenFirst).toBe(LIGHT_PAGE_COLOUR);
             expect(readDocumentPageColour(content.doc)).toBe('rgb(1, 2, 3)');
-        });
-
-        it('a document with no overlayer yet gets no stroke attribute; the marked one does', () => {
-            const bare = createBareContent(SECTION_INDEX);
-            const marked = createOverlayerContent(SECTION_INDEX);
-            const service = buildTextMarkService(new FakeTextMarkReader([bare, marked]));
-
-            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
-
-            expect([bare, marked].map(findStrokedElements)).toEqual([[], ['p#a']]);
-        });
-
-        it('the mark moving to another section\'s document takes the stroke along, and '
-            + 'clearing the layer leaves no element stroked', () => {
-            const active = createOverlayerContent(SECTION_INDEX);
-            const nextChapter = createOverlayerContent(OTHER_SECTION_INDEX);
-            const service = buildTextMarkService(new FakeTextMarkReader([active, nextChapter]));
-            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
-
-            markReadAloud(service, [createFirstSentenceRange(OTHER_SECTION_INDEX)]);
-            const strokedAfterMove = [active, nextChapter].map(findStrokedElements);
-            service.clearLayer(TextMarkLayerEnum.ReadAloud);
-
-            expect(strokedAfterMove).toEqual([[], ['p#a']]);
-            expect([active, nextChapter].map(findStrokedElements)).toEqual([[], []]);
         });
 
         it('reading aloud before Flutter sent a page colour: no error, the marked document\'s frame '

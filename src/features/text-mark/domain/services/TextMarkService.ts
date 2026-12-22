@@ -24,9 +24,9 @@ import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingR
  *   blend there never reaches what Flutter paints. Only
  *   the frame of a document a mark is drawn in reads the outer root's
  *   variable (`TextMarkDrawingRepository`), so the WebView stays transparent elsewhere
- *   and a theme change leaves no seam there. The stroke around the marked
- *   text reads the section document's own: a frame's document inherits no
- *   variable of the outer page.
+ *   and a theme change leaves no seam there. The solid colour behind the
+ *   marked text is chosen from the section document's own: a frame's document
+ *   inherits no variable of the outer page.
  */
 export class TextMarkService {
     /** What the reading aid draws beside the text, read on every draw. */
@@ -64,10 +64,9 @@ export class TextMarkService {
     }
 
     /**
-     * Takes [color] as the page colour. Only the variables
-     * change: the frame and the stroke of a marked document read them, and a
-     * blend is worked out when the page is composited, so nothing is drawn
-     * again.
+     * Takes [color] as the page colour. The frame of a marked document reads
+     * the variable, but the solid colour behind the marked text is chosen when
+     * it's drawn, so every layer is drawn again.
      */
     private _applyPageColor(color: string): void {
         // Flutter sends the theme again on every window size change.
@@ -79,6 +78,7 @@ export class TextMarkService {
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this._writePageColorOnDocument(doc);
         }
+        this.redrawLayers();
     }
 
     /**
@@ -166,6 +166,16 @@ export class TextMarkService {
         this._layerMarksMap.forEach((marks, layer) => {
             this._paintLayerInDocument(layer, marks, content.index, doc, content.overlayer);
         });
+    }
+
+    /**
+     * Draws every layer again in every loaded document: the solid colour
+     * behind the marked text depends on the page's and the text's colours.
+     */
+    redrawLayers(): void {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            this.redrawLayersInDocument(doc);
+        }
     }
 
     private _paintLayerInDocument(

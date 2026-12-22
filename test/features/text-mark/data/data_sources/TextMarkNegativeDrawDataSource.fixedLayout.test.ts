@@ -77,7 +77,10 @@ function readRightEdgeOfMark(isFixedLayout: boolean): number {
     const overlayer = new Overlayer();
     const start = range.cloneRange();
     start.collapse(true);
-    overlayer.add('ng-read-aloud:0', start, () => textMarkNegativeDrawDataSource.draw(range, readingAidAreas));
+    overlayer.add('ng-read-aloud:0', start, () => textMarkNegativeDrawDataSource.draw(
+        textMarkNegativeDrawDataSource.findShownBoxes(range, readingAidAreas),
+        [],
+    ));
     return readNegativeShapes(overlayer.element.lastElementChild!)[0].right;
 }
 

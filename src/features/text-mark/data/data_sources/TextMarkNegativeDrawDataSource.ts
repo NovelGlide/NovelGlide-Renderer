@@ -1,29 +1,19 @@
 import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
+import type { TextMarkMarginEntity } from '../../domain/entities/TextMarkMarginEntity';
+import { TextMarkNodeBoxesEntity } from '../../domain/entities/TextMarkNodeBoxesEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
-/**
- * How far each box reaches past its text on every side: half the 6 px stroke
- * of page colour `book-content.sass` draws the marked text with, which runs
- * along the glyph's outline, half of it outside.
- */
-const STROKE_OUTSET_PX = 3;
-
-/**
- * Computed `display` values of a box laid out inside its parent's line, so
- * not the block a float beside the text sits in.
- */
-const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
-    'inline', 'contents', 'ruby', 'ruby-base', 'ruby-text', 'ruby-base-container', 'ruby-text-container',
-]);
+/** How far each box reaches past its text on every side: a margin round the glyphs. */
+const BOX_OUTSET_PX = 3;
 
 /**
  * The negative of a range of a section document: a group
  * filled white and blended by `difference`, so the page under it, the text
  * and the page colour behind it alike, is inverted, over one closed box per
- * piece of the range's text. The boxes are read from the layout on each
- * {@link draw}, so foliate's overlayer draws it again after a relayout.
+ * piece of the range's text. {@link findShownBoxes} reads the boxes from the
+ * layout, and {@link draw} draws them.
  *
  * The blend is the group's, not each box's: boxes overlap (adjacent lines,
  * adjacent nodes), and a group composites its boxes into one white shape
@@ -34,9 +24,8 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
  * reader draws is inverted with it: across, its column sits in the spacing
  * the reader opens after each character; in vertical text it sits right of
  * the characters, so while the document draws zhuyin each box reaches over
- * its column. Each box then reaches 3 px further on every side, over the
- * outer half of the stroke the marked text is drawn with, so the stroke is
- * inverted with the glyph. Text the reader cannot see is left out (it has no
+ * its column. Each box then reaches 3 px further on every side, a margin
+ * round the glyphs. Text the reader cannot see is left out (it has no
  * box, its `visibility` hides it, or an ancestor cuts it away), as inverting
  * a place with no text leaves a block of the inverted page colour; so are
  * the readings a book writes (ruby's rt, rp and rtc) and the text an `svg`
@@ -69,43 +58,52 @@ export class TextMarkNegativeDrawDataSource {
     constructor(private readonly _bookTextBlockDataSource: BookTextBlockDataSource) {}
 
     /**
-     * The elements holding the text of [range] the negative inverts, each
-     * once, in document order: the parent of each of its text nodes, the
-     * readings a book writes and the text of an `svg` left out. Read from the
-     * document alone, never the layout, so erasing finds the elements
-     * painting found.
+     * The negative over [boxes], [margins] filled over it in their colours; an
+     * empty group when there is none.
      */
-    findElementsHoldingText(range: Range): Element[] {
-        const elements = this._findTextNodes(range)
-            .filter((node) => this._isMarkableText(node))
-            // A text node in a section document's body has a parent element.
-            .flatMap((node) => node.parentElement ?? []);
-        return [...new Set(elements)];
-    }
-
-    /**
-     * [range]'s negative, from the layout now, reaching over or around what
-     * [readingAidAreas] gives; an empty group when none of its text shows.
-     */
-    draw(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity): SVGGElement {
+    draw(
+        boxes: readonly TextMarkNodeBoxesEntity[],
+        margins: readonly TextMarkMarginEntity[],
+    ): SVGGElement {
+        const negative = this._drawNegative(boxes);
+        if (margins.length === 0) {
+            return negative;
+        }
+        // Beside the negative, not in it: what is in it is blended with it.
         const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
-        group.setAttribute('fill', '#fff');
-        group.style.setProperty('mix-blend-mode', 'difference');
-        const path = document.createElementNS(SHARED_SVG_NAMESPACE, 'path');
-        path.setAttribute('d', this._findShownBoxes(range, readingAidAreas).map((box) => this._buildBoxPathData(box)).join(''));
-        group.append(path);
+        group.append(negative, ...margins.map((margin) => {
+            const path = this._drawBoxes(margin.boxes);
+            path.setAttribute('fill', margin.color.value);
+            return path;
+        }));
         return group;
     }
 
+    private _drawNegative(boxes: readonly TextMarkNodeBoxesEntity[]): SVGGElement {
+        const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
+        group.setAttribute('fill', '#fff');
+        group.style.setProperty('mix-blend-mode', 'difference');
+        group.append(this._drawBoxes(boxes.flatMap((nodeBoxes) => nodeBoxes.boxes)));
+        return group;
+    }
+
+    /** One path of a closed box per one of [boxes]. */
+    private _drawBoxes(boxes: readonly BookTextViewportRectEntity[]): SVGPathElement {
+        const path = document.createElementNS(SHARED_SVG_NAMESPACE, 'path');
+        path.setAttribute('d', boxes.map((box) => this._buildBoxPathData(box)).join(''));
+        return path;
+    }
+
     /**
-     * The boxes of every piece of [range]'s text that shows, cut to what
-     * its ancestors leave, around the readings and pictures beside it and
-     * around the readings the reading aid draws above it ([readingAidAreas]).
+     * The boxes of every piece of [range]'s text that shows, text node by
+     * text node, from the layout now, cut to what its ancestors leave, around
+     * the readings and pictures beside it and around the readings the reading
+     * aid draws above it ([readingAidAreas]).
      */
-    private _findShownBoxes(
+    findShownBoxes(
         range: Range,
         readingAidAreas: TextMarkReadingAidAreasEntity,
-    ): BookTextViewportRectEntity[] {
+    ): TextMarkNodeBoxesEntity[] {
         const isDrawingZhuyin = readingAidAreas.isDrawingZhuyinInDocument;
         // A range of a section document starts in a node of it.
         const doc = range.startContainer.ownerDocument!;
@@ -123,7 +121,7 @@ export class TextMarkNegativeDrawDataSource {
                 const node = nodeRange.startContainer as Text;
                 return this._isMarkableText(node) && this._bookTextBlockDataSource.isShown(node);
             })
-            .flatMap((nodeRange) => {
+            .map((nodeRange) => {
                 const node = nodeRange.startContainer as Text;
                 const uncutArea = this._bookTextBlockDataSource.findUncutArea(nodeRange);
                 const besideBoxes = this._findBoxesBeside(
@@ -132,12 +130,12 @@ export class TextMarkNegativeDrawDataSource {
                 );
                 // A box with no character in it is dropped before it reaches
                 // out, or it would invert a band of empty page.
-                return this._findCharacterBoxes(nodeRange).flatMap((glyphBox) => {
+                const boxes = this._findCharacterBoxes(nodeRange).flatMap((glyphBox) => {
                     const box = isDrawingZhuyin
                         ? this._reachOverZhuyinColumn(node, glyphBox, readingAidAreas)
                         : glyphBox;
                     return this._cutOutBoxesBeside(
-                        uncutArea.cutTo(this._buildStrokeOutsetBox(box)),
+                        uncutArea.cutTo(this._buildOutsetBox(box)),
                         this._buildViewportRect(glyphBox),
                         besideBoxes,
                         isVertical,
@@ -147,9 +145,9 @@ export class TextMarkNegativeDrawDataSource {
                         aboveReadingBounds,
                         isVertical,
                     ));
-                });
-            })
-            .filter((box) => !box.isTooSlimToSee);
+                }).filter((box) => !box.isTooSlimToSee);
+                return new TextMarkNodeBoxesEntity(node, boxes);
+            });
     }
 
     /**
@@ -230,7 +228,7 @@ export class TextMarkNegativeDrawDataSource {
     ): DOMRect[] {
         // A text node with boxes sits in a document a frame shows.
         const view = node.ownerDocument.defaultView!;
-        const block = this._findLaidOutBlock(node, view);
+        const block = this._bookTextBlockDataSource.findLaidOutBlock(node);
         const found = floatBoxesByBlock.get(block);
         if (found !== undefined) {
             return found;
@@ -285,13 +283,13 @@ export class TextMarkNegativeDrawDataSource {
         return this._buildViewportRect(box).isTooSlimToSee;
     }
 
-    /** [box] reaching {@link STROKE_OUTSET_PX} further on every side. */
-    private _buildStrokeOutsetBox(box: DOMRectReadOnly): DOMRect {
+    /** [box] reaching {@link BOX_OUTSET_PX} further on every side. */
+    private _buildOutsetBox(box: DOMRectReadOnly): DOMRect {
         return new DOMRect(
-            box.left - STROKE_OUTSET_PX,
-            box.top - STROKE_OUTSET_PX,
-            box.width + 2 * STROKE_OUTSET_PX,
-            box.height + 2 * STROKE_OUTSET_PX,
+            box.left - BOX_OUTSET_PX,
+            box.top - BOX_OUTSET_PX,
+            box.width + 2 * BOX_OUTSET_PX,
+            box.height + 2 * BOX_OUTSET_PX,
         );
     }
 
@@ -401,21 +399,6 @@ export class TextMarkNegativeDrawDataSource {
         return this._findCharacterBoxes(rest).length > 0
             ? this._findRubyReadingBoxes(node)
             : this._findBoxesUpToCharacter(walker, node, step);
-    }
-
-    /**
-     * The block [node] is laid out in: its nearest ancestor whose computed
-     * `display` lays it out in a box of its own, not in its parent's line. Read
-     * from the layout, not from the tag, as a book may lay a `div` out inline.
-     */
-    private _findLaidOutBlock(node: Text, view: Window): Element {
-        // A text node with boxes sits in an element.
-        let block = node.parentElement!;
-        while (block.parentElement !== null
-            && INLINE_DISPLAYS.has(view.getComputedStyle(block).display)) {
-            block = block.parentElement;
-        }
-        return block;
     }
 
     /**

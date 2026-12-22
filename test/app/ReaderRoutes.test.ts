@@ -755,14 +755,12 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(css).not.toMatch(/::highlight\(ng-read-aloud\)/);
             });
 
-            // The stroke is drawn from an attribute, not a class: a book's own
-            // `class` attribute is never touched.
-            it('has no rule for a class of the read-aloud layer, the stroke\'s included, '
+            it('has no rule for a class or an attribute of the read-aloud layer, '
                 + 'and no narration colour variable', async () => {
                 const css = await openBookAndReadHandedCss();
 
                 // The selectors only: a comment may say what the rules are not.
-                expect(parseCssRules(css).map((rule) => rule.selector).filter((selector) => /\.ng-read-aloud/.test(selector)))
+                expect(parseCssRules(css).map((rule) => rule.selector).filter((selector) => /ng-read-aloud/.test(selector)))
                     .toEqual([]);
                 expect(css).not.toContain('--narration-highlight');
             });
@@ -816,12 +814,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     });
 
                 it('writes no font size, line height or colour of its own outside rt and a, no length in px '
-                    + 'or pt but the read-aloud stroke\'s width, and no fallback', () => {
-                    // The read-aloud stroke draws the text in the theme's colour.
+                    + 'or pt, and no fallback', () => {
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-height)']],
-                        ['color', ['var(--reader-font-color)', 'var(--reader-theme-font-color)']],
+                        ['color', ['var(--reader-font-color)']],
                     ]);
                     const declarations = parseCssRules(loadBookContentCss())
                         .flatMap((rule) => rule.declarations.split(';'))
@@ -834,41 +831,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                             const variables = propertyVariablesMap.get(property);
                             return variables !== undefined && !variables.some((variable) => value.includes(variable));
                         });
-                    const pixelDeclarations = declarations.filter((declaration) => /\d(px|pt)\b/.test(declaration)
-                        && !declaration.startsWith('-webkit-text-stroke:'));
+                    const pixelDeclarations = declarations.filter((declaration) => /\d(px|pt)\b/.test(declaration));
 
                     expect(literalDeclarations).toEqual([]);
                     expect(loadBookContentCss()).not.toMatch(/var\(--reader-[\w-]+\s*,/);
                     expect(pixelDeclarations).toEqual([]);
-                });
-
-                // the read-aloud passage's text is the
-                // theme's text colour with a 6 px stroke of the page colour,
-                // painted under the fill so the glyph stays whole.
-                it('gives [data-ng-read-aloud-text] the theme\'s text colour and a 6 px stroke '
-                    + 'of the page colour under the fill, each !important, from the variables', () => {
-                    expect(findCssDeclarations('[data-ng-read-aloud-text]')).toEqual([
-                        '-webkit-text-stroke: 6px var(--reader-page-color) !important',
-                        'color: var(--reader-theme-font-color) !important',
-                        'paint-order: stroke fill !important',
-                    ]);
-                });
-
-                // A stroke and its paint order are inherited: a child the book
-                // made transparent would show its glyphs' outline, and a
-                // ruby's reading would be stroked. The two rules weigh the
-                // same, so the attribute's rule, written after, wins on an
-                // element carrying the attribute itself.
-                it('gives [data-ng-read-aloud-text] * no stroke width, in a rule '
-                    + 'written before the attribute\'s own', () => {
-                    const selectors = parseCssRules(loadBookContentCss()).map((rule) => rule.selector);
-                    const childRuleIndex = selectors.indexOf('[data-ng-read-aloud-text] *');
-                    const attributeRuleIndex = selectors.indexOf('[data-ng-read-aloud-text]');
-
-                    expect(findCssDeclarations('[data-ng-read-aloud-text] *'))
-                        .toEqual(['-webkit-text-stroke-width: 0 !important']);
-                    expect(childRuleIndex).toBeGreaterThanOrEqual(0);
-                    expect(childRuleIndex).toBeLessThan(attributeRuleIndex);
                 });
 
                 it('opens with the OPS namespace declaration and hides footnote content', () => {
@@ -1006,7 +973,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(content.overlayer.add).not.toHaveBeenCalled();
                 });
 
-            it('a new font colour draws no mark again: the negative inverts the new colour as drawn',
+            it('a new font colour draws the mark again, as the colour behind it is chosen from it; the same one does not',
                 async () => {
                     await flutter.sendMainAsync({});
                     const content = createOverlayerContent();
@@ -1020,9 +987,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     content.overlayer.remove.mockClear();
 
                     flutter.sendSetFontColor('rgba(221.0, 221.0, 221.0, 1.0)');
+                    flutter.sendSetFontColor('rgba(221.0, 221.0, 221.0, 1.0)');
 
-                    expect(content.overlayer.add).not.toHaveBeenCalled();
-                    expect(content.overlayer.remove).not.toHaveBeenCalled();
+                    expect(content.overlayer.add).toHaveBeenCalledTimes(1);
                     expect(readOverlayerTexts(content)).toEqual(['丁戊己。']);
                 });
         });
@@ -1220,7 +1187,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
 
         // Whether the book paints a background is the alpha of its colour, the one
-        // test of a fully transparent colour the read-aloud stroke shares: red,
+        // test of a fully transparent colour the read-aloud mark shares: red,
         // green and blue do not matter.
         it.each([
             ['rgba(0, 0, 0, 0)', FONT_COLOR],
@@ -1371,64 +1338,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(mockSend).toHaveBeenCalledWith('layoutSettled');
             });
 
-        // the read-aloud passage's text is drawn in
-        // the theme's text colour with a stroke of the page colour, whatever
-        // the book paints under it, so the stroke reads the theme's colour
-        // itself, never the `inherit` a book's own background gives
-        // `--reader-font-color`.
-        describe('the theme\'s text colour, which the stroke around the read-aloud text reads', () => {
-            const THEME_FONT_COLOR_VARIABLE = '--reader-theme-font-color';
-
-            it('setFontColor puts --reader-theme-font-color: the colour on the root of every '
-                + 'loaded document', () => {
-                const docs = [createSectionDocument(), createSectionDocument()];
-                reportLoadedDocuments(docs);
-
-                flutter.sendSetFontColor(FONT_COLOR);
-
-                expect(docs.map((doc) => readRootVariable(doc, THEME_FONT_COLOR_VARIABLE))).toEqual([FONT_COLOR, FONT_COLOR]);
-            });
-
-            it('a section in view with a background of its own: --reader-font-color is inherit, '
-                + 'and --reader-theme-font-color the theme\'s colour, on every loaded document', () => {
-                const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
-                const docs = [viewDoc, createSectionDocument()];
-                reportLoadedDocuments(docs);
-                loadSectionInView(viewDoc);
-
-                flutter.sendSetFontColor(FONT_COLOR);
-
-                expect(docs.map((doc) => [
-                    readRootVariable(doc, '--reader-font-color'),
-                    readRootVariable(doc, THEME_FONT_COLOR_VARIABLE),
-                ])).toEqual([['inherit', FONT_COLOR], ['inherit', FONT_COLOR]]);
-            });
-
-            it.each<[string, (doc: Document) => void]>([
-                ['the view in viewport', loadSectionInView],
-                ['a preloading slot', loadSectionInPreloadSlot],
-            ])('a section %s loads after the change has the theme\'s colour once its load is handled',
-                (_name, loadSection) => {
-                    flutter.sendSetFontColor(FONT_COLOR);
-                    const doc = createSectionDocument(OWN_BACKGROUND_CSS);
-                    reportLoadedDocuments([doc]);
-
-                    loadSection(doc);
-
-                    expect(readRootVariable(doc, THEME_FONT_COLOR_VARIABLE)).toBe(FONT_COLOR);
-                });
-
-            it('a new theme colour replaces it on every loaded document', () => {
-                const docs = [createSectionDocument(), createSectionDocument()];
-                reportLoadedDocuments(docs);
-                flutter.sendSetFontColor(FONT_COLOR);
-
-                flutter.sendSetFontColor('rgb(221, 221, 221)');
-
-                expect(docs.map((doc) => readRootVariable(doc, THEME_FONT_COLOR_VARIABLE)))
-                    .toEqual(['rgb(221, 221, 221)', 'rgb(221, 221, 221)']);
-            });
-        });
     });
 
     describe('turnPageLeftAsync / turnPageRightAsync', () => {

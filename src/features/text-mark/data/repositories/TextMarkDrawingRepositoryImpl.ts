@@ -1,11 +1,11 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
-import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum';
 import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
 import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
+import type { TextMarkBackingDataSource } from '../data_sources/TextMarkBackingDataSource';
 import type { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
 
 /**
@@ -39,21 +39,17 @@ const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  * blend does not reach past; foliate's own `#background` beside the frame,
  * which holds the book's colour, is left alone.
  *
- * The element holding each text node a mark inverts also carries the
- * layer's text attribute (`data-ng-read-aloud-text`), which draws its text in the
- * theme's colour with a stroke of the page colour, so the inverted text
- * stands out on a picture or a mid-tone background a book paints under it; the
- * rest of that element's text, sentences not read yet included, shows the
- * same until the layer is erased. An attribute no book writes, not an inline
- * style or a class, so erasing only removes it and leaves the element's own
- * `style` and `class` as the book wrote them; an attribute moves none of
- * foliate's CFIs. The elements are worked out from the range, the same way on
- * painting and on erasing. An element
- * whose text the book made fully transparent gets none: the theme's colour
- * would show what the book hid.
+ * Under the negative, each block the marked text sits in gets a solid colour
+ * behind that text ({@link TextMarkBackingDataSource}), so the inverted text
+ * stands out on a picture or a mid-tone background the book paints under it.
+ * It's drawn with the negative, from the same boxes, so a relayout moves both.
+ * The rest of the paragraph keeps the book's look.
  */
 export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository {
-    constructor(private readonly _textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource) {}
+    constructor(
+        private readonly _textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource,
+        private readonly _textMarkBackingDataSource: TextMarkBackingDataSource,
+    ) {}
 
     /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
     paintLayerInDocument(
@@ -64,9 +60,6 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         overlayer: Overlayer,
         readingAidAreas: TextMarkReadingAidAreasEntity,
     ): void {
-        const textAttributeName = this._buildTextAttributeName(layer);
-        // A section document is shown in a frame, so it has a window.
-        const view = doc.defaultView!;
         let hasMark = false;
         ranges.forEach((markRange, index) => {
             const range = this._buildRange(markRange, doc);
@@ -76,18 +69,15 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             }
             const start = range.cloneRange();
             start.collapse(true);
-            overlayer.add(
-                this._buildOverlayerKey(layer, index),
-                start,
-                () => this._textMarkNegativeDrawDataSource.draw(range, readingAidAreas),
-            );
-            this._textMarkNegativeDrawDataSource.findElementsHoldingText(range)
-                // Text a book hides with a transparent colour would show in
-                // the theme's.
-                .filter((element) => !new SharedCssColorEntity(
-                    view.getComputedStyle(element).color,
-                ).isFullyTransparent)
-                .forEach((element) => element.toggleAttribute(textAttributeName, true));
+            const key = this._buildOverlayerKey(layer, index);
+            overlayer.add(key, start, () => {
+                const boxes = this._textMarkNegativeDrawDataSource.findShownBoxes(
+                    range,
+                    readingAidAreas,
+                );
+                const margins = this._textMarkBackingDataSource.paint(doc, key, boxes);
+                return this._textMarkNegativeDrawDataSource.draw(boxes, margins);
+            });
             hasMark = true;
         });
         if (hasMark) {
@@ -102,14 +92,10 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         doc: Document,
         overlayer: Overlayer | undefined,
     ): void {
-        const textAttributeName = this._buildTextAttributeName(layer);
-        ranges.forEach((markRange, index) => {
-            overlayer?.remove(this._buildOverlayerKey(layer, index));
-            const range = this._buildRange(markRange, doc);
-            if (!range.collapsed) {
-                this._textMarkNegativeDrawDataSource.findElementsHoldingText(range)
-                    .forEach((element) => element.removeAttribute(textAttributeName));
-            }
+        ranges.forEach((_, index) => {
+            const key = this._buildOverlayerKey(layer, index);
+            overlayer?.remove(key);
+            this._textMarkBackingDataSource.erase(doc, key);
         });
         this._findFrameElement(doc).style.removeProperty('background-color');
     }
@@ -131,14 +117,6 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         const end = markRange.resolveEndInDocument(doc);
         range.setEnd(end.startContainer, end.startOffset);
         return range;
-    }
-
-    /**
-     * The attribute on the elements holding the text [layer] marks, e.g.
-     * `data-ng-read-aloud-text`; `book-content.sass` writes its rules.
-     */
-    private _buildTextAttributeName(layer: TextMarkLayerEnum): string {
-        return `data-${layer}-text`;
     }
 
     /**

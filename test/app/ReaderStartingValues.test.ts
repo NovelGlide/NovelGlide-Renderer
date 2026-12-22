@@ -175,7 +175,6 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             loadSectionInView(doc);
 
             expect(doc.documentElement.style.getPropertyValue('--reader-font-color')).toBe('unset');
-            expect(doc.documentElement.style.getPropertyValue('--reader-theme-font-color')).toBe('unset');
         });
 
         it('reports the book as not at its end before any relocate says where the reader is', async () => {

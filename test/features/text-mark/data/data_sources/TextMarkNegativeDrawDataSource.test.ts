@@ -1,3 +1,6 @@
+import { TextMarkMarginEntity } from '@src/features/text-mark/domain/entities/TextMarkMarginEntity';
+import { SharedCssColorEntity } from '@src/core/shared/domain/entities/SharedCssColorEntity';
+import type { TextMarkReadingAidAreasEntity } from '@src/features/text-mark/domain/entities/TextMarkReadingAidAreasEntity';
 import { Overlayer } from '@foliate/overlayer.js';
 
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
@@ -36,8 +39,7 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
  * a zero width space, a soft hyphen, a newline and the indent after it take no
  * room.
  *
- * Each box reaches 3 px past its text on every side (the marked text carries a 6 px stroke of page colour, half of
- * it outside the glyph), and is then cut to what the frame's viewport and
+ * Each box reaches 3 px past its text on every side (a margin round the glyphs), and is then cut to what the frame's viewport and
  * the text's ancestors leave it: a box at the frame's left or top edge stays
  * there. A box too slim to hold a character before it reaches out (a line's
  * end, a node of zero-width characters) is no box at all.
@@ -64,6 +66,14 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
 
 /** The data source under test, built as the container builds it. */
 const textMarkNegativeDrawDataSource = new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource());
+
+/** The negative of [range] beside [readingAidAreas], drawn as `TextMarkDrawingRepositoryImpl` draws it. */
+function drawNegative(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity): SVGGElement {
+    return textMarkNegativeDrawDataSource.draw(
+        textMarkNegativeDrawDataSource.findShownBoxes(range, readingAidAreas),
+        [],
+    );
+}
 
 /** The read-aloud layer's first overlayer key, as `TextMarkDrawingRepositoryImpl` writes it. */
 const FIRST_KEY = 'ng-read-aloud:0';
@@ -193,7 +203,7 @@ class DrawnPage extends FakeReadingAidService {
     register(range: Range, key: string = FIRST_KEY): Element {
         const start = range.cloneRange();
         start.collapse(true);
-        this.overlayer.add(key, start, () => textMarkNegativeDrawDataSource.draw(range, this as never));
+        this.overlayer.add(key, start, () => drawNegative(range, this as never));
         return this.overlayer.element.lastElementChild!;
     }
 }
@@ -212,7 +222,7 @@ function readBoxEdges(group: Element): BoxEdges[] {
 function readTextsUnder(section: FakeLaidOutSection, range: Range): string[] {
     return readTextsUnderDrawing(
         section.doc,
-        () => textMarkNegativeDrawDataSource.draw(range, new FakeReadingAidService() as never),
+        () => drawNegative(range, new FakeReadingAidService() as never),
     );
 }
 
@@ -522,7 +532,7 @@ describe('TextMarkNegativeDrawDataSource', () => {
 
         // The base of a ruby is text, not a reading: the characters of 乙
         // beside 甲 in the one ruby are not cut out of the box, so the 3 px
-        // the stroke reaches into 乙 are inverted with 甲.
+        // the margin reaches into 乙 are inverted with 甲.
         it('a sentence ending on 甲 in a ruby of two bases, 乙 after it outside the range: '
             + 'the box reaches 3 px into 乙, the base, and no reading', () => {
             const section = layOutFlowing('<p><ruby><rb>甲甲</rb><rb>乙</rb><rt>ji</rt></ruby></p>');
@@ -1171,7 +1181,7 @@ describe('TextMarkNegativeDrawDataSource', () => {
             expect(readBoxEdges(page.register(range))).toEqual([[0, 0, roundEdge(outerRight + OUTSET), 10 + OUTSET]]);
             expect(readTextsUnderDrawing(
                 section.doc,
-                () => textMarkNegativeDrawDataSource.draw(range, new FakeReadingAidService(true) as never),
+                () => drawNegative(range, new FakeReadingAidService(true) as never),
             )).toEqual(['甲乙丙丁']);
         });
 
@@ -1580,11 +1590,7 @@ describe('TextMarkNegativeDrawDataSource', () => {
         });
     });
 
-    // the marked text is the theme's text colour with
-    // a 6 px stroke of the page colour around it, half of it outside the glyph;
-    // a box that stopped at the glyph would leave that half on the page,
-    // not inverted, a ring of the page colour on a picture.
-    describe('the stroke around the marked text', () => {
+    describe('the margin round the marked text', () => {
         it('each box reaches 3 px past its text on every side', () => {
             const section = layOutFlowing('<p>甲乙丙丁</p><p>戊己庚辛</p>');
             const node = buildTextNode(section.doc, '戊己庚辛');
@@ -1673,13 +1679,25 @@ describe('TextMarkNegativeDrawDataSource: a range in a document with no window',
     });
 });
 
-describe('TextMarkNegativeDrawDataSource.findElementsHoldingText', () => {
-    it('finds no element for text that sits in no element', () => {
-        const text = document.createTextNode('detached');
-        const range = document.createRange();
-        range.setStart(text, 0);
-        range.setEnd(text, 4);
+describe('TextMarkNegativeDrawDataSource.draw', () => {
+    it('fills the margins over the negative, beside its group, each in its colour', () => {
+        const section = layOutFlowing('<p>甲乙</p>');
+        const range = createTextRange(buildTextNode(section.doc, '甲乙'), 0, buildTextNode(section.doc, '甲乙'), 2);
+        const boxes = textMarkNegativeDrawDataSource.findShownBoxes(range, new FakeReadingAidService() as never);
 
-        expect(textMarkNegativeDrawDataSource.findElementsHoldingText(range)).toEqual([]);
+        const group = textMarkNegativeDrawDataSource.draw(boxes, [
+            new TextMarkMarginEntity(new SharedCssColorEntity('rgb(1, 2, 3)'), [
+                new BookTextViewportRectEntity(0, 0, 2, 10),
+                new BookTextViewportRectEntity(18, 0, 20, 10),
+            ]),
+        ]);
+
+        expect(group.localName).toBe('g');
+        expect(readBlendMode(group)).toBe('');
+        expect(group.hasAttribute('fill')).toBe(false);
+        const [negative, margin] = Array.from(group.children);
+        expect(group.children).toHaveLength(2);
+        expect([isFilledWhite(negative), readBlendMode(negative)]).toEqual([true, 'difference']);
+        expect([margin.getAttribute('fill'), margin.getAttribute('d')]).toEqual(['rgb(1, 2, 3)', 'M0 0H2V10H0ZM18 0H20V10H18Z']);
     });
 });

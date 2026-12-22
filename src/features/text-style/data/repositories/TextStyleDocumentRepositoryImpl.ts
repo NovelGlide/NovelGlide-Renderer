@@ -13,7 +13,6 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
         style.setProperty('--reader-line-height', `${variables.lineHeight}`);
         style.setProperty('--reader-font-color', variables.fontColor);
-        style.setProperty('--reader-theme-font-color', variables.themeFontColor);
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

@@ -1,6 +1,7 @@
 import type { TextStyleDocumentRepository } from '../repositories/TextStyleDocumentRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
+import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
 import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
@@ -27,11 +28,15 @@ export class TextStyleService {
      */
     private _hasOwnBackground: boolean = false;
 
+    /** The text colour last written on every loaded document; null before the first time. */
+    private _writtenFontColor: string | null = null;
+
     constructor(
         private readonly _textStyleDocumentRepository: TextStyleDocumentRepository,
         private readonly _textStyleHostRepository: TextStyleHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
+        private readonly _textMarkService: TextMarkService,
     ) {
         this._textStyleHostRepository.listenFontColor(this._applyFontColor.bind(this));
         this._textStyleHostRepository.listenFontSize(this._applyFontSize.bind(this));
@@ -62,7 +67,8 @@ export class TextStyleService {
      * once for the whole round: judging reads a computed style, which
      * recalculates styles early when it runs between two writes. A page laid
      * out as one is shown as the book drew it: no stylesheet reads these
-     * variables there (gotcha #43).
+     * variables there (gotcha #43). A new text colour draws the marks again:
+     * the solid colour behind the marked text is chosen to stand out from it.
      */
     applyStyleToLoadedDocuments(): void {
         const fontColor = this._chooseFontColor();
@@ -70,6 +76,10 @@ export class TextStyleService {
             if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
                 this._writeVariablesOnDocument(doc, fontColor);
             }
+        }
+        if (fontColor !== this._writtenFontColor) {
+            this._writtenFontColor = fontColor;
+            this._textMarkService.redrawLayers();
         }
     }
 
@@ -138,17 +148,14 @@ export class TextStyleService {
     }
 
     /**
-     * Writes the reader's font size, line height, [fontColor] and the theme's
-     * text colour on the root of [doc], where `book-content.sass` reads them.
-     * The theme's colour stays the theme's while [fontColor] is `inherit`:
-     * the read-aloud text is drawn in it whatever the book paints under it.
+     * Writes the reader's font size, line height and [fontColor] on the root
+     * of [doc], where `book-content.sass` reads them.
      */
     private _writeVariablesOnDocument(doc: Document, fontColor: string): void {
         this._textStyleDocumentRepository.writeVariables(doc, new TextStyleVariablesEntity(
             this._fontSize,
             this._lineHeight,
             fontColor,
-            this._fontColor,
         ));
     }
 

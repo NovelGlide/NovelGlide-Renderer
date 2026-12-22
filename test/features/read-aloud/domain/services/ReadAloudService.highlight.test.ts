@@ -322,7 +322,10 @@ function layOutSection(bodyHtml: string, fontsLoaded = true): FakeLaidOutSection
 
 /** A loaded document of section [index] with an overlayer, laid out from [bodyHtml]. */
 function createContent(bodyHtml: string, index = SECTION_INDEX): FakeLoadedContent<FakeOverlayer> {
-    return new FakeLoadedContent(layOutSection(bodyHtml).doc, index, new FakeOverlayer());
+    const { doc } = layOutSection(bodyHtml);
+    // The page colour is on every section before anything is read.
+    doc.documentElement.style.setProperty('--reader-page-color', 'rgba(255.0, 255.0, 255.0, 1.0)');
+    return new FakeLoadedContent(doc, index, new FakeOverlayer());
 }
 
 /** Builds the service over [reader]. It registers its routes when built. */
@@ -1582,17 +1585,6 @@ describe('ReadAloudService highlighting — the section the voice reads', () => 
 });
 
 describe('ReadAloudService highlighting marking a whole element', () => {
-    /** The attribute the stylesheet draws the stroke with, on the element holding marked text. */
-    const STROKE_ATTRIBUTE = 'data-ng-read-aloud-text';
-
-    /** Every element of [doc] that carries the stroke's attribute, as `tag#id`. */
-    function describeStrokedElements(doc: Document): string[] {
-        return Array.from(doc.querySelectorAll(`[${STROKE_ATTRIBUTE}]`), (element) => {
-            const id = element.id === '' ? '' : `#${element.id}`;
-            return `${element.localName}${id}`;
-        });
-    }
-
     /** Every element of [doc] that carries a class: painting puts none on the book's elements. */
     function findClassedElements(doc: Document): Element[] {
         return Array.from(doc.querySelectorAll('[class]'));
@@ -1639,7 +1631,6 @@ describe('ReadAloudService highlighting marking a whole element', () => {
 
         expect([active, preloaded, other].map((content) => isMarked(content, 'e'))).toEqual([true, true, false]);
         expect([active, preloaded, other].map(readMarkedTexts)).toEqual([['丁戊。己庚。'], ['丁戊。己庚。'], []]);
-        expect(describeStrokedElements(active.doc)).toEqual(['p#e1', 'p#e2']);
         expect(findClassedElements(active.doc)).toEqual([]);
     });
 
@@ -1663,7 +1654,6 @@ describe('ReadAloudService highlighting marking a whole element', () => {
             expect(readMarkedTexts(content)).toEqual(['甲乙丙。']);
             expect([elementGroup, sentenceGroup].map((group) => [isFilledWhite(group), readBlendMode(group)]))
                 .toEqual([[true, 'difference'], [true, 'difference']]);
-            expect(describeStrokedElements(content.doc)).toEqual(['p#a']);
             expect(findClassedElements(content.doc)).toEqual([]);
         });
 

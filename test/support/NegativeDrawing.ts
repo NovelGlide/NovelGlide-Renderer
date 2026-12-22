@@ -47,8 +47,7 @@ export class SvgPathShape implements FakePageBox {
 
 /**
  * How far each box of the negative reaches past the text it inverts, on
- * every side: half the 6 px stroke of page colour the marked text is drawn
- * with, so the stroke is inverted with the glyph.
+ * every side, a margin round the glyphs.
  */
 export const NEGATIVE_MARK_OUTSET_PX = 3;
 
