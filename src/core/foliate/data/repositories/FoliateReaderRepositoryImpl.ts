@@ -124,9 +124,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * The index of each chapter's first section of the open book, kept when
      * any of its files is laid out as pages; none for a book with no table of
-     * contents.
+     * contents. Set at open for such a book, the only kind that asks.
      */
-    private _fixedLayoutChapterStarts: number[] = [];
+    private _fixedLayoutChapterStarts!: number[];
 
     /**
      * The page direction decided once, at open, for a book that lays some
@@ -138,9 +138,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Whether the open book lays some files out as pages and others as text:
      * only such a book has a view opened afresh when the reader moves across
-     * the two. A book of one layout moves as foliate moves it.
+     * the two. A book of one layout moves as foliate moves it. Set at open.
      */
-    private _isMixedLayoutBook: boolean = false;
+    private _isMixedLayoutBook!: boolean;
 
     /**
      * The section each loaded document holds, recorded from its `load` before
@@ -1368,9 +1368,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const isReopened = await this._foliatePreloadDataSource
             .reopenAtAsync(target.index, target.anchor ?? null);
-        if (isReopened) {
-            this._attachSelectionScrollLock();
-        }
+        // The view in viewport may be a new one: the lock follows it.
+        this._attachSelectionScrollLock();
         return isReopened;
     }
 
@@ -1750,26 +1749,28 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 return false;
             }
             const shape = this._decideFixedLayoutShape();
+            if (shape === this._fixedLayoutShape) {
+                return false;
+            }
+            // A reflowed file in view is laid out as it was: only the pages
+            // a turn reaches next are grouped anew.
+            if (!this.isFixedLayout) {
+                this._applyFixedLayoutShape(book, shape);
+                return false;
+            }
+            // No page shown yet: the reader has no place to be put back on,
+            // and the page about to open takes the shape it opens with.
             const sectionIndex = this._fixedLayoutSectionIndex;
-            if (
-                shape === this._fixedLayoutShape
-                // No page shown yet: the reader has no place to be put back on,
-                // and the page about to open takes the shape it opens with.
-                || (this.isFixedLayout && sectionIndex === null)
-            ) {
+            if (sectionIndex === null) {
                 return false;
             }
             const oldShape = this._fixedLayoutShape;
             this._applyFixedLayoutShape(book, shape);
-            if (!this.isFixedLayout || sectionIndex === null) {
-                return false;
-            }
             if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null)) {
                 // The page in view keeps the spreads it was opened with.
                 this._applyFixedLayoutShape(book, oldShape);
                 throw new FoliateRegroupError();
             }
-            this._attachSelectionScrollLock();
             return true;
         });
         if (isReshaped) {

@@ -304,12 +304,16 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             expect([oldViews.includes(active), listShownSections(active)]).toEqual([false, [1, 2]]);
         });
 
-        it('lands nowhere and touches no view when no book opener is set', async () => {
+        it('lands nowhere and lets no neighbour go when no book opener is set', async () => {
+            await openAtAsync(3);
             const active = findSlotView(FoliateSlotRoleEnum.Active);
+            // A reader that never set one, as before `main`.
+            coordinator.setBookOpener(undefined as never);
 
             await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(false);
 
-            expect([findSlotView(FoliateSlotRoleEnum.Active), listSlotRoles()]).toEqual([active, SLOT_ROLES]);
+            expect([findSlotView(FoliateSlotRoleEnum.Active), coordinator.getPrevSlotState(), coordinator.getNextSlotState()])
+                .toEqual([active, FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready]);
         });
     });
 

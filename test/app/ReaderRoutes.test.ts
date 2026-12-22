@@ -1508,6 +1508,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             containerWidth: number = 1440;
             /** The width our foliate fork keeps for a file it caps at one column; null when none is capped. */
             uncappedSize: number | null = null;
+            /** Whether the file in view is capped, when the paginator keeps an uncapped width. */
+            isCapped: boolean = true;
 
             constructor(declared: Partial<SpreadLayout> = {}) {
                 Object.assign(this, declared);
@@ -1515,7 +1517,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         }
 
         function canRenderSpreadWith({
-            shadow, top, container, maxInlineSize, containerWidth, uncappedSize,
+            shadow, top, container, maxInlineSize, containerWidth, uncappedSize, isCapped,
         }: SpreadLayout): boolean | null {
             const host = document.createElement('div');
             const shadowRoot = host.attachShadow({ mode: 'open' });
@@ -1524,7 +1526,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 topElement.id = 'top';
             }
             topElement.style.setProperty('--_max-inline-size', maxInlineSize);
-            if (uncappedSize !== null) {
+            if (uncappedSize !== null && isCapped) {
                 // A file capped at one column: the container shrank to it.
                 topElement.style.setProperty('--_max-column-count-spread', '1');
             }
@@ -1561,6 +1563,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             ['room for one', 720, false],
         ])('a file capped at one column reads the room the container had before the cap: %s', (_, uncappedSize, canSpread) => {
             expect(canRenderSpreadWith(new SpreadLayout({ containerWidth: 720, uncappedSize }))).toBe(canSpread);
+        });
+
+        it('a file not capped reads the container itself, whatever width the paginator kept', () => {
+            expect(canRenderSpreadWith(new SpreadLayout({ containerWidth: 720, uncappedSize: 1440, isCapped: false })))
+                .toBe(false);
         });
 
         it.each([

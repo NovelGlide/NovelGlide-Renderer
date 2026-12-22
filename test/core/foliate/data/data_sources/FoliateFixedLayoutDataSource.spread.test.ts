@@ -82,6 +82,15 @@ describe('FoliateFixedLayoutDataSource', () => {
             expect(finder.findSpreadKey(sectionIndex)).toBe(key);
         });
 
+        it.each([
+            ['right to left it joins the page before it, on its left', PageDirectionEnum.Rtl, [0, 1, 1]],
+            ['left to right it starts a spread of its own', PageDirectionEnum.Ltr, [0, 1, 2]],
+        ])('a page marked for the left after a lone page: %s', (_name, dir, keys) => {
+            const book = openBook(3, dir, SpreadGroupingEnum.Both, [null, null, PageSpreadPlacementEnum.Left]);
+
+            expect(book.sections.map((_, index) => finder.findSpreadKey(index))).toEqual(keys);
+        });
+
         it('[S10] a page at a time: every section is the key of its own spread', () => {
             const book = openBook(PAIRED_PAGE_COUNT, PageDirectionEnum.Ltr, SpreadGroupingEnum.None);
 

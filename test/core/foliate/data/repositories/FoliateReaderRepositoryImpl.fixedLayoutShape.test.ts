@@ -259,6 +259,21 @@ describe('how a fixed-layout book groups its pages', () => {
             expect(consoleError).toHaveBeenCalledWith('[FixedLayout] regroup failed:', expect.any(Error));
             expect(findViewInViewport()).toBe(page.findActiveView());
         });
+
+        it('asks again after a page that could not be opened again: the shape it failed to take is not kept', async () => {
+            await openOnSectionTwoAsync();
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const opening = page.openBookAsync.getMockImplementation()!;
+            page.openBookAsync.mockRejectedValueOnce(new Error('refused'));
+            ask(2);
+            await page.settleAsync();
+            page.openBookAsync.mockImplementation(opening);
+
+            ask(2);
+            await page.settleAsync();
+
+            expect(findViewInViewport()).not.toBe(page.findActiveView());
+        });
     });
 
     describe('a change before a page is shown', () => {

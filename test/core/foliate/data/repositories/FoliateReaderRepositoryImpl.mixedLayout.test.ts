@@ -2,6 +2,7 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
+import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import { ReaderPage } from '../../../../support/ReaderPage';
 import { FakeFoliateRenderer } from '../../../../support/FakeFoliateViewElement';
 import {
@@ -42,14 +43,25 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
     /** The document a paginator shows for each section it goes to; none for a section not named. */
     let sectionDocs = new Map<number, Document>();
 
+    /** The errors a listener threw while a test ran, which the page would report. */
+    const uncaught: unknown[] = [];
+
+    function collectUncaught(event: ErrorEvent): void {
+        uncaught.push(event.error);
+        event.preventDefault();
+    }
+
     beforeEach(() => {
         sectionDocs = new Map();
+        uncaught.length = 0;
+        window.addEventListener('error', collectUncaught);
         page.setUp();
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
+        window.removeEventListener('error', collectUncaught);
         page.tearDown();
     });
 
@@ -67,16 +79,34 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
                 return;
             }
             view.book = book as never;
-            const renderer = Object.assign(new FakeFoliateRenderer(), { render: jest.fn() });
+            const renderer = Object.assign(new FakeFoliateRenderer(), {
+                render: jest.fn(),
+                shadowRoot: createScrollContainerRoot(),
+            });
             renderer.goTo.mockImplementation(async (target: { index: number }) => {
                 const doc = sectionDocs.get(target.index);
                 renderer.getContents.mockReturnValue(doc === undefined ? [] : [{ index: target.index, doc }]);
+                if (doc !== undefined) {
+                    view.dispatchEvent(new CustomEvent('load', { detail: { doc, index: target.index } }));
+                }
             });
             view.renderer = renderer as never;
             view.goLeft.mockResolvedValue(undefined);
             view.goRight.mockResolvedValue(undefined);
+            view.goTo.mockResolvedValue(undefined as never);
         });
         return view;
+    }
+
+    /** A paginator's shadow root: its scrolling `#container`, whose scroll offsets a test sets. */
+    function createScrollContainerRoot(): ShadowRoot {
+        const root = document.createElement('div').attachShadow({ mode: 'open' });
+        const container = document.createElement('div');
+        container.id = 'container';
+        Object.defineProperty(container, 'scrollLeft', { value: 0, writable: true });
+        Object.defineProperty(container, 'scrollTop', { value: 0, writable: true });
+        root.appendChild(container);
+        return root;
     }
 
     /**
@@ -87,7 +117,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
     function buildBook(layouts: string[], dir: string, book: BookTraits = {}): FakeFixedLayoutBook {
         const sections = layouts.map((layout, index) => Object.assign(
             new FakeFixedLayoutSection(String(index)),
-            { layout, linear: book.nonLinear?.includes(index) ? 'no' : undefined },
+            // Every file the same size: a fraction of the book lands in the file that share of the way in.
+            { layout, linear: book.nonLinear?.includes(index) ? 'no' : undefined, size: 1000 },
         ));
         const fakeBook = new FakeFixedLayoutBook(sections, dir as PageDirectionEnum);
         Object.assign(fakeBook.rendition, { layout: 'reflowable' });
@@ -253,6 +284,18 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
         return doc;
     }
 
+    /**
+     * Whether the opened book turns right to left, whether the reader went
+     * on to show its start (foliate's `init`), and the errors a listener threw.
+     */
+    function readOpening(): [boolean, boolean, unknown[]] {
+        return [
+            page.graph.foliateReaderRepository.isRightToLeft,
+            findViewInViewport().init.mock.calls.length > 0,
+            [...uncaught],
+        ];
+    }
+
     describe('the page direction of a book that names none', () => {
         it.each([
             ['vertical-rl text', 'writing-mode: vertical-rl', true],
@@ -263,7 +306,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
 
             await openAsync(LAYOUTS, '');
 
-            expect(page.graph.foliateReaderRepository.isRightToLeft).toBe(isRightToLeft);
+            expect(readOpening()).toEqual([isRightToLeft, true, []]);
         });
 
         it('skips a file out of the reading order', async () => {
@@ -272,23 +315,23 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
 
             await openAsync(LAYOUTS, '', { nonLinear: [0] });
 
-            expect(page.graph.foliateReaderRepository.isRightToLeft).toBe(false);
+            expect(readOpening()).toEqual([false, true, []]);
         });
 
         it('reads left to right when the file shows no document, or one with no window or no body', async () => {
             const noWindow = document.implementation.createHTMLDocument('');
             const noBody = createStyledDocument('writing-mode: vertical-rl');
             noBody.documentElement.removeChild(noBody.body);
-            const results: boolean[] = [];
+            const results: unknown[] = [];
             for (const doc of [null, noWindow, noBody]) {
                 sectionDocs = doc === null ? new Map() : new Map([[0, doc]]);
                 await openAsync(LAYOUTS, '');
-                results.push(page.graph.foliateReaderRepository.isRightToLeft);
+                results.push(readOpening());
                 page.tearDown();
                 page.setUp();
             }
 
-            expect(results).toEqual([false, false, false]);
+            expect(results).toEqual(Array(3).fill([false, true, []]));
         });
 
         it('reads left to right, laying no file out, when every reflowed file is out of the reading order', async () => {
@@ -322,7 +365,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
         ])('at %s', async (_label, traits, isFixedLayout) => {
             await openAsync(LAYOUTS, 'ltr', traits as BookTraits);
 
-            expect(findViewInViewport().isFixedLayout).toBe(isFixedLayout);
+            expect([findViewInViewport().isFixedLayout, findViewInViewport().init.mock.calls])
+                .toEqual([isFixedLayout, [[{ showTextStart: true }]]]);
         });
 
         it('at the first file when every file is out of the reading order', async () => {
@@ -479,6 +523,197 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
 
             expect([textDoc, pageDoc].map((doc) => doc.documentElement.classList.contains('reader-justified')))
                 .toEqual([true, false]);
+        });
+    });
+    describe('a file read in a temporary view', () => {
+        it('shows a page of a book grouped in pairs on its own', async () => {
+            jest.spyOn(page.findActiveView(), 'getBoundingClientRect').mockReturnValue({ width: 1000 } as DOMRect);
+            page.graph.foliateReaderRepository.setMaxColumnCount(2);
+            await openAsync();
+            page.graph.foliatePreloadDataSource.discardNeighbourSlots();
+
+            await page.graph.foliateReaderRepository.readLaidOutSectionAsync(2, () => undefined);
+
+            const temporary = page.views.find((view) => view.getAttribute('data-slot') === 'temporary')!;
+            expect(temporary.book.rendition.spread).toBe('none');
+        });
+    });
+
+    describe('the selection scroll lock', () => {
+        /** The scrolling container of the paginator [view] shows. */
+        function findContainer(view: FakeFixedLayoutView): HTMLElement {
+            return (view.renderer as unknown as { shadowRoot: ShadowRoot }).shadowRoot.getElementById('container')!;
+        }
+
+        it('follows the reader into a view opened afresh, and lets the old one go', async () => {
+            await openAsync();
+            const oldContainer = findContainer(findViewInViewport());
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+            await page.graph.flutter.sendGotoAsync('3');
+            await settleRoundsAsync();
+            const view = findViewInViewport();
+            const container = findContainer(view);
+            const doc = page.createSectionDocument();
+            Object.assign(doc, { getSelection: () => ({ type: 'Range' }) });
+            page.loadSectionIn(view, doc, 3);
+
+            container.scrollLeft = 50;
+            container.dispatchEvent(new Event('scroll'));
+            const pinned = container.scrollLeft;
+            container.scrollLeft = 50;
+            oldContainer.dispatchEvent(new Event('scroll'));
+
+            expect([pinned, container.scrollLeft]).toEqual([0, 50]);
+        });
+    });
+
+    describe('a relocate that names no section on a page', () => {
+        it('counts no page: one of one', async () => {
+            await openAsync();
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+
+            findViewInViewport().dispatchEvent(new CustomEvent('relocate', {
+                detail: { cfi: 'epubcfi(/6/4)', fraction: 0.4 },
+            }));
+            await settleRoundsAsync();
+
+            expect(findLatestState()).toEqual(expect.objectContaining({ chapterCurrentPage: 1, chapterTotalPage: 1 }));
+        });
+    });
+
+    describe('a turn a slot holds', () => {
+        it('takes the slot over and turns no further', async () => {
+            await openAsync();
+            await page.graph.flutter.sendGotoAsync('3');
+            await settleRoundsAsync();
+            const textView = findViewInViewport();
+            const renderer = textView.renderer as unknown as FakeFoliateRenderer;
+            renderer.pages = 4;
+            renderer.page = 2;
+            await relocateAsync(textView, 3);
+            await page.graph.foliatePreloadDataSource.startPreloadNextAsync(3);
+            await settleRoundsAsync();
+
+            await page.graph.flutter.sendNextPageAsync();
+            await settleRoundsAsync();
+
+            const view = findViewInViewport();
+            expect([view === textView, textView.goRight.mock.calls.length, view.renderer!.goTo.mock.calls.length])
+                .toEqual([false, 0, 2]);
+        });
+
+        it('on the last page of a book that ends in pages turns through foliate', async () => {
+            await openAsync(['reflowable', 'pre-paginated']);
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+            const pagesView = findViewInViewport();
+            await relocateAsync(pagesView, 1);
+            page.graph.foliatePreloadDataSource.discardNeighbourSlots();
+
+            await page.graph.flutter.sendNextPageAsync();
+            await settleRoundsAsync();
+
+            expect([findViewInViewport(), pagesView.goRight.mock.calls.length]).toEqual([pagesView, 1]);
+        });
+    });
+
+    describe('a link in the text', () => {
+        /** Taps a link to [href] in the view in viewport, as foliate's \`link\` event reports it. */
+        async function tapLinkAsync(href: string): Promise<void> {
+            // foliate's view relays a link only from a document it loaded.
+            page.loadSectionIn(findViewInViewport(), page.createSectionDocument(), 0);
+            const a = document.createElement('a');
+            findViewInViewport().dispatchEvent(new CustomEvent('link', { detail: { a, href }, cancelable: true }));
+            await settleRoundsAsync();
+        }
+
+        it('to a page opens it in a new view', async () => {
+            await openAsync();
+            const textView = findViewInViewport();
+            findViewInViewport().resolveNavigation.mockImplementation((href: unknown) => ({ index: Number(href) }));
+
+            await tapLinkAsync('2');
+
+            expect([findViewInViewport() === textView, findViewInViewport().isFixedLayout]).toEqual([false, true]);
+        });
+
+        it.each([
+            ['foliate cannot resolve', null],
+            ['resolves outside the reading order', { index: -1 }],
+        ])('that foliate %s is handed to foliate in place', async (_label, resolved) => {
+            await openAsync();
+            const textView = findViewInViewport();
+            textView.resolveNavigation.mockReturnValue(resolved);
+
+            await tapLinkAsync('missing.xhtml');
+
+            expect([findViewInViewport(), textView.goTo.mock.calls]).toEqual([textView, [['missing.xhtml']]]);
+        });
+    });
+
+    describe('a jump the host asks for', () => {
+        it('to an href foliate resolves to a page opens it in a new view', async () => {
+            await openAsync();
+            const textView = findViewInViewport();
+            textView.resolveNavigation.mockImplementation((href: unknown) => (href === 'page.xhtml' ? { index: 1 } : null));
+
+            await page.graph.flutter.sendGotoAsync('page.xhtml');
+            await settleRoundsAsync();
+
+            expect([findViewInViewport() === textView, findViewInViewport().isFixedLayout]).toEqual([false, true]);
+        });
+
+        it('to a fraction of the book that lands on a page opens it in a new view', async () => {
+            await openAsync();
+            const textView = findViewInViewport();
+
+            await page.graph.flutter.sendGotoAsync('0.5');
+            await settleRoundsAsync();
+
+            expect([findViewInViewport() === textView, findViewInViewport().isFixedLayout]).toEqual([false, true]);
+        });
+
+        it('says so when the file cannot be laid out', async () => {
+            await openAsync();
+            const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+            page.openBookAsync.mockRejectedValue(new Error('refused'));
+
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+
+            expect(log).toHaveBeenCalledWith('[Goto] FAILED: section index fallback could not lay the file out');
+        });
+    });
+
+    describe('a change of shape', () => {
+        it('before the book opens asks for no regroup', async () => {
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+            page.graph.foliateReaderRepository.setMaxColumnCount(2);
+            await settleRoundsAsync();
+
+            expect(error).not.toHaveBeenCalled();
+        });
+
+        it('with text in view lets the neighbours go and keeps the view, and the pages open in the new shape', async () => {
+            await openAsync();
+            const textView = findViewInViewport();
+            jest.spyOn(textView, 'getBoundingClientRect').mockReturnValue({ width: 1000 } as DOMRect);
+            await page.graph.foliatePreloadDataSource.startPreloadNextAsync(0);
+            await settleRoundsAsync();
+            const nextState = page.graph.foliatePreloadDataSource.getNextSlotState();
+
+            page.graph.foliateReaderRepository.setMaxColumnCount(2);
+            await settleRoundsAsync();
+            const states = [nextState, page.graph.foliatePreloadDataSource.getNextSlotState()];
+            await page.graph.flutter.sendGotoAsync('1');
+            await settleRoundsAsync();
+
+            expect([states, findViewInViewport().book.rendition.spread])
+                .toEqual([[FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Idle], 'both']);
+            expect(textView.close).not.toHaveBeenCalledWith(expect.anything());
         });
     });
 });

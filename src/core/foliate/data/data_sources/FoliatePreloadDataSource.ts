@@ -1004,9 +1004,9 @@ export class FoliatePreloadDataSource {
 
     /** Whether section [index] of the open book is laid out as pages. */
     private _isFixedLayoutSection(index: number | null): boolean {
-        // No section (a slot that holds none) is in no book.
+        // No section (a slot that holds none) names no file.
         return this._foliateFixedLayoutDataSource.isFixedLayoutSection(
-            this._activeSlot.view.book, index ?? -1,
+            this._activeSlot.view.book, index ?? Number.NaN,
         );
     }
 
