@@ -162,7 +162,10 @@ container wires the page.
   geometry, the time a re-layout takes to settle and the patches foliate
   needs, behind `FoliateReaderRepositoryImpl` and its data sources. `core/`
   imports no feature (`module-boundary`), so it knows no Flutter message and
-  no Service.
+  no Service. A book may mix fixed-layout and reflowed files, and a view lays
+  out only one kind, so a move across them opens a view afresh (#43): a
+  Service asks `isFixedLayoutDocument(doc)` what a document is;
+  `isFixedLayout` says only what the view in viewport shows.
 - The repository tells one listener per moment, seven setters
   (`setDocumentLoadedListener`, `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
@@ -251,5 +254,5 @@ the next number here and there, and delete both for code that's gone.
 40. `view.close()` throws on a view with no inner view
 41. Voice slots are whole sections kept for read-aloud
 42. A tap's caret lands in text the reader can't see
-43. A fixed-layout (pre-paginated) book is shown by foliate's `FixedLayout`, which is no paginator
+43. A fixed-layout (pre-paginated) file is shown by foliate's `FixedLayout`, which is no paginator
 44. The floor is iOS 15.0, and parts of it are only checked, not run

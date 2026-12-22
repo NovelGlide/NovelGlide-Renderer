@@ -169,7 +169,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     comes to hold the same section, and all at once on
     `readAloudClearHighlight` (`releaseVoiceSections`); pausing keeps them.
     `swapToSectionAsync` brings one into viewport as it stands. A fixed-layout
-    book keeps none (`followVoiceSection` records nothing there, #43). They are in
+    file is never kept as one, in a mixed book too: the voice reads it in a
+    temporary view (#43). They are in
     `_listAllSlots()`, so every style, column-count and inline-size broadcast,
     root-class toggle and `getAllLoadedContents` pass includes them: up to
     two more documents in memory, re-laid out on each layout change, and two
@@ -180,7 +181,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     too. `LookupService` looks up only a text node that
     `BookTextBlockDataSource.isVisibleOnPage` passes and no `inert` ancestor
     holds; any other tap is a tap on empty space.
-43. **A fixed-layout (pre-paginated) book is shown by foliate's `FixedLayout`,
+43. **A fixed-layout (pre-paginated) file is shown by foliate's `FixedLayout`,
     which is no paginator.** foliate's `View.open` picks `foliate-fxl` when
     `book.rendition.layout` is `pre-paginated`, so the bundle holds
     `fixed-layout.js` (`app/index.js` imports it once; `core/` must not, as it
@@ -189,16 +190,39 @@ entry, give a new one the next number, and delete entries for code that's gone.
     writing mode, `atStart`, `setStyles` or overlayer; its `getContents()` holds
     `{doc}` only; a spread is a pair of frames scaled by a CSS `transform`, one
     of them an SVG with no `body` when a spine item is a picture.
-    `FoliateReaderRepository.isFixedLayout` (`view.isFixedLayout`) tells it.
+    `FoliateReaderRepository.isFixedLayout` (`view.isFixedLayout`) tells it
+    for the view in viewport, `isFixedLayoutDocument` for a document.
+    - **A book may mix the two.** Our foliate fork gives each section its
+      itemref's `layout` and `spread`. foliate shows one layout per view, so
+      every view opens a fresh `EPUB` whose `rendition.layout` is that of
+      the file it opens at (`FoliateFixedLayoutDataSource.prepareBook`), and
+      a move across the two layouts opens the target file afresh in the next
+      slot and swaps it in (`_moveAsync`, `reopenAtAsync`). A book of one
+      layout still moves in place as foliate moves it. The page direction of
+      a mixed book is decided once, at open: the book's
+      `page-progression-direction`, else the writing mode of its first
+      reflowed file (`_decideMixedBookDirectionAsync`); it becomes every
+      slot's `book.dir` and goes to the host as `setState.isRtl`. A book of
+      one layout keeps its own rule. Our fork's paginator caps a file marked
+      `page-spread-center` or `rendition:spread-none` at one column
+      (`--_max-column-count-spread` on `#top`; `uncappedSize` keeps the room
+      `canRenderSpread` reads) and puts a blank column before a file whose
+      `page-spread-*` mark asks for the other side.
     - **`core/foliate/` makes it look like a paginator.** The reader chooses one
       page or a pair, never the book (`FoliateFixedLayoutDataSource.decideShape`): a
       pair when `setMaxColumnCount` asked for two and the width passes the
-      paginator's own test; a change closes the view and opens the book again
-      in the new shape on the same section (`_reshapeFixedLayoutAsync`, under
-      the page-move lock). `setState` keeps its fields: the page is the spread,
-      the chapter the run of sections the table of contents marks
+      paginator's own test. The spreads are the fork's `getSpreads` over the
+      whole book, kept as a table keyed by section index
+      (`buildSpreadTable`): a reflowed file ends a spread and is in none, and
+      two centered pages in a row are a spread each. `FixedLayout` builds its
+      spreads only when it opens a book, so a change of shape rebuilds the
+      table and opens the page in view afresh in a new view, on the same
+      section (`_reshapeFixedLayoutAsync`, under the page-move lock).
+      `setState` keeps its fields: the page is the spread, the chapter the
+      chapter's own fixed-layout spreads, as the table of contents marks it
       (`FoliateFixedLayoutDataSource.findChapterStartsAsync`), `bookFraction` 1
-      on the last spread (`FoliateFixedLayoutDataSource.findPlace`), and
+      on the last spread of a book of pages only and foliate's own in a mixed
+      book (`FoliateFixedLayoutDataSource.findPlace`), `isFixedLayout` true, and
       `pageCfis` lists the CFI of each page the spread shows, as `startCfi`
       names its first page only, so a host can tell a bookmark on the second
       page of a pair is in view.
@@ -211,13 +235,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
       and the chapter hang on the side it was entered from; recheck it when
       you merge upstream. The previous and next spreads are preloaded,
       keyed by the spread's smallest section index (every `sectionIndex`
-      `FoliatePreloadDataSource` stores is such a key), and a turn swaps the
-      slot in the direction the book's `dir` gives; a change of shape drops
-      both. No voice slot (#41): the voice reads past the neighbours in a
+      `FoliatePreloadDataSource` stores is such a key; a reflowed file is its
+      own), the neighbours of the whole book's reading order
+      (`findNeighbourKey`), and a turn swaps the slot in the direction the
+      book's `dir` gives; a change of shape drops both. No voice slot (#41): the voice reads past the neighbours in a
       temporary view (`showAlone`). No start-page realign (#13) or
       re-columnize (#23); the column setters start no layout settle of their
       own.
-    - **Each feature keeps its own rule.** Pointer coordinates and range rects
+    - **Each feature keeps its own rule, per document.** Pointer coordinates and range rects
       are in the frame's px, so a distance in screen px is the scale times it
       (`FoliateFixedLayoutDataSource.readFrameScale`). Image tap (#18) needs a primary pointer, a
       hold under 500 ms and a move within 10 screen px on a fixed-layout page

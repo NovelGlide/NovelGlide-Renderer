@@ -184,3 +184,21 @@ describe('FoliateFixedLayoutDataSource', () => {
         });
     });
 });
+
+describe('FoliateFixedLayoutDataSource.findFractionTarget', () => {
+    /** A book whose sections are [sizes] bytes long, as foliate's `EPUB` sizes them. */
+    function buildBook(sizes: number[]): FoliateBook {
+        return { sections: sizes.map((size) => ({ size, linear: 'yes' })) } as never;
+    }
+
+    it.each([
+        [0, 0, 0],
+        [0.5, 1, 0.5],
+        [1, 2, 1],
+    ])('finds %p of the book in section %i, %p of the way into it, by size as foliate does', (fraction, index, anchor) => {
+        const target = new FoliateFixedLayoutDataSource().findFractionTarget(buildBook([1000, 2000, 1000]), fraction);
+
+        expect(target.index).toBe(index);
+        expect(target.anchor).toBeCloseTo(anchor);
+    });
+});
