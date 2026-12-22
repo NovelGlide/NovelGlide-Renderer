@@ -21,17 +21,20 @@ import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSigna
  * bridge handlers, broadcasts the reader's settings to every slot but the
  * temporary view, and swaps a slot into viewport across a section's edge.
  *
- * On a fixed-layout book the unit of a slot is a spread, and every
- * `sectionIndex` the coordinator keeps is the key of one: the smallest index
- * of the sections the spread holds (`FoliateFixedLayoutDataSource.findSpreadKey`).
- * A section index that comes from outside is turned into its key first.
+ * Each slot shows one file the way the file is laid out: its view
+ * opens a book readied for that file, so a book that mixes reflowed and
+ * fixed-layout files has views of both kinds. For a fixed-layout file the
+ * unit of a slot is a spread, and every `sectionIndex` the coordinator keeps
+ * is the key of one: the smallest index of the sections the spread holds
+ * (`FoliateFixedLayoutDataSource.findSpreadKey`). A section index that comes
+ * from outside is turned into its key first; a reflowed file's key is its index.
  */
 export class FoliatePreloadDataSource {
     private _activeSlot: FoliatePreloadSlotEntity;
     private _prevSlot: FoliatePreloadSlotEntity;
     private _nextSlot: FoliatePreloadSlotEntity;
-    private _openBookAsync: (() => Promise<EpubBook>) | null = null;
-    private _openTemporaryBookAsync: (() => Promise<EpubBook>) | null = null;
+    private _openBookAsync: ((index: number) => Promise<EpubBook>) | null = null;
+    private _openTemporaryBookAsync: ((index: number) => Promise<EpubBook>) | null = null;
     private _slotCreatedListeners: Array<(view: View) => void> = [];
 
     /**
@@ -99,12 +102,14 @@ export class FoliatePreloadDataSource {
     }
 
     /**
-     * Stores how to build a new `EPUB` of the open book, so each preload
-     * slot opens its own on demand: one `EPUB` opened into several views
-     * gathers a paginator `transformTarget` listener per open. FoliateReaderRepositoryImpl
-     * calls this once, after opening the book on the active slot.
+     * Stores how to build a new `EPUB` of the open book readied for a view
+     * that shows section [index], so each preload slot opens its own on
+     * demand: one `EPUB` opened into several views gathers a paginator
+     * `transformTarget` listener per open, and a view's renderer is picked by
+     * the layout of the file it opens on. FoliateReaderRepositoryImpl calls
+     * this once, after opening the book on the active slot.
      */
-    public setBookOpener(openBookAsync: () => Promise<EpubBook>): void {
+    public setBookOpener(openBookAsync: (index: number) => Promise<EpubBook>): void {
         this._openBookAsync = openBookAsync;
     }
 
@@ -115,7 +120,7 @@ export class FoliatePreloadDataSource {
      * kept up (gotcha #43). A temporary view opens with the book opener until
      * this is called.
      */
-    public setTemporaryBookOpener(openBookAsync: () => Promise<EpubBook>): void {
+    public setTemporaryBookOpener(openBookAsync: (index: number) => Promise<EpubBook>): void {
         this._openTemporaryBookAsync = openBookAsync;
     }
 
@@ -153,13 +158,16 @@ export class FoliatePreloadDataSource {
      * no cache here: the class is set at doc-load (where `TextStyleService` reads
      * its live field), not pushed at preload-open. IDLE / unloaded slots
      * are skipped and covered by that load-time re-apply, so the toggle
-     * converges for any toggle/load interleaving.
+     * converges for any toggle/load interleaving. A page laid out as one is
+     * shown as the book drew it and takes no class (gotcha #43).
      */
     public broadcastRootClass(className: string, isOn: boolean): void {
         for (const slot of this._listAllSlots()) {
             const contents = slot.view.renderer?.getContents();
             if (contents) {
-                for (const { doc } of contents) {
+                const textContents = contents
+                    .filter(({ index }) => !this._isFixedLayoutSection(index));
+                for (const { doc } of textContents) {
                     doc.documentElement.classList.toggle(className, isOn);
                 }
             }
@@ -358,13 +366,6 @@ export class FoliatePreloadDataSource {
      * section it already reads changes nothing.
      */
     public followVoiceSection(index: number): void {
-        // A fixed-layout book keeps no voice slot: a slot is a candidate to
-        // swap into viewport, and one opened in another shape than the view's
-        // would show a page where a pair is held. What the voice reads past
-        // the neighbours is read in a temporary view (gotcha #41, #43).
-        if (this._activeSlot.view.isFixedLayout) {
-            return;
-        }
         this._voiceSectionIndex = index;
         this._releaseUnneededVoiceSlots();
     }
@@ -416,7 +417,7 @@ export class FoliatePreloadDataSource {
      */
     public async swapToSectionAsync(
         sectionIndex: number | null,
-        anchor: ((doc: Document) => Element | Range | number | undefined) | null,
+        anchor: unknown,
     ): Promise<boolean> {
         const newActive = this._findReadySlot(
             [this._nextSlot, this._prevSlot, ...this._voiceSlots],
@@ -428,6 +429,33 @@ export class FoliatePreloadDataSource {
         await this._swapAsync(newActive);
         await newActive.view.renderer.goTo({ index: sectionIndex, anchor });
         return true;
+    }
+
+    /**
+     * Brings section [sectionIndex] into view in a view opened afresh for its
+     * file and turns it to [anchor], resolving whether it landed: the way to
+     * a file laid out another way than the one in view, which foliate cannot
+     * show in place. The neighbours are let go first (they were the old
+     * view's) and the view is laid out off-screen in the next slot, then
+     * swapped in as a preloaded one is; the view it replaces leaves as a
+     * swapped-out one does, closed only if it ever laid a section out
+     * (`_disposeSlotView`). False, touching no view in viewport, when no book
+     * opener is set or the layout fails: the caller goes on in place.
+     */
+    public async reopenAtAsync(
+        sectionIndex: number,
+        anchor: unknown,
+    ): Promise<boolean> {
+        const openBookAsync = this._openBookAsync;
+        if (!openBookAsync) return false;
+        this.discardNeighbourSlots();
+        await this._preloadSectionAsync(
+            this._nextSlot,
+            openBookAsync,
+            this._findSlotKey(sectionIndex),
+            1,
+        );
+        return this.swapToSectionAsync(sectionIndex, anchor);
     }
 
     /**
@@ -482,6 +510,18 @@ export class FoliatePreloadDataSource {
     }
 
     /**
+     * Runs [read] on section [index] laid out in a temporary view, whatever
+     * other view holds it: the one way to read a file before the view in
+     * viewport has a book, as when a book's page direction is decided at open.
+     */
+    public readInTemporaryViewAsync<T>(
+        index: number,
+        read: (doc: Document) => T | Promise<T>,
+    ): Promise<T> {
+        return this._readInTemporaryViewAsync(index, read);
+    }
+
+    /**
      * Registers a handler called once for every existing slot view and
      * once per future slot view (when the coordinator creates a new
      * slot after a swap). `FoliateReaderRepositoryImpl` uses this to install `relocate` /
@@ -516,7 +556,6 @@ export class FoliatePreloadDataSource {
         const oldActive = this._activeSlot;
         const newIndex = newActive.sectionIndex;
         const isTurnBack = newActive === this._prevSlot;
-        const isTurnForward = newActive === this._nextSlot;
         const swappedOut = new FoliatePreloadSlotEntity(
             oldActive.view,
             FoliateSlotStateEnum.Ready,
@@ -533,16 +572,20 @@ export class FoliatePreloadDataSource {
         // assigning attributes in one job commits every transform change
         // in the same style recalc / paint cycle.
         newActive.view.setAttribute('data-slot', FoliateSlotRoleEnum.Active);
-        const prevIndex = this._findAdjacentKey(newIndex, -1);
-        const nextIndex = this._findAdjacentKey(newIndex, 1);
-        const newPrevSlot = isTurnForward ? swappedOut : this._findReadySlot(candidates, prevIndex);
-        const newNextSlot = isTurnBack ? swappedOut : this._findReadySlot(candidates, nextIndex);
         this._activeSlot = new FoliatePreloadSlotEntity(
             newActive.view,
             FoliateSlotStateEnum.Active,
             newIndex,
             null,
         );
+        // The neighbours of the view now in viewport, found once it is.
+        const prevIndex = this._findAdjacentKey(newIndex, -1);
+        const nextIndex = this._findAdjacentKey(newIndex, 1);
+        // The view swapped out stays beside the new one only when it holds a
+        // neighbour of it: a view opened afresh for another file's layout
+        // comes in through the next slot from anywhere in the book.
+        const newPrevSlot = this._findReadySlot(candidates, prevIndex);
+        const newNextSlot = this._findReadySlot(candidates, nextIndex);
         this._prevSlot = this._placeSlot(newPrevSlot, FoliateSlotRoleEnum.Prev);
         this._nextSlot = this._placeSlot(newNextSlot, FoliateSlotRoleEnum.Next);
         this._voiceSlots = voiceSlots.filter(
@@ -580,6 +623,7 @@ export class FoliatePreloadDataSource {
         candidates: FoliatePreloadSlotEntity[],
         index: number | null,
     ): FoliatePreloadSlotEntity | null {
+        if (index === null) return null;
         return candidates.find((candidate) => (
             candidate.state === FoliateSlotStateEnum.Ready && candidate.sectionIndex === index
         )) ?? null;
@@ -644,7 +688,7 @@ export class FoliatePreloadDataSource {
      */
     private async _preloadSectionAsync(
         slot: FoliatePreloadSlotEntity,
-        openBookAsync: () => Promise<EpubBook>,
+        openBookAsync: (index: number) => Promise<EpubBook>,
         targetIndex: number,
         dir: 1 | -1,
     ): Promise<void> {
@@ -710,12 +754,12 @@ export class FoliatePreloadDataSource {
      */
     private async _loadSectionAsync(
         slot: FoliatePreloadSlotEntity,
-        openBookAsync: () => Promise<EpubBook>,
+        openBookAsync: (index: number) => Promise<EpubBook>,
         targetIndex: number,
         dir: 1 | -1,
     ): Promise<void> {
         const { load } = slot;
-        await slot.view.open(await openBookAsync());
+        await slot.view.open(await openBookAsync(targetIndex));
         if (slot.load !== load) return;
 
         // Apply the cached book stylesheet, spread mode and
@@ -776,9 +820,9 @@ export class FoliatePreloadDataSource {
      * Null when no slot loads it and no view holds it then.
      */
     private async _loadDocumentInSlotAsync(index: number): Promise<Document | null> {
-        // A fixed-layout book preloads no neighbour for a read: its slots are
-        // kept up by the page turns, in the view's own shape.
-        if (!this._activeSlot.view.isFixedLayout && this.findAdjacentSectionIndex(1) === index) {
+        // A fixed-layout file preloads no neighbour for a read: its slots are
+        // kept up by the page turns.
+        if (!this._isFixedLayoutSection(index) && this.findAdjacentSectionIndex(1) === index) {
             // Not awaited: the preload goes on past the layout to decode the
             // section's images. It logs its own failure; this catch is the
             // same safety net as the post-swap spawn's. A next slot past IDLE
@@ -939,37 +983,31 @@ export class FoliatePreloadDataSource {
     }
 
     /**
-     * The section a turn from [current] in [dir] goes to: on a fixed-layout
-     * book the key of the spread before or after the one [current] is in,
-     * on a reflowed one the nearest section in the reading order. `null`
-     * past either end of the book.
+     * The section a turn from [current] in [dir] goes to, in the reading
+     * order of the whole book: the key of the next fixed-layout spread, or
+     * the next reflowed file (`FoliateFixedLayoutDataSource.findNeighbourKey`),
+     * whatever the view in viewport shows. `null` past either end of the book.
      */
     private _findAdjacentKey(current: number, dir: 1 | -1): number | null {
-        const { view } = this._activeSlot;
-        if (view.isFixedLayout) {
-            return this._foliateFixedLayoutDataSource.findNeighbourSpreadKey(
-                view.renderer,
-                view.book,
-                current,
-                dir,
-            );
-        }
-        return this._findAdjacentLinearIndex(view.book.sections, current, dir);
+        const { book } = this._activeSlot.view;
+        if (!book) return null;
+        return this._foliateFixedLayoutDataSource.findNeighbourKey(book, current, dir);
     }
 
     /**
-     * The key the slots know section [index] by: on a fixed-layout book the
+     * The key the slots know section [index] by: for a fixed-layout file the
      * smallest index in the spread that holds it, [index] itself for a
-     * section no spread holds (no slot holds that one either) and on a
-     * reflowed book.
+     * reflowed file.
      */
     private _findSlotKey(index: number): number {
-        const { view } = this._activeSlot;
-        if (!view.isFixedLayout) {
-            return index;
-        }
-        return this._foliateFixedLayoutDataSource.findSpreadKey(view.renderer, view.book, index)
-            ?? index;
+        return this._foliateFixedLayoutDataSource.findSpreadKey(index) ?? index;
+    }
+
+    /** Whether section [index] of the open book is laid out as pages. */
+    private _isFixedLayoutSection(index: number | null): boolean {
+        const { book } = this._activeSlot.view;
+        return index !== null && book !== undefined
+            && this._foliateFixedLayoutDataSource.isFixedLayoutSection(book, index);
     }
 
     private _findAdjacentLinearIndex(
@@ -1008,7 +1046,11 @@ export class FoliatePreloadDataSource {
     /** Whether section [index] is the one the voice reads or the one after it. */
     private _isVoiceSection(index: number | null): boolean {
         const voice = this._voiceSectionIndex;
-        if (voice === null) return false;
+        // A fixed-layout file keeps no voice slot: a slot is a candidate to
+        // swap into viewport, and one opened in another shape than the
+        // spreads' would show a page where a pair is held. What the voice
+        // reads there is read in a temporary view (gotcha #41, #43).
+        if (voice === null || this._isFixedLayoutSection(index)) return false;
         const { sections } = this._activeSlot.view.book;
         return index === voice || index === this._findAdjacentLinearIndex(sections, voice, 1);
     }

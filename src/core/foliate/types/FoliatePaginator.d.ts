@@ -49,5 +49,15 @@ declare module '@foliate/paginator.js' {
         setAttribute(name: string, value: string): void;
 
         removeAttribute(name: string): void;
+
+        /** The columns a page of the file in view holds (our foliate fork). */
+        columnCount?: number;
+
+        /**
+         * The width (the height in vertical text) a page of the file in view
+         * would have with no cap of its own, as a centered file or one with
+         * no spread has (our foliate fork).
+         */
+        uncappedSize?: number;
     }
 }

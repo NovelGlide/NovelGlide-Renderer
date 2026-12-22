@@ -51,8 +51,32 @@ export interface FoliateReaderRepository {
     /** The `<foliate-view>` in viewport. */
     readonly view: View;
 
-    /** Whether the open book is a fixed-layout one (gotcha #43); false until a book opens. */
+    /**
+     * Whether the file in viewport is laid out as pages (gotcha #43): a book
+     * may lay some files out as pages and others as text. False until a book
+     * opens.
+     */
     readonly isFixedLayout: boolean;
+
+    /**
+     * Whether section [index] of the open book is laid out as pages: its own
+     * itemref says so, or the book does. False past either end of the book.
+     */
+    isFixedLayoutSection(index: number): boolean;
+
+    /**
+     * Whether [doc], a document a view of the open book loaded, is a page laid
+     * out as one: read from the section its view loaded it for, so a preloaded
+     * or temporary view's document is answered for before it is in viewport.
+     */
+    isFixedLayoutDocument(doc: Document): boolean;
+
+    /**
+     * Whether the pages turn from right to left: decided once, at open, for a
+     * book that mixes the two layouts; else the book's declared direction,
+     * or for a reflowed file also its vertical-rl text.
+     */
+    readonly isRightToLeft: boolean;
 
     /**
      * How much the frame [doc] sits in is scaled on screen: what [doc] reports

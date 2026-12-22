@@ -41,6 +41,7 @@ describe('the bridge\'s answers about the page in view', () => {
         view.isFixedLayout = true;
         view.renderer = renderer;
         view.book = new FakeEmptyBook(SPREAD_OF_SECTION.map((_, index) => new FakeBookSection(String(index))));
+        view.book.rendition = { layout: 'pre-paginated' };
         return renderer;
     }
 

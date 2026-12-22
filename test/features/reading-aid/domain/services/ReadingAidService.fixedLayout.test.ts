@@ -71,6 +71,11 @@ class FakeShownReaderRepository {
         this.view = new FakeShownView(new FakeShownPages(contents));
         this.getAllLoadedContents = jest.fn().mockReturnValue(contents);
     }
+
+    /** Every page of the book is laid out the way the book is. */
+    isFixedLayoutDocument(): boolean {
+        return this.isFixedLayout;
+    }
 }
 
 /** A page of text with an overlayer that draws nothing and lists what it was asked. */

@@ -42,6 +42,8 @@ class FakeReader {
         target.documentElement.classList.toggle(name, isOn);
     });
     readonly startLayoutSettleTimer = jest.fn();
+    /** A reflowed book: no page is laid out as one. */
+    readonly isFixedLayoutDocument = jest.fn().mockReturnValue(false);
 }
 
 let frame: HTMLIFrameElement | null = null;

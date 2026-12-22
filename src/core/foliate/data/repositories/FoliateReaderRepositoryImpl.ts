@@ -13,7 +13,9 @@ import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectio
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
 import { FoliateQueuedVoiceMoveEntity } from '../../domain/entities/FoliateQueuedVoiceMoveEntity';
+import { FoliateRegroupError } from '../../domain/exceptions/FoliateRegroupError';
 import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
+import type { FoliateBook } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
 import bookContentCss from '../../../../sass/book-content.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
@@ -38,6 +40,10 @@ import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/F
  * failed to name a chapter, so a file named just `001` is still a chapter.
  */
 const PROGRESS_FRACTION = /^\d*\.?\d+$/;
+
+/** The values of a book's `dir`, the spine's `page-progression-direction`. */
+const RIGHT_TO_LEFT = 'rtl';
+const LEFT_TO_RIGHT = 'ltr';
 
 /**
  * Everything the reader says to foliate and hears from it: the view and its
@@ -116,10 +122,32 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _fixedLayoutSectionIndex: number | null = null;
 
     /**
-     * The index of each chapter's first section of the open fixed-layout
-     * book; none for a book with no table of contents.
+     * The index of each chapter's first section of the open book, kept when
+     * any of its files is laid out as pages; none for a book with no table of
+     * contents.
      */
-    private _fixedLayoutChapterStarts!: number[];
+    private _fixedLayoutChapterStarts: number[] = [];
+
+    /**
+     * The page direction decided once, at open, for a book that lays some
+     * files out as pages and others as text: true right to left. Null for
+     * any other book, which keeps the direction its package document gives.
+     */
+    private _decidedRightToLeft: boolean | null = null;
+
+    /**
+     * Whether the open book lays some files out as pages and others as text:
+     * only such a book has a view opened afresh when the reader moves across
+     * the two. A book of one layout moves as foliate moves it.
+     */
+    private _isMixedLayoutBook: boolean = false;
+
+    /**
+     * The section each loaded document holds, recorded from its `load` before
+     * any listener hears of it: a preloaded or temporary view's document is
+     * asked about before its view is the one in viewport.
+     */
+    private readonly _documentSectionIndexes: WeakMap<Document, number> = new WeakMap();
 
     /** The column count `setMaxColumnCount` last set; null before Flutter has set one. */
     private _requestedColumnCount: number | null = null;
@@ -254,6 +282,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         return this.view.isFixedLayout;
     }
 
+    public isFixedLayoutSection(index: number): boolean {
+        return this._foliateFixedLayoutDataSource.isFixedLayoutSection(this.view.book, index);
+    }
+
+    public isFixedLayoutDocument(doc: Document): boolean {
+        const index = this._documentSectionIndexes.get(doc);
+        return index === undefined
+            ? this.isFixedLayout
+            : this.isFixedLayoutSection(index);
+    }
+
     /** The document of the section in view; null until the first one loads. */
     public get currentContentDoc(): Document | null {
         return this._currentContentDoc;
@@ -327,6 +366,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Opens the book the reader server holds in the view in viewport and applies what was set
      * before it opened, so the first section lays out in the resolved column
      * count rather than a paginator default that would reflow later.
+     *
+     * The view is opened for the file the book's text starts at, laid out as
+     * that file asks; `goToStartAsync` opens it afresh when the place it goes
+     * to is a file laid out the other way.
      */
     public async openBookAsync(): Promise<void> {
         // The book's file list, then a foliate EPUB read through it one entry
@@ -337,13 +380,30 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // internally so prev / next slot events don't leak; per-doc handlers
         // attach exactly once via the handledDocs WeakSet.
         this._foliatePreloadDataSource.addSlotCreatedListener(this._onSlotCreated.bind(this));
+        // Every slot opens an EPUB of its own, over the same loader, readied
+        // for the file it lays out: foliate picks its renderer by the book's
+        // layout at open. A temporary view shows its file on its own.
+        this._foliatePreloadDataSource.setBookOpener(
+            (index: number) => this._openBookForSectionAsync(index),
+        );
+        this._foliatePreloadDataSource.setTemporaryBookOpener(
+            (index: number) => this._openAloneBookAsync(index),
+        );
 
-        const shape = this._decideFixedLayoutShape();
-        await this.view.open(await this._openShapedBookAsync(shape));
-        this._fixedLayoutShape = shape;
-        if (this.isFixedLayout) {
+        this._fixedLayoutShape = this._decideFixedLayoutShape();
+        const book = await this._foliateBookEntryDataSource.openBookAsync();
+        this._isMixedLayoutBook = this._foliateFixedLayoutDataSource.isMixedLayoutBook(book);
+        this._decidedRightToLeft = await this._decideMixedBookDirectionAsync(book);
+        this._foliateFixedLayoutDataSource.prepareBook(
+            book, this._findTextStartIndex(book), this._fixedLayoutShape, this._decidedRightToLeft,
+        );
+        await this.view.open(book);
+        // The book the view holds from now on, which every question below asks.
+        const openBook = this.view.book;
+        this._foliateFixedLayoutDataSource.buildSpreadTable(openBook, this._fixedLayoutShape);
+        if (this._foliateFixedLayoutDataSource.hasFixedLayoutSection(openBook)) {
             this._fixedLayoutChapterStarts = await this._foliateFixedLayoutDataSource
-                .findChapterStartsAsync(this.view.book);
+                .findChapterStartsAsync(openBook);
         }
         // Apply the settings cached before `main` (notably the spread
         // column count set by a pre-`main` `setMaxColumnCount`) to the
@@ -351,39 +411,84 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // Symmetric with the preload slots' own pre-`goTo` cached-settings
         // application.
         this._foliatePreloadDataSource.applyCachedSettingsToActiveView();
-        // Preload slots open their own EPUB of the book, over the same
-        // loader, when the preload trigger fires.
-        this._foliatePreloadDataSource.setBookOpener(
-            () => this._openShapedBookAsync(this._fixedLayoutShape),
-        );
-        this._foliatePreloadDataSource.setTemporaryBookOpener(
-            () => this._openAloneBookAsync(),
-        );
         this._attachSelectionScrollLock();
     }
 
     /**
-     * One more EPUB of the open book, its spreads grouped as [shape] says (a
-     * reflowed book is not touched). Every view opens its own, and a
-     * fixed-layout renderer builds its spreads from the book it is given, so
-     * the preload slots are opened with the shape the active renderer has.
+     * The page direction of [book], a fresh EPUB, decided once for a book
+     * that lays some files out as pages and others as text: the spine's
+     * `page-progression-direction` when it names one, else the writing
+     * direction of the first reflowed file in the reading order, laid out in
+     * a temporary view (vertical-rl or right-to-left text reads right to
+     * left). Null for any other book: it keeps the direction it has always
+     * had, file by file.
      */
-    private async _openShapedBookAsync(shape: FoliateFixedLayoutShapeEnum): Promise<EpubBook> {
+    private async _decideMixedBookDirectionAsync(book: EpubBook): Promise<boolean | null> {
+        const fixedLayoutDataSource = this._foliateFixedLayoutDataSource;
+        if (!this._isMixedLayoutBook) {
+            return null;
+        }
+        if (book.dir === RIGHT_TO_LEFT || book.dir === LEFT_TO_RIGHT) {
+            return book.dir === RIGHT_TO_LEFT;
+        }
+        const index = book.sections.findIndex((section, i) => (
+            section.linear !== 'no' && !fixedLayoutDataSource.isFixedLayoutSection(book, i)
+        ));
+        if (index < 0) {
+            return false;
+        }
+        return this._foliatePreloadDataSource.readInTemporaryViewAsync(
+            index,
+            (doc: Document | null) => this._isReadRightToLeft(doc),
+        );
+    }
+
+    /** Whether [doc]'s text runs right to left: vertical-rl, or right-to-left lines. */
+    private _isReadRightToLeft(doc: Document | null): boolean {
+        if (doc?.body == null) {
+            return false;
+        }
+        const style = doc.defaultView?.getComputedStyle(doc.body);
+        return style?.writingMode === 'vertical-rl' || style?.direction === RIGHT_TO_LEFT;
+    }
+
+    /**
+     * The section [book]'s text starts at, where foliate's `goToTextStart`
+     * goes: the `bodymatter` landmark's file, else the first section in the
+     * reading order.
+     */
+    private _findTextStartIndex(book: FoliateBook): number {
+        const href = book.landmarks
+            ?.find((landmark) => landmark.type.includes('bodymatter') || landmark.type.includes('text'))
+            ?.href;
+        const index = href === undefined ? null : book.resolveHref(href)?.index ?? null;
+        return index ?? Math.max(0, book.sections.findIndex((section) => section.linear !== 'no'));
+    }
+
+    /**
+     * One more EPUB of the open book, readied to show section [index]: laid
+     * out as that file asks, in the book's page direction and, when its pages
+     * are fixed, grouped in the shape the reader's view has now. Every view
+     * opens its own.
+     */
+    private async _openBookForSectionAsync(index: number): Promise<EpubBook> {
         const book = await this._foliateBookEntryDataSource.openBookAsync();
-        this._foliateFixedLayoutDataSource.applyShape(book, shape);
+        this._foliateFixedLayoutDataSource.prepareBook(
+            book, index, this._fixedLayoutShape, this._decidedRightToLeft,
+        );
         return book;
     }
 
     /**
-     * One more EPUB of the open book as a temporary view shows one section
-     * on its own: a fixed-layout book a page at a time, whatever shape the
-     * reader's view has, so only that section is loaded (as the footnote
-     * sheet's view does). Not applied to the book itself: `showAlone` reads
-     * it through a view of it.
+     * One more EPUB of the open book as a temporary view shows section
+     * [index] on its own: a fixed-layout page a page at a time, whatever
+     * shape the reader's view has, so only that section is loaded (as the
+     * footnote sheet's view does). Not applied to the book itself:
+     * `showAlone` reads it through a view of it.
      */
-    private async _openAloneBookAsync(): Promise<EpubBook> {
+    private async _openAloneBookAsync(index: number): Promise<EpubBook> {
         return this._foliateFixedLayoutDataSource.showAlone(
-            await this._foliateBookEntryDataSource.openBookAsync(),
+            await this._openBookForSectionAsync(index),
         );
     }
 
@@ -417,7 +522,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         let isDestinationUnresolved = false;
         if (!destination || !(await this.gotoAsync(destination))) {
             isDestinationUnresolved = Boolean(destination);
-            await this.view.init({ showTextStart: true });
+            await this._jumpAsync(() => this._moveAsync(
+                () => this._findTextStart(),
+                () => this.view.init({ showTextStart: true }),
+            ));
             const cfi = this._currentCfi;
             await this.waitForPaintCommitAsync();
             this._notifyPaintConfirmed(cfi);
@@ -478,20 +586,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         e.preventDefault();
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this.view.goTo(href)).catch((err: unknown) => {
+        this._jumpAsync(() => this._goToHrefAsync(href)).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
         });
     }
 
     private _onLoad(e: Event): void {
         const { doc, index } = (e as CustomEvent<LoadDetail>).detail;
+        this._documentSectionIndexes.set(doc, index);
+        // A file laid out to decide the page direction loads before the view
+        // in viewport has a book: no listener is told of it.
+        if (this.view.book === undefined) return;
 
         // Per-doc handlers attach exactly once. The WeakSet survives
         // doc lifecycle, but discarded slot docs are GC'd along with
         // their iframe.
         if (!this._handledDocs.has(doc)) {
             this._handledDocs.add(doc);
-            if (this.isFixedLayout) {
+            if (this.isFixedLayoutDocument(doc)) {
                 // A fixed-layout page is shown as the book drew it: its `none`
                 // is the author's, not the stretch #12 works around. A bare
                 // image gets the browser's viewport meta taken out here, inside
@@ -731,14 +843,20 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * scrolls by checking for an active Range selection and reset the
      * container to its pre-drag position.
      *
-     * Called once after the view is opened (the container persists
-     * across chapter loads).
+     * Called after the view is opened, and again whenever a view opened
+     * afresh takes the place of the one in viewport (the container persists
+     * across chapter loads within a view). A fixed-layout view has no
+     * container, so no lock.
      */
     private _scrollLockContainer: HTMLElement | null = null;
     private _lockedLeft: number = 0;
     private _lockedTop: number = 0;
+    private readonly _onLockRelocate: EventListener = this._onScrollLockRelocate.bind(this);
+    private readonly _onLockScroll: EventListener = this._onScrollLockScroll.bind(this);
 
     private _attachSelectionScrollLock(): void {
+        this._scrollLockContainer?.removeEventListener('scroll', this._onLockScroll);
+        this._scrollLockContainer = null;
         const renderer = this.view.renderer as HTMLElement;
         const container = renderer.shadowRoot?.getElementById('container');
         if (!container) {
@@ -748,8 +866,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._lockedLeft = container.scrollLeft;
         this._lockedTop = container.scrollTop;
 
-        this.view.addEventListener('relocate', this._onScrollLockRelocate.bind(this));
-        container.addEventListener('scroll', this._onScrollLockScroll.bind(this), { passive: true });
+        // The same function added again to a view is a no-op.
+        this.view.addEventListener('relocate', this._onLockRelocate);
+        container.addEventListener('scroll', this._onLockScroll, { passive: true });
     }
 
     private _onScrollLockRelocate(): void {
@@ -854,7 +973,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             console.warn('[CanRenderSpread] container or --_max-inline-size not ready');
             return null;
         }
-        const containerWidth = container.getBoundingClientRect().width;
+        // A file our foliate fork caps at one page (`page-spread-center`,
+        // `rendition:spread-none`) shrinks the container to one column: the
+        // room there is measured, the paginator keeps it, with no cap.
+        const isCapped = top.style.getPropertyValue('--_max-column-count-spread') !== '';
+        const containerWidth = isCapped
+            ? this.view.renderer.uncappedSize ?? container.getBoundingClientRect().width
+            : container.getBoundingClientRect().width;
         return Math.ceil(containerWidth / maxInlineSize) >= SPREAD_COLUMN_COUNT;
     }
 
@@ -868,8 +993,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * both neighbours are kept preloaded from where it lands.
      */
     private _syncFixedLayoutPosition(detail: RelocateDetail): FoliatePositionEntity {
+        // A book that mixes in reflowed files measures how far in the reader
+        // is by size, as its text pages do (foliate's own fraction).
         const place = this._foliateFixedLayoutDataSource.findPlace(
-            this.view.renderer, this.view.book, this._fixedLayoutChapterStarts,
+            this.view.book,
+            // The section on the side the spread was entered on: its first page.
+            detail.section?.current ?? -1,
+            this._fixedLayoutChapterStarts,
+            this._isMixedLayoutBook ? detail.fraction : null,
         );
         if (place === null) {
             return new FoliatePositionEntity(detail, 1, 1, false, false, []);
@@ -1071,50 +1202,76 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Takes over the section foliate's own turn goes to in reading
      * [direction] from its preload slot, landing where that turn lands: the
      * first page going forward, the last going back (`paginator.#turnPage`).
-     * A reflowed book does it at the section's edge only; every turn of a
-     * fixed-layout book lands on another spread. False when not at the edge
-     * or no slot holds that section READY: the caller turns through foliate,
-     * which lays it out again.
-     *
-     * Assumes ltr book direction in a reflowed book. RTL is not handled yet.
+     * A reflowed file does it at the section's edge only; every turn of a
+     * fixed-layout file lands on another spread. Where no slot holds that
+     * section READY, a turn onto a file laid out the other way goes through
+     * the one way in (foliate's own turn stops at such a file, and
+     * `FixedLayout` skips the reflowed files between its spreads). False when
+     * not at the edge, or when the turn stays among reflowed files and no slot
+     * holds the section: the caller turns through foliate, which lays it out
+     * again.
      */
     private async _tryCrossSectionSwapAsync(
         direction: FoliateTurnDirectionEnum,
     ): Promise<boolean> {
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
-        if (this.isFixedLayout) {
-            return this._foliatePreloadDataSource.swapToSectionAsync(
-                this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1),
-                null,
-            );
+        if (!this.isFixedLayout) {
+            const isAtEdge = isForward
+                ? this._chapterCurrentPage >= this._chapterTotalPage
+                : this._chapterCurrentPage <= 1;
+            if (!isAtEdge) return false;
         }
-        const isAtEdge = isForward
-            ? this._chapterCurrentPage >= this._chapterTotalPage
-            : this._chapterCurrentPage <= 1;
-        if (!isAtEdge) return false;
-
-        const hasSwapped = await this._foliatePreloadDataSource.swapToSectionAsync(
-            this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1),
-            isForward ? () => 0 : () => 1,
-        );
-        console.log('[Preload]', { event: hasSwapped ? 'HIT' : 'MISS', direction });
-        return hasSwapped;
+        const target = this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1);
+        const anchor = isForward ? (): number => 0 : (): number => 1;
+        const hasSwapped = await this._foliatePreloadDataSource.swapToSectionAsync(target, anchor);
+        if (!this.isFixedLayout) {
+            console.log('[Preload]', { event: hasSwapped ? 'HIT' : 'MISS', direction });
+        }
+        // A book of one layout turns through foliate, which lays the section
+        // out again.
+        if (hasSwapped || target === null || !this._isMixedLayoutBook) {
+            return hasSwapped;
+        }
+        if (this.isFixedLayout || this.isFixedLayoutSection(target)) {
+            await this._goToTargetAsync({ index: target, anchor });
+            return true;
+        }
+        return false;
     }
 
     /**
      * The reading direction a turn to the physical left or right goes in, the
-     * one `goLeft` / `goRight` take. A reflowed book turns the other way in
-     * vertical-rl text; a fixed-layout book, whose pages are never vertical
+     * one `goLeft` / `goRight` take. A book that lays some files out as pages
+     * and others as text turns one way throughout, the way decided at open.
+     * Any other book turns as it always has: a reflowed one the other way in
+     * vertical-rl text, a fixed-layout one, whose pages are never vertical
      * text, in a book that declares right-to-left (`FixedLayout.next()` is
-     * its `goLeft`).
+     * its `goLeft`). For a mixed book the decided direction is every EPUB's
+     * `dir`, so `View.goLeft` turns the same way.
      */
     private _findSwapDirection(isPhysicalLeft: boolean): FoliateTurnDirectionEnum {
-        const isReadRightToLeft = this.isFixedLayout
-            ? this.view.book.dir === 'rtl'
-            : this._isVerticalRl;
+        const isReadRightToLeft = this._decidedRightToLeft ?? (
+            this.isFixedLayout ? this.view.book.dir === RIGHT_TO_LEFT : this._isVerticalRl
+        );
         return isPhysicalLeft === isReadRightToLeft
             ? FoliateTurnDirectionEnum.Forward
             : FoliateTurnDirectionEnum.Backward;
+    }
+
+    /**
+     * Whether the reader's pages turn from right to left: the direction
+     * decided at open for a book that mixes the two layouts; else, for a
+     * fixed-layout book, its declared direction, and for a reflowed one also
+     * vertical-rl text in the file in view.
+     */
+    public get isRightToLeft(): boolean {
+        if (this._decidedRightToLeft !== null) {
+            return this._decidedRightToLeft;
+        }
+        const isDeclaredRightToLeft = this.view.book?.dir === RIGHT_TO_LEFT;
+        return this.isFixedLayout
+            ? isDeclaredRightToLeft
+            : isDeclaredRightToLeft || this._isVerticalRl;
     }
 
     /**
@@ -1177,12 +1334,80 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     async goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
         await this._turnPageAsync(async () => {
-            const isSwapped = await this._foliatePreloadDataSource
-                .swapToSectionAsync(target.index, target.anchor);
-            if (!isSwapped) {
-                await this.view.renderer.goTo(target);
-            }
+            await this._goToTargetAsync(target);
         });
+    }
+
+    /**
+     * Section [target.index] at [target.anchor], taken over from a slot that
+     * holds it READY, else reached with the paginator's `goTo` (see
+     * `_moveAsync`). Called under the page-move lock.
+     */
+    private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<boolean> {
+        const anchor = target.anchor ?? null;
+        if (await this._foliatePreloadDataSource.swapToSectionAsync(target.index, anchor)) {
+            return true;
+        }
+        return this._moveAsync(() => target, () => this.view.renderer.goTo(target));
+    }
+
+    /**
+     * The one way the reader is moved to a place: [moveInPlace], foliate's
+     * own move of the view in viewport, when that view lays out the file the
+     * place is in the same way (foliate shows one layout per view); else a
+     * view opened afresh for that file takes its place. [findTarget] names
+     * the place, asked only in a book that mixes the two layouts. Resolves
+     * whether the reader landed there. Called under the page-move lock.
+     */
+    private async _moveAsync(
+        findTarget: () => FoliateNavigationTarget,
+        moveInPlace: () => Promise<unknown>,
+    ): Promise<boolean> {
+        const target = this._isMixedLayoutBook ? findTarget() : null;
+        if (target === null || this.isFixedLayoutSection(target.index) === this.isFixedLayout) {
+            await moveInPlace();
+            return true;
+        }
+        const isReopened = await this._foliatePreloadDataSource
+            .reopenAtAsync(target.index, target.anchor ?? null);
+        if (isReopened) {
+            this._attachSelectionScrollLock();
+        }
+        return isReopened;
+    }
+
+    /**
+     * The one way the reader is moved to a place foliate has resolved:
+     * section [target.index] at [target.anchor]. A slot holding the section
+     * READY is taken over; else the view in viewport goes there in place when
+     * it lays that file out the same way (foliate shows one layout per view),
+     * or a view opened afresh for that file takes its place. Resolves whether
+     * the reader landed there. Called under the page-move lock.
+     */
+    /** Goes to [href], an in-text link's target, with foliate's `goTo` where it can. */
+    private async _goToHrefAsync(href: string): Promise<boolean> {
+        const resolved = this.view.resolveNavigation(href);
+        if (resolved == null || resolved.index < 0) {
+            // foliate reports a link it cannot resolve itself.
+            await this.view.goTo(href);
+            return false;
+        }
+        return this._moveAsync(() => resolved, () => this.view.goTo(href));
+    }
+
+    /**
+     * Where foliate's `goToTextStart` goes: the `bodymatter` landmark, else
+     * the first section in the reading order.
+     */
+    private _findTextStart(): FoliateNavigationTarget {
+        const { book } = this.view;
+        const href = book.landmarks
+            ?.find((landmark) => landmark.type.includes('bodymatter') || landmark.type.includes('text'))
+            ?.href;
+        const resolved = href === undefined ? null : this.view.resolveNavigation(href);
+        return resolved != null && resolved.index >= 0
+            ? resolved
+            : { index: this._findTextStartIndex(book) };
     }
 
     /**
@@ -1399,32 +1624,38 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // Log the raw resolution so the stale-sentinel { index: -1 } stays
             // distinguishable from a genuine null/undefined miss; the branch
             // below still treats index < 0 as unresolved.
-            const isResolved = resolved != null && resolved.index >= 0;
             console.log('[Goto] resolveNavigation result:', resolved ? { index: resolved.index } : null);
-            if (isResolved) {
+            if (resolved != null && resolved.index >= 0) {
                 console.log('[Goto] calling view.goTo...');
-                await this.view.goTo(destination);
-                console.log('[Goto] SUCCESS via goTo');
-                return true;
+                return this._logLanding(
+                    await this._moveAsync(() => resolved, () => this.view.goTo(destination)),
+                    'goTo',
+                );
             }
 
             // What foliate cannot resolve is a Dart file name: relative to the
             // package document, and decoded where foliate's section ids may
             // still carry an escape.
+            const { book } = this.view;
             const index = this._foliateSectionHrefDataSource.findSectionIndex(
-                this.view.book.sections,
-                destination,
+                book.sections, destination,
             );
             if (index !== null) {
-                await this.view.goTo(index);
-                console.log('[Goto] SUCCESS via section index fallback');
-                return true;
+                return this._logLanding(
+                    await this._moveAsync(() => ({ index }), () => this.view.goTo(index)),
+                    'section index fallback',
+                );
             }
 
             if (PROGRESS_FRACTION.test(destination)) {
-                await this.view.goToFraction(Number(destination));
-                console.log('[Goto] SUCCESS via goToFraction');
-                return true;
+                const fraction = Number(destination);
+                return this._logLanding(
+                    await this._moveAsync(
+                        () => this._foliateFixedLayoutDataSource.findFractionTarget(book, fraction),
+                        () => this.view.goToFraction(fraction),
+                    ),
+                    'goToFraction',
+                );
             }
 
             console.log('[Goto] FAILED: could not resolve destination');
@@ -1433,6 +1664,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             console.log('[Goto] FAILED with error:', e);
             return false;
         }
+    }
+
+    /** Logs whether a move by [way] landed, and resolves to it. */
+    private _logLanding(hasLanded: boolean, way: string): boolean {
+        console.log(hasLanded ? `[Goto] SUCCESS via ${way}` : `[Goto] FAILED: ${way} could not lay the file out`);
+        return hasLanded;
     }
 
     /**
@@ -1492,14 +1729,18 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Regroups a fixed-layout book's pages when the reader's request or the
-     * container's width now calls for another shape than the one it was opened
-     * with. A fixed-layout book lays out no column, so the setters and a
-     * resize change nothing there by themselves. Nobody waits on it; a failed
-     * regroup is reported as a failed link jump is.
+     * Regroups the open book's fixed-layout pages when the reader's request or
+     * the container's width now calls for another shape than the one they are
+     * grouped in. A fixed-layout file lays out no column, so the setters and a
+     * resize change nothing there by themselves; a reflowed file in view needs
+     * its book's spreads regrouped all the same, for the pages a turn reaches
+     * next. Nobody waits on it; a failed regroup is reported as a failed link
+     * jump is.
      */
     private _requestFixedLayoutReshape(): void {
-        if (!this.isFixedLayout) {
+        // Flutter may set these before `main`: the book opens in the shape
+        // they call for.
+        if (this.view.book === undefined) {
             return;
         }
         this._reshapeFixedLayoutAsync().catch((err: unknown) => {
@@ -1508,35 +1749,60 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Opens the book again with its pages grouped as now called for and puts
-     * the reader back on the page they were on. `FixedLayout` builds its spreads
-     * once, when it opens a book, and shows them from state it keeps itself,
-     * so a view is closed and opened afresh rather than patched. It is a jump:
-     * it waits for the page moves asked for before it, and holds those after.
+     * Groups the book's fixed-layout pages as now called for: the spreads the
+     * slots are keyed by are built again and the neighbours let go, as they
+     * hold the old spreads. `FixedLayout` builds its spreads once, when it
+     * opens a book, so a fixed-layout page in view is opened afresh in a new
+     * view and the reader put back on the page they were on. It is a jump: it
+     * waits for the page moves asked for before it, and holds those after.
      * The call is judged inside the lock, so a request made while an earlier
      * one runs finds the shape that one left.
      */
     private async _reshapeFixedLayoutAsync(): Promise<void> {
         const isReshaped = await this._jumpAsync(async () => {
-            const shape = this._decideFixedLayoutShape();
-            const sectionIndex = this._fixedLayoutSectionIndex;
-            // No page shown yet: the reader has no place to be put back on,
-            // and the page about to open takes the shape it opens with.
-            if (sectionIndex === null || shape === this._fixedLayoutShape) {
+            const { book } = this.view;
+            // A book with no fixed-layout file has nothing to group: its
+            // container is not even measured.
+            if (!this._foliateFixedLayoutDataSource.hasFixedLayoutSection(book)) {
                 return false;
             }
-            const { view } = this;
-            this._fixedLayoutShape = shape;
-            this._foliateFixedLayoutDataSource.applyShape(view.book, shape);
-            this._foliatePreloadDataSource.discardNeighbourSlots();
-            view.close();
-            await view.open(view.book);
-            await view.renderer.goTo(new FoliateGoToTargetEntity(sectionIndex, null));
+            const shape = this._decideFixedLayoutShape();
+            const sectionIndex = this._fixedLayoutSectionIndex;
+            if (
+                shape === this._fixedLayoutShape
+                // No page shown yet: the reader has no place to be put back on,
+                // and the page about to open takes the shape it opens with.
+                || (this.isFixedLayout && sectionIndex === null)
+            ) {
+                return false;
+            }
+            const oldShape = this._fixedLayoutShape;
+            this._applyFixedLayoutShape(book, shape);
+            if (!this.isFixedLayout || sectionIndex === null) {
+                return false;
+            }
+            if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null)) {
+                // The page in view keeps the spreads it was opened with.
+                this._applyFixedLayoutShape(book, oldShape);
+                throw new FoliateRegroupError();
+            }
+            this._attachSelectionScrollLock();
             return true;
         });
         if (isReshaped) {
             this.startLayoutSettleTimer();
         }
+    }
+
+    /**
+     * Groups [book]'s fixed-layout pages as [shape] from now on: the spreads
+     * the slots are keyed by are built again and the neighbours let go, as
+     * they hold the old spreads.
+     */
+    private _applyFixedLayoutShape(book: FoliateBook, shape: FoliateFixedLayoutShapeEnum): void {
+        this._fixedLayoutShape = shape;
+        this._foliateFixedLayoutDataSource.buildSpreadTable(book, shape);
+        this._foliatePreloadDataSource.discardNeighbourSlots();
     }
 
     /**

@@ -51,36 +51,59 @@ describe('FoliateFixedLayoutDataSource', () => {
         });
     });
 
-    describe('applyShape', () => {
-        function buildBook(rendition: object | undefined): FoliateBook {
-            return { rendition, sections: [] } as never;
+    describe('prepareBook', () => {
+        /** A book of [layouts], one per section, whose own rendition says [layout]. */
+        function buildBook(layouts: string[], layout = 'pre-paginated'): FoliateBook {
+            const sections = layouts.map((sectionLayout) => ({ layout: sectionLayout }));
+            return { rendition: { layout, spread: 'landscape', viewport: 'width=1,height=2' }, sections, dir: 'ltr' } as never;
         }
 
         it.each([
             [FoliateFixedLayoutShapeEnum.Single, 'none'],
             [FoliateFixedLayoutShapeEnum.Paired, 'both'],
-        ])('gives a fixed-layout book the spread value foliate reads for %s', (shape, spread) => {
-            const book = buildBook({ layout: 'pre-paginated', spread: 'landscape', viewport: 'width=1,height=2' });
+        ])('gives a book opened at a fixed-layout file the spread value foliate reads for %s', (shape, spread) => {
+            const book = buildBook(['pre-paginated']);
 
-            shaper.applyShape(book, shape);
+            shaper.prepareBook(book, 0, shape, null);
 
             expect(book.rendition).toEqual({ layout: 'pre-paginated', spread, viewport: 'width=1,height=2' });
         });
 
-        it('leaves a reflowed book as it is', () => {
-            const book = buildBook({ layout: 'reflowable' });
+        it('lays a book opened at a reflowed file out as text, its spread value untouched', () => {
+            const book = buildBook(['pre-paginated', 'reflowable']);
 
-            shaper.applyShape(book, FoliateFixedLayoutShapeEnum.Paired);
+            shaper.prepareBook(book, 1, FoliateFixedLayoutShapeEnum.Paired, null);
 
-            expect(book.rendition).toEqual({ layout: 'reflowable' });
+            expect(book.rendition).toEqual({ layout: 'reflowable', spread: 'landscape', viewport: 'width=1,height=2' });
         });
 
-        it('leaves a book with no rendition as it is', () => {
-            const book = buildBook(undefined);
+        it('lays a book opened at a fixed-layout file of a reflowed book out as pages', () => {
+            const book = buildBook(['reflowable', 'pre-paginated'], 'reflowable');
 
-            shaper.applyShape(book, FoliateFixedLayoutShapeEnum.Paired);
+            shaper.prepareBook(book, 1, FoliateFixedLayoutShapeEnum.Single, null);
 
-            expect(book.rendition).toBeUndefined();
+            expect(book.rendition).toMatchObject({ layout: 'pre-paginated', spread: 'none' });
+        });
+
+        it.each([
+            [true, 'rtl', 'left'],
+            [false, 'ltr', 'right'],
+        ])('reads the book right to left: %s, and turns a first page the display options placed', (isRightToLeft, dir, side) => {
+            const book = buildBook(['pre-paginated', 'pre-paginated']);
+            Object.assign(book.sections[0], { pageSpread: 'right', pageSpreadFromDisplayOptions: true });
+            Object.assign(book.sections[1], { pageSpread: 'right' });
+
+            shaper.prepareBook(book, 0, FoliateFixedLayoutShapeEnum.Paired, isRightToLeft);
+
+            expect([book.dir, book.sections[0].pageSpread, book.sections[1].pageSpread]).toEqual([dir, side, 'right']);
+        });
+
+        it('keeps the book\'s own direction when none was decided', () => {
+            const book = buildBook(['pre-paginated']);
+
+            shaper.prepareBook(book, 0, FoliateFixedLayoutShapeEnum.Paired, null);
+
+            expect(book.dir).toBe('ltr');
         });
     });
 
@@ -138,11 +161,26 @@ describe('FoliateFixedLayoutDataSource', () => {
         });
     });
 
-    describe('isFixedLayoutBook', () => {
-        it('tells a pre-paginated book from one that is not', () => {
-            expect(shaper.isFixedLayoutBook({ rendition: { layout: 'pre-paginated' } } as never)).toBe(true);
-            expect(shaper.isFixedLayoutBook({ rendition: { layout: 'reflowable' } } as never)).toBe(false);
-            expect(shaper.isFixedLayoutBook({} as never)).toBe(false);
+    describe('which files are laid out as pages', () => {
+        /** A book whose own rendition says [layout], with a section for each of [layouts]. */
+        function buildBook(layouts: (string | undefined)[], layout = 'pre-paginated'): FoliateBook {
+            return { rendition: { layout }, sections: layouts.map((sectionLayout) => ({ layout: sectionLayout })) } as never;
+        }
+
+        it('reads each section by its own layout, else by the book\'s', () => {
+            const book = buildBook(['reflowable', undefined, 'pre-paginated'], 'reflowable');
+
+            expect([0, 1, 2, 3].map((index) => shaper.isFixedLayoutSection(book, index))).toEqual([false, false, true, false]);
+        });
+
+        it.each([
+            [['pre-paginated', 'pre-paginated'], true, false],
+            [['reflowable', 'pre-paginated'], true, true],
+            [['reflowable', 'reflowable'], false, false],
+        ])('reads sections laid out %j as any fixed-layout: %s, mixed: %s', (layouts, hasFixed, isMixed) => {
+            const book = buildBook(layouts);
+
+            expect([shaper.hasFixedLayoutSection(book), shaper.isMixedLayoutBook(book)]).toEqual([hasFixed, isMixed]);
         });
     });
 });

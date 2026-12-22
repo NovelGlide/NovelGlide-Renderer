@@ -1,3 +1,4 @@
+import { getSpreads } from '@foliate/spreads.js';
 import { FakeBookSection } from './FakeBookSection';
 import { FakeFoliateViewElement } from './FakeFoliateViewElement';
 import { FakeLoadedContent } from './FakeLoadedContent';
@@ -93,8 +94,7 @@ function buildBlankDocument(): Document {
 
 /**
  * foliate's `FixedLayout`, as far as the reader reads it: spreads built the way
- * foliate's `open()` builds them (so a book with two `page-spread-center` in a
- * row leaves the first of them in no spread), `index` that follows the side the
+ * our fork's `open()` builds them (`getSpreads`), `index` that follows the side the
  * spread was reached on, `goToSpread`, `goTo`, `next`, `prev`, `getSpreadOf` and
  * `getContents`. Like our foliate fork, it always arrives on a spread's first
  * page (gotcha #43). It has no `page`, `pages`, `render` or
@@ -125,9 +125,9 @@ export class FakeTurningFixedLayoutRenderer extends HTMLElement {
         this._view = view;
         this.book = book;
         this.rtl = book.dir === PageDirectionEnum.Rtl;
-        this._spreads = book.rendition.spread === SpreadGroupingEnum.None
-            ? book.sections.map((section) => Object.assign(new FakeFixedLayoutSpread(), { center: section }))
-            : this._groupIntoPairs(book.sections);
+        // The spreads our foliate fork builds, from the same function.
+        this._spreads = getSpreads(book.sections, { rtl: this.rtl, spread: book.rendition.spread })
+            .map((spread) => Object.assign(new FakeFixedLayoutSpread(), spread));
     }
 
     /** The section on screen: the spread's centre page, else the page on the side it was reached on. */
@@ -234,45 +234,6 @@ export class FakeTurningFixedLayoutRenderer extends HTMLElement {
         this._view!.dispatchEvent(new CustomEvent('relocate', { detail }));
     }
 
-    /** foliate's `open()` for `rendition.spread` other than `none`, line for line. */
-    private _groupIntoPairs(sections: FakeFixedLayoutSection[]): FakeFixedLayoutSpread[] {
-        const isRtl = this.rtl;
-        const spreads: FakeFixedLayoutSpread[] = [new FakeFixedLayoutSpread()];
-        sections.forEach((section, i) => {
-            const last = spreads[spreads.length - 1];
-            const newSpread = (): FakeFixedLayoutSpread => {
-                const spread = new FakeFixedLayoutSpread();
-                spreads.push(spread);
-                return spread;
-            };
-            const { pageSpread } = section;
-            if (pageSpread === PageSpreadPlacementEnum.Center) {
-                const spread = last.left || last.right ? newSpread() : last;
-                spread.center = section;
-            } else if (pageSpread === PageSpreadPlacementEnum.Left) {
-                const spread = last.center || last.left || (!isRtl && i) ? newSpread() : last;
-                spread.left = section;
-            } else if (pageSpread === PageSpreadPlacementEnum.Right) {
-                const spread = last.center || last.right || (isRtl && i) ? newSpread() : last;
-                spread.right = section;
-            } else if (!isRtl) {
-                if (last.center || last.right) {
-                    newSpread().left = section;
-                } else if (last.left || !i) {
-                    last.right = section;
-                } else {
-                    last.left = section;
-                }
-            } else if (last.center || last.left) {
-                newSpread().right = section;
-            } else if (last.right || !i) {
-                last.left = section;
-            } else {
-                last.right = section;
-            }
-        });
-        return spreads;
-    }
 }
 
 if (customElements.get('foliate-fxl') === undefined) {

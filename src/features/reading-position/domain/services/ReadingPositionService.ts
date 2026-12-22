@@ -47,6 +47,8 @@ export class ReadingPositionService implements
             this._foliateReaderRepository.canRenderSpread,
             detail.fraction,
             position.pageCfis,
+            this._foliateReaderRepository.isFixedLayout,
+            this._foliateReaderRepository.isRightToLeft,
         ));
     }
 

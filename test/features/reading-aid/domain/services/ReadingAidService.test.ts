@@ -125,6 +125,9 @@ class FakeReadingAidReaderRepository {
 
     isNodeOnCurrentPage?: (node: Node) => boolean;
 
+    /** A reflowed book: no page is laid out as one. */
+    readonly isFixedLayoutDocument = jest.fn().mockReturnValue(false);
+
     constructor(readonly view: FakeReadingAidView, allLoaded: FakeLoadedContent<unknown>[]) {
         this.getAllLoadedContents = jest.fn().mockReturnValue(allLoaded);
     }

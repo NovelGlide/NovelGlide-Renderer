@@ -5,7 +5,8 @@
  * container could fit two columns, null before the first navigation;
  * [bookFraction] how far into the book the page is, 0 to 1; [pageCfis] the
  * CFI of each page a fixed-layout spread shows, in reading order, empty for
- * a reflowed book.
+ * a reflowed book; [isFixedLayout] whether the file in view is laid out as
+ * pages; [isRightToLeft] whether the pages turn from right to left.
  */
 export class ReadingPositionStateEntity {
     constructor(
@@ -20,5 +21,7 @@ export class ReadingPositionStateEntity {
         readonly canSpread: boolean | null,
         readonly bookFraction: number,
         readonly pageCfis: string[],
+        readonly isFixedLayout: boolean,
+        readonly isRightToLeft: boolean,
     ) {}
 }

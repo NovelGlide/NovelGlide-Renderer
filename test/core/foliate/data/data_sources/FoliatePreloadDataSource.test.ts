@@ -277,7 +277,11 @@ describe('FoliatePreloadDataSource', () => {
             + 'creates — `swapToSectionAsync` lands on the anchor and leaves a '
             + 'fresh `next` slot behind', async () => {
             const handler = jest.fn();
-            createdViews[0].book = new MockBook([new MockSection(), new MockSection(), new MockSection()]);
+            // The view in viewport reports where it stands, as its `relocate`
+            // does, before it has a book to find neighbours in.
+            coordinator.notifyActiveSectionChanged(0);
+            // Two sections, so the section taken over has no next one to preload.
+            createdViews[0].book = new MockBook([new MockSection(), new MockSection()]);
             createdViews[0].renderer = buildMockRenderer();
             createdViews[0].renderer!.getContents
                 .mockReturnValue([new FakeLoadedContent(document, 0)]);
@@ -289,6 +293,8 @@ describe('FoliatePreloadDataSource', () => {
             coordinator.setBookOpener(async () => preloadBook());
             await coordinator.startPreloadNextAsync(0);
             expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            // foliate's `open()` gives the view its book.
+            createdViews[2].book = createdViews[0].book;
             const beforeSwapCount = createdViews.length;
             coordinator.addSlotCreatedListener(handler);
             expect(handler).toHaveBeenCalledTimes(beforeSwapCount);
@@ -566,7 +572,11 @@ describe('FoliatePreloadDataSource', () => {
     describe('cross-section swap: CSS-attribute flip, role '
         + 'rotation, fresh-slot spawn, synthetic events', () => {
         async function setupReadyNext(): Promise<void> {
-            const sections: MockSection[] = [new MockSection(), new MockSection(), new MockSection()];
+            // The view in viewport reports where it stands, as its `relocate`
+            // does, before it has a book to find neighbours in.
+            coordinator.notifyActiveSectionChanged(0);
+            // Two sections, so the section taken over has no next one to preload.
+            const sections: MockSection[] = [new MockSection(), new MockSection()];
             createdViews[0].book = new MockBook(sections);
             createdViews[0].renderer = buildMockRenderer();
             createdViews[0].renderer!.getContents
@@ -581,6 +591,8 @@ describe('FoliatePreloadDataSource', () => {
             const book = preloadBook();
             coordinator.setBookOpener(async () => book);
             await coordinator.startPreloadNextAsync(0);
+            // foliate's `open()` gives the view its book.
+            createdViews[2].book = createdViews[0].book;
         }
 
         // The same swap reached through `swapToSectionAsync`: the next slot
@@ -686,6 +698,9 @@ describe('FoliatePreloadDataSource', () => {
         it('swapToSectionAsync taking over the prev slot also '
             + 'forces `render()` on the new active and turns it to the anchor',
         async () => {
+            // The view in viewport reports where it stands, as its `relocate`
+            // does, before it has a book to find neighbours in.
+            coordinator.notifyActiveSectionChanged(2);
             const sections: MockSection[] = [new MockSection(), new MockSection(), new MockSection()];
             createdViews[0].book = new MockBook(sections);
             createdViews[0].renderer = buildMockRenderer();
@@ -698,6 +713,8 @@ describe('FoliatePreloadDataSource', () => {
             createdViews[1].renderer = prevRenderer;
             coordinator.setBookOpener(async () => preloadBook());
             await coordinator.startPreloadPrevAsync(2);
+            // foliate's `open()` gives the view its book.
+            createdViews[1].book = createdViews[0].book;
             const oldActive = createdViews[0];
             const oldPrev = createdViews[1];
             const renderCallsBefore = prevRenderer.render.mock.calls.length;

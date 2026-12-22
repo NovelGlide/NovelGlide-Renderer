@@ -32,6 +32,8 @@ import { buildSectionCfi } from '../../../../support/FoliateCfi';
 describe('a fixed-layout book', () => {
     const page = new ReaderPage();
     const SPREAD_OF_SECTION = [0, 0, 1, 1, 2];
+    /** The `page-spread-*` each section carries for [SPREAD_OF_SECTION]'s pairs. */
+    const PAIRED_SIDES = ['left', 'right', 'left', 'right', 'left'];
 
     beforeEach(() => {
         page.setUp();
@@ -46,11 +48,13 @@ describe('a fixed-layout book', () => {
 
     /**
      * Has the view in viewport open [spreadOfSection]'s book as a fixed-layout
-     * one, its sections on [sideOfSection] (a pair, by default) and its table
-     * of contents starting a chapter at each of [chapterStarts].
+     * one, its sections marked for [sideOfSection] (in pairs, by default) and
+     * its table of contents starting a chapter at each of [chapterStarts].
+     * The reader asks for two pages and the container has room for them, so
+     * the pages are grouped in pairs.
      */
     function openAsFixedLayout(
-        sideOfSection?: string[],
+        sideOfSection: string[] = PAIRED_SIDES,
         chapterStarts: number[] = [],
     ): FakeFixedLayoutRenderer {
         const view = page.findActiveView();
@@ -58,12 +62,18 @@ describe('a fixed-layout book', () => {
         view.isFixedLayout = true;
         view.renderer = renderer;
         view.book = Object.assign(
-            new FakeEmptyBook(SPREAD_OF_SECTION.map((_, index) => new FakeBookSection(String(index)))),
+            new FakeEmptyBook(SPREAD_OF_SECTION.map((_, index) => Object.assign(
+                new FakeBookSection(String(index)),
+                { pageSpread: sideOfSection[index] },
+            ))),
             {
                 toc: chapterStarts.map((start) => ({ label: `c${start}`, href: String(start) })),
                 splitTOCHref: async (href: string) => [href, ''],
             },
         );
+        view.book.rendition = { layout: 'pre-paginated' };
+        jest.spyOn(view, 'getBoundingClientRect').mockReturnValue({ width: 1600 } as DOMRect);
+        page.graph.foliateReaderRepository.setMaxColumnCount(2);
         return renderer;
     }
 

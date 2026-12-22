@@ -101,6 +101,9 @@ class FakeNotesHrefTarget implements FoliateHrefTarget {
 class FakeNotesSection {
     readonly id = 'notes.xhtml';
 
+    /** How the notes file is laid out, as our foliate fork gives every section of an EPUB. */
+    layout = 'reflowable';
+
     createDocument?: jest.Mock;
 
     constructor(section: () => Promise<Document>) {
@@ -203,10 +206,14 @@ function listFootnoteContents(): unknown[] {
     return listMessages('footnoteContent');
 }
 
-/** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]; a fixed-layout book when [isFixedLayout]. */
+/** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]; a fixed-layout one when [isFixedLayout]. */
 async function openNote(notes: () => Promise<Document>, isFixedLayout: boolean = false): Promise<unknown[]> {
     const service = buildFootnoteService();
-    const view = findViewOf(buildBookOf(notes), isFixedLayout);
+    const book = buildBookOf(notes);
+    if (isFixedLayout) {
+        book.sections[0].layout = 'pre-paginated';
+    }
+    const view = findViewOf(book, isFixedLayout);
     service.attachToView(view);
     const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
     tap(view, chapter.querySelector('a') as Element, 'notes.xhtml#fn1');

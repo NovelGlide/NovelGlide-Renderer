@@ -1,9 +1,13 @@
-import type { FixedLayout } from '@foliate/fixed-layout.js';
-import type { Paginator } from '@foliate/paginator.js';
+import { SectionProgress } from '@foliate/progress.js';
+import { getSpreads } from '@foliate/spreads.js';
+import type { FoliateSpread } from '@foliate/spreads.js';
 
 import { FoliateFixedLayoutPlaceEntity } from '../../domain/entities/FoliateFixedLayoutPlaceEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
+import { FoliateSpreadTableEntity } from '../../domain/entities/FoliateSpreadTableEntity';
 import type { FoliateBook, FoliateTocItem } from '../../types/FoliateBook';
+import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
+import type { FoliateSection } from '../../types/FoliateSection';
 
 /**
  * foliate's paginator `max-inline-size` default, which `hasRoomForSpread`
@@ -11,11 +15,25 @@ import type { FoliateBook, FoliateTocItem } from '../../types/FoliateBook';
  */
 const DEFAULT_MAX_INLINE_SIZE_PX = 720;
 
+/**
+ * The sizes foliate's `View` measures a book's progress by (`view.js`
+ * `new SectionProgress(book.sections, 1500, 1600)`), so a fraction lands
+ * where its own `goToFraction` would.
+ */
+const SIZE_PER_LOCATION = 1500;
+const SIZE_PER_TIME_UNIT = 1600;
+
 /** The fewest columns a request must ask for to want pages side by side. */
 const PAIR_COLUMN_COUNT = 2;
 
-/** What `FixedLayout.getSpreadOf` calls the side of a page that stands on its own. */
-const CENTER_SIDE = 'center';
+/** A file's `layout` when it is laid out as pages (`rendition:layout-pre-paginated`). */
+const PRE_PAGINATED = 'pre-paginated';
+
+/** A book's `dir` when its pages turn from right to left. */
+const RIGHT_TO_LEFT = 'rtl';
+
+/** A book's `dir` when its pages turn from left to right. */
+const LEFT_TO_RIGHT = 'ltr';
 
 /**
  * How far a page's `svg` may be from its `viewBox`'s shape, as a share of the
@@ -88,11 +106,37 @@ const FULL_SIZE = '100%';
  */
 export class FoliateFixedLayoutDataSource {
     /**
-     * Whether [book] is a fixed-layout one, by the test foliate's `View.open`
-     * makes to pick `FixedLayout`.
+     * The spreads every fixed-layout view of the open book builds, for the
+     * shape and direction it was last told of (`buildSpreadTable`); none until
+     * then.
      */
-    isFixedLayoutBook(book: FoliateBook): boolean {
-        return book.rendition?.layout === 'pre-paginated';
+    private _spreadTable: FoliateSpreadTableEntity = new FoliateSpreadTableEntity(
+        [], [], new Map(),
+    );
+
+    /**
+     * Whether section [index] of [book] is laid out as pages: its own itemref
+     * says so, or the book does (our foliate fork gives every section of an
+     * EPUB its `layout`). False past either end of the book.
+     */
+    isFixedLayoutSection(book: FoliateBook, index: number): boolean {
+        const section = book.sections[index];
+        if (section === undefined) {
+            return false;
+        }
+        return (section.layout ?? book.rendition?.layout) === PRE_PAGINATED;
+    }
+
+    /** Whether any section of [book] is laid out as pages. */
+    hasFixedLayoutSection(book: FoliateBook): boolean {
+        return book.sections.some((_, index) => this.isFixedLayoutSection(book, index));
+    }
+
+    /** Whether [book] lays some files out as pages and others as text. */
+    isMixedLayoutBook(book: FoliateBook): boolean {
+        const fixedCount = book.sections
+            .filter((_, index) => this.isFixedLayoutSection(book, index)).length;
+        return fixedCount > 0 && fixedCount < book.sections.length;
     }
 
     /**
@@ -122,15 +166,35 @@ export class FoliateFixedLayoutDataSource {
     }
 
     /**
-     * Gives [book] [shape] as its spread value, for the `FixedLayout` that
-     * opens it to build its spreads from. A book that is not fixed-layout is
-     * left as it is: a paginator reads no `spread`.
+     * Readies [book], a fresh one, for a view that shows section [index]: the
+     * book's `rendition.layout` becomes that file's, the one thing foliate's
+     * `View.open` picks `FixedLayout` or the paginator by, and a fixed-layout
+     * file's book takes [shape] as its spread value, which `FixedLayout.open`
+     * builds its spreads from. [isRightToLeft] is the page direction decided
+     * for the whole book, null to keep the book's own: it becomes the book's
+     * `dir`, which both renderers and `View.goLeft` read, and turns a first
+     * page Apple's `open-to-spread` option placed for the other direction.
      */
-    applyShape(book: FoliateBook, shape: FoliateFixedLayoutShapeEnum): void {
-        if (!this.isFixedLayoutBook(book)) {
-            return;
+    prepareBook(
+        book: FoliateBook,
+        index: number,
+        shape: FoliateFixedLayoutShapeEnum,
+        isRightToLeft: boolean | null,
+    ): void {
+        if (isRightToLeft !== null) {
+            book.dir = isRightToLeft ? RIGHT_TO_LEFT : LEFT_TO_RIGHT;
+            for (const section of book.sections) {
+                if (section.pageSpreadFromDisplayOptions) {
+                    section.pageSpread = isRightToLeft ? 'left' : 'right';
+                }
+            }
         }
-        book.rendition = { ...book.rendition, spread: shape };
+        const isFixedLayout = this.isFixedLayoutSection(book, index);
+        book.rendition = {
+            ...book.rendition,
+            layout: isFixedLayout ? PRE_PAGINATED : 'reflowable',
+            ...(isFixedLayout ? { spread: shape } : {}),
+        };
     }
 
     /**
@@ -139,11 +203,11 @@ export class FoliateFixedLayoutDataSource {
      * A note's temporary view loads the note's page only, so a spread there
      * would load its neighbour too, and a `load` for each. The book is the
      * same one (it is not copied: foliate keeps private state on it), seen
-     * through a view that gives `rendition` another spread. A reflowed book
-     * is returned as it is.
+     * through a view that gives `rendition` another spread. A book a
+     * paginator shows is returned as it is.
      */
     showAlone<TBook extends FoliateBook>(book: TBook): TBook {
-        if (!this.isFixedLayoutBook(book)) {
+        if (book.rendition?.layout !== PRE_PAGINATED) {
             return book;
         }
         return new Proxy(book, {
@@ -159,102 +223,128 @@ export class FoliateFixedLayoutDataSource {
     }
 
     /**
-     * The key of the spread that holds section [sectionIndex]; null when no
-     * spread does, or [renderer] is not a fixed-layout one.
+     * Groups [book]'s fixed-layout pages as every fixed-layout view of it does
+     * once readied by `prepareBook` with [shape], in the book's `dir`, and
+     * keeps the result for the questions below. A reflowed book has none.
      */
-    findSpreadKey(
-        renderer: Paginator | FixedLayout,
-        book: FoliateBook,
-        sectionIndex: number,
-    ): number | null {
-        if (!this._isFixedLayoutRenderer(renderer)) {
-            return null;
-        }
-        const spreadIndex = this._findSpreadIndex(renderer, book, sectionIndex);
-        if (spreadIndex === null) {
-            return null;
-        }
-        const before = this._findSpreadIndex(renderer, book, sectionIndex - 1);
-        return before === spreadIndex ? sectionIndex - 1 : sectionIndex;
+    buildSpreadTable(book: FoliateBook, shape: FoliateFixedLayoutShapeEnum): void {
+        const { sections } = book;
+        const indexBySection = new Map<FoliateSection, number>(
+            sections.map((section, index) => [section, index]),
+        );
+        const fixedSections = sections.map((section, index) => (
+            this.isFixedLayoutSection(book, index)
+                ? section
+                // A file the book itself lays out as text carries no `layout`
+                // where it is not an EPUB; the fork reads only this field.
+                : { ...section, layout: 'reflowable' }
+        ));
+        const spreads = getSpreads(fixedSections, {
+            rtl: book.dir === RIGHT_TO_LEFT,
+            spread: shape,
+        });
+        const spreadSections = spreads.map((spread) => this._listSpreadPages(spread)
+            .map((section) => indexBySection.get(section) ?? -1)
+            .sort((a, b) => a - b));
+        const spreadIndexBySection = new Map<number, number>();
+        spreadSections.forEach((indexes, spreadIndex) => {
+            for (const index of indexes) {
+                spreadIndexBySection.set(index, spreadIndex);
+            }
+        });
+        this._spreadTable = new FoliateSpreadTableEntity(
+            spreadSections,
+            spreads.map((spread) => spread.center !== undefined),
+            spreadIndexBySection,
+        );
     }
 
     /**
-     * The key of the spread before ([dir] is -1) or after (1) the one that
-     * holds section [sectionIndex]; null when there is none, when the book
-     * ends there, or when no spread holds [sectionIndex].
+     * The key of the spread that holds section [sectionIndex]: the smallest
+     * index of its sections. Null when no spread does: a reflowed file.
      */
-    findNeighbourSpreadKey(
-        renderer: Paginator | FixedLayout,
-        book: FoliateBook,
-        sectionIndex: number,
-        dir: 1 | -1,
-    ): number | null {
-        const key = this.findSpreadKey(renderer, book, sectionIndex);
-        if (key === null || !this._isFixedLayoutRenderer(renderer)) {
-            return null;
-        }
-        const start = dir === 1 ? this._findLastSectionOfSpread(renderer, book, key) : key;
+    findSpreadKey(sectionIndex: number): number | null {
+        const spreadIndex = this._spreadTable.spreadIndexBySection.get(sectionIndex);
+        return spreadIndex === undefined ? null : this._spreadTable.spreads[spreadIndex][0];
+    }
+
+    /**
+     * The section a turn from section [current] in [dir] lands on, in the
+     * reading order of the whole book: the key of the next fixed-layout
+     * spread, or the next reflowed file in the reading order (`linear` not
+     * `no`). A fixed-layout section steps from the far end of its spread.
+     * Null past either end of the book.
+     */
+    findNeighbourKey(book: FoliateBook, current: number, dir: 1 | -1): number | null {
+        const spreadIndex = this._spreadTable.spreadIndexBySection.get(current);
+        const spread = spreadIndex === undefined
+            ? [current]
+            : this._spreadTable.spreads[spreadIndex];
+        const start = dir === 1 ? spread[spread.length - 1] : spread[0];
         for (let index = start + dir; book.sections[index] !== undefined; index += dir) {
-            if (this._findSpreadIndex(renderer, book, index) !== null) {
-                // The first section met past the spread; its key is its own
-                // (going back it may be the second of its spread).
-                return this.findSpreadKey(renderer, book, index);
+            if (this._spreadTable.spreadIndexBySection.has(index)) {
+                return this.findSpreadKey(index);
+            }
+            if (!this.isFixedLayoutSection(book, index) && book.sections[index].linear !== 'no') {
+                return index;
             }
         }
         return null;
     }
 
     /**
-     * The place of [renderer]'s spread in [book]; null when [renderer] is not
-     * a fixed-layout one. [chapterStarts] is the index of each chapter's first
-     * section, ascending; none makes the whole book one chapter. Only valid
-     * once a spread has been shown: `FixedLayout.index` reads a spread that
-     * does not exist before.
+     * Where the spread holding section [sectionIndex] sits; null when no
+     * spread holds it. [chapterStarts] is the index of each chapter's first
+     * section, ascending; none makes the whole book one chapter. A page of a
+     * chapter is one of the chapter's spreads: its reflowed files have pages
+     * of their own. The book's ends are those of the whole reading order, and
+     * [bookFraction] how far into the book the reader is when the book mixes
+     * reflowed files in (null: the share of the spreads up to this one).
      */
     findPlace(
-        renderer: Paginator | FixedLayout,
         book: FoliateBook,
+        sectionIndex: number,
         chapterStarts: number[],
+        bookFraction: number | null,
     ): FoliateFixedLayoutPlaceEntity | null {
-        if (!this._isFixedLayoutRenderer(renderer)) {
+        const spreadIndex = this._spreadTable.spreadIndexBySection.get(sectionIndex);
+        if (spreadIndex === undefined) {
             return null;
         }
-        const { sections } = book;
-        const sectionIndex = renderer.index;
-        const here = renderer.getSpreadOf(sections[sectionIndex]);
-        const spreadIndex = here?.index ?? 0;
-        const bookLastSpreadIndex = this._findSpreadIndexOrFirst(
-            renderer,
-            book,
-            sections.length - 1,
+        const { spreads, centred } = this._spreadTable;
+        const pages = spreads[spreadIndex];
+        const chapterFirst = this._findChapterFirstSection(chapterStarts, sectionIndex);
+        const chapterLast = this._findChapterLastSection(
+            chapterStarts, sectionIndex, book.sections.length,
         );
-        const firstSpreadIndex = this._findSpreadIndexOrFirst(
-            renderer,
-            book,
-            this._findChapterFirstSection(chapterStarts, sectionIndex),
-        );
-        const lastSpreadIndex = this._findSpreadIndexOrFirst(
-            renderer,
-            book,
-            this._findChapterLastSection(chapterStarts, sectionIndex, sections.length),
-        );
-
-        const isPair = here !== undefined && here.side !== CENTER_SIDE;
-        const spreadKey = this.findSpreadKey(renderer, book, sectionIndex);
-        // A section no spread holds is a page of its own.
-        const pageSectionIndexes = spreadKey === null
-            ? [sectionIndex]
-            : this._listSpreadSections(renderer, book, spreadKey);
+        const firstSpreadIndex = this._findChapterSpreadIndex(chapterFirst, chapterLast, 1)
+            ?? spreadIndex;
+        const lastSpreadIndex = this._findChapterSpreadIndex(chapterLast, chapterFirst, -1)
+            ?? spreadIndex;
         return new FoliateFixedLayoutPlaceEntity(
             sectionIndex,
-            spreadIndex === 0,
-            spreadIndex === bookLastSpreadIndex,
-            isPair ? 2 : 1,
+            this.findNeighbourKey(book, pages[0], -1) === null,
+            this.findNeighbourKey(book, pages[pages.length - 1], 1) === null,
+            centred[spreadIndex] ? 1 : PAIR_COLUMN_COUNT,
             spreadIndex - firstSpreadIndex + 1,
             lastSpreadIndex - firstSpreadIndex + 1,
-            (spreadIndex + 1) / (bookLastSpreadIndex + 1),
-            pageSectionIndexes,
+            bookFraction ?? (spreadIndex + 1) / spreads.length,
+            [...pages],
         );
+    }
+
+    /**
+     * Where [fraction] of [book] lands, found by the size of its sections as
+     * foliate's `goToFraction` finds it: the section and the fraction into
+     * it. A view that lays out the other kind of file than the one the place
+     * is in cannot take foliate's own jump.
+     */
+    findFractionTarget(book: FoliateBook, fraction: number): FoliateNavigationTarget {
+        const progress = new SectionProgress(
+            book.sections, SIZE_PER_LOCATION, SIZE_PER_TIME_UNIT,
+        );
+        const [index, anchor] = progress.getSection(fraction);
+        return { index, anchor };
     }
 
     /**
@@ -395,53 +485,24 @@ export class FoliateFixedLayoutDataSource {
         return (chapterStarts.find((start) => start > sectionIndex) ?? sectionCount) - 1;
     }
 
-    /** The spread [section] is in, or the first when it is in none. */
-    private _findSpreadIndexOrFirst(
-        renderer: FixedLayout,
-        book: FoliateBook,
-        section: number,
-    ): number {
-        return this._findSpreadIndex(renderer, book, section) ?? 0;
-    }
-
-    /** The last section of the spread keyed [key]: [key], or the next when it shares the spread. */
-    private _findLastSectionOfSpread(
-        renderer: FixedLayout,
-        book: FoliateBook,
-        key: number,
-    ): number {
-        const isPairedAfter = this._findSpreadIndex(renderer, book, key + 1)
-            === this._findSpreadIndex(renderer, book, key);
-        return isPairedAfter ? key + 1 : key;
-    }
-
     /**
-     * The sections of the spread keyed [key], in reading order: [key], and
-     * the next when it shares the spread.
+     * The position of the first spread met walking from section [from] in
+     * [dir] up to [to]; null when none is between them.
      */
-    private _listSpreadSections(renderer: FixedLayout, book: FoliateBook, key: number): number[] {
-        const last = this._findLastSectionOfSpread(renderer, book, key);
-        return last === key ? [key] : [key, last];
+    private _findChapterSpreadIndex(from: number, to: number, dir: 1 | -1): number | null {
+        for (let index = from; dir === 1 ? index <= to : index >= to; index += dir) {
+            const spreadIndex = this._spreadTable.spreadIndexBySection.get(index);
+            if (spreadIndex !== undefined) {
+                return spreadIndex;
+            }
+        }
+        return null;
     }
 
-    /** The position of the spread that holds section [sectionIndex]; null when no spread does. */
-    private _findSpreadIndex(
-        renderer: FixedLayout,
-        book: FoliateBook,
-        sectionIndex: number,
-    ): number | null {
-        const section = book.sections[sectionIndex];
-        return section === undefined ? null : renderer.getSpreadOf(section)?.index ?? null;
-    }
-
-    /**
-     * Whether [renderer] is foliate's `FixedLayout`, told by the one thing the
-     * paginator has not: the spreads it answers for. Not `instanceof`: that
-     * would import `fixed-layout.js` here, which registers its element when
-     * it is evaluated (gotcha #43).
-     */
-    private _isFixedLayoutRenderer(renderer: Paginator | FixedLayout): renderer is FixedLayout {
-        return 'getSpreadOf' in renderer;
+    /** The pages of [spread], in no order. */
+    private _listSpreadPages<TSection>(spread: FoliateSpread<TSection>): TSection[] {
+        return [spread.left, spread.right, spread.center]
+            .filter((section): section is TSection => section !== undefined);
     }
 
     /** The index of the section [item] points at; -1 when it points at none the spine holds. */
