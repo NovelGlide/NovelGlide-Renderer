@@ -1268,10 +1268,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (this._decidedRightToLeft !== null) {
             return this._decidedRightToLeft;
         }
-        const isDeclaredRightToLeft = this.view.book?.dir === RIGHT_TO_LEFT;
-        return this.isFixedLayout
-            ? isDeclaredRightToLeft
-            : isDeclaredRightToLeft || this._isVerticalRl;
+        // A fixed-layout page never sets vertical-rl (`_detectWritingMode`).
+        return this.view.book?.dir === RIGHT_TO_LEFT || this._isVerticalRl;
     }
 
     /**
@@ -1343,12 +1341,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * holds it READY, else reached with the paginator's `goTo` (see
      * `_moveAsync`). Called under the page-move lock.
      */
-    private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<boolean> {
+    private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<void> {
         const anchor = target.anchor ?? null;
         if (await this._foliatePreloadDataSource.swapToSectionAsync(target.index, anchor)) {
-            return true;
+            return;
         }
-        return this._moveAsync(() => target, () => this.view.renderer.goTo(target));
+        await this._moveAsync(() => target, () => this.view.renderer.goTo(target));
     }
 
     /**
@@ -1376,14 +1374,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         return isReopened;
     }
 
-    /**
-     * The one way the reader is moved to a place foliate has resolved:
-     * section [target.index] at [target.anchor]. A slot holding the section
-     * READY is taken over; else the view in viewport goes there in place when
-     * it lays that file out the same way (foliate shows one layout per view),
-     * or a view opened afresh for that file takes its place. Resolves whether
-     * the reader landed there. Called under the page-move lock.
-     */
     /** Goes to [href], an in-text link's target, with foliate's `goTo` where it can. */
     private async _goToHrefAsync(href: string): Promise<boolean> {
         const resolved = this.view.resolveNavigation(href);
@@ -1396,18 +1386,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Where foliate's `goToTextStart` goes: the `bodymatter` landmark, else
-     * the first section in the reading order.
+     * The file foliate's `goToTextStart` goes to, which decides whether a
+     * view opened afresh lays it out.
      */
     private _findTextStart(): FoliateNavigationTarget {
-        const { book } = this.view;
-        const href = book.landmarks
-            ?.find((landmark) => landmark.type.includes('bodymatter') || landmark.type.includes('text'))
-            ?.href;
-        const resolved = href === undefined ? null : this.view.resolveNavigation(href);
-        return resolved != null && resolved.index >= 0
-            ? resolved
-            : { index: this._findTextStartIndex(book) };
+        return { index: this._findTextStartIndex(this.view.book) };
     }
 
     /**

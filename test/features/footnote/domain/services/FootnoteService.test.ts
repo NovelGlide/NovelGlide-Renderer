@@ -207,12 +207,22 @@ function listFootnoteContents(): unknown[] {
 }
 
 /** Opens the panel for `notes.xhtml#fn1` in a book whose notes file is [notes]; a fixed-layout one when [isFixedLayout]. */
-async function openNote(notes: () => Promise<Document>, isFixedLayout: boolean = false): Promise<unknown[]> {
+async function openNote(
+    notes: () => Promise<Document>,
+    isFixedLayout: boolean = false,
+    resolveIndex: (href: string) => number | null = () => 0,
+): Promise<unknown[]> {
     const service = buildFootnoteService();
     const book = buildBookOf(notes);
     if (isFixedLayout) {
         book.sections[0].layout = 'pre-paginated';
     }
+    // The fixed-layout check asks foliate where the target is first; the
+    // note's own lookups after it find it in the notes file.
+    book.resolveHref.mockImplementationOnce((href: string) => {
+        const index = resolveIndex(href);
+        return index === null ? null : Object.assign(new FakeNotesHrefTarget(href), { index });
+    });
     const view = findViewOf(book, isFixedLayout);
     service.attachToView(view);
     const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');
@@ -370,6 +380,17 @@ describe('FootnoteService', () => {
             ), true);
 
             expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+        });
+
+        it.each([
+            ['foliate cannot resolve', null],
+            ['is outside the reading order', -1],
+        ])('a target marked as a footnote in a file foliate %s is judged by its marker', async (_label, index) => {
+            const sent = await openNote(async () => buildXhtml(
+                '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
+            ), true, () => index);
+
+            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it('a target marked with a plain epub:type="footnote", its section parsed as HTML: not on the page', async () => {

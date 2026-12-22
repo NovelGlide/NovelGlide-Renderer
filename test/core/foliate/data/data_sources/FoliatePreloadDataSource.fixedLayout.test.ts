@@ -292,6 +292,27 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         });
     });
 
+    describe('a spread opened afresh', () => {
+        it('lets the neighbours go first, so the spread is laid out in a new view rather than taken from a slot', async () => {
+            await openAtAsync(3);
+            const oldViews = [FoliateSlotRoleEnum.Active, FoliateSlotRoleEnum.Prev, FoliateSlotRoleEnum.Next]
+                .map((role) => findSlotView(role));
+
+            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(true);
+
+            const active = findSlotView(FoliateSlotRoleEnum.Active);
+            expect([oldViews.includes(active), listShownSections(active)]).toEqual([false, [1, 2]]);
+        });
+
+        it('lands nowhere and touches no view when no book opener is set', async () => {
+            const active = findSlotView(FoliateSlotRoleEnum.Active);
+
+            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(false);
+
+            expect([findSlotView(FoliateSlotRoleEnum.Active), listSlotRoles()]).toEqual([active, SLOT_ROLES]);
+        });
+    });
+
     describe('no voice slot', () => {
         it('[B5] a voice following spread after spread, started and ended again and again, leaves only the three slots', async () => {
             await openAtAsync(1);

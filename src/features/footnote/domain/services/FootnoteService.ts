@@ -131,8 +131,9 @@ export class FootnoteService implements FootnoteNoteListener {
         // No stylesheet reaches a page laid out as one (gotcha #43), so the
         // book shows every note there where it drew it. Our foliate fork gives
         // every section its layout, a book may mix the two.
-        const index = book.resolveHref(href)?.index;
-        if (index !== undefined && book.sections[index]?.layout === 'pre-paginated') {
+        // foliate resolves a file outside the reading order to index -1.
+        const resolved = book.resolveHref(href);
+        if (resolved != null && book.sections[resolved.index]?.layout === 'pre-paginated') {
             return true;
         }
         // No element named, as an href with no fragment (the section's start),

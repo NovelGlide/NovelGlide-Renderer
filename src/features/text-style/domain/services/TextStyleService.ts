@@ -159,21 +159,17 @@ export class TextStyleService {
      * judgement of the reflowed file before it.
      */
     private _chooseFontColor(): string {
-        const { currentContentDoc } = this._foliateReaderRepository;
-        if (
-            currentContentDoc === null
-            || !this._foliateReaderRepository.isFixedLayoutDocument(currentContentDoc)
-        ) {
-            this._hasOwnBackground = this._readHasOwnBackground(currentContentDoc);
+        const doc = this._foliateReaderRepository.currentContentDoc;
+        // Before the first file is in view there is nothing to judge.
+        if (doc !== null && !this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+            this._hasOwnBackground = this._readHasOwnBackground(doc);
         }
         return this._hasOwnBackground ? 'inherit' : this._fontColor;
     }
 
-    /** Whether [doc] paints a solid background of its own and no image; false for no document. */
-    private _readHasOwnBackground(doc: Document | null): boolean {
-        const background = doc === null
-            ? null
-            : this._textStyleDocumentRepository.readBackground(doc);
+    /** Whether [doc] paints a solid background of its own and no image. */
+    private _readHasOwnBackground(doc: Document): boolean {
+        const background = this._textStyleDocumentRepository.readBackground(doc);
         return background !== null
             && !background.color.isFullyTransparent
             && !background.hasImage;

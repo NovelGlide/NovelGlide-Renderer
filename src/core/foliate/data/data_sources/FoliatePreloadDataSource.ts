@@ -623,7 +623,6 @@ export class FoliatePreloadDataSource {
         candidates: FoliatePreloadSlotEntity[],
         index: number | null,
     ): FoliatePreloadSlotEntity | null {
-        if (index === null) return null;
         return candidates.find((candidate) => (
             candidate.state === FoliateSlotStateEnum.Ready && candidate.sectionIndex === index
         )) ?? null;
@@ -989,9 +988,9 @@ export class FoliatePreloadDataSource {
      * whatever the view in viewport shows. `null` past either end of the book.
      */
     private _findAdjacentKey(current: number, dir: 1 | -1): number | null {
-        const { book } = this._activeSlot.view;
-        if (!book) return null;
-        return this._foliateFixedLayoutDataSource.findNeighbourKey(book, current, dir);
+        return this._foliateFixedLayoutDataSource.findNeighbourKey(
+            this._activeSlot.view.book, current, dir,
+        );
     }
 
     /**
@@ -1005,9 +1004,10 @@ export class FoliatePreloadDataSource {
 
     /** Whether section [index] of the open book is laid out as pages. */
     private _isFixedLayoutSection(index: number | null): boolean {
-        const { book } = this._activeSlot.view;
-        return index !== null && book !== undefined
-            && this._foliateFixedLayoutDataSource.isFixedLayoutSection(book, index);
+        // No section (a slot that holds none) is in no book.
+        return this._foliateFixedLayoutDataSource.isFixedLayoutSection(
+            this._activeSlot.view.book, index ?? -1,
+        );
     }
 
     private _findAdjacentLinearIndex(

@@ -7,7 +7,6 @@ import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedL
 import { FoliateSpreadTableEntity } from '../../domain/entities/FoliateSpreadTableEntity';
 import type { FoliateBook, FoliateTocItem } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
-import type { FoliateSection } from '../../types/FoliateSection';
 
 /**
  * foliate's paginator `max-inline-size` default, which `hasRoomForSpread`
@@ -111,7 +110,7 @@ export class FoliateFixedLayoutDataSource {
      * then.
      */
     private _spreadTable: FoliateSpreadTableEntity = new FoliateSpreadTableEntity(
-        [], [], new Map(),
+        Array.of(), Array.of(), new Map(),
     );
 
     /**
@@ -228,11 +227,7 @@ export class FoliateFixedLayoutDataSource {
      * keeps the result for the questions below. A reflowed book has none.
      */
     buildSpreadTable(book: FoliateBook, shape: FoliateFixedLayoutShapeEnum): void {
-        const { sections } = book;
-        const indexBySection = new Map<FoliateSection, number>(
-            sections.map((section, index) => [section, index]),
-        );
-        const fixedSections = sections.map((section, index) => (
+        const fixedSections = book.sections.map((section, index) => (
             this.isFixedLayoutSection(book, index)
                 ? section
                 // A file the book itself lays out as text carries no `layout`
@@ -244,7 +239,7 @@ export class FoliateFixedLayoutDataSource {
             spread: shape,
         });
         const spreadSections = spreads.map((spread) => this._listSpreadPages(spread)
-            .map((section) => indexBySection.get(section) ?? -1)
+            .map((section) => fixedSections.indexOf(section))
             .sort((a, b) => a - b));
         const spreadIndexBySection = new Map<number, number>();
         spreadSections.forEach((indexes, spreadIndex) => {
@@ -317,10 +312,9 @@ export class FoliateFixedLayoutDataSource {
         const chapterLast = this._findChapterLastSection(
             chapterStarts, sectionIndex, book.sections.length,
         );
-        const firstSpreadIndex = this._findChapterSpreadIndex(chapterFirst, chapterLast, 1)
-            ?? spreadIndex;
-        const lastSpreadIndex = this._findChapterSpreadIndex(chapterLast, chapterFirst, -1)
-            ?? spreadIndex;
+        // Section [sectionIndex] is in a spread, so each walk ends by it at the latest.
+        const firstSpreadIndex = this._findNearestSpreadIndex(chapterFirst, 1);
+        const lastSpreadIndex = this._findNearestSpreadIndex(chapterLast, -1);
         return new FoliateFixedLayoutPlaceEntity(
             sectionIndex,
             this.findNeighbourKey(book, pages[0], -1) === null,
@@ -487,16 +481,15 @@ export class FoliateFixedLayoutDataSource {
 
     /**
      * The position of the first spread met walking from section [from] in
-     * [dir] up to [to]; null when none is between them.
+     * [dir]. A section in a spread must lie that way.
      */
-    private _findChapterSpreadIndex(from: number, to: number, dir: 1 | -1): number | null {
-        for (let index = from; dir === 1 ? index <= to : index >= to; index += dir) {
+    private _findNearestSpreadIndex(from: number, dir: 1 | -1): number {
+        for (let index = from; ; index += dir) {
             const spreadIndex = this._spreadTable.spreadIndexBySection.get(index);
             if (spreadIndex !== undefined) {
                 return spreadIndex;
             }
         }
-        return null;
     }
 
     /** The pages of [spread], in no order. */
