@@ -337,3 +337,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     swipe turned two pages. The swipe is turned off in foliate itself: the
     `no-swipe` attribute of our fork, set on every paginator by
     `FoliatePreloadDataSource.broadcastSwipeEnabled`.
+46. **foliate turns the page under a selection.** About 0.7 s after a selection
+    dragged with a pointer passes the end or the start of the page, the paginator
+    turned to the page it reached. iOS left the selection handles where they
+    were on the screen, so the selection looked as if it began on the new page.
+    It is turned off in foliate itself: the `no-selection-turn` attribute of our
+    fork, set on every paginator as it opens by `FoliatePreloadDataSource`. The
+    selection can still take in text past the page.

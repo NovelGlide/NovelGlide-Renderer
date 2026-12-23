@@ -269,6 +269,8 @@ export class FoliatePreloadDataSource {
         if (!this._hasPaginator(slot)) return;
         const { renderer } = slot.view;
         renderer.toggleAttribute('no-swipe', !this._isSwipeEnabled);
+        // A page never turns under a selection (gotcha #46).
+        renderer.toggleAttribute('no-selection-turn', true);
         if (this._latestStyles !== null) {
             renderer.setStyles(this._latestStyles);
         }
