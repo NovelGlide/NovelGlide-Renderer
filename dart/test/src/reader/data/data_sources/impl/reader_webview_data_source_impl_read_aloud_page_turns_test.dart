@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turn_dto.dart';
@@ -29,6 +30,9 @@ class _MockWebViewController extends Mock implements WebViewController {}
 class _MockSnapshot extends Mock implements IosWebViewSnapshotDataSource {}
 
 class _MockScrollLock extends Mock implements IosWebViewScrollLockDataSource {}
+
+class _MockSelectionMenu extends Mock
+    implements IosWebViewSelectionMenuDataSource {}
 
 /// Upper bound on waiting for a message that is expected to arrive.
 const Duration _routeEventTimeout = Duration(seconds: 1);
@@ -98,6 +102,7 @@ void main() {
       controller,
       _MockSnapshot(),
       scrollLock,
+      _MockSelectionMenu(),
     );
     onMessageReceived =
         verify(

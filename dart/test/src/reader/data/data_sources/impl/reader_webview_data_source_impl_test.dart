@@ -9,6 +9,7 @@ import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
@@ -58,6 +59,10 @@ class MockIosWebViewSnapshotDataSource extends Mock
 class MockIosWebViewScrollLockDataSource extends Mock
     implements IosWebViewScrollLockDataSource {}
 
+/// `Future<void>`-returning too, so a plain `Mock` is enough here as well.
+class MockIosWebViewSelectionMenuDataSource extends Mock
+    implements IosWebViewSelectionMenuDataSource {}
+
 /// `WebKitWebViewController` (the iOS platform controller) exposes no Stream /
 /// Listenable member and inherits none — `PlatformWebViewController` extends
 /// `PlatformInterface` — so a plain `Mock` is Rule-3-compliant here too. It
@@ -76,6 +81,7 @@ void main() {
   late MockWebViewController mockController;
   late MockIosWebViewSnapshotDataSource mockSnapshotDataSource;
   late MockIosWebViewScrollLockDataSource mockScrollLockDataSource;
+  late MockIosWebViewSelectionMenuDataSource mockSelectionMenuDataSource;
   late void Function(JavaScriptMessage) onMessageReceived;
 
   /// Every `runJavaScript` argument, in call order — a plain recorder rather
@@ -96,6 +102,12 @@ void main() {
     mockController = MockWebViewController();
     mockSnapshotDataSource = MockIosWebViewSnapshotDataSource();
     mockScrollLockDataSource = MockIosWebViewScrollLockDataSource();
+    mockSelectionMenuDataSource = MockIosWebViewSelectionMenuDataSource();
+    when(
+      () => mockSelectionMenuDataSource.hideCopyLinkWithHighlight(
+        webViewIdentifier: any(named: 'webViewIdentifier'),
+      ),
+    ).thenAnswer((_) async {});
     when(
       () => mockScrollLockDataSource.disableScroll(
         webViewIdentifier: any(named: 'webViewIdentifier'),
@@ -134,6 +146,7 @@ void main() {
       mockController,
       mockSnapshotDataSource,
       mockScrollLockDataSource,
+      mockSelectionMenuDataSource,
     );
     onMessageReceived =
         verify(
@@ -234,34 +247,48 @@ void main() {
       });
 
       test('TC-WVDS-CFG-4 [Decision table]: a profile build on iOS turns '
-          'native scrolling off and makes the WebView inspectable', () {
+          'native scrolling off, takes the link item out of the selection menu '
+          'and makes the WebView inspectable', () {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
         ReaderWebViewDataSourceImpl(
           mockController,
           mockSnapshotDataSource,
           mockScrollLockDataSource,
+          mockSelectionMenuDataSource,
           isInspectable: true,
         );
 
         verify(
           () => mockScrollLockDataSource.disableScroll(webViewIdentifier: 42),
         ).called(1);
+        verify(
+          () => mockSelectionMenuDataSource.hideCopyLinkWithHighlight(
+            webViewIdentifier: 42,
+          ),
+        ).called(1);
         verify(() => webKit.setInspectable(true)).called(1);
       });
 
       test('TC-WVDS-CFG-4b [Decision table]: any other build on iOS still '
-          'turns native scrolling off, but leaves the inspector off', () {
+          'turns native scrolling off and takes the link item out, but leaves '
+          'the inspector off', () {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
         ReaderWebViewDataSourceImpl(
           mockController,
           mockSnapshotDataSource,
           mockScrollLockDataSource,
+          mockSelectionMenuDataSource,
         );
 
         verify(
           () => mockScrollLockDataSource.disableScroll(webViewIdentifier: 42),
+        ).called(1);
+        verify(
+          () => mockSelectionMenuDataSource.hideCopyLinkWithHighlight(
+            webViewIdentifier: 42,
+          ),
         ).called(1);
         verifyNever(() => webKit.setInspectable(any()));
       });
@@ -278,12 +305,18 @@ void main() {
             mockController,
             mockSnapshotDataSource,
             mockScrollLockDataSource,
+            mockSelectionMenuDataSource,
             isInspectable: true,
           ),
           returnsNormally,
         );
         verifyNever(
           () => mockScrollLockDataSource.disableScroll(
+            webViewIdentifier: any(named: 'webViewIdentifier'),
+          ),
+        );
+        verifyNever(
+          () => mockSelectionMenuDataSource.hideCopyLinkWithHighlight(
             webViewIdentifier: any(named: 'webViewIdentifier'),
           ),
         );
@@ -297,12 +330,18 @@ void main() {
           mockController,
           mockSnapshotDataSource,
           mockScrollLockDataSource,
+          mockSelectionMenuDataSource,
           isInspectable: true,
         );
 
         verifyNever(() => mockController.platform);
         verifyNever(
           () => mockScrollLockDataSource.disableScroll(
+            webViewIdentifier: any(named: 'webViewIdentifier'),
+          ),
+        );
+        verifyNever(
+          () => mockSelectionMenuDataSource.hideCopyLinkWithHighlight(
             webViewIdentifier: any(named: 'webViewIdentifier'),
           ),
         );
