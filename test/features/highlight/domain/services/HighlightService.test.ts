@@ -666,6 +666,10 @@ describe('HighlightService with LookupService — one press on one document', ()
         expect(doc.getSelection()?.toString()).toBe('鯨');
 
         finishSearch(new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, 0, 1, '鯨', '', [], []));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped']);
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+
         await settleAsync();
         doc.dispatchEvent(new Event('selectionchange'));
         await settleAsync();
