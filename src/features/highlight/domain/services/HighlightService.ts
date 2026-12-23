@@ -98,7 +98,7 @@ export class HighlightService implements HighlightAnnotationListener {
     attachSelectionListener(doc: Document): void {
         console.log('[Highlight] attachSelectionListener');
         this._highlightDocumentRepository
-            .listenSelectionChanges(doc, () => this._debounceSelectionEnd(doc));
+            .listenSelectionChanges(doc, () => this._handleSelectionChange(doc));
     }
 
     /** Re-add all highlights when a section loads. */
@@ -135,6 +135,19 @@ export class HighlightService implements HighlightAnnotationListener {
         if (id) {
             this._highlightHostRepository.sendHighlightTapped(id);
         }
+    }
+
+    /**
+     * Tells Flutter of a new selection at once: the finger that made it may
+     * already be dragging its end, and Flutter must not take that for a page
+     * turn. Every later change, the end of the selection included, is debounced.
+     */
+    private _handleSelectionChange(doc: Document): void {
+        if (!this._hasActiveSelection) {
+            this._handleSelectionEnd(doc);
+            return;
+        }
+        this._debounceSelectionEnd(doc);
     }
 
     /** Debounced selection change handler. */
@@ -246,7 +259,7 @@ export class HighlightService implements HighlightAnnotationListener {
     }
 
     /**
-     * Check if the user has completed a text selection and notify Flutter.
+     * Read the current text selection and notify Flutter of it, or of its end.
      */
     private _handleSelectionEnd(doc: Document): void {
         const selection = this._highlightDocumentRepository.readSelection(doc);

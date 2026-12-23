@@ -370,6 +370,43 @@ describe('HighlightService — a selection that ends', () => {
             .toEqual([['[Highlight] selection dismissed (was active)']]);
     });
 
+    it('a new selection is reported at once, and the changes a dragged handle makes only once it rests', () => {
+        doc.body.textContent = 'ghostly castle';
+        const text = doc.body.firstChild as Text;
+        const selection = doc.getSelection() as Selection;
+        const listTextsSent = (): string[] => flutterChannelDataSource.sendMock.mock.calls
+            .map(([, dto]) => (readWireOf(dto) as { text: string }).text);
+
+        selection.setBaseAndExtent(text, 0, text, 7);
+        doc.dispatchEvent(new Event('selectionchange'));
+        expect(listRoutesSent()).toEqual(['onTextSelected']);
+        expect(listTextsSent()).toEqual(['ghostly']);
+
+        for (const end of [9, 11, 14]) {
+            selection.setBaseAndExtent(text, 0, text, end);
+            doc.dispatchEvent(new Event('selectionchange'));
+            jest.advanceTimersByTime(299);
+        }
+        expect(listTextsSent()).toEqual(['ghostly']);
+
+        jest.advanceTimersByTime(1);
+        expect(listTextsSent()).toEqual(['ghostly', 'ghostly castle']);
+    });
+
+    it('a selection that collapses for a moment while a handle is dragged is not reported dismissed', () => {
+        const selection = doc.getSelection() as Selection;
+        selection.selectAllChildren(doc.body);
+        settleSelection();
+
+        selection.removeAllRanges();
+        doc.dispatchEvent(new Event('selectionchange'));
+        jest.advanceTimersByTime(100);
+        selection.selectAllChildren(doc.body);
+        settleSelection();
+
+        expect(listRoutesSent()).not.toContain('onSelectionDismissed');
+    });
+
     it('adding a highlight takes the selection away in each document shown', () => {
         doc.getSelection()?.selectAllChildren(doc.body);
 
