@@ -23,9 +23,25 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { FakeLookupState } from '../../../../support/FakeLookupState';
 import { FakeAnnotationReaderRepository, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { readWireOf } from '../../../../support/WireJson';
+import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
+import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
+import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupService } from '@src/features/lookup/domain/services/LookupService';
+import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
+import { firePointer } from '../../../../support/FirePointer';
+import { LookupReadingAid } from '../../../../support/LookupReadingAid';
+import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
+import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
+
+jest.mock('@sglkc/kuromoji', () => ({
+    builder: jest.fn(),
+}));
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 
@@ -48,7 +64,7 @@ function makeView(): FakeAnnotationView {
  */
 function drawFunctionOf(style: string): unknown {
     const view = makeView();
-    const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+    const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
     receive('addHighlight', {
         id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style,
     });
@@ -121,7 +137,7 @@ describe('HighlightService — a malformed message from Dart', () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         view = makeView();
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', GOOD);
         view.addAnnotation.mockClear();
     });
@@ -149,7 +165,7 @@ describe('HighlightService — a malformed message from Dart', () => {
 describe('HighlightService — an empty-string id', () => {
     it('addHighlight with id "" is stored and drawn, as the id of any other highlight is', () => {
         const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
 
         receive('addHighlight', {
             id: '', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
@@ -173,7 +189,7 @@ describe('HighlightService — a tapped highlight', () => {
 
     it('tapping a highlight tells Flutter which one, and tapping where none is tells it nothing', () => {
         const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', {
             id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
         });
@@ -200,7 +216,7 @@ describe('HighlightService — updateHighlight', () => {
 
     it('a new colour for a held highlight takes the old drawing off and draws it again in the new colour', () => {
         const view = makeView();
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', {
             id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
         });
@@ -236,7 +252,7 @@ describe('HighlightService — restoring, loading and removing', () => {
 
     it('a section that loads gets only the highlights that resolve to it', () => {
         const view = new FakeAnnotationView({ index: 1 });
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', FIRST);
         service.attachToView(view);
         view.addAnnotation.mockClear();
@@ -251,7 +267,7 @@ describe('HighlightService — restoring, loading and removing', () => {
     it('a highlight whose position resolves to nothing is not drawn, and a section shown meanwhile is attached without error', () => {
         const view = new FakeAnnotationView(null);
         view.renderer.getContents.mockReturnValue([{ index: 0 }]);
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', FIRST);
         view.addAnnotation.mockClear();
 
@@ -264,7 +280,7 @@ describe('HighlightService — restoring, loading and removing', () => {
         const view = new FakeAnnotationView({ index: 1 });
         view.resolveNavigation.mockImplementation((cfi: string) => ({ index: cfi === CFI ? 1 : 2 }));
         view.renderer.getContents.mockReturnValue([{ index: 1 }, { index: 2 }]);
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         view.addAnnotation.mockClear();
@@ -278,7 +294,7 @@ describe('HighlightService — restoring, loading and removing', () => {
     });
 
     it('loading highlights logs how many arrived', () => {
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(makeView()) as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(makeView()) as any, new FakeLookupState() as any);
 
         receive('loadHighlights', { highlights: [FIRST, SECOND] });
 
@@ -287,7 +303,7 @@ describe('HighlightService — restoring, loading and removing', () => {
 
     it('removing one highlight takes only that one off, logs its id, and leaves the other tappable', () => {
         const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         service.attachToView(view);
@@ -339,7 +355,7 @@ describe('HighlightService — a selection that ends', () => {
         doc = frame.contentDocument as Document;
         doc.body.textContent = ' 鯨 ';
         view = new FakeSelectingView(doc);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
         service.attachSelectionListener(doc);
     });
 
@@ -449,5 +465,229 @@ describe('HighlightService — a selection that ends', () => {
         jest.advanceTimersByTime(300);
 
         expect(listRoutesSent()).toEqual(['onTextSelected', 'onSelectionDismissed']);
+    });
+});
+
+describe('HighlightService — a selection while a word is being looked up', () => {
+    let frame: HTMLIFrameElement;
+    let doc: Document;
+    let lookupState: FakeLookupState;
+
+    function listRoutesSent(): string[] {
+        return flutterChannelDataSource.sendMock.mock.calls.map(([route]) => route as string);
+    }
+
+    /** Selects the whole body and tells the document, as a browser does. */
+    function selectBody(): void {
+        doc.getSelection()?.selectAllChildren(doc.body);
+        doc.dispatchEvent(new Event('selectionchange'));
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        flutterChannelDataSource.sendMock.mockClear();
+        frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        doc = frame.contentDocument as Document;
+        doc.body.textContent = 'whale';
+        lookupState = new FakeLookupState(true);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(new FakeSelectingView(doc)) as any, lookupState as any)
+            .attachSelectionListener(doc);
+    });
+
+    afterEach(() => {
+        frame.remove();
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    it('it is taken away from the document and nothing is sent about it, also after the debounce', () => {
+        selectBody();
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+        // The browser reports the removal as a change of its own.
+        doc.dispatchEvent(new Event('selectionchange'));
+        jest.advanceTimersByTime(300);
+        jest.runOnlyPendingTimers();
+        expect(listRoutesSent()).toEqual([]);
+    });
+
+    it('a selection that arrives again during the same lookup is taken away too', () => {
+        selectBody();
+        jest.advanceTimersByTime(100);
+        selectBody();
+        jest.advanceTimersByTime(300);
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+        expect(listRoutesSent()).toEqual([]);
+    });
+
+    it('once the lookup has closed, a selection is reported as usual and so is its dismissal', () => {
+        selectBody();
+        jest.advanceTimersByTime(300);
+
+        lookupState.isLookingUp = false;
+        selectBody();
+        jest.advanceTimersByTime(300);
+
+        expect(doc.getSelection()?.toString()).toBe('whale');
+        expect(listRoutesSent()).toEqual(['onTextSelected']);
+        doc.getSelection()?.removeAllRanges();
+        doc.dispatchEvent(new Event('selectionchange'));
+        jest.advanceTimersByTime(300);
+        expect(listRoutesSent()).toEqual(['onTextSelected', 'onSelectionDismissed']);
+    });
+});
+
+describe('HighlightService with LookupService — one press on one document', () => {
+    let frame: HTMLIFrameElement;
+    let doc: Document;
+    let lookupService: LookupService;
+    let findWord: LookupReadingAid['findWord'];
+
+    function listRoutesSent(): string[] {
+        return flutterChannelDataSource.sendMock.mock.calls.map(([route]) => route as string);
+    }
+
+    function selectBody(): void {
+        doc.getSelection()?.selectAllChildren(doc.body);
+        doc.dispatchEvent(new Event('selectionchange'));
+    }
+
+    function pointerDown(): void {
+        firePointer(doc.body, 'pointerdown', 50, 50, { timeStamp: 5000 });
+    }
+
+    function pointerUp(): void {
+        firePointer(doc.body, 'pointerup', 50, 50, { timeStamp: 5300 });
+    }
+
+    /** The routes sent, each once: how often a resting selection is reported is not what these tests pin. */
+    function listDistinctRoutesSent(): string[] {
+        return [...new Set(listRoutesSent())];
+    }
+
+    /** Lets the word be found, the selection debounce run out and the removal be reported. */
+    async function settleAsync(): Promise<void> {
+        await jest.advanceTimersByTimeAsync(300);
+        doc.dispatchEvent(new Event('selectionchange'));
+        await jest.advanceTimersByTimeAsync(300);
+    }
+
+    /** Both services over a section document of [text], each listening to it; a press lands on the first character. */
+    function attachBoth(text: string): void {
+        const textNode = doc.createTextNode(text);
+        doc.body.appendChild(textNode);
+        const createRange = doc.createRange.bind(doc);
+        jest.spyOn(doc, 'createRange').mockImplementation((): Range => {
+            const range = createRange();
+            Object.assign(range, {
+                getBoundingClientRect: (): DOMRect => new DOMRect(10, 20, 30, 15),
+                getClientRects: (): DOMRect[] => [],
+            });
+            return range;
+        });
+        Object.assign(doc, {
+            caretRangeFromPoint: (): Range => {
+                const range = doc.createRange();
+                range.setStart(textNode, 0);
+                return range;
+            },
+        });
+        const readingAid = new LookupReadingAid(flutterChannelDataSource);
+        findWord = readingAid.findWord;
+        lookupService = new LookupService(
+            new LookupHostRepositoryImpl(flutterChannelDataSource),
+            new FakeLookupReaderRepository([new FakeLoadedContent(doc, 0)]) as never,
+            readingAid.service,
+            buildLookupDocumentRepository(),
+            new LookupEnglishWordFinder(),
+        );
+        lookupService.attachTapListener(doc);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(new FakeSelectingView(doc)) as any, lookupService)
+            .attachSelectionListener(doc);
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        flutterChannelDataSource.sendMock.mockClear();
+        frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        doc = frame.contentDocument as Document;
+    });
+
+    afterEach(() => {
+        frame.remove();
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    it.each(['whale', '鯨'])('%s: pointerup, then the selection: only onWordTapped, and the selection is gone', async (text: string) => {
+        attachBoth(text);
+
+        pointerDown();
+        pointerUp();
+        selectBody();
+        await settleAsync();
+
+        expect(listRoutesSent()).toEqual(['onWordTapped']);
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+    });
+
+    it.each(['whale', '鯨'])('%s: the selection, then pointerup: only onTextSelected, and the selection stays', async (text: string) => {
+        attachBoth(text);
+
+        pointerDown();
+        selectBody();
+        pointerUp();
+        await settleAsync();
+
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected']);
+        expect(doc.getSelection()?.toString()).toBe(text);
+    });
+
+    it('a later press can select text while a word is still being found; the word then takes that selection away', async () => {
+        let finishSearch: (word: ReadingAidWordEntity) => void = () => undefined;
+        attachBoth('鯨');
+        findWord.mockReturnValueOnce(new Promise((resolve) => {
+            finishSearch = resolve;
+        }));
+        pointerDown();
+        pointerUp();
+        await settleAsync();
+
+        pointerDown();
+        selectBody();
+        await settleAsync();
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected']);
+        expect(doc.getSelection()?.toString()).toBe('鯨');
+
+        finishSearch(new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, 0, 1, '鯨', '', [], []));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped']);
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+
+        await settleAsync();
+        doc.dispatchEvent(new Event('selectionchange'));
+        await settleAsync();
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped', 'onSelectionDismissed']);
+    });
+
+    it('after the popover is closed, a selection on the same document is reported again', async () => {
+        attachBoth('whale');
+        pointerDown();
+        pointerUp();
+        await settleAsync();
+
+        pointerDown();
+        pointerUp();
+        selectBody();
+        await settleAsync();
+
+        expect(listDistinctRoutesSent()).toEqual(['onWordTapped', 'onLookupDismissRequested', 'onTextSelected']);
     });
 });

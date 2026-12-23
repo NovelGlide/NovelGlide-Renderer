@@ -62,6 +62,7 @@ import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/en
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
+import { firePointer } from '../../../../support/FirePointer';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -1823,5 +1824,287 @@ describe('LookupService: the language codes a tapped word is sent with', () => {
 
         expect([japanese, chinese, english]).toEqual(readBridgeCodesOf('WordLanguage').sent);
         expect(Object.values(LookupWordLanguageEnum)).toEqual(readBridgeCodesOf('WordLanguage').sent);
+    });
+});
+
+/** A finder that finds no English word anywhere. */
+class AbsentEnglishWordFinder extends LookupEnglishWordFinder {
+    override findWordAt(): null {
+        return null;
+    }
+}
+
+/** One answer of the reading aid, held until a test finds a word, finds none or fails it. */
+class HeldWordSearch {
+    readonly promise: Promise<ReadingAidWordEntity | null>;
+
+    private _resolve: (word: ReadingAidWordEntity | null) => void = () => undefined;
+
+    private _reject: (error: Error) => void = () => undefined;
+
+    constructor() {
+        this.promise = new Promise<ReadingAidWordEntity | null>((resolve, reject) => {
+            this._resolve = resolve;
+            this._reject = reject;
+        });
+    }
+
+    find(surface: string): void {
+        this._resolve(buildZhWord(0, surface));
+    }
+
+    findNothing(): void {
+        this._resolve(null);
+    }
+
+    fail(): void {
+        this._reject(new Error('lookup failed'));
+    }
+}
+
+/** A lookup over one section document of [text], tapped on its first character. */
+class PressableText {
+    readonly doc = document.implementation.createHTMLDocument('test');
+
+    readonly service: LookupService;
+
+    constructor(text: string, finder: LookupEnglishWordFinder = new LookupEnglishWordFinder()) {
+        const textNode = this.doc.createTextNode(text);
+        this.doc.body.appendChild(textNode);
+        stubCaretRangeFromPoint(this.doc, textNode, 0);
+        this.service = new LookupService(
+            new LookupHostRepositoryImpl(flutterChannelDataSource),
+            new FakeLookupReaderRepository([new FakeLoadedContent(this.doc, 0, new SpyOverlayer())]) as never,
+            readingAid.service,
+            buildLookupDocumentRepository(),
+            finder,
+        );
+    }
+
+    /** A finger down at [downAt] ms and up at [upAt] ms, without moving. */
+    press(downAt: number, upAt: number): void {
+        pressLookup(this.service, { clientX: 50, clientY: 50, timeStamp: downAt });
+        releaseLookup(this.service, this.doc, { clientX: 50, clientY: 50, target: this.doc.body, timeStamp: upAt });
+    }
+
+    tap(): void {
+        this.press(0, 0);
+    }
+}
+
+function listRoutesSentByLookup(): unknown[] {
+    return mockSend.mock.calls.map(([route]) => route);
+}
+
+async function settleLookupAsync(): Promise<void> {
+    await new Promise<void>((r) => setTimeout(r, 0));
+}
+
+describe('LookupService: how long a press lasts', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    it.each([
+        ['an English word', 'word', 0, true],
+        ['an English word', 'word', 300, true],
+        ['an English word', 'word', 301, false],
+        ['an English word', 'word', 1000, false],
+        ['a CJK word', '漢', 0, true],
+        ['a CJK word', '漢', 300, true],
+        ['a CJK word', '漢', 301, false],
+        ['a CJK word', '漢', 1000, false],
+    ])('a press on %s (%s) held %i ms is looked up: %s', async (
+        _label: string,
+        text: string,
+        duration: number,
+        isLookedUp: boolean,
+    ) => {
+        const page = new PressableText(text);
+
+        // Down at a time far from 0, so only the difference can decide.
+        page.press(5000, 5000 + duration);
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual(isLookedUp ? ['onWordTapped'] : []);
+        expect(page.service.isLookingUp).toBe(isLookedUp);
+    });
+
+    it.each([
+        ['word', 300, ['onWordTapped']],
+        ['word', 301, []],
+        ['漢', 300, ['onWordTapped']],
+        ['漢', 301, []],
+    ])('through the document\'s own listeners, %s pressed for %i ms by the events\' timeStamp sends %p', async (
+        text: string,
+        duration: number,
+        routes: string[],
+    ) => {
+        const page = new PressableText(text);
+        page.service.attachTapListener(page.doc);
+
+        firePointer(page.doc.body, 'pointerdown', 50, 50, { timeStamp: 5000 });
+        firePointer(page.doc.body, 'pointerup', 50, 50, { timeStamp: 5000 + duration });
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual(routes);
+    });
+
+    it.each([
+        ['an English word', 'word', 301],
+        ['an English word', 'word', 2000],
+        ['a CJK word', '漢', 301],
+        ['a CJK word', '漢', 2000],
+    ])('a long press on %s (%s), held %i ms while the popover is open, still closes it', async (
+        _label: string,
+        text: string,
+        duration: number,
+    ) => {
+        const page = new PressableText(text);
+        page.tap();
+        await settleLookupAsync();
+        mockSend.mockClear();
+
+        page.press(5000, 5000 + duration);
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual(['onLookupDismissRequested']);
+        expect(page.service.isLookingUp).toBe(false);
+    });
+});
+
+describe('LookupService: isLookingUp', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    function holdNextSearch(): HeldWordSearch {
+        const search = new HeldWordSearch();
+        findWord.mockImplementationOnce(() => search.promise);
+        return search;
+    }
+
+    it('is false before any tap', () => {
+        expect(new PressableText('漢').service.isLookingUp).toBe(false);
+    });
+
+    it('a CJK tap: true from the pointerup, while the word is being found and while its popover is open', async () => {
+        const search = holdNextSearch();
+        const page = new PressableText('漢');
+
+        page.tap();
+        expect(page.service.isLookingUp).toBe(true);
+        await settleLookupAsync();
+        expect(page.service.isLookingUp).toBe(true);
+        expect(listRoutesSentByLookup()).toEqual([]);
+
+        search.find('漢');
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped']);
+        expect(page.service.isLookingUp).toBe(true);
+    });
+
+    it('an English tap: true once the word is sent', () => {
+        const page = new PressableText('word');
+
+        page.tap();
+
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped']);
+        expect(page.service.isLookingUp).toBe(true);
+    });
+
+    it.each(['word', '漢'])('%s: false after Flutter\'s clearLookupHighlight', async (text: string) => {
+        const page = new PressableText(text);
+        page.tap();
+        await settleLookupAsync();
+
+        flutterChannelDataSource.receive('clearLookupHighlight', undefined);
+
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it.each(['word', '漢'])('%s: false after a tap closes the popover', async (text: string) => {
+        const page = new PressableText(text);
+        page.tap();
+        await settleLookupAsync();
+
+        page.tap();
+
+        expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it('false when no CJK word is found', async () => {
+        findWord.mockResolvedValueOnce(null);
+        const page = new PressableText('漢');
+
+        page.tap();
+        await settleLookupAsync();
+
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it('false when no English word is found', () => {
+        const page = new PressableText('word', new AbsentEnglishWordFinder());
+
+        page.tap();
+
+        expect(listRoutesSentByLookup()).toEqual([]);
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it('false when finding the word fails', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        findWord.mockRejectedValueOnce(new Error('lookup failed'));
+        const page = new PressableText('漢');
+
+        page.tap();
+        await settleLookupAsync();
+
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it.each([
+        ['finds its word', (search: HeldWordSearch): void => search.find('漢')],
+        ['finds nothing', (search: HeldWordSearch): void => search.findNothing()],
+        ['fails', (search: HeldWordSearch): void => search.fail()],
+    ])('a second CJK tap replaces a slow first one: still true when the first one %s', async (
+        _label: string,
+        settleFirst: (search: HeldWordSearch) => void,
+    ) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const first = holdNextSearch();
+        const second = holdNextSearch();
+        const page = new PressableText('漢');
+        page.tap();
+        page.tap();
+
+        settleFirst(first);
+        await settleLookupAsync();
+
+        expect(page.service.isLookingUp).toBe(true);
+        second.find('漢');
+        await settleLookupAsync();
+        expect(page.service.isLookingUp).toBe(true);
+        expect(listRoutesSentByLookup().filter((route) => route === 'onWordTapped')).toHaveLength(1);
+    });
+
+    it('the next press ends it while the word is still being found, and the word opens it again', async () => {
+        const search = holdNextSearch();
+        const page = new PressableText('漢');
+        page.tap();
+
+        pressLookup(page.service, { clientX: 100, clientY: 0 });
+        expect(page.service.isLookingUp).toBe(false);
+
+        search.find('漢');
+        await settleLookupAsync();
+        expect(page.service.isLookingUp).toBe(true);
+        expect(listRoutesSentByLookup()).toContain('onWordTapped');
     });
 });

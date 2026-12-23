@@ -5,6 +5,7 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { HighlightEntity } from '../entities/HighlightEntity';
 import type { HighlightAnnotationListener } from '../repositories/HighlightAnnotationListener';
 import type { HighlightHostRepository } from '../repositories/HighlightHostRepository';
+import type { LookupService } from '../../../lookup/domain/services/LookupService';
 
 /**
  * Manages user highlights using foliate-js's built-in annotation system.
@@ -53,6 +54,7 @@ export class HighlightService implements HighlightAnnotationListener {
         private readonly _highlightDocumentRepository: HighlightDocumentRepository,
         private readonly _highlightHostRepository: HighlightHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _lookupService: LookupService,
     ) {
         this._highlightHostRepository.listenLoadHighlights(this._replaceHighlights.bind(this));
         this._highlightHostRepository.listenAddHighlight(this._addHighlight.bind(this));
@@ -141,8 +143,17 @@ export class HighlightService implements HighlightAnnotationListener {
      * Tells Flutter of a new selection at once: the finger that made it may
      * already be dragging its end, and Flutter must not take that for a page
      * turn. Every later change, the end of the selection included, is debounced.
+     *
+     * A lookup wins over a selection. The platform makes a long press's selection
+     * some time after it decides on it, so one can still arrive once the lifted
+     * finger has started a lookup. It is taken away and Flutter never hears of it.
      */
     private _handleSelectionChange(doc: Document): void {
+        if (this._lookupService.isLookingUp
+            && this._highlightDocumentRepository.readSelection(doc) !== null) {
+            this._highlightDocumentRepository.clearSelection(doc);
+            return;
+        }
         if (!this._hasActiveSelection) {
             this._handleSelectionEnd(doc);
             return;

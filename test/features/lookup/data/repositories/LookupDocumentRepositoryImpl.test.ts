@@ -1,4 +1,5 @@
 import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
+import { firePointer } from '../../../../support/FirePointer';
 import { LookupTextPointEntity } from '@src/features/lookup/domain/entities/LookupTextPointEntity';
 
 /** A pointer event of [type] at ([x], [y]); jsdom has no `PointerEvent`. */
@@ -34,6 +35,18 @@ describe('LookupDocumentRepositoryImpl.listenTaps', () => {
             doc, x: 56, y: 78, target: doc.body,
         }));
         expect(listener.onTapStart).not.toHaveBeenCalled();
+    });
+
+    it('both tell the listener the timeStamp of their own event', () => {
+        const doc = document.implementation.createHTMLDocument('t');
+        const listener = { onTapStart: jest.fn(), onTapEnd: jest.fn() };
+        buildLookupDocumentRepository().listenTaps(doc, listener);
+
+        firePointer(doc.body, 'pointerdown', 1, 2, { timeStamp: 5000 });
+        firePointer(doc.body, 'pointerup', 1, 2, { timeStamp: 5301 });
+
+        expect(listener.onTapStart).toHaveBeenCalledWith(expect.objectContaining({ time: 5000 }));
+        expect(listener.onTapEnd).toHaveBeenCalledWith(expect.objectContaining({ time: 5301 }));
     });
 });
 

@@ -306,6 +306,7 @@ export class AppContainer {
                 c.highlightDocumentRepository,
                 c.highlightHostRepository,
                 c.foliateReaderRepository,
+                c.lookupService,
             )).singleton(),
             highlightHostRepository: asFunction((c: AppCradle) => new HighlightHostRepositoryImpl(
                 c.flutterChannelDataSource,
