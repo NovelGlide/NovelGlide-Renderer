@@ -49,9 +49,10 @@ The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 
 On iOS, a Swift plugin (`NovelGlideRendererPlugin`, Swift Package Manager
-only) adds two things WebKit needs: a switch that turns off the web view's own
-scrolling (it takes every drag while the keyboard is up), and a snapshot of the
-page for page-turn animations. It reaches the `WKWebView` through
+only) adds three things WebKit needs: a switch that turns off the web view's own
+scrolling (it takes every drag while the keyboard is up), a snapshot of the
+page for page-turn animations, and a text selection menu without WebKit's "Copy
+Link with Highlight" (the link it copies from a book opens nothing). It reaches the `WKWebView` through
 `webview_flutter_wkwebview` 3.26 or later.
 
 ## Licence
