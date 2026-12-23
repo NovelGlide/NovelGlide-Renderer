@@ -273,6 +273,19 @@ abstract class ReaderCoreRepository {
   /// read-aloud text takes its colour from it.
   set pageColor(int argb);
 
+  /// Sets how far the highlight of the English word tapped at [cfi] reaches
+  /// once it has been looked up: over [wordsBefore] and [wordsAfter] of the
+  /// words around it (a phrase, counted in the words the tap was sent with),
+  /// or over the whole hyphenated word it is part of when [isCompound].
+  /// Neither covers the tapped part alone, as the tap left it. The page drops
+  /// it when that word is no longer the one highlighted.
+  void setLookupHighlightExtent({
+    required EpubCfi cfi,
+    int wordsBefore = 0,
+    int wordsAfter = 0,
+    bool isCompound = false,
+  });
+
   /// Removes the transient tap-to-lookup selection highlight (popover dismissed).
   void clearLookupHighlight();
 

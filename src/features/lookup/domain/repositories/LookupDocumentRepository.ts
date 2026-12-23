@@ -1,6 +1,7 @@
 import type { LookupBlockTextEntity } from '../entities/LookupBlockTextEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
 import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
+import type { LookupTextSpanEntity } from '../entities/LookupTextSpanEntity';
 import type { LookupWordPlaceEntity } from '../entities/LookupWordPlaceEntity';
 import type { LookupTapListener } from './LookupTapListener';
 
@@ -29,6 +30,12 @@ export interface LookupDocumentRepository {
      * with where [point] and its text node fall in it.
      */
     readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity;
+
+    /**
+     * A range over [span] of the text of the block [point] is in, as
+     * {@link readBlockText} reads it, across its inline elements.
+     */
+    buildBlockRange(doc: Document, point: LookupTextPointEntity, span: LookupTextSpanEntity): Range;
 
     /** Takes away the selection the platform made for the tap in [doc]. */
     clearSelection(doc: Document): void;

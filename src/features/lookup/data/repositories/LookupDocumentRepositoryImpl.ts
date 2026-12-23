@@ -6,6 +6,7 @@ import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
 import { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
 import { LookupTapEntity } from '../../domain/entities/LookupTapEntity';
 import { LookupTextPointEntity } from '../../domain/entities/LookupTextPointEntity';
+import type { LookupTextSpanEntity } from '../../domain/entities/LookupTextSpanEntity';
 import { LookupWordPlaceEntity } from '../../domain/entities/LookupWordPlaceEntity';
 import type { LookupDocumentRepository } from '../../domain/repositories/LookupDocumentRepository';
 import type { LookupTapListener } from '../../domain/repositories/LookupTapListener';
@@ -82,16 +83,26 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity {
-        let block: Element = point.node.parentElement!;
-        while (block.parentElement && INLINE_TAGS.has(block.localName.toLowerCase())) {
-            block = block.parentElement;
-        }
         const range = doc.createRange();
-        range.selectNodeContents(block);
+        range.selectNodeContents(this._findBlock(point));
         const text = range.toString();
         range.setEnd(point.node, point.offset);
         const offset = range.toString().length;
         return new LookupBlockTextEntity(text, offset, offset - point.offset);
+    }
+
+    buildBlockRange(
+        doc: Document,
+        point: LookupTextPointEntity,
+        span: LookupTextSpanEntity,
+    ): Range {
+        const block = this._findBlock(point);
+        const first = this._findBlockCharacter(doc, block, span.start);
+        const last = this._findBlockCharacter(doc, block, span.start + span.length - 1);
+        const range = doc.createRange();
+        range.setStart(first.node, first.offset);
+        range.setEnd(last.node, last.offset + 1);
+        return range;
     }
 
     clearSelection(doc: Document): void {
@@ -113,6 +124,35 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             return null;
         }
         return new LookupWordPlaceEntity(range, this._convertToTopLevelRect(doc, domRect, scale));
+    }
+
+    /** Where the character at [index] of [block]'s text is, in the text node that holds it. */
+    private _findBlockCharacter(
+        doc: Document,
+        block: Element,
+        index: number,
+    ): LookupTextPointEntity {
+        // The text nodes in order, as `Range.toString()` joins them in readBlockText.
+        const walker = doc.createTreeWalker(
+            block,
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION,
+        );
+        let node = walker.nextNode() as Text;
+        let offset = index;
+        while (offset >= node.length) {
+            offset -= node.length;
+            node = walker.nextNode() as Text;
+        }
+        return new LookupTextPointEntity(node, offset, node.data);
+    }
+
+    /** The nearest element around [point] that is not inside a line of text. */
+    private _findBlock(point: LookupTextPointEntity): Element {
+        let block: Element = point.node.parentElement!;
+        while (block.parentElement && INLINE_TAGS.has(block.localName.toLowerCase())) {
+            block = block.parentElement;
+        }
+        return block;
     }
 
     /**

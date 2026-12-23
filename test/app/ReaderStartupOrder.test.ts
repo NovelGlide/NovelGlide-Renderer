@@ -33,7 +33,9 @@ const HIGHLIGHT_ROUTES: readonly string[] = [
 ];
 
 /** Lookup's routes: `LookupService` registers them when it is built, at start-up. */
-const READER_LOOKUP_ROUTES: readonly string[] = ['clearLookupHighlight', 'setLookupHighlightColor'];
+const READER_LOOKUP_ROUTES: readonly string[] = [
+    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
+];
 
 /** What the page did on its way to `channelReady`. */
 class StartupTrace {
@@ -113,14 +115,14 @@ describe('index.js startup order', () => {
         expect(trace.routesAtChannelReady).toEqual(expect.arrayContaining([...ROUTES_ANSWERED_AT_START]));
     });
 
-    // The 7 routes of `HighlightService` and `LookupService`: both are built at start-up.
+    // The 8 routes of `HighlightService` and `LookupService`: both are built at start-up.
     it('Highlight\'s 5 routes are registered before channelReady goes out', () => {
         const trace = startPage();
 
         expect(trace.routesAtChannelReady).toEqual(expect.arrayContaining([...HIGHLIGHT_ROUTES]));
     });
 
-    it('Lookup\'s 2 routes are registered before channelReady goes out', () => {
+    it('Lookup\'s 3 routes are registered before channelReady goes out', () => {
         const trace = startPage();
 
         expect(trace.routesAtChannelReady).toEqual(expect.arrayContaining([...READER_LOOKUP_ROUTES]));

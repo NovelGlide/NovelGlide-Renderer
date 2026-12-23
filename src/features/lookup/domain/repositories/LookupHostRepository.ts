@@ -1,3 +1,4 @@
+import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
 import type { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 
@@ -8,6 +9,9 @@ export interface LookupHostRepository {
 
     /** Hands [onColor] each CSS colour `setLookupHighlightColor` sends. */
     listenLookupHighlightColor(onColor: (color: string) => void): void;
+
+    /** Hands [onExtent] what each `setLookupHighlightExtent` says the highlight is to cover. */
+    listenLookupHighlightExtent(onExtent: (extent: LookupHighlightExtentEntity) => void): void;
 
     /** Tells Flutter the reader tapped [word] at [cfi], shown in [rect]. */
     sendWordTapped(word: LookupTappedWordEntity, cfi: string, rect: LookupRectEntity): void;

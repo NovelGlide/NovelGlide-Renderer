@@ -1,7 +1,9 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
+import { LookupHighlightExtentEntity } from '../../domain/entities/LookupHighlightExtentEntity';
 import type { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
 import type { LookupTappedWordEntity } from '../../domain/entities/LookupTappedWordEntity';
 import type { LookupHostRepository } from '../../domain/repositories/LookupHostRepository';
+import { LookupHighlightExtentDto } from '../data_transfer_objects/LookupHighlightExtentDto';
 import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';
 import { LookupWordTappedDto } from '../data_transfer_objects/LookupWordTappedDto';
 
@@ -15,6 +17,22 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
 
     listenLookupHighlightColor(onColor: (color: string) => void): void {
         this._flutterChannelDataSource.register('setLookupHighlightColor', (data: unknown) => onColor(data as string));
+    }
+
+    listenLookupHighlightExtent(onExtent: (extent: LookupHighlightExtentEntity) => void): void {
+        this._flutterChannelDataSource.register('setLookupHighlightExtent', (data: unknown) => {
+            const extent = LookupHighlightExtentDto.parse(data);
+            if (extent === null) {
+                console.warn('setLookupHighlightExtent: malformed payload');
+                return;
+            }
+            onExtent(new LookupHighlightExtentEntity(
+                extent.cfi,
+                extent.wordsBefore,
+                extent.wordsAfter,
+                extent.isCompound,
+            ));
+        });
     }
 
     /**
