@@ -257,7 +257,16 @@ describe('FoliatePreloadDataSource', () => {
 
             coordinator.applyCachedSettingsToActiveView();
 
-            expect(activeRenderer.toggleAttribute.mock.calls).toEqual([['no-swipe', isOff]]);
+            expect(activeRenderer.toggleAttribute.mock.calls).toContainEqual(['no-swipe', isOff]);
+        });
+
+        it('[#46] a slot that opens never turns the page under a selection', () => {
+            const activeRenderer = buildMockRenderer();
+            createdViews[0].renderer = activeRenderer;
+
+            coordinator.applyCachedSettingsToActiveView();
+
+            expect(activeRenderer.toggleAttribute.mock.calls).toContainEqual(['no-selection-turn', true]);
         });
 
         it('`applyCachedSettingsToActiveView` applies the cached '

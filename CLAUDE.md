@@ -257,3 +257,4 @@ the next number here and there, and delete both for code that's gone.
 43. A fixed-layout (pre-paginated) file is shown by foliate's `FixedLayout`, which is no paginator
 44. The floor is iOS 15.0, and parts of it are only checked, not run
 45. A touch on the margins never reaches a section's document
+46. foliate turns the page under a selection

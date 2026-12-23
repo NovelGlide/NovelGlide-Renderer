@@ -8,7 +8,8 @@ import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
  * for while a section is still loading that waits for the section instead of
  * throwing (gotcha #16, and the replay gotcha #23 needs), `no-swipe`, which
  * turns the paginator's own swipe off wherever the finger lands (gotcha #45),
- * and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
+ * `no-selection-turn`, which keeps the page still under a selection dragged past
+ * its end or start (gotcha #46), and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
  * (gotcha #25).
  *
  * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
@@ -67,6 +68,9 @@ interface PaginatorElement extends HTMLElement {
     getContents(): Array<{ doc: Document; index: number }>;
     scrollBy(dx: number, dy: number): void;
     snap(vx: number, vy: number): void;
+    scrollToAnchor(anchor: number): Promise<void>;
+    next(): Promise<void>;
+    prev(): Promise<void>;
     destroy(): void;
 }
 
@@ -242,6 +246,66 @@ describe('the foliate fork\'s Paginator', () => {
 
             paginator.toggleAttribute('no-swipe', false);
             expect(swipe(target)).toEqual([1, 1]);
+        });
+    });
+
+    describe('[#46] a selection dragged past the page', () => {
+        const turnDelay = 700;
+        const pageSize = 100;
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        /**
+         * Drags a selection from the paragraph on the page to [to]; answers how often the page turned back and on.
+         */
+        function dragSelection(to: 'the previous page' | 'the next page' | 'the same page'): [number, number] {
+            const prev = jest.spyOn(paginator, 'prev').mockResolvedValue(undefined);
+            const next = jest.spyOn(paginator, 'next').mockResolvedValue(undefined);
+            const [{ doc }] = paginator.getContents();
+            const [before, shown, after] = Array.from(doc.querySelectorAll('p'), (p) => p.firstChild as Text);
+            const [end, offset] = {
+                'the previous page': [before, 0] as const,
+                'the next page': [after, 3] as const,
+                'the same page': [shown, 3] as const,
+            }[to];
+            jest.useFakeTimers();
+            doc.dispatchEvent(new Event('pointerdown'));
+            doc.getSelection()?.setBaseAndExtent(shown, 1, end, offset);
+            doc.dispatchEvent(new Event('selectionchange'));
+            jest.advanceTimersByTime(turnDelay);
+            return [prev.mock.calls.length, next.mock.calls.length];
+        }
+
+        beforeEach(async () => {
+            await paginator.goTo({ index: 0 });
+            const [{ doc }] = paginator.getContents();
+            // The page shows the second paragraph and the rule after it.
+            doc.body.innerHTML = '<p>before</p><p>shown</p><hr><p>after</p>';
+            const lefts = [-pageSize, 0, 0, 2 * pageSize];
+            Array.from(doc.body.children).forEach((element, i) => {
+                element.getBoundingClientRect = () => new DOMRect(lefts[i], 0, pageSize / 2, 0);
+            });
+            // The frame has a `Range` of its own, which jsdom gives no geometry either.
+            const frameRange = Object.getPrototypeOf(doc.createRange()) as Range;
+            frameRange.getBoundingClientRect = () => new DOMRect();
+            frameRange.getClientRects = () => [] as unknown as DOMRectList;
+            Object.defineProperty(paginator, 'size', { value: pageSize });
+            Object.defineProperty(paginator, 'viewSize', { value: 5 * pageSize });
+            await paginator.scrollToAnchor(0);
+        });
+
+        it.each([
+            ['the next page', false, [0, 1]],
+            ['the previous page', false, [1, 0]],
+            ['the same page', false, [0, 0]],
+            ['the next page', true, [0, 0]],
+            ['the previous page', true, [0, 0]],
+        ] as const)('to %s, `no-selection-turn` %s, turns back and on %j times', (to, isOff, turns) => {
+            paginator.toggleAttribute('no-selection-turn', isOff);
+
+            expect(dragSelection(to)).toEqual(turns);
         });
     });
 
