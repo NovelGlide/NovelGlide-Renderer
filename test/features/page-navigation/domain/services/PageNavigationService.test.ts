@@ -1,4 +1,3 @@
-import { PageNavigationSwipeRepositoryImpl } from '@src/features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -10,10 +9,8 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `PageNavigationService`: Flutter's `prevPage`, `nextPage`, `goto` and
- * `setGestureEnabled` routes, whether a swipe may turn the page, and the one
- * message `navigationFailed`. Written from the service's design:
- * it owns the `touchmove` listener the document-loaded runner attaches first
- * on every document, and it is the only sender of `navigationFailed`.
+ * `setGestureEnabled` routes, and the one message `navigationFailed`, which
+ * nothing else sends. Written from the service's design.
  */
 describe('PageNavigationService', () => {
     const page = new ReaderPage();
@@ -26,75 +23,37 @@ describe('PageNavigationService', () => {
         page.tearDown();
     });
 
-    /** Whether a `touchmove` inside [doc] reaches the page's own listeners. */
-    function hasTouchMoveReachedPage(doc: Document): boolean {
-        const reached = jest.fn();
-        doc.body.addEventListener('touchmove', reached);
-        doc.body.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }));
-        return reached.mock.calls.length > 0;
+    /** Each `no-swipe` the paginators were given, in order. */
+    function listSwipeOff(): boolean[] {
+        return page.renderer.toggleAttribute.mock.calls
+            .filter(([name]) => name === 'no-swipe')
+            .map(([, isOff]) => isOff as boolean);
     }
 
     it('registers prevPage, nextPage, goto and setGestureEnabled, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
+        new PageNavigationService(new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['goto', 'nextPage', 'prevPage', 'setGestureEnabled']);
     });
 
-    it('a document that loads after Flutter enabled gestures lets a swipe through', async () => {
+    it('leaves the swipe to the paginator until the book is open, then turns it off', async () => {
         await page.graph.flutter.sendMainAsync({});
-        page.graph.flutter.sendSetGestureEnabled(true);
-        const doc = page.createSectionDocument();
 
-        page.loadSectionInView(doc);
-
-        expect(hasTouchMoveReachedPage(doc)).toBe(true);
+        expect(listSwipeOff()[0]).toBe(false);
+        expect(listSwipeOff().at(-1)).toBe(true);
     });
 
-    it('blocks a swipe in a document once the book is open', async () => {
+    it('turns the paginator\'s swipe on and off as Flutter asks', async () => {
         await page.graph.flutter.sendMainAsync({});
-        const doc = page.createSectionDocument();
-
-        page.loadSectionInView(doc);
-
-        expect(hasTouchMoveReachedPage(doc)).toBe(false);
-    });
-
-    it('lets a swipe through when Flutter enables gestures, and blocks it again when it disables them', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        const doc = page.createSectionDocument();
-        page.loadSectionInView(doc);
 
         page.graph.flutter.sendSetGestureEnabled(true);
-        expect(hasTouchMoveReachedPage(doc)).toBe(true);
+        expect(listSwipeOff().at(-1)).toBe(false);
 
         page.graph.flutter.sendSetGestureEnabled(false);
-        expect(hasTouchMoveReachedPage(doc)).toBe(false);
-    });
-
-    it('a document a preload slot loads later follows the latest setting', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        page.graph.flutter.sendSetGestureEnabled(true);
-        const doc = page.createSectionDocument();
-
-        page.loadSectionIn(page.views[1], doc, 1);
-
-        expect(hasTouchMoveReachedPage(doc)).toBe(true);
-        page.graph.flutter.sendSetGestureEnabled(false);
-        expect(hasTouchMoveReachedPage(doc)).toBe(false);
-    });
-
-    it('the swipe blocker is the first listener a loaded document gets', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        const doc = page.createSectionDocument();
-        const addListener = jest.spyOn(doc, 'addEventListener');
-
-        page.loadSectionInView(doc);
-
-        expect(addListener.mock.calls[0][0]).toBe('touchmove');
-        expect(addListener.mock.calls[0][2]).toEqual({ capture: true, passive: false });
+        expect(listSwipeOff().at(-1)).toBe(true);
     });
 
     it('turns the page for prevPage and nextPage', async () => {

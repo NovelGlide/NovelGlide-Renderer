@@ -84,6 +84,7 @@ export class FoliatePreloadDataSource {
     private _latestStyles: string | null = null;
     private _latestColumnCount: number | null = null;
     private _latestMaxInlineSize: string | null = null;
+    private _isSwipeEnabled: boolean = true;
 
     /** [container] is the page's `#app`, which the views are added to. */
     constructor(
@@ -240,8 +241,21 @@ export class FoliatePreloadDataSource {
     }
 
     /**
+     * Turns the paginators' own swipe on or off (`no-swipe`, our foliate
+     * fork): in every slot, and in each one opened later.
+     */
+    public broadcastSwipeEnabled(isEnabled: boolean): void {
+        this._isSwipeEnabled = isEnabled;
+        for (const slot of this._listAllSlots()) {
+            if (this._hasPaginator(slot)) {
+                slot.view.renderer.toggleAttribute('no-swipe', !isEnabled);
+            }
+        }
+    }
+
+    /**
      * Applies the latest cached broadcast values (book stylesheet /
-     * column-count / max-inline-size) to a slot that has just opened —
+     * column-count / max-inline-size / swipe) to a slot that has just opened —
      * i.e. its `view.renderer` has just become defined via `view.open()`.
      * Called from `_startPreloadAsync` between `view.open()` and `goTo` so
      * the section's first layout uses them, not paginator defaults. No
@@ -254,6 +268,7 @@ export class FoliatePreloadDataSource {
     private _applyCachedSettings(slot: FoliatePreloadSlotEntity): void {
         if (!this._hasPaginator(slot)) return;
         const { renderer } = slot.view;
+        renderer.toggleAttribute('no-swipe', !this._isSwipeEnabled);
         if (this._latestStyles !== null) {
             renderer.setStyles(this._latestStyles);
         }

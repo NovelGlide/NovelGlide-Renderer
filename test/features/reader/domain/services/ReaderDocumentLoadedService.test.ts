@@ -9,8 +9,7 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 /**
  * `ReaderDocumentLoadedService`: what the reader does to every section document
  * as it loads (on screen, preloaded or kept for read-aloud). Written from the
- * service's design: swipe blocking first, then the image
- * tap, the text selection, the tap lookup, the text style before the first
+ * service's design: the image tap first, then the text selection, the tap lookup, the text style before the first
  * layout, the reading aid's spacing last.
  */
 describe('ReaderDocumentLoadedService', () => {
@@ -59,13 +58,12 @@ describe('ReaderDocumentLoadedService', () => {
     }
 
     const LISTENERS_IN_ORDER = [
-        'doc:touchmove',
         'image:pointerdown', 'image:pointerup', 'image:pointercancel',
         'doc:selectionchange',
         'doc:pointerdown', 'doc:pointerup',
     ];
 
-    it('a section in view gets the swipe blocker, then the image tap, the selection and the tap lookup', async () => {
+    it('a section in view gets the image tap, then the selection and the tap lookup', async () => {
         await page.graph.flutter.sendMainAsync({});
         const { doc, image } = createDocumentWithImage();
         const added = recordListeners(doc, image);

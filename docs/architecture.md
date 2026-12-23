@@ -47,9 +47,8 @@ pieces it builds in `data/data_sources/` (`BookTextDocumentRepository`,
 `ReadingAidDocumentRepository`, `ReadingAidDrawingRepository`,
 `TextMarkDrawingRepository`, `TextStyleDocumentRepository`,
 `LookupDocumentRepository`, `HighlightDocumentRepository`,
-`ImageTapImageRepository`, `FootnoteNoteRepository`,
-`PageNavigationSwipeRepository`). A Service keeps the rules and the state;
-the repository keeps none of either. An event reaches a Service through a
+`ImageTapImageRepository`, `FootnoteNoteRepository`). A Service
+keeps the rules and the state; the repository keeps none of either. An event reaches a Service through a
 `Listener` interface in `domain/repositories/` that the Service implements
 (`LookupTapListener`, `ImageTapPointerListener`, `FootnoteNoteListener`,
 `HighlightAnnotationListener`), handed entities read from the event, never

@@ -1,17 +1,12 @@
-import type { PageNavigationSwipeRepository } from '../repositories/PageNavigationSwipeRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /**
  * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
- * and `setGestureEnabled` routes. It owns whether a swipe may turn the page
- * and the one message `navigationFailed`.
+ * and `setGestureEnabled` routes. It owns the one message `navigationFailed`.
  */
 export class PageNavigationService {
-    private _isGestureEnabled: boolean = true;
-
     constructor(
-        private readonly _pageNavigationSwipeRepository: PageNavigationSwipeRepository,
         private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
     ) {
@@ -27,15 +22,7 @@ export class PageNavigationService {
 
     /** Enable or disable swipe gesture for page flipping. */
     setGestureEnabled(isEnabled: boolean): void {
-        this._isGestureEnabled = isEnabled;
-    }
-
-    /**
-     * Blocks the paginator's swipe handling in [doc] while gestures are
-     * disabled.
-     */
-    attachSwipeBlocker(doc: Document): void {
-        this._pageNavigationSwipeRepository.blockSwipes(doc, () => !this._isGestureEnabled);
+        this._foliateReaderRepository.setSwipeEnabled(isEnabled);
     }
 
     /** Tells Flutter that the place it asked for could not be reached. */

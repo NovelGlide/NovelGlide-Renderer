@@ -1710,6 +1710,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._requestFixedLayoutReshape();
     }
 
+    setSwipeEnabled(isEnabled: boolean): void {
+        this._foliatePreloadDataSource.broadcastSwipeEnabled(isEnabled);
+    }
+
     /**
      * Regroups the open book's fixed-layout pages when the reader's request or
      * the container's width now calls for another shape than the one they are

@@ -2,7 +2,6 @@ import type { FoliateDocumentLoadedListener } from '../../../../core/foliate/dom
 import type { HighlightService } from '../../../highlight/domain/services/HighlightService';
 import type { ImageTapService } from '../../../image-tap/domain/services/ImageTapService';
 import type { LookupService } from '../../../lookup/domain/services/LookupService';
-import type { PageNavigationService } from '../../../page-navigation/domain/services/PageNavigationService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
@@ -14,7 +13,6 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
  */
 export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListener {
     constructor(
-        private readonly _pageNavigationService: PageNavigationService,
         private readonly _imageTapService: ImageTapService,
         private readonly _highlightService: HighlightService,
         private readonly _lookupService: LookupService,
@@ -23,7 +21,6 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
     ) {}
 
     onDocumentLoaded(doc: Document): void {
-        this._pageNavigationService.attachSwipeBlocker(doc);
         this._imageTapService.attachToDoc(doc);
         this._highlightService.attachSelectionListener(doc);
         this._lookupService.attachTapListener(doc);

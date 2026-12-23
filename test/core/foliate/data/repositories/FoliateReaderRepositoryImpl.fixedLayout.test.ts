@@ -15,7 +15,6 @@ import { LookupService } from '@src/features/lookup/domain/services/LookupServic
 import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import { SearchService } from '@src/features/search/domain/services/SearchService';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 
@@ -411,7 +410,6 @@ describe('a fixed-layout book', () => {
             openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
             const listeners = [
-                jest.spyOn(PageNavigationService.prototype, 'attachSwipeBlocker'),
                 jest.spyOn(ImageTapService.prototype, 'attachToDoc'),
                 jest.spyOn(HighlightService.prototype, 'attachSelectionListener'),
                 jest.spyOn(LookupService.prototype, 'attachTapListener'),
@@ -420,7 +418,7 @@ describe('a fixed-layout book', () => {
 
             page.loadSectionInView(doc, 0);
 
-            expect(listeners.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1]);
+            expect(listeners.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
             expect(doc.documentElement.style.getPropertyValue('--reader-font-size')).toBe('');
         });
 

@@ -251,7 +251,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       reserve (`ReadingAidService`, so a mark reaches over no zhuyin column);
       the footnote's temporary view shows the note's page alone and takes every
       note as shown, as no stylesheet reaches the page. Selection, lookup,
-      highlights, search, the swipe blocker and read-aloud run as on a
+      highlights, search and read-aloud run as on a
       reflowed page: a page is one section, so a sentence never crosses one
       and `readAloudPageTurns` answers no turns.
     - **A page that is one `svg`** (a `vertical-rl` page with
@@ -328,3 +328,12 @@ entry, give a new one the next number, and delete entries for code that's gone.
       `replaceChildren()`), and the unit tests. Run a
       reflowed book, a vertical-rl book and a search on a real device or an
       old simulator before saying a version supports it.
+45. **A touch on the margins never reaches a section's document.** The paginator
+    listens for touches on its own element as well as in each section's document,
+    and events do not cross the iframe between them: a swipe that starts in the
+    header, footer or gap around the text goes only to the element. Catching
+    `touchmove` in the documents alone let the paginator scroll along with the
+    finger under the host's own animation and snap once more on the lift, so one
+    swipe turned two pages. The swipe is turned off in foliate itself: the
+    `no-swipe` attribute of our fork, set on every paginator by
+    `FoliatePreloadDataSource.broadcastSwipeEnabled`.

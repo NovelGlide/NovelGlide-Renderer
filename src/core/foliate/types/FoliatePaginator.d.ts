@@ -50,6 +50,8 @@ declare module '@foliate/paginator.js' {
 
         removeAttribute(name: string): void;
 
+        toggleAttribute(name: string, isOn: boolean): void;
+
         /** The columns a page of the file in view holds (our foliate fork). */
         columnCount?: number;
 

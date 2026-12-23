@@ -24,6 +24,8 @@ export class FakeFoliateRenderer {
 
     readonly removeAttribute = jest.fn();
 
+    readonly toggleAttribute = jest.fn();
+
     readonly getContents = jest.fn().mockReturnValue([]);
 
     page = 1;

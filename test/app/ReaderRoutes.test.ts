@@ -1674,11 +1674,12 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     });
 
     describe('setGestureEnabled', () => {
-        it('should update the gestureEnabled flag', () => {
+        it('sets and clears `no-swipe` on the loaded renderer', () => {
             flutter.sendSetGestureEnabled(false);
+            expect(mockRenderer.toggleAttribute).toHaveBeenLastCalledWith('no-swipe', true);
+
             flutter.sendSetGestureEnabled(true);
-            // No assertion on internal state — verified via swipe blocker
-            // behavior in integration tests.
+            expect(mockRenderer.toggleAttribute).toHaveBeenLastCalledWith('no-swipe', false);
         });
     });
 

@@ -6,8 +6,9 @@ import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
  * What our foliate fork changes in `Paginator` (`foliate-js/paginator.js`),
  * run on the real element: an open shadow root (gotcha #1), a re-layout asked
  * for while a section is still loading that waits for the section instead of
- * throwing (gotcha #16, and the replay gotcha #23 needs), and the two
- * callbacks `setStyles()` schedules, which do nothing once the view is gone
+ * throwing (gotcha #16, and the replay gotcha #23 needs), `no-swipe`, which
+ * turns the paginator's own swipe off wherever the finger lands (gotcha #45),
+ * and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
  * (gotcha #25).
  *
  * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
@@ -64,6 +65,8 @@ interface PaginatorElement extends HTMLElement {
     render(): void;
     setStyles(styles: string): void;
     getContents(): Array<{ doc: Document; index: number }>;
+    scrollBy(dx: number, dy: number): void;
+    snap(vx: number, vy: number): void;
     destroy(): void;
 }
 
@@ -190,6 +193,55 @@ describe('the foliate fork\'s Paginator', () => {
             await paginator.goTo({ index: 0 });
 
             expect(layouts).toBe(layoutsOfOneOpen);
+        });
+    });
+
+    describe('[#45] a swipe', () => {
+        const visualViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+
+        beforeEach(() => {
+            Object.defineProperty(window, 'visualViewport', { configurable: true, value: { scale: 1 } });
+        });
+
+        afterEach(() => {
+            if (visualViewport === undefined) {
+                delete (window as Partial<Window>).visualViewport;
+            } else {
+                Object.defineProperty(window, 'visualViewport', visualViewport);
+            }
+        });
+
+        /** Dispatches one touch event of a single finger at [x] on [target]. */
+        function sendTouch(target: EventTarget, type: string, x: number): void {
+            const touch = { screenX: x, screenY: 0 };
+            target.dispatchEvent(Object.assign(new Event(type), { touches: [touch], changedTouches: [touch] }));
+        }
+
+        /** Swipes on [target]; answers how often the page scrolled with the finger and snapped on the lift. */
+        function swipe(target: EventTarget): [number, number] {
+            const scrollBy = jest.spyOn(paginator, 'scrollBy').mockImplementation(() => undefined);
+            const snap = jest.spyOn(paginator, 'snap').mockImplementation(() => undefined);
+            scrollBy.mockClear();
+            snap.mockClear();
+            sendTouch(target, 'touchstart', 200);
+            sendTouch(target, 'touchmove', 100);
+            sendTouch(target, 'touchend', 100);
+            runFrames();
+            return [scrollBy.mock.calls.length, snap.mock.calls.length];
+        }
+
+        it.each(['the text', 'the margins'])('on %s turns the page, unless `no-swipe` is set', async (place) => {
+            await paginator.goTo({ index: 0 });
+            runFrames();
+            const target = place === 'the text' ? paginator.getContents()[0].doc : paginator;
+
+            expect(swipe(target)).toEqual([1, 1]);
+
+            paginator.toggleAttribute('no-swipe', true);
+            expect(swipe(target)).toEqual([0, 0]);
+
+            paginator.toggleAttribute('no-swipe', false);
+            expect(swipe(target)).toEqual([1, 1]);
         });
     });
 
