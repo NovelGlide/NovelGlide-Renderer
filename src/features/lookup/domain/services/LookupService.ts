@@ -28,6 +28,12 @@ const LOOKUP_HIGHLIGHT_KEY = 'lookup-highlight';
 // pixels are a different distance on the screen.
 const TAP_SLOP_PX = 8;
 
+// Longest press (ms) that still looks a word up. The platform decides on its own
+// when a press selects text (about 500 ms on iOS, 400 ms on Android by default)
+// and makes the selection some time after, so a finger lifted right then shows no
+// selection yet. Stopping well short of both keeps that press from being a lookup.
+const LOOKUP_MAX_PRESS_MS = 300;
+
 /**
  * Tap-to-lookup hit-tester.
  *
@@ -56,15 +62,20 @@ export class LookupService implements LookupTapListener {
     private _pointerDownX: number = 0;
     private _pointerDownY: number = 0;
 
+    // When the pointer went down, by the event's own clock, so a busy page
+    // doesn't make a press look longer than it was. Infinity until the first
+    // pointerdown: a pointerup with none before it is no long press.
+    private _pointerDownTime: number = Infinity;
+
     // Fill color (CSS) for the transient selection highlight, pushed from Flutter
     // (the theme's primary) so it tracks light/dark; the neutral grey is only a
     // pre-push fallback. Rendered at the overlayer's ~0.3 opacity → a pale fill.
     private _highlightColor: string = 'rgb(127, 127, 127)';
 
-    // The newest committed tap's controller. A tap aborts the one before it, and
-    // the async resolution bails when its signal is aborted, so a slow cold-load
-    // lookup can't paint its highlight / reopen the popover after the user has
-    // moved on.
+    // The newest committed tap's controller, null once its word is resolved. A
+    // tap aborts the one before it, and the async resolution bails when its
+    // signal is aborted, so a slow cold-load lookup can't paint its highlight /
+    // reopen the popover after the user has moved on.
     private _tapController: AbortController | null = null;
 
     // Whether a lookup popover is open on the Flutter side: set when
@@ -91,6 +102,14 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
+     * Whether a tapped word is being looked up: from the tap that starts it
+     * until its popover closes, the wait for the word in between included.
+     */
+    get isLookingUp(): boolean {
+        return this._isLookupOpen || this._tapController !== null;
+    }
+
+    /**
      * Wire the tap listeners for one section document. Idempotent per
      * Document — re-attaching the same doc is a no-op.
      */
@@ -105,6 +124,7 @@ export class LookupService implements LookupTapListener {
     onTapStart(pointer: LookupPointerEntity): void {
         this._pointerDownX = pointer.x;
         this._pointerDownY = pointer.y;
+        this._pointerDownTime = pointer.time;
         this._isTapStartedWithLookupOpen = this._isLookupOpen;
     }
 
@@ -124,6 +144,11 @@ export class LookupService implements LookupTapListener {
             this._isLookupOpen = false;
             this._clearHighlight();
             this._lookupHostRepository.sendLookupDismissRequested();
+            return;
+        }
+
+        // A press held this long is on its way to selecting text.
+        if (tap.time - this._pointerDownTime > LOOKUP_MAX_PRESS_MS) {
             return;
         }
 
@@ -157,19 +182,24 @@ export class LookupService implements LookupTapListener {
         // selection, so this only removes the platform's own tap selection.
         this._lookupDocumentRepository.clearSelection(doc);
 
-        // Abort the tap before this one and claim a controller, so the async
-        // resolution of the older tap can detect it was superseded before it
-        // paints or sends.
+        // Abort the tap before this one, so its async resolution can detect it
+        // was superseded before it paints or sends.
         this._tapController?.abort();
-        const controller = new AbortController();
-        this._tapController = controller;
+        this._tapController = null;
 
         if (isEnglish) {
             this._paintHighlightAndSendEnglishWordTapped(doc, point);
             return;
         }
+        const controller = new AbortController();
+        this._tapController = controller;
         this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
-            .catch(() => this._reportLookupError());
+            .catch(() => this._reportLookupError())
+            .finally(() => {
+                if (this._tapController === controller) {
+                    this._tapController = null;
+                }
+            });
     }
 
     /**

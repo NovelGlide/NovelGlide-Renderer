@@ -50,10 +50,14 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
 
     listenTaps(doc: Document, listener: LookupTapListener): void {
         doc.addEventListener('pointerdown', (event) => {
-            listener.onTapStart(new LookupPointerEntity(event.clientX, event.clientY));
+            const { clientX, clientY, timeStamp } = event;
+            listener.onTapStart(new LookupPointerEntity(clientX, clientY, timeStamp));
         });
         doc.addEventListener('pointerup', (event) => {
-            listener.onTapEnd(new LookupTapEntity(doc, event.clientX, event.clientY, event.target));
+            const {
+                clientX, clientY, target, timeStamp,
+            } = event;
+            listener.onTapEnd(new LookupTapEntity(doc, clientX, clientY, target, timeStamp));
         });
     }
 

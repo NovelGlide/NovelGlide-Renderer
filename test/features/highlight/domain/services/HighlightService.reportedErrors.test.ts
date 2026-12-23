@@ -2,6 +2,7 @@ import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/re
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { ReportedErrors } from '../../../../support/ReportedErrors';
+import { FakeLookupState } from '../../../../support/FakeLookupState';
 import { FakeAnnotationReaderRepository, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
 
 /**
@@ -31,7 +32,7 @@ describe('HighlightService — errors foliate rejects with', () => {
     beforeEach(() => {
         reported.install();
         view = makeView();
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any);
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
     });
 
     afterEach(() => {
