@@ -181,6 +181,8 @@ export class FoliatePaginatorFake {
 
     readonly removeAttribute = jest.fn();
 
+    readonly toggleAttribute = jest.fn();
+
     readonly destroy = jest.fn(() => {
         if (this._innerView === undefined || this._innerView === null) {
             throw new TypeError(

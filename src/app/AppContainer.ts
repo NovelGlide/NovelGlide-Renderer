@@ -7,7 +7,6 @@ import { ReadingAidDocumentRepositoryImpl } from '../features/reading-aid/data/r
 import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
-import { PageNavigationSwipeRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationSwipeRepositoryImpl';
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '../core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
@@ -94,7 +93,6 @@ export interface AppCradle {
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
     readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
-    readonly pageNavigationSwipeRepository: PageNavigationSwipeRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
     readonly readingPositionHostRepository: ReadingPositionHostRepositoryImpl;
     readonly textStyleService: TextStyleService;
@@ -220,7 +218,6 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             pageNavigationService: asFunction((c: AppCradle) => new PageNavigationService(
-                c.pageNavigationSwipeRepository,
                 c.pageNavigationHostRepository,
                 c.foliateReaderRepository,
             )).singleton(),
@@ -228,9 +225,6 @@ export class AppContainer {
                 (c: AppCradle) => new PageNavigationHostRepositoryImpl(
                     c.flutterChannelDataSource,
                 ),
-            ).singleton(),
-            pageNavigationSwipeRepository: asFunction(
-                () => new PageNavigationSwipeRepositoryImpl(document.getElementById('app')!),
             ).singleton(),
             readingPositionService: asFunction((c: AppCradle) => new ReadingPositionService(
                 c.readingPositionHostRepository,
@@ -265,7 +259,6 @@ export class AppContainer {
             ).singleton(),
             readerDocumentLoadedService: asFunction(
                 (c: AppCradle) => new ReaderDocumentLoadedService(
-                    c.pageNavigationService,
                     c.imageTapService,
                     c.highlightService,
                     c.lookupService,

@@ -50,6 +50,8 @@ class MockBook {
 class MockRenderer {
     setStyles = jest.fn();
     setAttribute = jest.fn();
+
+    toggleAttribute = jest.fn();
     render = jest.fn();
     getContents = jest.fn().mockReturnValue([]);
     // Production calls `slot.view.renderer.goTo({ index, anchor })`
@@ -223,6 +225,39 @@ describe('FoliatePreloadDataSource', () => {
                 );
                 expect(r.render).toHaveBeenCalledTimes(1);
             }
+        });
+
+        it.each([
+            [false, true],
+            [true, false],
+        ])('`broadcastSwipeEnabled(%s)` sets `no-swipe` to %s on every slot with a paginator, laying nothing out', (isEnabled, isOff) => {
+            const renderers = createdViews.map(() => buildMockRenderer());
+            createdViews.forEach((v, i) => {
+                v.renderer = renderers[i];
+            });
+            createdViews[2].isFixedLayout = true;
+
+            coordinator.broadcastSwipeEnabled(isEnabled);
+
+            expect(renderers.map((r) => r.toggleAttribute.mock.calls)).toEqual([[['no-swipe', isOff]], [['no-swipe', isOff]], []]);
+            expect(renderers.map((r) => r.render.mock.calls.length)).toEqual([0, 0, 0]);
+        });
+
+        it.each([
+            ['the swipe turned off', false, true],
+            ['the swipe turned off and on again', true, false],
+            ['no word on the swipe', null, false],
+        ])('a slot that opens after %s follows it', (_name, isEnabled, isOff) => {
+            if (isEnabled !== null) {
+                coordinator.broadcastSwipeEnabled(false);
+                coordinator.broadcastSwipeEnabled(isEnabled);
+            }
+            const activeRenderer = buildMockRenderer();
+            createdViews[0].renderer = activeRenderer;
+
+            coordinator.applyCachedSettingsToActiveView();
+
+            expect(activeRenderer.toggleAttribute.mock.calls).toEqual([['no-swipe', isOff]]);
         });
 
         it('`applyCachedSettingsToActiveView` applies the cached '

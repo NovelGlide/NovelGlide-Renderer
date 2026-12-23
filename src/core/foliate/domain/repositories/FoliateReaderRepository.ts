@@ -180,6 +180,9 @@ export interface FoliateReaderRepository {
     /** Sets the column width limit, in CSS pixels. */
     setMaxInlineSize(pixels: number): void;
 
+    /** Sets whether a swipe on the page turns it; one that the host turns must not. */
+    setSwipeEnabled(isEnabled: boolean): void;
+
     /** Whether the book renders in vertical-rl writing mode. */
     readonly isVerticalRl: boolean;
 

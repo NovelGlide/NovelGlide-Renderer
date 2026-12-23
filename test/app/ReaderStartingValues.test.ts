@@ -257,49 +257,6 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         });
     });
 
-    describe('swipe gestures', () => {
-        /** Puts a section in view and reports whether a `touchmove` inside it reaches the page's own listeners. */
-        function hasTouchMoveReachedPage(doc: Document): boolean {
-            const reached = jest.fn();
-            doc.body.addEventListener('touchmove', reached);
-            doc.body.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }));
-            return reached.mock.calls.length > 0;
-        }
-
-        it('lets a swipe through while the book is opening', async () => {
-            const doc = createSectionDocument();
-            let reached = false;
-            findActiveView().init.mockImplementation(async () => {
-                loadSectionInView(doc);
-                reached = hasTouchMoveReachedPage(doc);
-            });
-
-            await flutter.sendMainAsync({});
-
-            expect(reached).toBe(true);
-        });
-
-        it('blocks a swipe once the book is open', async () => {
-            await flutter.sendMainAsync({});
-            const doc = createSectionDocument();
-            loadSectionInView(doc);
-
-            expect(hasTouchMoveReachedPage(doc)).toBe(false);
-        });
-
-        it('lets a swipe through when Flutter enables gestures, and blocks it again when it disables them', async () => {
-            await flutter.sendMainAsync({});
-            const doc = createSectionDocument();
-            loadSectionInView(doc);
-
-            flutter.sendSetGestureEnabled(true);
-            expect(hasTouchMoveReachedPage(doc)).toBe(true);
-
-            flutter.sendSetGestureEnabled(false);
-            expect(hasTouchMoveReachedPage(doc)).toBe(false);
-        });
-    });
-
     describe('the scroll lock over a text selection', () => {
         let scrolled: ScrollPosition;
         let container: HTMLElement;
