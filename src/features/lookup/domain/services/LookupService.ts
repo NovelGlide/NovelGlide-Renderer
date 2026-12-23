@@ -72,16 +72,21 @@ export class LookupService implements LookupTapListener {
     // pre-push fallback. Rendered at the overlayer's ~0.3 opacity → a pale fill.
     private _highlightColor: string = 'rgb(127, 127, 127)';
 
-    // The newest committed tap's controller, null once its word is resolved. A
-    // tap aborts the one before it, and the async resolution bails when its
-    // signal is aborted, so a slow cold-load lookup can't paint its highlight /
-    // reopen the popover after the user has moved on.
+    // The newest committed tap's controller. A tap aborts the one before it, and
+    // the async resolution bails when its signal is aborted, so a slow cold-load
+    // lookup can't paint its highlight / reopen the popover after the user has
+    // moved on.
     private _tapController: AbortController | null = null;
 
     // Whether a lookup popover is open on the Flutter side: set when
     // `onWordTapped` is sent, cleared by `clearLookupHighlight` (every Flutter
     // dismiss sends it) or when this service asks Flutter to dismiss.
     private _isLookupOpen: boolean = false;
+
+    // Whether the newest press started a lookup whose word is still being found.
+    // The next press ends it though the lookup goes on: a dictionary load that
+    // never settles would otherwise keep every later selection from being made.
+    private _isPressAwaitingWord: boolean = false;
 
     // `_isLookupOpen` as it was at pointerdown, so the matching pointerup closes
     // the popover rather than looking a word up. It's sampled at pointerdown
@@ -102,11 +107,11 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
-     * Whether a tapped word is being looked up: from the tap that starts it
-     * until its popover closes, the wait for the word in between included.
+     * Whether a selection made now would come on top of a lookup: the popover is
+     * open, or the newest press is the one whose word is being found.
      */
     get isLookingUp(): boolean {
-        return this._isLookupOpen || this._tapController !== null;
+        return this._isLookupOpen || this._isPressAwaitingWord;
     }
 
     /**
@@ -126,6 +131,7 @@ export class LookupService implements LookupTapListener {
         this._pointerDownY = pointer.y;
         this._pointerDownTime = pointer.time;
         this._isTapStartedWithLookupOpen = this._isLookupOpen;
+        this._isPressAwaitingWord = false;
     }
 
     onTapEnd(tap: LookupTapEntity): void {
@@ -182,22 +188,23 @@ export class LookupService implements LookupTapListener {
         // selection, so this only removes the platform's own tap selection.
         this._lookupDocumentRepository.clearSelection(doc);
 
-        // Abort the tap before this one, so its async resolution can detect it
-        // was superseded before it paints or sends.
+        // Abort the tap before this one and claim a controller, so the async
+        // resolution of the older tap can detect it was superseded before it
+        // paints or sends.
         this._tapController?.abort();
-        this._tapController = null;
+        const controller = new AbortController();
+        this._tapController = controller;
 
         if (isEnglish) {
             this._paintHighlightAndSendEnglishWordTapped(doc, point);
             return;
         }
-        const controller = new AbortController();
-        this._tapController = controller;
+        this._isPressAwaitingWord = true;
         this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
             .catch(() => this._reportLookupError())
             .finally(() => {
-                if (this._tapController === controller) {
-                    this._tapController = null;
+                if (!controller.signal.aborted) {
+                    this._isPressAwaitingWord = false;
                 }
             });
     }
@@ -330,6 +337,10 @@ export class LookupService implements LookupTapListener {
         if (signal.aborted) {
             return;
         }
+
+        // A later press may have selected text while the word was being found: the
+        // lookup wins, so that selection goes as the popover opens.
+        this._lookupDocumentRepository.clearSelection(doc);
 
         // Draw the transient "selected" highlight over the tapped word through
         // the section's overlayer — the same overlay layer user highlights use,

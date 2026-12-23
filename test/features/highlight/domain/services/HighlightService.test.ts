@@ -35,6 +35,8 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { firePointer } from '../../../../support/FirePointer';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
+import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
 
 jest.mock('@sglkc/kuromoji', () => ({
@@ -542,6 +544,7 @@ describe('HighlightService with LookupService — one press on one document', ()
     let frame: HTMLIFrameElement;
     let doc: Document;
     let lookupService: LookupService;
+    let findWord: LookupReadingAid['findWord'];
 
     function listRoutesSent(): string[] {
         return flutterChannelDataSource.sendMock.mock.calls.map(([route]) => route as string);
@@ -592,10 +595,12 @@ describe('HighlightService with LookupService — one press on one document', ()
                 return range;
             },
         });
+        const readingAid = new LookupReadingAid(flutterChannelDataSource);
+        findWord = readingAid.findWord;
         lookupService = new LookupService(
             new LookupHostRepositoryImpl(flutterChannelDataSource),
             new FakeLookupReaderRepository([new FakeLoadedContent(doc, 0)]) as never,
-            new LookupReadingAid(flutterChannelDataSource).service,
+            readingAid.service,
             buildLookupDocumentRepository(),
             new LookupEnglishWordFinder(),
         );
@@ -642,6 +647,30 @@ describe('HighlightService with LookupService — one press on one document', ()
 
         expect(listDistinctRoutesSent()).toEqual(['onTextSelected']);
         expect(doc.getSelection()?.toString()).toBe(text);
+    });
+
+    it('a later press can select text while a word is still being found; the word then takes that selection away', async () => {
+        let finishSearch: (word: ReadingAidWordEntity) => void = () => undefined;
+        attachBoth('鯨');
+        findWord.mockReturnValueOnce(new Promise((resolve) => {
+            finishSearch = resolve;
+        }));
+        pointerDown();
+        pointerUp();
+        await settleAsync();
+
+        pointerDown();
+        selectBody();
+        await settleAsync();
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected']);
+        expect(doc.getSelection()?.toString()).toBe('鯨');
+
+        finishSearch(new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, 0, 1, '鯨', '', [], []));
+        await settleAsync();
+        doc.dispatchEvent(new Event('selectionchange'));
+        await settleAsync();
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped', 'onSelectionDismissed']);
     });
 
     it('after the popover is closed, a selection on the same document is reported again', async () => {

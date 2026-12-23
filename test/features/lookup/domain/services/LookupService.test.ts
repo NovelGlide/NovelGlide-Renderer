@@ -2093,4 +2093,18 @@ describe('LookupService: isLookingUp', () => {
         expect(page.service.isLookingUp).toBe(true);
         expect(listRoutesSentByLookup().filter((route) => route === 'onWordTapped')).toHaveLength(1);
     });
+
+    it('the next press ends it while the word is still being found, and the word opens it again', async () => {
+        const search = holdNextSearch();
+        const page = new PressableText('漢');
+        page.tap();
+
+        pressLookup(page.service, { clientX: 100, clientY: 0 });
+        expect(page.service.isLookingUp).toBe(false);
+
+        search.find('漢');
+        await settleLookupAsync();
+        expect(page.service.isLookingUp).toBe(true);
+        expect(listRoutesSentByLookup()).toContain('onWordTapped');
+    });
 });
