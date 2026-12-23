@@ -230,7 +230,7 @@ export class AppContainer {
                 ),
             ).singleton(),
             pageNavigationSwipeRepository: asFunction(
-                () => new PageNavigationSwipeRepositoryImpl(),
+                () => new PageNavigationSwipeRepositoryImpl(document.getElementById('app')!),
             ).singleton(),
             readingPositionService: asFunction((c: AppCradle) => new ReadingPositionService(
                 c.readingPositionHostRepository,

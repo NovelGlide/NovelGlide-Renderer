@@ -71,16 +71,25 @@ final class WebViewSnapshotModule {
           ))
           return
         }
-        guard let image = image, let data = image.pngData() else {
-          // Snapshot succeeded but produced no CGImage-backed encodable image.
-          result(FlutterError(
-            code: "SNAPSHOT_ENCODE_FAILED",
-            message: "snapshot produced no encodable image",
-            details: nil
-          ))
-          return
+        // Encoding a full-screen PNG takes several frames. WebKit calls back
+        // on the main thread, which Flutter also draws from, so encoding here
+        // would freeze the page turn the snapshot is for. Only the answer goes
+        // back to the main thread, where a channel's result must be called.
+        DispatchQueue.global(qos: .userInitiated).async {
+          let data = image?.pngData()
+          DispatchQueue.main.async {
+            guard let data = data else {
+              // Snapshot succeeded but produced no CGImage-backed encodable image.
+              result(FlutterError(
+                code: "SNAPSHOT_ENCODE_FAILED",
+                message: "snapshot produced no encodable image",
+                details: nil
+              ))
+              return
+            }
+            result(FlutterStandardTypedData(bytes: data))
+          }
         }
-        result(FlutterStandardTypedData(bytes: data))
       }
     }
   }

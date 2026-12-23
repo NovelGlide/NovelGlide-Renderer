@@ -143,7 +143,7 @@ export class ReaderGraph {
         this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
-        this.pageNavigationService = new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
+        this.pageNavigationService = new PageNavigationService(new PageNavigationSwipeRepositoryImpl(document.getElementById('app')!), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { pageNavigationService } = this;
         this.bookOpenService = new BookOpenService(
             new BookOpenHostRepositoryImpl(flutterChannelDataSource),
@@ -197,7 +197,7 @@ export class ReaderGraph {
         const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService, textMarkService } = this;
         return [
             new BookOpenService(new BookOpenHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readAloudService, pageNavigationService),
-            new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
+            new PageNavigationService(new PageNavigationSwipeRepositoryImpl(document.getElementById('app')!), new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
             new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
             new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService),
             new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),

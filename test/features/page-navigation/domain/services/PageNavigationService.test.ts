@@ -26,18 +26,23 @@ describe('PageNavigationService', () => {
         page.tearDown();
     });
 
+    /** Whether a [type] event on [target] reaches the listeners on it. */
+    function hasTouchReached(target: HTMLElement, type: string): boolean {
+        const reached = jest.fn();
+        target.addEventListener(type, reached);
+        target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+        return reached.mock.calls.length > 0;
+    }
+
     /** Whether a `touchmove` inside [doc] reaches the page's own listeners. */
     function hasTouchMoveReachedPage(doc: Document): boolean {
-        const reached = jest.fn();
-        doc.body.addEventListener('touchmove', reached);
-        doc.body.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }));
-        return reached.mock.calls.length > 0;
+        return hasTouchReached(doc.body, 'touchmove');
     }
 
     it('registers prevPage, nextPage, goto and setGestureEnabled, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new PageNavigationService(new PageNavigationSwipeRepositoryImpl(), new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
+        new PageNavigationService(new PageNavigationSwipeRepositoryImpl(document.getElementById('app')!), new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['goto', 'nextPage', 'prevPage', 'setGestureEnabled']);
@@ -84,6 +89,20 @@ describe('PageNavigationService', () => {
         expect(hasTouchMoveReachedPage(doc)).toBe(true);
         page.graph.flutter.sendSetGestureEnabled(false);
         expect(hasTouchMoveReachedPage(doc)).toBe(false);
+    });
+
+    it.each(['touchmove', 'touchend'])('blocks a %s on the margins around the text, which no document sees, as it does in a document', async (type) => {
+        await page.graph.flutter.sendMainAsync({});
+        const doc = page.createSectionDocument();
+        page.loadSectionInView(doc);
+        const view = page.findActiveView() as unknown as HTMLElement;
+
+        expect(hasTouchReached(view, type)).toBe(false);
+        expect(hasTouchReached(doc.body, type)).toBe(false);
+
+        page.graph.flutter.sendSetGestureEnabled(true);
+        expect(hasTouchReached(view, type)).toBe(true);
+        expect(hasTouchReached(doc.body, type)).toBe(true);
     });
 
     it('the swipe blocker is the first listener a loaded document gets', async () => {

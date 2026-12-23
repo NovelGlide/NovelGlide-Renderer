@@ -23,6 +23,7 @@ export class PageNavigationService {
         );
         this._pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
         this._pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
+        this._pageNavigationSwipeRepository.blockPageSwipes(() => this._isSwipeBlocked);
     }
 
     /** Enable or disable swipe gesture for page flipping. */
@@ -35,7 +36,11 @@ export class PageNavigationService {
      * disabled.
      */
     attachSwipeBlocker(doc: Document): void {
-        this._pageNavigationSwipeRepository.blockSwipes(doc, () => !this._isGestureEnabled);
+        this._pageNavigationSwipeRepository.blockSwipes(doc, () => this._isSwipeBlocked);
+    }
+
+    private get _isSwipeBlocked(): boolean {
+        return !this._isGestureEnabled;
     }
 
     /** Tells Flutter that the place it asked for could not be reached. */

@@ -328,3 +328,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
       `replaceChildren()`), and the unit tests. Run a
       reflowed book, a vertical-rl book and a search on a real device or an
       old simulator before saying a version supports it.
+45. **A touch on the margins never reaches a section's document.** The paginator
+    listens for touches on its own element as well as in each section's document,
+    and events do not cross the iframe between them: a swipe that starts in the
+    header, footer or gap around the text goes only to the element. While the
+    host turns the pages, `PageNavigationSwipeRepositoryImpl` blocks `touchmove`
+    and `touchend` in both places. With only the documents blocked, the
+    paginator scrolled along with the finger under the host's own animation and
+    snapped once more on the lift, so one swipe turned two pages.
