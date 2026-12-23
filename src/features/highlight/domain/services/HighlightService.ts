@@ -43,6 +43,14 @@ export class HighlightService implements HighlightAnnotationListener {
     private _hasActiveSelection: boolean = false;
 
     /**
+     * Whether the page shows a selection, reported to Flutter or not.
+     */
+    private _isSelectionShown: boolean = false;
+
+    /** Changes to the page's selection or highlights that are not painted yet. */
+    private _unpaintedChangeCount: number = 0;
+
+    /**
      * Views that have already had highlight listeners attached.
      * Tracked so `attachToView` is idempotent — re-attach on swap (or
      * subsequent loads on the same view) does not stack duplicate
@@ -149,8 +157,12 @@ export class HighlightService implements HighlightAnnotationListener {
      * finger has started a lookup. It is taken away and Flutter never hears of it.
      */
     private _handleSelectionChange(doc: Document): void {
-        if (this._lookupService.isLookingUp
-            && this._highlightDocumentRepository.readSelection(doc) !== null) {
+        const wasSelectionShown = this._isSelectionShown;
+        this._isSelectionShown = this._highlightDocumentRepository.readSelection(doc) !== null;
+        if (wasSelectionShown && !this._isSelectionShown) {
+            this._tellPageMarksRepainted([]);
+        }
+        if (this._lookupService.isLookingUp && this._isSelectionShown) {
             this._highlightDocumentRepository.clearSelection(doc);
             return;
         }
@@ -178,9 +190,9 @@ export class HighlightService implements HighlightAnnotationListener {
         console.log(`[Highlight] loadHighlights count=${highlights.length}`);
 
         // Remove existing annotations from foliate.
+        const drawings: Promise<unknown>[] = [];
         for (const existing of this._highlights.values()) {
-            view.deleteAnnotation(this._buildAnnotation(existing))
-                .catch((error: unknown) => console.error(error));
+            drawings.push(view.deleteAnnotation(this._buildAnnotation(existing)));
         }
         this._highlights.clear();
         this._cfiToId.clear();
@@ -189,9 +201,9 @@ export class HighlightService implements HighlightAnnotationListener {
         for (const highlight of highlights) {
             this._highlights.set(highlight.cfi, highlight);
             this._cfiToId.set(highlight.cfi, highlight.id);
-            view.addAnnotation(this._buildAnnotation(highlight))
-                .catch((error: unknown) => console.error(error));
+            drawings.push(view.addAnnotation(this._buildAnnotation(highlight)));
         }
+        this._tellPageMarksRepainted(drawings);
     }
 
     /** Add a single highlight. */
@@ -200,8 +212,7 @@ export class HighlightService implements HighlightAnnotationListener {
         console.log(`[Highlight] addHighlight id=${data.id} cfi=${data.cfi}`);
         this._highlights.set(data.cfi, data);
         this._cfiToId.set(data.cfi, data.id);
-        view.addAnnotation(this._buildAnnotation(data))
-            .catch((error: unknown) => console.error(error));
+        this._tellPageMarksRepainted([view.addAnnotation(this._buildAnnotation(data))]);
 
         // Clear the native text selection so the handles disappear
         // once the highlight overlay is drawn. Reset the flag so the
@@ -234,8 +245,9 @@ export class HighlightService implements HighlightAnnotationListener {
         console.log(`[Highlight] removeHighlight id=${id}`);
         for (const [cfi, highlight] of this._highlights) {
             if (highlight.id === id) {
-                view.deleteAnnotation(this._buildAnnotation(highlight))
-                    .catch((error: unknown) => console.error(error));
+                this._tellPageMarksRepainted([
+                    view.deleteAnnotation(this._buildAnnotation(highlight)),
+                ]);
                 this._highlights.delete(cfi);
                 this._cfiToId.delete(cfi);
                 break;
@@ -258,6 +270,33 @@ export class HighlightService implements HighlightAnnotationListener {
             color: data.color,
             style: data.style,
         };
+    }
+
+    /**
+     * Tells Flutter the page's selection or highlights changed, once
+     * [drawings] are done and painted: it keeps a picture of the page for the
+     * page-turn animation, which would go on showing the old ones. Changes
+     * made together are told of once, when the last is painted, so no picture
+     * is taken between them. A drawing that fails is reported, and the others
+     * are still told of.
+     */
+    private _tellPageMarksRepainted(drawings: readonly Promise<unknown>[]): void {
+        this._unpaintedChangeCount++;
+        const reportedDrawings = drawings
+            .map((drawing) => drawing.catch((error: unknown) => console.error(error)));
+        Promise.all(reportedDrawings)
+            .then(() => this._foliateReaderRepository.waitForPaintCommitAsync())
+            .catch((error: unknown) => console.error(error))
+            .then(() => this._finishUnpaintedChange())
+            .catch((error: unknown) => console.error(error));
+    }
+
+    /** Tells Flutter of the changes once none is left to paint. */
+    private _finishUnpaintedChange(): void {
+        this._unpaintedChangeCount--;
+        if (this._unpaintedChangeCount === 0) {
+            this._highlightHostRepository.sendPageMarksRepainted();
+        }
     }
 
     /** Tell Flutter the selection it was shown is gone; nothing when none was active. */

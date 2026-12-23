@@ -144,7 +144,10 @@ export interface FoliateReaderRepository {
     /** Whether the container could fit a spread; null before the first layout. */
     readonly canRenderSpread: boolean | null;
 
-    /** Resolves once the latest navigation's destination is painted. */
+    /**
+     * Resolves once what the page now holds is painted: a navigation's
+     * destination, or marks just drawn or taken away.
+     */
     waitForPaintCommitAsync(): Promise<void>;
 
     /** Turns to the page on the left. */

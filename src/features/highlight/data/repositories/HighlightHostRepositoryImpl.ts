@@ -45,6 +45,10 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
         this._flutterChannelDataSource.send('onHighlightTapped', new HighlightTappedDto(id));
     }
 
+    sendPageMarksRepainted(): void {
+        this._flutterChannelDataSource.send('pageMarksRepainted');
+    }
+
     sendSelectionDismissed(): void {
         this._flutterChannelDataSource.send('onSelectionDismissed');
     }

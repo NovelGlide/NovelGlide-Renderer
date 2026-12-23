@@ -632,6 +632,9 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<void> get onLayoutSettled => _dataSource.onLayoutSettled;
 
   @override
+  Stream<void> get onPageMarksRepainted => _dataSource.onPageMarksRepainted;
+
+  @override
   Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList =>
       _dataSource.onSetSearchResultList;
 
