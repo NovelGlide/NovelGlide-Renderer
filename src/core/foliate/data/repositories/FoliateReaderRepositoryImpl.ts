@@ -1168,10 +1168,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * the snapshot with `WKWebView.takeSnapshot` instead, with no
      * frame-end wait and no boundary snapshot.
      *
-     * Call it only at a navigation point.
-     *
-     * Only after foliate's `view.goLeft` / `goRight` / `next` / `goTo` /
-     * `init` resolves — those are layout-stable navigation points.
+     * Call it only where the layout is stable: after foliate's
+     * `view.goLeft` / `goRight` / `next` / `goTo` / `init` resolves, or
+     * after a change that moves no layout (a highlight drawn or removed, a
+     * selection cleared).
      * Style-only mutations (`setMaxColumnCount`, `setFontColor`,
      * `setFontSize`, `setLineHeight`) are not navigation stable points and
      * must not confirm a paint.

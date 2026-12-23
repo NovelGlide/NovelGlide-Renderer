@@ -625,7 +625,7 @@ describe('HighlightService with LookupService — one press on one document', ()
         jest.restoreAllMocks();
     });
 
-    it.each(['whale', '鯨'])('%s: pointerup, then the selection: only onWordTapped, and the selection is gone', async (text: string) => {
+    it.each(['whale', '鯨'])('%s: pointerup, then the selection: onWordTapped, and the selection is gone from the page without being reported', async (text: string) => {
         attachBoth(text);
 
         pointerDown();
@@ -633,7 +633,7 @@ describe('HighlightService with LookupService — one press on one document', ()
         selectBody();
         await settleAsync();
 
-        expect(listRoutesSent()).toEqual(['onWordTapped']);
+        expect(listRoutesSent()).toEqual(['onWordTapped', 'pageMarksRepainted']);
         expect(doc.getSelection()?.rangeCount).toBe(0);
     });
 
@@ -674,7 +674,7 @@ describe('HighlightService with LookupService — one press on one document', ()
         doc.dispatchEvent(new Event('selectionchange'));
         await settleAsync();
         expect(doc.getSelection()?.rangeCount).toBe(0);
-        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped', 'onSelectionDismissed']);
+        expect(listDistinctRoutesSent()).toEqual(['onTextSelected', 'onWordTapped', 'pageMarksRepainted', 'onSelectionDismissed']);
     });
 
     it('after the popover is closed, a selection on the same document is reported again', async () => {

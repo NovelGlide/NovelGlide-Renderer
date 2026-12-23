@@ -952,6 +952,19 @@ void main() {
     });
   });
 
+  test('TC-WVDS-PMR-1 [Scenario]: a `pageMarksRepainted` message emits on '
+      'onPageMarksRepainted and on no other repaint stream', () async {
+    final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+    final List<String> emitted = <String>[];
+    dataSource.onPageMarksRepainted.listen((void _) => emitted.add('marks'));
+    dataSource.onLayoutSettled.listen((void _) => emitted.add('layout'));
+
+    sendMessage('pageMarksRepainted');
+    await pumpEventQueue();
+
+    expect(emitted, <String>['marks']);
+  });
+
   // ──────────────────────────────────────────────────────────────────────
   // Payload-less routes — the renderer signals only that something
   // happened; the Dart side reads its own state for the rest. Each is a
@@ -1095,6 +1108,7 @@ void main() {
             dataSource.onLookupDismissRequested.listen(emitted.add),
             dataSource.onReadingAidError.listen(emitted.add),
             dataSource.onLayoutSettled.listen(emitted.add),
+            dataSource.onPageMarksRepainted.listen(emitted.add),
           ];
 
       expect(
@@ -1684,6 +1698,7 @@ void main() {
         'onReady': dataSource.onReady,
         'onSetState': dataSource.onSetState,
         'onLayoutSettled': dataSource.onLayoutSettled,
+        'onPageMarksRepainted': dataSource.onPageMarksRepainted,
         'onPaintConfirmed': dataSource.onPaintConfirmed,
         'onSetSearchResultList': dataSource.onSetSearchResultList,
         'onSearchFailed': dataSource.onSearchFailed,

@@ -58,6 +58,11 @@ abstract class ReaderWebViewDataSource {
   /// kind field would push that fork into every consumer.
   Stream<void> get onLayoutSettled;
 
+  /// Emits once a text selection that went away, or a highlight that was
+  /// added, changed or removed, is painted. Any picture of the page taken
+  /// before it is stale. Carries no payload.
+  Stream<void> get onPageMarksRepainted;
+
   Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList;
 
   Stream<void> get onSearchFailed;

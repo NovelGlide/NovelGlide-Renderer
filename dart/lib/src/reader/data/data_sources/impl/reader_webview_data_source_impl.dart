@@ -111,6 +111,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<String>.broadcast();
   final StreamController<void> _layoutSettledStreamController =
       StreamController<void>.broadcast();
+  final StreamController<void> _pageMarksRepaintedStreamController =
+      StreamController<void>.broadcast();
   final StreamController<List<ReaderSearchResultEntity>>
   _searchResultStreamController =
       StreamController<List<ReaderSearchResultEntity>>.broadcast();
@@ -197,6 +199,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         'paintConfirmed': _handlePaintConfirmed,
         'layoutSettled': (dynamic _) =>
             _layoutSettledStreamController.add(null),
+        'pageMarksRepainted': (dynamic _) =>
+            _pageMarksRepaintedStreamController.add(null),
         'setSearchResultList': _handleSetSearchResultList,
         'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
         'imageClick': _handleImageClick,
@@ -591,6 +595,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   Stream<void> get onLayoutSettled => _layoutSettledStreamController.stream;
 
   @override
+  Stream<void> get onPageMarksRepainted =>
+      _pageMarksRepaintedStreamController.stream;
+
+  @override
   Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList =>
       _searchResultStreamController.stream;
 
@@ -726,6 +734,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _readyStreamController.close();
     await _setStateStreamController.close();
     await _layoutSettledStreamController.close();
+    await _pageMarksRepaintedStreamController.close();
     await _paintConfirmedStreamController.close();
     await _searchResultStreamController.close();
     await _searchFailedStreamController.close();

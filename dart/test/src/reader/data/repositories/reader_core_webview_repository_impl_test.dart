@@ -44,11 +44,17 @@ class MockWebViewController extends Mock implements WebViewController {}
 class _TestReaderWebViewDataSource extends MockReaderWebViewDataSource {
   final StreamController<void> onLayoutSettledController =
       StreamController<void>.broadcast();
+  final StreamController<void> onPageMarksRepaintedController =
+      StreamController<void>.broadcast();
   final StreamController<ReaderBookScript> onSetBookScriptController =
       StreamController<ReaderBookScript>.broadcast();
 
   @override
   Stream<void> get onLayoutSettled => onLayoutSettledController.stream;
+
+  @override
+  Stream<void> get onPageMarksRepainted =>
+      onPageMarksRepaintedController.stream;
 
   @override
   Stream<ReaderBookScript> get onSetBookScript =>
@@ -1285,6 +1291,13 @@ void main() {
           'settle signal', () async {
         final Future<void> received = repo.onLayoutSettled.first;
         mockDataSource.onLayoutSettledController.add(null);
+        await received;
+      });
+
+      test('TC-RCWV-PMR [Scenario]: onPageMarksRepainted forwards the '
+          'payload-less repaint signal', () async {
+        final Future<void> received = repo.onPageMarksRepainted.first;
+        mockDataSource.onPageMarksRepaintedController.add(null);
         await received;
       });
 
