@@ -137,11 +137,19 @@ jobs:
         run: scripts/publish-dart-tag.sh "$VERSION"
 
       # Makes the tag v<semver> on the released commit together with the
-      # Release.
+      # Release. A version with a suffix (2.3.0-dev.1) is marked as a
+      # prerelease, so it never becomes the latest release. The notes always
+      # start at the latest full release, so those of 2.3.0 also list what its
+      # dev versions brought.
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          flags=(--generate-notes --notes-start-tag "$previous")
+          if [[ $VERSION == *-* ]]; then
+            flags+=(--prerelease)
+          fi
           gh release create "v$VERSION" \
             renderer-dist.tar.gz renderer-corpora.tar.gz \
-            --target "$SHA" --title "v$VERSION" --generate-notes
+            --target "$SHA" --title "v$VERSION" "${flags[@]}"
