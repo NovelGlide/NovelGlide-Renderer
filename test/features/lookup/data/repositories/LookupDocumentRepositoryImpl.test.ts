@@ -128,6 +128,11 @@ describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
         expect(readAround(html, 'b', 1)).toEqual(new LookupBlockTextEntity('毎日食べた。', 3, 2));
     });
 
+    it('leaves out readings kept in a container of their own', () => {
+        const html = '<ruby>日<rtc>にち</rtc></ruby><b>本</b>';
+        expect(readAround(html, 'b', 0)).toEqual(new LookupBlockTextEntity('日本', 1, 1));
+    });
+
     it('breaks the line at a line break, not at an element inside a line', () => {
         expect(readAround('One<br>two <i>three</i>', 'i', 0)).toEqual(
             new LookupBlockTextEntity('One\ntwo three', 8, 8),

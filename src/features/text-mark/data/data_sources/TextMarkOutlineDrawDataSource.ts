@@ -114,8 +114,8 @@ export class TextMarkOutlineDrawDataSource {
         const frame = document.createElementNS(SHARED_SVG_NAMESPACE, 'rect');
         frame.setAttribute('x', `${box.left - FRAME_OUTSET_PX}`);
         frame.setAttribute('y', `${box.top - FRAME_OUTSET_PX}`);
-        frame.setAttribute('width', `${box.right - box.left + 2 * FRAME_OUTSET_PX}`);
-        frame.setAttribute('height', `${box.bottom - box.top + 2 * FRAME_OUTSET_PX}`);
+        frame.setAttribute('width', `${box.right + FRAME_OUTSET_PX - (box.left - FRAME_OUTSET_PX)}`);
+        frame.setAttribute('height', `${box.bottom + FRAME_OUTSET_PX - (box.top - FRAME_OUTSET_PX)}`);
         frame.setAttribute('rx', `${FRAME_RADIUS_PX}`);
         return frame;
     }

@@ -2146,6 +2146,20 @@ describe('LookupService: setEnabled', () => {
 
         expect(listRoutesSentByLookup()).toEqual([]);
     });
+
+    it('turned on again while a word is being found, the word is still sent', async () => {
+        const search = new HeldWordSearch();
+        findWord.mockImplementationOnce(() => search.promise);
+        const page = new PressableText('漢');
+        page.tap();
+
+        page.service.setEnabled(true);
+        expect(page.service.isLookingUp).toBe(true);
+        search.find('漢');
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped']);
+    });
 });
 
 describe('LookupService: isLookingUp', () => {

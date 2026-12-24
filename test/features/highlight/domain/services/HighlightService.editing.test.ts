@@ -112,6 +112,57 @@ describe('HighlightService: editing highlights', () => {
         expect(tap(50)).toEqual([['onTappedOutsideHighlights']]);
     });
 
+    it('a tap above or below the highlighted line hits none', () => {
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('setHighlightEditing', true);
+
+        expect(tap(25, 0)).toEqual([['onHighlightTapped', { id: 'a' }]]);
+        expect(tap(25, 9)).toEqual([['onHighlightTapped', { id: 'a' }]]);
+        expect(tap(25, -1)).toEqual([['onTappedOutsideHighlights']]);
+        expect(tap(25, 10)).toEqual([['onTappedOutsideHighlights']]);
+    });
+
+    it('a highlight over several lines is hit on any of them', () => {
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('setHighlightEditing', true);
+        view.resolveNavigation.mockImplementation((cfi: string) => ({
+            index: SECTION_INDEX,
+            anchor: (target: Document) => {
+                const range = target.createRange();
+                const isStart = cfi.startsWith('2');
+                range.setStart(target.querySelector(isStart ? 'p' : 'a')!.firstChild!, isStart ? 2 : 1);
+                return range;
+            },
+        }));
+
+        expect(tap(25, 5)).toEqual([['onHighlightTapped', { id: 'a' }]]);
+        expect(tap(5, 15)).toEqual([['onHighlightTapped', { id: 'a' }]]);
+        expect(tap(5, 5)).toEqual([['onTappedOutsideHighlights']]);
+    });
+
+    it('with two sections on the page, a tap in the second hits the highlight there', () => {
+        const other = layOut(SECTION_HTML, {}, FakeLayoutOptions.buildFlowingText()).doc;
+        view.renderer.getContents.mockReturnValue([
+            new FakeLoadedContent(other, SECTION_INDEX - 1),
+            new FakeLoadedContent(doc, SECTION_INDEX),
+        ]);
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('setHighlightEditing', true);
+
+        expect(tap(25)).toEqual([['onHighlightTapped', { id: 'a' }]]);
+    });
+
+    it.each(['2@a', '5@a'])('a highlight with one end (%s) nowhere in the book is never hit or framed', (lostCfi) => {
+        const resolve = view.resolveNavigation.getMockImplementation()!;
+        view.resolveNavigation.mockImplementation((cfi: string) => (cfi === lostCfi ? null : resolve(cfi)));
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('setHighlightEditing', true);
+
+        expect(tap(25)).toEqual([['onTappedOutsideHighlights']]);
+        channel.receive('pickHighlight', { id: 'a' });
+        expect(readFramedOffsets()).toBeNull();
+    });
+
     it('where two highlights overlap, the tap names the one drawn over the other', () => {
         channel.receive('loadHighlights', { highlights: [buildHighlight('under', 0, 6), buildHighlight('over', 4, 9)] });
         channel.receive('setHighlightEditing', true);
@@ -193,6 +244,24 @@ describe('HighlightService: editing highlights', () => {
         expect(readFramedOffsets()).toEqual([5, 8]);
         channel.receive('clearPickedHighlight', undefined);
         expect(readFramedOffsets()).toBeNull();
+    });
+
+    it('picking the picked highlight again draws nothing again', () => {
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('pickHighlight', { id: 'a' });
+        channel.receive('pickHighlight', { id: 'a' });
+
+        expect(textMarkService.setLayerRanges).toHaveBeenCalledTimes(1);
+        expect(readFramedOffsets()).toEqual([2, 5]);
+    });
+
+    it('turning the editing on keeps the frame of a highlight picked before', () => {
+        channel.receive('addHighlight', buildHighlight('a', 2, 5));
+        channel.receive('pickHighlight', { id: 'a' });
+
+        channel.receive('setHighlightEditing', true);
+
+        expect(readFramedOffsets()).toEqual([2, 5]);
     });
 
     it('a change of colour keeps the frame; removing the highlight takes it away', () => {
