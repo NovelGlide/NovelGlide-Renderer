@@ -6,6 +6,10 @@ import type { HighlightEntity } from '../entities/HighlightEntity';
 import type { HighlightAnnotationListener } from '../repositories/HighlightAnnotationListener';
 import type { HighlightHostRepository } from '../repositories/HighlightHostRepository';
 import type { LookupService } from '../../../lookup/domain/services/LookupService';
+import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLayerEnum';
+import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
+import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
+import type { HighlightTapEntity } from '../entities/HighlightTapEntity';
 
 /**
  * Manages user highlights using foliate-js's built-in annotation system.
@@ -13,11 +17,13 @@ import type { LookupService } from '../../../lookup/domain/services/LookupServic
  * Foliate handles:
  * - Overlay rendering via `addAnnotation` / `draw-annotation` event
  * - Chapter load/unload via `create-overlay` event
- * - Hit testing via `show-annotation` event (built-in click listener)
  *
  * This service handles:
  * - Storing highlight data and mapping to foliate annotations
  * - Text selection detection (selectionchange)
+ * - While the reader edits highlights (`setHighlightEditing`): telling Flutter
+ *   which highlight a tap is on, and framing the one Flutter picked. Lookup is
+ *   off then; at any other time a tap is the lookup's alone.
  * - Communication with Flutter
  */
 export class HighlightService implements HighlightAnnotationListener {
@@ -26,10 +32,14 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _highlights: Map<string, HighlightEntity> = new Map();
 
-    /**
-     * Maps CFI values back to highlight ids for the show-annotation handler.
-     */
-    private _cfiToId: Map<string, string> = new Map();
+    /** Whether a tap picks a highlight rather than looking a word up. */
+    private _isEditing: boolean = false;
+
+    /** The id of the highlight framed as the picked one; null when none is. */
+    private _pickedId: string | null = null;
+
+    /** Documents already wired with the tap listener (attach-once). */
+    private readonly _tapListenedDocs: WeakSet<Document> = new WeakSet();
 
     /**
      * Debounce timer for selectionchange events.
@@ -63,12 +73,16 @@ export class HighlightService implements HighlightAnnotationListener {
         private readonly _highlightHostRepository: HighlightHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _lookupService: LookupService,
+        private readonly _textMarkService: TextMarkService,
     ) {
         this._highlightHostRepository.listenLoadHighlights(this._replaceHighlights.bind(this));
         this._highlightHostRepository.listenAddHighlight(this._addHighlight.bind(this));
         this._highlightHostRepository.listenRemoveHighlight(this._removeHighlight.bind(this));
         this._highlightHostRepository.listenUpdateHighlight(this._updateHighlight.bind(this));
         this._highlightHostRepository.listenClearSelection(this._clearSelection.bind(this));
+        this._highlightHostRepository.listenHighlightEditing(this._setEditing.bind(this));
+        this._highlightHostRepository.listenPickHighlight(this._setPickedId.bind(this));
+        this._highlightHostRepository.listenClearPickedHighlight(() => this._setPickedId(null));
     }
 
     /**
@@ -90,6 +104,8 @@ export class HighlightService implements HighlightAnnotationListener {
             this._attachedViews.add(view);
             console.log('[Highlight] attachToView');
             this._highlightDocumentRepository.listenAnnotations(view, this);
+            this._highlightDocumentRepository
+                .listenMarginTaps(view, this._handleMarginTap.bind(this));
         }
         // Initial sync: cover the swap-in case where `create-overlay`
         // already fired for this section during preload (with no
@@ -109,6 +125,15 @@ export class HighlightService implements HighlightAnnotationListener {
         console.log('[Highlight] attachSelectionListener');
         this._highlightDocumentRepository
             .listenSelectionChanges(doc, () => this._handleSelectionChange(doc));
+    }
+
+    /** Attach the tap listener to the loaded document, once. */
+    attachTapListener(doc: Document): void {
+        if (this._tapListenedDocs.has(doc)) {
+            return;
+        }
+        this._tapListenedDocs.add(doc);
+        this._highlightDocumentRepository.listenTaps(doc, this._handleTap.bind(this));
     }
 
     /** Re-add all highlights when a section loads. */
@@ -138,13 +163,88 @@ export class HighlightService implements HighlightAnnotationListener {
         return this._highlights.get(value) ?? null;
     }
 
-    /** Notify Flutter when user taps an existing highlight. */
-    onAnnotationTapped(value: string): void {
-        const id = this._cfiToId.get(value);
-        console.log(`[Highlight] show-annotation value=${value} id=${id ?? 'NOT_FOUND'}`);
-        if (id) {
-            this._highlightHostRepository.sendHighlightTapped(id);
+    /**
+     * Tells Flutter which highlight the reader, editing them, tapped, or that
+     * it was none. A tap an element takes (a link, a picture) is that
+     * element's, and one that ends with text selected is the selection's.
+     */
+    private _handleTap(tap: HighlightTapEntity): void {
+        if (!this._isEditing || tap.isTakenByElement
+            || this._highlightDocumentRepository.readSelection(tap.doc) !== null) {
+            return;
         }
+        const highlight = this._findTappedHighlight(tap);
+        if (highlight === null) {
+            this._highlightHostRepository.sendTappedOutsideHighlights();
+        } else {
+            this._highlightHostRepository.sendHighlightTapped(highlight.id);
+        }
+    }
+
+    /** Tells Flutter of a tap in the page margins, where no highlight is. */
+    private _handleMarginTap(): void {
+        if (this._isEditing) {
+            this._highlightHostRepository.sendTappedOutsideHighlights();
+        }
+    }
+
+    /** The highlight [tap] is on, the one drawn last where several overlap. */
+    private _findTappedHighlight(tap: HighlightTapEntity): HighlightEntity | null {
+        const { view } = this._foliateReaderRepository;
+        const content = view.renderer.getContents().find(({ doc }) => doc === tap.doc);
+        if (content === undefined) {
+            return null;
+        }
+        const newestFirst = [...this._highlights.values()].reverse();
+        return newestFirst.find((highlight) => {
+            const range = this._highlightDocumentRepository.findHighlightRange(view, highlight);
+            return range?.sectionIndex === content.index
+                && this._highlightDocumentRepository.isOnRange(tap, range);
+        }) ?? null;
+    }
+
+    /**
+     * The `setHighlightEditing` route: from now on a tap picks a highlight, or
+     * looks a word up again and nothing stays picked.
+     */
+    private _setEditing(isEditing: boolean): void {
+        this._isEditing = isEditing;
+        this._lookupService.setEnabled(!isEditing);
+        if (!isEditing) {
+            this._setPickedId(null);
+        }
+    }
+
+    /** Frames the highlight [id] names in place of the one framed; none for null. */
+    private _setPickedId(id: string | null): void {
+        if (id === this._pickedId) {
+            return;
+        }
+        this._pickedId = id;
+        this._drawPickedFrame();
+        this._tellPageMarksRepainted([]);
+    }
+
+    /**
+     * Draws the frame of the picked highlight where it is now, or takes the
+     * frame away when there is none. `TextMarkService` keeps it on the page
+     * from then on, through page turns and layout changes.
+     */
+    private _drawPickedFrame(): void {
+        const picked = [...this._highlights.values()].find(({ id }) => id === this._pickedId);
+        const range = picked === undefined
+            ? null
+            : this._highlightDocumentRepository
+                .findHighlightRange(this._foliateReaderRepository.view, picked);
+        if (range === null) {
+            this._textMarkService.clearLayer(TextMarkLayerEnum.PickedHighlight);
+            return;
+        }
+        this._textMarkService.setLayerRanges(
+            TextMarkLayerEnum.PickedHighlight,
+            [range],
+            TextMarkStyleEnum.Outline,
+        );
     }
 
     /**
@@ -195,14 +295,13 @@ export class HighlightService implements HighlightAnnotationListener {
             drawings.push(view.deleteAnnotation(this._buildAnnotation(existing)));
         }
         this._highlights.clear();
-        this._cfiToId.clear();
 
         // Add new highlights.
         for (const highlight of highlights) {
             this._highlights.set(highlight.cfi, highlight);
-            this._cfiToId.set(highlight.cfi, highlight.id);
             drawings.push(view.addAnnotation(this._buildAnnotation(highlight)));
         }
+        this._drawPickedFrame();
         this._tellPageMarksRepainted(drawings);
     }
 
@@ -211,7 +310,6 @@ export class HighlightService implements HighlightAnnotationListener {
         const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] addHighlight id=${data.id} cfi=${data.cfi}`);
         this._highlights.set(data.cfi, data);
-        this._cfiToId.set(data.cfi, data.id);
         this._tellPageMarksRepainted([view.addAnnotation(this._buildAnnotation(data))]);
 
         // Clear the native text selection so the handles disappear
@@ -249,7 +347,9 @@ export class HighlightService implements HighlightAnnotationListener {
                     view.deleteAnnotation(this._buildAnnotation(highlight)),
                 ]);
                 this._highlights.delete(cfi);
-                this._cfiToId.delete(cfi);
+                if (id === this._pickedId) {
+                    this._setPickedId(null);
+                }
                 break;
             }
         }
@@ -257,8 +357,10 @@ export class HighlightService implements HighlightAnnotationListener {
 
     /** Update an existing highlight's style or color. */
     private _updateHighlight(highlight: HighlightEntity): void {
+        const pickedId = this._pickedId;
         this._removeHighlight(highlight.id);
         this._addHighlight(highlight);
+        this._setPickedId(pickedId);
     }
 
     /**

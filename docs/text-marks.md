@@ -1,6 +1,7 @@
 # Marks over the text
 
-How the renderer draws over the book's text (the read-aloud highlight today). `CLAUDE.md` holds the short rule; this is the detail.
+How the renderer draws over the book's text (the read-aloud highlight and the
+frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the detail.
 
 - New drawing over the book's text goes through `TextMarkService`
   (`textMarkService` in the cradle): one layer (`TextMarkLayerEnum`)
@@ -9,8 +10,9 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   touches `CSS.highlights`, the overlayer or a class of its own.
   User highlights, search results, the reading aid and lookup still draw on
   foliate's overlayer themselves.
-- `TextMarkStyleEnum` has one member, `Negative`; the style
-  slot stays so a feature moved in later brings its own. It is drawn one way
+- `TextMarkStyleEnum` has two members: `Negative` (read-aloud) and `Outline`
+  (the user highlight picked for editing, layer `PickedHighlight`), described
+  at the end of this list. The negative is drawn one way
   on every engine, so Android and iOS show the same: `TextMarkDrawingRepositoryImpl`
   registers each range on foliate's overlayer under `<layer>:<index>`, and
   `TextMarkNegativeDrawDataSource` draws a `g` filled white with
@@ -171,3 +173,12 @@ How the renderer draws over the book's text (the read-aloud highlight today). `C
   mark is shown the frame turns a few frames after Flutter's page (accepted).
 - Erasing takes the ranges the layer was painted from: overlayer keys are
   `<layer>:<index>`, and foliate cannot list the keys it holds.
+- `Outline` is one frame per line round a range's text, whatever inline
+  elements the line is made of (`TextMarkOutlineDrawDataSource`). It takes the
+  same shown text as the negative (`TextMarkTextBoxDataSource`), the zhuyin
+  column included, and joins the boxes of one line; the same line of the next
+  column is a frame of its own. Its colour is `--reader-mark-outline-color` on
+  the outer page's root, which the host sets with `setMarkOutlineColor`: the
+  overlay is part of that page, so a new colour shows with nothing drawn
+  again. It blends with nothing, so it needs no page colour on the iframe
+  element and no backing.

@@ -23,6 +23,7 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
     onDocumentLoaded(doc: Document): void {
         this._imageTapService.attachToDoc(doc);
         this._highlightService.attachSelectionListener(doc);
+        this._highlightService.attachTapListener(doc);
         this._lookupService.attachTapListener(doc);
         this._textStyleService.applyStyleOnLoad(doc);
         // The reading aid reserves its room on a doc as it loads, before

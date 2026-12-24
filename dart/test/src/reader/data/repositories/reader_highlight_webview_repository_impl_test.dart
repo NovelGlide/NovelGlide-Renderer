@@ -1,5 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/reader/data/color_css_extension.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_highlight_webview_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_highlight_entity.dart';
@@ -22,6 +25,7 @@ void main() {
 
   tearDown(() async {
     await mockDataSource.onHighlightTappedController.close();
+    await mockDataSource.onTappedOutsideHighlightsController.close();
   });
 
   group('ReaderHighlightWebViewRepositoryImpl', () {
@@ -125,6 +129,58 @@ void main() {
           'style': 'underline',
         }),
       );
+    });
+
+    test('setHighlightEditing sends the bare switch, on and off', () {
+      repository
+        ..setHighlightEditing(isEditing: true)
+        ..setHighlightEditing(isEditing: false);
+
+      verifyInOrder(<void Function()>[
+        () => mockDataSource.send(
+          const ReaderWebMessageDto(route: 'setHighlightEditing', data: true),
+        ),
+        () => mockDataSource.send(
+          const ReaderWebMessageDto(route: 'setHighlightEditing', data: false),
+        ),
+      ]);
+    });
+
+    test('pickHighlight sends the id, clearPickedHighlight no payload', () {
+      repository
+        ..pickHighlight('highlight-001')
+        ..clearPickedHighlight();
+
+      verifyInOrder(<void Function()>[
+        () => mockDataSource.send(
+          const ReaderWebMessageDto(
+            route: 'pickHighlight',
+            data: <String, dynamic>{'id': 'highlight-001'},
+          ),
+        ),
+        () => mockDataSource.send(
+          const ReaderWebMessageDto(route: 'clearPickedHighlight'),
+        ),
+      ]);
+    });
+
+    test('markOutlineColor sends the colour as CSS', () {
+      repository.markOutlineColor = 0xFF102030;
+
+      final ReaderWebMessageDto captured =
+          verify(() => mockDataSource.send(captureAny())).captured.single
+              as ReaderWebMessageDto;
+
+      expect(captured.route, equals('setMarkOutlineColor'));
+      expect(captured.data, equals(const Color(0xFF102030).toCssRgba()));
+    });
+
+    test('onTappedOutsideHighlights forwards the data source stream', () async {
+      final Future<void> received = repository.onTappedOutsideHighlights.first;
+
+      mockDataSource.onTappedOutsideHighlightsController.add(null);
+
+      await expectLater(received, completes);
     });
 
     // Technique: Scenario — onHighlightTapped is a pure passthrough of the

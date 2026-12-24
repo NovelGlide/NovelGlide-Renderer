@@ -103,6 +103,9 @@ export class LookupService implements LookupTapListener {
     // Flutter sends may already have cleared `_isLookupOpen` by pointerup.
     private _isTapStartedWithLookupOpen: boolean = false;
 
+    // Whether a tap looks a word up; not while the reader edits highlights.
+    private _isEnabled: boolean = true;
+
     constructor(
         private readonly _lookupHostRepository: LookupHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
@@ -121,6 +124,18 @@ export class LookupService implements LookupTapListener {
      */
     get isLookingUp(): boolean {
         return this._isLookupOpen || this._isPressAwaitingWord;
+    }
+
+    /**
+     * Turns tap-to-lookup on or off. Turned off, it also drops the word still
+     * being found, so no popover opens over what the taps are for now.
+     */
+    setEnabled(isEnabled: boolean): void {
+        this._isEnabled = isEnabled;
+        if (!isEnabled) {
+            this._tapController?.abort();
+            this._isPressAwaitingWord = false;
+        }
     }
 
     /**
@@ -159,6 +174,10 @@ export class LookupService implements LookupTapListener {
             this._isLookupOpen = false;
             this._clearHighlight();
             this._lookupHostRepository.sendLookupDismissRequested();
+            return;
+        }
+
+        if (!this._isEnabled) {
             return;
         }
 

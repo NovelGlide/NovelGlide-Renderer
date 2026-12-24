@@ -3,16 +3,20 @@ import type { Overlayer } from '@foliate/overlayer.js';
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import type { TextMarkLayerEnum } from '../../domain/entities/TextMarkLayerEnum';
 import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEntity';
-import type { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
+import { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
 import type { TextMarkBackingDataSource } from '../data_sources/TextMarkBackingDataSource';
 import type { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
+import type { TextMarkOutlineDrawDataSource } from '../data_sources/TextMarkOutlineDrawDataSource';
 
 /**
  * The variable that holds the page colour Flutter paints behind the WebView,
  * on the outer page's root and on each section document's root.
  */
 const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
+
+/** The variable on the outer page's root that holds the colour of an outline. */
+const TEXT_MARK_OUTLINE_COLOR_VARIABLE = '--reader-mark-outline-color';
 
 /**
  * Paints a layer of marks over the text of one section document, or erases
@@ -22,12 +26,16 @@ const TEXT_MARK_PAGE_COLOR_VARIABLE = '--reader-page-color';
  * One way on every engine (Android and iPhone the same): each
  * range not collapsed in the document is registered on foliate's overlayer
  * under its own key, with a draw function that draws its negative
- * ({@link TextMarkNegativeDrawDataSource}) from the layout each time foliate draws
+ * ({@link TextMarkNegativeDrawDataSource}) or its outline
+ * ({@link TextMarkOutlineDrawDataSource}) from the layout each time foliate draws
  * it, a relayout's redraw included. WebKit's CSS Custom Highlight API
  * paints no text of an anonymous box or a ruby base, so it is not used. The
  * range is registered collapsed at its start: foliate hit-tests the boxes of
  * the range it holds, and a mark over the text would take a tap meant for
  * the reader's highlight under it.
+ *
+ * The outline is all an {@link TextMarkStyleEnum.Outline} layer draws; what
+ * follows is the negative's.
  *
  * While a document shows the layer, the frame it is shown in paints the page
  * colour ({@link TEXT_MARK_PAGE_COLOR_VARIABLE}) as its background: the
@@ -49,6 +57,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
     constructor(
         private readonly _textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource,
         private readonly _textMarkBackingDataSource: TextMarkBackingDataSource,
+        private readonly _textMarkOutlineDrawDataSource: TextMarkOutlineDrawDataSource,
     ) {}
 
     /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
@@ -70,24 +79,24 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             const start = range.cloneRange();
             start.collapse(true);
             const key = this._buildOverlayerKey(layer, index);
-            overlayer.add(key, start, () => {
-                const boxes = this._textMarkNegativeDrawDataSource.findShownBoxes(
+            overlayer.add(key, start, () => (style === TextMarkStyleEnum.Outline
+                ? this._textMarkOutlineDrawDataSource.draw(
                     range,
                     readingAidAreas,
-                );
-                const margins = this._textMarkBackingDataSource.paint(doc, key, boxes);
-                return this._textMarkNegativeDrawDataSource.draw(boxes, margins);
-            });
+                    TEXT_MARK_OUTLINE_COLOR_VARIABLE,
+                )
+                : this._drawNegative(range, key, doc, readingAidAreas)));
             hasMark = true;
         });
-        if (hasMark) {
+        if (hasMark && style === TextMarkStyleEnum.Negative) {
             this._findFrameElement(doc).style.setProperty('background-color', `var(${TEXT_MARK_PAGE_COLOR_VARIABLE})`);
         }
     }
 
-    /** Erases [layer], painted from [ranges], from [doc]. */
+    /** Erases [layer], painted from [ranges] in [style], from [doc]. */
     eraseLayerFromDocument(
         layer: TextMarkLayerEnum,
+        style: TextMarkStyleEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer | undefined,
@@ -97,7 +106,13 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             overlayer?.remove(key);
             this._textMarkBackingDataSource.erase(doc, key);
         });
-        this._findFrameElement(doc).style.removeProperty('background-color');
+        if (style === TextMarkStyleEnum.Negative) {
+            this._findFrameElement(doc).style.removeProperty('background-color');
+        }
+    }
+
+    writeOutlineColorOnPage(color: string): void {
+        document.documentElement.style.setProperty(TEXT_MARK_OUTLINE_COLOR_VARIABLE, color);
     }
 
     writePageColorOnPage(color: string): void {
@@ -106,6 +121,18 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
 
     writePageColorOnDocument(doc: Document, color: string): void {
         doc.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
+    }
+
+    /** The negative of [range]'s text in [doc], over the solid colour painted behind it. */
+    private _drawNegative(
+        range: Range,
+        key: string,
+        doc: Document,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
+    ): SVGGElement {
+        const boxes = this._textMarkNegativeDrawDataSource.findShownBoxes(range, readingAidAreas);
+        const margins = this._textMarkBackingDataSource.paint(doc, key, boxes);
+        return this._textMarkNegativeDrawDataSource.draw(boxes, margins);
     }
 
     /**

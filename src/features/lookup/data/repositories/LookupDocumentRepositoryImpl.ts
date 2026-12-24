@@ -1,6 +1,7 @@
 import type {
     BookTextDocumentRepository,
 } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { LookupBlockTextEntity } from '../../domain/entities/LookupBlockTextEntity';
 import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
 import { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
@@ -11,27 +12,6 @@ import { LookupWordPlaceEntity } from '../../domain/entities/LookupWordPlaceEnti
 import type { LookupDocumentRepository } from '../../domain/repositories/LookupDocumentRepository';
 import type { LookupTapListener } from '../../domain/repositories/LookupTapListener';
 import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
-
-/**
- * Elements a tap acts on by itself, so it is never a lookup. A link:
- * foliate's `#handleLinks` (view.js) takes the click on the closest
- * `a[href]`, its own selector, and opens a footnote or follows the link. A
- * details' summary folds or unfolds it, a label works its control, and a
- * button, form field or media player with controls takes the tap as the
- * browser's own (HTML's interactive content). The open body of a details is
- * text like any other.
- */
-const TAPPED_CONTROL_SELECTOR = [
-    'a[href]',
-    'details > summary',
-    'button',
-    'label',
-    'input',
-    'select',
-    'textarea',
-    'audio[controls]',
-    'video[controls]',
-].join(', ');
 
 /**
  * Elements that sit inside a line of text. The block a tap is in is the
@@ -68,7 +48,7 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     isOnControl(tap: LookupTapEntity): boolean {
-        return (tap.target as Element).closest(TAPPED_CONTROL_SELECTOR) !== null;
+        return (tap.target as Element).closest(SHARED_TAPPED_CONTROL_SELECTOR) !== null;
     }
 
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null {

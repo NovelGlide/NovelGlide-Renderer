@@ -9,7 +9,4 @@ export interface HighlightAnnotationListener {
 
     /** The highlight to draw for the annotation keyed [value]; null when it is no longer one. */
     findHighlightToDraw(value: string): HighlightEntity | null;
-
-    /** The reader tapped the annotation keyed [value]. */
-    onAnnotationTapped(value: string): void;
 }

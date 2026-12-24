@@ -2,6 +2,7 @@ import type { BookTextBlockDataSource } from '../../../../core/book-text/data/da
 import { BookTextViewportRectEntity } from '../../../../core/book-text/domain/entities/BookTextViewportRectEntity';
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import type { TextMarkMarginEntity } from '../../domain/entities/TextMarkMarginEntity';
+import type { TextMarkTextBoxDataSource } from './TextMarkTextBoxDataSource';
 import { TextMarkNodeBoxesEntity } from '../../domain/entities/TextMarkNodeBoxesEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 
@@ -55,7 +56,10 @@ const BOX_OUTSET_PX = 3;
  * across the whole box, and the characters in it go with it.
  */
 export class TextMarkNegativeDrawDataSource {
-    constructor(private readonly _bookTextBlockDataSource: BookTextBlockDataSource) {}
+    constructor(
+        private readonly _bookTextBlockDataSource: BookTextBlockDataSource,
+        private readonly _textMarkTextBoxDataSource: TextMarkTextBoxDataSource,
+    ) {}
 
     /**
      * The negative over [boxes], [margins] filled over it in their colours; an
@@ -116,11 +120,7 @@ export class TextMarkNegativeDrawDataSource {
         const aboveReadingBounds = this._buildBoundingBox(aboveReadingBoxes);
         // Each block's floated pictures, found once in this draw.
         const floatBoxesByBlock = new Map<Element, DOMRect[]>();
-        return this._findNodeRanges(range)
-            .filter((nodeRange) => {
-                const node = nodeRange.startContainer as Text;
-                return this._isMarkableText(node) && this._bookTextBlockDataSource.isShown(node);
-            })
+        return this._textMarkTextBoxDataSource.findShownNodeRanges(range)
             .map((nodeRange) => {
                 const node = nodeRange.startContainer as Text;
                 const uncutArea = this._bookTextBlockDataSource.findUncutArea(nodeRange);
@@ -130,58 +130,27 @@ export class TextMarkNegativeDrawDataSource {
                 );
                 // A box with no character in it is dropped before it reaches
                 // out, or it would invert a band of empty page.
-                const boxes = this._findCharacterBoxes(nodeRange).flatMap((glyphBox) => {
-                    const box = isDrawingZhuyin
-                        ? this._reachOverZhuyinColumn(node, glyphBox, readingAidAreas)
-                        : glyphBox;
-                    return this._cutOutBoxesBeside(
-                        uncutArea.cutTo(this._buildOutsetBox(box)),
-                        this._buildViewportRect(glyphBox),
-                        besideBoxes,
-                        isVertical,
-                    ).flatMap((piece) => this._cutOutAboveReadings(
-                        piece,
-                        aboveReadingBoxes,
-                        aboveReadingBounds,
-                        isVertical,
-                    ));
-                }).filter((box) => !box.isTooSlimToSee);
+                const boxes = this._textMarkTextBoxDataSource.findCharacterBoxes(nodeRange)
+                    .flatMap((glyphBox) => {
+                        const box = isDrawingZhuyin
+                            ? this._textMarkTextBoxDataSource
+                                .reachOverZhuyinColumn(node, glyphBox, readingAidAreas)
+                            : glyphBox;
+                        return this._cutOutBoxesBeside(
+                            uncutArea.cutTo(this._buildOutsetBox(box)),
+                            this._buildViewportRect(glyphBox),
+                            besideBoxes,
+                            isVertical,
+                        ).flatMap((piece) => this._cutOutAboveReadings(
+                            piece,
+                            aboveReadingBoxes,
+                            aboveReadingBounds,
+                            isVertical,
+                        ));
+                    })
+                    .filter((box) => !box.isTooSlimToSee);
                 return new TextMarkNodeBoxesEntity(node, boxes);
             });
-    }
-
-    /**
-     * One range per text node [range] holds a character of, over those
-     * characters, in document order.
-     */
-    private _findNodeRanges(range: Range): Range[] {
-        return this._findTextNodes(range)
-            .map((node) => this._buildNodeRange(
-                node,
-                node === range.startContainer ? range.startOffset : 0,
-                node === range.endContainer ? range.endOffset : node.length,
-            ));
-    }
-
-    /**
-     * The text nodes [range] holds a character of, in document order. A node
-     * taken out of the document since the range was built is not in it any
-     * more: the range moved off it.
-     */
-    private _findTextNodes(range: Range): Text[] {
-        const root = range.commonAncestorContainer;
-        if (root.nodeType === Node.TEXT_NODE) {
-            return [root as Text];
-        }
-        const nodes: Text[] = [];
-        // The range sits in a section document, so its container has one.
-        const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if (range.intersectsNode(node)) {
-                nodes.push(node as Text);
-            }
-        }
-        return nodes;
     }
 
     /**
@@ -204,12 +173,13 @@ export class TextMarkNegativeDrawDataSource {
         );
         return [
             ...this._findBoxesOnSide(
-                this._buildNodeRange(node, 0, nodeRange.startOffset),
+                this._textMarkTextBoxDataSource.buildNodeRange(node, 0, nodeRange.startOffset),
                 walker,
                 () => walker.previousNode(),
             ),
             ...this._findBoxesOnSide(
-                this._buildNodeRange(node, nodeRange.endOffset, node.length),
+                this._textMarkTextBoxDataSource
+                    .buildNodeRange(node, nodeRange.endOffset, node.length),
                 walker,
                 () => walker.nextNode(),
             ),
@@ -240,35 +210,6 @@ export class TextMarkNegativeDrawDataSource {
         return boxes;
     }
 
-    /**
-     * [box], a box of [node] on one line holding a character, reaching right
-     * over the zhuyin column the reading aid draws beside its characters
-     * (`findZhuyinColumnBox` of [readingAidAreas]), where that column ends
-     * further right than the box.
-     */
-    private _reachOverZhuyinColumn(
-        node: Text,
-        box: DOMRect,
-        readingAidAreas: TextMarkReadingAidAreasEntity,
-    ): DOMRect {
-        // A text node with boxes sits in an element of a document a frame shows.
-        const style = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
-        const fontSize = parseFloat(style.fontSize);
-        // `normal` parses as NaN: no spacing, as the reading aid reads it.
-        const letterSpacing = parseFloat(style.letterSpacing) || 0;
-        const column = readingAidAreas.findZhuyinColumnBox(box, fontSize, letterSpacing);
-        const right = Math.max(box.right, column.right);
-        return new DOMRect(box.left, box.top, right - box.left, box.height);
-    }
-
-    /** A range over characters [start] to [end] of [node]. */
-    private _buildNodeRange(node: Text, start: number, end: number): Range {
-        const range = node.ownerDocument.createRange();
-        range.setStart(node, start);
-        range.setEnd(node, end);
-        return range;
-    }
-
     /** A box on the page as the path data of one closed shape, wound clockwise. */
     private _buildBoxPathData(box: BookTextViewportRectEntity): string {
         return `M${box.left} ${box.top}H${box.right}V${box.bottom}H${box.left}Z`;
@@ -276,11 +217,6 @@ export class TextMarkNegativeDrawDataSource {
 
     private _buildViewportRect(box: DOMRectReadOnly): BookTextViewportRectEntity {
         return new BookTextViewportRectEntity(box.left, box.top, box.right, box.bottom);
-    }
-
-    /** Whether [box] is too slim to hold a glyph (a line's end, a node of zero-width chars). */
-    private _isBoxTooSlimToSee(box: DOMRectReadOnly): boolean {
-        return this._buildViewportRect(box).isTooSlimToSee;
     }
 
     /** [box] reaching {@link BOX_OUTSET_PX} further on every side. */
@@ -293,24 +229,11 @@ export class TextMarkNegativeDrawDataSource {
         );
     }
 
-    /** The boxes of [range] on its lines that hold a character. */
-    private _findCharacterBoxes(range: Range): DOMRect[] {
-        return Array.from(range.getClientRects()).filter((box) => !this._isBoxTooSlimToSee(box));
-    }
-
     /** The boxes of the characters of [node] on its lines that hold one. */
     private _findNodeCharacterBoxes(node: Text): DOMRect[] {
-        return this._findCharacterBoxes(this._buildNodeRange(node, 0, node.length));
-    }
-
-    /**
-     * Whether [node] is text the negative may invert: not a reading a book
-     * writes (ruby's rt, rp and rtc), and not text an `svg` draws as a part of
-     * its picture.
-     */
-    private _isMarkableText(node: Text): boolean {
-        return !this._bookTextBlockDataSource.isUnderRubyReading(node)
-            && !this._bookTextBlockDataSource.isUnderSvg(node);
+        return this._textMarkTextBoxDataSource.findCharacterBoxes(
+            this._textMarkTextBoxDataSource.buildNodeRange(node, 0, node.length),
+        );
     }
 
     /** Whether an ancestor of [node] is a picture. */
@@ -396,7 +319,7 @@ export class TextMarkNegativeDrawDataSource {
         step: () => Node | null,
     ): Generator<DOMRect> {
         const node = rest.startContainer as Text;
-        return this._findCharacterBoxes(rest).length > 0
+        return this._textMarkTextBoxDataSource.findCharacterBoxes(rest).length > 0
             ? this._findRubyReadingBoxes(node)
             : this._findBoxesUpToCharacter(walker, node, step);
     }

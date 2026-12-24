@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:novel_glide_renderer/src/reader/data/color_css_extension.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_highlight_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
@@ -56,5 +59,41 @@ class ReaderHighlightWebViewRepositoryImpl
   }
 
   @override
+  void setHighlightEditing({required bool isEditing}) {
+    _dataSource.send(
+      ReaderWebMessageDto(route: 'setHighlightEditing', data: isEditing),
+    );
+  }
+
+  @override
+  void pickHighlight(String id) {
+    _dataSource.send(
+      ReaderWebMessageDto(
+        route: 'pickHighlight',
+        data: <String, dynamic>{'id': id},
+      ),
+    );
+  }
+
+  @override
+  void clearPickedHighlight() {
+    _dataSource.send(const ReaderWebMessageDto(route: 'clearPickedHighlight'));
+  }
+
+  @override
+  set markOutlineColor(int argb) {
+    _dataSource.send(
+      ReaderWebMessageDto(
+        route: 'setMarkOutlineColor',
+        data: Color(argb).toCssRgba(),
+      ),
+    );
+  }
+
+  @override
   Stream<String> get onHighlightTapped => _dataSource.onHighlightTapped;
+
+  @override
+  Stream<void> get onTappedOutsideHighlights =>
+      _dataSource.onTappedOutsideHighlights;
 }

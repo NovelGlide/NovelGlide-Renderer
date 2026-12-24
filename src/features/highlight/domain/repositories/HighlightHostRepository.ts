@@ -20,8 +20,23 @@ export interface HighlightHostRepository {
     /** Calls [onClear] on each `clearSelection`. */
     listenClearSelection(onClear: () => void): void;
 
+    /**
+     * Hands [onEditing] whether the reader is editing highlights, each time
+     * `setHighlightEditing` says so.
+     */
+    listenHighlightEditing(onEditing: (isEditing: boolean) => void): void;
+
+    /** Hands [onPick] the id each `pickHighlight` names. */
+    listenPickHighlight(onPick: (id: string) => void): void;
+
+    /** Calls [onClear] on each `clearPickedHighlight`. */
+    listenClearPickedHighlight(onClear: () => void): void;
+
     /** Tells Flutter the reader tapped the highlight [id] names. */
     sendHighlightTapped(id: string): void;
+
+    /** Tells Flutter the reader, editing highlights, tapped where none is. */
+    sendTappedOutsideHighlights(): void;
 
     /**
      * Tells Flutter the page on screen now shows another selection or other

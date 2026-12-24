@@ -59,7 +59,7 @@ describe('ReaderDocumentLoadedService', () => {
 
     const LISTENERS_IN_ORDER = [
         'image:pointerdown', 'image:pointerup', 'image:pointercancel',
-        'doc:selectionchange',
+        'doc:selectionchange', 'doc:click',
         'doc:pointerdown', 'doc:pointerup',
     ];
 

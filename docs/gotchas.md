@@ -344,3 +344,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
     It is turned off in foliate itself: the `no-selection-turn` attribute of our
     fork, set on every paginator as it opens by `FoliatePreloadDataSource`. The
     selection can still take in text past the page.
+47. **foliate's hit test answers the drawing on top, whoever drew it.** Its
+    `show-annotation` comes from `Overlayer.hitTest`, newest drawing first, and
+    the reading aid and lookup register their drawings on the same overlayer
+    with the range of the text they belong to. With readings shown, a tap on a
+    user highlight answered a reading's key and the highlight could not be
+    opened. `HighlightService` finds the tapped highlight itself, among the
+    highlights only (`HighlightDocumentRepository.isOnRange`); do not go back
+    to the event.

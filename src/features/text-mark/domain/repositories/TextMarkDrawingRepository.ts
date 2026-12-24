@@ -24,6 +24,12 @@ export interface TextMarkDrawingRepository {
     writePageColorOnDocument(doc: Document, color: string): void;
 
     /**
+     * Writes [color] on the outer page's root, where every outline drawn or
+     * to be drawn takes its colour from.
+     */
+    writeOutlineColorOnPage(color: string): void;
+
+    /**
      * Paints [layer], [ranges] in [style], in [doc] through its [overlayer];
      * the negative reaches over or around what [readingAidAreas] gives.
      */
@@ -37,11 +43,12 @@ export interface TextMarkDrawingRepository {
     ): void;
 
     /**
-     * Takes [layer], painted from [ranges], off [doc] and its [overlayer]
+     * Takes [layer], painted from [ranges] in [style], off [doc] and its [overlayer]
      * (undefined when foliate has given it none).
      */
     eraseLayerFromDocument(
         layer: TextMarkLayerEnum,
+        style: TextMarkStyleEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer | undefined,

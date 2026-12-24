@@ -79,6 +79,8 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
       StreamController<ReaderTextSelectionEntity>.broadcast();
   final StreamController<String> onHighlightTappedController =
       StreamController<String>.broadcast();
+  final StreamController<void> onTappedOutsideHighlightsController =
+      StreamController<void>.broadcast();
   final StreamController<void> onSelectionDismissedController =
       StreamController<void>.broadcast();
   final StreamController<String> onFootnoteClickController =
@@ -159,6 +161,10 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
 
   @override
   Stream<String> get onHighlightTapped => onHighlightTappedController.stream;
+
+  @override
+  Stream<void> get onTappedOutsideHighlights =>
+      onTappedOutsideHighlightsController.stream;
 
   @override
   Stream<void> get onSelectionDismissed =>

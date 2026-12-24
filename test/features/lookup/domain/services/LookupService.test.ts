@@ -2090,6 +2090,43 @@ describe('LookupService: how long a press lasts', () => {
     });
 });
 
+describe('LookupService: setEnabled', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
+        readingAid.findLoneCharacter();
+    });
+
+    it.each(['word', '漢'])('off, a tap on %s looks nothing up; on again, it does', async (text: string) => {
+        const page = new PressableText(text);
+
+        page.service.setEnabled(false);
+        page.tap();
+        await settleLookupAsync();
+        expect(listRoutesSentByLookup()).toEqual([]);
+        expect(page.service.isLookingUp).toBe(false);
+
+        page.service.setEnabled(true);
+        page.tap();
+        await settleLookupAsync();
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped']);
+    });
+
+    it('turned off while a word is being found, the word is never sent', async () => {
+        const search = new HeldWordSearch();
+        findWord.mockImplementationOnce(() => search.promise);
+        const page = new PressableText('漢');
+        page.tap();
+
+        page.service.setEnabled(false);
+        expect(page.service.isLookingUp).toBe(false);
+        search.find('漢');
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup()).toEqual([]);
+    });
+});
+
 describe('LookupService: isLookingUp', () => {
     beforeEach(() => {
         jest.clearAllMocks();

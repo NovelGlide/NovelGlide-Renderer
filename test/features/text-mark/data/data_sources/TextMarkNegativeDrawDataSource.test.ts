@@ -5,8 +5,7 @@ import { Overlayer } from '@foliate/overlayer.js';
 
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeReadingAidService } from '../../../../support/FakeReadingAidService';
-import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
-import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { buildTextMarkNegativeDrawDataSource } from '../../../../support/TextMarkParts';
 import { BookTextViewportRectEntity } from '@src/core/book-text/domain/entities/BookTextViewportRectEntity';
 import { FLOWED_PAGE_WIDTH, layOut, tearDownLayout, buildTextNode, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeLayoutOptions, FakeBox, FakePageBox } from '../../../../support/FakeLayout';
 import {
@@ -65,7 +64,7 @@ function findZhuyinColumnBox(box: DOMRect, fontSize: number, letterSpacing: numb
  */
 
 /** The data source under test, built as the container builds it. */
-const textMarkNegativeDrawDataSource = new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource());
+const textMarkNegativeDrawDataSource = buildTextMarkNegativeDrawDataSource();
 
 /** The negative of [range] beside [readingAidAreas], drawn as `TextMarkDrawingRepositoryImpl` draws it. */
 function drawNegative(range: Range, readingAidAreas: TextMarkReadingAidAreasEntity): SVGGElement {
