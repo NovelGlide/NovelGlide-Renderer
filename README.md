@@ -97,6 +97,11 @@ tests the page, then publishes:
   `renderer-dist.tar.gz` (the contents of `dist/`) and
   `renderer-corpora.tar.gz` (the contents of `test/fixtures/`).
 
+A version with a suffix, such as `2.3.0-dev.1`, is released the same way and
+marked as a prerelease on GitHub. Use one when an app needs merged changes
+before the next full version is ready: count up (`-dev.2`, `-dev.3`), then
+release `2.3.0` once everything is in.
+
 A push that leaves the version as it is releases nothing. To finish a release
 whose run failed half way, run the Release workflow by hand on `main`.
 
