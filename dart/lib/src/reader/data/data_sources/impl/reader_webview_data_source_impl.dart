@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
@@ -37,7 +38,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   factory ReaderWebViewDataSourceImpl(
     WebViewController controller,
     IosWebViewSnapshotDataSource iosWebViewSnapshotDataSource,
-    IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource, {
+    IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource,
+    IosWebViewSelectionMenuDataSource iosWebViewSelectionMenuDataSource, {
     bool isInspectable = kProfileMode,
   }) {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl._(
@@ -63,6 +65,12 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         // the swipes that turn the page while the keyboard is up.
         unawaited(
           iosWebViewScrollLockDataSource.disableScroll(
+            webViewIdentifier: platform.webViewIdentifier,
+          ),
+        );
+        // The link this menu item copies from a book opens nothing.
+        unawaited(
+          iosWebViewSelectionMenuDataSource.hideCopyLinkWithHighlight(
             webViewIdentifier: platform.webViewIdentifier,
           ),
         );

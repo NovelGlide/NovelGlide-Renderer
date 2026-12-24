@@ -61,14 +61,16 @@ the real page, so build it into the package first:
 npm run build:dart   # npm run build, then dist/ copied to dart/renderer/
 cd dart
 flutter pub get
+dart run build_runner build --delete-conflicting-outputs
 dart format --output=none --set-exit-if-changed .
 dart run dart_lints
-dart run build_runner build --delete-conflicting-outputs
 flutter test
 ```
 
-The generated `*.freezed.dart` and `*.g.dart` files are committed, because pub
-does not run `build_runner` for a git dependency; CI fails when they are stale.
+The generated `*.freezed.dart` and `*.g.dart` files are not committed: run
+`build_runner` after you clone and after you change a DTO. The release generates
+them and puts them in the Dart tag, because pub does not run `build_runner` for
+a git dependency.
 `dart/README.md` says how an app uses the package.
 
 ## Browser support
@@ -103,8 +105,8 @@ into the package's `pubspec.yaml`, whose committed `version` stays `0.0.0`.
 
 The Dart tag points at a commit with no parent that holds only the package
 `novel_glide_renderer`: `dart/`'s `pubspec.yaml`, `README.md`, `lib/` and
-`ios/`, the repository's `LICENSE`, `renderer/` (the contents of `dist/`) and
-`corpora/` (the contents of `test/fixtures/`). No branch contains it. A Flutter
+`ios/` with the generated Dart files, the repository's `LICENSE`, `renderer/`
+(the contents of `dist/`) and `corpora/` (the contents of `test/fixtures/`). No branch contains it. A Flutter
 app pins it as a git dependency and changes the `ref` to take a new version:
 
 ```yaml
@@ -125,8 +127,10 @@ a moved tag would break every lock file that holds it. If a tag exists with
 other content, the workflow fails; release a new version instead. A rerun
 finishes the work when the tag already holds the same content.
 
-To try a change in an app before a release, run `npm run build:dart` and point
-a `path:` override at the package:
+To try a change in an app before a release, run `npm run build:dart`, then
+`flutter pub get` and `dart run build_runner build` in `dart/`, and point a
+`path:` override at the package. A branch or a commit does not work as a git
+`ref`: it holds neither the page nor the generated files.
 
 ```yaml
 dependency_overrides:

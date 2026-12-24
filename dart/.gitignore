@@ -13,3 +13,8 @@ pubspec_overrides.yaml
 
 # The built page, copied from ../dist by `npm run build:dart`.
 /renderer/
+
+# Written by `dart run build_runner build`. The release generates them again and
+# puts them in the dart-v<semver> tag.
+*.freezed.dart
+*.g.dart

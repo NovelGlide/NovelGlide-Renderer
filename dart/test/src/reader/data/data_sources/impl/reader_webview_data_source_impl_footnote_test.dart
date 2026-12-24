@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
@@ -15,6 +16,9 @@ class _MockWebViewController extends Mock implements WebViewController {}
 class _MockSnapshot extends Mock implements IosWebViewSnapshotDataSource {}
 
 class _MockScrollLock extends Mock implements IosWebViewScrollLockDataSource {}
+
+class _MockSelectionMenu extends Mock
+    implements IosWebViewSelectionMenuDataSource {}
 
 void main() {
   late _MockWebViewController controller;
@@ -58,6 +62,7 @@ void main() {
       controller,
       _MockSnapshot(),
       scrollLockHolder,
+      _MockSelectionMenu(),
     );
     onMessageReceived =
         verify(
