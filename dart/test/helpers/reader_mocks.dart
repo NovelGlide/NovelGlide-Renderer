@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
@@ -193,7 +194,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
       onFootnoteContentFailedController.stream;
 }
 
-// `ReaderServerRepository`, `ReaderSnapshotRepository` and the two iOS data
+// `ReaderServerRepository`, `ReaderSnapshotRepository` and the iOS data
 // sources are narrow Future-returning interfaces with no Stream or Listenable
 // surface, so a plain `Mock` is enough.
 class MockReaderServerRepository extends Mock
@@ -207,3 +208,6 @@ class MockIosWebViewSnapshotDataSource extends Mock
 
 class MockIosWebViewScrollLockDataSource extends Mock
     implements IosWebViewScrollLockDataSource {}
+
+class MockIosWebViewSelectionMenuDataSource extends Mock
+    implements IosWebViewSelectionMenuDataSource {}

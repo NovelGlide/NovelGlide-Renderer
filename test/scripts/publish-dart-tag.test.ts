@@ -70,7 +70,8 @@ function write(root: string, file: string, content: string): void {
 
 // A source repository with a bare origin, holding what the scripts read:
 // `dart/` (committed, with a test and an untracked build file that must not
-// ship), `LICENSE`, `dist/` and `test/fixtures/`.
+// ship, and generated files git ignores, one of them left from an older build),
+// `LICENSE`, `dist/` and `test/fixtures/`.
 class SourceRepo {
     readonly base = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-dart-tag-'));
 
@@ -89,6 +90,12 @@ class SourceRepo {
         write(this.root, 'dart/pubspec.yaml', PUBSPEC);
         write(this.root, 'dart/README.md', 'package\n');
         write(this.root, 'dart/lib/novel_glide_renderer.dart', 'library;\n');
+        write(this.root, 'dart/.gitignore', '*.freezed.dart\n*.g.dart\n');
+        write(
+            this.root,
+            'dart/lib/src/word_dto.dart',
+            "part 'word_dto.freezed.dart';\npart 'word_dto.g.dart';\n",
+        );
         write(this.root, 'dart/ios/novel_glide_renderer/Package.swift', '// swift\n');
         write(this.root, 'dart/test/bridge_test.dart', 'void main() {}\n');
         this.runGit(this.root, 'add', '.');
@@ -97,6 +104,9 @@ class SourceRepo {
             '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
             '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'first',
         );
+        write(this.root, 'dart/lib/src/word_dto.freezed.dart', '// freezed\n');
+        write(this.root, 'dart/lib/src/word_dto.g.dart', '// json\n');
+        write(this.root, 'dart/lib/src/removed_dto.g.dart', '// stale\n');
         write(this.root, 'dist/index.html', '<html>v1</html>\n');
         write(this.root, 'dist/index.js', 'one\n');
         write(this.root, 'dist/dict/a/b/deep.dat', 'deep\n');
@@ -169,6 +179,9 @@ describe('publish-dart-tag.sh', () => {
             'corpora/codes/codes.json',
             'ios/novel_glide_renderer/Package.swift',
             'lib/novel_glide_renderer.dart',
+            'lib/src/word_dto.dart',
+            'lib/src/word_dto.freezed.dart',
+            'lib/src/word_dto.g.dart',
             'pubspec.yaml',
             'renderer/dict/a/b/deep.dat',
             'renderer/index.html',
@@ -396,6 +409,17 @@ describe('stage-dart-package.sh', () => {
         expect(fs.existsSync(path.join(out, 'renderer/dict/a/b/deep.dat'))).toBe(true);
         expect(fs.existsSync(path.join(out, 'ios/novel_glide_renderer/.build'))).toBe(false);
         expect(fs.readFileSync(path.join(out, 'pubspec.yaml'), 'utf8')).toContain(`version: ${VERSION}\n`);
+    });
+
+    it('exits 1 and stages nothing when a generated file is missing', () => {
+        fs.rmSync(path.join(repo.root, 'dart/lib/src/word_dto.g.dart'));
+        const out = path.join(repo.base, 'out');
+
+        const result = repo.stage(out, VERSION);
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("'dart/lib/src/word_dto.g.dart' not found");
+        expect(fs.existsSync(out)).toBe(false);
     });
 
     it('exits 1 when the asset list names a directory dist/ does not have', () => {

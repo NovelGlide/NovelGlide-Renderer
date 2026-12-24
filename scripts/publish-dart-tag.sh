@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: publish-dart-tag.sh <semver>
 #
-# Run from the repository root, after `npm run build`. Publishes the tag
+# Run from the repository root, after `npm run build` and, in dart/,
+# `dart run build_runner build`. Publishes the tag
 # dart-v<semver>, which points at a commit with no parent that holds only the
 # Dart package stage-dart-package.sh lays out: dart/'s code and the built
 # page beside it. A Flutter app pins that tag as a git dependency.
@@ -19,8 +20,8 @@
 # 0, so a rerun of a half-failed job completes), another tree is an error.
 #
 # Exit status: 0 published or already published; 1 refused, the staging's
-# asset check included; 2 bad arguments or a missing input; any other non-zero
-# status is a git command's own failure.
+# asset and generated-file checks included; 2 bad arguments or a missing input;
+# any other non-zero status is a git command's own failure.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
