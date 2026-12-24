@@ -55,11 +55,12 @@ code cannot tell you. Other docs:
   checks them); build-time tools such as `pinyin-pro` go in `devDependencies`.
 - Dart package (`dart/`): `npm run build:dart` builds the page and copies
   `dist/` to `dart/renderer/` (gitignored), which its tests serve; then, in
-  `dart/`, `flutter pub get`, `dart format`, `dart run dart_lints` (the shared
-  `dart_lints` rules, flags in `dart_lints.yaml`; the five ESLint rules do not
-  reach it), `dart run build_runner build` and `flutter test`. Generated
-  `*.freezed.dart` / `*.g.dart` files are committed (pub does not run
-  `build_runner` for a git dependency) and CI fails when they are stale. Every
+  `dart/`, `flutter pub get`, `dart run build_runner build`, `dart format`,
+  `dart run dart_lints` (the shared `dart_lints` rules, flags in
+  `dart_lints.yaml`; the five ESLint rules do not reach it) and `flutter test`.
+  Generated `*.freezed.dart` / `*.g.dart` files are never committed (gitignored);
+  CI generates them, and the release puts them in the `dart-v` tag, because pub
+  does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
 - The two Chinese reading maps under `data/reading-map/` are committed inputs.

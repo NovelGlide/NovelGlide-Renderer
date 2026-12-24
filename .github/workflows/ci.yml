@@ -87,6 +87,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # Git does not track the generated files (*.freezed.dart, *.g.dart).
+      - name: Generate the Dart code
+        run: dart run build_runner build --delete-conflicting-outputs
+
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
 
@@ -104,14 +108,6 @@ jobs:
             echo '::error::Lint reported warnings. CI fails on warnings as well as errors.'
             exit 1
           fi
-
-      # Generated files are committed (pub does not run `build_runner` for a
-      # git dependency), so a stale or missing one has to fail here.
-      - name: Generated files are current
-        run: |
-          dart run build_runner build --delete-conflicting-outputs
-          git diff --exit-code -- .
-          test -z "$(git status --porcelain --untracked-files=all -- .)"
 
       - name: Test
         run: flutter test

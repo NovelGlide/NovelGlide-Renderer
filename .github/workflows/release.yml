@@ -109,6 +109,21 @@ jobs:
           tar -czf renderer-dist.tar.gz -C dist .
           tar -czf renderer-corpora.tar.gz -C test/fixtures .
 
+      # The same Flutter version as the `dart` job in ci.yml: change both.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+
+      # Git does not track these files, and pub does not run build_runner for a
+      # git dependency, so the tag has to hold them.
+      - name: Generate the Dart code
+        working-directory: dart
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
       # The Dart package: dart/'s code with this build beside it, as the tag
       # dart-v<semver>. Before the release, so a failure here leaves no release
       # without its package, and a rerun finishes the work. The script refuses
