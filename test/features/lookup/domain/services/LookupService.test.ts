@@ -1262,6 +1262,21 @@ describe('LookupService: an English word', () => {
         tapAgain: () => void;
     }
 
+    /** The CFI the fake view gives every word. */
+    const TAPPED_CFI = 'epubcfi(/6/4!/4/2/1:0)';
+
+    /** Hands the page a `setLookupHighlightExtent` message over the tapped word and nothing more, changed by [fields]. */
+    function sendExtent(fields: Record<string, unknown>): void {
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: TAPPED_CFI, wordsBefore: 0, wordsAfter: 0, isCompound: false, ...fields,
+        });
+    }
+
+    /** The text under the highlight drawn last. */
+    function readMarkedText(overlayer: SpyOverlayer): string {
+        return (overlayer.add.mock.lastCall![1] as Range).toString();
+    }
+
     interface ParagraphTapOptions {
         finder?: LookupEnglishWordFinder;
         prepare?: (repository: FakeLookupReaderRepository, content: FakeLoadedContent) => void;
@@ -1296,7 +1311,7 @@ describe('LookupService: an English word', () => {
             options.finder ?? new LookupEnglishWordFinder(),
         );
         invokeHandlers(service, doc);
-        return { overlayer: content.overlayer as SpyOverlayer, tapAgain: () => invokeHandlers(service, doc) };
+        return { doc, overlayer: content.overlayer as SpyOverlayer, tapAgain: () => invokeHandlers(service, doc) };
     }
 
     /** A finder that finds no word anywhere. */
@@ -1413,6 +1428,106 @@ describe('LookupService: an English word', () => {
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'cat' }));
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
+    });
+
+    it('covers the whole phrase the host found after the tapped word', () => {
+        const { overlayer } = tapInParagraph('“What have you at your end?”', (p) => p.firstChild as Text, 2);
+        expect(readMarkedText(overlayer)).toBe('What');
+
+        sendExtent({ wordsAfter: 2 });
+
+        expect(readMarkedText(overlayer)).toBe('What have you');
+    });
+
+    it('covers a phrase across inline elements, from a tap on its last word', () => {
+        const { overlayer, doc } = tapInParagraph(
+            'She <em>gave</em> <a href="#">it</a> up, then.',
+            (p) => p.lastChild as Text,
+            1,
+        );
+
+        sendExtent({ wordsBefore: 2 });
+
+        expect(readMarkedText(overlayer)).toBe('gave it up');
+        // It starts in the word's own element, not at the end of the text before.
+        const marked = overlayer.add.mock.lastCall![1] as Range;
+        expect(marked.startContainer).toBe(doc.querySelector('em')!.firstChild);
+    });
+
+    it('covers the hyphen between the words of a phrase', () => {
+        const { overlayer } = tapInParagraph('cake-crumbs fell', (p) => p.firstChild as Text, 6);
+
+        sendExtent({ wordsBefore: 1 });
+
+        expect(readMarkedText(overlayer)).toBe('cake-crumbs');
+    });
+
+    it('covers the whole hyphenated word the host found, from a tap on any part', () => {
+        const { overlayer } = tapInParagraph('his mother-<i>in</i>-law came', (p) => p.querySelector('i')!.firstChild as Text, 0);
+
+        sendExtent({ isCompound: true });
+
+        expect(readMarkedText(overlayer)).toBe('mother-in-law');
+    });
+
+    it('goes back to the tapped part when a later lookup finds the word alone', () => {
+        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+        sendExtent({ wordsAfter: 2 });
+
+        sendExtent({});
+
+        expect(readMarkedText(overlayer)).toBe('What');
+    });
+
+    it('goes back to the tapped part of a word an inline element splits', () => {
+        const { overlayer } = tapInParagraph('<b>W</b>hat have you', (p) => p.lastChild as Text, 1);
+        sendExtent({ wordsAfter: 2 });
+        expect(readMarkedText(overlayer)).toBe('What have you');
+
+        sendExtent({});
+
+        expect(readMarkedText(overlayer)).toBe('hat');
+    });
+
+    it('drops an extent for another word and one that comes after the popover closed', () => {
+        const { overlayer, tapAgain } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+
+        sendExtent({ cfi: 'epubcfi(/6/8!/4/2/1:0)', wordsAfter: 2 });
+        expect(overlayer.add).toHaveBeenCalledTimes(1);
+
+        tapAgain();
+        sendExtent({ wordsAfter: 2 });
+        expect(overlayer.add).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        [{ cfi: undefined, wordsAfter: 2 }],
+        [{ wordsAfter: '2' }],
+        [{ wordsBefore: null }],
+        [{ isCompound: undefined }],
+    ])('drops a malformed extent %p with a warning', (fields) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+
+        sendExtent(fields);
+
+        expect(overlayer.add).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith('setLookupHighlightExtent: malformed payload');
+    });
+
+    it('draws nothing more once the section is no longer in the view', () => {
+        const contents: FakeLoadedContent[] = [];
+        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1, {
+            prepare: (repository, content) => {
+                contents.push(content);
+                repository.view.renderer.getContents.mockReturnValue(contents);
+            },
+        });
+        contents.pop();
+
+        sendExtent({ wordsAfter: 2 });
+
+        expect(overlayer.add).toHaveBeenCalledTimes(1);
     });
 
     it('a tap after an English word opened the popover closes it', () => {

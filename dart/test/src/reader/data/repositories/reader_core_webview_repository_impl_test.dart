@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/data/color_css_extension.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_webview_repository_impl.dart';
@@ -219,6 +220,42 @@ void main() {
             ),
           ),
         ).called(1);
+      });
+
+      test('setLookupHighlightExtent sends the tapped word and what its '
+          'highlight covers', () {
+        const EpubCfi cfi = EpubCfi(
+          cfiString: 'epubcfi(/6/4!/4/2/1:0)',
+          chapterIdRef: '',
+        );
+        repo
+          ..setLookupHighlightExtent(cfi: cfi, wordsBefore: 1, wordsAfter: 2)
+          ..setLookupHighlightExtent(cfi: cfi, isCompound: true);
+
+        verifyInOrder(<void Function()>[
+          () => mockDataSource.send(
+            const ReaderWebMessageDto(
+              route: 'setLookupHighlightExtent',
+              data: <String, dynamic>{
+                'cfi': 'epubcfi(/6/4!/4/2/1:0)',
+                'wordsBefore': 1,
+                'wordsAfter': 2,
+                'isCompound': false,
+              },
+            ),
+          ),
+          () => mockDataSource.send(
+            const ReaderWebMessageDto(
+              route: 'setLookupHighlightExtent',
+              data: <String, dynamic>{
+                'cfi': 'epubcfi(/6/4!/4/2/1:0)',
+                'wordsBefore': 0,
+                'wordsAfter': 0,
+                'isCompound': true,
+              },
+            ),
+          ),
+        ]);
       });
 
       test('TC-RCWV-3 [Scenario]: clearLookupHighlight sends '

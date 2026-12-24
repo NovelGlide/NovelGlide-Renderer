@@ -5,6 +5,7 @@ import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/data/color_css_extension.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_follow_cfi_request_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_lookup_highlight_extent_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_request_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_highlight_dto.dart';
@@ -729,6 +730,26 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   set pageColor(int argb) {
     _dataSource.send(
       ReaderWebMessageDto(route: 'setPageColor', data: Color(argb).toCssRgba()),
+    );
+  }
+
+  @override
+  void setLookupHighlightExtent({
+    required EpubCfi cfi,
+    int wordsBefore = 0,
+    int wordsAfter = 0,
+    bool isCompound = false,
+  }) {
+    _dataSource.send(
+      ReaderWebMessageDto(
+        route: 'setLookupHighlightExtent',
+        data: ReaderLookupHighlightExtentDto(
+          cfi: cfi.cfiString,
+          wordsBefore: wordsBefore,
+          wordsAfter: wordsAfter,
+          isCompound: isCompound,
+        ).toJson(),
+      ),
     );
   }
 

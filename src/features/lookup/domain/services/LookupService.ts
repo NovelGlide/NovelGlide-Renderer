@@ -6,6 +6,8 @@ import type { ReadingAidService } from '../../../reading-aid/domain/services/Rea
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
 import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
+import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
+import { LookupMarkedEnglishWordEntity } from '../entities/LookupMarkedEnglishWordEntity';
 import { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
 import { ReadingAidLookupLanguageEnum } from '../../../reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -13,6 +15,7 @@ import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
 import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
+import { LookupTextSpanEntity } from '../entities/LookupTextSpanEntity';
 import type { LookupDocumentRepository } from '../repositories/LookupDocumentRepository';
 import type { LookupTapListener } from '../repositories/LookupTapListener';
 import type { LookupHostRepository } from '../repositories/LookupHostRepository';
@@ -88,6 +91,11 @@ export class LookupService implements LookupTapListener {
     // never settles would otherwise keep every later selection from being made.
     private _isPressAwaitingWord: boolean = false;
 
+    // The English word the highlight is on, so the highlight can grow to the
+    // phrase or hyphenated word Flutter found; null when no highlight shows, or
+    // for a Chinese or Japanese word, whose highlight never changes.
+    private _markedEnglishWord: LookupMarkedEnglishWordEntity | null = null;
+
     // `_isLookupOpen` as it was at pointerdown, so the matching pointerup closes
     // the popover rather than looking a word up. It's sampled at pointerdown
     // because Flutter's own tap-outside dismiss lands between down and up: on
@@ -104,6 +112,7 @@ export class LookupService implements LookupTapListener {
     ) {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
+        this._lookupHostRepository.listenLookupHighlightExtent(this._setHighlightExtent.bind(this));
     }
 
     /**
@@ -214,7 +223,8 @@ export class LookupService implements LookupTapListener {
      * sentence, which may run across inline elements, then mark it and send
      * `onWordTapped`. Synchronous: the segmenter is the browser's own, so no
      * newer tap can land in between. The mark covers the part of the word in
-     * the tapped text node.
+     * the tapped text node, until Flutter says what it found
+     * ({@link _setHighlightExtent}).
      */
     private _paintHighlightAndSendEnglishWordTapped(
         doc: Document,
@@ -244,6 +254,13 @@ export class LookupService implements LookupTapListener {
                 return;
             }
             this._paintHighlight(content, place.range);
+            this._markedEnglishWord = new LookupMarkedEnglishWordEntity(
+                doc,
+                point,
+                word,
+                cfi,
+                place.range,
+            );
             this._sendWordTapped(place.rect, cfi, this._toTappedEnglishWord(word));
         } catch {
             this._reportLookupError();
@@ -358,6 +375,48 @@ export class LookupService implements LookupTapListener {
         });
     }
 
+    /**
+     * The `setLookupHighlightExtent` route: cover the phrase or the hyphenated
+     * word Flutter found, or the tapped part alone when it found neither. An
+     * extent for a word no longer marked (closed, or another tapped since) is
+     * dropped.
+     */
+    private _setHighlightExtent(extent: LookupHighlightExtentEntity): void {
+        const marked = this._markedEnglishWord;
+        if (marked?.cfi !== extent.cfi) {
+            return;
+        }
+        const content = this._findContentOf(marked.doc);
+        if (!content) {
+            return;
+        }
+        this._paintHighlight(content, this._buildExtentRange(marked, extent));
+        this._markedEnglishWord = marked;
+    }
+
+    /** The range [extent] covers around the [marked] word, from its first word to its last. */
+    private _buildExtentRange(
+        marked: LookupMarkedEnglishWordEntity,
+        extent: LookupHighlightExtentEntity,
+    ): Range {
+        const { word } = marked;
+        const spans = [
+            ...word.spansBefore.slice(Math.max(0, word.spansBefore.length - extent.wordsBefore)),
+            ...word.spansAfter.slice(0, extent.wordsAfter),
+            ...(extent.isCompound ? [word.compoundSpan] : []),
+        ];
+        if (spans.length === 0) {
+            return marked.range;
+        }
+        const start = Math.min(word.start, ...spans.map((s) => s.start));
+        const end = Math.max(word.start + word.length, ...spans.map((s) => s.start + s.length));
+        return this._lookupDocumentRepository.buildBlockRange(
+            marked.doc,
+            marked.point,
+            new LookupTextSpanEntity(start, end - start),
+        );
+    }
+
     private _findContentOf(doc: Document) {
         return this._foliateReaderRepository.view.renderer
             .getContents()
@@ -406,6 +465,7 @@ export class LookupService implements LookupTapListener {
         for (const content of this._foliateReaderRepository.view.renderer.getContents()) {
             content.overlayer?.remove(LOOKUP_HIGHLIGHT_KEY);
         }
+        this._markedEnglishWord = null;
     }
 
     /** Cache the selection-highlight fill color pushed from Flutter (theme). */

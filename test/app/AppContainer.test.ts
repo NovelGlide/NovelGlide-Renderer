@@ -82,7 +82,7 @@ const ALL_ROUTES: readonly string[] = [
     'readAloudSpine', 'narrationFollowCfi',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
     'loadHighlights', 'addHighlight', 'removeHighlight', 'updateHighlight', 'clearSelection',
-    'clearLookupHighlight', 'setLookupHighlightColor',
+    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
 ];
 
 /** The setter the bridge has for each of its seven moments. */

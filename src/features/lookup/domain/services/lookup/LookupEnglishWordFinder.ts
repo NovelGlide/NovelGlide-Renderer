@@ -1,4 +1,5 @@
 import { LookupEnglishWordEntity } from '../../entities/LookupEnglishWordEntity';
+import { LookupTextSpanEntity } from '../../entities/LookupTextSpanEntity';
 
 /** A letter of the Latin script: a tap on one looks an English word up, in any book. */
 const LATIN_LETTER_PATTERN = /\p{Script=Latin}/u;
@@ -65,15 +66,23 @@ export class LookupEnglishWordFinder {
         const surface = this.normalizeWord(tapped.segment);
         const words = segments.filter((s) => s.isWordLike);
         const wordIndex = words.indexOf(tapped);
-        const before = words.slice(Math.max(0, wordIndex - CONTEXT_WORD_COUNT), wordIndex);
-        const after = words.slice(wordIndex + 1, wordIndex + 1 + CONTEXT_WORD_COUNT);
+        const before = this._dropPunctuationOnlyWords(
+            words.slice(Math.max(0, wordIndex - CONTEXT_WORD_COUNT), wordIndex),
+        );
+        const after = this._dropPunctuationOnlyWords(
+            words.slice(wordIndex + 1, wordIndex + 1 + CONTEXT_WORD_COUNT),
+        );
+        const compound = this._listCompoundSegments(segments, tappedIndex);
         return new LookupEnglishWordEntity(
             sentence.index + tapped.index,
             tapped.segment.length,
             surface,
-            this._findCompound(segments, tappedIndex),
-            this._normalizeWords(before),
-            this._normalizeWords(after),
+            this._readCompound(compound),
+            before.map((s) => this.normalizeWord(s.segment)),
+            after.map((s) => this.normalizeWord(s.segment)),
+            this._buildSpan(sentence.index, compound),
+            before.map((s) => this._buildSpan(sentence.index, [s])),
+            after.map((s) => this._buildSpan(sentence.index, [s])),
         );
     }
 
@@ -91,16 +100,29 @@ export class LookupEnglishWordFinder {
         return plain.replace(POSSESSIVE_PATTERN, '');
     }
 
-    private _normalizeWords(words: readonly Intl.SegmentData[]): string[] {
-        return words.map((w) => this.normalizeWord(w.segment)).filter((w) => w !== '');
+    /** The [words] that are more than punctuation. */
+    private _dropPunctuationOnlyWords(words: readonly Intl.SegmentData[]): Intl.SegmentData[] {
+        return words.filter((w) => this.normalizeWord(w.segment) !== '');
+    }
+
+    /** Where the run of [segments] is in the text whose sentence starts at [sentenceStart]. */
+    private _buildSpan(
+        sentenceStart: number,
+        segments: readonly Intl.SegmentData[],
+    ): LookupTextSpanEntity {
+        const length = segments.reduce((sum, s) => sum + s.segment.length, 0);
+        return new LookupTextSpanEntity(sentenceStart + segments[0].index, length);
     }
 
     /**
-     * The hyphenated word the segment at [tappedIndex] is part of: the run
-     * of words joined by single hyphens, with no space between. `''` when the
-     * tapped word stands alone.
+     * The segments of the hyphenated word the one at [tappedIndex] is part
+     * of: the run of words joined by single hyphens, with no space between.
+     * The tapped segment alone when it stands alone.
      */
-    private _findCompound(segments: readonly Intl.SegmentData[], tappedIndex: number): string {
+    private _listCompoundSegments(
+        segments: readonly Intl.SegmentData[],
+        tappedIndex: number,
+    ): readonly Intl.SegmentData[] {
         let first = tappedIndex;
         while (this._isJoinedAt(segments, first - 2, first - 1)) {
             first -= 2;
@@ -109,10 +131,15 @@ export class LookupEnglishWordFinder {
         while (this._isJoinedAt(segments, last + 2, last + 1)) {
             last += 2;
         }
-        if (first === last) {
+        return segments.slice(first, last + 1);
+    }
+
+    /** The hyphenated word [segments] spell; `''` for a word that stands alone. */
+    private _readCompound(segments: readonly Intl.SegmentData[]): string {
+        if (segments.length === 1) {
             return '';
         }
-        const joined = segments.slice(first, last + 1).map((s) => s.segment).join('');
+        const joined = segments.map((s) => s.segment).join('');
         return this.normalizeWord(joined).replace(/[\u2010\u2011]/g, '-');
     }
 

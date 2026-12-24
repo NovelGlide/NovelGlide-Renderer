@@ -202,3 +202,25 @@ describe('LookupEnglishWordFinder: words at the edges of a sentence', () => {
         expect(finder.findWordAt(',-word', 3)?.compound).toBe('');
     });
 });
+
+describe('LookupEnglishWordFinder: where the words around the tapped one are', () => {
+    /** The text each of [spans] covers in [text]. */
+    function readSpans(text: string, spans: readonly { start: number; length: number }[]): string[] {
+        return spans.map((span) => text.slice(span.start, span.start + span.length));
+    }
+
+    it('gives each context word its place in the whole text, in line with the words sent', () => {
+        const text = 'It rained. She ___ gave “it” up at last.';
+        const word = findAt(text, 'gave')!;
+        expect(word.wordsBefore).toEqual(['She']);
+        expect(readSpans(text, word.spansBefore)).toEqual(['She']);
+        expect(word.wordsAfter).toEqual(['it', 'up', 'at', 'last']);
+        expect(readSpans(text, word.spansAfter)).toEqual(['it', 'up', 'at', 'last']);
+    });
+
+    it('gives the place of the whole hyphenated word, or of the tapped word alone', () => {
+        const text = 'Yes. A mother-in-law came.';
+        expect(readSpans(text, [findAt(text, 'law')!.compoundSpan])).toEqual(['mother-in-law']);
+        expect(readSpans(text, [findAt(text, 'came')!.compoundSpan])).toEqual(['came']);
+    });
+});
