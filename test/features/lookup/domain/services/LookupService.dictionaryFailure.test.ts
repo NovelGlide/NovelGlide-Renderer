@@ -16,6 +16,7 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
@@ -65,6 +66,7 @@ class TappableText {
             createPlainReadingAidService(flutterChannelDataSource),
             buildLookupDocumentRepository(),
             new LookupEnglishWordFinder(),
+            new LookupSentenceFinder(),
         );
     }
 

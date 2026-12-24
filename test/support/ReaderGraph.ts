@@ -27,6 +27,7 @@ import { HighlightService } from '@src/features/highlight/domain/services/Highli
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { buildReadAloudServiceMarking } from './ReadAloudServiceBuilder';
@@ -131,7 +132,7 @@ export class ReaderGraph {
         const { readingAidService } = this;
         this.textMarkService = new TextMarkService(new TextMarkHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, buildTextMarkDrawingRepository());
         const { textMarkService } = this;
-        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder());
+        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder(), new LookupSentenceFinder());
         this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
         this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(

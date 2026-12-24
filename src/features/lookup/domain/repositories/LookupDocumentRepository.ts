@@ -32,6 +32,17 @@ export interface LookupDocumentRepository {
     readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity;
 
     /**
+     * The text of the block [point] is in as {@link readBlockText} reads it,
+     * but without the readings beside the characters (`<rt>`), and with a line
+     * break for each `<br>` and each block in it. Null when [point] is in a
+     * reading itself.
+     */
+    readBlockTextWithoutReadings(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): LookupBlockTextEntity | null;
+
+    /**
      * A range over [span] of the text of the block [point] is in, as
      * {@link readBlockText} reads it, across its inline elements.
      */

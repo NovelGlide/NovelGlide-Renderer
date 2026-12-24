@@ -33,6 +33,7 @@ import { ImageTapImageRepositoryImpl } from '../features/image-tap/data/reposito
 import { ImageTapHostRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { LookupService } from '../features/lookup/domain/services/LookupService';
 import { LookupEnglishWordFinder } from '../features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '../features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupHostRepositoryImpl } from '../features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
@@ -120,6 +121,7 @@ export interface AppCradle {
     readonly lookupHostRepository: LookupHostRepositoryImpl;
     readonly lookupDocumentRepository: LookupDocumentRepositoryImpl;
     readonly lookupEnglishWordFinder: LookupEnglishWordFinder;
+    readonly lookupSentenceFinder: LookupSentenceFinder;
     readonly readingAidService: ReadingAidService;
     readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
     readonly readingAidDocumentRepository: ReadingAidDocumentRepositoryImpl;
@@ -336,8 +338,10 @@ export class AppContainer {
                 c.readingAidService,
                 c.lookupDocumentRepository,
                 c.lookupEnglishWordFinder,
+                c.lookupSentenceFinder,
             )).singleton(),
             lookupEnglishWordFinder: asFunction(() => new LookupEnglishWordFinder()).singleton(),
+            lookupSentenceFinder: asFunction(() => new LookupSentenceFinder()).singleton(),
             lookupHostRepository: asFunction((c: AppCradle) => new LookupHostRepositoryImpl(
                 c.flutterChannelDataSource,
             )).singleton(),

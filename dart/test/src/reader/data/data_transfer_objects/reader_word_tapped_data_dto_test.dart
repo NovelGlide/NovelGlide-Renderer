@@ -32,6 +32,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_tapped_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 
 const String _cfiString = 'epubcfi(/6/4[chapter_03.xhtml]!/4/2/1:0)';
@@ -314,6 +315,7 @@ void main() {
       expect(domain.compound, isEmpty);
       expect(domain.wordsBefore, isEmpty);
       expect(domain.wordsAfter, isEmpty);
+      expect(domain.sentence, isNull);
     });
 
     // TC-DTO-WT-07: every renderer-supplied field is forwarded to the domain
@@ -333,12 +335,25 @@ void main() {
           <String, dynamic>{'text': '行', 'reading': 'い'},
           <String, dynamic>{'text': 'く'},
         ],
+        'sentence': <String, dynamic>{
+          'text': '学校に行った。',
+          'wordStart': 3,
+          'wordLength': 2,
+        },
       };
 
       final ReaderWordTappedEntity domain = ReaderWordTappedDataDto.fromJson(
         payload,
       ).toDomain()!;
 
+      expect(
+        domain.sentence,
+        const ReaderWordSentenceEntity(
+          text: '学校に行った。',
+          wordStart: 3,
+          wordLength: 2,
+        ),
+      );
       expect(domain.surface, '行く');
       expect(domain.cfi.cfiString, _cfiString);
       expect(domain.cfi.chapterIdRef, 'chapter_03.xhtml');

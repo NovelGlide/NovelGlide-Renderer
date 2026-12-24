@@ -28,6 +28,7 @@ export 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_ent
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_section_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/spread_mode.dart';

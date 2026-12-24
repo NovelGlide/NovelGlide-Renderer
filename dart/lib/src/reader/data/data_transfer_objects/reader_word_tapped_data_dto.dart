@@ -4,6 +4,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_rect_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_ruby_run_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_language_converter.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_sentence_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
@@ -29,6 +30,7 @@ abstract class ReaderWordTappedDataDto with _$ReaderWordTappedDataDto {
     @Default('') String compound,
     @Default(<String>[]) List<String> wordsBefore,
     @Default(<String>[]) List<String> wordsAfter,
+    ReaderWordSentenceDto? sentence,
   }) = _ReaderWordTappedDataDto;
 
   const ReaderWordTappedDataDto._();
@@ -57,6 +59,7 @@ abstract class ReaderWordTappedDataDto with _$ReaderWordTappedDataDto {
         compound: compound,
         wordsBefore: wordsBefore,
         wordsAfter: wordsAfter,
+        sentence: sentence?.toDomain(),
         rect: ReaderRectEntity(
           x: rect.x,
           y: rect.y,

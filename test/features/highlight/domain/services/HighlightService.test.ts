@@ -31,6 +31,7 @@ import { readWireOf } from '../../../../support/WireJson';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
@@ -572,6 +573,7 @@ describe('HighlightService with LookupService — one press on one document', ()
             readingAid.service,
             buildLookupDocumentRepository(),
             new LookupEnglishWordFinder(),
+            new LookupSentenceFinder(),
         );
         lookupService.attachTapListener(doc);
         new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(new FakeSelectingView(doc)) as any, lookupService)

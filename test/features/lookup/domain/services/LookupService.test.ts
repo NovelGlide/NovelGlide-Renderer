@@ -52,6 +52,7 @@ jest.mock('@sglkc/kuromoji', () => ({
 }));
 
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
@@ -76,7 +77,7 @@ const findWord = readingAid.findWord;
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder());
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -529,6 +530,16 @@ describe('LookupService', () => {
                 compound: '',
                 wordsBefore: [],
                 wordsAfter: [],
+            }));
+        });
+
+        it('sends the sentence the word is in, as the book writes it', async () => {
+            findWord.mockResolvedValue(buildJaWord(0, 2, '食べる', 'タベ'));
+
+            await tapFirstCharacterOf('食べました。寝ました。');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                sentence: { text: '食べました。', wordStart: 0, wordLength: 2 },
             }));
         });
 
@@ -1309,6 +1320,7 @@ describe('LookupService: an English word', () => {
             readingAid.service,
             buildLookupDocumentRepository(),
             options.finder ?? new LookupEnglishWordFinder(),
+            new LookupSentenceFinder(),
         );
         invokeHandlers(service, doc);
         return { doc, overlayer: content.overlayer as SpyOverlayer, tapAgain: () => invokeHandlers(service, doc) };
@@ -1334,6 +1346,14 @@ describe('LookupService: an English word', () => {
             reading: '',
             readingPerChar: [],
             runs: [],
+        }));
+    });
+
+    it('sends the sentence across inline elements, with where the word is in it', () => {
+        tapInParagraph('No. Then she un<b>believ</b>ably gave up.', (p) => p.querySelector('b')!.firstChild as Text, 2);
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            sentence: { text: 'Then she unbelievably gave up.', wordStart: 9, wordLength: 12 },
         }));
     });
 
@@ -1993,6 +2013,7 @@ class PressableText {
             readingAid.service,
             buildLookupDocumentRepository(),
             finder,
+            new LookupSentenceFinder(),
         );
     }
 

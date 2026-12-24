@@ -25,6 +25,9 @@ const INLINE_TAGS: ReadonlySet<string> = new Set([
     'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
 ]);
 
+/** What a `<ruby>` holds beside its characters: their readings, and the brackets around those. */
+const READING_TAGS: ReadonlySet<string> = new Set(['rp', 'rt', 'rtc']);
+
 /** Reads taps, carets and word boxes from a section document's DOM and layout. */
 export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     constructor(private readonly _bookTextDocumentRepository: BookTextDocumentRepository) {}
@@ -69,6 +72,35 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         range.setEnd(point.node, point.offset);
         const offset = range.toString().length;
         return new LookupBlockTextEntity(text, offset, offset - point.offset);
+    }
+
+    readBlockTextWithoutReadings(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): LookupBlockTextEntity | null {
+        const walker = doc.createTreeWalker(
+            this._findBlock(point),
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION | NodeFilter.SHOW_ELEMENT,
+            (node) => (READING_TAGS.has(this._readTagOf(node))
+                ? NodeFilter.FILTER_REJECT
+                : NodeFilter.FILTER_ACCEPT),
+        );
+        let text = '';
+        let nodeStart: number | null = null;
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (node === point.node) {
+                nodeStart = text.length;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                text += (node as Text).data;
+            } else if (!INLINE_TAGS.has(this._readTagOf(node))) {
+                text += '\n';
+            }
+        }
+        return nodeStart === null
+            ? null
+            : new LookupBlockTextEntity(text, nodeStart + point.offset, nodeStart);
     }
 
     buildBlockRange(
@@ -124,6 +156,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             node = walker.nextNode() as Text;
         }
         return new LookupTextPointEntity(node, offset, node.data);
+    }
+
+    /** The tag of [node] in lower case; that of a text node is `#text`. */
+    private _readTagOf(node: Node): string {
+        return node.nodeName.toLowerCase();
     }
 
     /** The nearest element around [point] that is not inside a line of text. */
