@@ -130,7 +130,26 @@ void main() {
   });
 
   group('takeSnapshot', () {
-    test('Android answers with bare pixels', () async {
+    test('Android answers with a texture, which is given back', () async {
+      answerWith(
+        () async => <String, Object>{'width': 2, 'height': 1, 'textureId': 7},
+      );
+
+      final ui.Image? picture = await dataSource.takeSnapshot(
+        webViewIdentifier: 42,
+      );
+      addTearDown(picture!.dispose);
+      await pumpEventQueue();
+
+      expect((picture.width, picture.height), (2, 1));
+      expect(calls.map((MethodCall call) => call.method), <String>[
+        'takeSnapshot',
+        'releaseSnapshot',
+      ]);
+      expect(calls.last.arguments, <String, int>{'textureId': 7});
+    });
+
+    test('Android before 10 answers with bare pixels', () async {
       answerWith(
         () async => <String, Object>{
           'width': 2,

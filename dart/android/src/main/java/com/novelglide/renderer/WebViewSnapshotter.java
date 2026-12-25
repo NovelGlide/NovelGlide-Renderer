@@ -4,64 +4,83 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
+import android.hardware.HardwareBuffer;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.view.Surface;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 import io.flutter.plugin.common.MethodChannel;
+import io.flutter.view.TextureRegistry;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Draws a WebView into a picture of its own, with the GPU: a software canvas would make the page
  * redraw on the CPU and hold up the main thread, which Flutter also draws from.
+ *
+ * <p>From Android 10 on the picture stays on the GPU and Flutter reads it as a texture, which the
+ * Dart side gives back with {@link #releaseTexture}. Before that its pixels are copied out.
  */
 final class WebViewSnapshotter {
   private static final int BYTES_PER_PIXEL = 4;
 
+  private final TextureRegistry textureRegistry;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
-  private final HandlerThread readerThread = new HandlerThread("novel_glide_renderer.snapshot");
-  private final Handler readerHandler;
+  private final HandlerThread copyThread = new HandlerThread("novel_glide_renderer.snapshot");
+  private final Handler copyHandler;
 
-  WebViewSnapshotter() {
-    readerThread.start();
-    readerHandler = new Handler(readerThread.getLooper());
+  /** The readers a picture is on its way to: nothing else holds them until it lands. */
+  private final Set<ImageReader> pendingReaders = new HashSet<>();
+
+  private final Map<Long, SnapshotTexture> textures = new HashMap<>();
+
+  WebViewSnapshotter(@NonNull TextureRegistry textureRegistry) {
+    this.textureRegistry = textureRegistry;
+    copyThread.start();
+    copyHandler = new Handler(copyThread.getLooper());
   }
 
   void dispose() {
-    readerThread.quitSafely();
+    for (SnapshotTexture texture : textures.values()) {
+      texture.release();
+    }
+    textures.clear();
+    copyThread.quitSafely();
   }
 
-  /**
-   * Answers [result] with the width, the height and the RGBA pixels (premultiplied) of what
-   * [webView] draws now, or with null when it has no size.
-   */
+  /** Answers [result] with a picture of what [webView] draws now, or with null when it has no size. */
   void takeSnapshot(@NonNull WebView webView, @NonNull MethodChannel.Result result) {
-    final int width = webView.getWidth();
-    final int height = webView.getHeight();
-    if (width == 0 || height == 0) {
+    if (webView.getWidth() == 0 || webView.getHeight() == 0) {
       result.success(null);
       return;
     }
 
-    final long startNanos = System.nanoTime(); // TEMP
-    final ImageReader reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1);
-    reader.setOnImageAvailableListener(
-        (ImageReader source) -> {
-          final long availableNanos = System.nanoTime(); // TEMP
-          final Map<String, Object> snapshot = readSnapshot(source);
-          android.util.Log.i("NGSnapshot", "availableUs=" + (availableNanos - startNanos) / 1000 + " copiedUs=" + (System.nanoTime() - startNanos) / 1000); // TEMP
-          source.close();
-          mainHandler.post(() -> result.success(snapshot));
-        },
-        readerHandler);
+    final ImageReader reader =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ? createTextureReader(webView, result)
+            : createPixelReader(webView, result);
+    pendingReaders.add(reader);
+    drawInto(reader.getSurface(), webView);
+  }
 
-    final Surface surface = reader.getSurface();
+  /** Lets go of the texture a snapshot was answered with. */
+  void releaseTexture(long textureId) {
+    final SnapshotTexture texture = textures.remove(textureId);
+    if (texture != null) {
+      texture.release();
+    }
+  }
+
+  private static void drawInto(Surface surface, WebView webView) {
     final Canvas canvas = surface.lockHardwareCanvas();
     try {
       canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
@@ -69,10 +88,64 @@ final class WebViewSnapshotter {
     } finally {
       surface.unlockCanvasAndPost(canvas);
     }
-    android.util.Log.i("NGSnapshot", "mainThreadDrawUs=" + (System.nanoTime() - startNanos) / 1000); // TEMP
+    // Drawing marks the view as up to date, though the screen hasn't seen this page yet. Without
+    // another draw the page before would stay on it.
+    webView.invalidate();
   }
 
-  private static Map<String, Object> readSnapshot(ImageReader reader) {
+  // ── A texture for Flutter ─────────────────────────────────────────────
+
+  @RequiresApi(Build.VERSION_CODES.Q)
+  private ImageReader createTextureReader(WebView webView, MethodChannel.Result result) {
+    final ImageReader reader =
+        ImageReader.newInstance(
+            webView.getWidth(),
+            webView.getHeight(),
+            PixelFormat.RGBA_8888,
+            1,
+            HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT);
+    reader.setOnImageAvailableListener(
+        (ImageReader source) -> {
+          pendingReaders.remove(source);
+          result.success(publishTexture(source));
+        },
+        mainHandler);
+    return reader;
+  }
+
+  private Map<String, Object> publishTexture(ImageReader reader) {
+    final TextureRegistry.ImageTextureEntry entry = textureRegistry.createImageTexture();
+    entry.pushImage(reader.acquireNextImage());
+    textures.put(entry.id(), new SnapshotTexture(entry, reader));
+
+    final Map<String, Object> snapshot = new HashMap<>();
+    snapshot.put("width", reader.getWidth());
+    snapshot.put("height", reader.getHeight());
+    snapshot.put("textureId", entry.id());
+    return snapshot;
+  }
+
+  // ── Pixels, before Android 10 ─────────────────────────────────────────
+
+  private ImageReader createPixelReader(WebView webView, MethodChannel.Result result) {
+    final ImageReader reader =
+        ImageReader.newInstance(
+            webView.getWidth(), webView.getHeight(), PixelFormat.RGBA_8888, 1);
+    reader.setOnImageAvailableListener(
+        (ImageReader source) -> {
+          final Map<String, Object> snapshot = readPixels(source);
+          source.close();
+          mainHandler.post(
+              () -> {
+                pendingReaders.remove(source);
+                result.success(snapshot);
+              });
+        },
+        copyHandler);
+    return reader;
+  }
+
+  private static Map<String, Object> readPixels(ImageReader reader) {
     try (Image image = reader.acquireNextImage()) {
       final int width = image.getWidth();
       final int height = image.getHeight();
@@ -92,6 +165,22 @@ final class WebViewSnapshotter {
       snapshot.put("height", height);
       snapshot.put("pixels", pixels);
       return snapshot;
+    }
+  }
+
+  /** A picture lent to Flutter; its reader owns the memory, so both live as long. */
+  private static final class SnapshotTexture {
+    private final TextureRegistry.ImageTextureEntry entry;
+    private final ImageReader reader;
+
+    SnapshotTexture(TextureRegistry.ImageTextureEntry entry, ImageReader reader) {
+      this.entry = entry;
+      this.reader = reader;
+    }
+
+    void release() {
+      entry.release();
+      reader.close();
     }
   }
 }

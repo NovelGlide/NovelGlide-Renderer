@@ -28,7 +28,9 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     );
     await Future.any(<Future<void>>[
       hiddenCompleter.future,
-      _invoke<void>(WebViewPageMethodEnum.waitForPaint, webViewIdentifier),
+      _invoke<void>(WebViewPageMethodEnum.waitForPaint, <String, int>{
+        'identifier': webViewIdentifier,
+      }),
     ]);
     lifecycleListener.dispose();
   }
@@ -50,21 +52,63 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     final Map<Object?, Object?>? snapshot =
         await _invoke<Map<Object?, Object?>>(
           WebViewPageMethodEnum.takeSnapshot,
-          webViewIdentifier,
+          <String, int>{'identifier': webViewIdentifier},
         );
-    if (snapshot == null) {
-      return null;
-    }
-    final int tempReceivedMs = tempStopwatch.elapsedMilliseconds; // TEMP
+    // TEMP
+    LogSystem.debug(
+      'NGSnapshot receivedMs=${tempStopwatch.elapsedMilliseconds}',
+    );
+    return switch (snapshot) {
+      null => null,
+      {'png': final Uint8List png} => await _decodePng(png),
+      {
+        'textureId': final int textureId,
+        'width': final int width,
+        'height': final int height,
+      } =>
+        await _drawTexture(textureId, width, height),
+      _ => await _decodePixels(snapshot),
+    };
+  }
 
-    // iOS answers with an encoded picture, Android with the bare pixels.
-    final Uint8List? png = snapshot['png'] as Uint8List?;
-    if (png != null) {
-      final ui.Codec codec = await ui.instantiateImageCodec(png);
-      final ui.FrameInfo frame = await codec.getNextFrame();
-      codec.dispose();
-      return frame.image;
+  /// What iOS answers with.
+  Future<ui.Image> _decodePng(Uint8List png) async {
+    final ui.Codec codec = await ui.instantiateImageCodec(png);
+    final ui.FrameInfo frame = await codec.getNextFrame();
+    codec.dispose();
+    return frame.image;
+  }
+
+  /// What Android answers with: the picture never leaves the GPU. The texture
+  /// is given back once it is drawn into an image of our own.
+  Future<ui.Image> _drawTexture(int textureId, int width, int height) async {
+    final Stopwatch tempStopwatch = Stopwatch()..start(); // TEMP
+    final ui.SceneBuilder builder = ui.SceneBuilder()
+      ..addTexture(
+        textureId,
+        width: width.toDouble(),
+        height: height.toDouble(),
+        filterQuality: ui.FilterQuality.none,
+      );
+    final ui.Scene scene = builder.build();
+    try {
+      return await scene.toImage(width, height);
+    } finally {
+      // TEMP
+      LogSystem.debug(
+        'NGSnapshot drawnMs=${tempStopwatch.elapsedMilliseconds}',
+      );
+      scene.dispose();
+      unawaited(
+        _invoke<void>(WebViewPageMethodEnum.releaseSnapshot, <String, int>{
+          'textureId': textureId,
+        }),
+      );
     }
+  }
+
+  /// What Android before 10 answers with.
+  Future<ui.Image> _decodePixels(Map<Object?, Object?> snapshot) {
     final Completer<ui.Image> imageCompleter = Completer<ui.Image>();
     ui.decodeImageFromPixels(
       snapshot['pixels']! as Uint8List,
@@ -73,26 +117,18 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
       ui.PixelFormat.rgba8888,
       imageCompleter.complete,
     );
-    final ui.Image image = await imageCompleter.future;
-    // TEMP
-    LogSystem.debug(
-      'NGSnapshot receivedMs=$tempReceivedMs '
-      'decodedMs=${tempStopwatch.elapsedMilliseconds}',
-    );
-    return image;
+    return imageCompleter.future;
   }
 
-  /// Calls [method] on the WebView; null when the native side fails, which is
+  /// Calls [method] on the native side; null when the native side fails, which is
   /// logged. A missed picture costs the page turn one stale frame, never data.
   Future<T?> _invoke<T>(
     WebViewPageMethodEnum method,
-    int webViewIdentifier,
+    Map<String, int> arguments,
   ) async {
     try {
       return await _methodChannel
-          .invokeMethod<T>(method.name, <String, int>{
-            'identifier': webViewIdentifier,
-          })
+          .invokeMethod<T>(method.name, arguments)
           .timeout(_hangTimeout);
     } on PlatformException catch (e, st) {
       LogSystem.warning('WebView $method failed', error: e, stackTrace: st);
