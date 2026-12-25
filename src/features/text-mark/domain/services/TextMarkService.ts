@@ -27,6 +27,8 @@ import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingR
  *   and a theme change leaves no seam there. The solid colour behind the
  *   marked text is chosen from the section document's own: a frame's document
  *   inherits no variable of the outer page.
+ * - `setMarkOutlineColor` (a CSS colour): the colour of every mark drawn as an
+ *   outline.
  */
 export class TextMarkService {
     /** What the reading aid draws beside the text, read on every draw. */
@@ -60,6 +62,10 @@ export class TextMarkService {
         this._textMarkHostRepository.listenPageColor(
             this._applyPageColor.bind(this),
             () => console.warn('setPageColor: malformed payload'),
+        );
+        this._textMarkHostRepository.listenOutlineColor(
+            (color) => this._textMarkDrawingRepository.writeOutlineColorOnPage(color),
+            () => console.warn('setMarkOutlineColor: malformed payload'),
         );
     }
 
@@ -121,6 +127,7 @@ export class TextMarkService {
         for (const { index, doc, overlayer } of contents) {
             this._textMarkDrawingRepository.eraseLayerFromDocument(
                 layer,
+                marks.style,
                 marks.findRangesInSection(index),
                 doc,
                 overlayer,

@@ -5,6 +5,7 @@ import type { FoliateLoadedContent } from '../../../../core/foliate/types/Foliat
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
+import type { LookupSentenceFinder } from './lookup/LookupSentenceFinder';
 import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
 import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
 import { LookupMarkedEnglishWordEntity } from '../entities/LookupMarkedEnglishWordEntity';
@@ -13,6 +14,7 @@ import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
 import { ReadingAidLookupLanguageEnum } from '../../../reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
+import type { LookupSentenceEntity } from '../entities/LookupSentenceEntity';
 import type { LookupTapEntity } from '../entities/LookupTapEntity';
 import type { LookupTextPointEntity } from '../entities/LookupTextPointEntity';
 import { LookupTextSpanEntity } from '../entities/LookupTextSpanEntity';
@@ -47,8 +49,9 @@ const LOOKUP_MAX_PRESS_MS = 300;
  * `HighlightService`'s per-doc attach + `view.getCFI` pattern.
  *
  * THREAT MODEL (inherited from `ReadingAidService`).
- * The only EPUB-derived string sent across the bridge is the looked-up
- * `surface` (which the user must see in the popover anyway). The content
+ * The only EPUB-derived strings sent across the bridge are the looked-up
+ * word and the sentence it is in, which the host keeps with a word the
+ * reader saves. The content
  * DOM is never mutated — the `Range` only selects characters to compute the
  * CFI + rect (CFI-safety). No new network access: tokenization
  * is the reading aid's (kuromoji for Japanese, the reading map of the book's
@@ -103,12 +106,16 @@ export class LookupService implements LookupTapListener {
     // Flutter sends may already have cleared `_isLookupOpen` by pointerup.
     private _isTapStartedWithLookupOpen: boolean = false;
 
+    // Whether a tap looks a word up; not while the reader edits highlights.
+    private _isEnabled: boolean = true;
+
     constructor(
         private readonly _lookupHostRepository: LookupHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
         private readonly _lookupDocumentRepository: LookupDocumentRepository,
         private readonly _lookupEnglishWordFinder: LookupEnglishWordFinder,
+        private readonly _lookupSentenceFinder: LookupSentenceFinder,
     ) {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
@@ -121,6 +128,18 @@ export class LookupService implements LookupTapListener {
      */
     get isLookingUp(): boolean {
         return this._isLookupOpen || this._isPressAwaitingWord;
+    }
+
+    /**
+     * Turns tap-to-lookup on or off. Turned off, it also drops the word still
+     * being found, so no popover opens over what the taps are for now.
+     */
+    setEnabled(isEnabled: boolean): void {
+        this._isEnabled = isEnabled;
+        if (!isEnabled) {
+            this._tapController?.abort();
+            this._isPressAwaitingWord = false;
+        }
     }
 
     /**
@@ -159,6 +178,10 @@ export class LookupService implements LookupTapListener {
             this._isLookupOpen = false;
             this._clearHighlight();
             this._lookupHostRepository.sendLookupDismissRequested();
+            return;
+        }
+
+        if (!this._isEnabled) {
             return;
         }
 
@@ -261,14 +284,38 @@ export class LookupService implements LookupTapListener {
                 cfi,
                 place.range,
             );
-            this._sendWordTapped(place.rect, cfi, this._toTappedEnglishWord(word));
+            const span = new LookupTextSpanEntity(word.start - block.nodeStart, word.length);
+            this._sendWordTapped(
+                place.rect,
+                cfi,
+                this._toTappedEnglishWord(word, this._findSentence(doc, point, span)),
+            );
         } catch {
             this._reportLookupError();
         }
     }
 
+    /**
+     * The sentence of the word at [span] of the tapped text node, where it may
+     * start before the node or end after it.
+     */
+    private _findSentence(
+        doc: Document,
+        point: LookupTextPointEntity,
+        span: LookupTextSpanEntity,
+    ): LookupSentenceEntity | null {
+        const block = this._lookupDocumentRepository.readBlockTextWithoutReadings(doc, point);
+        return block && this._lookupSentenceFinder.findSentenceAround(
+            block.text,
+            new LookupTextSpanEntity(block.nodeStart + span.start, span.length),
+        );
+    }
+
     /** The English [word] as the host is told of it: no readings. */
-    private _toTappedEnglishWord(word: LookupEnglishWordEntity): LookupTappedWordEntity {
+    private _toTappedEnglishWord(
+        word: LookupEnglishWordEntity,
+        sentence: LookupSentenceEntity | null,
+    ): LookupTappedWordEntity {
         return new LookupTappedWordEntity(
             LookupWordLanguageEnum.En,
             word.surface,
@@ -278,11 +325,15 @@ export class LookupService implements LookupTapListener {
             word.compound,
             word.wordsBefore,
             word.wordsAfter,
+            sentence,
         );
     }
 
     /** The Chinese or Japanese [word] as the host is told of it: no context words. */
-    private _toTappedReadingAidWord(word: ReadingAidWordEntity): LookupTappedWordEntity {
+    private _toTappedReadingAidWord(
+        word: ReadingAidWordEntity,
+        sentence: LookupSentenceEntity | null,
+    ): LookupTappedWordEntity {
         return new LookupTappedWordEntity(
             word.language === ReadingAidLookupLanguageEnum.Ja
                 ? LookupWordLanguageEnum.Ja
@@ -294,6 +345,7 @@ export class LookupService implements LookupTapListener {
             '',
             [],
             [],
+            sentence,
         );
     }
 
@@ -364,7 +416,12 @@ export class LookupService implements LookupTapListener {
         // so it maps iframe→screen coordinates correctly. Cleared on popover
         // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
         this._paintHighlight(content, place.range);
-        this._sendWordTapped(place.rect, cfi, this._toTappedReadingAidWord(word));
+        const span = new LookupTextSpanEntity(word.start, word.length);
+        this._sendWordTapped(
+            place.rect,
+            cfi,
+            this._toTappedReadingAidWord(word, this._findSentence(doc, point, span)),
+        );
     }
 
     /** Replace the transient selected highlight with one over [range] of [content]. */
@@ -424,9 +481,8 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
-     * The looked-up surface, its readings (whole-word / per-char), and
-     * the display runs are the only EPUB-derived strings sent — all
-     * repackagings of the same word the user sees in the popover head.
+     * The looked-up word, its readings (whole-word / per-char), its display
+     * runs and its sentence are the only EPUB-derived strings sent.
      */
     private _sendWordTapped(
         rect: LookupRectEntity,

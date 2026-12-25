@@ -1,6 +1,6 @@
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
-/** `removeHighlight {id}`: Dart asks for the highlight [id] names to be removed. */
+/** `removeHighlight {id}` and `pickHighlight {id}`: the highlight Dart means by its [id]. */
 export class HighlightIdDto {
     constructor(readonly id: string) {}
 

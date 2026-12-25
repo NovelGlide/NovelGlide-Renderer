@@ -5,9 +5,8 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import { Overlayer } from '@foliate/overlayer.js';
 
-import { TextMarkNegativeDrawDataSource } from '@src/features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
+import { buildTextMarkNegativeDrawDataSource } from '../../../../support/TextMarkParts';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
@@ -73,7 +72,7 @@ function readRightEdgeOfMark(isFixedLayout: boolean): number {
         (glyphBox, baseFontSize, letterSpacing) => service
             .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
     );
-    const textMarkNegativeDrawDataSource = new TextMarkNegativeDrawDataSource(buildBookTextBlockDataSource());
+    const textMarkNegativeDrawDataSource = buildTextMarkNegativeDrawDataSource();
     const overlayer = new Overlayer();
     const start = range.cloneRange();
     start.collapse(true);

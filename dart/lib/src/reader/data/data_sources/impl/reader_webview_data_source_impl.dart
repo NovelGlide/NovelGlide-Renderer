@@ -139,6 +139,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<void>.broadcast();
   final StreamController<String> _highlightTappedStreamController =
       StreamController<String>.broadcast();
+  final StreamController<void> _tappedOutsideHighlightsStreamController =
+      StreamController<void>.broadcast();
   final StreamController<void> _selectionDismissedStreamController =
       StreamController<void>.broadcast();
   final StreamController<String> _footnoteClickStreamController =
@@ -220,6 +222,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         'onLookupDismissRequested': (dynamic _) =>
             _lookupDismissRequestedStreamController.add(null),
         'onHighlightTapped': _handleOnHighlightTapped,
+        'onTappedOutsideHighlights': (dynamic _) =>
+            _tappedOutsideHighlightsStreamController.add(null),
         'onSelectionDismissed': (dynamic _) =>
             _selectionDismissedStreamController.add(null),
         'narrationCurrentSection': _handleNarrationCurrentSection,
@@ -636,6 +640,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _highlightTappedStreamController.stream;
 
   @override
+  Stream<void> get onTappedOutsideHighlights =>
+      _tappedOutsideHighlightsStreamController.stream;
+
+  @override
   Stream<void> get onSelectionDismissed =>
       _selectionDismissedStreamController.stream;
 
@@ -752,6 +760,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _wordTappedStreamController.close();
     await _lookupDismissRequestedStreamController.close();
     await _highlightTappedStreamController.close();
+    await _tappedOutsideHighlightsStreamController.close();
     await _selectionDismissedStreamController.close();
     await _footnoteClickStreamController.close();
     await _footnoteContentStreamController.close();

@@ -4,6 +4,7 @@ import { HighlightService } from '@src/features/highlight/domain/services/Highli
 import { FakeAnnotationReaderRepository, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLookupState } from '../../../../support/FakeLookupState';
+import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 
 /**
  * `HighlightService` sends `pageMarksRepainted` once a selection that went
@@ -48,7 +49,7 @@ describe('HighlightService — pageMarksRepainted', () => {
         channel = new FakeFlutterChannelDataSource();
         view = new FakeAnnotationView();
         reader = new FakeAnnotationReaderRepository(view);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(channel), reader as any, new FakeLookupState() as any);
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(channel), reader as any, new FakeLookupState() as any, new FakeTextMarkService());
     });
 
     afterEach(() => {

@@ -79,6 +79,9 @@ abstract class ReaderWebViewDataSource {
 
   Stream<String> get onHighlightTapped;
 
+  /// Emits when the reader, editing highlights, taps the text where none is.
+  Stream<void> get onTappedOutsideHighlights;
+
   Stream<void> get onSelectionDismissed;
 
   /// The href of a footnote link the reader tapped. The renderer starts

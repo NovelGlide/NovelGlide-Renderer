@@ -3,6 +3,7 @@ import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 
 /// Data sent from the WebView when the user single-taps a CJK or English word.
 ///
@@ -37,6 +38,7 @@ class ReaderWordTappedEntity extends Equatable {
     this.compound = '',
     this.wordsBefore = const <String>[],
     this.wordsAfter = const <String>[],
+    this.sentence,
   });
 
   /// The resolved lookup surface (ja: dictionary form; zh: tapped char).
@@ -73,6 +75,10 @@ class ReaderWordTappedEntity extends Equatable {
   /// first; empty for Chinese and Japanese.
   final List<String> wordsAfter;
 
+  /// The sentence the word is in, without the readings beside its characters;
+  /// null when it can't be told, such as for a tap on a reading.
+  final ReaderWordSentenceEntity? sentence;
+
   @override
   List<Object?> get props => <Object?>[
     surface,
@@ -85,5 +91,6 @@ class ReaderWordTappedEntity extends Equatable {
     compound,
     wordsBefore,
     wordsAfter,
+    sentence,
   ];
 }

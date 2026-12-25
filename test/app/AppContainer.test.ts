@@ -82,6 +82,7 @@ const ALL_ROUTES: readonly string[] = [
     'readAloudSpine', 'narrationFollowCfi',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
     'loadHighlights', 'addHighlight', 'removeHighlight', 'updateHighlight', 'clearSelection',
+    'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
 ];
 
@@ -259,7 +260,7 @@ describe('AppContainer', () => {
         expect(unbuilt).toEqual([]);
     });
 
-    it('after startup all 31 routes are registered, each once', () => {
+    it('after startup every route is registered, once', () => {
         const { registeredRoutes } = startPage();
 
         expect(registeredRoutes).toEqual(expect.arrayContaining([...ALL_ROUTES]));

@@ -66,11 +66,12 @@ class TextMarkPainter {
 
     eraseLayerFromDocument(
         layer: TextMarkLayerEnum,
+        style: TextMarkStyleEnum,
         ranges: readonly TextMarkRangeEntity[],
         doc: Document,
         overlayer: Overlayer | undefined,
     ): void {
-        this._repository.eraseLayerFromDocument(layer, ranges, doc, overlayer);
+        this._repository.eraseLayerFromDocument(layer, style, ranges, doc, overlayer);
     }
 }
 
@@ -163,6 +164,7 @@ function eraseReadAloudLayer(
 ): void {
     painter.eraseLayerFromDocument(
         TextMarkLayerEnum.ReadAloud,
+        TextMarkStyleEnum.Negative,
         ranges,
         content.doc,
         content.overlayer as any,
@@ -198,8 +200,34 @@ describe('TextMarkDrawingRepositoryImpl', () => {
         expect(TextMarkLayerEnum.ReadAloud).toBe(READ_ALOUD_LAYER_NAME);
     });
 
-    it('has one style, the negative', () => {
-        expect(Object.keys(TextMarkStyleEnum).filter((key) => Number.isNaN(Number(key)))).toEqual(['Negative']);
+    it('an outline is drawn as frames, with no page colour behind the frame element, and erased again', () => {
+        const painter = createPainter();
+        const content = createContent();
+        const overlayer = content.overlayer!;
+        const frameStyle = (content.doc.defaultView!.frameElement as HTMLElement).style;
+
+        painter.paintLayerInDocument(TextMarkLayerEnum.PickedHighlight, TextMarkStyleEnum.Outline, [createFirstSentenceRange()], content.doc, overlayer as any);
+
+        expect(overlayer.marks.map(({ key }) => key)).toEqual(['ng-picked-highlight:0']);
+        const frames = drawMark(overlayer.marks[0]);
+        expect(frames.querySelectorAll('rect')).toHaveLength(1);
+        expect(frames.querySelector('path')).toBeNull();
+        expect(frameStyle.getPropertyValue('background-color')).toBe('');
+
+        painter.eraseLayerFromDocument(TextMarkLayerEnum.PickedHighlight, TextMarkStyleEnum.Outline, [createFirstSentenceRange()], content.doc, overlayer as any);
+        expect(overlayer.marks).toEqual([]);
+    });
+
+    it('erasing an outline leaves the page colour a negative in the same document needs', () => {
+        const painter = createPainter();
+        const content = createContent();
+        const frameStyle = (content.doc.defaultView!.frameElement as HTMLElement).style;
+        painter.paintLayerInDocument(TextMarkLayerEnum.ReadAloud, TextMarkStyleEnum.Negative, [createFirstSentenceRange()], content.doc, content.overlayer as any);
+        painter.paintLayerInDocument(TextMarkLayerEnum.PickedHighlight, TextMarkStyleEnum.Outline, [createSecondSentenceRange()], content.doc, content.overlayer as any);
+
+        painter.eraseLayerFromDocument(TextMarkLayerEnum.PickedHighlight, TextMarkStyleEnum.Outline, [createSecondSentenceRange()], content.doc, content.overlayer as any);
+
+        expect(frameStyle.getPropertyValue('background-color')).toBe('var(--reader-page-color)');
     });
 
     describe('one way on every engine (Android and iPhone the same)', () => {

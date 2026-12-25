@@ -1,6 +1,7 @@
 import type {
     BookTextDocumentRepository,
 } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { LookupBlockTextEntity } from '../../domain/entities/LookupBlockTextEntity';
 import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
 import { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
@@ -13,27 +14,6 @@ import type { LookupTapListener } from '../../domain/repositories/LookupTapListe
 import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
 
 /**
- * Elements a tap acts on by itself, so it is never a lookup. A link:
- * foliate's `#handleLinks` (view.js) takes the click on the closest
- * `a[href]`, its own selector, and opens a footnote or follows the link. A
- * details' summary folds or unfolds it, a label works its control, and a
- * button, form field or media player with controls takes the tap as the
- * browser's own (HTML's interactive content). The open body of a details is
- * text like any other.
- */
-const TAPPED_CONTROL_SELECTOR = [
-    'a[href]',
-    'details > summary',
-    'button',
-    'label',
-    'input',
-    'select',
-    'textarea',
-    'audio[controls]',
-    'video[controls]',
-].join(', ');
-
-/**
  * Elements that sit inside a line of text. The block a tap is in is the
  * nearest ancestor that is none of these, read by its tag rather than its
  * laid-out style: a book's own CSS rarely makes a paragraph inline, and the
@@ -44,6 +24,9 @@ const INLINE_TAGS: ReadonlySet<string> = new Set([
     'ins', 'kbd', 'mark', 'q', 'rb', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span',
     'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
 ]);
+
+/** What a `<ruby>` holds beside its characters: their readings, and the brackets around those. */
+const READING_TAGS: ReadonlySet<string> = new Set(['rp', 'rt', 'rtc']);
 
 /** Reads taps, carets and word boxes from a section document's DOM and layout. */
 export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
@@ -68,7 +51,7 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     isOnControl(tap: LookupTapEntity): boolean {
-        return (tap.target as Element).closest(TAPPED_CONTROL_SELECTOR) !== null;
+        return (tap.target as Element).closest(SHARED_TAPPED_CONTROL_SELECTOR) !== null;
     }
 
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null {
@@ -89,6 +72,35 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         range.setEnd(point.node, point.offset);
         const offset = range.toString().length;
         return new LookupBlockTextEntity(text, offset, offset - point.offset);
+    }
+
+    readBlockTextWithoutReadings(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): LookupBlockTextEntity | null {
+        const walker = doc.createTreeWalker(
+            this._findBlock(point),
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION | NodeFilter.SHOW_ELEMENT,
+            (node) => (READING_TAGS.has(this._readTagOf(node))
+                ? NodeFilter.FILTER_REJECT
+                : NodeFilter.FILTER_ACCEPT),
+        );
+        let text = '';
+        let nodeStart: number | null = null;
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (node === point.node) {
+                nodeStart = text.length;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                text += (node as Text).data;
+            } else if (!INLINE_TAGS.has(this._readTagOf(node))) {
+                text += '\n';
+            }
+        }
+        return nodeStart === null
+            ? null
+            : new LookupBlockTextEntity(text, nodeStart + point.offset, nodeStart);
     }
 
     buildBlockRange(
@@ -144,6 +156,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             node = walker.nextNode() as Text;
         }
         return new LookupTextPointEntity(node, offset, node.data);
+    }
+
+    /** The tag of [node] in lower case; that of a text node is `#text`. */
+    private _readTagOf(node: Node): string {
+        return node.nodeName.toLowerCase();
     }
 
     /** The nearest element around [point] that is not inside a line of text. */

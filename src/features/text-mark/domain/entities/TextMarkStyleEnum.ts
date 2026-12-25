@@ -5,4 +5,6 @@ export enum TextMarkStyleEnum {
      * out.
      */
     Negative,
+    /** A frame round the text of each line, in the host's outline colour. */
+    Outline,
 }

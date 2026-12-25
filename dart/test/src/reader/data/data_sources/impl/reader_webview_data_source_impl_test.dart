@@ -1094,6 +1094,16 @@ void main() {
       await expectLater(received, completes);
     });
 
+    test('TC-WVDS-SIG-4a [EP]: `onTappedOutsideHighlights` emits on '
+        'onTappedOutsideHighlights', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final Future<void> received = dataSource.onTappedOutsideHighlights.first;
+
+      sendMessage('onTappedOutsideHighlights');
+
+      await expectLater(received, completes);
+    });
+
     test('TC-WVDS-SIG-4b [EP]: `onLookupDismissRequested` emits on '
         'onLookupDismissRequested', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
@@ -1747,6 +1757,7 @@ void main() {
         'onWordTapped': dataSource.onWordTapped,
         'onLookupDismissRequested': dataSource.onLookupDismissRequested,
         'onHighlightTapped': dataSource.onHighlightTapped,
+        'onTappedOutsideHighlights': dataSource.onTappedOutsideHighlights,
         'onSelectionDismissed': dataSource.onSelectionDismissed,
         'onFootnoteClick': dataSource.onFootnoteClick,
         'onFootnoteContent': dataSource.onFootnoteContent,

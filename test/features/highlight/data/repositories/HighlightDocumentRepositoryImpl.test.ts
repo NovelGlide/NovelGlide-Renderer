@@ -22,7 +22,6 @@ function buildListener(highlight: HighlightEntity | null): HighlightAnnotationLi
     return {
         onSectionOverlayCreated: jest.fn(),
         findHighlightToDraw: jest.fn(() => highlight),
-        onAnnotationTapped: jest.fn(),
     };
 }
 

@@ -4,4 +4,6 @@
  */
 export enum TextMarkLayerEnum {
     ReadAloud = 'ng-read-aloud',
+    /** The reader's highlight picked for editing. */
+    PickedHighlight = 'ng-picked-highlight',
 }

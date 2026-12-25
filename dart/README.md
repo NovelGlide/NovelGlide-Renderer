@@ -45,6 +45,12 @@ text or images (a page with only pictures has no sentences). The font size,
 line height, colour and justification settings and the reading aid do
 nothing on such a book; the package does not report the layout.
 
+A tap on the text looks the word up, also inside a highlight. To let the
+reader change highlights, call `setHighlightEditing(isEditing: true)` on the
+highlight repository: lookup is then off, and a tap says which highlight it is
+on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
+`pickHighlight` frames one in the colour of `markOutlineColor`.
+
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 

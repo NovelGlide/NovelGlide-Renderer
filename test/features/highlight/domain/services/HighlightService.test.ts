@@ -24,12 +24,14 @@ import { Overlayer } from '@foliate/overlayer.js';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLookupState } from '../../../../support/FakeLookupState';
+import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 import { FakeAnnotationReaderRepository, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { readWireOf } from '../../../../support/WireJson';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
@@ -64,7 +66,7 @@ function makeView(): FakeAnnotationView {
  */
 function drawFunctionOf(style: string): unknown {
     const view = makeView();
-    const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+    const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
     receive('addHighlight', {
         id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style,
     });
@@ -137,7 +139,7 @@ describe('HighlightService — a malformed message from Dart', () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         view = makeView();
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', GOOD);
         view.addAnnotation.mockClear();
     });
@@ -165,7 +167,7 @@ describe('HighlightService — a malformed message from Dart', () => {
 describe('HighlightService — an empty-string id', () => {
     it('addHighlight with id "" is stored and drawn, as the id of any other highlight is', () => {
         const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
 
         receive('addHighlight', {
             id: '', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
@@ -174,34 +176,6 @@ describe('HighlightService — an empty-string id', () => {
 
         expect(view.addAnnotation).toHaveBeenCalledTimes(1);
         expect(view.addAnnotation.mock.calls[0][0]).toMatchObject({ value: CFI });
-    });
-});
-
-describe('HighlightService — a tapped highlight', () => {
-    beforeEach(() => {
-        jest.spyOn(console, 'log').mockImplementation(() => undefined);
-        flutterChannelDataSource.sendMock.mockClear();
-    });
-
-    afterEach(() => {
-        jest.restoreAllMocks();
-    });
-
-    it('tapping a highlight tells Flutter which one, and tapping where none is tells it nothing', () => {
-        const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
-        receive('addHighlight', {
-            id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
-        });
-        service.attachToView(view);
-
-        view.dispatchEvent(new CustomEvent('show-annotation', { detail: { value: 'epubcfi(/6/4!/4/2/1:99)' } }));
-        expect(flutterChannelDataSource.sendMock).not.toHaveBeenCalled();
-
-        view.dispatchEvent(new CustomEvent('show-annotation', { detail: { value: CFI } }));
-
-        expect(flutterChannelDataSource.sendMock.mock.calls.map(([route, dto]) => [route, readWireOf(dto)]))
-            .toEqual([['onHighlightTapped', { id: 'highlight-001' }]]);
     });
 });
 
@@ -216,7 +190,7 @@ describe('HighlightService — updateHighlight', () => {
 
     it('a new colour for a held highlight takes the old drawing off and draws it again in the new colour', () => {
         const view = makeView();
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', {
             id: 'highlight-001', cfi: CFI, endCfi: END_CFI, color: COLOR, style: 'highlight',
         });
@@ -252,7 +226,7 @@ describe('HighlightService — restoring, loading and removing', () => {
 
     it('a section that loads gets only the highlights that resolve to it', () => {
         const view = new FakeAnnotationView({ index: 1 });
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', FIRST);
         service.attachToView(view);
         view.addAnnotation.mockClear();
@@ -267,7 +241,7 @@ describe('HighlightService — restoring, loading and removing', () => {
     it('a highlight whose position resolves to nothing is not drawn, and a section shown meanwhile is attached without error', () => {
         const view = new FakeAnnotationView(null);
         view.renderer.getContents.mockReturnValue([{ index: 0 }]);
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', FIRST);
         view.addAnnotation.mockClear();
 
@@ -280,7 +254,7 @@ describe('HighlightService — restoring, loading and removing', () => {
         const view = new FakeAnnotationView({ index: 1 });
         view.resolveNavigation.mockImplementation((cfi: string) => ({ index: cfi === CFI ? 1 : 2 }));
         view.renderer.getContents.mockReturnValue([{ index: 1 }, { index: 2 }]);
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         view.addAnnotation.mockClear();
@@ -294,28 +268,24 @@ describe('HighlightService — restoring, loading and removing', () => {
     });
 
     it('loading highlights logs how many arrived', () => {
-        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(makeView()) as any, new FakeLookupState() as any);
+        new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(makeView()) as any, new FakeLookupState() as any, new FakeTextMarkService());
 
         receive('loadHighlights', { highlights: [FIRST, SECOND] });
 
         expect(log).toHaveBeenCalledWith('[Highlight] loadHighlights count=2');
     });
 
-    it('removing one highlight takes only that one off, logs its id, and leaves the other tappable', () => {
+    it('removing one highlight takes only that one off, and logs its id', () => {
         const view = makeView();
-        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        const service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('addHighlight', FIRST);
         receive('addHighlight', SECOND);
         service.attachToView(view);
 
         receive('removeHighlight', { id: 'highlight-002' });
-        view.dispatchEvent(new CustomEvent('show-annotation', { detail: { value: OTHER_CFI } }));
-        view.dispatchEvent(new CustomEvent('show-annotation', { detail: { value: CFI } }));
 
         expect(log).toHaveBeenCalledWith('[Highlight] removeHighlight id=highlight-002');
         expect(view.deleteAnnotation.mock.calls).toEqual([[{ value: OTHER_CFI, color: COLOR, style: 'highlight' }]]);
-        expect(flutterChannelDataSource.sendMock.mock.calls.map(([route, dto]) => [route, readWireOf(dto)]))
-            .toEqual([['onHighlightTapped', { id: 'highlight-001' }]]);
     });
 });
 
@@ -355,7 +325,7 @@ describe('HighlightService — a selection that ends', () => {
         doc = frame.contentDocument as Document;
         doc.body.textContent = ' 鯨 ';
         view = new FakeSelectingView(doc);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any);
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
         service.attachSelectionListener(doc);
     });
 
@@ -603,6 +573,7 @@ describe('HighlightService with LookupService — one press on one document', ()
             readingAid.service,
             buildLookupDocumentRepository(),
             new LookupEnglishWordFinder(),
+            new LookupSentenceFinder(),
         );
         lookupService.attachTapListener(doc);
         new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(new FakeSelectingView(doc)) as any, lookupService)

@@ -33,6 +33,7 @@ import { ImageTapImageRepositoryImpl } from '../features/image-tap/data/reposito
 import { ImageTapHostRepositoryImpl } from '../features/image-tap/data/repositories/ImageTapHostRepositoryImpl';
 import { LookupService } from '../features/lookup/domain/services/LookupService';
 import { LookupEnglishWordFinder } from '../features/lookup/domain/services/lookup/LookupEnglishWordFinder';
+import { LookupSentenceFinder } from '../features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupHostRepositoryImpl } from '../features/lookup/data/repositories/LookupHostRepositoryImpl';
 import { PageNavigationService } from '../features/page-navigation/domain/services/PageNavigationService';
 import { PageNavigationHostRepositoryImpl } from '../features/page-navigation/data/repositories/PageNavigationHostRepositoryImpl';
@@ -72,6 +73,8 @@ import { TextMarkDrawingRepositoryImpl } from '../features/text-mark/data/reposi
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextMarkBackingDataSource } from '../features/text-mark/data/data_sources/TextMarkBackingDataSource';
 import { TextMarkNegativeDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
+import { TextMarkOutlineDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkOutlineDrawDataSource';
+import { TextMarkTextBoxDataSource } from '../features/text-mark/data/data_sources/TextMarkTextBoxDataSource';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
 
@@ -118,6 +121,7 @@ export interface AppCradle {
     readonly lookupHostRepository: LookupHostRepositoryImpl;
     readonly lookupDocumentRepository: LookupDocumentRepositoryImpl;
     readonly lookupEnglishWordFinder: LookupEnglishWordFinder;
+    readonly lookupSentenceFinder: LookupSentenceFinder;
     readonly readingAidService: ReadingAidService;
     readonly readingAidHostRepository: ReadingAidHostRepositoryImpl;
     readonly readingAidDocumentRepository: ReadingAidDocumentRepositoryImpl;
@@ -142,6 +146,8 @@ export interface AppCradle {
     readonly textMarkDrawingRepository: TextMarkDrawingRepositoryImpl;
     readonly textMarkBackingDataSource: TextMarkBackingDataSource;
     readonly textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource;
+    readonly textMarkOutlineDrawDataSource: TextMarkOutlineDrawDataSource;
+    readonly textMarkTextBoxDataSource: TextMarkTextBoxDataSource;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
     readonly readAloudTextRepository: ReadAloudTextRepositoryImpl;
@@ -307,6 +313,7 @@ export class AppContainer {
                 c.highlightHostRepository,
                 c.foliateReaderRepository,
                 c.lookupService,
+                c.textMarkService,
             )).singleton(),
             highlightHostRepository: asFunction((c: AppCradle) => new HighlightHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -331,8 +338,10 @@ export class AppContainer {
                 c.readingAidService,
                 c.lookupDocumentRepository,
                 c.lookupEnglishWordFinder,
+                c.lookupSentenceFinder,
             )).singleton(),
             lookupEnglishWordFinder: asFunction(() => new LookupEnglishWordFinder()).singleton(),
+            lookupSentenceFinder: asFunction(() => new LookupSentenceFinder()).singleton(),
             lookupHostRepository: asFunction((c: AppCradle) => new LookupHostRepositoryImpl(
                 c.flutterChannelDataSource,
             )).singleton(),
@@ -436,13 +445,23 @@ export class AppContainer {
                 (c: AppCradle) => new TextMarkDrawingRepositoryImpl(
                     c.textMarkNegativeDrawDataSource,
                     c.textMarkBackingDataSource,
+                    c.textMarkOutlineDrawDataSource,
                 ),
             ).singleton(),
             textMarkBackingDataSource: asFunction(
                 (c: AppCradle) => new TextMarkBackingDataSource(c.bookTextBlockDataSource),
             ).singleton(),
             textMarkNegativeDrawDataSource: asFunction(
-                (c: AppCradle) => new TextMarkNegativeDrawDataSource(c.bookTextBlockDataSource),
+                (c: AppCradle) => new TextMarkNegativeDrawDataSource(
+                    c.bookTextBlockDataSource,
+                    c.textMarkTextBoxDataSource,
+                ),
+            ).singleton(),
+            textMarkOutlineDrawDataSource: asFunction(
+                (c: AppCradle) => new TextMarkOutlineDrawDataSource(c.textMarkTextBoxDataSource),
+            ).singleton(),
+            textMarkTextBoxDataSource: asFunction(
+                (c: AppCradle) => new TextMarkTextBoxDataSource(c.bookTextBlockDataSource),
             ).singleton(),
             readAloudService: asFunction((c: AppCradle) => new ReadAloudService(
                 c.readAloudHostRepository,

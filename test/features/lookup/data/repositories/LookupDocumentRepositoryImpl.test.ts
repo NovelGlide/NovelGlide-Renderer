@@ -1,5 +1,6 @@
 import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
 import { firePointer } from '../../../../support/FirePointer';
+import { LookupBlockTextEntity } from '@src/features/lookup/domain/entities/LookupBlockTextEntity';
 import { LookupTextPointEntity } from '@src/features/lookup/domain/entities/LookupTextPointEntity';
 
 /** A pointer event of [type] at ([x], [y]); jsdom has no `PointerEvent`. */
@@ -105,5 +106,40 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         const node = span.firstChild as Text;
         const repository = buildLookupDocumentRepository();
         expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('word');
+    });
+});
+
+describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
+    /** Reads the paragraph [html] for a tap at [offset] of the text of its first <[tag]>. */
+    function readAround(html: string, tag: string, offset: number) {
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        const node = p.querySelector(tag)!.firstChild as Text;
+        return buildLookupDocumentRepository().readBlockTextWithoutReadings(
+            doc,
+            new LookupTextPointEntity(node, offset, node.data),
+        );
+    }
+
+    it('leaves out the readings and their brackets', () => {
+        const html = '毎<ruby>日<rp>(</rp><rt>にち</rt><rp>)</rp></ruby><b>食べた</b>。';
+        expect(readAround(html, 'b', 1)).toEqual(new LookupBlockTextEntity('毎日食べた。', 3, 2));
+    });
+
+    it('leaves out readings kept in a container of their own', () => {
+        const html = '<ruby>日<rtc>にち</rtc></ruby><b>本</b>';
+        expect(readAround(html, 'b', 0)).toEqual(new LookupBlockTextEntity('日本', 1, 1));
+    });
+
+    it('breaks the line at a line break, not at an element inside a line', () => {
+        expect(readAround('One<br>two <i>three</i>', 'i', 0)).toEqual(
+            new LookupBlockTextEntity('One\ntwo three', 8, 8),
+        );
+    });
+
+    it('reads nothing for a tap on a reading', () => {
+        expect(readAround('<ruby>日<rt>にち</rt></ruby>', 'rt', 0)).toBeNull();
     });
 });

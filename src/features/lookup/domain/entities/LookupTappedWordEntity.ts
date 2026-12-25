@@ -1,4 +1,5 @@
 import type { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
+import type { LookupSentenceEntity } from './LookupSentenceEntity';
 import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
 
 /**
@@ -8,7 +9,8 @@ import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
  * Chinese the [readingPerChar] of its characters. English carries
  * [compound], the hyphenated word the tapped part belongs to, and
  * [wordsBefore] / [wordsAfter], up to four words of its sentence on each
- * side, for phrases. A field a language doesn't use is empty.
+ * side, for phrases. A field a language doesn't use is empty. [sentence] is
+ * the one the word is in, null when it can't be told.
  */
 export class LookupTappedWordEntity {
     constructor(
@@ -20,5 +22,6 @@ export class LookupTappedWordEntity {
         readonly compound: string,
         readonly wordsBefore: readonly string[],
         readonly wordsAfter: readonly string[],
+        readonly sentence: LookupSentenceEntity | null,
     ) {}
 }
