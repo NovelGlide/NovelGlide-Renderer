@@ -36,8 +36,13 @@ abstract class ReaderWebViewDataSource {
 
   Stream<ReaderSetStateEntity> get onSetState;
 
-  /// Emits the CFI of a navigation that has been confirmed visually
-  /// stable by the renderer (post double rAF after `relocate`). Unlike
+  /// Completes once the WebView says that what the page holds now is ready to
+  /// be drawn, or at once when it can't tell. Wait for it before
+  /// [captureViewportSnapshot] after a change no paint signal below tells of.
+  Future<void> waitForPaint();
+
+  /// Emits the CFI of a navigation once the WebView says that its page is ready
+  /// to be drawn. Unlike
   /// [onSetState], this fires only for nav code paths
   /// (`nextPage` / `prevPage` / `goto` / etc.), not for resize / fonts.ready
   /// / setSpreadMode reflows. Use this as the gate signal for

@@ -705,7 +705,7 @@ describe('the reader page moves with preloaded sections', () => {
         ['a vocabulary jump', `${buildSectionIdOf(3)}#p2`, 3, 2],
         ['a search result', `${buildSectionIdOf(5)}#p2`, 5, 2],
     ] as const)('%s lays its section out again in the view in viewport, though a slot holds '
-        + 'it READY, and confirms the paint', async (_label, destination, section, page) => {
+        + 'it READY, and reports the landing', async (_label, destination, section, page) => {
         await openAtAsync(4, 4);
         const active = findShownView();
         const from = sendCount();
@@ -720,7 +720,7 @@ describe('the reader page moves with preloaded sections', () => {
     });
 
     it('an in-text link lays its section out again in the view in viewport, once, and '
-        + 'confirms no paint', async () => {
+        + 'reports no landing', async () => {
         await openAtAsync(4, 4);
         const active = findShownView();
         const href = `${buildSectionIdOf(5)}#p2`;
@@ -949,7 +949,7 @@ describe('the reader page moves with preloaded sections', () => {
         return consoleSpies[2];
     }
 
-    it('a link whose jump fails is logged as an error, confirms no paint, and lets the next '
+    it('a link whose jump fails is logged as an error, reports no landing, and lets the next '
         + 'turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
@@ -973,7 +973,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
     });
 
-    it('a Dart goto whose jump fails tells Flutter navigation failed, confirms no paint, and '
+    it('a Dart goto whose jump fails tells Flutter navigation failed, reports no landing, and '
         + 'lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();

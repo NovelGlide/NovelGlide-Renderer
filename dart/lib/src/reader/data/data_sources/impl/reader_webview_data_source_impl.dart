@@ -271,7 +271,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // A retry can re-arm the field while the paint is waited for.
     final Completer<void> loadDoneCompleter = _loadDoneCompleter;
     // The host shows the page on it, so the page must be there to show.
-    await _waitForPaint();
+    await waitForPaint();
     if (!loadDoneCompleter.isCompleted) {
       loadDoneCompleter.complete();
     }
@@ -309,14 +309,15 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     StreamController<T> controller,
     T event,
   ) async {
-    await _waitForPaint();
+    await waitForPaint();
     // The reader can close while the paint is waited for.
     if (!controller.isClosed) {
       controller.add(event);
     }
   }
 
-  Future<void> _waitForPaint() async {
+  @override
+  Future<void> waitForPaint() async {
     final int? webViewIdentifier = _webViewIdentifier;
     if (webViewIdentifier != null) {
       await _webViewPageDataSource.waitForPaint(
@@ -603,11 +604,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   Future<void> loadPage(Uri uri) {
     // Fresh signal per attempt: every load (first open or a retry, including
     // one after a timeout that left the prior completer pending) awaits a new
-    // completer, never a prior attempt's. Load-bearing invariant that keeps
-    // this safe: `loadRequest` navigates the WebView, tearing down the prior
-    // renderer's JS context — so a superseded attempt cannot emit a later
-    // loadDone/loadFailed, and a stale in-flight signal is a sub-frame window,
-    // not a lasting alias.
+    // completer, never a prior attempt's. `loadRequest` tears down the prior
+    // page, so a superseded attempt sends no more signals; one of its loadDones
+    // still waiting for the paint ends the completer it was sent for, not this.
     _loadDoneCompleter = Completer<void>();
 
     _controller.loadRequest(uri);

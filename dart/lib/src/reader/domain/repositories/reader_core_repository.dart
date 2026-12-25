@@ -184,8 +184,14 @@ abstract class ReaderCoreRepository {
   /// empty on a page no entry covers, this always names the section shown.
   Stream<String> get onCurrentSection;
 
-  /// Emits the CFI of a navigation that has been confirmed visually
-  /// stable by the renderer (post double rAF after `relocate`). Use as
+  /// Completes once the WebView says that what the page holds now is ready to
+  /// be drawn, or at once when it can't tell. Wait for it before taking a
+  /// picture of the page after a change that no paint signal below tells of,
+  /// such as [onSetState].
+  Future<void> waitForPaint();
+
+  /// Emits the CFI of a navigation once the WebView says that its page is ready
+  /// to be drawn. Use as
   /// the gate signal for post-nav overlay clear / recapture.
   Stream<String> get onPaintConfirmed;
 

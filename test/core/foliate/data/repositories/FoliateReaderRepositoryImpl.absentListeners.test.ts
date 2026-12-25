@@ -136,7 +136,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         expect(uncaught).toEqual([]);
     });
 
-    it('a page turn with no paint-confirmed listener completes', async () => {
+    it('a page turn with no navigation-landed listener completes', async () => {
         page.graph.foliateReaderRepository.setNavigationLandedListener(null as never);
 
         await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();

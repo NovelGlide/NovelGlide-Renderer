@@ -149,7 +149,7 @@ void main() {
       expect(calls.last.arguments, <String, int>{'textureId': 7});
     });
 
-    test('Android before 10 answers with bare pixels', () async {
+    test('Android before 13 answers with bare pixels', () async {
       answerWith(
         () async => <String, Object>{
           'width': 2,
@@ -190,6 +190,33 @@ void main() {
       addTearDown(picture!.dispose);
 
       expect((picture.width, picture.height), (3, 2));
+    });
+
+    test('a texture that lands after 2 seconds is still given back', () {
+      fakeAsync((FakeAsync async) {
+        final Completer<Object?> snapshotCompleter = Completer<Object?>();
+        answerWith(() => snapshotCompleter.future);
+        ui.Image? picture;
+        bool isOver = false;
+        dataSource.takeSnapshot(webViewIdentifier: 1).then((ui.Image? taken) {
+          picture = taken;
+          isOver = true;
+        });
+
+        async.elapse(const Duration(seconds: 2));
+        expect(isOver, isTrue);
+        expect(picture, isNull);
+        expect(calls, hasLength(1));
+
+        snapshotCompleter.complete(<String, Object>{
+          'width': 2,
+          'height': 1,
+          'textureId': 7,
+        });
+        async.flushMicrotasks();
+        expect(calls.last.method, 'releaseSnapshot');
+        expect(calls.last.arguments, <String, int>{'textureId': 7});
+      });
     });
 
     test('is null when the WebView has no size', () async {

@@ -1324,6 +1324,24 @@ void main() {
         },
       );
 
+      test('waitForPaint ends when the data source says so', () async {
+        final Completer<void> paintCompleter = Completer<void>();
+        mockDataSource.paintCompleter = paintCompleter;
+        bool isPainted = false;
+        Future<void> waitAsync() async {
+          await repo.waitForPaint();
+          isPainted = true;
+        }
+
+        final Future<void> waiting = waitAsync();
+        await pumpEventQueue();
+        expect(isPainted, isFalse);
+
+        paintCompleter.complete();
+        await waiting;
+        expect(isPainted, isTrue);
+      });
+
       test('TC-RCWV-40 [Scenario]: onLayoutSettled forwards the payload-less '
           'settle signal', () async {
         final Future<void> received = repo.onLayoutSettled.first;

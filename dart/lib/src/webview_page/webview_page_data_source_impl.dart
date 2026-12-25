@@ -89,15 +89,28 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
       return await scene.toImage(width, height);
     } finally {
       scene.dispose();
-      unawaited(
-        _invoke<void>(WebViewPageMethodEnum.releaseSnapshot, <String, int>{
-          'textureId': textureId,
-        }),
-      );
+      unawaited(_releaseTexture(textureId));
     }
   }
 
-  /// What Android before 10 answers with.
+  Future<void> _releaseTexture(int textureId) => _invoke<void>(
+    WebViewPageMethodEnum.releaseSnapshot,
+    <String, int>{'textureId': textureId},
+  );
+
+  /// Gives back the texture of a picture that lands after its caller gave up:
+  /// nothing else would, and each holds a full screen of memory.
+  Future<void> _releaseLateTexture(Future<Object?> lateAnswer) async {
+    try {
+      if (await lateAnswer case {'textureId': final int textureId}) {
+        await _releaseTexture(textureId);
+      }
+    } on PlatformException catch (e, st) {
+      LogSystem.warning('Late WebView answer failed', error: e, stackTrace: st);
+    }
+  }
+
+  /// What Android before 13 answers with.
   Future<ui.Image> _decodePixels(Map<Object?, Object?> snapshot) {
     final Completer<ui.Image> imageCompleter = Completer<ui.Image>();
     ui.decodeImageFromPixels(
@@ -116,10 +129,12 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     WebViewPageMethodEnum method,
     Map<String, int> arguments,
   ) async {
+    final Future<T?> answer = _methodChannel.invokeMethod<T>(
+      method.name,
+      arguments,
+    );
     try {
-      return await _methodChannel
-          .invokeMethod<T>(method.name, arguments)
-          .timeout(_hangTimeout);
+      return await answer.timeout(_hangTimeout);
     } on PlatformException catch (e, st) {
       LogSystem.warning('WebView $method failed', error: e, stackTrace: st);
       return null;
@@ -132,6 +147,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
       return null;
     } on TimeoutException catch (e, st) {
       LogSystem.warning('WebView $method timed out', error: e, stackTrace: st);
+      unawaited(_releaseLateTexture(answer));
       return null;
     }
   }

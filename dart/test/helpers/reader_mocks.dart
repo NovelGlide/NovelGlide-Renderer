@@ -107,6 +107,11 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   @override
   Stream<ReaderSetStateEntity> get onSetState => onSetStateController.stream;
 
+  Completer<void> paintCompleter = Completer<void>()..complete();
+
+  @override
+  Future<void> waitForPaint() => paintCompleter.future;
+
   @override
   Stream<String> get onPaintConfirmed => onPaintConfirmedController.stream;
 

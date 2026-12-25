@@ -12,6 +12,7 @@ import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
@@ -1011,6 +1012,57 @@ void main() {
       await loading;
       expect(isLoaded, isTrue);
     });
+
+    test("a retry isn't ended by the load before it", () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final Uri page = Uri.parse('http://localhost:8080/');
+      final Future<void> firstLoading = dataSource.loadPage(page);
+      sendMessage('loadDone');
+      await pumpEventQueue();
+      bool isRetryLoaded = false;
+      Future<void> retryAsync() async {
+        await dataSource.loadPage(page);
+        isRetryLoaded = true;
+      }
+
+      final Future<void> retrying = retryAsync();
+      paintCompleter.complete();
+      await firstLoading;
+      await pumpEventQueue();
+      expect(isRetryLoaded, isFalse);
+
+      sendMessage('loadDone');
+      await retrying;
+      expect(isRetryLoaded, isTrue);
+    });
+
+    for (final (
+          String route,
+          Stream<void> Function(ReaderWebViewDataSource) listenTo,
+        )
+        in <(String, Stream<void> Function(ReaderWebViewDataSource))>[
+          ('layoutSettled', (ReaderWebViewDataSource d) => d.onLayoutSettled),
+          (
+            'pageMarksRepainted',
+            (ReaderWebViewDataSource d) => d.onPageMarksRepainted,
+          ),
+        ]) {
+      test('`$route` is told of only once it is painted', () async {
+        int receivedCount = 0;
+        final StreamSubscription<void> sub = listenTo(
+          buildDataSource(),
+        ).listen((_) => receivedCount++);
+
+        sendMessage(route);
+        await pumpEventQueue();
+        expect(receivedCount, 0);
+
+        paintCompleter.complete();
+        await pumpEventQueue();
+        expect(receivedCount, 1);
+        await sub.cancel();
+      });
+    }
   });
 
   group('ReaderWebViewDataSourceImpl — layoutSettled route', () {

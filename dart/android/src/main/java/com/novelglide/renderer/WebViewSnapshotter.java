@@ -18,6 +18,7 @@ import androidx.annotation.RequiresApi;
 import io.flutter.plugin.common.MethodChannel;
 import io.flutter.view.TextureRegistry;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -27,8 +28,9 @@ import java.util.Set;
  * Draws a WebView into a picture of its own, with the GPU: a software canvas would make the page
  * redraw on the CPU and hold up the main thread, which Flutter also draws from.
  *
- * <p>From Android 10 on the picture stays on the GPU and Flutter reads it as a texture, which the
- * Dart side gives back with {@link #releaseTexture}. Before that its pixels are copied out.
+ * <p>From Android 13 on the picture stays on the GPU and Flutter reads it as a texture, which the
+ * Dart side gives back with {@link #releaseTexture}. Before that Flutter can't wait for the GPU to
+ * finish the picture and could show half of it, so its pixels are copied out, which does wait.
  */
 final class WebViewSnapshotter {
   private static final int BYTES_PER_PIXEL = 4;
@@ -38,7 +40,10 @@ final class WebViewSnapshotter {
   private final HandlerThread copyThread = new HandlerThread("novel_glide_renderer.snapshot");
   private final Handler copyHandler;
 
-  /** The readers a picture is on its way to: nothing else holds them until it lands. */
+  /**
+   * The readers a picture is on its way to: nothing else holds them until it lands. One that is no
+   * longer here has no answer to give. Main thread only.
+   */
   private final Set<ImageReader> pendingReaders = new HashSet<>();
 
   private final Map<Long, SnapshotTexture> textures = new HashMap<>();
@@ -50,6 +55,9 @@ final class WebViewSnapshotter {
   }
 
   void dispose() {
+    for (ImageReader reader : new ArrayList<>(pendingReaders)) {
+      abandon(reader);
+    }
     for (SnapshotTexture texture : textures.values()) {
       texture.release();
     }
@@ -65,11 +73,17 @@ final class WebViewSnapshotter {
     }
 
     final ImageReader reader =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ? createTextureReader(webView, result)
             : createPixelReader(webView, result);
     pendingReaders.add(reader);
-    drawInto(reader.getSurface(), webView);
+    try {
+      drawInto(reader.getSurface(), webView);
+    } catch (RuntimeException e) {
+      // The channel answers with the exception, so the picture must not answer too.
+      abandon(reader);
+      throw e;
+    }
   }
 
   /** Lets go of the texture a snapshot was answered with. */
@@ -78,6 +92,12 @@ final class WebViewSnapshotter {
     if (texture != null) {
       texture.release();
     }
+  }
+
+  /** Closes [reader] without an answer, on the thread that may be reading from it. */
+  private void abandon(ImageReader reader) {
+    pendingReaders.remove(reader);
+    copyHandler.post(reader::close);
   }
 
   private static void drawInto(Surface surface, WebView webView) {
@@ -95,7 +115,7 @@ final class WebViewSnapshotter {
 
   // ── A texture for Flutter ─────────────────────────────────────────────
 
-  @RequiresApi(Build.VERSION_CODES.Q)
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
   private ImageReader createTextureReader(WebView webView, MethodChannel.Result result) {
     final ImageReader reader =
         ImageReader.newInstance(
@@ -106,8 +126,9 @@ final class WebViewSnapshotter {
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT);
     reader.setOnImageAvailableListener(
         (ImageReader source) -> {
-          pendingReaders.remove(source);
-          result.success(publishTexture(source));
+          if (pendingReaders.remove(source)) {
+            result.success(publishTexture(source));
+          }
         },
         mainHandler);
     return reader;
@@ -125,7 +146,7 @@ final class WebViewSnapshotter {
     return snapshot;
   }
 
-  // ── Pixels, before Android 10 ─────────────────────────────────────────
+  // ── Pixels, before Android 13 ─────────────────────────────────────────
 
   private ImageReader createPixelReader(WebView webView, MethodChannel.Result result) {
     final ImageReader reader =
@@ -137,8 +158,9 @@ final class WebViewSnapshotter {
           source.close();
           mainHandler.post(
               () -> {
-                pendingReaders.remove(source);
-                result.success(snapshot);
+                if (pendingReaders.remove(source)) {
+                  result.success(snapshot);
+                }
               });
         },
         copyHandler);
