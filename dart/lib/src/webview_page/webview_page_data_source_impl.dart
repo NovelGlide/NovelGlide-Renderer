@@ -48,16 +48,11 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
 
   @override
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
-    final Stopwatch tempStopwatch = Stopwatch()..start(); // TEMP
     final Map<Object?, Object?>? snapshot =
         await _invoke<Map<Object?, Object?>>(
           WebViewPageMethodEnum.takeSnapshot,
           <String, int>{'identifier': webViewIdentifier},
         );
-    // TEMP
-    LogSystem.debug(
-      'NGSnapshot receivedMs=${tempStopwatch.elapsedMilliseconds}',
-    );
     return switch (snapshot) {
       null => null,
       {'png': final Uint8List png} => await _decodePng(png),
@@ -82,7 +77,6 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
   /// What Android answers with: the picture never leaves the GPU. The texture
   /// is given back once it is drawn into an image of our own.
   Future<ui.Image> _drawTexture(int textureId, int width, int height) async {
-    final Stopwatch tempStopwatch = Stopwatch()..start(); // TEMP
     final ui.SceneBuilder builder = ui.SceneBuilder()
       ..addTexture(
         textureId,
@@ -94,10 +88,6 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     try {
       return await scene.toImage(width, height);
     } finally {
-      // TEMP
-      LogSystem.debug(
-        'NGSnapshot drawnMs=${tempStopwatch.elapsedMilliseconds}',
-      );
       scene.dispose();
       unawaited(
         _invoke<void>(WebViewPageMethodEnum.releaseSnapshot, <String, int>{
