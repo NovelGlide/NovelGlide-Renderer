@@ -178,8 +178,18 @@ describe('HighlightDocumentRepositoryImpl', () => {
         it('a strikethrough of vertical Chinese stays in the middle, and an underline across at the bottom', () => {
             expect(drawLine('strikethrough', 'zh', undefined, 'vertical-rl')
                 .querySelector('rect')!.getAttribute('x')).toBe('20');
-            expect(drawLine('underline', 'zh', undefined, 'horizontal-tb')
-                .querySelector('rect')!.getAttribute('y')).toBe('203');
+            const underline = drawLine('underline', 'zh', undefined, 'horizontal-tb').querySelector('rect')!;
+            expect(underline.getAttribute('y')).toBe('203');
+            expect(underline.getAttribute('width')).toBe('20');
+        });
+
+        it('a book with no metadata has no language: the line stays on the right', () => {
+            const doc = buildLanguageDocument('');
+            const view = Object.assign(new FakeAnnotationView(null), { book: {} });
+
+            const line = drawLineIn(doc, view, 'underline');
+
+            expect(line.querySelector('rect')!.getAttribute('x')).toBe('28');
         });
 
         /** The drawing of [style] over one box of text, in a file and a book of these languages. */
@@ -189,15 +199,24 @@ describe('HighlightDocumentRepositoryImpl', () => {
             bookLanguage: string | string[] | undefined,
             writingMode: string,
         ): SVGElement {
+            const doc = buildLanguageDocument(fileLanguage, writingMode);
+            const view = Object.assign(
+                new FakeAnnotationView(null),
+                { book: { metadata: { language: bookLanguage } } },
+            );
+            return drawLineIn(doc, view, style);
+        }
+
+        function buildLanguageDocument(fileLanguage: string, writingMode = 'vertical-rl'): Document {
             const doc = buildFrameDocument('<p>甲乙</p>');
             doc.documentElement.lang = fileLanguage;
             // jsdom doesn't know writing-mode.
             jest.spyOn(doc.defaultView!, 'getComputedStyle')
                 .mockReturnValue({ writingMode } as CSSStyleDeclaration);
-            const view = Object.assign(
-                new FakeAnnotationView(null),
-                { book: { metadata: { language: bookLanguage } } },
-            );
+            return doc;
+        }
+
+        function drawLineIn(doc: Document, view: FakeAnnotationView, style: string): SVGElement {
             const marked = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
             repository.listenAnnotations(view as unknown as View, buildListener(marked));
 

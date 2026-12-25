@@ -121,38 +121,34 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
             range.setEnd(endRange.endContainer, endRange.endOffset);
         }
 
-        const drawFn = this._findDrawFn(view, doc, data.style);
         // foliate draws a line along the text only when told which way it runs.
         const writingMode = doc?.defaultView?.getComputedStyle(doc.body).writingMode;
+        const isVerticalChinese = this._isChinese(view, doc?.documentElement.lang)
+            && writingMode === 'vertical-rl';
+        const drawFn = this._findDrawFn(data.style, isVerticalChinese);
         draw(drawFn, { color: data.color, writingMode });
     }
 
     /**
-     * How [style] is drawn in [doc]. foliate draws the lines beside vertical
-     * text on its right, where Chinese has the zhuyin, so in Chinese they go on
-     * the left, where such lines are set in print.
+     * How [style] is drawn. foliate draws the lines beside vertical text on its
+     * right, where Chinese has the zhuyin, so in Chinese they go on the left,
+     * where such lines are set in print.
      */
-    private _findDrawFn(view: View, doc: Document | null, style: string): OverlayerDrawFn {
+    private _findDrawFn(style: string, isVerticalChinese: boolean): OverlayerDrawFn {
         const drawFn = STYLE_MAP[style] ?? Overlayer.highlight;
         const lineWidth = SIDE_LINE_WIDTHS[style];
-        if (lineWidth === undefined || !this._isChinese(view, doc)) {
+        if (lineWidth === undefined || !isVerticalChinese) {
             return drawFn;
         }
         return (rects, options) => drawFn(
-            options?.writingMode === 'vertical-rl'
-                ? Array.from(rects, ({ left, top, height }) => new DOMRect(
-                    left, top, lineWidth, height,
-                ))
-                : rects,
+            Array.from(rects, ({ left, top, height }) => new DOMRect(left, top, lineWidth, height)),
             options,
         );
     }
 
     /** By the file's own language, or else the book's. */
-    private _isChinese(view: View, doc: Document | null): boolean {
-        const bookLanguage = [view.book?.metadata?.language].flat()[0];
-        const fileLanguage = doc?.documentElement.lang ?? '';
-        const language = fileLanguage === '' ? bookLanguage : fileLanguage;
+    private _isChinese(view: View, fileLanguage: string | undefined): boolean {
+        const language = [fileLanguage, view.book?.metadata?.language].flat().find(Boolean);
         return language?.toLowerCase().startsWith('zh') ?? false;
     }
 }
