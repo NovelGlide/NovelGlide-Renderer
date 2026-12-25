@@ -6,9 +6,9 @@
 # novel_glide_renderer in <out-dir>:
 #   pubspec.yaml  dart/pubspec.yaml, its version line set to <semver>
 #   README.md     dart/README.md
-#   lib/, ios/    the files git tracks under dart/lib and dart/ios, and the
-#                 generated *.freezed.dart and *.g.dart files they name in a
-#                 `part` line
+#   lib/, android/, ios/
+#                 the files git tracks under those of dart/, and the generated
+#                 *.freezed.dart and *.g.dart files they name in a `part` line
 #   LICENSE       the repository's licence
 #   renderer/     the contents of dist/, which the pubspec declares as assets
 #   corpora/      the contents of test/fixtures/, never declared as assets
@@ -70,11 +70,11 @@ if [ "$declared" != "$present" ]; then
   exit 1
 fi
 
-# Only what git tracks: no build output, no Swift Package Manager cache.
+# Only what git tracks: no Gradle output, no Swift Package Manager cache.
 files=()
 while IFS= read -r -d '' file; do
   files+=("$file")
-done < <(git ls-files -z -- "$package/lib" "$package/ios")
+done < <(git ls-files -z -- "$package/lib" "$package/android" "$package/ios")
 
 # The generated files, found through the `part` lines of the tracked ones.
 missing=0

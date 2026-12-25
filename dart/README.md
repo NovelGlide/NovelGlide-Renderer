@@ -54,10 +54,15 @@ on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 
-On iOS, a Swift plugin (`NovelGlideRendererPlugin`, Swift Package Manager
-only) adds three things WebKit needs: a switch that turns off the web view's own
-scrolling (it takes every drag while the keyboard is up), a snapshot of the
-page for page-turn animations, and a text selection menu without WebKit's "Copy
+On both platforms a native plugin (`NovelGlideRendererPlugin`) asks the web
+view itself two things: when what the page now holds is ready to be shown
+(`onPaintConfirmed` and the end of a load wait for it), and a picture of the
+page for page-turn animations. On Android it is written in Java, reaches the
+`WebView` through `webview_flutter_android` 4.10 or later and needs API 24.
+
+On iOS the plugin (Swift, Swift Package Manager only) adds two things WebKit
+needs: a switch that turns off the web view's own
+scrolling (it takes every drag while the keyboard is up), and a text selection menu without WebKit's "Copy
 Link with Highlight" (the link it copies from a book opens nothing). It reaches the `WKWebView` through
 `webview_flutter_wkwebview` 3.26 or later.
 

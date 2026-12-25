@@ -1,235 +1,185 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source_impl.dart';
 
-/// Unit coverage for [IosWebViewSnapshotDataSourceImpl].
-///
-/// `defaultTargetPlatform` drives the branch, so both the off-iOS guard
-/// (the test environment's own default, `TargetPlatform.android`) and every
-/// on-iOS arm (success, `PlatformException`, `MissingPluginException`,
-/// timeout — driven via `debugDefaultTargetPlatformOverride`) are driveable
-/// from the host regardless of which OS the test suite actually runs on.
-/// Following the platform-channel seam precedent in
-/// `test/core/ios_backup_exclusion/ios_backup_exclusion_data_source_impl_test.dart`,
-/// the native side is mocked via the binary-messenger hook, not a `Mock
-/// implements MethodChannel`.
+/// Coverage for [WebViewPageDataSourceImpl]: the native side is mocked through
+/// the binary messenger, so a channel or an argument that is renamed on one
+/// side only fails here.
 void main() {
-  const String channelName = 'novel_glide_renderer/webview_snapshot';
+  const MethodChannel channel = MethodChannel(
+    'novel_glide_renderer/webview_page',
+  );
+  final TestWidgetsFlutterBinding binding =
+      TestWidgetsFlutterBinding.ensureInitialized();
+  late WebViewPageDataSourceImpl dataSource;
+  late List<MethodCall> calls;
 
-  late TestDefaultBinaryMessengerBinding binding;
+  void answerWith(Future<Object?> Function() answer) {
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall call,
+    ) {
+      calls.add(call);
+      return answer();
+    });
+  }
+
+  /// Walks the app through the states between, as the engine does.
+  void moveAppTo(List<AppLifecycleState> states) =>
+      states.forEach(binding.handleAppLifecycleStateChanged);
 
   setUp(() {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    binding = TestDefaultBinaryMessengerBinding.instance;
+    dataSource = WebViewPageDataSourceImpl();
+    calls = <MethodCall>[];
   });
 
   tearDown(() {
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel(channelName),
-      null,
-    );
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    binding.resetInternalState();
   });
 
-  // Technique: Equivalence partitioning — off-iOS guard class.
-  test('does not invoke the platform channel off iOS and returns null '
-      '(equivalence partitioning — off-iOS guard class)', () async {
-    final IosWebViewSnapshotDataSourceImpl dataSource =
-        IosWebViewSnapshotDataSourceImpl();
-    int callCount = 0;
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel(channelName),
-      (MethodCall call) async {
-        callCount += 1;
-        return null;
-      },
-    );
+  group('waitForPaint', () {
+    test('ends when the WebView says so, not before', () async {
+      final Completer<Object?> paintCompleter = Completer<Object?>();
+      answerWith(() => paintCompleter.future);
+      bool isPainted = false;
 
-    final Uint8List? result = await dataSource.takeSnapshot(
-      webViewIdentifier: 1,
-    );
+      final Future<void> waiting = dataSource
+          .waitForPaint(webViewIdentifier: 42)
+          .then((_) => isPainted = true);
+      await pumpEventQueue();
+      expect(calls.single.method, 'waitForPaint');
+      expect(calls.single.arguments, <String, int>{'identifier': 42});
+      expect(isPainted, isFalse);
 
-    expect(result, isNull);
-    expect(callCount, 0);
-  });
+      paintCompleter.complete();
+      await waiting;
+      expect(isPainted, isTrue);
+    });
 
-  // Decision table over every remaining off-iOS `TargetPlatform` value: the
-  // guard's off-iOS arm is a four-way `||` pattern (fuchsia / linux / macOS /
-  // windows), and pattern matching short-circuits like boolean `||` — the
-  // test environment's own default (`android`, above) only drives the first
-  // alternative, leaving the rest unexecuted.
-  for (final TargetPlatform platform in <TargetPlatform>[
-    TargetPlatform.fuchsia,
-    TargetPlatform.linux,
-    TargetPlatform.macOS,
-    TargetPlatform.windows,
-  ]) {
-    test(
-      'does not invoke the platform channel on ${platform.name} and '
-      'returns null (equivalence partitioning — off-iOS guard class)',
-      () async {
-        debugDefaultTargetPlatformOverride = platform;
-        try {
-          final IosWebViewSnapshotDataSourceImpl dataSource =
-              IosWebViewSnapshotDataSourceImpl();
-          int callCount = 0;
-          binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            const MethodChannel(channelName),
-            (MethodCall call) async {
-              callCount += 1;
-              return null;
-            },
-          );
+    for (final List<AppLifecycleState> states in <List<AppLifecycleState>>[
+      <AppLifecycleState>[AppLifecycleState.hidden],
+      <AppLifecycleState>[AppLifecycleState.hidden, AppLifecycleState.paused],
+      <AppLifecycleState>[AppLifecycleState.detached],
+    ]) {
+      test('asks nothing while the app is ${states.last.name}', () async {
+        answerWith(() => Completer<Object?>().future);
+        moveAppTo(states);
 
-          final Uint8List? result = await dataSource.takeSnapshot(
-            webViewIdentifier: 1,
-          );
+        await dataSource.waitForPaint(webViewIdentifier: 1);
 
-          expect(result, isNull);
-          expect(callCount, 0);
-        } finally {
-          // A plain `test()` gets no framework check for a leaked foundation debug
-          // variable — only `testWidgets` asserts on one — so this `finally` is
-          // the only thing keeping the override out of the next test.
-          debugDefaultTargetPlatformOverride = null;
-        }
-      },
-    );
-  }
-
-  // Technique: Equivalence partitioning — on-iOS success class.
-  test('invokes the platform channel and returns the captured bytes on iOS '
-      '(equivalence partitioning — on-iOS success class)', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      final IosWebViewSnapshotDataSourceImpl dataSource =
-          IosWebViewSnapshotDataSourceImpl();
-      final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3]);
-      MethodCall? capturedCall;
-      binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel(channelName),
-        (MethodCall call) async {
-          capturedCall = call;
-          return bytes;
-        },
-      );
-
-      final Uint8List? result = await dataSource.takeSnapshot(
-        webViewIdentifier: 42,
-      );
-
-      expect(result, bytes);
-      expect(capturedCall?.method, 'takeSnapshot');
-      expect(capturedCall?.arguments, <String, int>{'identifier': 42});
-    } finally {
-      // A plain `test()` gets no framework check for a leaked foundation debug
-      // variable — only `testWidgets` asserts on one — so this `finally` is
-      // the only thing keeping the override out of the next test.
-      debugDefaultTargetPlatformOverride = null;
+        expect(calls, isEmpty);
+      });
     }
-  });
 
-  // Technique: Equivalence partitioning — on-iOS PlatformException class.
-  test('returns null when the native handler raises a PlatformException '
-      '(equivalence partitioning — on-iOS PlatformException class)', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      final IosWebViewSnapshotDataSourceImpl dataSource =
-          IosWebViewSnapshotDataSourceImpl();
-      binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel(channelName),
-        (MethodCall call) async {
-          throw PlatformException(code: 'capture_failed');
-        },
-      );
+    test('ends when the app is hidden meanwhile', () async {
+      answerWith(() => Completer<Object?>().future);
+      moveAppTo(<AppLifecycleState>[
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+      ]);
 
-      final Uint8List? result = await dataSource.takeSnapshot(
+      final Future<void> waiting = dataSource.waitForPaint(
         webViewIdentifier: 1,
       );
+      await pumpEventQueue();
+      expect(calls, hasLength(1));
+      moveAppTo(<AppLifecycleState>[AppLifecycleState.hidden]);
 
-      expect(result, isNull);
-    } finally {
-      // A plain `test()` gets no framework check for a leaked foundation debug
-      // variable — only `testWidgets` asserts on one — so this `finally` is
-      // the only thing keeping the override out of the next test.
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
+      await expectLater(waiting, completes);
+    });
 
-  // Technique: Equivalence partitioning — on-iOS MissingPluginException class.
-  test(
-    'returns null when the native handler is not registered '
-    '(equivalence partitioning — on-iOS MissingPluginException class)',
-    () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
-        final IosWebViewSnapshotDataSourceImpl dataSource =
-            IosWebViewSnapshotDataSourceImpl();
-        // No handler set on the channel: `invokeMethod` itself raises
-        // MissingPluginException, so the catch arm is exercised without a
-        // handler stub.
+    test('ends when the native side fails', () async {
+      answerWith(() async => throw PlatformException(code: 'not_found'));
 
-        final Uint8List? result = await dataSource.takeSnapshot(
-          webViewIdentifier: 1,
-        );
+      await expectLater(
+        dataSource.waitForPaint(webViewIdentifier: 1),
+        completes,
+      );
+    });
 
-        expect(result, isNull);
-      } finally {
-        // A plain `test()` gets no framework check for a leaked foundation debug
-        // variable — only `testWidgets` asserts on one — so this `finally` is
-        // the only thing keeping the override out of the next test.
-        debugDefaultTargetPlatformOverride = null;
-      }
-    },
-  );
+    test('ends when the platform has no native side', () async {
+      await expectLater(
+        dataSource.waitForPaint(webViewIdentifier: 1),
+        completes,
+      );
+    });
 
-  // Technique: Boundary value analysis on the 2s `.timeout()` safety net.
-  //
-  // Driven under `package:fake_async` (a declared dev_dependency), so the
-  // timer fires without the suite waiting 2 real seconds — same seam as
-  // `reader_webview_data_source_impl_test.dart`'s render-timeout coverage.
-  test('returns null once the 2s native round-trip timeout elapses '
-      '(boundary value analysis on the timeout bound)', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
+    test('ends after 2 seconds when the native side never answers', () {
       fakeAsync((FakeAsync async) {
-        final IosWebViewSnapshotDataSourceImpl dataSource =
-            IosWebViewSnapshotDataSourceImpl();
-        binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel(channelName),
-          // Never resolves within the fake clock's 2s bound.
-          (MethodCall call) => Completer<Uint8List?>().future,
-        );
+        answerWith(() => Completer<Object?>().future);
+        bool isOver = false;
+        dataSource
+            .waitForPaint(webViewIdentifier: 1)
+            .then((_) => isOver = true);
 
-        Uint8List? result;
-        bool completed = false;
-        dataSource.takeSnapshot(webViewIdentifier: 1).then<void>((
-          Uint8List? value,
-        ) {
-          result = value;
-          completed = true;
-        });
-
-        // Just inside the bound: the safety net must not have fired yet, or a
-        // shortened timeout would pass this test unnoticed.
         async.elapse(const Duration(milliseconds: 1999));
-        async.flushMicrotasks();
-        expect(completed, isFalse);
+        expect(isOver, isFalse);
 
         async.elapse(const Duration(milliseconds: 1));
-        async.flushMicrotasks();
-
-        expect(completed, isTrue);
-        expect(result, isNull);
+        expect(isOver, isTrue);
       });
-    } finally {
-      // A plain `test()` gets no framework check for a leaked foundation debug
-      // variable — only `testWidgets` asserts on one — so this `finally` is
-      // the only thing keeping the override out of the next test.
-      debugDefaultTargetPlatformOverride = null;
-    }
+    });
+  });
+
+  group('takeSnapshot', () {
+    test('Android answers with bare pixels', () async {
+      answerWith(
+        () async => <String, Object>{
+          'width': 2,
+          'height': 1,
+          'pixels': Uint8List.fromList(<int>[255, 0, 0, 255, 0, 0, 0, 0]),
+        },
+      );
+
+      final ui.Image? picture = await dataSource.takeSnapshot(
+        webViewIdentifier: 42,
+      );
+      addTearDown(picture!.dispose);
+
+      expect(calls.single.method, 'takeSnapshot');
+      expect(calls.single.arguments, <String, int>{'identifier': 42});
+      expect((picture.width, picture.height), (2, 1));
+      final ByteData? pixels = await picture.toByteData();
+      expect(pixels!.buffer.asUint8List(), <int>[255, 0, 0, 255, 0, 0, 0, 0]);
+    });
+
+    test('iOS answers with an encoded picture', () async {
+      final ui.Image source = await createTestImage(
+        width: 3,
+        height: 2,
+        cache: false,
+      );
+      addTearDown(source.dispose);
+      final ByteData? png = await source.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      answerWith(
+        () async => <String, Object>{'png': png!.buffer.asUint8List()},
+      );
+
+      final ui.Image? picture = await dataSource.takeSnapshot(
+        webViewIdentifier: 1,
+      );
+      addTearDown(picture!.dispose);
+
+      expect((picture.width, picture.height), (3, 2));
+    });
+
+    test('is null when the WebView has no size', () async {
+      answerWith(() async => null);
+
+      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+    });
+
+    test('is null when the native side fails', () async {
+      answerWith(() async => throw PlatformException(code: 'capture_failed'));
+
+      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+    });
   });
 }

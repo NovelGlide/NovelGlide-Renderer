@@ -93,7 +93,7 @@ const LISTENER_SETTERS: readonly string[] = [
     'setWritingModeListener',
     'setPositionListener',
     'setPageChangedListener',
-    'setPaintConfirmedListener',
+    'setNavigationLandedListener',
     'setLayoutSettledListener',
 ];
 

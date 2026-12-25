@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_dto.dart';
@@ -28,7 +28,9 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_sele
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
+import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
@@ -44,15 +46,13 @@ class MockWebViewController extends Mock implements WebViewController {}
 
 /// `PlatformWebViewController` extends `PlatformInterface` — no
 /// Stream/Listenable surface — so a plain `Mock` stands in for "whatever
-/// non-WKWebView platform controller a non-iOS platform resolves to" in
-/// the `captureViewportSnapshot` off-iOS/non-WebKit branch.
+/// platform controller the package has no native side for".
 class MockPlatformWebViewController extends Mock
     implements PlatformWebViewController {}
 
-/// `IosWebViewSnapshotDataSource` returns `Future<Uint8List?>` — no Stream
+/// `WebViewPageDataSource` returns only `Future`s — no Stream
 /// exposure — so a plain `Mock` is Rule-3-compliant.
-class MockIosWebViewSnapshotDataSource extends Mock
-    implements IosWebViewSnapshotDataSource {}
+class MockWebViewPageDataSource extends Mock implements WebViewPageDataSource {}
 
 /// `IosWebViewScrollLockDataSource` returns `Future<void>` — no Stream
 /// exposure — so a plain `Mock` is Rule-3-compliant.
@@ -74,12 +74,16 @@ class MockIosWebViewSelectionMenuDataSource extends Mock
 class MockWebKitWebViewController extends Mock
     implements WebKitWebViewController {}
 
+/// The same for Android.
+class MockAndroidWebViewController extends Mock
+    implements AndroidWebViewController {}
+
 /// Upper bound on waiting for a route event that is expected to arrive.
 const Duration _routeEventTimeout = Duration(seconds: 1);
 
 void main() {
   late MockWebViewController mockController;
-  late MockIosWebViewSnapshotDataSource mockSnapshotDataSource;
+  late MockWebViewPageDataSource mockPageDataSource;
   late MockIosWebViewScrollLockDataSource mockScrollLockDataSource;
   late MockIosWebViewSelectionMenuDataSource mockSelectionMenuDataSource;
   late void Function(JavaScriptMessage) onMessageReceived;
@@ -100,7 +104,7 @@ void main() {
 
   setUp(() {
     mockController = MockWebViewController();
-    mockSnapshotDataSource = MockIosWebViewSnapshotDataSource();
+    mockPageDataSource = MockWebViewPageDataSource();
     mockScrollLockDataSource = MockIosWebViewScrollLockDataSource();
     mockSelectionMenuDataSource = MockIosWebViewSelectionMenuDataSource();
     when(
@@ -113,6 +117,9 @@ void main() {
         webViewIdentifier: any(named: 'webViewIdentifier'),
       ),
     ).thenAnswer((_) async {});
+    when(
+      () => mockController.platform,
+    ).thenReturn(MockPlatformWebViewController());
     when(() => mockController.enableZoom(any())).thenAnswer((_) async {});
     when(
       () => mockController.setBackgroundColor(any()),
@@ -144,7 +151,7 @@ void main() {
   ReaderWebViewDataSourceImpl buildDataSource() {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl(
       mockController,
-      mockSnapshotDataSource,
+      mockPageDataSource,
       mockScrollLockDataSource,
       mockSelectionMenuDataSource,
     );
@@ -253,7 +260,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockSnapshotDataSource,
+          mockPageDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
           isInspectable: true,
@@ -277,7 +284,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockSnapshotDataSource,
+          mockPageDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
         );
@@ -303,7 +310,7 @@ void main() {
         expect(
           () => ReaderWebViewDataSourceImpl(
             mockController,
-            mockSnapshotDataSource,
+            mockPageDataSource,
             mockScrollLockDataSource,
             mockSelectionMenuDataSource,
             isInspectable: true,
@@ -328,7 +335,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockSnapshotDataSource,
+          mockPageDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
           isInspectable: true,
@@ -882,80 +889,125 @@ void main() {
   });
 
   group('ReaderWebViewDataSourceImpl.captureViewportSnapshot', () {
-    // TC-WVDS-SNAP-1 [Decision Table]: when `controller.platform` is not a
-    // `WebKitWebViewController` (the off-iOS / non-WebKit shape), the
-    // method returns null WITHOUT ever calling the native snapshot data
-    // source — there is no device-only WKWebView identifier to resolve on
-    // this branch.
-    test('TC-WVDS-SNAP-1 [Decision Table]: non-WebKit platform controller -> '
-        'null, iOS snapshot data source never invoked', () async {
-      when(
-        () => mockController.platform,
-      ).thenReturn(MockPlatformWebViewController());
+    test('a platform with no native side has no picture', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
-      final Uint8List? result = await dataSource.captureViewportSnapshot();
-
-      expect(result, isNull);
+      expect(await dataSource.captureViewportSnapshot(), isNull);
       verifyNever(
-        () => mockSnapshotDataSource.takeSnapshot(
+        () => mockPageDataSource.takeSnapshot(
           webViewIdentifier: any(named: 'webViewIdentifier'),
         ),
       );
     });
 
-    // TC-WVDS-SNAP-2 [Decision Table]: the other row — an iOS
-    // `WebKitWebViewController` resolves its native identifier and delegates
-    // to the snapshot data source, whose bytes are returned unchanged. The
-    // real `webViewIdentifier` getter resolves a live native handle, so it is
-    // stubbed; everything this method itself decides (the `is!` guard, the
-    // cast, which identifier is forwarded, what is returned) is real.
+    test('on iOS the picture is the one its WebView draws', () async {
+      final MockWebKitWebViewController platform =
+          MockWebKitWebViewController();
+      when(() => platform.webViewIdentifier).thenReturn(7);
+      when(() => mockController.platform).thenReturn(platform);
+      final ui.Image picture = await createTestImage(cache: false);
+      addTearDown(picture.dispose);
+      when(
+        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 7),
+      ).thenAnswer((_) async => picture);
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+
+      expect(await dataSource.captureViewportSnapshot(), same(picture));
+    });
+
+    test('on Android the picture is the one its WebView draws', () async {
+      final MockAndroidWebViewController platform =
+          MockAndroidWebViewController();
+      when(() => platform.webViewIdentifier).thenReturn(8);
+      when(() => mockController.platform).thenReturn(platform);
+      final ui.Image picture = await createTestImage(cache: false);
+      addTearDown(picture.dispose);
+      when(
+        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 8),
+      ).thenAnswer((_) async => picture);
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+
+      expect(await dataSource.captureViewportSnapshot(), same(picture));
+    });
+
+    test('a picture that could not be taken is null', () async {
+      final MockAndroidWebViewController platform =
+          MockAndroidWebViewController();
+      when(() => platform.webViewIdentifier).thenReturn(9);
+      when(() => mockController.platform).thenReturn(platform);
+      when(
+        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 9),
+      ).thenAnswer((_) async => null);
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+
+      expect(await dataSource.captureViewportSnapshot(), isNull);
+    });
+  });
+
+  group('ReaderWebViewDataSourceImpl — waiting for the WebView to paint', () {
+    late Completer<void> paintCompleter;
+
+    setUp(() {
+      final MockAndroidWebViewController platform =
+          MockAndroidWebViewController();
+      when(() => platform.webViewIdentifier).thenReturn(5);
+      when(() => mockController.platform).thenReturn(platform);
+      paintCompleter = Completer<void>();
+      when(
+        () => mockPageDataSource.waitForPaint(webViewIdentifier: 5),
+      ).thenAnswer((_) => paintCompleter.future);
+    });
+
+    test('a landed navigation is told of only once it is painted', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final List<String> received = <String>[];
+      final StreamSubscription<String> sub = dataSource.onPaintConfirmed.listen(
+        received.add,
+      );
+
+      sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
+      await pumpEventQueue();
+      expect(received, isEmpty);
+
+      paintCompleter.complete();
+      await pumpEventQueue();
+      expect(received, <String>['x']);
+      await sub.cancel();
+    });
+
     test(
-      'TC-WVDS-SNAP-2 [Decision Table]: WebKit platform controller -> the '
-      "native identifier is forwarded and the snapshot's bytes returned",
+      'a reader closed while the paint is waited for hears nothing',
       () async {
-        final MockWebKitWebViewController webKitController =
-            MockWebKitWebViewController();
-        when(() => webKitController.webViewIdentifier).thenReturn(7);
-        when(() => mockController.platform).thenReturn(webKitController);
-        final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3]);
-        when(
-          () => mockSnapshotDataSource.takeSnapshot(
-            webViewIdentifier: any(named: 'webViewIdentifier'),
-          ),
-        ).thenAnswer((_) async => bytes);
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+        final List<String> received = <String>[];
+        final StreamSubscription<String> sub = dataSource.onPaintConfirmed
+            .listen(received.add);
+        sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
 
-        final Uint8List? result = await dataSource.captureViewportSnapshot();
+        await dataSource.dispose();
+        paintCompleter.complete();
+        await pumpEventQueue();
 
-        expect(result, same(bytes));
-        verify(
-          () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 7),
-        ).called(1);
+        expect(received, isEmpty);
+        await sub.cancel();
       },
     );
 
-    // FMEA-lite: the native snapshot can legitimately come back empty (the
-    // WKWebView had nothing to render yet). The null must reach the caller
-    // so it can fall back, not be swallowed into an empty byte list.
-    test(
-      'TC-WVDS-SNAP-3 [FMEA-lite]: a null from the native snapshot source is '
-      'passed through unchanged',
-      () async {
-        final MockWebKitWebViewController webKitController =
-            MockWebKitWebViewController();
-        when(() => webKitController.webViewIdentifier).thenReturn(9);
-        when(() => mockController.platform).thenReturn(webKitController);
-        when(
-          () => mockSnapshotDataSource.takeSnapshot(
-            webViewIdentifier: any(named: 'webViewIdentifier'),
-          ),
-        ).thenAnswer((_) async => null);
-        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+    test('a load ends only once its page is painted', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      bool isLoaded = false;
+      final Future<void> loading = dataSource
+          .loadPage(Uri.parse('http://localhost:8080/'))
+          .then((_) => isLoaded = true);
 
-        expect(await dataSource.captureViewportSnapshot(), isNull);
-      },
-    );
+      sendMessage('loadDone');
+      await pumpEventQueue();
+      expect(isLoaded, isFalse);
+
+      paintCompleter.complete();
+      await loading;
+      expect(isLoaded, isTrue);
+    });
   });
 
   group('ReaderWebViewDataSourceImpl — layoutSettled route', () {
@@ -1291,12 +1343,12 @@ void main() {
     );
 
     test(
-      'TC-WVDS-MAP-4 [Scenario]: `paintConfirmed` emits the confirmed CFI',
+      'TC-WVDS-MAP-4 [Scenario]: `navigationLanded` emits the confirmed CFI',
       () async {
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
         final Future<String> received = dataSource.onPaintConfirmed.first;
 
-        sendMessage('paintConfirmed', <String, dynamic>{
+        sendMessage('navigationLanded', <String, dynamic>{
           'cfi': 'epubcfi(/6/4[chap01]!/4/2/1:0)',
         });
 
@@ -1307,7 +1359,7 @@ void main() {
     // The inner null guard: a frame with no `cfi` is dropped rather than
     // emitting an empty destination that would clear a fresher cached frame.
     test(
-      'TC-WVDS-MAP-5 [EG]: a `paintConfirmed` frame with no `cfi` is dropped, '
+      'TC-WVDS-MAP-5 [EG]: a `navigationLanded` frame with no `cfi` is dropped, '
       'and a later well-formed one still lands',
       () async {
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
@@ -1315,11 +1367,11 @@ void main() {
         final StreamSubscription<String> sub = dataSource.onPaintConfirmed
             .listen(received.add);
 
-        sendMessage('paintConfirmed', <String, dynamic>{'cfi': null});
+        sendMessage('navigationLanded', <String, dynamic>{'cfi': null});
         await pumpEventQueue();
         expect(received, isEmpty);
 
-        sendMessage('paintConfirmed', <String, dynamic>{'cfi': 'x'});
+        sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
         await pumpEventQueue();
         expect(received, <String>['x']);
         await sub.cancel();

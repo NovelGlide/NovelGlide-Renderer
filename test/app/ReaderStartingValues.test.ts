@@ -187,10 +187,10 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             expect(listStatesSent()[0].atEnd).toBe(false);
         });
 
-        it('confirms the paint of an opening with no position under an empty CFI', async () => {
+        it('tells of the landing of an opening with no position under an empty CFI', async () => {
             await flutter.sendMainAsync({});
 
-            expect(listSentOf('paintConfirmed')).toEqual([['paintConfirmed', { cfi: '' }]]);
+            expect(listSentOf('navigationLanded')).toEqual([['navigationLanded', { cfi: '' }]]);
         });
     });
 
@@ -627,13 +627,13 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             await expect(bridge.gotoAsync('epubcfi(/6/4)')).resolves.toBe(false);
 
             expect(log).toHaveBeenCalledWith('[Goto] FAILED with error:', cause);
-            expect(listSentOf('paintConfirmed')).toHaveLength(0);
+            expect(listSentOf('navigationLanded')).toHaveLength(0);
         });
 
-        it('logs the CFI a confirmed paint carries', async () => {
+        it('logs the CFI a landed navigation carries', async () => {
             await bridge.gotoAsync('epubcfi(/6/4)');
 
-            expect(log).toHaveBeenCalledWith('[PaintConfirmed] sending, cfi:', '');
+            expect(log).toHaveBeenCalledWith('[NavigationLanded] sending, cfi:', '');
         });
     });
 
@@ -821,16 +821,15 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
     });
 
     describe('a page hidden from the screen', () => {
-        it('confirms a paint at once, with no animation frame, while the page is hidden', async () => {
+        it('tells of a landing with no animation frame, which a hidden page never gets', async () => {
             await flutter.sendMainAsync({});
             mockSend.mockClear();
-            jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
             const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
 
             await bridge.gotoAsync('epubcfi(/6/4)');
 
             expect(frame).not.toHaveBeenCalled();
-            expect(listSentOf('paintConfirmed')).toHaveLength(1);
+            expect(listSentOf('navigationLanded')).toHaveLength(1);
         });
     });
 

@@ -11,7 +11,7 @@ import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scr
 /// `defaultTargetPlatform` drives the branch, overridden per test through
 /// `debugDefaultTargetPlatformOverride`; the native side is mocked through
 /// the binary-messenger hook, as in
-/// `test/core/ios_webview_snapshot/ios_webview_snapshot_data_source_impl_test.dart`.
+/// `test/src/webview_page/webview_page_data_source_impl_test.dart`.
 void main() {
   const String channelName = 'novel_glide_renderer/webview_scroll_lock';
 

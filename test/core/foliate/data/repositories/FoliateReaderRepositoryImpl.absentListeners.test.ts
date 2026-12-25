@@ -46,7 +46,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setWritingModeListener(null as never);
         bridge.setPositionListener(null as never);
         bridge.setPageChangedListener(null as never);
-        bridge.setPaintConfirmedListener(null as never);
+        bridge.setNavigationLandedListener(null as never);
         bridge.setLayoutSettledListener(null as never);
     }
 
@@ -137,7 +137,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     });
 
     it('a page turn with no paint-confirmed listener completes', async () => {
-        page.graph.foliateReaderRepository.setPaintConfirmedListener(null as never);
+        page.graph.foliateReaderRepository.setNavigationLandedListener(null as never);
 
         await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();
     });

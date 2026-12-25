@@ -529,7 +529,7 @@ export class AppContainer {
         foliateReaderRepository.setWritingModeListener(readingPositionService);
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(container.resolve('readerPageChangedService'));
-        foliateReaderRepository.setPaintConfirmedListener(readingPositionService);
+        foliateReaderRepository.setNavigationLandedListener(readingPositionService);
         foliateReaderRepository.setLayoutSettledListener(container.resolve('readerLayoutSettledService'));
 
         // Renderer → Flutter diagnostics bridge — after the parts, so their

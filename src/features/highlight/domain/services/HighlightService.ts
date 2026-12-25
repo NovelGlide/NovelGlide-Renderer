@@ -57,8 +57,8 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _isSelectionShown: boolean = false;
 
-    /** Changes to the page's selection or highlights that are not painted yet. */
-    private _unpaintedChangeCount: number = 0;
+    /** Changes to the page's selection or highlights that are not drawn yet. */
+    private _undrawnChangeCount: number = 0;
 
     /**
      * Views that have already had highlight listeners attached.
@@ -376,25 +376,25 @@ export class HighlightService implements HighlightAnnotationListener {
 
     /**
      * Tells Flutter the page's selection or highlights changed, once
-     * [drawings] are done and painted: it keeps a picture of the page for the
+     * [drawings] are done: it keeps a picture of the page for the
      * page-turn animation, which would go on showing the old ones. Changes
-     * made together are told of once, when the last is painted, so no picture
+     * made together are told of once, when the last is drawn, so no picture
      * is taken between them. A drawing that fails is reported, and the others
      * are still told of.
      */
     private _tellPageMarksRepainted(drawings: readonly Promise<unknown>[]): void {
-        this._unpaintedChangeCount++;
+        this._undrawnChangeCount++;
         const reportedDrawings = drawings
             .map((drawing) => drawing.catch((error: unknown) => console.error(error)));
         Promise.all(reportedDrawings)
-            .then(() => this._finishUnpaintedChange())
+            .then(() => this._finishUndrawnChange())
             .catch((error: unknown) => console.error(error));
     }
 
-    /** Tells Flutter of the changes once none is left to paint. */
-    private _finishUnpaintedChange(): void {
-        this._unpaintedChangeCount--;
-        if (this._unpaintedChangeCount === 0) {
+    /** Tells Flutter of the changes once none is left to draw. */
+    private _finishUndrawnChange(): void {
+        this._undrawnChangeCount--;
+        if (this._undrawnChangeCount === 0) {
             this._highlightHostRepository.sendPageMarksRepainted();
         }
     }

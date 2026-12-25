@@ -187,7 +187,7 @@ export class ReaderGraph {
         foliateReaderRepository.setWritingModeListener(readingPositionService);
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(this.readerPageChangedService);
-        foliateReaderRepository.setPaintConfirmedListener(readingPositionService);
+        foliateReaderRepository.setNavigationLandedListener(readingPositionService);
         foliateReaderRepository.setLayoutSettledListener(this.readerLayoutSettledService);
     }
 

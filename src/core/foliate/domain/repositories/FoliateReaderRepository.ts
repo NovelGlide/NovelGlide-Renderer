@@ -8,7 +8,7 @@ import type { FoliateActiveSectionLoadedListener } from './FoliateActiveSectionL
 import type { FoliateDocumentLoadedListener } from './FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from './FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
-import type { FoliatePaintConfirmedListener } from './FoliatePaintConfirmedListener';
+import type { FoliateNavigationLandedListener } from './FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from './FoliatePositionListener';
 import type { FoliateWritingModeListener } from './FoliateWritingModeListener';
 
@@ -42,8 +42,8 @@ export interface FoliateReaderRepository {
     /** Sets who is told that the page in view changed. */
     setPageChangedListener(listener: FoliatePageChangedListener): void;
 
-    /** Sets who is told that a navigation painted. */
-    setPaintConfirmedListener(listener: FoliatePaintConfirmedListener): void;
+    /** Sets who is told that a navigation landed. */
+    setNavigationLandedListener(listener: FoliateNavigationLandedListener): void;
 
     /** Sets who is told that a re-layout settled. */
     setLayoutSettledListener(listener: FoliateLayoutSettledListener): void;

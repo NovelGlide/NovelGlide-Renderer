@@ -29,11 +29,9 @@ abstract class ReaderWebViewDataSource {
   /// `communicationService`.
   Stream<void> get onReady;
 
-  /// Captures the visible viewport of the underlying WKWebView as PNG bytes on
-  /// iOS, or `null` off iOS / when the native view can't be resolved. iOS
-  /// composites the WKWebView above the Flutter surface, so the page-turn
-  /// animator cannot screenshot it via `RepaintBoundary.toImage()` and routes
-  /// through this native `WKWebView.takeSnapshot` path instead.
+  /// A picture of the visible part of the page, which the WebView draws itself:
+  /// what Flutter holds of it can be the page before, and on iOS nothing. Null
+  /// when none could be taken.
   Future<ui.Image?> captureViewportSnapshot();
 
   Stream<ReaderSetStateEntity> get onSetState;

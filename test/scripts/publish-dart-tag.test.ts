@@ -96,6 +96,7 @@ class SourceRepo {
             'dart/lib/src/word_dto.dart',
             "part 'word_dto.freezed.dart';\npart 'word_dto.g.dart';\n",
         );
+        write(this.root, 'dart/android/build.gradle', '// gradle\n');
         write(this.root, 'dart/ios/novel_glide_renderer/Package.swift', '// swift\n');
         write(this.root, 'dart/test/bridge_test.dart', 'void main() {}\n');
         this.runGit(this.root, 'add', '.');
@@ -111,6 +112,7 @@ class SourceRepo {
         write(this.root, 'dist/index.js', 'one\n');
         write(this.root, 'dist/dict/a/b/deep.dat', 'deep\n');
         write(this.root, 'test/fixtures/codes/codes.json', '{"codes":[1]}\n');
+        write(this.root, 'dart/android/.gradle/cache.bin', 'cache\n');
         write(this.root, 'dart/ios/novel_glide_renderer/.build/cache.bin', 'cache\n');
     }
 
@@ -176,6 +178,7 @@ describe('publish-dart-tag.sh', () => {
         expect(files).toEqual([
             'LICENSE',
             'README.md',
+            'android/build.gradle',
             'corpora/codes/codes.json',
             'ios/novel_glide_renderer/Package.swift',
             'lib/novel_glide_renderer.dart',
@@ -405,8 +408,9 @@ describe('stage-dart-package.sh', () => {
 
         expect(result.status).toBe(0);
         expect(fs.readdirSync(out).sort())
-            .toEqual(['LICENSE', 'README.md', 'corpora', 'ios', 'lib', 'pubspec.yaml', 'renderer']);
+            .toEqual(['LICENSE', 'README.md', 'android', 'corpora', 'ios', 'lib', 'pubspec.yaml', 'renderer']);
         expect(fs.existsSync(path.join(out, 'renderer/dict/a/b/deep.dat'))).toBe(true);
+        expect(fs.existsSync(path.join(out, 'android/.gradle'))).toBe(false);
         expect(fs.existsSync(path.join(out, 'ios/novel_glide_renderer/.build'))).toBe(false);
         expect(fs.readFileSync(path.join(out, 'pubspec.yaml'), 'utf8')).toContain(`version: ${VERSION}\n`);
     });

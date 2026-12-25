@@ -205,7 +205,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
             _navigationFailedStreamController.add(null),
         'chapterLoadFailed': _handleChapterLoadFailed,
         'setState': _handleSetState,
-        'paintConfirmed': _handlePaintConfirmed,
+        'navigationLanded': _handleNavigationLanded,
         'layoutSettled': (dynamic _) =>
             _layoutSettledStreamController.add(null),
         'pageMarksRepainted': (dynamic _) =>
@@ -268,10 +268,12 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   // failed (loadFailed / timeout completed the completer) or after a retry
   // re-armed it — drop the stale signal, don't double-complete.
   Future<void> _handleLoadDone(dynamic data) async {
+    // A retry can re-arm the field while the paint is waited for.
+    final Completer<void> loadDoneCompleter = _loadDoneCompleter;
     // The host shows the page on it, so the page must be there to show.
     await _waitForPaint();
-    if (!_loadDoneCompleter.isCompleted) {
-      _loadDoneCompleter.complete();
+    if (!loadDoneCompleter.isCompleted) {
+      loadDoneCompleter.complete();
     }
   }
 
@@ -292,7 +294,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     }
   }
 
-  Future<void> _handlePaintConfirmed(dynamic data) async {
+  Future<void> _handleNavigationLanded(dynamic data) async {
     if (data is Map<String, dynamic>) {
       final String? cfi = data['cfi'] as String?;
       if (cfi != null) {

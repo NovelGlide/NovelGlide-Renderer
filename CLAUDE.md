@@ -170,7 +170,7 @@ container wires the page.
 - The repository tells one listener per moment, seven setters
   (`setDocumentLoadedListener`, `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
-  `setPaintConfirmedListener`, `setLayoutSettledListener`); each moment has
+  `setNavigationLandedListener`, `setLayoutSettledListener`); each moment has
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
   writing mode, position and paint). A moment never gains a second listener.
@@ -241,7 +241,7 @@ the next number here and there, and delete both for code that's gone.
 23. / 24. A preload slot columnized before the width settled keeps a stale column width
 25. `Paginator.setStyles()` schedules a rAF repaint and a `fonts.ready` re-expand that deref `#view` after a slot may be destroyed
 26. / 27. / 28. Startup is renderer-driven
-29. rAF is suspended while the page is hidden
+29. The page can't tell when it is drawn
 30. `Paginator.goTo` is not serialized
 31. foliate keys files by `decodeURI`
 32. The book is read one entry at a time

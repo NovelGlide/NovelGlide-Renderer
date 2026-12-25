@@ -159,7 +159,6 @@ async function settleAsync(): Promise<void> {
 describe('the reader behind Flutter\'s routes', () => {
     const resizeObservers = new FakeResizeObserverRegistry();
     const originalConsole = { log: console.log, warn: console.warn, error: console.error };
-    const originalRequestAnimationFrame = window.requestAnimationFrame;
     let layout: FoliateBookLayout;
     let postMessage: jest.Mock;
 
@@ -167,9 +166,6 @@ describe('the reader behind Flutter\'s routes', () => {
         resizeObservers.install();
         installFakeFoliateViews();
         jest.useFakeTimers({ advanceTimers: 1 });
-        window.requestAnimationFrame = (callback: FrameRequestCallback): number => (
-            window.setTimeout(() => callback(0), 0)
-        );
         // jsdom lays nothing out, and its Range measures nothing: every rect is empty.
         Range.prototype.getBoundingClientRect = (): DOMRect => EMPTY_RECT;
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -182,7 +178,6 @@ describe('the reader behind Flutter\'s routes', () => {
         Object.assign(console, originalConsole);
         jest.restoreAllMocks();
         jest.useRealTimers();
-        window.requestAnimationFrame = originalRequestAnimationFrame;
         delete (Range.prototype as Partial<Range>).getBoundingClientRect;
         document.getElementById('app')?.remove();
         resizeObservers.uninstall();
@@ -269,7 +264,7 @@ describe('the reader behind Flutter\'s routes', () => {
     }
 
     describe('opening a book', () => {
-        it('shows the first page, and Flutter hears its state, then the paint, then loadDone', async () => {
+        it('shows the first page, and Flutter hears its state, then the landing, then loadDone', async () => {
             startPage();
 
             send('main', {});
@@ -278,10 +273,10 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(findPlaceInView()).toEqual({ section: 0, page: 1 });
             expect(listPostedOf('setState').pop()!.data)
                 .toMatchObject({ chapterIdentifier: buildSectionIdOf(0), chapterCurrentPage: 1 });
-            expect(listPostedOf('paintConfirmed').map((message) => message.data.cfi)).toEqual([buildCfiOf(0, 1)]);
+            expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(0, 1)]);
             expect(listPostedOf('loadDone')).toHaveLength(1);
-            expect(postOrderOf('setState')).toBeLessThan(postOrderOf('paintConfirmed')!);
-            expect(postOrderOf('paintConfirmed')).toBeLessThan(postOrderOf('loadDone')!);
+            expect(postOrderOf('setState')).toBeLessThan(postOrderOf('navigationLanded')!);
+            expect(postOrderOf('navigationLanded')).toBeLessThan(postOrderOf('loadDone')!);
         });
 
         it('opens a saved position on its page', async () => {
@@ -290,7 +285,7 @@ describe('the reader behind Flutter\'s routes', () => {
             await openAtAsync(4, 3);
 
             expect(findPlaceInView()).toEqual({ section: 4, page: 3 });
-            expect(listPostedOf('paintConfirmed').map((message) => message.data.cfi)).toEqual([buildCfiOf(4, 3)]);
+            expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(4, 3)]);
             expect(listPostedOf('loadDone')).toHaveLength(1);
         });
 
@@ -437,14 +432,14 @@ describe('the reader behind Flutter\'s routes', () => {
 
                 expect(findPlaceInView()).toEqual({ section: 5, page: 3 });
                 expect(listPostedOf('footnoteClick')).toEqual([]);
-                expect(listPostedOf('paintConfirmed')).toEqual([]);
+                expect(listPostedOf('navigationLanded')).toEqual([]);
             });
     });
 
-    // A voice that follows into a preloaded section takes the slot over and confirms
-    // no paint either: `ReaderRoutes.test.ts` pins the same for the section moves of a page turn.
+    // A voice that follows into a preloaded section takes the slot over and tells
+    // of no landing either: `ReaderRoutes.test.ts` pins the same for the section moves of a page turn.
     describe('a voice following what it reads to another section', () => {
-        it('lands on the sentence\'s page in a section no slot holds, and confirms no paint', async () => {
+        it('lands on the sentence\'s page in a section no slot holds, and tells of no landing', async () => {
             startPage();
             await openAtAsync(4, 2);
             postMessage.mockClear();
@@ -453,10 +448,10 @@ describe('the reader behind Flutter\'s routes', () => {
             await settleAsync();
 
             expect(findPlaceInView()).toEqual({ section: 8, page: 3 });
-            expect(listPostedOf('paintConfirmed')).toEqual([]);
+            expect(listPostedOf('navigationLanded')).toEqual([]);
         });
 
-        it('a page turn of the reader\'s own confirms the paint, as before', async () => {
+        it('a page turn of the reader\'s own tells of its landing', async () => {
             startPage();
             await openAtAsync(4, 2);
             postMessage.mockClear();
@@ -464,7 +459,7 @@ describe('the reader behind Flutter\'s routes', () => {
             send('nextPage');
             await settleAsync();
 
-            expect(listPostedOf('paintConfirmed').map((message) => message.data.cfi)).toEqual([buildCfiOf(4, 3)]);
+            expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(4, 3)]);
         });
     });
 

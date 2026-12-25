@@ -25,7 +25,7 @@ import type { FoliateActiveSectionLoadedListener } from '../../domain/repositori
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from '../../domain/repositories/FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from '../../domain/repositories/FoliatePageChangedListener';
-import type { FoliatePaintConfirmedListener } from '../../domain/repositories/FoliatePaintConfirmedListener';
+import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
@@ -60,7 +60,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _writingModeListener: FoliateWritingModeListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
     private _pageChangedListener: FoliatePageChangedListener | null = null;
-    private _paintConfirmedListener: FoliatePaintConfirmedListener | null = null;
+    private _navigationLandedListener: FoliateNavigationLandedListener | null = null;
     private _layoutSettledListener: FoliateLayoutSettledListener | null = null;
 
     /**
@@ -242,9 +242,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._pageChangedListener = listener;
     }
 
-    /** Sets who is told that a navigation painted. */
-    public setPaintConfirmedListener(listener: FoliatePaintConfirmedListener): void {
-        this._paintConfirmedListener = listener;
+    /** Sets who is told that a navigation landed. */
+    public setNavigationLandedListener(listener: FoliateNavigationLandedListener): void {
+        this._navigationLandedListener = listener;
     }
 
     /** Sets who is told that a re-layout settled. */
@@ -515,8 +515,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Navigates to [destination], falling back to the start of the book, and
      * resolves to whether [destination] was given and could not be resolved
-     * (a fresh book with no saved position is not that). The paint is
-     * confirmed either way.
+     * (a fresh book with no saved position is not that). The landing is
+     * told of either way.
      */
     public async goToStartAsync(destination: string | null): Promise<boolean> {
         let isDestinationUnresolved = false;
@@ -526,8 +526,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 () => this._findTextStart(),
                 () => this.view.init({ showTextStart: true }),
             ));
-            const cfi = this._currentCfi;
-            this._notifyPaintConfirmed(cfi);
+            this._notifyNavigationLanded(this._currentCfi);
         }
 
         // Realign a restored start-of-book page (Gotcha #13).
@@ -756,13 +755,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
-    /**
-     * Tells the layout-settled listener a re-layout settled, once the re-columnized content
-     * has committed to the compositor. Unlike the navigation moments this is
-     * not preceded by a `view.go*()` await — the reflow already happened
-     * (foliate re-lays out on the resize or the setter); the double-rAF wait
-     * alone confirms the new layout's paint is on screen.
-     */
+    /** Tells the layout-settled listener a re-layout settled. */
     private async _notifyLayoutSettledAsync(): Promise<void> {
         await this._layoutSettledListener?.onLayoutSettledAsync();
     }
@@ -1095,8 +1088,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         );
     }
 
-    private _notifyPaintConfirmed(cfi: string): void {
-        this._paintConfirmedListener?.onPaintConfirmed(cfi);
+    /**
+     * Tells the listener the page in view changed. The page itself can't tell
+     * when that is drawn: an animation frame runs before the drawing, and the
+     * WebView hands its frames on to the screen on a clock of its own. The
+     * host asks the WebView instead, once it hears of the landing.
+     */
+    private _notifyNavigationLanded(cfi: string): void {
+        this._navigationLandedListener?.onNavigationLanded(cfi);
     }
 
     /**
@@ -1186,8 +1185,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goLeft();
             }
         });
-        const cfi = this._currentCfi;
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1202,8 +1200,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goRight();
             }
         });
-        const cfi = this._currentCfi;
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1217,8 +1214,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.next();
             }
         });
-        const cfi = this._currentCfi;
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1451,15 +1447,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             console.log('[Goto] FAILED: empty destination');
             return false;
         }
-        // The paint is waited for out of the lock, as the turns do: a frame
-        // that never comes must not hold up the moves queued behind.
         const landedCfi = await this._jumpAsync(async () => (
             (await this._moveToDestinationAsync(destination)) ? this._currentCfi : null
         ));
         if (landedCfi === null) {
             return false;
         }
-        this._notifyPaintConfirmed(landedCfi);
+        this._notifyNavigationLanded(landedCfi);
         return true;
     }
 

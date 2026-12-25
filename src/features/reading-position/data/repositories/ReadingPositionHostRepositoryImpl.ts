@@ -1,7 +1,7 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { ReadingPositionStateEntity } from '../../domain/entities/ReadingPositionStateEntity';
 import type { ReadingPositionHostRepository } from '../../domain/repositories/ReadingPositionHostRepository';
-import { ReadingPositionPaintConfirmedDto } from '../data_transfer_objects/ReadingPositionPaintConfirmedDto';
+import { ReadingPositionNavigationLandedDto } from '../data_transfer_objects/ReadingPositionNavigationLandedDto';
 import { ReadingPositionStateDto } from '../data_transfer_objects/ReadingPositionStateDto';
 import { ReadingPositionWritingModeDto } from '../data_transfer_objects/ReadingPositionWritingModeDto';
 
@@ -31,8 +31,8 @@ export class ReadingPositionHostRepositoryImpl implements ReadingPositionHostRep
         ));
     }
 
-    sendPaintConfirmed(cfi: string): void {
-        this._flutterChannelDataSource.send('paintConfirmed', new ReadingPositionPaintConfirmedDto(cfi));
+    sendNavigationLanded(cfi: string): void {
+        this._flutterChannelDataSource.send('navigationLanded', new ReadingPositionNavigationLandedDto(cfi));
     }
 
     sendLayoutSettled(): void {

@@ -11,8 +11,8 @@ import { ReaderPage } from '../../../../support/ReaderPage';
  * `ReaderLayoutSettledService`: what the reader does once a re-layout has
  * settled. Written from the service's design: the
  * reading aid draws its readings again, the read-text judgements are dropped,
- * the read-aloud sentence is measured again, and `layoutSettled` follows one
- * more paint, even when the measurement fails.
+ * the read-aloud sentence is measured again, and `layoutSettled` follows,
+ * even when the measurement fails.
  */
 describe('ReaderLayoutSettledService', () => {
     const page = new ReaderPage();
@@ -34,8 +34,8 @@ describe('ReaderLayoutSettledService', () => {
         return jest.advanceTimersByTimeAsync(1000);
     }
 
-    it('the readings are drawn again, the judgements dropped, the sentence measured again, a paint '
-        + 'awaited, then layoutSettled sent', async () => {
+    it('the readings are drawn again, the judgements dropped, the sentence measured again, '
+        + 'then layoutSettled sent', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
         const heard: string[] = [];
@@ -43,9 +43,6 @@ describe('ReaderLayoutSettledService', () => {
         jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements').mockImplementation(() => { heard.push('forget'); });
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync').mockImplementation(async () => {
             heard.push('measure');
-        });
-        jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync').mockImplementation(async () => {
-            heard.push('paint');
         });
         page.sent.mockImplementation((route: string) => {
             if (route === 'layoutSettled') {
@@ -55,28 +52,7 @@ describe('ReaderLayoutSettledService', () => {
 
         await settleLayoutAsync();
 
-        // The bridge may wait for a paint of its own before it calls the runner; only what follows the measuring is the runner's.
-        expect(heard.slice(heard.indexOf('readings'))).toEqual(['readings', 'forget', 'measure', 'paint', 'layoutSettled']);
-    });
-
-    it('layoutSettled waits for the paint', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        page.sent.mockClear();
-        const pendingPaints: Array<() => void> = [];
-        jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync').mockImplementation(
-            () => new Promise<void>((resolve) => { pendingPaints.push(resolve); }),
-        );
-
-        await settleLayoutAsync();
-        expect(page.listSentOf('layoutSettled')).toHaveLength(0);
-
-        // Every paint the settle waits for, in turn, however many the bridge and the runner wait for.
-        for (let round = 0; round < 3; round += 1) {
-            pendingPaints.splice(0).forEach((paintDone) => paintDone());
-            await jest.advanceTimersByTimeAsync(10);
-        }
-
-        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
+        expect(heard).toEqual(['readings', 'forget', 'measure', 'layoutSettled']);
     });
 
     it('layoutSettled is still sent when measuring the sentence again fails', async () => {
@@ -84,12 +60,10 @@ describe('ReaderLayoutSettledService', () => {
         page.sent.mockClear();
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
             .mockRejectedValue(new TypeError('a bug of our own'));
-        const waitsForPaint = jest.spyOn(page.graph.foliateReaderRepository, 'waitForPaintCommitAsync');
 
         await settleLayoutAsync();
 
         expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
-        expect(waitsForPaint).toHaveBeenCalled();
     });
 
     it('a settle that fails to measure again still drops the judgements first', async () => {

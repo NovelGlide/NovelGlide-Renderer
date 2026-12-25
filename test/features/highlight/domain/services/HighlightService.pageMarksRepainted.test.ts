@@ -8,9 +8,9 @@ import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 
 /**
  * `HighlightService` sends `pageMarksRepainted` once a selection that went
- * away, or a highlight that was added, changed or removed, is painted: Flutter
+ * away, or a highlight that was added, changed or removed, is drawn: Flutter
  * takes its picture of the page again on it, and a message sent before the
- * paint would make it take the old page again.
+ * drawing would make it take the old page again.
  */
 
 const HIGHLIGHT = {
@@ -56,22 +56,15 @@ describe('HighlightService — pageMarksRepainted', () => {
         jest.restoreAllMocks();
     });
 
-    it('an added highlight is told of only after it is drawn and then painted', async () => {
+    it('an added highlight is told of only after it is drawn', async () => {
         const drawing = new HeldPromise();
-        const paint = new HeldPromise();
         view.addAnnotation.mockReturnValueOnce(drawing.promise);
-        reader.waitForPaintCommitAsync.mockReturnValueOnce(paint.promise);
 
         channel.receive('addHighlight', HIGHLIGHT);
         await flushPromisesAsync();
-        expect(reader.waitForPaintCommitAsync).not.toHaveBeenCalled();
-
-        drawing.resolve();
-        await flushPromisesAsync();
-        expect(reader.waitForPaintCommitAsync).toHaveBeenCalledTimes(1);
         expect(countRepaints()).toBe(0);
 
-        paint.resolve();
+        drawing.resolve();
         await flushPromisesAsync();
         expect(countRepaints()).toBe(1);
     });
@@ -137,17 +130,6 @@ describe('HighlightService — pageMarksRepainted', () => {
     it('a drawing that fails is reported, and the page is still told of', async () => {
         const error = new Error('draw failed');
         view.addAnnotation.mockRejectedValueOnce(error);
-
-        channel.receive('addHighlight', HIGHLIGHT);
-        await flushPromisesAsync();
-
-        expect(console.error).toHaveBeenCalledWith(error);
-        expect(countRepaints()).toBe(1);
-    });
-
-    it('a wait for the paint that fails is reported, and the page is still told of', async () => {
-        const error = new Error('paint failed');
-        reader.waitForPaintCommitAsync.mockRejectedValueOnce(error);
 
         channel.receive('addHighlight', HIGHLIGHT);
         await flushPromisesAsync();

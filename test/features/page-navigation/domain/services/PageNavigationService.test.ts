@@ -65,7 +65,7 @@ describe('PageNavigationService', () => {
 
         expect(page.findActiveView().goRight).toHaveBeenCalledTimes(1);
         expect(page.findActiveView().goLeft).toHaveBeenCalledTimes(1);
-        expect(page.listSentOf('paintConfirmed')).toHaveLength(2);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(2);
     });
 
     it('sends navigationFailed when goto finds no target, and keeps the page', async () => {
@@ -77,7 +77,7 @@ describe('PageNavigationService', () => {
         await page.graph.flutter.sendGotoAsync('nowhere.xhtml');
 
         expect(page.listSentOf('navigationFailed')).toEqual([['navigationFailed']]);
-        expect(page.listSentOf('paintConfirmed')).toHaveLength(0);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(0);
     });
 
     it('sends no navigationFailed when goto reaches its target', async () => {

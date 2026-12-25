@@ -68,8 +68,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `setSpreadMode` before `main`, and `BookOpenService` applies the cached settings
     between `open()` and `goTo`, so the first section lays out in the right
     column count.
-29. **rAF is suspended while the page is hidden**; `FoliateReaderRepositoryImpl.waitForPaintCommitAsync`
-    returns at once when `document.hidden`, or `paintConfirmed` stalls.
+29. **The page can't tell when it is drawn.** A `requestAnimationFrame`
+    callback runs before the drawing, never while the page is hidden, and the
+    WebView hands its frames on by a clock of its own. So the page only says that
+    a navigation landed (`navigationLanded`), a re-layout settled or the marks
+    changed, and the Dart package asks the WebView when that is drawn
+    (`dart/lib/src/webview_page/`). Never count frames for it, here or in
+    Flutter: a picture taken on a count can show the page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
     turns, voice follows and jumps (`gotoAsync`, in-text links) — runs in

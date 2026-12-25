@@ -30,8 +30,8 @@ class RecordingPageChangedListener extends RecordingListener {
     onPageChanged(...told: unknown[]): void { this.heard.push(told); }
 }
 
-class RecordingPaintConfirmedListener extends RecordingListener {
-    onPaintConfirmed(...told: unknown[]): void { this.heard.push(told); }
+class RecordingNavigationLandedListener extends RecordingListener {
+    onNavigationLanded(...told: unknown[]): void { this.heard.push(told); }
 }
 
 class RecordingLayoutSettledListener extends RecordingListener {
@@ -85,8 +85,8 @@ const MOMENTS: readonly MomentCase[] = [
     ),
     new MomentCase(
         'a paint was confirmed',
-        (bridge, listener) => bridge.setPaintConfirmedListener(listener),
-        () => new RecordingPaintConfirmedListener(),
+        (bridge, listener) => bridge.setNavigationLandedListener(listener),
+        () => new RecordingNavigationLandedListener(),
         async (page) => { await page.graph.foliateReaderRepository.turnPageRightAsync(); },
     ),
     new MomentCase(
