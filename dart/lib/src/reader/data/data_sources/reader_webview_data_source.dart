@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
@@ -34,7 +34,7 @@ abstract class ReaderWebViewDataSource {
   /// composites the WKWebView above the Flutter surface, so the page-turn
   /// animator cannot screenshot it via `RepaintBoundary.toImage()` and routes
   /// through this native `WKWebView.takeSnapshot` path instead.
-  Future<Uint8List?> captureViewportSnapshot();
+  Future<ui.Image?> captureViewportSnapshot();
 
   Stream<ReaderSetStateEntity> get onSetState;
 

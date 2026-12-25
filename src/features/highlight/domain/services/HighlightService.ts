@@ -387,8 +387,6 @@ export class HighlightService implements HighlightAnnotationListener {
         const reportedDrawings = drawings
             .map((drawing) => drawing.catch((error: unknown) => console.error(error)));
         Promise.all(reportedDrawings)
-            .then(() => this._foliateReaderRepository.waitForPaintCommitAsync())
-            .catch((error: unknown) => console.error(error))
             .then(() => this._finishUnpaintedChange())
             .catch((error: unknown) => console.error(error));
     }

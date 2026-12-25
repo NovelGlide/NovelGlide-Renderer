@@ -527,7 +527,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 () => this.view.init({ showTextStart: true }),
             ));
             const cfi = this._currentCfi;
-            await this.waitForPaintCommitAsync();
             this._notifyPaintConfirmed(cfi);
         }
 
@@ -765,7 +764,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * alone confirms the new layout's paint is on screen.
      */
     private async _notifyLayoutSettledAsync(): Promise<void> {
-        await this.waitForPaintCommitAsync();
         await this._layoutSettledListener?.onLayoutSettledAsync();
     }
 
@@ -1097,103 +1095,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         );
     }
 
-    /**
-     * Awaits the destination paint of the latest navigation. Used by every
-     * navigation method between its foliate `view.go*()` await and the
-     * paint-confirmed moment.
-     *
-     * It waits for two rAFs, not one, because of the order the browser
-     * runs a frame in.
-     *
-     * Per the HTML "Update the rendering" step (see WHATWG HTML "event loop
-     * processing model"), each `requestAnimationFrame` callback fires BEFORE that
-     * frame's paint, in this order per vsync:
-     *
-     *   tasks → microtasks → rAF callbacks
-     *     → style → layout → paint → compositor commit
-     *
-     * So a single rAF means "browser is about to paint", not "the new
-     * pixels are on screen". The double-rAF idiom waits one extra vsync,
-     * by which point the previous frame's paint has been composited and
-     * the pixels are confirmed visible:
-     *
-     *   T0  navigation await resolves; this helper registers rAF #1
-     *   T1  rAF #1 fires → style/layout/paint → compositor commit
-     *   T2  rAF #2 fires; T1's paint is now on screen
-     *
-     * Two ticks is the minimum spec-compliant guarantee. There is no
-     * `requestPostAnimationFrame` (WICG proposal, stalled, never shipped).
-     *
-     * It registers the rAFs on the outer window, not the iframe's, and that is
-     * enough.
-     *
-     * Foliate renders content in a same-origin iframe. Per HTML
-     * agent-cluster rules, same-origin parent + iframe share one event
-     * loop; "Update the rendering" services every fully active Document
-     * in the cluster within the SAME vsync step.
-     *
-     * So registering rAF on `iframe.contentWindow` would fire at the
-     * SAME tick as outer-window rAF — same guarantee, more verbose
-     * call site. Outer window is fine.
-     *
-     * WebKit (`Page::updateRendering` in `Source/WebCore/page/Page.cpp`) and
-     * Blink (`PageAnimator::ServiceScriptedAnimations` in
-     * `third_party/blink/renderer/core/page/page_animator.cc`) both drive
-     * every Document attached to the same Page within a single rendering
-     * update tick (current main; verify if you fork either engine).
-     *
-     * This wait and the host's own wait for a frame are serial, not redundant.
-     *
-     * This helper guarantees the WebView's compositor has committed the
-     * destination frame. It does NOT cover what Flutter does after that, and
-     * the two platforms capture the WebView differently.
-     *
-     * Android: Flutter samples the WebView through a TextureLayer. The full
-     * chain is:
-     *
-     *   browser paint → compositor commit          ← waitForPaintCommit
-     *     → SurfaceFlinger
-     *     → Flutter TextureLayer sample            ← endOfFrame on Flutter
-     *     → Flutter compositor commit                  side
-     *     → display
-     *
-     * The host therefore snapshots the WebView only after it has
-     * received paintConfirmed, and then waits one frame end AFTER it
-     * before taking the snapshot. The two waits are
-     * serial: each compositor has its own vsync and we need both to advance
-     * before the screenshot reflects the new content.
-     *
-     * iOS: the WebView is a native platform view above the Flutter surface,
-     * which `boundary.toImage` captures as a transparent hole. Flutter takes
-     * the snapshot with `WKWebView.takeSnapshot` instead, with no
-     * frame-end wait and no boundary snapshot.
-     *
-     * Call it only where the layout is stable: after foliate's
-     * `view.goLeft` / `goRight` / `next` / `goTo` / `init` resolves, or
-     * after a change that moves no layout (a highlight drawn or removed, a
-     * selection cleared).
-     * Style-only mutations (`setMaxColumnCount`, `setFontColor`,
-     * `setFontSize`, `setLineHeight`) are not navigation stable points and
-     * must not confirm a paint.
-     *
-     * On a hidden page it resolves at once, without waiting for a paint that
-     * won't come.
-     *
-     * While the page is hidden (screen locked / app backgrounded) the
-     * compositor is suspended and rAF never fires, so the double-rAF would
-     * hang until whatever timeout the caller has (gotcha #29). There is no
-     * paint to confirm while hidden, and the caller's `view.go*()` has
-     * already awaited the section load + layout, so the destination is ready
-     * — resolve immediately.
-     */
-    public async waitForPaintCommitAsync(): Promise<void> {
-        if (document.hidden) {
-            return;
-        }
-        await new Promise<number>((resolve) => { requestAnimationFrame(resolve); });
-        await new Promise<number>((resolve) => { requestAnimationFrame(resolve); });
-    }
-
     private _notifyPaintConfirmed(cfi: string): void {
         this._paintConfirmedListener?.onPaintConfirmed(cfi);
     }
@@ -1286,7 +1187,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
         });
         const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
         this._notifyPaintConfirmed(cfi);
     }
 
@@ -1303,7 +1203,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
         });
         const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
         this._notifyPaintConfirmed(cfi);
     }
 
@@ -1319,7 +1218,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
         });
         const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
         this._notifyPaintConfirmed(cfi);
     }
 
@@ -1561,7 +1459,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (landedCfi === null) {
             return false;
         }
-        await this.waitForPaintCommitAsync();
         this._notifyPaintConfirmed(landedCfi);
         return true;
     }

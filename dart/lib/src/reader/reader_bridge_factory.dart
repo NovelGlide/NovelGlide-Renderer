@@ -1,6 +1,5 @@
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source_impl.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_webview_repository_impl.dart';
@@ -11,12 +10,13 @@ import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_serve
 import 'package:novel_glide_renderer/src/reader/reader_bridge_bundle.dart';
 import 'package:novel_glide_renderer/src/web_server/data/data_sources/shelf_io_server_impl.dart';
 import 'package:novel_glide_renderer/src/web_server/data/repositories/web_server_repository_impl.dart';
+import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source_impl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// The one entry point to the package: builds the bridge to the renderer.
 ///
 /// Make one for the life of the app and call [createBundle] each time a book
-/// opens. The factory owns the local web server and the iOS native channels;
+/// opens. The factory owns the local web server and the native channels;
 /// the consumer supplies the one thing it alone can do, reading the open
 /// book's files, as a [ReaderBookEntryDataSource].
 class ReaderBridgeFactory {
@@ -27,8 +27,7 @@ class ReaderBridgeFactory {
       );
 
   final ReaderServerRepository _serverRepository;
-  final IosWebViewSnapshotDataSourceImpl _snapshotDataSource =
-      IosWebViewSnapshotDataSourceImpl();
+  final WebViewPageDataSourceImpl _pageDataSource = WebViewPageDataSourceImpl();
   final IosWebViewScrollLockDataSourceImpl _scrollLockDataSource =
       IosWebViewScrollLockDataSourceImpl();
   final IosWebViewSelectionMenuDataSourceImpl _selectionMenuDataSource =
@@ -42,7 +41,7 @@ class ReaderBridgeFactory {
     final WebViewController controller = WebViewController();
     final ReaderWebViewDataSourceImpl dataSource = ReaderWebViewDataSourceImpl(
       controller,
-      _snapshotDataSource,
+      _pageDataSource,
       _scrollLockDataSource,
       _selectionMenuDataSource,
     );

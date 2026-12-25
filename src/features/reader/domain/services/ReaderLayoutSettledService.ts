@@ -29,7 +29,6 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
         } finally {
             // Sent even when the measurement fails, or the page-turn
             // animation keeps the capture of the old layout.
-            await this._foliateReaderRepository.waitForPaintCommitAsync();
             this._readingPositionService.tellLayoutSettled();
         }
     }

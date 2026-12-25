@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
@@ -31,20 +31,22 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
+import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   factory ReaderWebViewDataSourceImpl(
     WebViewController controller,
-    IosWebViewSnapshotDataSource iosWebViewSnapshotDataSource,
+    WebViewPageDataSource webViewPageDataSource,
     IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource,
     IosWebViewSelectionMenuDataSource iosWebViewSelectionMenuDataSource, {
     bool isInspectable = kProfileMode,
   }) {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl._(
       controller,
-      iosWebViewSnapshotDataSource,
+      webViewPageDataSource,
     );
 
     controller.enableZoom(false);
@@ -88,10 +90,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     return instance;
   }
 
-  ReaderWebViewDataSourceImpl._(
-    this._controller,
-    this._iosWebViewSnapshotDataSource,
-  );
+  ReaderWebViewDataSourceImpl._(this._controller, this._webViewPageDataSource);
 
   static const String _channelName = 'appApi';
 
@@ -103,7 +102,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   static const Duration _renderTimeout = Duration(seconds: 20);
 
   final WebViewController _controller;
-  final IosWebViewSnapshotDataSource _iosWebViewSnapshotDataSource;
+  final WebViewPageDataSource _webViewPageDataSource;
 
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
@@ -268,7 +267,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   // Completer guard: a late loadDone can arrive after the render already
   // failed (loadFailed / timeout completed the completer) or after a retry
   // re-armed it — drop the stale signal, don't double-complete.
-  void _handleLoadDone(dynamic data) {
+  Future<void> _handleLoadDone(dynamic data) async {
+    // The host shows the page on it, so the page must be there to show.
+    await _waitForPaint();
     if (!_loadDoneCompleter.isCompleted) {
       _loadDoneCompleter.complete();
     }
@@ -291,13 +292,37 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     }
   }
 
-  void _handlePaintConfirmed(dynamic data) {
+  Future<void> _handlePaintConfirmed(dynamic data) async {
     if (data is Map<String, dynamic>) {
       final String? cfi = data['cfi'] as String?;
       if (cfi != null) {
-        _paintConfirmedStreamController.add(cfi);
+        await _waitForPaint();
+        // The reader can close while the paint is waited for.
+        if (!_paintConfirmedStreamController.isClosed) {
+          _paintConfirmedStreamController.add(cfi);
+        }
       }
     }
+  }
+
+  Future<void> _waitForPaint() async {
+    final int? webViewIdentifier = _webViewIdentifier;
+    if (webViewIdentifier != null) {
+      await _webViewPageDataSource.waitForPaint(
+        webViewIdentifier: webViewIdentifier,
+      );
+    }
+  }
+
+  /// What the native side finds the WebView by; null on a platform the package
+  /// has no native side for.
+  int? get _webViewIdentifier {
+    final Object platform = _controller.platform;
+    return switch (platform) {
+      WebKitWebViewController() => platform.webViewIdentifier,
+      AndroidWebViewController() => platform.webViewIdentifier,
+      _ => null,
+    };
   }
 
   void _handleSetSearchResultList(dynamic data) {
@@ -721,22 +746,13 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   }
 
   @override
-  Future<Uint8List?> captureViewportSnapshot() {
-    // WKWebView identifier is exposed only by the WebKit platform impl; off iOS
-    // the platform controller is not a WebKitWebViewController, so there is no
-    // native snapshot path and the caller falls back to
-    // RepaintBoundary.toImage().
-    if (_controller.platform is! WebKitWebViewController) {
-      return Future<Uint8List?>.value(null);
-    }
-
-    // Resolve the native identifier and delegate the snapshot.
-    final WebKitWebViewController webKitController =
-        _controller.platform as WebKitWebViewController;
-
-    return _iosWebViewSnapshotDataSource.takeSnapshot(
-      webViewIdentifier: webKitController.webViewIdentifier,
-    );
+  Future<ui.Image?> captureViewportSnapshot() async {
+    final int? webViewIdentifier = _webViewIdentifier;
+    return webViewIdentifier == null
+        ? null
+        : await _webViewPageDataSource.takeSnapshot(
+            webViewIdentifier: webViewIdentifier,
+          );
   }
 
   @override
