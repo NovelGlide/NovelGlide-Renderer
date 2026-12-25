@@ -130,7 +130,30 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(view.resolveNavigation).toHaveBeenCalledWith(END_CFI);
             expect(anchor).toHaveBeenCalledWith(doc);
             expect([range.endContainer, range.endOffset]).toEqual([second, 2]);
-            expect(draw).toHaveBeenCalledWith(expect.any(Function), { color: '#ff0' });
+            expect(draw).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ color: '#ff0' }));
+        });
+
+        it.each([
+            ['underline', '28'],
+            ['strikethrough', '20'],
+        ])('in vertical text %s runs down the column, not across it', (style, x) => {
+            const doc = buildFrameDocument('<p>甲乙</p>');
+            const view = new FakeAnnotationView(null);
+            const vertical = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
+            repository.listenAnnotations(view as unknown as View, buildListener(vertical));
+            // jsdom doesn't know writing-mode.
+            jest.spyOn(doc.defaultView!, 'getComputedStyle')
+                .mockReturnValue({ writingMode: 'vertical-rl' } as CSSStyleDeclaration);
+
+            const [drawFn, options] = askToDraw(view, doc, doc.createRange()).mock.calls[0];
+            const column = {
+                left: 10, right: 30, top: 5, bottom: 205, width: 20, height: 200,
+            };
+            const line = drawFn([column], options).querySelector('rect');
+
+            expect(line.getAttribute('x')).toBe(x);
+            expect(line.getAttribute('height')).toBe('200');
+            expect(line.getAttribute('width')).toBe('2');
         });
 
         it('with no document the range is drawn as given: the end is not looked for in one', () => {

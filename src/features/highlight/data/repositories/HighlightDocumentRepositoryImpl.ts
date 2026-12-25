@@ -116,6 +116,8 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         }
 
         const drawFn = STYLE_MAP[data.style] ?? Overlayer.highlight;
-        draw(drawFn, { color: data.color });
+        // foliate draws a line along the text only when told which way it runs.
+        const writingMode = doc?.defaultView?.getComputedStyle(doc.body).writingMode;
+        draw(drawFn, { color: data.color, writingMode });
     }
 }
