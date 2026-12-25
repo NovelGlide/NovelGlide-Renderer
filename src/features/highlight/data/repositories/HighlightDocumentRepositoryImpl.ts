@@ -20,6 +20,12 @@ const STYLE_MAP: Record<string, OverlayerDrawFn> = {
     strikethrough: Overlayer.strikethrough,
 };
 
+/** How far the lines that run beside the text reach into its box, in px. */
+const SIDE_LINE_WIDTHS: Record<string, number> = {
+    underline: 2,
+    squiggly: 3,
+};
+
 /** The elements that take a tap for themselves: what a tap acts on, and the pictures. */
 const TAP_TAKING_SELECTOR = `${SHARED_TAPPED_CONTROL_SELECTOR}, img, image`;
 
@@ -115,9 +121,38 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
             range.setEnd(endRange.endContainer, endRange.endOffset);
         }
 
-        const drawFn = STYLE_MAP[data.style] ?? Overlayer.highlight;
+        const drawFn = this._findDrawFn(view, doc, data.style);
         // foliate draws a line along the text only when told which way it runs.
         const writingMode = doc?.defaultView?.getComputedStyle(doc.body).writingMode;
         draw(drawFn, { color: data.color, writingMode });
+    }
+
+    /**
+     * How [style] is drawn in [doc]. foliate draws the lines beside vertical
+     * text on its right, where Chinese has the zhuyin, so in Chinese they go on
+     * the left, where such lines are set in print.
+     */
+    private _findDrawFn(view: View, doc: Document | null, style: string): OverlayerDrawFn {
+        const drawFn = STYLE_MAP[style] ?? Overlayer.highlight;
+        const lineWidth = SIDE_LINE_WIDTHS[style];
+        if (lineWidth === undefined || !this._isChinese(view, doc)) {
+            return drawFn;
+        }
+        return (rects, options) => drawFn(
+            options?.writingMode === 'vertical-rl'
+                ? Array.from(rects, ({ left, top, height }) => new DOMRect(
+                    left, top, lineWidth, height,
+                ))
+                : rects,
+            options,
+        );
+    }
+
+    /** By the file's own language, or else the book's. */
+    private _isChinese(view: View, doc: Document | null): boolean {
+        const bookLanguage = [view.book?.metadata?.language].flat()[0];
+        const fileLanguage = doc?.documentElement.lang ?? '';
+        const language = fileLanguage === '' ? bookLanguage : fileLanguage;
+        return language?.toLowerCase().startsWith('zh') ?? false;
     }
 }
