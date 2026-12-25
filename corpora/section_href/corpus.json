@@ -1,0 +1,69 @@
+{
+  "_comment": [
+    "Shared corpus for the chapter file names that cross the JS-Flutter bridge.",
+    "SSOT: owned by a consumer, used by BOTH test/shared/SharedSectionHrefResolver.test.ts",
+    "and the consumer's own test of the same mapping.",
+    "Never bundled into the renderer build.",
+    "",
+    "Schema: each case has {id, manifestHref, fileName, note}. `manifestHref` is the OPF manifest",
+    "`href` attribute value as the book writes it (after XML attribute decoding), with the package",
+    "document at OEBPS/content.opf. `fileName` is the name the Dart side holds for it, relative to",
+    "the package document: every %XX decoded. The Dart harness asserts the host's read-aloud mark names",
+    "the section OEBPS/<fileName>; the TS harness derives foliate's section id from `manifestHref`",
+    "the way foliate does and asserts SharedSectionHrefResolver maps it to OEBPS/<fileName> and back.",
+    "",
+    "Left out on purpose: a literal `%` before a reserved escape (`a%2526b.xhtml`), which foliate's",
+    "decodeURI makes indistinguishable from `a%26b.xhtml`, and a `%` before no hex digits, which",
+    "makes foliate's decodeURI throw and leaves the section unloadable in foliate itself."
+  ],
+  "cases": [
+    {
+      "id": "plain",
+      "manifestHref": "chapter_01.xhtml",
+      "fileName": "chapter_01.xhtml",
+      "note": "ASCII with no escape: every form is the same string."
+    },
+    {
+      "id": "cjk-raw",
+      "manifestHref": "第一章.xhtml",
+      "fileName": "第一章.xhtml",
+      "note": "Non-ASCII written raw, as most real EPUBs do."
+    },
+    {
+      "id": "cjk-escaped",
+      "manifestHref": "%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+      "fileName": "第二章.xhtml",
+      "note": "Non-ASCII written as UTF-8 escapes; decodeURI decodes them."
+    },
+    {
+      "id": "amp-raw",
+      "manifestHref": "q&a.xhtml",
+      "fileName": "q&a.xhtml",
+      "note": "A reserved character written raw stays raw in foliate's id."
+    },
+    {
+      "id": "amp-escaped",
+      "manifestHref": "r%26d.xhtml",
+      "fileName": "r&d.xhtml",
+      "note": "The same reserved character written as %26 stays %26 in foliate's id."
+    },
+    {
+      "id": "reserved-escapes",
+      "manifestHref": "a%23b%3Fc%3bd.xhtml",
+      "fileName": "a#b?c;d.xhtml",
+      "note": "#, ? and a lowercase %3b: decodeURI keeps every one of them escaped, as written."
+    },
+    {
+      "id": "space-escaped",
+      "manifestHref": "ch%201.xhtml",
+      "fileName": "ch 1.xhtml",
+      "note": "A non-reserved ASCII escape; decodeURI decodes it."
+    },
+    {
+      "id": "literal-percent-hex",
+      "manifestHref": "100%2541.xhtml",
+      "fileName": "100%41.xhtml",
+      "note": "A literal % before two hex digits: decoded once it must stay %41, never become A."
+    }
+  ]
+}
