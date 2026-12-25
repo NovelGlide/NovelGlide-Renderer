@@ -167,6 +167,17 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledTimes(1);
         });
 
+        it('a document whose frame is already gone is still drawn', () => {
+            const detached = document.implementation.createHTMLDocument();
+            const view = new FakeAnnotationView(null);
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+
+            const draw = askToDraw(view, detached, detached.createRange());
+
+            expect(detached.defaultView).toBeNull();
+            expect(draw).toHaveBeenCalledTimes(1);
+        });
+
         it('an end CFI that resolves to nothing leaves the range as given', () => {
             const doc = buildFrameDocument('<p>甲乙</p>');
             const text = doc.querySelector('p')!.firstChild as Text;
