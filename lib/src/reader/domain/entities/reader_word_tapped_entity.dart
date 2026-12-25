@@ -1,0 +1,96 @@
+import 'package:equatable/equatable.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
+
+/// Data sent from the WebView when the user single-taps a CJK or English word.
+///
+/// [surface] is the resolved lookup head-word — for Japanese, kuromoji's
+/// dictionary (基本) form so it matches JMdict's headword keying; for
+/// Chinese (v1, char-by-char) the single tapped Han character. [cfi]
+/// anchors the tapped token in the book; [rect] is the token's viewport
+/// bounding box for popover anchoring; [lang] is the resolved book language
+/// (`ja` / `zh`), which selects the dictionary partition.
+///
+/// [readingPerChar] / [reading] carry the renderer-resolved phonetic reading
+/// (from the reading map / tokenizer, not the dictionary pack) so the popover's
+/// download states can show the reading before any pack is downloaded:
+/// [readingPerChar] is the per-character zh reading (注音 for 繁 / symbol-pinyin
+/// for 簡), [reading] the whole-word ja katakana reading. Either is empty when
+/// the reading can't be resolved.
+///
+/// For English ([lang] [ReaderWordLanguage.english]), [surface] is the tapped
+/// word with plain apostrophes, no punctuation and no possessive `'s`, case
+/// kept; [compound] is the hyphenated word it is part of (`well-known`), empty
+/// when none; [wordsBefore] / [wordsAfter] are up to four words of its
+/// sentence on each side, normalized the same way, for phrase matching.
+class ReaderWordTappedEntity extends Equatable {
+  const ReaderWordTappedEntity({
+    required this.surface,
+    required this.cfi,
+    required this.lang,
+    required this.rect,
+    this.readingPerChar = const <String>[],
+    this.reading = '',
+    this.runs = const <ReaderRubyRunEntity>[],
+    this.compound = '',
+    this.wordsBefore = const <String>[],
+    this.wordsAfter = const <String>[],
+    this.sentence,
+  });
+
+  /// The resolved lookup surface (ja: dictionary form; zh: tapped char).
+  final String surface;
+
+  /// The EPUB CFI of the tapped token's character span.
+  final EpubCfi cfi;
+
+  /// The resolved language — selects the `ja` / `zh` / `en` dictionary.
+  final ReaderWordLanguage lang;
+
+  /// The tapped token's viewport bounding box (CSS px) for anchoring.
+  final ReaderRectEntity rect;
+
+  /// Per-character zh reading (注音 繁 / symbol-pinyin 簡); empty when unresolved.
+  final List<String> readingPerChar;
+
+  /// Whole-word ja katakana reading; empty when unresolved.
+  final String reading;
+
+  /// Renderer-computed ja display runs — the dictionary form aligned with
+  /// its own reading (per-kanji ruby); empty for zh / when unresolvable.
+  final List<ReaderRubyRunEntity> runs;
+
+  /// The whole hyphenated English word the tapped part belongs to; empty when
+  /// none, and for Chinese and Japanese.
+  final String compound;
+
+  /// Up to four words of the English sentence before the tapped one, nearest
+  /// last; empty for Chinese and Japanese.
+  final List<String> wordsBefore;
+
+  /// Up to four words of the English sentence after the tapped one, nearest
+  /// first; empty for Chinese and Japanese.
+  final List<String> wordsAfter;
+
+  /// The sentence the word is in, without the readings beside its characters;
+  /// null when it can't be told, such as for a tap on a reading.
+  final ReaderWordSentenceEntity? sentence;
+
+  @override
+  List<Object?> get props => <Object?>[
+    surface,
+    cfi,
+    lang,
+    rect,
+    readingPerChar,
+    reading,
+    runs,
+    compound,
+    wordsBefore,
+    wordsAfter,
+    sentence,
+  ];
+}
