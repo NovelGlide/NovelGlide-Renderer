@@ -26,5 +26,8 @@ declare module '@foliate/overlayer.js' {
         static squiggly: OverlayerDrawFn;
     }
 
-    type OverlayerDrawFn = (rects: DOMRectList, options?: Record<string, unknown>) => SVGElement;
+    type OverlayerDrawFn = (
+        rects: Iterable<DOMRect>,
+        options?: Record<string, unknown>,
+    ) => SVGElement;
 }
