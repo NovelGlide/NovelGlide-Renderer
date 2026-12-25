@@ -13,7 +13,8 @@ abstract class WebViewPageDataSource {
   /// nothing, and when the native side fails: whoever waits must go on.
   Future<void> waitForPaint({required int webViewIdentifier});
 
-  /// A picture of the visible part of what the page holds now, transparent
-  /// where the page is; null when none could be taken.
+  /// A picture of the visible part of what the WebView draws now, transparent
+  /// where the page is; null when none could be taken. It doesn't wait: after a
+  /// change to the page, wait with [waitForPaint] first.
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier});
 }

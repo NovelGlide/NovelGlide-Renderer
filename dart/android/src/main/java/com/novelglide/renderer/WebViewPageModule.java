@@ -10,12 +10,12 @@ import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi;
 
 /**
  * Answers the {@code novel_glide_renderer/webview_page} channel: {@code waitForPaint}
- * once what the page holds now is ready to be drawn, and {@code takeSnapshot} with a picture of
- * it.
+ * once what the page holds now is ready to be drawn, and {@code takeSnapshot} at once with a
+ * picture of what the WebView draws.
  *
- * <p>Both ask the WebView itself, through {@link WebView#postVisualStateCallback}. Counting frames,
- * in the page or in Flutter, can't tell: the page, the WebView and Flutter each draw on a clock of
- * their own, so a counted frame may still hold the page before.
+ * <p>The wait asks the WebView itself, through {@link WebView#postVisualStateCallback}. Counting
+ * frames, in the page or in Flutter, can't tell: the page, the WebView and Flutter each draw on a
+ * clock of their own, so a counted frame may still hold the page before.
  */
 final class WebViewPageModule implements MethodChannel.MethodCallHandler {
   private static final String CHANNEL_NAME = "novel_glide_renderer/webview_page";
@@ -56,17 +56,23 @@ final class WebViewPageModule implements MethodChannel.MethodCallHandler {
       return;
     }
 
+    if (isSnapshot) {
+      snapshotter.takeSnapshot(webView, result);
+    } else {
+      waitForPaint(webView, result);
+    }
+  }
+
+  private void waitForPaint(WebView webView, MethodChannel.Result result) {
+    final long tempStart = System.nanoTime(); // TEMP
     webView.postVisualStateCallback(
         ++lastRequestId,
         new WebView.VisualStateCallback() {
           @Override
           public void onComplete(long requestId) {
+            android.util.Log.i("NGSnapshot", "paintWaitUs=" + (System.nanoTime() - tempStart) / 1000); // TEMP
             // From here on, the WebView's next draw shows the state asked about.
-            if (isSnapshot) {
-              snapshotter.takeSnapshot(webView, result);
-            } else {
-              result.success(null);
-            }
+            result.success(null);
           }
         });
   }

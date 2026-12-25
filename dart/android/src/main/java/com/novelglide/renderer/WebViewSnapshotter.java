@@ -49,16 +49,18 @@ final class WebViewSnapshotter {
       return;
     }
 
+    final long startNanos = System.nanoTime(); // TEMP
     final ImageReader reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1);
     reader.setOnImageAvailableListener(
         (ImageReader source) -> {
+          final long availableNanos = System.nanoTime(); // TEMP
           final Map<String, Object> snapshot = readSnapshot(source);
+          android.util.Log.i("NGSnapshot", "availableUs=" + (availableNanos - startNanos) / 1000 + " copiedUs=" + (System.nanoTime() - startNanos) / 1000); // TEMP
           source.close();
           mainHandler.post(() -> result.success(snapshot));
         },
         readerHandler);
 
-    final long startNanos = System.nanoTime(); // TEMP
     final Surface surface = reader.getSurface();
     final Canvas canvas = surface.lockHardwareCanvas();
     try {

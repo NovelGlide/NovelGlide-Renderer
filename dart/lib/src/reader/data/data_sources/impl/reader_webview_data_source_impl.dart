@@ -207,9 +207,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         'setState': _handleSetState,
         'navigationLanded': _handleNavigationLanded,
         'layoutSettled': (dynamic _) =>
-            _layoutSettledStreamController.add(null),
+            _addOncePainted(_layoutSettledStreamController, null),
         'pageMarksRepainted': (dynamic _) =>
-            _pageMarksRepaintedStreamController.add(null),
+            _addOncePainted(_pageMarksRepaintedStreamController, null),
         'setSearchResultList': _handleSetSearchResultList,
         'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
         'imageClick': _handleImageClick,
@@ -298,12 +298,21 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     if (data is Map<String, dynamic>) {
       final String? cfi = data['cfi'] as String?;
       if (cfi != null) {
-        await _waitForPaint();
-        // The reader can close while the paint is waited for.
-        if (!_paintConfirmedStreamController.isClosed) {
-          _paintConfirmedStreamController.add(cfi);
-        }
+        await _addOncePainted(_paintConfirmedStreamController, cfi);
       }
+    }
+  }
+
+  /// Adds [event] once the page it tells of is ready to be drawn: whoever hears
+  /// it takes a picture of the page.
+  Future<void> _addOncePainted<T>(
+    StreamController<T> controller,
+    T event,
+  ) async {
+    await _waitForPaint();
+    // The reader can close while the paint is waited for.
+    if (!controller.isClosed) {
+      controller.add(event);
     }
   }
 

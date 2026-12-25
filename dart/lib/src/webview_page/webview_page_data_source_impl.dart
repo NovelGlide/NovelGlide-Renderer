@@ -46,6 +46,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
 
   @override
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
+    final Stopwatch tempStopwatch = Stopwatch()..start(); // TEMP
     final Map<Object?, Object?>? snapshot =
         await _invoke<Map<Object?, Object?>>(
           WebViewPageMethodEnum.takeSnapshot,
@@ -54,6 +55,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     if (snapshot == null) {
       return null;
     }
+    final int tempReceivedMs = tempStopwatch.elapsedMilliseconds; // TEMP
 
     // iOS answers with an encoded picture, Android with the bare pixels.
     final Uint8List? png = snapshot['png'] as Uint8List?;
@@ -71,7 +73,13 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
       ui.PixelFormat.rgba8888,
       imageCompleter.complete,
     );
-    return imageCompleter.future;
+    final ui.Image image = await imageCompleter.future;
+    // TEMP
+    LogSystem.debug(
+      'NGSnapshot receivedMs=$tempReceivedMs '
+      'decodedMs=${tempStopwatch.elapsedMilliseconds}',
+    );
+    return image;
   }
 
   /// Calls [method] on the WebView; null when the native side fails, which is
