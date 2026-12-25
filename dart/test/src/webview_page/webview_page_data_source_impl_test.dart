@@ -43,14 +43,17 @@ void main() {
   });
 
   group('waitForPaint', () {
+    Future<void> waitAndMark(void Function() onPainted) async {
+      await dataSource.waitForPaint(webViewIdentifier: 42);
+      onPainted();
+    }
+
     test('ends when the WebView says so, not before', () async {
       final Completer<Object?> paintCompleter = Completer<Object?>();
       answerWith(() => paintCompleter.future);
       bool isPainted = false;
 
-      final Future<void> waiting = dataSource
-          .waitForPaint(webViewIdentifier: 42)
-          .then((_) => isPainted = true);
+      final Future<void> waiting = waitAndMark(() => isPainted = true);
       await pumpEventQueue();
       expect(calls.single.method, 'waitForPaint');
       expect(calls.single.arguments, <String, int>{'identifier': 42});

@@ -996,9 +996,12 @@ void main() {
     test('a load ends only once its page is painted', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
       bool isLoaded = false;
-      final Future<void> loading = dataSource
-          .loadPage(Uri.parse('http://localhost:8080/'))
-          .then((_) => isLoaded = true);
+      Future<void> loadAsync() async {
+        await dataSource.loadPage(Uri.parse('http://localhost:8080/'));
+        isLoaded = true;
+      }
+
+      final Future<void> loading = loadAsync();
 
       sendMessage('loadDone');
       await pumpEventQueue();
