@@ -79,7 +79,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
-    turns, voice follows and jumps (`gotoAsync`) — runs in
+    turns, and jumps, voice follows and opening (`gotoAsync`) — runs in
     its page-move lock, released once the view lands. Every move a voice
     makes to follow what it reads goes through `FoliateReaderRepositoryImpl.followVoiceAsync`:
     one at a time, a later one taking over, and turned again only when the

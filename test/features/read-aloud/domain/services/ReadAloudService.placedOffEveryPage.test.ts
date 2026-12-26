@@ -130,7 +130,7 @@ class FakeFollowReaderRepository {
         this._follower.stop(voice);
     }
 
-    goToSectionAsync(target: unknown): Promise<void> {
+    gotoAsync(target: unknown): Promise<void> {
         return this.view.renderer.goTo(target);
     }
 }

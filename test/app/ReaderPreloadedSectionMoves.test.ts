@@ -4,6 +4,7 @@
 // (gotcha 30). The views are stateful foliate fakes, so a slot keeps the
 // section and page it was left at.
 
+import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import type { FlutterRouteCaller } from '../support/FlutterRouteCaller';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
@@ -1105,14 +1106,14 @@ describe('the reader page moves with preloaded sections', () => {
         await openAtAsync(4, 2);
         const from = sendCount();
 
-        await expect(bridge.gotoAsync(destination)).resolves.toBe(false);
+        await expect(bridge.gotoAsync(destination, FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2)]);
     });
 
     it.each([
-        ['a goto', (): Promise<unknown> => bridge.gotoAsync('nowhere.xhtml')],
+        ['a goto', (): Promise<unknown> => bridge.gotoAsync('nowhere.xhtml', FoliatePageMoveKindEnum.Jump)],
         ['a tapped link', (): Promise<unknown> => (
             findShownView().clickLink(findLinkInView('nowhere.xhtml'), 'nowhere.xhtml'))],
     ])('%s to a file the book does not hold reports the page it left the reader on, not the one the '
@@ -1135,7 +1136,7 @@ describe('the reader page moves with preloaded sections', () => {
         await openAtAsync(4, 2);
         findShownView().goTo.mockRejectedValueOnce(new Error('section refused'));
 
-        await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p2`)).resolves.toBe(false);
+        await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p2`, FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 
         expect(findPlace()).toEqual({ section: 4, page: 2 });
     });
@@ -1144,7 +1145,7 @@ describe('the reader page moves with preloaded sections', () => {
         ['reading on', (view: FoliateViewFake) => view.next, (): Promise<void> => bridge.turnPageForwardAsync()],
         ['the reader\'s turn', (view: FoliateViewFake) => view.goRight, (): Promise<void> => bridge.turnPageRightAsync()],
         ['a voice\'s turn to a section', (view: FoliateViewFake) => view.renderer!.goTo,
-            (): Promise<void> => bridge.goToSectionAsync({ index: 4, anchor: buildParagraphOn(3) })],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
     ])('%s that fails leaves no page moving, and the turn and jump after it run', async (
         _label,
         moverOf,
@@ -1171,9 +1172,9 @@ describe('the reader page moves with preloaded sections', () => {
         ['a turn right', (): Promise<void> => bridge.turnPageRightAsync()],
         ['reading on', (): Promise<void> => bridge.turnPageForwardAsync()],
         ['a voice\'s move within the section',
-            (): Promise<void> => bridge.goToSectionAsync({ index: 4, anchor: buildParagraphOn(3) })],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
         ['a voice\'s move to a section no slot holds',
-            (): Promise<void> => bridge.goToSectionAsync({ index: 8, anchor: buildParagraphOn(3) })],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 8, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
     ])('%s that fails midway rejects with its error and reports the page that stayed, once, and '
         + 'the next turn runs', async (_label, moveAsync) => {
         await openAtAsync(4, 2);
@@ -1206,7 +1207,7 @@ describe('the reader page moves with preloaded sections', () => {
         findSlotView(FoliateSlotRoleEnum.Next).renderer!.goTo.mockRejectedValueOnce(failure);
         const from = sendCount();
 
-        await expect(bridge.goToSectionAsync({ index: 5, anchor: buildParagraphOn(3) })).rejects.toBe(failure);
+        await expect(bridge.gotoAsync({ index: 5, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)).rejects.toBe(failure);
         await settleAsync();
 
         expect(findPlace()).toEqual({ section: 5, page: 1 });

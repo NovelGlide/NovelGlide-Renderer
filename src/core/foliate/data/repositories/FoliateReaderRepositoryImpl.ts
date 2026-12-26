@@ -576,7 +576,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const resolved = this._resolveWithFoliate(href);
         const destination = resolved !== null && resolved.index >= 0 ? href : null;
         // Nobody waits on a tap.
-        this.gotoAsync(destination).finally(() => {
+        this.gotoAsync(destination, FoliatePageMoveKindEnum.Jump).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1210,29 +1210,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Turns to [target] once the page moves already asked for have landed.
-     * foliate's `goTo` is not serialized (gotcha 30), so a voice that moves the
-     * reader on its own clock turns through here: a later turn can then never
-     * land before an earlier one. A section a slot holds READY is taken over
-     * rather than laid out again.
-     */
-    async goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
-            await this._goToTargetAsync(target);
-        });
-    }
-
-    /**
      * Section [target.index] at [target.anchor], taken over from a slot that
      * holds it READY, else reached with the paginator's `goTo` (see
-     * `_moveAsync`). Called under the page-move lock.
+     * `_moveAsync`). Resolves whether the reader landed there. Called under
+     * the page-move lock.
      */
-    private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<void> {
+    private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<boolean> {
         const anchor = target.anchor ?? null;
         if (await this._foliatePreloadDataSource.swapToSectionAsync(target.index, anchor)) {
-            return;
+            return true;
         }
-        await this._moveAsync(() => target, () => this.view.renderer.goTo(target));
+        return this._moveAsync(() => target, () => this.view.renderer.goTo(target));
     }
 
     /**
@@ -1404,7 +1392,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * is only seen while it has not landed.
      */
     private async _turnToVoiceTargetAsync(move: FoliateVoiceMoveEntity): Promise<void> {
-        await this.goToSectionAsync(move.target);
+        await this.gotoAsync(move.target, FoliatePageMoveKindEnum.Turn);
         await this._turnPagesForwardAsync(move.pagesOn);
     }
 
@@ -1427,19 +1415,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Navigates to [destination] (CFI, percentage, or href), and resolves to
-     * whether it could be reached. The listener is told once, also when it
-     * could not. A [destination] that is null or can't be reached leaves the
-     * reader where they are; [isOpening], as a book opens, it gives way to the
-     * start of the book, and the listener is told on the page the reader ends
-     * up on. When the move to the start
-     * rejects, so does this, and nothing is told.
+     * Navigates to [destination], and resolves to whether it could be reached.
+     * It is a CFI, a percentage or an href, or the section and anchor a voice
+     * reads at. A move to a section that throws rejects with that error, so the
+     * voice can tell. The listener is told once, also when [destination] could
+     * not be reached.
+     *
+     * A [destination] that is null or can't be reached leaves the reader where
+     * they are. As a book opens ([kind]), it gives way to the start of the
+     * book, and the listener is told on the page the reader ends up on. When
+     * the move to the start rejects, so does this, and nothing is told.
      */
-    async gotoAsync(destination: string | null, isOpening: boolean = false): Promise<boolean> {
-        const kind = isOpening ? FoliatePageMoveKindEnum.Opening : FoliatePageMoveKindEnum.Jump;
+    async gotoAsync(
+        destination: FoliateGoToTargetEntity | string | null,
+        kind: FoliatePageMoveKindEnum,
+    ): Promise<boolean> {
+        const isOpening = kind === FoliatePageMoveKindEnum.Opening;
         const hasReached = await this._movePageAsync(kind, async () => {
-            const hasLanded = destination !== null
-                && await this._moveToDestinationAsync(destination);
+            const hasLanded = await this._reachDestinationAsync(destination);
             if (!hasLanded && isOpening) {
                 await this._moveAsync(
                     () => this._findTextStart(),
@@ -1454,6 +1447,21 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             await this._realignStartPageAfterRestoreAsync();
         }
         return hasReached;
+    }
+
+    /**
+     * Moves the view to [destination] the way its kind of place is reached.
+     * Resolves whether the reader landed there; null is nowhere to go.
+     */
+    private async _reachDestinationAsync(
+        destination: FoliateGoToTargetEntity | string | null,
+    ): Promise<boolean> {
+        if (destination === null) {
+            return false;
+        }
+        return typeof destination === 'string'
+            ? this._moveToDestinationAsync(destination)
+            : this._goToTargetAsync(destination);
     }
 
     /**

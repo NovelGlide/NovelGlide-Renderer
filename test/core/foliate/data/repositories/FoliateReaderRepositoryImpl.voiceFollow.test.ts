@@ -42,7 +42,7 @@ class PageMoverFake {
         return this._moveAsync();
     }
 
-    goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
+    gotoAsync(target: FoliateGoToTargetEntity): Promise<void> {
         this.turnedTo.push(target.index);
         return this._moveAsync();
     }
@@ -83,8 +83,9 @@ class VoiceFollowingRepository extends FoliateReaderRepositoryImpl {
         return this._mover.turnPageForwardAsync();
     }
 
-    override goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
-        return this._mover.goToSectionAsync(target);
+    override async gotoAsync(target: FoliateGoToTargetEntity): Promise<boolean> {
+        await this._mover.gotoAsync(target);
+        return true;
     }
 }
 

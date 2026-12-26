@@ -37,7 +37,7 @@ export class FakeFoliateRenderer {
 
     atStart = false;
 
-    // `goToSectionAsync` turns the paginator through this; each case sets how its turns land.
+    // `gotoAsync` to a section turns the paginator through this; each case sets how its turns land.
     readonly goTo = jest.fn();
 
     render?: jest.Mock;

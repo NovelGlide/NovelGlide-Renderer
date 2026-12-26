@@ -112,7 +112,7 @@ export class PagedBookReaderRepository {
         return this._book.turnPageAsReaderAsync();
     }
 
-    goToSectionAsync(target: unknown): Promise<void> {
+    gotoAsync(target: unknown): Promise<void> {
         return this._book.moveAsync(() => this.view.renderer.goTo(target));
     }
 }
