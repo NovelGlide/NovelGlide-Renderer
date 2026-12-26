@@ -1578,7 +1578,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // longer exists), so a bare truthiness check would treat it as
             // resolved and goTo would silently land on a blank 0/0 page.
             // Require a real section index so an unresolvable target falls
-            // through to the section-id fallback and ultimately returns false.
+            // through to the section-id fallback, unless it is a link's, and
+            // ultimately returns false.
             //
             // Log the raw resolution so the stale-sentinel { index: -1 } stays
             // distinguishable from a genuine null/undefined miss; the branch
@@ -1593,7 +1594,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
 
             if (kind === FoliatePageMoveKindEnum.LinkJump) {
-                console.log('[Goto] FAILED: a link outside the reading order');
                 return false;
             }
 

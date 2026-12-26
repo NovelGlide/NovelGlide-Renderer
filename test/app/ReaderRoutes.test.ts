@@ -666,6 +666,15 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(findActiveView().goTo).toHaveBeenCalledWith(1);
         });
 
+        it('a link is not matched by file name, and resolves as not reached', async () => {
+            findActiveView().resolveNavigation.mockReturnValue(null);
+            findActiveView().book.sections = [new FakeBookSection('OEBPS/cover.xhtml')];
+
+            await expect(bridge.gotoAsync('cover.xhtml', FoliatePageMoveKindEnum.LinkJump)).resolves.toBe(false);
+
+            expect(findActiveView().goTo).not.toHaveBeenCalled();
+        });
+
         it('should fail when no section carries the file name', async () => {
             findActiveView().resolveNavigation.mockReturnValue(null);
             findActiveView().book.sections = [new FakeBookSection('OEBPS/cover.xhtml')];
