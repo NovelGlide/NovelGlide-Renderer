@@ -420,7 +420,7 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(findPlaceInView()).toEqual({ section: 4, page: 2 });
         });
 
-        it('a tapped link that is no footnote takes the reader to its target, which Flutter is not asked to confirm',
+        it('a tapped link that is no footnote takes the reader to its target and tells Flutter of the landing once',
             async () => {
                 startPage();
                 await openAtAsync(4, 1);
@@ -433,14 +433,14 @@ describe('the reader behind Flutter\'s routes', () => {
 
                 expect(findPlaceInView()).toEqual({ section: 5, page: 3 });
                 expect(listPostedOf('footnoteClick')).toEqual([]);
-                expect(listPostedOf('navigationLanded')).toEqual([]);
+                expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(5, 3)]);
             });
     });
 
-    // A voice that follows into a preloaded section takes the slot over and tells
-    // of no landing either: `ReaderRoutes.test.ts` pins the same for the section moves of a page turn.
+    // A voice's move tells of its landing once, as a page turn of the reader's own does:
+    // `ReaderPreloadedSectionMoves.test.ts` pins the same when it takes over a preloaded section.
     describe('a voice following what it reads to another section', () => {
-        it('lands on the sentence\'s page in a section no slot holds, and tells of no landing', async () => {
+        it('lands on the sentence\'s page in a section no slot holds, and tells of the landing once', async () => {
             startPage();
             await openAtAsync(4, 2);
             postMessage.mockClear();
@@ -449,7 +449,7 @@ describe('the reader behind Flutter\'s routes', () => {
             await settleAsync();
 
             expect(findPlaceInView()).toEqual({ section: 8, page: 3 });
-            expect(listPostedOf('navigationLanded')).toEqual([]);
+            expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(8, 3)]);
         });
 
         it('a page turn of the reader\'s own tells of its landing', async () => {

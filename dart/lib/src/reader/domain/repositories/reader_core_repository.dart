@@ -184,8 +184,11 @@ abstract class ReaderCoreRepository {
   /// empty on a page no entry covers, this always names the section shown.
   Stream<String> get onCurrentSection;
 
-  /// Emits the CFI of a navigation once the page holds the place it went to. The
-  /// WebView may not have drawn it yet; a picture of it waits for that by
+  /// Emits the CFI of the page in view once a navigation is over: a page turn,
+  /// a voice's follow, a tapped link's jump or a [goTo]. A turn, a follow or a
+  /// link's jump that failed emits too, with the page then in view; a [goTo]
+  /// that can't reach its target doesn't ([onNavigationFailed] tells of it).
+  /// The WebView may not have drawn it yet; a picture of it waits for that by
   /// itself. Use as the gate signal for post-nav overlay clear / recapture.
   Stream<String> get onNavigationLanded;
 

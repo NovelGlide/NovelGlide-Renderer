@@ -592,7 +592,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this._goToHrefAsync(href)).finally(() => {
+        this._jumpAsync(() => this._followHrefAsync(href)).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1195,7 +1195,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goLeft();
             }
         });
-        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1210,7 +1209,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goRight();
             }
         });
-        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1224,7 +1222,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.next();
             }
         });
-        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1277,6 +1274,19 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         return isReopened;
     }
 
+    /**
+     * Goes to [href], an in-text link's target, and tells the listener once
+     * that is over, also when it failed. Told under the page-move lock, so the
+     * CFI is where this jump left the reader.
+     */
+    private async _followHrefAsync(href: string): Promise<void> {
+        try {
+            await this._goToHrefAsync(href);
+        } finally {
+            this._notifyNavigationLanded(this._currentCfi);
+        }
+    }
+
     /** Goes to [href], an in-text link's target, with foliate's `goTo` where it can. */
     private async _goToHrefAsync(href: string): Promise<void> {
         const resolved = this.view.resolveNavigation(href);
@@ -1299,7 +1309,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Runs [turn], a page turn or a voice's follow, once every move of the
      * view asked for before it has landed; it counts as {@link isPageMoving}
-     * from when it is asked for until it lands.
+     * from when it is asked for until it lands. The listener is told once it
+     * is over, also when [turn] failed: a host holding something back for the
+     * landing would otherwise wait for ever.
      */
     private async _turnPageAsync(turn: () => Promise<unknown>): Promise<void> {
         this._pendingTurnCount++;
@@ -1309,6 +1321,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         } finally {
             this._pendingTurnCount--;
             this._pageMoveMutex.release();
+            // In the same step as the release: the next move cannot have
+            // changed the CFI yet.
+            this._notifyNavigationLanded(this._currentCfi);
         }
     }
 
