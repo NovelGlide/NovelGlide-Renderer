@@ -33,7 +33,7 @@ dependencies:
   shelf: ^1.4.1
   webview_flutter: ^4.8.0
   # Direct for `webViewIdentifier`, which the native side finds the WebView by.
-  webview_flutter_android: ^4.10.0
+  webview_flutter_android: ^4.13.0
   webview_flutter_wkwebview: ^3.26.0
 
 dev_dependencies:

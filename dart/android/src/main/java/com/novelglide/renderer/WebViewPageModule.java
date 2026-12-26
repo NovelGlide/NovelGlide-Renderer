@@ -3,7 +3,6 @@ package com.novelglide.renderer;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -21,14 +20,13 @@ import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi;
 final class WebViewPageModule implements MethodChannel.MethodCallHandler {
   private static final String CHANNEL_NAME = "novel_glide_renderer/webview_page";
 
-  private final FlutterEngine engine;
+  private final FlutterPluginBinding binding;
   private final MethodChannel channel;
   private final WebViewSnapshotter snapshotter;
   private long lastRequestId = 0;
 
-  @SuppressWarnings("deprecation") // webview_flutter's external API asks for the engine.
   WebViewPageModule(@NonNull FlutterPluginBinding binding) {
-    engine = binding.getFlutterEngine();
+    this.binding = binding;
     channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL_NAME);
     channel.setMethodCallHandler(this);
     snapshotter = new WebViewSnapshotter(binding.getTextureRegistry());
@@ -81,7 +79,7 @@ final class WebViewPageModule implements MethodChannel.MethodCallHandler {
       return null;
     }
     final WebView webView =
-        WebViewFlutterAndroidExternalApi.getWebView(engine, identifier.longValue());
+        WebViewFlutterAndroidExternalApi.getWebView(binding, identifier.longValue());
     if (webView == null) {
       result.error("PAGE_NO_WEBVIEW", "no WebView for the given identifier", null);
     }
