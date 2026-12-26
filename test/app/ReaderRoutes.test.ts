@@ -1751,7 +1751,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 // Arrange: no destination → BookOpenService falls into init() branch.
                 mockRenderer.atStart = true;
 
-                // destination: null is falsy, so gotoAsync is skipped entirely.
+                // With no destination, the book opens at its start.
                 await flutter.sendMainAsync({ destination: null });
 
                 expect(mockRenderer.scrollToAnchor).toHaveBeenCalledTimes(1);

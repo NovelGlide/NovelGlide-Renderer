@@ -38,18 +38,18 @@ abstract class ReaderWebViewDataSource {
   Stream<ReaderSetStateEntity> get onSetState;
 
   /// Emits the CFI of the page in view once a navigation is over, also one that
-  /// failed. The WebView may not
-  /// have drawn it yet; [captureViewportSnapshot] waits for that by itself.
-  /// Unlike [onSetState], this fires only for nav code paths (`nextPage` /
-  /// `prevPage` / `goto` / a voice's follow / a tapped link), not for resize /
-  /// fonts.ready / setSpreadMode reflows. Use this as the gate signal for
-  /// post-navigation overlay clear / recapture.
+  /// failed. The WebView may not have drawn it yet; [captureViewportSnapshot]
+  /// waits for that by itself. Unlike [onSetState], this fires only for nav
+  /// code paths (`nextPage` / `prevPage` / `goto` / a voice's follow / a tapped
+  /// link / the opening of a book), not for resize / fonts.ready /
+  /// setSpreadMode reflows. Use this as the gate signal for post-navigation
+  /// overlay clear / recapture.
   Stream<String> get onNavigationLanded;
 
   /// Emits once the renderer's `#container` has stopped resizing and the
   /// layout is re-columnized. Carries no payload — the consumer
   /// reads the current page identity itself. The complement of
-  /// [onNavigationLanded]: that one means "a navigation landed", this one
+  /// [onNavigationLanded]: that one means "a navigation is over", this one
   /// means "the viewport changed and the layout re-settled".
   ///
   /// They are separate routes because their cache policies are opposite — a

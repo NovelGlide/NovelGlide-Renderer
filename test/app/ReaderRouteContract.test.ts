@@ -300,6 +300,18 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(listPostedOf('loadDone')).toHaveLength(1);
         });
 
+        it('an empty saved position opens the start, and Flutter hears of no failure', async () => {
+            startPage();
+
+            send('main', { destination: '' });
+            await settleAsync();
+
+            expect(findPlaceInView()).toEqual({ section: 0, page: 1 });
+            expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(0, 1)]);
+            expect(listPostedOf('navigationFailed')).toEqual([]);
+            expect(listPostedOf('loadDone')).toHaveLength(1);
+        });
+
         it('ReadAloudService hears of the book after the settings cached before main are applied and before the '
             + 'reader navigates', async () => {
             startPage();

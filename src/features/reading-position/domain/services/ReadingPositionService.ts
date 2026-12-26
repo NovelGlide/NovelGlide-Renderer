@@ -10,8 +10,8 @@ import type { FoliateWritingModeListener } from '../../../../core/foliate/domain
 /**
  * Tells Flutter where the reader is and when it has moved: `setState`,
  * `setWritingMode`, `navigationLanded` and `layoutSettled`. It registers no
- * route; the bridge tells it of the writing mode, the position and a
- * landed navigation, and the layout-settled runner asks it for `layoutSettled`.
+ * route; the bridge tells it of the writing mode, the position and the
+ * end of a navigation, and the layout-settled runner asks it for `layoutSettled`.
  */
 export class ReadingPositionService implements
     FoliateWritingModeListener, FoliatePositionListener, FoliateNavigationLandedListener {
@@ -94,7 +94,7 @@ export class ReadingPositionService implements
 
     /**
      * Tells Flutter a re-layout settled. Deliberately NOT `navigationLanded`: that
-     * route means "a navigation landed" and its consumers must not clobber a
+     * route means "a navigation is over" and its consumers must not clobber a
      * fresher cached frame, whereas after a re-layout the cached frame is stale
      * by definition and must be replaced. Two meanings, two routes — a shared
      * route with a discriminator would push that fork into every consumer.

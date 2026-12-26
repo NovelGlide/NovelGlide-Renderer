@@ -1047,6 +1047,13 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
     });
 
+    it('a book opened with no saved position is not logged as a failed goto', async () => {
+        await flutter.sendMainAsync({ destination: null });
+
+        expect(findPlace()).toEqual({ section: 0, page: 1 });
+        expect(consoleSpies[0].mock.calls.filter(([message]) => String(message).startsWith('[Goto]'))).toEqual([]);
+    });
+
     it.each([
         ['a file the book does not hold', 'nowhere.xhtml'],
         ['no destination', ''],
@@ -1060,18 +1067,24 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2)]);
     });
 
-    it('a goto that fails with a turn queued behind it still reports the page it left the reader on', async () => {
-        await openAtAsync(4, 2);
-        const release = findShownView().renderer!.holdNextMove();
+    it.each([
+        ['a goto', (): Promise<unknown> => bridge.gotoAsync('nowhere.xhtml')],
+        ['a tapped link', (): Promise<unknown> => (
+            findShownView().clickLink(findLinkInView('nowhere.xhtml'), 'nowhere.xhtml'))],
+    ])('%s to a file the book does not hold reports the page it left the reader on, not the one the '
+        + 'turn queued behind it goes to', async (_label, jumpAsync) => {
+        // The turn takes over the preloaded next section, so the page changes
+        // as soon as the turn starts.
+        await openAtAsync(4, 4);
         const from = sendCount();
 
-        const jump = bridge.gotoAsync('nowhere.xhtml');
+        const jump = jumpAsync();
         const turn = bridge.turnPageRightAsync();
-        release();
         await jump;
         await turn;
+        await settleAsync();
 
-        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 4), buildCfiOf(5, 1)]);
     });
 
     it('a goto whose jump fails resolves false', async () => {

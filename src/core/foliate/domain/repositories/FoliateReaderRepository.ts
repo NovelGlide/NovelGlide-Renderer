@@ -43,7 +43,7 @@ export interface FoliateReaderRepository {
     /** Sets who is told that the page in view changed. */
     setPageChangedListener(listener: FoliatePageChangedListener): void;
 
-    /** Sets who is told that a navigation landed. */
+    /** Sets who is told that a navigation is over. */
     setNavigationLandedListener(listener: FoliateNavigationLandedListener): void;
 
     /** Sets who is told that a jump to a tapped link's target starts and ends. */

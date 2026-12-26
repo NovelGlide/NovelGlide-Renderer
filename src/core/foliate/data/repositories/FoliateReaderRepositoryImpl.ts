@@ -244,7 +244,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._pageChangedListener = listener;
     }
 
-    /** Sets who is told that a navigation landed. */
+    /** Sets who is told that a navigation is over. */
     public setNavigationLandedListener(listener: FoliateNavigationLandedListener): void {
         this._navigationLandedListener = listener;
     }

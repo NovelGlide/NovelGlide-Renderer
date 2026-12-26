@@ -71,7 +71,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
 29. **The page can't tell when it is drawn.** A `requestAnimationFrame`
     callback runs before the drawing, never while the page is hidden, and the
     WebView hands its frames on by a clock of its own. So the page only says that
-    a navigation landed (`navigationLanded`), a re-layout settled or the marks
+    a navigation is over (`navigationLanded`), a re-layout settled or the marks
     changed, which the Dart package passes on at once. What needs the page drawn
     is a picture of it, and `takeSnapshot` waits for that by itself: the native
     side asks the WebView (`dart/lib/src/webview_snapshot/`). Never count
