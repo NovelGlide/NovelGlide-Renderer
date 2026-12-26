@@ -1047,7 +1047,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
     });
 
-    it('a book whose start can\'t be shown is told as a failed load, not as a navigation that is over', async () => {
+    it('a book whose move to the start rejects is told as a failed load, not as a navigation that is over', async () => {
         findShownView().init.mockRejectedValueOnce(new Error('start refused'));
         const from = sendCount();
 

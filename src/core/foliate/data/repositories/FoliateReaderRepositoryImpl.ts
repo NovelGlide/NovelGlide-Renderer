@@ -525,7 +525,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * (a fresh book with no saved position is not that). The listener is
      * told once, on the page the reader ends up on: never of a [destination]
      * that failed, since the start of the book is still to come. When the
-     * start can't be shown either, this rejects and nothing is told.
+     * move to the start rejects, so does this, and nothing is told.
      */
     public async goToStartAsync(destination: string | null): Promise<boolean> {
         const isDestinationUnresolved = await this._jumpAsync(async () => {

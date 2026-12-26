@@ -67,6 +67,7 @@ describe('BookOpenService', () => {
 
         expect(page.listSentOf('loadFailed')).toHaveLength(1);
         expect(page.listSentOf('loadDone')).toHaveLength(0);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(0);
     });
 
     it('a failed opening chapter and a position nowhere to be found are told in this order: '
