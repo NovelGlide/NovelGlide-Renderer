@@ -37,8 +37,8 @@ abstract class ReaderWebViewDataSource {
 
   Stream<ReaderSetStateEntity> get onSetState;
 
-  /// Emits the CFI of the page in view once a navigation is over, also a page
-  /// turn, a voice's follow or a link's jump that failed. The WebView may not
+  /// Emits the CFI of the page in view once a navigation is over, also one that
+  /// failed. The WebView may not
   /// have drawn it yet; [captureViewportSnapshot] waits for that by itself.
   /// Unlike [onSetState], this fires only for nav code paths (`nextPage` /
   /// `prevPage` / `goto` / a voice's follow / a tapped link), not for resize /

@@ -68,7 +68,7 @@ describe('PageNavigationService', () => {
         expect(page.listSentOf('navigationLanded')).toHaveLength(2);
     });
 
-    it('sends navigationFailed when goto finds no target, and keeps the page', async () => {
+    it('sends navigationFailed when goto finds no target, keeps the page, and tells that the navigation is over', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
         page.findActiveView().resolveNavigation.mockReturnValue(null);
@@ -77,7 +77,7 @@ describe('PageNavigationService', () => {
         await page.graph.flutter.sendGotoAsync('nowhere.xhtml');
 
         expect(page.listSentOf('navigationFailed')).toEqual([['navigationFailed']]);
-        expect(page.listSentOf('navigationLanded')).toHaveLength(0);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(1);
     });
 
     it('sends no navigationFailed when goto reaches its target', async () => {

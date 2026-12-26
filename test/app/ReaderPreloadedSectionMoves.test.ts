@@ -1027,8 +1027,8 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
     });
 
-    it('a Dart goto whose jump fails tells Flutter navigation failed, reports no landing, and '
-        + 'lets the next turn run', async () => {
+    it('a Dart goto whose jump fails tells Flutter navigation failed, reports the page that '
+        + 'stayed before the jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
         active.goTo.mockRejectedValueOnce(new Error('section refused'));
@@ -1038,14 +1038,40 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(listSentSince(from).filter(([route]) => route === 'navigationFailed'))
             .toEqual([['navigationFailed']]);
-        expect(listJumpsSince(from)).toEqual(['jumpEnded']);
+        expect(listJumpAndLandingsSince(from)).toEqual([`navigationLanded ${buildCfiOf(4, 2)}`, 'jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
-        expect(navigationLandedSince(from)).toEqual([]);
 
         await bridge.turnPageRightAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
-        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
+    });
+
+    it.each([
+        ['a file the book does not hold', 'nowhere.xhtml'],
+        ['no destination', ''],
+    ])('a goto to %s reports the page that stayed, once', async (_label, destination) => {
+        await openAtAsync(4, 2);
+        const from = sendCount();
+
+        await expect(bridge.gotoAsync(destination)).resolves.toBe(false);
+
+        expect(findPlace()).toEqual({ section: 4, page: 2 });
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2)]);
+    });
+
+    it('a goto that fails with a turn queued behind it still reports the page it left the reader on', async () => {
+        await openAtAsync(4, 2);
+        const release = findShownView().renderer!.holdNextMove();
+        const from = sendCount();
+
+        const jump = bridge.gotoAsync('nowhere.xhtml');
+        const turn = bridge.turnPageRightAsync();
+        release();
+        await jump;
+        await turn;
+
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
     });
 
     it('a goto whose jump fails resolves false', async () => {

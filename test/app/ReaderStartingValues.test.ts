@@ -627,7 +627,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             await expect(bridge.gotoAsync('epubcfi(/6/4)')).resolves.toBe(false);
 
             expect(log).toHaveBeenCalledWith('[Goto] FAILED with error:', cause);
-            expect(listSentOf('navigationLanded')).toHaveLength(0);
+            expect(listSentOf('navigationLanded')).toHaveLength(1);
         });
 
         it('logs the CFI a landed navigation carries', async () => {

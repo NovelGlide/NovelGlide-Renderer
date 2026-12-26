@@ -522,19 +522,23 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Navigates to [destination], falling back to the start of the book, and
      * resolves to whether [destination] was given and could not be resolved
-     * (a fresh book with no saved position is not that). The landing is
-     * told of either way.
+     * (a fresh book with no saved position is not that). The listener is
+     * told once, on the page the reader ends up on: never of a [destination]
+     * that failed, since the start of the book is still to come.
      */
     public async goToStartAsync(destination: string | null): Promise<boolean> {
-        let isDestinationUnresolved = false;
-        if (!destination || !(await this.gotoAsync(destination))) {
-            isDestinationUnresolved = Boolean(destination);
-            await this._jumpAsync(() => this._moveAsync(
-                () => this._findTextStart(),
-                () => this.view.init({ showTextStart: true }),
-            ));
+        const isDestinationUnresolved = await this._jumpAsync(async () => {
+            const hasLanded = destination !== null
+                && await this._moveToDestinationAsync(destination);
+            if (!hasLanded) {
+                await this._moveAsync(
+                    () => this._findTextStart(),
+                    () => this.view.init({ showTextStart: true }),
+                );
+            }
             this._notifyNavigationLanded(this._currentCfi);
-        }
+            return !hasLanded && Boolean(destination);
+        });
 
         // Realign a restored start-of-book page (Gotcha #13).
         await this._realignStartPageAfterRestoreAsync();
@@ -1460,22 +1464,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * Navigates to target position (CFI, percentage, or href).
-     * Returns true on success, false on failure.
+     * Returns true on success, false on failure. The listener is told either
+     * way, under the page-move lock, so the CFI is where this jump left the
+     * reader.
      */
     async gotoAsync(destination: string): Promise<boolean> {
-        console.log('[Goto] called, destination:', destination);
-        if (!destination) {
-            console.log('[Goto] FAILED: empty destination');
-            return false;
-        }
-        const landedCfi = await this._jumpAsync(async () => (
-            (await this._moveToDestinationAsync(destination)) ? this._currentCfi : null
-        ));
-        if (landedCfi === null) {
-            return false;
-        }
-        this._notifyNavigationLanded(landedCfi);
-        return true;
+        return this._jumpAsync(async () => {
+            const hasLanded = await this._moveToDestinationAsync(destination);
+            this._notifyNavigationLanded(this._currentCfi);
+            return hasLanded;
+        });
     }
 
     /**
@@ -1504,6 +1502,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * whether it could be resolved.
      */
     private async _moveToDestinationAsync(destination: string): Promise<boolean> {
+        console.log('[Goto] called, destination:', destination);
+        if (!destination) {
+            console.log('[Goto] FAILED: empty destination');
+            return false;
+        }
         try {
             const resolved = this._resolveWithFoliate(destination);
             // Check if foliate-js can resolve this target before calling goTo,
