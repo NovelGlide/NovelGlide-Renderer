@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the native side does for the Dart `WebViewSnapshotDataSource`. The Dart
-/// and Java interfaces of the same name have the same methods, one for one:
+/// and Kotlin interfaces of the same name have the same methods, one for one:
 /// change all three together.
 ///
 /// Each `completion` is called once, on the main thread.

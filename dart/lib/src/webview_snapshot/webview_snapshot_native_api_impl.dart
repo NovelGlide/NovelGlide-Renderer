@@ -4,7 +4,7 @@ import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_nativ
 
 /// Calls the native side over its channel. The names and arguments the channel
 /// carries are written only here and in `WebViewSnapshotNativeApiChannel`, its
-/// Java and Swift counterpart.
+/// Kotlin and Swift counterpart.
 class WebViewSnapshotNativeApiImpl implements WebViewSnapshotNativeApi {
   final MethodChannel _methodChannel = const MethodChannel(
     'novel_glide_renderer/webview_snapshot',

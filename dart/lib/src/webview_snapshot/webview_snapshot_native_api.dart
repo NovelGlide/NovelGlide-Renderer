@@ -1,6 +1,6 @@
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_dto.dart';
 
-/// What the native side does for [WebViewSnapshotDataSource]. The Java and
+/// What the native side does for [WebViewSnapshotDataSource]. The Kotlin and
 /// Swift interfaces of the same name have the same methods, one for one: change
 /// all three together.
 ///
