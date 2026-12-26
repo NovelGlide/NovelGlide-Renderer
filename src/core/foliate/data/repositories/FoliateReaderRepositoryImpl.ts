@@ -1101,10 +1101,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * slot, landing where foliate's turn lands: the first page going forward,
      * the last going back (`paginator.#turnPage`). Every turn of a
      * fixed-layout file lands on another spread, so is at the edge. Where no
-     * slot holds that section READY, a turn onto a file laid out the other way
-     * goes through the one way in (foliate's own turn stops at such a file, and
-     * `FixedLayout` skips the reflowed files between its spreads); any other
-     * goes through [turnInView], which lays the section out again.
+     * slot holds that section READY, a book that mixes the two layouts turns
+     * from or onto a fixed-layout file through the one way in (foliate's own
+     * turn stops at such a file, and `FixedLayout` skips the reflowed files
+     * between its spreads); any other turn goes through [turnInView], which
+     * lays the section out again.
      */
     private async _turnPageAsync(
         direction: FoliateTurnDirectionEnum,
@@ -1129,7 +1130,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (hasSwapped) {
             return;
         }
-        // A book of one layout turns through foliate.
         if (target !== null && this._isMixedLayoutBook
             && (this.isFixedLayout || this.isFixedLayoutSection(target))) {
             await this._goToTargetAsync({ index: target, anchor });
