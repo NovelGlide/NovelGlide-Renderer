@@ -29,6 +29,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
     silent no-op**, and the WebView's width settles after first layout, so a
     restored first page sits off-centre. Re-anchor a start-of-section restore
     to fraction `0` (`_realignStartPageAfterRestoreAsync`).
+    A jump into another section can end the same way: a stale CFI or a hidden
+    element never scrolls, and the new section stays where the previous
+    `#anchor` put it (no page at all for a range of the old document, the last
+    page after a turn back into a section). `_goToResolvedPlaceAsync` goes to
+    the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
     aid can be turned on after `loadDone` and fetches `dict/` from it.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:

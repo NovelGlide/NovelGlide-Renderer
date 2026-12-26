@@ -1268,6 +1268,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (this._isInOtherLayout(target)) {
             return this._reopenViewAsync(target);
         }
+        // A section taking another's place opens where the anchor of the last
+        // move points, and foliate leaves it there when it can't scroll to
+        // [destination] (gotcha 13). Going to its start first makes that page 1.
+        const shownIndex = this.findShownSectionIndex();
+        if (!this.isFixedLayout && shownIndex !== null && shownIndex !== target.index) {
+            await this.view.renderer.goTo({ index: target.index });
+        }
         await this.view.goTo(destination);
         return true;
     }
