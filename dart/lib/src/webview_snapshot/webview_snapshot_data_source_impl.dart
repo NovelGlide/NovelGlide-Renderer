@@ -18,28 +18,72 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
   final WebViewSnapshotNativeApi _nativeApi;
 
   @override
-  Future<void> waitForPaint({required int webViewIdentifier}) =>
-      _askWhileInSight<void>(
-        () => _nativeApi.waitForPaint(webViewIdentifier: webViewIdentifier),
+  Future<void> waitForPaint({required int webViewIdentifier}) async {
+    if (_isAppInSight) {
+      await _waitUnlessHidden<void>(
+        _nativeApi.waitForPaint(webViewIdentifier: webViewIdentifier),
       );
+    }
+  }
 
-  /// What [ask] answers, or null without waiting for it when the app is out of
-  /// sight or leaves it meanwhile: a WebView draws nothing there, so the answer
-  /// may only come once the app is back. [onAbandoned] gets the answer nobody
-  /// waits for any more.
-  Future<T?> _askWhileInSight<T>(
-    Future<T?> Function() ask, {
-    void Function(Future<T?> lateAnswer)? onAbandoned,
-  }) async {
-    if (_isAppOutOfSight) {
-      return null;
+  @override
+  Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
+    await _waitUntilAppInSight();
+    final Future<WebViewSnapshotDto?> answer = _nativeApi.takeSnapshot(
+      webViewIdentifier: webViewIdentifier,
+    );
+    final (
+      :bool isHidden,
+      value: WebViewSnapshotDto? snapshot,
+    ) = await _waitUnlessHidden<WebViewSnapshotDto>(
+      answer,
+      onAbandoned: () => unawaited(_releaseLateTexture(answer)),
+    );
+    return isHidden
+        ? takeSnapshot(webViewIdentifier: webViewIdentifier)
+        : _decodeSnapshot(snapshot);
+  }
+
+  /// Whether the app is where a WebView draws: out of sight it draws nothing,
+  /// and may only answer once the app is back.
+  bool get _isAppInSight {
+    switch (WidgetsBinding.instance.lifecycleState) {
+      case AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        return false;
+      case AppLifecycleState.resumed || AppLifecycleState.inactive || null:
+        return true;
+    }
+  }
+
+  Future<void> _waitUntilAppInSight() async {
+    if (_isAppInSight) {
+      return;
     }
 
-    final Future<T?> answer = ask();
+    final Completer<void> inSightCompleter = Completer<void>();
+    final AppLifecycleListener lifecycleListener = AppLifecycleListener(
+      onStateChange: (_) {
+        if (_isAppInSight && !inSightCompleter.isCompleted) {
+          inSightCompleter.complete();
+        }
+      },
+    );
+    await inSightCompleter.future;
+    lifecycleListener.dispose();
+  }
+
+  /// What [answer] brings, or `isHidden` when the app leaves sight first.
+  /// [onAbandoned] is called when nobody waits for the answer any more.
+  Future<({bool isHidden, T? value})> _waitUnlessHidden<T>(
+    Future<T?> answer, {
+    void Function()? onAbandoned,
+  }) async {
     final Completer<T?> hiddenCompleter = Completer<T?>();
     final AppLifecycleListener lifecycleListener = AppLifecycleListener(
       onHide: () {
-        onAbandoned?.call(answer);
+        onAbandoned?.call();
         hiddenCompleter.complete();
       },
     );
@@ -49,51 +93,32 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
         answer,
         onTimeout: () {
           if (!hiddenCompleter.isCompleted) {
-            onAbandoned?.call(answer);
+            onAbandoned?.call();
           }
         },
       ),
     ]);
     lifecycleListener.dispose();
-    return value;
+    return (isHidden: hiddenCompleter.isCompleted, value: value);
   }
 
-  bool get _isAppOutOfSight {
-    switch (WidgetsBinding.instance.lifecycleState) {
-      case AppLifecycleState.hidden ||
-          AppLifecycleState.paused ||
-          AppLifecycleState.detached:
-        return true;
-      case AppLifecycleState.resumed || AppLifecycleState.inactive || null:
-        return false;
-    }
-  }
-
-  @override
-  Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
-    final WebViewSnapshotDto? snapshot =
-        await _askWhileInSight<WebViewSnapshotDto>(
-          () => _nativeApi.takeSnapshot(webViewIdentifier: webViewIdentifier),
-          onAbandoned: (Future<WebViewSnapshotDto?> lateAnswer) =>
-              unawaited(_releaseLateTexture(lateAnswer)),
-        );
-    return switch (snapshot) {
-      WebViewSnapshotDto(png: final Uint8List png) => await _decodePng(png),
-      WebViewSnapshotDto(
-        textureId: final int textureId,
-        width: final int width,
-        height: final int height,
-      ) =>
-        await _drawTexture(textureId, width, height),
-      WebViewSnapshotDto(
-        pixels: final Uint8List pixels,
-        width: final int width,
-        height: final int height,
-      ) =>
-        await _decodePixels(pixels, width, height),
-      _ => null,
-    };
-  }
+  Future<ui.Image?> _decodeSnapshot(WebViewSnapshotDto? snapshot) async =>
+      switch (snapshot) {
+        WebViewSnapshotDto(png: final Uint8List png) => await _decodePng(png),
+        WebViewSnapshotDto(
+          textureId: final int textureId,
+          width: final int width,
+          height: final int height,
+        ) =>
+          await _drawTexture(textureId, width, height),
+        WebViewSnapshotDto(
+          pixels: final Uint8List pixels,
+          width: final int width,
+          height: final int height,
+        ) =>
+          await _decodePixels(pixels, width, height),
+        _ => null,
+      };
 
   /// What iOS answers with.
   Future<ui.Image> _decodePng(Uint8List png) async {

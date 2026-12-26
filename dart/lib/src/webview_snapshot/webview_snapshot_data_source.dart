@@ -18,7 +18,7 @@ abstract class WebViewSnapshotDataSource {
   /// the page is. It is taken once the page is ready to be drawn, so it never
   /// shows the page before.
   ///
-  /// Null when none could be taken, and while the app is out of sight, where a
-  /// WebView draws nothing.
+  /// While the app is out of sight a WebView draws nothing, so the picture waits
+  /// until the app is back. Null when none could be taken.
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier});
 }

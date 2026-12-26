@@ -221,18 +221,49 @@ void main() {
       });
     });
 
-    test('asks nothing and is null while the app is out of sight', () async {
-      answerWith(() => Completer<Object?>().future);
-      moveAppTo(<AppLifecycleState>[AppLifecycleState.hidden]);
+    test('waits for the app to be back while it is out of sight', () async {
+      answerWith(
+        () async => <String, Object>{'width': 2, 'height': 1, 'textureId': 7},
+      );
+      moveAppTo(<AppLifecycleState>[
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
 
-      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+      final Future<ui.Image?> taking = dataSource.takeSnapshot(
+        webViewIdentifier: 1,
+      );
+      await pumpEventQueue();
       expect(calls, isEmpty);
+
+      moveAppTo(<AppLifecycleState>[AppLifecycleState.hidden]);
+      await pumpEventQueue();
+      expect(calls, isEmpty);
+
+      moveAppTo(<AppLifecycleState>[
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      final ui.Image? picture = await taking;
+      addTearDown(picture!.dispose);
+      expect((picture.width, picture.height), (2, 1));
     });
 
-    test('is null when the app is hidden meanwhile, and the texture that lands '
-        'later is given back', () async {
-      final Completer<Object?> snapshotCompleter = Completer<Object?>();
-      answerWith(() => snapshotCompleter.future);
+    test('is taken again when the app was hidden meanwhile, and the texture '
+        'that lands later is given back', () async {
+      final List<Completer<Object?>> snapshotCompleters =
+          <Completer<Object?>>[];
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        MethodCall call,
+      ) async {
+        calls.add(call);
+        if (call.method != 'takeSnapshot') {
+          return null;
+        }
+        final Completer<Object?> snapshotCompleter = Completer<Object?>();
+        snapshotCompleters.add(snapshotCompleter);
+        return snapshotCompleter.future;
+      });
 
       final Future<ui.Image?> taking = dataSource.takeSnapshot(
         webViewIdentifier: 1,
@@ -243,20 +274,30 @@ void main() {
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
       ]);
-      expect(await taking, isNull);
-      expect(calls.single.method, 'takeSnapshot');
+      await pumpEventQueue();
+      expect(snapshotCompleters, hasLength(1));
 
-      snapshotCompleter.complete(<String, Object>{
+      moveAppTo(<AppLifecycleState>[AppLifecycleState.inactive]);
+      await pumpEventQueue();
+      expect(snapshotCompleters, hasLength(2));
+
+      snapshotCompleters.first.complete(<String, Object>{
         'width': 2,
         'height': 1,
         'textureId': 7,
       });
       await pumpEventQueue();
-      expect(calls.map((MethodCall call) => call.method), <String>[
-        'takeSnapshot',
-        'releaseSnapshot',
-      ]);
+      expect(calls.last.method, 'releaseSnapshot');
       expect(calls.last.arguments, <String, int>{'textureId': 7});
+
+      snapshotCompleters.last.complete(<String, Object>{
+        'width': 3,
+        'height': 1,
+        'textureId': 8,
+      });
+      final ui.Image? picture = await taking;
+      addTearDown(picture!.dispose);
+      expect((picture.width, picture.height), (3, 1));
     });
 
     test('is null when the WebView has no size', () async {
