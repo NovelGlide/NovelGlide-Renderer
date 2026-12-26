@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source_impl.dart';
 
+import '../../helpers/log_capture.dart';
+
 /// Coverage for [WebViewSnapshotDataSourceImpl]: the native side is mocked
 /// through the binary messenger, so a channel or an argument that is renamed
 /// on the Dart side only fails here.
@@ -15,6 +17,7 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
   late WebViewSnapshotDataSourceImpl dataSource;
   late List<MethodCall> calls;
+  late LogCapture logs;
 
   void answerWith(Future<Object?> Function() answer) {
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
@@ -28,9 +31,11 @@ void main() {
   setUp(() {
     dataSource = WebViewSnapshotDataSourceImpl();
     calls = <MethodCall>[];
+    logs = LogCapture()..start();
   });
 
   tearDown(() {
+    logs.stop();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
   });
 
@@ -78,20 +83,25 @@ void main() {
       expect((picture.width, picture.height), (3, 2));
     });
 
-    test('is null when the native side answers with no picture', () async {
-      answerWith(() async => null);
+    for (final (String reason, Object? Function() answer)
+        in <(String, Object? Function())>[
+          ('the native side answers with no picture', () => null),
+          (
+            'the native side fails',
+            () => throw PlatformException(code: 'SNAPSHOT_FAILED'),
+          ),
+        ]) {
+      test('is null and logged when $reason', () async {
+        answerWith(() async => answer());
 
+        expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+        expect(logs.contains('WebView snapshot failed'), isTrue);
+      });
+    }
+
+    test('is null and logged when the platform has no native side', () async {
       expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
-    });
-
-    test('is null when the native side fails', () async {
-      answerWith(() async => throw PlatformException(code: 'SNAPSHOT_FAILED'));
-
-      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
-    });
-
-    test('is null when the platform has no native side', () async {
-      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+      expect(logs.contains('WebView snapshot failed'), isTrue);
     });
 
     test('can be taken again after one that failed', () async {

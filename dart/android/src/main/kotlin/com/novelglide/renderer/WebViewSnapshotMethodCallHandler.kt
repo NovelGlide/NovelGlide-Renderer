@@ -48,12 +48,20 @@ internal class WebViewSnapshotMethodCallHandler(
             }
         dataSource.takeSnapshot(webViewIdentifier.toLong()) { answer ->
             answer.fold(
-                onSuccess = { bitmap ->
-                    answerExecutor.execute { result.success(toChannelValue(bitmap)) }
-                },
-                onFailure = { error -> result.error("SNAPSHOT_FAILED", error.toString(), null) },
+                onSuccess = { bitmap -> answerExecutor.execute { sendPixels(bitmap, result) } },
+                onFailure = { error -> sendError(error, result) },
             )
         }
+    }
+
+    /** Running out of memory costs the picture, not the app. */
+    private fun sendPixels(bitmap: Bitmap, result: MethodChannel.Result) {
+        runCatching { toChannelValue(bitmap) }
+            .fold(onSuccess = result::success, onFailure = { error -> sendError(error, result) })
+    }
+
+    private fun sendError(error: Throwable, result: MethodChannel.Result) {
+        result.error("SNAPSHOT_FAILED", error.toString(), null)
     }
 
     /** The pixels of [bitmap], which is let go of. */

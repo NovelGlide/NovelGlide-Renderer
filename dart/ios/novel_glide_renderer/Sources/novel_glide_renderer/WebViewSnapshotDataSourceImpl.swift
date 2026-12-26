@@ -18,7 +18,7 @@ final class WebViewSnapshotDataSourceImpl: WebViewSnapshotDataSource {
 
   /// The pictures still to be answered with. Main thread only, like all of the
   /// state here.
-  private var pendingRequests: [SnapshotRequest] = []
+  private var pendingRequests: [WebViewSnapshotRequest] = []
 
   /// Kept from the notifications rather than read when asked: while the app
   /// comes back, `applicationState` still says `background`.
@@ -33,12 +33,18 @@ final class WebViewSnapshotDataSourceImpl: WebViewSnapshotDataSource {
       name: UIApplication.didEnterBackgroundNotification,
       object: nil
     )
-    notificationCenter.addObserver(
-      self,
-      selector: #selector(onAppCameBack),
-      name: UIApplication.willEnterForegroundNotification,
-      object: nil
-    )
+    // The second is for an app that says `background` while it launches.
+    for name in [
+      UIApplication.willEnterForegroundNotification,
+      UIApplication.didBecomeActiveNotification,
+    ] {
+      notificationCenter.addObserver(
+        self,
+        selector: #selector(onAppCameBack),
+        name: name,
+        object: nil
+      )
+    }
   }
 
   func takeSnapshot(
@@ -49,10 +55,10 @@ final class WebViewSnapshotDataSourceImpl: WebViewSnapshotDataSource {
       forIdentifier: webViewIdentifier,
       withPluginRegistrar: registrar
     ) else {
-      completion(.failure(SnapshotError.webViewGone))
+      completion(.failure(WebViewSnapshotError.webViewGone))
       return
     }
-    let request = SnapshotRequest(webView: webView)
+    let request = WebViewSnapshotRequest(webView: webView)
     request.onAnswer = { [weak self] answered, answer in
       self?.pendingRequests.removeAll { $0 === answered }
       completion(answer)
@@ -77,7 +83,7 @@ final class WebViewSnapshotDataSourceImpl: WebViewSnapshotDataSource {
   }
 }
 
-private enum SnapshotError: LocalizedError {
+private enum WebViewSnapshotError: LocalizedError {
   case webViewGone
   case nothingDrawn
 
@@ -94,12 +100,12 @@ private enum SnapshotError: LocalizedError {
 /// One picture asked for. Leaving the app cancels the attempt at it, and coming
 /// back starts another one from the beginning, so the time away doesn't count
 /// towards `attemptLimit`.
-private final class SnapshotRequest {
+private final class WebViewSnapshotRequest {
   /// No drawing takes this long; it only keeps a hung web view from holding up
   /// the reader.
   private static let attemptLimit: TimeInterval = 2
 
-  var onAnswer: ((SnapshotRequest, Result<UIImage, Error>) -> Void)?
+  var onAnswer: ((WebViewSnapshotRequest, Result<UIImage, Error>) -> Void)?
 
   private let webView: WKWebView
 
@@ -114,7 +120,7 @@ private final class SnapshotRequest {
 
   func startAttempt() {
     let giveUp = DispatchWorkItem { [weak self] in
-      self?.finish(.failure(SnapshotError.nothingDrawn))
+      self?.finish(.failure(WebViewSnapshotError.nothingDrawn))
     }
     self.giveUp = giveUp
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.attemptLimit, execute: giveUp)
@@ -131,7 +137,7 @@ private final class SnapshotRequest {
       if let image = image {
         self.finish(.success(image))
       } else {
-        self.finish(.failure(error ?? SnapshotError.nothingDrawn))
+        self.finish(.failure(error ?? WebViewSnapshotError.nothingDrawn))
       }
     }
   }

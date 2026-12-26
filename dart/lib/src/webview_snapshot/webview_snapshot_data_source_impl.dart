@@ -22,15 +22,23 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
           });
       return await _decodeSnapshot(snapshot);
     } on PlatformException catch (e, st) {
-      LogSystem.warning('WebView snapshot failed', error: e, stackTrace: st);
-      return null;
+      _logFailure(e, st);
     } on MissingPluginException catch (e, st) {
-      LogSystem.warning('WebView channel missing', error: e, stackTrace: st);
-      return null;
+      _logFailure(e, st);
+    } on FormatException catch (e, st) {
+      _logFailure(e, st);
     }
+    // The caller goes on without a picture, and may ask for another.
+    return null;
   }
 
-  Future<ui.Image?> _decodeSnapshot(Map<Object?, Object?>? snapshot) async =>
+  void _logFailure(Exception error, StackTrace stackTrace) => LogSystem.warning(
+    'WebView snapshot failed',
+    error: error,
+    stackTrace: stackTrace,
+  );
+
+  Future<ui.Image> _decodeSnapshot(Map<Object?, Object?>? snapshot) async =>
       switch (snapshot) {
         {'png': final Uint8List png} => await _decodePng(png),
         {
@@ -39,7 +47,7 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
           'height': final int height,
         } =>
           await _decodePixels(pixels, width, height),
-        _ => null,
+        _ => throw const FormatException('Unknown WebView snapshot'),
       };
 
   /// What iOS answers with.

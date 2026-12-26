@@ -36,8 +36,11 @@ internal class WebViewSnapshotDataSourceImpl(
     /** The pictures still to be answered with. Main thread only, like all of the state here. */
     private val pendingRequests = mutableSetOf<SnapshotRequest>()
 
-    /** Activities out of sight. A WebView in one of them draws nothing. */
+    private val startedActivities = mutableSetOf<Activity>()
     private val stoppedActivities = mutableSetOf<Activity>()
+
+    /** Assumed until an activity stops: those started before the plugin was attached are unknown. */
+    private var isAppInSight = true
 
     init {
         application.registerActivityLifecycleCallbacks(this)
@@ -45,6 +48,7 @@ internal class WebViewSnapshotDataSourceImpl(
 
     fun dispose() {
         application.unregisterActivityLifecycleCallbacks(this)
+        startedActivities.clear()
         stoppedActivities.clear()
         pendingRequests.forEach(SnapshotRequest::cancelAttempt)
         pendingRequests.clear()
@@ -59,22 +63,35 @@ internal class WebViewSnapshotDataSourceImpl(
         }
         val request = SnapshotRequest(webView, onAnswer)
         pendingRequests.add(request)
-        if (stoppedActivities.none(request::isShownIn)) {
+        if (isInSight(request)) {
             request.startAttempt()
         }
     }
 
     // ── Leaving and coming back ───────────────────────────────────────────
 
+    /** A WebView draws nothing while its activity is stopped, or while the whole app is. */
+    private fun isInSight(request: SnapshotRequest): Boolean =
+        isAppInSight && stoppedActivities.none(request::isShownIn)
+
     override fun onActivityStopped(activity: Activity) {
+        startedActivities.remove(activity)
         stoppedActivities.add(activity)
-        pendingRequests.filter { it.isShownIn(activity) }.forEach(SnapshotRequest::cancelAttempt)
+        isAppInSight = startedActivities.isNotEmpty()
+        pendingRequests.filterNot(::isInSight).forEach(SnapshotRequest::cancelAttempt)
     }
 
+    /**
+     * The activity that starts may be a new one: the system can destroy the one that was left
+     * while the engine, and the WebView with it, lives on.
+     */
     override fun onActivityStarted(activity: Activity) {
-        if (stoppedActivities.remove(activity)) {
-            pendingRequests.filter { it.isShownIn(activity) }.forEach(SnapshotRequest::startAttempt)
-        }
+        stoppedActivities.remove(activity)
+        startedActivities.add(activity)
+        isAppInSight = true
+        pendingRequests
+            .filter { isInSight(it) && !it.isAttemptUnderWay }
+            .forEach(SnapshotRequest::startAttempt)
     }
 
     override fun onActivityDestroyed(activity: Activity) {
@@ -99,6 +116,9 @@ internal class WebViewSnapshotDataSourceImpl(
         private val webView: WebView,
         private val onAnswer: (Result<Bitmap>) -> Unit,
     ) {
+        var isAttemptUnderWay = false
+            private set
+
         /** Tells the attempt under way from a cancelled one, whose callbacks may still come. */
         private var attemptId = 0L
 
@@ -113,6 +133,7 @@ internal class WebViewSnapshotDataSourceImpl(
             activity.window.decorView === webView.rootView
 
         fun startAttempt() {
+            isAttemptUnderWay = true
             mainHandler.postDelayed(giveUp, ATTEMPT_LIMIT_MS)
             finishOnError {
                 webView.postVisualStateCallback(
@@ -129,6 +150,7 @@ internal class WebViewSnapshotDataSourceImpl(
         }
 
         fun cancelAttempt() {
+            isAttemptUnderWay = false
             attemptId++
             mainHandler.removeCallbacks(giveUp)
             // On the thread that may be reading from it.
