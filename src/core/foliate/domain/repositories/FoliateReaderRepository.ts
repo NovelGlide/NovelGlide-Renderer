@@ -175,6 +175,7 @@ export interface FoliateReaderRepository {
         destination: FoliateGoToTargetEntity | string | null,
         kind: FoliatePageMoveKindEnum.FollowVoice
             | FoliatePageMoveKindEnum.Jump
+            | FoliatePageMoveKindEnum.LinkJump
             | FoliatePageMoveKindEnum.Opening,
     ): Promise<boolean>;
 

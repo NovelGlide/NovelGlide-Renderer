@@ -570,13 +570,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         e.preventDefault();
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
-        // A link to a file outside the reading order leaves the reader where
-        // they are: matching by file name or fraction, as for a place the host
-        // names, could land in the wrong chapter.
-        const resolved = this._resolveWithFoliate(href);
-        const destination = resolved !== null && resolved.index >= 0 ? href : null;
         // Nobody waits on a tap.
-        this.gotoAsync(destination, FoliatePageMoveKindEnum.Jump).finally(() => {
+        this.gotoAsync(href, FoliatePageMoveKindEnum.LinkJump).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1319,7 +1314,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         destination: FoliateGoToTargetEntity | string | null,
     ): Promise<boolean> {
         const isOpening = kind === FoliatePageMoveKindEnum.Opening;
-        const isPending = !isOpening && kind !== FoliatePageMoveKindEnum.Jump;
+        const isPending = kind === FoliatePageMoveKindEnum.FollowVoice || this._isTurn(kind);
         if (isPending) {
             this._pendingTurnCount++;
         }
@@ -1342,6 +1337,15 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
     }
 
+    /** Whether a move of [kind] turns one page, and so has no destination. */
+    private _isTurn(kind: FoliatePageMoveKindEnum): kind is FoliatePageMoveKindEnum.TurnLeft
+        | FoliatePageMoveKindEnum.TurnRight
+        | FoliatePageMoveKindEnum.TurnForward {
+        return kind === FoliatePageMoveKindEnum.TurnLeft
+            || kind === FoliatePageMoveKindEnum.TurnRight
+            || kind === FoliatePageMoveKindEnum.TurnForward;
+    }
+
     /**
      * The move {@link _movePageAsync} makes once it is its turn. As a book
      * opens, a [destination] that can't be reached gives way to the start of
@@ -1351,13 +1355,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         kind: FoliatePageMoveKindEnum,
         destination: FoliateGoToTargetEntity | string | null,
     ): Promise<boolean> {
-        if (kind === FoliatePageMoveKindEnum.TurnLeft
-            || kind === FoliatePageMoveKindEnum.TurnRight
-            || kind === FoliatePageMoveKindEnum.TurnForward) {
+        if (this._isTurn(kind)) {
             await this._turnPageAsync(kind);
             return true;
         }
-        const hasReached = await this._reachDestinationAsync(destination);
+        const hasReached = await this._reachDestinationAsync(kind, destination);
         if (!hasReached && kind === FoliatePageMoveKindEnum.Opening) {
             await this._goToTextStartAsync();
         }
@@ -1502,6 +1504,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         destination: FoliateGoToTargetEntity | string | null,
         kind: FoliatePageMoveKindEnum.FollowVoice
             | FoliatePageMoveKindEnum.Jump
+            | FoliatePageMoveKindEnum.LinkJump
             | FoliatePageMoveKindEnum.Opening,
     ): Promise<boolean> {
         const hasReached = await this._movePageAsync(kind, destination);
@@ -1517,13 +1520,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Resolves whether the reader landed there; null is nowhere to go.
      */
     private async _reachDestinationAsync(
+        kind: FoliatePageMoveKindEnum,
         destination: FoliateGoToTargetEntity | string | null,
     ): Promise<boolean> {
         if (destination === null) {
             return false;
         }
         return typeof destination === 'string'
-            ? this._moveToDestinationAsync(destination)
+            ? this._moveToDestinationAsync(kind, destination)
             : this._goToTargetAsync(destination);
     }
 
@@ -1551,8 +1555,15 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Moves the view to [destination] (CFI, percentage, or href). Returns
      * whether it could be resolved.
+     *
+     * A link ([kind]) to a file outside the reading order leaves the reader
+     * where they are: matching by file name or fraction, as for a place the
+     * host names, could land in the wrong chapter.
      */
-    private async _moveToDestinationAsync(destination: string): Promise<boolean> {
+    private async _moveToDestinationAsync(
+        kind: FoliatePageMoveKindEnum,
+        destination: string,
+    ): Promise<boolean> {
         console.log('[Goto] called, destination:', destination);
         if (!destination) {
             console.log('[Goto] FAILED: empty destination');
@@ -1579,6 +1590,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                     await this._goToResolvedPlaceAsync(resolved, destination),
                     'goTo',
                 );
+            }
+
+            if (kind === FoliatePageMoveKindEnum.LinkJump) {
+                console.log('[Goto] FAILED: a link outside the reading order');
+                return false;
             }
 
             // What foliate cannot resolve is a Dart file name: relative to the

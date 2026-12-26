@@ -12,8 +12,11 @@ export enum FoliatePageMoveKindEnum {
     /** A voice's move to the place it reads. */
     FollowVoice = 'followVoice',
 
-    /** A jump to a place: a table of contents entry, a search result, a link. */
+    /** A jump to a place the host names: a table of contents entry, a search result. */
     Jump = 'jump',
+
+    /** A jump to where a link in the text leads. */
+    LinkJump = 'linkJump',
 
     /** The move to the place a book opens at. */
     Opening = 'opening',
