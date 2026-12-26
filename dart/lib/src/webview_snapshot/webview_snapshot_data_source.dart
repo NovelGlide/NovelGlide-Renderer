@@ -7,14 +7,18 @@ import 'dart:ui' as ui;
 /// drawn (an animation frame runs before the drawing), and a Flutter frame can
 /// still hold the page before.
 abstract class WebViewSnapshotDataSource {
-  /// Completes once what the page holds now is ready to be shown.
+  /// Completes once what the page holds now is ready to be shown. Only for who
+  /// needs no picture: [takeSnapshot] waits by itself.
   ///
   /// Completes at once while the app is out of sight, where a WebView draws
   /// nothing, and when the native side fails: whoever waits must go on.
   Future<void> waitForPaint({required int webViewIdentifier});
 
-  /// A picture of the visible part of what the WebView draws now, transparent
-  /// where the page is; null when none could be taken. It doesn't wait: after a
-  /// change to the page, wait with [waitForPaint] first.
+  /// A picture of the visible part of the page as it is now, transparent where
+  /// the page is. It is taken once the page is ready to be drawn, so it never
+  /// shows the page before.
+  ///
+  /// Null when none could be taken, and while the app is out of sight, where a
+  /// WebView draws nothing.
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier});
 }

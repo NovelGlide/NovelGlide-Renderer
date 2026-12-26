@@ -54,7 +54,8 @@ final class WebViewSnapshotModule: WebViewSnapshotNativeApi {
       return
     }
     // Default configuration snapshots the visible viewport at screen scale
-    // (physical resolution), matching the Android snapshot's.
+    // (physical resolution), matching the Android snapshot's, and waits for the
+    // page's latest changes to be drawn (`afterScreenUpdates`).
     webView.takeSnapshot(with: WKSnapshotConfiguration()) { image, error in
       if let error = error {
         completion(.failure(Self.makeSnapshotError(error)))

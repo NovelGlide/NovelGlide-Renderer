@@ -221,6 +221,44 @@ void main() {
       });
     });
 
+    test('asks nothing and is null while the app is out of sight', () async {
+      answerWith(() => Completer<Object?>().future);
+      moveAppTo(<AppLifecycleState>[AppLifecycleState.hidden]);
+
+      expect(await dataSource.takeSnapshot(webViewIdentifier: 1), isNull);
+      expect(calls, isEmpty);
+    });
+
+    test('is null when the app is hidden meanwhile, and the texture that lands '
+        'later is given back', () async {
+      final Completer<Object?> snapshotCompleter = Completer<Object?>();
+      answerWith(() => snapshotCompleter.future);
+
+      final Future<ui.Image?> taking = dataSource.takeSnapshot(
+        webViewIdentifier: 1,
+      );
+      await pumpEventQueue();
+      moveAppTo(<AppLifecycleState>[
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]);
+      expect(await taking, isNull);
+      expect(calls.single.method, 'takeSnapshot');
+
+      snapshotCompleter.complete(<String, Object>{
+        'width': 2,
+        'height': 1,
+        'textureId': 7,
+      });
+      await pumpEventQueue();
+      expect(calls.map((MethodCall call) => call.method), <String>[
+        'takeSnapshot',
+        'releaseSnapshot',
+      ]);
+      expect(calls.last.arguments, <String, int>{'textureId': 7});
+    });
+
     test('is null when the WebView has no size', () async {
       answerWith(() async => null);
 

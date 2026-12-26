@@ -43,27 +43,30 @@ internal class WebViewSnapshotter(private val textureRegistry: TextureRegistry) 
     }
 
     /** Answers with a picture of what [webView] draws now, or with null when it has no size. */
-    fun takeSnapshot(webView: WebView, onAnswer: (WebViewSnapshot?) -> Unit) {
+    fun takeSnapshot(webView: WebView, onAnswer: (Result<WebViewSnapshot?>) -> Unit) {
         if (webView.width == 0 || webView.height == 0) {
-            onAnswer(null)
+            onAnswer(Result.success(null))
             return
         }
 
-        val reader =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                createTextureReader(webView, onAnswer)
-            } else {
-                createPixelReader(webView, onAnswer)
-            }
-        pendingReaders.add(reader)
+        var reader: ImageReader? = null
         try {
+            reader = createReader(webView) { snapshot -> onAnswer(Result.success(snapshot)) }
+            pendingReaders.add(reader)
             drawInto(reader.surface, webView)
         } catch (e: RuntimeException) {
-            // The channel answers with the exception, so the picture must not answer too.
-            abandon(reader)
-            throw e
+            // Nobody above catches it: this runs in a callback of the WebView.
+            reader?.let(::abandon)
+            onAnswer(Result.failure(WebViewSnapshotError("SNAPSHOT_FAILED", e.toString())))
         }
     }
+
+    private fun createReader(webView: WebView, onPicture: (WebViewSnapshot) -> Unit): ImageReader =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            createTextureReader(webView, onPicture)
+        } else {
+            createPixelReader(webView, onPicture)
+        }
 
     /** Lets go of the texture a snapshot was answered with. */
     fun releaseTexture(textureId: Long) {
@@ -94,7 +97,7 @@ internal class WebViewSnapshotter(private val textureRegistry: TextureRegistry) 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun createTextureReader(
         webView: WebView,
-        onAnswer: (WebViewSnapshot?) -> Unit,
+        onPicture: (WebViewSnapshot) -> Unit,
     ): ImageReader {
         val reader =
             ImageReader.newInstance(
@@ -107,7 +110,7 @@ internal class WebViewSnapshotter(private val textureRegistry: TextureRegistry) 
         reader.setOnImageAvailableListener(
             { source ->
                 if (pendingReaders.remove(source)) {
-                    onAnswer(publishTexture(source))
+                    onPicture(publishTexture(source))
                 }
             },
             mainHandler,
@@ -127,7 +130,7 @@ internal class WebViewSnapshotter(private val textureRegistry: TextureRegistry) 
 
     private fun createPixelReader(
         webView: WebView,
-        onAnswer: (WebViewSnapshot?) -> Unit,
+        onPicture: (WebViewSnapshot) -> Unit,
     ): ImageReader {
         val reader =
             ImageReader.newInstance(webView.width, webView.height, PixelFormat.RGBA_8888, 1)
@@ -137,7 +140,7 @@ internal class WebViewSnapshotter(private val textureRegistry: TextureRegistry) 
                 source.close()
                 mainHandler.post {
                     if (pendingReaders.remove(source)) {
-                        onAnswer(snapshot)
+                        onPicture(snapshot)
                     }
                 }
             },

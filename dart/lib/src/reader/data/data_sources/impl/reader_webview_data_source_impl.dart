@@ -112,20 +112,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   /// so a retry (page reload) can await a fresh render.
   Completer<void> _loadDoneCompleter = Completer<void>();
 
-  /// How many times the page may have changed so far: once for each message
-  /// sent to it, and for each one it sent that is no log.
-  int _pageChangeCount = 0;
-
-  /// The [_pageChangeCount] the WebView last said it is ready to draw.
-  int? _drawnPageChangeCount;
-
-  static const Set<String> _logRoutes = <String>{
-    'debugLog',
-    'infoLog',
-    'warningLog',
-    'reportError',
-  };
-
   /// ========== Messages Stream Controllers ==========
   final StreamController<void> _readyStreamController =
       StreamController<void>.broadcast();
@@ -278,9 +264,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       if (data['route'] != 'debugLog') {
         LogSystem.debug("Reader: Receive - ${data['route']} ${data['data']}");
       }
-      if (!_logRoutes.contains(data['route'])) {
-        _pageChangeCount++;
-      }
 
       final ReaderWebMessageDto message = ReaderWebMessageDto(
         route: data['route'],
@@ -332,7 +315,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   }
 
   /// Adds [event] once the page it tells of is ready to be drawn: whoever hears
-  /// it takes a picture of the page.
+  /// it shows that page.
   Future<void> _addOncePainted<T>(
     StreamController<T> controller,
     T event,
@@ -345,18 +328,14 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   }
 
   /// Completes once the WebView says that what the page holds now is ready to
-  /// be drawn, or at once when it already said so and the page hasn't changed
-  /// since, or when it can't tell.
+  /// be drawn, or at once when it can't tell.
   Future<void> _waitUntilPageDrawn() async {
     final int? webViewIdentifier = _webViewIdentifier;
-    final int pageChangeCount = _pageChangeCount;
-    if (webViewIdentifier == null || pageChangeCount == _drawnPageChangeCount) {
-      return;
+    if (webViewIdentifier != null) {
+      await _webViewSnapshotDataSource.waitForPaint(
+        webViewIdentifier: webViewIdentifier,
+      );
     }
-    await _webViewSnapshotDataSource.waitForPaint(
-      webViewIdentifier: webViewIdentifier,
-    );
-    _drawnPageChangeCount = pageChangeCount;
   }
 
   /// What the native side finds the WebView by; null on a platform the package
@@ -660,7 +639,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     if (message.route == 'goto' && !_jumpStartedStreamController.isClosed) {
       _jumpStartedStreamController.add(null);
     }
-    _pageChangeCount++;
     _controller.runJavaScript(
       'window.communicationService.receive("${message.route}", '
       '${message.data != null ? jsonEncode(message.data) : 'undefined'})',
@@ -806,7 +784,6 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     if (webViewIdentifier == null) {
       return null;
     }
-    await _waitUntilPageDrawn();
     return _webViewSnapshotDataSource.takeSnapshot(
       webViewIdentifier: webViewIdentifier,
     );

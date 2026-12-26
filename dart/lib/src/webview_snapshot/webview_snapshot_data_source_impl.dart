@@ -18,22 +18,44 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
   final WebViewSnapshotNativeApi _nativeApi;
 
   @override
-  Future<void> waitForPaint({required int webViewIdentifier}) async {
+  Future<void> waitForPaint({required int webViewIdentifier}) =>
+      _askWhileInSight<void>(
+        () => _nativeApi.waitForPaint(webViewIdentifier: webViewIdentifier),
+      );
+
+  /// What [ask] answers, or null without waiting for it when the app is out of
+  /// sight or leaves it meanwhile: a WebView draws nothing there, so the answer
+  /// may only come once the app is back. [onAbandoned] gets the answer nobody
+  /// waits for any more.
+  Future<T?> _askWhileInSight<T>(
+    Future<T?> Function() ask, {
+    void Function(Future<T?> lateAnswer)? onAbandoned,
+  }) async {
     if (_isAppOutOfSight) {
-      return;
+      return null;
     }
 
-    final Completer<void> hiddenCompleter = Completer<void>();
+    final Future<T?> answer = ask();
+    final Completer<T?> hiddenCompleter = Completer<T?>();
     final AppLifecycleListener lifecycleListener = AppLifecycleListener(
-      onHide: hiddenCompleter.complete,
+      onHide: () {
+        onAbandoned?.call(answer);
+        hiddenCompleter.complete();
+      },
     );
-    await Future.any(<Future<void>>[
+    final T? value = await Future.any(<Future<T?>>[
       hiddenCompleter.future,
-      _waitForAnswer<void>(
-        _nativeApi.waitForPaint(webViewIdentifier: webViewIdentifier),
+      _waitForAnswer<T>(
+        answer,
+        onTimeout: () {
+          if (!hiddenCompleter.isCompleted) {
+            onAbandoned?.call(answer);
+          }
+        },
       ),
     ]);
     lifecycleListener.dispose();
+    return value;
   }
 
   bool get _isAppOutOfSight {
@@ -49,13 +71,11 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
 
   @override
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
-    final Future<WebViewSnapshotDto?> answer = _nativeApi.takeSnapshot(
-      webViewIdentifier: webViewIdentifier,
-    );
     final WebViewSnapshotDto? snapshot =
-        await _waitForAnswer<WebViewSnapshotDto>(
-          answer,
-          onTimeout: () => unawaited(_releaseLateTexture(answer)),
+        await _askWhileInSight<WebViewSnapshotDto>(
+          () => _nativeApi.takeSnapshot(webViewIdentifier: webViewIdentifier),
+          onAbandoned: (Future<WebViewSnapshotDto?> lateAnswer) =>
+              unawaited(_releaseLateTexture(lateAnswer)),
         );
     return switch (snapshot) {
       WebViewSnapshotDto(png: final Uint8List png) => await _decodePng(png),

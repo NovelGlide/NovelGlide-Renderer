@@ -16,8 +16,10 @@ internal class WebViewSnapshotModule(
 ) : WebViewSnapshotNativeApi {
     private val snapshotter = WebViewSnapshotter(binding.textureRegistry)
     private var lastRequestId = 0L
+    private var isDisposed = false
 
     fun dispose() {
+        isDisposed = true
         snapshotter.dispose()
     }
 
@@ -27,15 +29,7 @@ internal class WebViewSnapshotModule(
             onAnswer(Result.failure(makeNoWebViewError()))
             return
         }
-        webView.postVisualStateCallback(
-            ++lastRequestId,
-            object : WebView.VisualStateCallback() {
-                override fun onComplete(requestId: Long) {
-                    // From here on, the WebView's next draw shows the state asked about.
-                    onAnswer(Result.success(Unit))
-                }
-            },
-        )
+        runOncePainted(webView) { onAnswer(Result.success(Unit)) }
     }
 
     override fun takeSnapshot(
@@ -47,11 +41,25 @@ internal class WebViewSnapshotModule(
             onAnswer(Result.failure(makeNoWebViewError()))
             return
         }
-        snapshotter.takeSnapshot(webView) { snapshot -> onAnswer(Result.success(snapshot)) }
+        runOncePainted(webView) { snapshotter.takeSnapshot(webView, onAnswer) }
     }
 
     override fun releaseSnapshot(textureId: Long) {
         snapshotter.releaseTexture(textureId)
+    }
+
+    /** Runs [action] once what the page holds now is ready to be drawn: the next draw shows it. */
+    private fun runOncePainted(webView: WebView, action: () -> Unit) {
+        webView.postVisualStateCallback(
+            ++lastRequestId,
+            object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    if (!isDisposed) {
+                        action()
+                    }
+                }
+            },
+        )
     }
 
     private fun findWebView(webViewIdentifier: Long): WebView? =

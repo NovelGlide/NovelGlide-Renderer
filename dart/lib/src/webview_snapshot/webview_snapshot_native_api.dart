@@ -7,10 +7,12 @@ import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_dto.d
 /// Every method throws a `PlatformException` when the native side fails, and a
 /// `MissingPluginException` on a platform that has none.
 abstract class WebViewSnapshotNativeApi {
-  /// Completes once what the page holds now is ready to be shown.
+  /// Completes once what the page holds now is ready to be shown. Only for who
+  /// needs no picture: [takeSnapshot] waits by itself.
   Future<void> waitForPaint({required int webViewIdentifier});
 
-  /// A picture of what the WebView draws now; null when it has no size.
+  /// A picture of the page as it is now, taken once that is ready to be drawn;
+  /// null when the WebView has no size.
   Future<WebViewSnapshotDto?> takeSnapshot({required int webViewIdentifier});
 
   /// Gives back the texture a picture came in.

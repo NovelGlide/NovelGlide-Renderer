@@ -1008,82 +1008,17 @@ void main() {
       }
     });
 
-    group('a picture', () {
-      late ui.Image picture;
-      late int photographCount;
+    test('a picture is left to wait by itself', () async {
+      final ui.Image picture = await createTestImage(cache: false);
+      addTearDown(picture.dispose);
+      when(
+        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 5),
+      ).thenAnswer((_) async => picture);
 
-      setUp(() async {
-        picture = await createTestImage(cache: false);
-        addTearDown(picture.dispose);
-        photographCount = 0;
-        when(
-          () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 5),
-        ).thenAnswer((_) async {
-          photographCount++;
-          return picture;
-        });
-      });
-
-      void verifyWaitCount(int count) => verify(
+      expect(await buildDataSource().captureViewportSnapshot(), same(picture));
+      verifyNever(
         () => mockSnapshotDataSource.waitForPaint(webViewIdentifier: 5),
-      ).called(count);
-
-      test('is taken only once the page is ready to be drawn', () async {
-        final Future<ui.Image?> capturing = buildDataSource()
-            .captureViewportSnapshot();
-        await pumpEventQueue();
-        expect(photographCount, 0);
-
-        paintCompleter.complete();
-        expect(await capturing, same(picture));
-      });
-
-      test('does not wait again for a page already told of as painted, and a '
-          'log changes nothing', () async {
-        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-        paintCompleter.complete();
-        sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
-        await pumpEventQueue();
-        sendMessage('infoLog', <String, dynamic>{'message': 'm'});
-
-        await dataSource.captureViewportSnapshot();
-        verifyWaitCount(1);
-      });
-
-      for (final (String change, void Function(ReaderWebViewDataSource) act)
-          in <(String, void Function(ReaderWebViewDataSource))>[
-            (
-              'the app sent it something',
-              (ReaderWebViewDataSource d) =>
-                  d.send(const ReaderWebMessageDto(route: 'setFontSize')),
-            ),
-            (
-              'it told of a change',
-              (ReaderWebViewDataSource _) => sendMessage('setState'),
-            ),
-          ]) {
-        test('waits again once $change', () async {
-          final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-          paintCompleter.complete();
-          await dataSource.captureViewportSnapshot();
-          act(dataSource);
-
-          await dataSource.captureViewportSnapshot();
-          verifyWaitCount(2);
-        });
-      }
-
-      test('waits again for a change made during the last wait', () async {
-        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-        final Future<ui.Image?> capturing = dataSource
-            .captureViewportSnapshot();
-        dataSource.send(const ReaderWebMessageDto(route: 'setFontSize'));
-        paintCompleter.complete();
-        await capturing;
-
-        await dataSource.captureViewportSnapshot();
-        verifyWaitCount(2);
-      });
+      );
     });
 
     test(
