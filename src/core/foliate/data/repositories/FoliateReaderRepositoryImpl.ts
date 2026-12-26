@@ -1094,27 +1094,31 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Takes over the section foliate's own turn goes to in reading
-     * [direction] from its preload slot, landing where that turn lands: the
-     * first page going forward, the last going back (`paginator.#turnPage`).
-     * A reflowed file does it at the section's edge only; every turn of a
-     * fixed-layout file lands on another spread. Where no slot holds that
-     * section READY, a turn onto a file laid out the other way goes through
-     * the one way in (foliate's own turn stops at such a file, and
-     * `FixedLayout` skips the reflowed files between its spreads). False when
-     * not at the edge, or when the turn stays among reflowed files and no slot
-     * holds the section: the caller turns through foliate, which lays it out
-     * again.
+     * Turns one page in reading [direction]. Called under the page-move lock.
+     *
+     * Within a section, [turnInView], foliate's own turn, does it. At the
+     * section's edge, the section it goes to is taken over from its preload
+     * slot, landing where foliate's turn lands: the first page going forward,
+     * the last going back (`paginator.#turnPage`). Every turn of a
+     * fixed-layout file lands on another spread, so is at the edge. Where no
+     * slot holds that section READY, a turn onto a file laid out the other way
+     * goes through the one way in (foliate's own turn stops at such a file, and
+     * `FixedLayout` skips the reflowed files between its spreads); any other
+     * goes through [turnInView], which lays the section out again.
      */
-    private async _tryCrossSectionSwapAsync(
+    private async _turnPageAsync(
         direction: FoliateTurnDirectionEnum,
-    ): Promise<boolean> {
+        turnInView: () => Promise<void>,
+    ): Promise<void> {
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
         if (!this.isFixedLayout) {
             const isAtEdge = isForward
                 ? this._chapterCurrentPage >= this._chapterTotalPage
                 : this._chapterCurrentPage <= 1;
-            if (!isAtEdge) return false;
+            if (!isAtEdge) {
+                await turnInView();
+                return;
+            }
         }
         const target = this._foliatePreloadDataSource.findAdjacentSectionIndex(isForward ? 1 : -1);
         const anchor = isForward ? (): number => 0 : (): number => 1;
@@ -1122,16 +1126,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (!this.isFixedLayout) {
             console.log('[Preload]', { event: hasSwapped ? 'HIT' : 'MISS', direction });
         }
-        // A book of one layout turns through foliate, which lays the section
-        // out again.
-        if (hasSwapped || target === null || !this._isMixedLayoutBook) {
-            return hasSwapped;
+        if (hasSwapped) {
+            return;
         }
-        if (this.isFixedLayout || this.isFixedLayoutSection(target)) {
+        // A book of one layout turns through foliate.
+        if (target !== null && this._isMixedLayoutBook
+            && (this.isFixedLayout || this.isFixedLayoutSection(target))) {
             await this._goToTargetAsync({ index: target, anchor });
-            return true;
+            return;
         }
-        return false;
+        await turnInView();
     }
 
     /**
@@ -1144,7 +1148,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * its `goLeft`). For a mixed book the decided direction is every EPUB's
      * `dir`, so `View.goLeft` turns the same way.
      */
-    private _findSwapDirection(isPhysicalLeft: boolean): FoliateTurnDirectionEnum {
+    private _findTurnDirection(isPhysicalLeft: boolean): FoliateTurnDirectionEnum {
         const isReadRightToLeft = this._decidedRightToLeft ?? (
             this.isFixedLayout ? this.view.book.dir === RIGHT_TO_LEFT : this._isVerticalRl
         );
@@ -1168,32 +1172,23 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Navigates to the previous page.
+     * Turns to the page on the left. In vertical-rl (RTL flow) that is the
+     * LOGICAL NEXT page, and in horizontal-ltr the previous one:
+     * `_findTurnDirection` says which, once the moves before it have landed.
      */
     async turnPageLeftAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
-            // `goLeft` is physical-left = the LOGICAL NEXT page in vertical-rl
-            // (RTL flow), so the preload swap must go forward to match it; in
-            // horizontal-ltr it stays the physical-backward swap. Mismatching the
-            // two makes the section-edge swap jump opposite to the in-section turn.
-            if (!(await this._tryCrossSectionSwapAsync(this._findSwapDirection(true)))) {
-                await this.view.goLeft();
-            }
-        });
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
+            this._turnPageAsync(this._findTurnDirection(true), () => this.view.goLeft())
+        ));
     }
 
     /**
-     * Navigates to the next page.
+     * Turns to the page on the right (see `turnPageLeftAsync`).
      */
     async turnPageRightAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
-            // `goRight` is physical-right = the LOGICAL PREVIOUS page in
-            // vertical-rl, so the preload swap must go backward to match it (see
-            // turnPageLeftAsync). Horizontal-ltr keeps the physical-forward swap.
-            if (!(await this._tryCrossSectionSwapAsync(this._findSwapDirection(false)))) {
-                await this.view.goRight();
-            }
-        });
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
+            this._turnPageAsync(this._findTurnDirection(false), () => this.view.goRight())
+        ));
     }
 
     /**
@@ -1202,11 +1197,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * this always goes to the next logical page regardless of book direction.
      */
     async turnPageForwardAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
-            if (!(await this._tryCrossSectionSwapAsync(FoliateTurnDirectionEnum.Forward))) {
-                await this.view.next();
-            }
-        });
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
+            this._turnPageAsync(FoliateTurnDirectionEnum.Forward, () => this.view.next())
+        ));
     }
 
     /**
