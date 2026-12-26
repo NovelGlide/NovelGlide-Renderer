@@ -1002,12 +1002,11 @@ describe('the reader page moves with preloaded sections', () => {
         return consoleSpies[2];
     }
 
-    it('a link whose jump fails is logged as an error, reports the page that stayed before the '
+    it('a link whose jump fails logs no error, reports the page that stayed before the '
         + 'jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        const failure = new Error('section refused');
-        active.goTo.mockRejectedValueOnce(failure);
+        active.goTo.mockRejectedValueOnce(new Error('section refused'));
         const a = findLinkInView('ch8.xhtml#p2');
         spyOnConsoleError().mockClear();
         const from = sendCount();
@@ -1015,7 +1014,7 @@ describe('the reader page moves with preloaded sections', () => {
         await active.clickLink(a, `${buildSectionIdOf(8)}#p2`).catch(() => undefined);
         await settleAsync();
 
-        expect(spyOnConsoleError().mock.calls).toEqual([['[Link] jump failed:', failure]]);
+        expect(spyOnConsoleError()).not.toHaveBeenCalled();
         expect(listJumpAndLandingsSince(from))
             .toEqual(['linkJumpStarted', `navigationLanded ${buildCfiOf(4, 2)}`, 'jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
@@ -1025,6 +1024,41 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
+    });
+
+    it.each([
+        ['the book does not hold, named like a number,', '12', null],
+        ['the book does not hold, named like the end of another file\'s path,', 'ch8.xhtml', null],
+        ['outside the reading order, named like a number,', '12', { index: -1 }],
+    ])('a link to a file %s leaves the reader there', async (_label, href, resolved) => {
+        await openAtAsync(4, 2);
+        const active = findShownView();
+        active.resolveNavigation.mockReturnValue(resolved);
+        active.goTo.mockClear();
+        const from = sendCount();
+
+        await active.clickLink(findLinkInView(href), href);
+        await settleAsync();
+
+        expect([active.goTo.mock.calls, active.goToFraction.mock.calls]).toEqual([[], []]);
+        expect(findPlace()).toEqual({ section: 4, page: 2 });
+        expect(listJumpAndLandingsSince(from))
+            .toEqual(['linkJumpStarted', `navigationLanded ${buildCfiOf(4, 2)}`, 'jumpEnded']);
+    });
+
+    it('a link whose end can\'t be told is logged as an error, and the jump still ends', async () => {
+        await openAtAsync(4, 2);
+        const failure = new Error('listener failed');
+        bridge.setNavigationLandedListener({ onNavigationLanded: () => { throw failure; } });
+        const a = findLinkInView('ch8.xhtml#p2');
+        spyOnConsoleError().mockClear();
+        const from = sendCount();
+
+        await findShownView().clickLink(a, `${buildSectionIdOf(8)}#p2`).catch(() => undefined);
+        await settleAsync();
+
+        expect(spyOnConsoleError()).toHaveBeenCalledWith('[Link] jump failed:', failure);
+        expect(listJumpAndLandingsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
     });
 
     it('a Dart goto whose jump fails tells Flutter navigation failed, reports the page that '

@@ -133,12 +133,6 @@ export interface FoliateReaderRepository {
      */
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
 
-    /**
-     * Navigates to [destination], falling back to the start of the book, and
-     * resolves to whether [destination] was given and could not be resolved.
-     */
-    goToStartAsync(destination: string | null): Promise<boolean>;
-
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;
 
@@ -172,8 +166,12 @@ export interface FoliateReaderRepository {
     /** Whether a page turn or a voice's follow has not landed yet. */
     readonly isPageMoving: boolean;
 
-    /** Navigates to [destination] (CFI, fraction or href); resolves to whether it could. */
-    gotoAsync(destination: string): Promise<boolean>;
+    /**
+     * Navigates to [destination] (CFI, fraction or href); resolves to whether
+     * it could. [isOpening], as a book opens, goes to the start of the book
+     * when there is no [destination] or it can't be reached.
+     */
+    gotoAsync(destination: string | null, isOpening?: boolean): Promise<boolean>;
 
     /** Sets how many columns, at most, a page holds. */
     setMaxColumnCount(count: number): void;

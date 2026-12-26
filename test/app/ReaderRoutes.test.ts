@@ -1758,6 +1758,16 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(mockRenderer.scrollToAnchor).toHaveBeenCalledWith(0);
             },
         );
+
+        it('a goto after the book opened realigns nothing', async () => {
+            await flutter.sendMainAsync({ destination: null });
+            mockRenderer.atStart = true;
+            mockRenderer.scrollToAnchor.mockClear();
+
+            await bridge.gotoAsync('epubcfi(/6/2!/4/2,,/2)');
+
+            expect(mockRenderer.scrollToAnchor).not.toHaveBeenCalled();
+        });
     });
 
     // Regression suite for Gotcha #12: `preserveAspectRatio="none"` on

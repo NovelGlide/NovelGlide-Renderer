@@ -20,6 +20,7 @@ import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarge
 import bookContentCss from '../../../../sass/book-content.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
+import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKindEnum';
 import { FoliateTurnDirectionEnum } from '../../domain/entities/FoliateTurnDirectionEnum';
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
@@ -375,7 +376,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * count rather than a paginator default that would reflow later.
      *
      * The view is opened for the file the book's text starts at, laid out as
-     * that file asks; `goToStartAsync` opens it afresh when the place it goes
+     * that file asks; `gotoAsync` opens it afresh when the place it goes
      * to is a file laid out the other way.
      */
     public async openBookAsync(): Promise<void> {
@@ -520,32 +521,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Navigates to [destination], falling back to the start of the book, and
-     * resolves to whether [destination] was given and could not be resolved
-     * (a fresh book with no saved position is not that). The listener is
-     * told once, on the page the reader ends up on: never of a [destination]
-     * that failed, since the start of the book is still to come. When the
-     * move to the start rejects, so does this, and nothing is told.
-     */
-    public async goToStartAsync(destination: string | null): Promise<boolean> {
-        const isDestinationUnresolved = await this._navigateAsync(async () => {
-            const hasLanded = destination !== null
-                && await this._moveToDestinationAsync(destination);
-            if (!hasLanded) {
-                await this._moveAsync(
-                    () => this._findTextStart(),
-                    () => this.view.init({ showTextStart: true }),
-                );
-            }
-            return !hasLanded && Boolean(destination);
-        }, false);
-
-        // Realign a restored start-of-book page (Gotcha #13).
-        await this._realignStartPageAfterRestoreAsync();
-        return isDestinationUnresolved;
-    }
-
-    /**
      * Attached to every coordinator slot via `addSlotCreatedListener`: relocate / load
      * listeners that filter on the active view.
      */
@@ -595,8 +570,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         e.preventDefault();
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
-        // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._navigateAsync(() => this._jumpToLinkTargetAsync(href)).finally(() => {
+        // A link to a file outside the reading order leaves the reader where
+        // they are: matching by file name or fraction, as for a place the host
+        // names, could land in the wrong chapter.
+        const resolved = this._resolveWithFoliate(href);
+        const destination = resolved !== null && resolved.index >= 0 ? href : null;
+        // Nobody waits on a tap.
+        this.gotoAsync(destination).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1191,7 +1171,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Navigates to the previous page.
      */
     async turnPageLeftAsync(): Promise<void> {
-        await this._turnPageAsync(async () => {
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
             // `goLeft` is physical-left = the LOGICAL NEXT page in vertical-rl
             // (RTL flow), so the preload swap must go forward to match it; in
             // horizontal-ltr it stays the physical-backward swap. Mismatching the
@@ -1206,7 +1186,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Navigates to the next page.
      */
     async turnPageRightAsync(): Promise<void> {
-        await this._turnPageAsync(async () => {
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
             // `goRight` is physical-right = the LOGICAL PREVIOUS page in
             // vertical-rl, so the preload swap must go backward to match it (see
             // turnPageLeftAsync). Horizontal-ltr keeps the physical-forward swap.
@@ -1222,7 +1202,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * this always goes to the next logical page regardless of book direction.
      */
     async turnPageForwardAsync(): Promise<void> {
-        await this._turnPageAsync(async () => {
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
             if (!(await this._tryCrossSectionSwapAsync(FoliateTurnDirectionEnum.Forward))) {
                 await this.view.next();
             }
@@ -1237,7 +1217,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * rather than laid out again.
      */
     async goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void> {
-        await this._turnPageAsync(async () => {
+        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, async () => {
             await this._goToTargetAsync(target);
         });
     }
@@ -1280,20 +1260,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Goes to [href], an in-text link's target, with foliate's `goTo` where it
-     * can. Called under the page-move lock.
-     */
-    private async _jumpToLinkTargetAsync(href: string): Promise<void> {
-        const resolved = this.view.resolveNavigation(href);
-        if (resolved == null || resolved.index < 0) {
-            // foliate reports a link it cannot resolve itself.
-            await this.view.goTo(href);
-            return;
-        }
-        await this._moveAsync(() => resolved, () => this.view.goTo(href));
-    }
-
-    /**
      * The file foliate's `goToTextStart` goes to, which decides whether a
      * view opened afresh lays it out.
      */
@@ -1302,57 +1268,39 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Runs [turn], a page turn or a voice's follow, once every move of the
-     * view asked for before it has landed; it counts as {@link isPageMoving}
-     * from when it is asked for until it lands.
+     * Runs [move], a move of the view of [kind], once every one asked for
+     * before it has landed. A turn counts as {@link isPageMoving} from when it
+     * is asked for until it lands.
+     *
+     * The listener is told here, and nowhere else, once the move is over. A
+     * failed one is told too, or a host holding something back for the landing
+     * would wait for ever, unless a book was opening: its failure is told as
+     * the book's.
      */
-    private _turnPageAsync(turn: () => Promise<unknown>): Promise<void> {
-        this._pendingTurnCount++;
-        return this._navigateAsync(async () => {
-            try {
-                await turn();
-            } finally {
+    private async _movePageAsync<T>(
+        kind: FoliatePageMoveKindEnum,
+        move: () => Promise<T>,
+    ): Promise<T> {
+        const isTurn = kind === FoliatePageMoveKindEnum.Turn;
+        if (isTurn) {
+            this._pendingTurnCount++;
+        }
+        await this._pageMoveMutex.lockAsync();
+        let isTold = kind !== FoliatePageMoveKindEnum.Opening;
+        try {
+            const result = await move();
+            isTold = true;
+            return result;
+        } finally {
+            if (isTurn) {
                 this._pendingTurnCount--;
             }
-        });
-    }
-
-    /**
-     * Runs [navigation], a move the reader or a voice asked for, as a jump
-     * ({@link _jumpAsync}), and tells the listener once it is over: the one
-     * place that does. Told under the page-move lock, so the CFI is where this
-     * navigation left the reader. A failed one is told too, or a host holding
-     * something back for the landing would wait for ever, unless
-     * [isFailureTold] is false.
-     */
-    private _navigateAsync<T>(
-        navigation: () => Promise<T>,
-        isFailureTold: boolean = true,
-    ): Promise<T> {
-        return this._jumpAsync(async () => {
-            let isTold = isFailureTold;
-            try {
-                const result = await navigation();
-                isTold = true;
-                return result;
-            } finally {
-                if (isTold) {
-                    this._notifyNavigationLanded();
-                }
-            }
-        });
-    }
-
-    /**
-     * Runs [jump] once every move of the view asked for before it has landed;
-     * the lock is released as soon as the view has moved.
-     */
-    private async _jumpAsync<T>(jump: () => Promise<T>): Promise<T> {
-        await this._pageMoveMutex.lockAsync();
-        try {
-            return await jump();
-        } finally {
             this._pageMoveMutex.release();
+            // In the same step as the release: the next move cannot have
+            // changed the CFI yet.
+            if (isTold) {
+                this._notifyNavigationLanded();
+            }
         }
     }
 
@@ -1479,12 +1427,33 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Navigates to target position (CFI, percentage, or href).
-     * Returns true on success, false on failure. The listener is told either
-     * way.
+     * Navigates to [destination] (CFI, percentage, or href), and resolves to
+     * whether it could be reached. The listener is told once, also when it
+     * could not. A [destination] that is null or can't be reached leaves the
+     * reader where they are; [isOpening], as a book opens, it gives way to the
+     * start of the book, and the listener is told on the page the reader ends
+     * up on. When the move to the start
+     * rejects, so does this, and nothing is told.
      */
-    async gotoAsync(destination: string): Promise<boolean> {
-        return this._navigateAsync(() => this._moveToDestinationAsync(destination));
+    async gotoAsync(destination: string | null, isOpening: boolean = false): Promise<boolean> {
+        const kind = isOpening ? FoliatePageMoveKindEnum.Opening : FoliatePageMoveKindEnum.Jump;
+        const hasReached = await this._movePageAsync(kind, async () => {
+            const hasLanded = destination !== null
+                && await this._moveToDestinationAsync(destination);
+            if (!hasLanded && isOpening) {
+                await this._moveAsync(
+                    () => this._findTextStart(),
+                    () => this.view.init({ showTextStart: true }),
+                );
+            }
+            return hasLanded;
+        });
+
+        if (isOpening) {
+            // Realign a restored start-of-book page (Gotcha #13).
+            await this._realignStartPageAfterRestoreAsync();
+        }
+        return hasReached;
     }
 
     /**
@@ -1646,8 +1615,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * grouped in. A fixed-layout file lays out no column, so the setters and a
      * resize change nothing there by themselves; a reflowed file in view needs
      * its book's spreads regrouped all the same, for the pages a turn reaches
-     * next. Nobody waits on it; a failed regroup is reported as a failed link
-     * jump is.
+     * next. Nobody waits on it; a failed regroup is logged as an error.
      */
     private _requestFixedLayoutReshape(): void {
         // Flutter may set these before `main`: the book opens in the shape
@@ -1665,13 +1633,15 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * slots are keyed by are built again and the neighbours let go, as they
      * hold the old spreads. `FixedLayout` builds its spreads once, when it
      * opens a book, so a fixed-layout page in view is opened afresh in a new
-     * view and the reader put back on the page they were on. It is a jump: it
-     * waits for the page moves asked for before it, and holds those after.
+     * view and the reader put back on the page they were on. It
+     * waits for the page moves asked for before it, and holds those after, but
+     * is no navigation the listener is told of.
      * The call is judged inside the lock, so a request made while an earlier
      * one runs finds the shape that one left.
      */
     private async _reshapeFixedLayoutAsync(): Promise<void> {
-        await this._jumpAsync(async () => {
+        await this._pageMoveMutex.lockAsync();
+        try {
             const { book } = this.view;
             // A book with no fixed-layout file has nothing to group: its
             // container is not even measured.
@@ -1702,7 +1672,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 throw new FoliateRegroupError();
             }
             this.startLayoutSettleTimer();
-        });
+        } finally {
+            this._pageMoveMutex.release();
+        }
     }
 
     /**

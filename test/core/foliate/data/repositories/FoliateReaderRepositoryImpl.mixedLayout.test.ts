@@ -653,30 +653,29 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             expect([findViewInViewport() === pagesView, findViewInViewport().isFixedLayout]).toEqual([false, false]);
         });
 
-        it('on a page that resolves outside the reading order is handed to foliate in place', async () => {
+        it('on a page that resolves outside the reading order leaves the reader there', async () => {
             await openAsync();
             await page.graph.flutter.sendGotoAsync('1');
             await settleRoundsAsync();
             const pagesView = findViewInViewport();
             pagesView.resolveNavigation.mockReturnValue({ index: -1 });
-            pagesView.goTo.mockResolvedValue(undefined as never);
 
             await tapLinkAsync('missing.xhtml');
 
-            expect([findViewInViewport(), pagesView.goTo.mock.calls]).toEqual([pagesView, [['missing.xhtml']]]);
+            expect([findViewInViewport(), pagesView.goTo.mock.calls]).toEqual([pagesView, []]);
         });
 
         it.each([
-            ['foliate cannot resolve', null],
+            ['cannot resolve', null],
             ['resolves outside the reading order', { index: -1 }],
-        ])('that foliate %s is handed to foliate in place', async (_label, resolved) => {
+        ])('that foliate %s leaves the reader there', async (_label, resolved) => {
             await openAsync();
             const textView = findViewInViewport();
             textView.resolveNavigation.mockReturnValue(resolved);
 
             await tapLinkAsync('missing.xhtml');
 
-            expect([findViewInViewport(), textView.goTo.mock.calls]).toEqual([textView, [['missing.xhtml']]]);
+            expect([findViewInViewport(), textView.goTo.mock.calls]).toEqual([textView, []]);
         });
     });
 
