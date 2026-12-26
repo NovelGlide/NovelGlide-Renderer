@@ -1257,22 +1257,30 @@ void main() {
       }
     });
 
-    test('TC-WVDS-SIG-10 [EP]: sending `goto` starts a jump, and no other '
-        'route does', () async {
+    test('TC-WVDS-SIG-10 [EP]: a jump starts when the host tells of it, not '
+        'when a message is sent', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
       int startCount = 0;
       final StreamSubscription<void> sub = dataSource.onJumpStarted.listen(
         (_) => startCount++,
       );
 
-      dataSource.send(const ReaderWebMessageDto(route: 'nextPage'));
+      dataSource.send(const ReaderWebMessageDto(route: 'goto', data: 'a'));
       await pumpEventQueue();
       expect(startCount, 0);
 
-      dataSource.send(const ReaderWebMessageDto(route: 'goto', data: 'a'));
+      dataSource.notifyJumpStarted();
       await pumpEventQueue();
       expect(startCount, 1);
       await sub.cancel();
+    });
+
+    test('TC-WVDS-SIG-11 [Boundary]: telling of a jump after dispose does '
+        'nothing', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      await dataSource.dispose();
+
+      expect(dataSource.notifyJumpStarted, returnsNormally);
     });
 
     test('TC-WVDS-SIG-4 [EP]: `onSelectionDismissed` emits on '

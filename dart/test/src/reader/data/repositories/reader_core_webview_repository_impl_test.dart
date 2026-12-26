@@ -1048,6 +1048,25 @@ void main() {
         ).called(1);
       });
 
+      test('TC-RCWV-57a [Order]: goTo tells of the jump before it asks the '
+          'renderer for it', () async {
+        await repo.goTo(pageIdentifier: 'chapter-3');
+
+        verifyInOrder(<void Function()>[
+          () => mockDataSource.notifyJumpStarted(),
+          () => mockDataSource.send(
+            const ReaderWebMessageDto(route: 'goto', data: 'chapter-3'),
+          ),
+        ]);
+      });
+
+      test('TC-RCWV-57b [EP]: a page turn is no jump', () async {
+        await repo.goToNextPage();
+        await repo.goToPreviousPage();
+
+        verifyNever(() => mockDataSource.notifyJumpStarted());
+      });
+
       test('TC-RCWV-26 [EP]: clearSearch sends the clearSearch route with no '
           'payload', () async {
         await repo.clearSearch();

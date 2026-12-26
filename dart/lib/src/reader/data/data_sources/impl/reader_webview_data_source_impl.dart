@@ -633,12 +633,15 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   }
 
   @override
-  void send(ReaderWebMessageDto message) {
-    // Told before the renderer hears of it, so the start always comes before
-    // the renderer's answer that the jump has ended.
-    if (message.route == 'goto' && !_jumpStartedStreamController.isClosed) {
+  void notifyJumpStarted() {
+    // The reader can close before the jump is asked for.
+    if (!_jumpStartedStreamController.isClosed) {
       _jumpStartedStreamController.add(null);
     }
+  }
+
+  @override
+  void send(ReaderWebMessageDto message) {
     _controller.runJavaScript(
       'window.communicationService.receive("${message.route}", '
       '${message.data != null ? jsonEncode(message.data) : 'undefined'})',

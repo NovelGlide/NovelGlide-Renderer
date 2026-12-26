@@ -100,6 +100,11 @@ abstract class ReaderWebViewDataSource {
 
   Stream<void> get onJumpStarted;
 
+  /// Tells [onJumpStarted] of a jump the host is about to ask for. Call it
+  /// before [send], so the start always comes before the renderer's answer that
+  /// the jump has ended. A jump by a tapped link is told of by the renderer.
+  void notifyJumpStarted();
+
   Stream<void> get onJumpEnded;
 
   /// A chapter of the open book failed to load while the reader was showing

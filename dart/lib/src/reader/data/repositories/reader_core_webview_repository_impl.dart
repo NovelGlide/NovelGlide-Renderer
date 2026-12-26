@@ -220,6 +220,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
 
   @override
   Future<void> goTo({String? pageIdentifier, EpubCfi? cfi}) async {
+    _dataSource.notifyJumpStarted();
     _dataSource.send(
       ReaderWebMessageDto(
         route: 'goto',
