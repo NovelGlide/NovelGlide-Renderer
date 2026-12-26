@@ -143,6 +143,25 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();
     });
 
+    it('a tapped link with no link-jump listener still takes the reader to its target', async () => {
+        page.graph.foliateReaderRepository.setLinkJumpListener(null as never);
+        const view = page.findActiveView();
+        loadInView(page.createSectionDocument());
+        view.resolveNavigation.mockReturnValue({ index: 0 });
+        view.goTo.mockClear();
+        errorSpy.mockClear();
+
+        view.dispatchEvent(new CustomEvent('link', {
+            detail: { a: document.createElement('a'), href: 'a.xhtml' },
+            cancelable: true,
+        }));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(view.goTo.mock.calls).toEqual([['a.xhtml']]);
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(uncaught).toEqual([]);
+    });
+
     it('a re-layout settling with no layout-settled listener logs nothing', async () => {
         page.graph.foliateReaderRepository.setLayoutSettledListener(null as never);
 

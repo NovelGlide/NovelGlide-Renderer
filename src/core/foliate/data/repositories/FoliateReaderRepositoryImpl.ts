@@ -592,9 +592,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this._goToHrefAsync(href)).catch((err: unknown) => {
+        this._jumpAsync(() => this._goToHrefAsync(href)).finally(() => {
+            this._linkJumpListener?.onLinkJumpEnded();
+        }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
-        }).finally(() => this._linkJumpListener?.onLinkJumpEnded());
+        });
     }
 
     private _onLoad(e: Event): void {
