@@ -791,6 +791,55 @@ describe('the reader page moves with preloaded sections', () => {
         expect(routes.indexOf('navigationLanded')).toBeLessThan(routes.indexOf('jumpEnded'));
     });
 
+    it.each([
+        ['a goto', 'on a page turned to', (href: string): Promise<unknown> => flutter.sendGotoAsync(href), 3, 'turnPageForwardAsync', 4],
+        ['a tapped link', 'on a page turned to', (href: string): Promise<unknown> => (
+            findShownView().clickLink(findLinkInView(href), href)), 3, 'turnPageForwardAsync', 4],
+        ['a goto', 'after turning back into the section before', (href: string): Promise<unknown> => (
+            flutter.sendGotoAsync(href)), 1, 'turnPageLeftAsync', 3],
+    ] as const)('%s to a place another section hides, %s, lands on that section\'s first page, and the '
+        + 'next turn goes on from there', async (_label, _when, jumpAsync, page, turn, section) => {
+        await openAtAsync(4, page);
+        await bridge[turn]();
+        await settleAsync();
+        expect(findPlace()).toEqual({ section, page: 4 });
+        findShownView().renderer!.hideEveryPlace();
+        const from = sendCount();
+
+        await jumpAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 1 });
+        expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(8), chapterCurrentPage: 1 });
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(8, 1)]);
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+
+        await bridge.turnPageForwardAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+    });
+
+    it('a goto to a place the section in view hides leaves the reader on their page', async () => {
+        await openAtAsync(4, 3);
+        findShownView().renderer!.hideEveryPlace();
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(4)}#p1`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
+    });
+
+    it('a book opened at a place goes there in one move, with no section in view to leave', async () => {
+        const view = findShownView();
+
+        await openAtAsync(4, 3);
+
+        expect(view.renderer!.goTo).toHaveBeenCalledTimes(1);
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+    });
+
     it('a jump on its way is not a page move: the voices see no page moving', async () => {
         await openAtAsync(4, 2);
         const release = findShownView().renderer!.holdNextMove();
@@ -798,7 +847,7 @@ describe('the reader page moves with preloaded sections', () => {
         const jump = flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
         await settleAsync();
 
-        expect(findShownView().goTo).toHaveBeenCalledWith(`${buildSectionIdOf(8)}#p2`);
+        expect(findShownView().renderer!.goTo).toHaveBeenLastCalledWith({ index: 8 });
         expect(bridge.isPageMoving).toBe(false);
         release();
         await jump;
@@ -1008,7 +1057,7 @@ describe('the reader page moves with preloaded sections', () => {
         + 'jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        active.goTo.mockRejectedValueOnce(new Error('section refused'));
+        active.renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
         const a = findLinkInView('ch8.xhtml#p2');
         spyOnConsoleError().mockClear();
         const from = sendCount();
@@ -1067,7 +1116,7 @@ describe('the reader page moves with preloaded sections', () => {
         + 'stayed before the jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        active.goTo.mockRejectedValueOnce(new Error('section refused'));
+        active.renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
         const from = sendCount();
 
         await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
@@ -1135,7 +1184,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it('a goto whose jump fails resolves false', async () => {
         await openAtAsync(4, 2);
-        findShownView().goTo.mockRejectedValueOnce(new Error('section refused'));
+        findShownView().renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
 
         await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p2`, FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 

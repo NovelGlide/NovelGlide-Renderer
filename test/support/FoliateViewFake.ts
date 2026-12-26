@@ -217,6 +217,11 @@ export class FoliatePaginatorFake {
 
     private _held: Promise<void> | null = null;
 
+    private _isEveryPlaceHidden = false;
+
+    /** What the last move went to, foliate's `#anchor`: null for a place in a document. */
+    private _lastFraction: number | null = 0;
+
     /**
      * A section on its way in, and the blank document it is reported with
      * until it is laid out: foliate's `#display` takes the new index at once,
@@ -287,6 +292,16 @@ export class FoliatePaginatorFake {
         return (failure?: Error) => (failure === undefined ? land() : fail(failure));
     }
 
+    /**
+     * From now on, the section hides every place an anchor function finds, so
+     * it has no rects. Like foliate, the paginator then doesn't scroll: a
+     * section it just laid out stays where the anchor of the last move puts
+     * it, and the one in view stays where it was.
+     */
+    hideEveryPlace(): void {
+        this._isEveryPlaceHidden = true;
+    }
+
     private async _holdAsync(): Promise<void> {
         const held = this._held;
         this._held = null;
@@ -320,12 +335,16 @@ export class FoliatePaginatorFake {
             const doc = findSectionDocumentOf(this._frame, this._layout, index);
             this.index = index;
             this._doc = doc;
-            this._page = 1;
+            // After a move to a place in a document that is gone, the section
+            // stands on the blank page before the first one.
+            this._page = this._lastFraction === null ? 0 : this._findPageOf(this._lastFraction);
             this.loads.push(index);
             this._innerView ??= {};
             this._view.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }));
         }
-        this._scrollTo(typeof anchor === 'function' ? anchor(this._doc) : anchor);
+        if (typeof anchor !== 'function' || !this._isEveryPlaceHidden) {
+            this._scrollTo(typeof anchor === 'function' ? anchor(this._doc) : anchor);
+        }
     }
 
     private async _turnAsync(dir: 1 | -1): Promise<void> {
@@ -336,6 +355,7 @@ export class FoliatePaginatorFake {
         const page = this._page + dir;
         if (page >= 1 && page <= this.textPages) {
             this._page = page;
+            this._lastFraction = null;
             this._relocate();
             return;
         }
@@ -356,6 +376,7 @@ export class FoliatePaginatorFake {
     }
 
     private _scrollTo(anchor: unknown): void {
+        this._lastFraction = typeof (anchor ?? 0) === 'number' ? (anchor ?? 0) as number : null;
         this._page = this._findPageOf(anchor ?? 0);
         this._relocate();
     }

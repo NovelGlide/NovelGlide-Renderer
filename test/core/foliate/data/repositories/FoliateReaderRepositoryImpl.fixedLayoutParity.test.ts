@@ -212,6 +212,16 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findViewIn('active'), findShownSection()]).toEqual([active, key]);
         });
 
+        it('a goto to another spread moves there once: a spread has no blank page before it to steer clear of', async () => {
+            await openAtAsync(0);
+            const goTo = jest.spyOn(findLayout(), 'goTo');
+
+            await page.graph.flutter.sendGotoAsync('3');
+
+            expect(goTo).toHaveBeenCalledTimes(1);
+            expect(findShownSection()).toBe(3);
+        });
+
         it('[S8] turning back at once after a turn shows the spread left, which is still held, with no reload', async () => {
             await openAtAsync(3);
             const before = findViewIn('active');
