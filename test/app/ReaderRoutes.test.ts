@@ -2160,7 +2160,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     /// A `ResizeObserver` on `#container` is what tells Flutter a viewport
     /// change finished re-columnizing, so every cached page-turn screenshot
     /// can be replaced. It is deliberately NOT `navigationLanded`: that channel
-    /// means "a navigation landed", and a resize is the opposite instruction
+    /// means "a navigation is over", and a resize is the opposite instruction
     /// to the cache, so the two travel on separate routes.
     ///
     /// These cases pin the string `'layoutSettled'` at its only producer —

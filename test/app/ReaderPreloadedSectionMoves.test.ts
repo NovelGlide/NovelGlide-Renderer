@@ -1047,6 +1047,16 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
     });
 
+    it('a book whose start can\'t be shown is told as a failed load, not as a navigation that is over', async () => {
+        findShownView().init.mockRejectedValueOnce(new Error('start refused'));
+        const from = sendCount();
+
+        await flutter.sendMainAsync({ destination: null });
+
+        expect(listSentSince(from).filter(([route]) => ['loadFailed', 'loadDone', 'navigationLanded'].includes(route)))
+            .toEqual([['loadFailed']]);
+    });
+
     it('a book opened with no saved position is not logged as a failed goto', async () => {
         await flutter.sendMainAsync({ destination: null });
 

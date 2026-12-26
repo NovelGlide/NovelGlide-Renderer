@@ -8,7 +8,7 @@ export interface ReadingPositionHostRepository {
     /** Tells Flutter where the view in viewport is. */
     sendState(state: ReadingPositionStateEntity): void;
 
-    /** Tells Flutter the navigation to [cfi] landed. */
+    /** Tells Flutter a navigation is over, with the page at [cfi] in view. */
     sendNavigationLanded(cfi: string): void;
 
     /** Tells Flutter a re-layout settled. */
