@@ -543,7 +543,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
             expect(result).toBe(true);
             expect(findActiveView().goToFraction).toHaveBeenCalledWith(0.5);
-            expect(mockSend).toHaveBeenCalledWith('paintConfirmed', expect.anything());
+            expect(mockSend).toHaveBeenCalledWith('navigationLanded', expect.anything());
         });
 
         it('should read a bare whole number as a progress fraction', async () => {
@@ -1910,10 +1910,15 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
         }
 
-        // Flush the registry → Blob → FileReader chain (two macrotask turns).
+        // Flush the registry → Blob → FileReader chain: a read started after it
+        // ends after it, however many timers a read takes.
         async function flush(): Promise<void> {
             await new Promise((resolve) => { setTimeout(resolve, 0); });
-            await new Promise((resolve) => { setTimeout(resolve, 0); });
+            await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = resolve;
+                reader.readAsDataURL(new Blob(['z']));
+            });
         }
 
         function tap(el: Element): void {
@@ -2154,8 +2159,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     ///
     /// A `ResizeObserver` on `#container` is what tells Flutter a viewport
     /// change finished re-columnizing, so every cached page-turn screenshot
-    /// can be replaced. It is deliberately NOT `paintConfirmed`: that channel
-    /// means "a navigation painted", and a resize is the opposite instruction
+    /// can be replaced. It is deliberately NOT `navigationLanded`: that channel
+    /// means "a navigation landed", and a resize is the opposite instruction
     /// to the cache, so the two travel on separate routes.
     ///
     /// These cases pin the string `'layoutSettled'` at its only producer —
@@ -2702,7 +2707,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 }
             );
 
-            it('layoutSettled waits for the highlight to be measured again, then for one more frame',
+            it('layoutSettled waits for the highlight to be measured again',
                 async () => {
                     let release: () => void = () => undefined;
                     remeasure = jest.spyOn(ReadAloudService.prototype, 'remeasureAsync')
@@ -2715,9 +2720,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                     release();
                     await flushMicrotasksAsync();
-                    expect(layoutSettledCalls()).toHaveLength(0);
-
-                    await jest.advanceTimersByTimeAsync(100);
                     expect(layoutSettledCalls()).toHaveLength(1);
                 }
             );

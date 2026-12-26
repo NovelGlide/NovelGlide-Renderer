@@ -10,7 +10,7 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `ReadingPositionService`: tells Flutter where the reader is and when it has
- * painted: `setState`, `setWritingMode`, `paintConfirmed` and `layoutSettled`.
+ * painted: `setState`, `setWritingMode`, `navigationLanded` and `layoutSettled`.
  * Written from the service's design: it registers no route,
  * listens to the bridge's writing-mode, position and paint moments, and sends
  * `layoutSettled` for the layout-settled runner.
@@ -115,10 +115,10 @@ describe('ReadingPositionService', () => {
         expect(routes.indexOf('setWritingMode')).toBeLessThan(routes.indexOf('chapterLoadFailed'));
     });
 
-    it('a page painted by the opening navigation is told as paintConfirmed with its CFI', async () => {
+    it('a page painted by the opening navigation is told as navigationLanded with its CFI', async () => {
         await page.graph.flutter.sendMainAsync({});
 
-        const confirmed = page.listSentOf('paintConfirmed');
+        const confirmed = page.listSentOf('navigationLanded');
         expect(confirmed).toHaveLength(1);
         expect(confirmed[0][1]).toEqual({ cfi: expect.any(String) });
     });

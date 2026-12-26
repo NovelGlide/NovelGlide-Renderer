@@ -1,9 +1,10 @@
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-/// Captures the reader WebView's visible viewport as PNG bytes for the
-/// page-turn animation. Returns `null` when no native snapshot is available
-/// (off iOS, or the platform view can't be resolved) — the animator then
-/// falls back to the Flutter-layer `RepaintBoundary.toImage()` path.
+/// Takes a picture of the visible part of the reader's page, for the page-turn
+/// animation. The WebView draws it itself. The picture waits until every change
+/// made to the page so far (a turn, a jump, a setting) is ready to be drawn, so
+/// it never shows the page before, and until the app is in sight. Null when none
+/// could be taken.
 abstract class ReaderSnapshotRepository {
-  Future<Uint8List?> captureViewportSnapshot();
+  Future<ui.Image?> captureViewportSnapshot();
 }

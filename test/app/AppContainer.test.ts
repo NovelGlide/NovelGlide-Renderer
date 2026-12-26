@@ -86,14 +86,15 @@ const ALL_ROUTES: readonly string[] = [
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
 ];
 
-/** The setter the bridge has for each of its seven moments. */
+/** The setter the bridge has for each of its eight moments. */
 const LISTENER_SETTERS: readonly string[] = [
     'setDocumentLoadedListener',
     'setActiveSectionLoadedListener',
     'setWritingModeListener',
     'setPositionListener',
     'setPageChangedListener',
-    'setPaintConfirmedListener',
+    'setNavigationLandedListener',
+    'setLinkJumpListener',
     'setLayoutSettledListener',
 ];
 

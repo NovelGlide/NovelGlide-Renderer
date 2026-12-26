@@ -8,7 +8,8 @@ import type { FoliateActiveSectionLoadedListener } from './FoliateActiveSectionL
 import type { FoliateDocumentLoadedListener } from './FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from './FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
-import type { FoliatePaintConfirmedListener } from './FoliatePaintConfirmedListener';
+import type { FoliateLinkJumpListener } from './FoliateLinkJumpListener';
+import type { FoliateNavigationLandedListener } from './FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from './FoliatePositionListener';
 import type { FoliateWritingModeListener } from './FoliateWritingModeListener';
 
@@ -22,7 +23,7 @@ export const SPREAD_COLUMN_COUNT = 2;
  * Everything the reader asks of foliate and hears from it: the view and its
  * preload slots, opening a book, page turns and jumps, position, geometry and
  * the time a re-layout takes to settle. It knows no Flutter message and no
- * feature; what foliate does is told to one listener for each of seven
+ * feature; what foliate does is told to one listener for each of eight
  * moments, in the order foliate gives them. `FoliateReaderRepositoryImpl` is
  * the one implementation; every layer above the data layer holds this.
  */
@@ -42,8 +43,11 @@ export interface FoliateReaderRepository {
     /** Sets who is told that the page in view changed. */
     setPageChangedListener(listener: FoliatePageChangedListener): void;
 
-    /** Sets who is told that a navigation painted. */
-    setPaintConfirmedListener(listener: FoliatePaintConfirmedListener): void;
+    /** Sets who is told that a navigation landed. */
+    setNavigationLandedListener(listener: FoliateNavigationLandedListener): void;
+
+    /** Sets who is told that a jump to a tapped link's target starts and ends. */
+    setLinkJumpListener(listener: FoliateLinkJumpListener): void;
 
     /** Sets who is told that a re-layout settled. */
     setLayoutSettledListener(listener: FoliateLayoutSettledListener): void;
@@ -143,12 +147,6 @@ export interface FoliateReaderRepository {
 
     /** Whether the container could fit a spread; null before the first layout. */
     readonly canRenderSpread: boolean | null;
-
-    /**
-     * Resolves once what the page now holds is painted: a navigation's
-     * destination, or marks just drawn or taken away.
-     */
-    waitForPaintCommitAsync(): Promise<void>;
 
     /** Turns to the page on the left. */
     turnPageLeftAsync(): Promise<void>;

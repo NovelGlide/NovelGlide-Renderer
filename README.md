@@ -109,8 +109,8 @@ The page and the Dart package share the one version: the release writes it
 into the package's `pubspec.yaml`, whose committed `version` stays `0.0.0`.
 
 The Dart tag points at a commit with no parent that holds only the package
-`novel_glide_renderer`: `dart/`'s `pubspec.yaml`, `README.md`, `lib/` and
-`ios/` with the generated Dart files, the repository's `LICENSE`, `renderer/`
+`novel_glide_renderer`: `dart/`'s `pubspec.yaml`, `README.md`, `lib/`,
+`android/` and `ios/` with the generated Dart files, the repository's `LICENSE`, `renderer/`
 (the contents of `dist/`) and `corpora/` (the contents of `test/fixtures/`). No branch contains it. A Flutter
 app pins it as a git dependency and changes the `ref` to take a new version:
 

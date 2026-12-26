@@ -220,6 +220,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
 
   @override
   Future<void> goTo({String? pageIdentifier, EpubCfi? cfi}) async {
+    _dataSource.notifyJumpStarted();
     _dataSource.send(
       ReaderWebMessageDto(
         route: 'goto',
@@ -626,7 +627,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<String> get onCurrentSection => _dataSource.onNarrationCurrentSection;
 
   @override
-  Stream<String> get onPaintConfirmed => _dataSource.onPaintConfirmed;
+  Stream<String> get onNavigationLanded => _dataSource.onNavigationLanded;
 
   @override
   Stream<void> get onLayoutSettled => _dataSource.onLayoutSettled;
@@ -703,6 +704,12 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
 
   @override
   Stream<void> get onNavigationFailed => _dataSource.onNavigationFailed;
+
+  @override
+  Stream<void> get onJumpStarted => _dataSource.onJumpStarted;
+
+  @override
+  Stream<void> get onJumpEnded => _dataSource.onJumpEnded;
 
   @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>

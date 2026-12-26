@@ -19,15 +19,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turn_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class _MockWebViewController extends Mock implements WebViewController {}
 
-class _MockSnapshot extends Mock implements IosWebViewSnapshotDataSource {}
+class _MockWebViewSnapshot extends Mock implements WebViewSnapshotDataSource {}
 
 class _MockScrollLock extends Mock implements IosWebViewScrollLockDataSource {}
 
@@ -100,7 +100,7 @@ void main() {
   ReaderWebViewDataSourceImpl build() {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl(
       controller,
-      _MockSnapshot(),
+      _MockWebViewSnapshot(),
       scrollLock,
       _MockSelectionMenu(),
     );

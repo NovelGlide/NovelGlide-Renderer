@@ -9,8 +9,7 @@ import type { ReadingPositionService } from '../../../reading-position/domain/se
  * What the reader does once a re-layout settled. The read text is judged
  * again in the new layout, and the read-aloud sentence brought back into view
  * and measured again, before `layoutSettled`: Flutter captures the page again
- * on it, and that capture must show the page the sentence was brought to, so
- * one more paint is waited for.
+ * on it, and that capture must show the page the sentence was brought to.
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     constructor(
@@ -29,7 +28,6 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
         } finally {
             // Sent even when the measurement fails, or the page-turn
             // animation keeps the capture of the old layout.
-            await this._foliateReaderRepository.waitForPaintCommitAsync();
             this._readingPositionService.tellLayoutSettled();
         }
     }

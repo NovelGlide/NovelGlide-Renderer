@@ -46,7 +46,8 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setWritingModeListener(null as never);
         bridge.setPositionListener(null as never);
         bridge.setPageChangedListener(null as never);
-        bridge.setPaintConfirmedListener(null as never);
+        bridge.setNavigationLandedListener(null as never);
+        bridge.setLinkJumpListener(null as never);
         bridge.setLayoutSettledListener(null as never);
     }
 
@@ -136,10 +137,31 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         expect(uncaught).toEqual([]);
     });
 
-    it('a page turn with no paint-confirmed listener completes', async () => {
-        page.graph.foliateReaderRepository.setPaintConfirmedListener(null as never);
+    it('a page turn with no navigation-landed listener completes', async () => {
+        page.graph.foliateReaderRepository.setNavigationLandedListener(null as never);
 
         await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();
+    });
+
+    it('a tapped link with no link-jump listener still takes the reader to its target', async () => {
+        page.graph.foliateReaderRepository.setLinkJumpListener(null as never);
+        const view = page.findActiveView();
+        const doc = page.createSectionDocument();
+        const a = doc.body.appendChild(doc.createElement('p')).appendChild(doc.createElement('a'));
+        loadInView(doc);
+        view.resolveNavigation.mockReturnValue({ index: 0 });
+        view.goTo.mockClear();
+        errorSpy.mockClear();
+
+        view.dispatchEvent(new CustomEvent('link', {
+            detail: { a, href: 'a.xhtml' },
+            cancelable: true,
+        }));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(view.goTo.mock.calls).toEqual([['a.xhtml']]);
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(uncaught).toEqual([]);
     });
 
     it('a re-layout settling with no layout-settled listener logs nothing', async () => {

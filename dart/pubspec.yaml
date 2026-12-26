@@ -32,6 +32,8 @@ dependencies:
   meta: ^1.16.0
   shelf: ^1.4.1
   webview_flutter: ^4.8.0
+  # Direct for `webViewIdentifier`, which the native side finds the WebView by.
+  webview_flutter_android: ^4.13.0
   webview_flutter_wkwebview: ^3.26.0
 
 dev_dependencies:
@@ -71,6 +73,9 @@ dev_dependencies:
 flutter:
   plugin:
     platforms:
+      android:
+        package: com.novelglide.renderer
+        pluginClass: NovelGlideRendererPlugin
       ios:
         pluginClass: NovelGlideRendererPlugin
   # The built page: `npm run build:dart` copies `dist/` here, and the release

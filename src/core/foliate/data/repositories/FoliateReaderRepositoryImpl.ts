@@ -25,7 +25,8 @@ import type { FoliateActiveSectionLoadedListener } from '../../domain/repositori
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from '../../domain/repositories/FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from '../../domain/repositories/FoliatePageChangedListener';
-import type { FoliatePaintConfirmedListener } from '../../domain/repositories/FoliatePaintConfirmedListener';
+import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
+import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
@@ -50,7 +51,7 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of seven moments, in the order foliate gives them. Each
+ * listener for each of eight moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
@@ -60,7 +61,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _writingModeListener: FoliateWritingModeListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
     private _pageChangedListener: FoliatePageChangedListener | null = null;
-    private _paintConfirmedListener: FoliatePaintConfirmedListener | null = null;
+    private _navigationLandedListener: FoliateNavigationLandedListener | null = null;
+    private _linkJumpListener: FoliateLinkJumpListener | null = null;
     private _layoutSettledListener: FoliateLayoutSettledListener | null = null;
 
     /**
@@ -242,9 +244,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._pageChangedListener = listener;
     }
 
-    /** Sets who is told that a navigation painted. */
-    public setPaintConfirmedListener(listener: FoliatePaintConfirmedListener): void {
-        this._paintConfirmedListener = listener;
+    /** Sets who is told that a navigation landed. */
+    public setNavigationLandedListener(listener: FoliateNavigationLandedListener): void {
+        this._navigationLandedListener = listener;
+    }
+
+    /** Sets who is told that a jump to a tapped link's target starts and ends. */
+    public setLinkJumpListener(listener: FoliateLinkJumpListener): void {
+        this._linkJumpListener = listener;
     }
 
     /** Sets who is told that a re-layout settled. */
@@ -515,8 +522,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Navigates to [destination], falling back to the start of the book, and
      * resolves to whether [destination] was given and could not be resolved
-     * (a fresh book with no saved position is not that). The paint is
-     * confirmed either way.
+     * (a fresh book with no saved position is not that). The landing is
+     * told of either way.
      */
     public async goToStartAsync(destination: string | null): Promise<boolean> {
         let isDestinationUnresolved = false;
@@ -526,9 +533,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 () => this._findTextStart(),
                 () => this.view.init({ showTextStart: true }),
             ));
-            const cfi = this._currentCfi;
-            await this.waitForPaintCommitAsync();
-            this._notifyPaintConfirmed(cfi);
+            this._notifyNavigationLanded(this._currentCfi);
         }
 
         // Realign a restored start-of-book page (Gotcha #13).
@@ -585,8 +590,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (e.defaultPrevented) return;
         e.preventDefault();
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
+        this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this._goToHrefAsync(href)).catch((err: unknown) => {
+        this._jumpAsync(() => this._goToHrefAsync(href)).finally(() => {
+            this._linkJumpListener?.onLinkJumpEnded();
+        }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
         });
     }
@@ -757,15 +765,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
-    /**
-     * Tells the layout-settled listener a re-layout settled, once the re-columnized content
-     * has committed to the compositor. Unlike the navigation moments this is
-     * not preceded by a `view.go*()` await — the reflow already happened
-     * (foliate re-lays out on the resize or the setter); the double-rAF wait
-     * alone confirms the new layout's paint is on screen.
-     */
+    /** Tells the layout-settled listener a re-layout settled. */
     private async _notifyLayoutSettledAsync(): Promise<void> {
-        await this.waitForPaintCommitAsync();
         await this._layoutSettledListener?.onLayoutSettledAsync();
     }
 
@@ -1098,104 +1099,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Awaits the destination paint of the latest navigation. Used by every
-     * navigation method between its foliate `view.go*()` await and the
-     * paint-confirmed moment.
-     *
-     * It waits for two rAFs, not one, because of the order the browser
-     * runs a frame in.
-     *
-     * Per the HTML "Update the rendering" step (see WHATWG HTML "event loop
-     * processing model"), each `requestAnimationFrame` callback fires BEFORE that
-     * frame's paint, in this order per vsync:
-     *
-     *   tasks → microtasks → rAF callbacks
-     *     → style → layout → paint → compositor commit
-     *
-     * So a single rAF means "browser is about to paint", not "the new
-     * pixels are on screen". The double-rAF idiom waits one extra vsync,
-     * by which point the previous frame's paint has been composited and
-     * the pixels are confirmed visible:
-     *
-     *   T0  navigation await resolves; this helper registers rAF #1
-     *   T1  rAF #1 fires → style/layout/paint → compositor commit
-     *   T2  rAF #2 fires; T1's paint is now on screen
-     *
-     * Two ticks is the minimum spec-compliant guarantee. There is no
-     * `requestPostAnimationFrame` (WICG proposal, stalled, never shipped).
-     *
-     * It registers the rAFs on the outer window, not the iframe's, and that is
-     * enough.
-     *
-     * Foliate renders content in a same-origin iframe. Per HTML
-     * agent-cluster rules, same-origin parent + iframe share one event
-     * loop; "Update the rendering" services every fully active Document
-     * in the cluster within the SAME vsync step.
-     *
-     * So registering rAF on `iframe.contentWindow` would fire at the
-     * SAME tick as outer-window rAF — same guarantee, more verbose
-     * call site. Outer window is fine.
-     *
-     * WebKit (`Page::updateRendering` in `Source/WebCore/page/Page.cpp`) and
-     * Blink (`PageAnimator::ServiceScriptedAnimations` in
-     * `third_party/blink/renderer/core/page/page_animator.cc`) both drive
-     * every Document attached to the same Page within a single rendering
-     * update tick (current main; verify if you fork either engine).
-     *
-     * This wait and the host's own wait for a frame are serial, not redundant.
-     *
-     * This helper guarantees the WebView's compositor has committed the
-     * destination frame. It does NOT cover what Flutter does after that, and
-     * the two platforms capture the WebView differently.
-     *
-     * Android: Flutter samples the WebView through a TextureLayer. The full
-     * chain is:
-     *
-     *   browser paint → compositor commit          ← waitForPaintCommit
-     *     → SurfaceFlinger
-     *     → Flutter TextureLayer sample            ← endOfFrame on Flutter
-     *     → Flutter compositor commit                  side
-     *     → display
-     *
-     * The host therefore snapshots the WebView only after it has
-     * received paintConfirmed, and then waits one frame end AFTER it
-     * before taking the snapshot. The two waits are
-     * serial: each compositor has its own vsync and we need both to advance
-     * before the screenshot reflects the new content.
-     *
-     * iOS: the WebView is a native platform view above the Flutter surface,
-     * which `boundary.toImage` captures as a transparent hole. Flutter takes
-     * the snapshot with `WKWebView.takeSnapshot` instead, with no
-     * frame-end wait and no boundary snapshot.
-     *
-     * Call it only where the layout is stable: after foliate's
-     * `view.goLeft` / `goRight` / `next` / `goTo` / `init` resolves, or
-     * after a change that moves no layout (a highlight drawn or removed, a
-     * selection cleared).
-     * Style-only mutations (`setMaxColumnCount`, `setFontColor`,
-     * `setFontSize`, `setLineHeight`) are not navigation stable points and
-     * must not confirm a paint.
-     *
-     * On a hidden page it resolves at once, without waiting for a paint that
-     * won't come.
-     *
-     * While the page is hidden (screen locked / app backgrounded) the
-     * compositor is suspended and rAF never fires, so the double-rAF would
-     * hang until whatever timeout the caller has (gotcha #29). There is no
-     * paint to confirm while hidden, and the caller's `view.go*()` has
-     * already awaited the section load + layout, so the destination is ready
-     * — resolve immediately.
+     * Tells the listener the page in view changed. The page itself can't tell
+     * when that is drawn: an animation frame runs before the drawing, and the
+     * WebView hands its frames on to the screen on a clock of its own. The
+     * host asks the WebView instead, once it hears of the landing.
      */
-    public async waitForPaintCommitAsync(): Promise<void> {
-        if (document.hidden) {
-            return;
-        }
-        await new Promise<number>((resolve) => { requestAnimationFrame(resolve); });
-        await new Promise<number>((resolve) => { requestAnimationFrame(resolve); });
-    }
-
-    private _notifyPaintConfirmed(cfi: string): void {
-        this._paintConfirmedListener?.onPaintConfirmed(cfi);
+    private _notifyNavigationLanded(cfi: string): void {
+        this._navigationLandedListener?.onNavigationLanded(cfi);
     }
 
     /**
@@ -1285,9 +1195,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goLeft();
             }
         });
-        const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1302,9 +1210,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.goRight();
             }
         });
-        const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1318,9 +1224,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 await this.view.next();
             }
         });
-        const cfi = this._currentCfi;
-        await this.waitForPaintCommitAsync();
-        this._notifyPaintConfirmed(cfi);
+        this._notifyNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1553,16 +1457,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             console.log('[Goto] FAILED: empty destination');
             return false;
         }
-        // The paint is waited for out of the lock, as the turns do: a frame
-        // that never comes must not hold up the moves queued behind.
         const landedCfi = await this._jumpAsync(async () => (
             (await this._moveToDestinationAsync(destination)) ? this._currentCfi : null
         ));
         if (landedCfi === null) {
             return false;
         }
-        await this.waitForPaintCommitAsync();
-        this._notifyPaintConfirmed(landedCfi);
+        this._notifyNavigationLanded(landedCfi);
         return true;
     }
 

@@ -1048,6 +1048,25 @@ void main() {
         ).called(1);
       });
 
+      test('TC-RCWV-57a [Order]: goTo tells of the jump before it asks the '
+          'renderer for it', () async {
+        await repo.goTo(pageIdentifier: 'chapter-3');
+
+        verifyInOrder(<void Function()>[
+          () => mockDataSource.notifyJumpStarted(),
+          () => mockDataSource.send(
+            const ReaderWebMessageDto(route: 'goto', data: 'chapter-3'),
+          ),
+        ]);
+      });
+
+      test('TC-RCWV-57b [EP]: a page turn is no jump', () async {
+        await repo.goToNextPage();
+        await repo.goToPreviousPage();
+
+        verifyNever(() => mockDataSource.notifyJumpStarted());
+      });
+
       test('TC-RCWV-26 [EP]: clearSearch sends the clearSearch route with no '
           'payload', () async {
         await repo.clearSearch();
@@ -1316,10 +1335,10 @@ void main() {
       });
 
       test(
-        'TC-RCWV-39 [Scenario]: onPaintConfirmed forwards the CFI',
+        'TC-RCWV-39 [Scenario]: onNavigationLanded forwards the CFI',
         () async {
-          final Future<String> received = repo.onPaintConfirmed.first;
-          mockDataSource.onPaintConfirmedController.add(testCfi.cfiString);
+          final Future<String> received = repo.onNavigationLanded.first;
+          mockDataSource.onNavigationLandedController.add(testCfi.cfiString);
           expect(await received, testCfi.cfiString);
         },
       );
@@ -1459,6 +1478,16 @@ void main() {
           await received;
         },
       );
+
+      test('TC-RCWV-52c [Scenario]: onJumpStarted and onJumpEnded '
+          'forward the start and the end of a jump', () async {
+        final Future<void> started = repo.onJumpStarted.first;
+        final Future<void> ended = repo.onJumpEnded.first;
+        mockDataSource.onJumpStartedController.add(null);
+        await started;
+        mockDataSource.onJumpEndedController.add(null);
+        await ended;
+      });
 
       test('TC-RCWV-52b [Scenario]: onChapterLoadFailed forwards the cause '
           'unchanged', () async {

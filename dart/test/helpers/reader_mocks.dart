@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
@@ -19,6 +18,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_sele
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_snapshot_repository.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 
 // A mock of an interface that exposes a Stream or a Listenable is a class that
 // extends this marker's proxy and hand-wires each such getter to a real
@@ -46,7 +46,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   final StreamController<Map<String, String>> onChapterTitlesController =
       StreamController<Map<String, String>>.broadcast();
 
-  final StreamController<String> onPaintConfirmedController =
+  final StreamController<String> onNavigationLandedController =
       StreamController<String>.broadcast();
   final StreamController<ReaderReadAloudPageTurnsDto>
   onReadAloudPageTurnsController =
@@ -93,6 +93,10 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
       StreamController<void>.broadcast();
   final StreamController<void> onNavigationFailedController =
       StreamController<void>.broadcast();
+  final StreamController<void> onJumpStartedController =
+      StreamController<void>.broadcast();
+  final StreamController<void> onJumpEndedController =
+      StreamController<void>.broadcast();
   final StreamController<ReaderChapterLoadFailureCause>
   onChapterLoadFailedController =
       StreamController<ReaderChapterLoadFailureCause>.broadcast();
@@ -108,7 +112,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   Stream<ReaderSetStateEntity> get onSetState => onSetStateController.stream;
 
   @override
-  Stream<String> get onPaintConfirmed => onPaintConfirmedController.stream;
+  Stream<String> get onNavigationLanded => onNavigationLandedController.stream;
 
   @override
   Stream<ReaderReadAloudPageTurnsDto> get onReadAloudPageTurns =>
@@ -180,6 +184,12 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   Stream<void> get onNavigationFailed => onNavigationFailedController.stream;
 
   @override
+  Stream<void> get onJumpStarted => onJumpStartedController.stream;
+
+  @override
+  Stream<void> get onJumpEnded => onJumpEndedController.stream;
+
+  @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
       onChapterLoadFailedController.stream;
 
@@ -209,8 +219,8 @@ class MockReaderServerRepository extends Mock
 class MockReaderSnapshotRepository extends Mock
     implements ReaderSnapshotRepository {}
 
-class MockIosWebViewSnapshotDataSource extends Mock
-    implements IosWebViewSnapshotDataSource {}
+class MockWebViewSnapshotDataSource extends Mock
+    implements WebViewSnapshotDataSource {}
 
 class MockIosWebViewScrollLockDataSource extends Mock
     implements IosWebViewScrollLockDataSource {}

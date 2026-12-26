@@ -9,8 +9,8 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `PageNavigationService`: Flutter's `prevPage`, `nextPage`, `goto` and
- * `setGestureEnabled` routes, and the one message `navigationFailed`, which
- * nothing else sends. Written from the service's design.
+ * `setGestureEnabled` routes, and the messages `navigationFailed`,
+ * `linkJumpStarted` and `jumpEnded`, which nothing else sends. Written from the service's design.
  */
 describe('PageNavigationService', () => {
     const page = new ReaderPage();
@@ -65,7 +65,7 @@ describe('PageNavigationService', () => {
 
         expect(page.findActiveView().goRight).toHaveBeenCalledTimes(1);
         expect(page.findActiveView().goLeft).toHaveBeenCalledTimes(1);
-        expect(page.listSentOf('paintConfirmed')).toHaveLength(2);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(2);
     });
 
     it('sends navigationFailed when goto finds no target, and keeps the page', async () => {
@@ -77,7 +77,7 @@ describe('PageNavigationService', () => {
         await page.graph.flutter.sendGotoAsync('nowhere.xhtml');
 
         expect(page.listSentOf('navigationFailed')).toEqual([['navigationFailed']]);
-        expect(page.listSentOf('paintConfirmed')).toHaveLength(0);
+        expect(page.listSentOf('navigationLanded')).toHaveLength(0);
     });
 
     it('sends no navigationFailed when goto reaches its target', async () => {
@@ -89,6 +89,17 @@ describe('PageNavigationService', () => {
         await page.graph.flutter.sendGotoAsync('epubcfi(/6/4)');
 
         expect(page.listSentOf('navigationFailed')).toHaveLength(0);
+    });
+
+    it('answers a goto that throws, so that Flutter does not wait for it for ever', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.sent.mockClear();
+        const failure = new Error('view gone');
+        jest.spyOn(page.graph.foliateReaderRepository, 'gotoAsync').mockRejectedValue(failure);
+
+        await page.graph.flutter.sendGotoAsync('epubcfi(/6/4)').catch(() => undefined);
+
+        expect(page.listSentOf('jumpEnded')).toEqual([['jumpEnded']]);
     });
 
     it('tellNavigationFailed sends navigationFailed, for the book-open service to ask once the book is open', () => {

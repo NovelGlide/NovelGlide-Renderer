@@ -40,7 +40,7 @@ export interface HighlightHostRepository {
 
     /**
      * Tells Flutter the page on screen now shows another selection or other
-     * highlights than its last picture of it, and that they are painted.
+     * highlights than its last picture of it, and that they are drawn.
      */
     sendPageMarksRepainted(): void;
 

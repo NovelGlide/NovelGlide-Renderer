@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_snapshot/ios_webview_snapshot_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
@@ -31,20 +31,22 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   factory ReaderWebViewDataSourceImpl(
     WebViewController controller,
-    IosWebViewSnapshotDataSource iosWebViewSnapshotDataSource,
+    WebViewSnapshotDataSource webViewSnapshotDataSource,
     IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource,
     IosWebViewSelectionMenuDataSource iosWebViewSelectionMenuDataSource, {
     bool isInspectable = kProfileMode,
   }) {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl._(
       controller,
-      iosWebViewSnapshotDataSource,
+      webViewSnapshotDataSource,
     );
 
     controller.enableZoom(false);
@@ -90,20 +92,21 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   ReaderWebViewDataSourceImpl._(
     this._controller,
-    this._iosWebViewSnapshotDataSource,
+    this._webViewSnapshotDataSource,
   );
 
   static const String _channelName = 'appApi';
 
   /// Upper bound on a render attempt. The renderer's explicit `loadFailed`
   /// handles a corrupt-book failure fast; this only guards a signal-less
-  /// hang (paint never confirmed / JS locked) so the reader can never spin
+  /// hang (load never ended / JS locked) so the reader can never spin
   /// forever. Generous so a slow-but-valid render on a low-end device is
   /// not mistaken for a hang.
   static const Duration _renderTimeout = Duration(seconds: 20);
 
   final WebViewController _controller;
-  final IosWebViewSnapshotDataSource _iosWebViewSnapshotDataSource;
+  final WebViewSnapshotDataSource _webViewSnapshotDataSource;
+  bool _isDisposed = false;
 
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
@@ -115,7 +118,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<void>.broadcast();
   final StreamController<ReaderSetStateEntity> _setStateStreamController =
       StreamController<ReaderSetStateEntity>.broadcast();
-  final StreamController<String> _paintConfirmedStreamController =
+  final StreamController<String> _navigationLandedStreamController =
       StreamController<String>.broadcast();
   final StreamController<void> _layoutSettledStreamController =
       StreamController<void>.broadcast();
@@ -153,6 +156,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   final StreamController<void> _readingAidErrorStreamController =
       StreamController<void>.broadcast();
   final StreamController<void> _navigationFailedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<void> _jumpStartedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<void> _jumpEndedStreamController =
       StreamController<void>.broadcast();
   final StreamController<ReaderChapterLoadFailureCause>
   _chapterLoadFailedStreamController =
@@ -193,58 +200,59 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   /// fallthrough (no `default` arm). `late` because the entries tear off
   /// instance methods — a plain `final` field initializer runs before
   /// `this` exists, which `implicit_this_reference_in_initializer` forbids.
-  late final Map<String, void Function(dynamic)> _routeHandlers =
-      <String, void Function(dynamic)>{
-        // Renderer connected the message channel + registered every route.
-        // The core repo sends the initial `main` on this signal. Broadcast
-        // (not a completer) — a page reload re-fires `channelReady` and must
-        // re-bootstrap.
-        'channelReady': (dynamic _) => _readyStreamController.add(null),
-        'loadDone': _handleLoadDone,
-        'loadFailed': _handleLoadFailed,
-        'navigationFailed': (dynamic _) =>
-            _navigationFailedStreamController.add(null),
-        'chapterLoadFailed': _handleChapterLoadFailed,
-        'setState': _handleSetState,
-        'paintConfirmed': _handlePaintConfirmed,
-        'layoutSettled': (dynamic _) =>
-            _layoutSettledStreamController.add(null),
-        'pageMarksRepainted': (dynamic _) =>
-            _pageMarksRepaintedStreamController.add(null),
-        'setSearchResultList': _handleSetSearchResultList,
-        'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
-        'imageClick': _handleImageClick,
-        'setWritingMode': _handleSetWritingMode,
-        'infoLog': _handleInfoLog,
-        'warningLog': _handleWarningLog,
-        'onTextSelected': _handleOnTextSelected,
-        'onWordTapped': _handleOnWordTapped,
-        'onLookupDismissRequested': (dynamic _) =>
-            _lookupDismissRequestedStreamController.add(null),
-        'onHighlightTapped': _handleOnHighlightTapped,
-        'onTappedOutsideHighlights': (dynamic _) =>
-            _tappedOutsideHighlightsStreamController.add(null),
-        'onSelectionDismissed': (dynamic _) =>
-            _selectionDismissedStreamController.add(null),
-        'narrationCurrentSection': _handleNarrationCurrentSection,
-        'narrationToc': _handleChapterTitles,
-        'readAloudSpine': _handleReadAloudSpine,
-        'readAloudPageTurns': _handleReadAloudPageTurns,
-        'readAloudSentences': _handleReadAloudSentences,
-        'readAloudSentenceBefore': _handleReadAloudSentenceBefore,
-        'readAloudElementRanges': _handleReadAloudElementRanges,
-        'readAloudOffsetInRange': _handleReadAloudOffsetInRange,
-        'readAloudSentencesFailed': _handleReadAloudSentencesFailed,
-        // Payload-less by contract — the renderer never forwards EPUB
-        // text on this route (privacy F-1).
-        'onReadingAidError': (dynamic _) =>
-            _readingAidErrorStreamController.add(null),
-        'setBookScript': _handleSetBookScript,
-        'footnoteClick': _handleFootnoteClick,
-        'footnoteContent': _handleFootnoteContent,
-        'footnoteContentFailed': _handleFootnoteContentFailed,
-        'reportError': _handleReportError,
-      };
+  late final Map<String, void Function(dynamic)>
+  _routeHandlers = <String, void Function(dynamic)>{
+    // Renderer connected the message channel + registered every route.
+    // The core repo sends the initial `main` on this signal. Broadcast
+    // (not a completer) — a page reload re-fires `channelReady` and must
+    // re-bootstrap.
+    'channelReady': (dynamic _) => _readyStreamController.add(null),
+    'loadDone': _handleLoadDone,
+    'loadFailed': _handleLoadFailed,
+    'navigationFailed': (dynamic _) =>
+        _navigationFailedStreamController.add(null),
+    'linkJumpStarted': (dynamic _) => _jumpStartedStreamController.add(null),
+    'jumpEnded': (dynamic _) => _jumpEndedStreamController.add(null),
+    'chapterLoadFailed': _handleChapterLoadFailed,
+    'setState': _handleSetState,
+    'navigationLanded': _handleNavigationLanded,
+    'layoutSettled': (dynamic _) => _layoutSettledStreamController.add(null),
+    'pageMarksRepainted': (dynamic _) =>
+        _pageMarksRepaintedStreamController.add(null),
+    'setSearchResultList': _handleSetSearchResultList,
+    'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
+    'imageClick': _handleImageClick,
+    'setWritingMode': _handleSetWritingMode,
+    'infoLog': _handleInfoLog,
+    'warningLog': _handleWarningLog,
+    'onTextSelected': _handleOnTextSelected,
+    'onWordTapped': _handleOnWordTapped,
+    'onLookupDismissRequested': (dynamic _) =>
+        _lookupDismissRequestedStreamController.add(null),
+    'onHighlightTapped': _handleOnHighlightTapped,
+    'onTappedOutsideHighlights': (dynamic _) =>
+        _tappedOutsideHighlightsStreamController.add(null),
+    'onSelectionDismissed': (dynamic _) =>
+        _selectionDismissedStreamController.add(null),
+    'narrationCurrentSection': _handleNarrationCurrentSection,
+    'narrationToc': _handleChapterTitles,
+    'readAloudSpine': _handleReadAloudSpine,
+    'readAloudPageTurns': _handleReadAloudPageTurns,
+    'readAloudSentences': _handleReadAloudSentences,
+    'readAloudSentenceBefore': _handleReadAloudSentenceBefore,
+    'readAloudElementRanges': _handleReadAloudElementRanges,
+    'readAloudOffsetInRange': _handleReadAloudOffsetInRange,
+    'readAloudSentencesFailed': _handleReadAloudSentencesFailed,
+    // Payload-less by contract — the renderer never forwards EPUB
+    // text on this route (privacy F-1).
+    'onReadingAidError': (dynamic _) =>
+        _readingAidErrorStreamController.add(null),
+    'setBookScript': _handleSetBookScript,
+    'footnoteClick': _handleFootnoteClick,
+    'footnoteContent': _handleFootnoteContent,
+    'footnoteContentFailed': _handleFootnoteContentFailed,
+    'reportError': _handleReportError,
+  };
 
   void _receive(JavaScriptMessage message) {
     // Decode the raw JS payload.
@@ -291,13 +299,24 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     }
   }
 
-  void _handlePaintConfirmed(dynamic data) {
+  void _handleNavigationLanded(dynamic data) {
     if (data is Map<String, dynamic>) {
       final String? cfi = data['cfi'] as String?;
       if (cfi != null) {
-        _paintConfirmedStreamController.add(cfi);
+        _navigationLandedStreamController.add(cfi);
       }
     }
+  }
+
+  /// What the native side finds the WebView by; null on a platform the package
+  /// has no native side for.
+  int? get _webViewIdentifier {
+    final Object platform = _controller.platform;
+    return switch (platform) {
+      WebKitWebViewController() => platform.webViewIdentifier,
+      AndroidWebViewController() => platform.webViewIdentifier,
+      _ => null,
+    };
   }
 
   void _handleSetSearchResultList(dynamic data) {
@@ -567,22 +586,27 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   Future<void> loadPage(Uri uri) {
     // Fresh signal per attempt: every load (first open or a retry, including
     // one after a timeout that left the prior completer pending) awaits a new
-    // completer, never a prior attempt's. Load-bearing invariant that keeps
-    // this safe: `loadRequest` navigates the WebView, tearing down the prior
-    // renderer's JS context — so a superseded attempt cannot emit a later
-    // loadDone/loadFailed, and a stale in-flight signal is a sub-frame window,
-    // not a lasting alias.
+    // completer, never a prior attempt's. `loadRequest` tears down the prior
+    // page, so a superseded attempt sends no more signals.
     _loadDoneCompleter = Completer<void>();
 
     _controller.loadRequest(uri);
 
-    // Safety net: if the renderer neither signals loadDone/loadFailed nor
-    // paints within the bound, surface a render failure so the reader can't
+    // Safety net: if the renderer neither signals loadDone nor
+    // loadFailed within the bound, surface a render failure so the reader can't
     // hang forever.
     return _loadDoneCompleter.future.timeout(
       _renderTimeout,
       onTimeout: () => throw const ReaderRenderFailedException(),
     );
+  }
+
+  @override
+  void notifyJumpStarted() {
+    // The reader can close before the jump is asked for.
+    if (!_jumpStartedStreamController.isClosed) {
+      _jumpStartedStreamController.add(null);
+    }
   }
 
   @override
@@ -601,7 +625,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _setStateStreamController.stream;
 
   @override
-  Stream<String> get onPaintConfirmed => _paintConfirmedStreamController.stream;
+  Stream<String> get onNavigationLanded =>
+      _navigationLandedStreamController.stream;
 
   @override
   Stream<void> get onLayoutSettled => _layoutSettledStreamController.stream;
@@ -666,6 +691,12 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _navigationFailedStreamController.stream;
 
   @override
+  Stream<void> get onJumpStarted => _jumpStartedStreamController.stream;
+
+  @override
+  Stream<void> get onJumpEnded => _jumpEndedStreamController.stream;
+
+  @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
       _chapterLoadFailedStreamController.stream;
 
@@ -721,26 +752,25 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   }
 
   @override
-  Future<Uint8List?> captureViewportSnapshot() {
-    // WKWebView identifier is exposed only by the WebKit platform impl; off iOS
-    // the platform controller is not a WebKitWebViewController, so there is no
-    // native snapshot path and the caller falls back to
-    // RepaintBoundary.toImage().
-    if (_controller.platform is! WebKitWebViewController) {
-      return Future<Uint8List?>.value(null);
+  Future<ui.Image?> captureViewportSnapshot() async {
+    final int? webViewIdentifier = _webViewIdentifier;
+    if (webViewIdentifier == null) {
+      return null;
     }
-
-    // Resolve the native identifier and delegate the snapshot.
-    final WebKitWebViewController webKitController =
-        _controller.platform as WebKitWebViewController;
-
-    return _iosWebViewSnapshotDataSource.takeSnapshot(
-      webViewIdentifier: webKitController.webViewIdentifier,
+    final ui.Image? picture = await _webViewSnapshotDataSource.takeSnapshot(
+      webViewIdentifier: webViewIdentifier,
     );
+    if (_isDisposed) {
+      // The reader closed meanwhile: nobody is left to show it.
+      picture?.dispose();
+      return null;
+    }
+    return picture;
   }
 
   @override
   Future<void> dispose() async {
+    _isDisposed = true;
     // Disconnect the source before closing the sinks: removing the JS channel
     // stops `_receive` from firing, so no late channel message can add to a
     // stream controller after it is closed below. Order is load-bearing.
@@ -751,7 +781,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _setStateStreamController.close();
     await _layoutSettledStreamController.close();
     await _pageMarksRepaintedStreamController.close();
-    await _paintConfirmedStreamController.close();
+    await _navigationLandedStreamController.close();
     await _searchResultStreamController.close();
     await _searchFailedStreamController.close();
     await _imageClickStreamController.close();
@@ -767,6 +797,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _footnoteContentFailedStreamController.close();
     await _readingAidErrorStreamController.close();
     await _navigationFailedStreamController.close();
+    await _jumpStartedStreamController.close();
+    await _jumpEndedStreamController.close();
     await _chapterLoadFailedStreamController.close();
     await _narrationCurrentSectionStreamController.close();
     await _chapterTitlesStreamController.close();

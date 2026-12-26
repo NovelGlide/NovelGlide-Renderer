@@ -77,7 +77,6 @@ describe('the reader page moves with preloaded sections', () => {
     let mockOpenBookAsync: jest.Mock;
     let layout: FoliateBookLayout;
     let consoleSpies: Array<jest.SpyInstance>;
-    const originalRequestAnimationFrame = window.requestAnimationFrame;
     const voice = {};
     const resizeObservers = new FakeResizeObserverRegistry();
 
@@ -88,9 +87,6 @@ describe('the reader page moves with preloaded sections', () => {
         jest.resetModules();
         consoleSpies = (['log', 'warn', 'error'] as const)
             .map((level) => jest.spyOn(console, level).mockImplementation(() => undefined));
-        window.requestAnimationFrame = (callback: FrameRequestCallback): number => (
-            window.setTimeout(() => callback(0), 0)
-        );
         // jsdom lays nothing out, and its Range measures nothing: every rect is empty.
         Range.prototype.getBoundingClientRect = (): DOMRect => EMPTY_RECT;
 
@@ -110,7 +106,6 @@ describe('the reader page moves with preloaded sections', () => {
     afterEach(() => {
         onFoliateViewCreated = null;
         document.getElementById('app')?.remove();
-        window.requestAnimationFrame = originalRequestAnimationFrame;
         delete (Range.prototype as Partial<Range>).getBoundingClientRect;
         for (const spy of consoleSpies) {
             spy.mockRestore();
@@ -147,10 +142,15 @@ describe('the reader page moves with preloaded sections', () => {
         return mockSend.mock.calls.length;
     }
 
-    /** The `paintConfirmed` CFIs sent from call [from] on. */
-    function paintConfirmedSince(from: number): Array<string> {
+    /** The messages about a jump sent from call [from] on, in order. */
+    function listJumpsSince(from: number): string[] {
+        return listSentSince(from).map(([route]) => String(route)).filter((route) => ['linkJumpStarted', 'jumpEnded'].includes(route));
+    }
+
+    /** The `navigationLanded` CFIs sent from call [from] on. */
+    function navigationLandedSince(from: number): Array<string> {
         return listSentSince(from)
-            .filter(([route]) => route === 'paintConfirmed')
+            .filter(([route]) => route === 'navigationLanded')
             .map(([, data]) => data.cfi);
     }
 
@@ -245,7 +245,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(next.renderer!.loads).toEqual([5]);
         expect(oldActive.renderer!.loads).toEqual([4]);
         expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(5), chapterCurrentPage: 1 });
-        expect(paintConfirmedSince(from)).toEqual([]);
+        expect(navigationLandedSince(from)).toEqual([]);
     });
 
     it('the narration reaching a fragment inside the next section takes over the '
@@ -301,7 +301,7 @@ describe('the reader page moves with preloaded sections', () => {
     // ── Reading on at a section's end ──
 
     it('reading on from the last page takes over the preloaded next section on its '
-        + 'first page, and paintConfirmed follows its state', async () => {
+        + 'first page, and navigationLanded follows its state', async () => {
         await openAtAsync(4, 4);
         const next = findSlotView(FoliateSlotRoleEnum.Next);
         const from = sendCount();
@@ -314,12 +314,12 @@ describe('the reader page moves with preloaded sections', () => {
         expect(next.renderer!.loads).toEqual([5]);
         expect(findLastAnchorValueOf(next)).toBe(0);
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'forward' }]]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(5, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
         const routes = listSentSince(from).map(([route, data]) => (
             route === 'setState' ? `setState ${data.chapterIdentifier} ${data.chapterCurrentPage}` : route
         ));
         expect(routes.lastIndexOf(`setState ${buildSectionIdOf(5)} 1`))
-            .toBeLessThan(routes.indexOf('paintConfirmed'));
+            .toBeLessThan(routes.indexOf('navigationLanded'));
         expect(routes.lastIndexOf(`setState ${buildSectionIdOf(5)} 1`)).toBeGreaterThanOrEqual(0);
     });
 
@@ -338,7 +338,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(prev);
         expect(findSlotView(FoliateSlotRoleEnum.Next)).toBe(next);
         expect(findPlaceOf(next)).toEqual({ section: 5, page: 1 });
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(4, 3)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
     });
 
     it('past a section out of the reading order, reading on takes over the next linear '
@@ -355,7 +355,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(next);
         expect(findPlace()).toEqual({ section: 6, page: 1 });
         expect(next.renderer!.loads).toEqual([6]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(6, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(6, 1)]);
     });
 
     // ── A slot left mid-section by a takeover ──
@@ -397,7 +397,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(view5.renderer!.loads).toEqual([5]);
         expect(findLastAnchorValueOf(view5)).toBe(0);
         expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(5), chapterCurrentPage: 1 });
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(5, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
     it('after the voice brought the view back, the reader turning on from the last page '
@@ -410,7 +410,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(view5);
         expect(findPlace()).toEqual({ section: 5, page: 1 });
         expect(view5.renderer!.loads).toEqual([5]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(5, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
     it('after a voice took the view on, the reader turning back from the first page '
@@ -438,7 +438,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 4, page: 10 });
         expect(view4.renderer!.loads).toEqual([4]);
         expect(findLastAnchorValueOf(view4)).toBe(1);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(4, 10)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 10)]);
     });
 
     // ── The reader's own turns ──
@@ -457,7 +457,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(next.renderer!.loads).toEqual([5]);
         expect(findLastAnchorValueOf(next)).toBe(0);
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'forward' }]]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(5, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
     it('with no voice and the layout unchanged, turning back from the first page takes over '
@@ -474,7 +474,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(prev.renderer!.loads).toEqual([3]);
         expect(findLastAnchorValueOf(prev)).toBe(1);
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'backward' }]]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(3, 4)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(3, 4)]);
     });
 
     it('after a larger font lays the previous section out on more pages, turning back '
@@ -495,7 +495,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 6 });
         expect(view4.renderer!.loads).toEqual([4]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(4, 6)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 6)]);
     });
 
     it('after going from two pages side by side to one, turning back into the previous '
@@ -546,7 +546,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(active);
         expect(findPlace()).toEqual({ section: 3, page: 4 });
         expect(active.renderer!.loads).toEqual([4, 3]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(3, 4)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(3, 4)]);
     });
 
     it('turning on from the last page with the next section not preloaded yet lays it out '
@@ -563,7 +563,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(active);
         expect(findPlace()).toEqual({ section: 5, page: 1 });
         expect(active.renderer!.loads).toEqual([4, 5]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(5, 1)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
     it.each([
@@ -581,7 +581,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 9, page: 4 });
         expect(active.renderer!.loads).toEqual([9]);
         expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(prev);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(9, 4)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(9, 4)]);
     });
 
     // ── Vertical writing ──
@@ -710,7 +710,7 @@ describe('the reader page moves with preloaded sections', () => {
         ['a vocabulary jump', `${buildSectionIdOf(3)}#p2`, 3, 2],
         ['a search result', `${buildSectionIdOf(5)}#p2`, 5, 2],
     ] as const)('%s lays its section out again in the view in viewport, though a slot holds '
-        + 'it READY, and confirms the paint', async (_label, destination, section, page) => {
+        + 'it READY, and reports the landing', async (_label, destination, section, page) => {
         await openAtAsync(4, 4);
         const active = findShownView();
         const from = sendCount();
@@ -721,11 +721,11 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section, page });
         expect(active.renderer!.loads).toEqual([4, section]);
         expect(active.goTo.mock.calls.slice(-1)).toEqual([[destination]]);
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(section, page)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(section, page)]);
     });
 
     it('an in-text link lays its section out again in the view in viewport, once, and '
-        + 'confirms no paint', async () => {
+        + 'reports no landing', async () => {
         await openAtAsync(4, 4);
         const active = findShownView();
         const href = `${buildSectionIdOf(5)}#p2`;
@@ -740,7 +740,43 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 5, page: 2 });
         expect(active.renderer!.loads).toEqual([4, 5]);
         expect(active.goTo.mock.calls).toEqual([[href]]);
-        expect(paintConfirmedSince(from)).toEqual([]);
+        expect(navigationLandedSince(from)).toEqual([]);
+    });
+
+    it('an in-text link tells Flutter as soon as it is tapped, and again once its target\'s '
+        + 'state has gone out', async () => {
+        await openAtAsync(4, 4);
+        const active = findShownView();
+        const a = findLinkInView('ch8.xhtml#p2');
+        const release = active.renderer!.holdNextMove();
+        const from = sendCount();
+
+        const click = active.clickLink(a, `${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted']);
+
+        release();
+        await click;
+        await settleAsync();
+
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
+        const routes = listSentSince(from).map(([route]) => route);
+        expect(routes.lastIndexOf('setState')).toBeGreaterThan(routes.indexOf('linkJumpStarted'));
+        expect(routes.lastIndexOf('setState')).toBeLessThan(routes.indexOf('jumpEnded'));
+    });
+
+    it('a jump Flutter asked for is answered once it has landed, and is no link jump', async () => {
+        await openAtAsync(4, 2);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(listJumpsSince(from)).toEqual(['jumpEnded']);
+        const routes = listSentSince(from).map(([route]) => route);
+        expect(routes.indexOf('navigationLanded')).toBeGreaterThan(-1);
+        expect(routes.indexOf('navigationLanded')).toBeLessThan(routes.indexOf('jumpEnded'));
     });
 
     it('a jump on its way is not a page move: the voices see no page moving', async () => {
@@ -915,23 +951,6 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 8, page: 2 });
     });
 
-    it('a jump that has landed lets the next turn run though its paint is never confirmed', async () => {
-        await openAtAsync(4, 2);
-        window.requestAnimationFrame = (): number => 0;
-        const from = sendCount();
-
-        // The jump never settles: its paint wait never ends.
-        flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`).catch(() => undefined);
-        await settleAsync();
-        expect(findPlace()).toEqual({ section: 8, page: 2 });
-        // Neither does the turn's; it has landed once the view moved.
-        bridge.turnPageRightAsync().catch(() => undefined);
-        await settleAsync();
-
-        expect(findPlace()).toEqual({ section: 8, page: 3 });
-        expect(paintConfirmedSince(from)).toEqual([]);
-    });
-
     it('tapping a footnote reference only opens the footnote: the page does not move', async () => {
         await openAtAsync(4, 4);
         const active = findShownView();
@@ -961,7 +980,7 @@ describe('the reader page moves with preloaded sections', () => {
                 ['footnoteClick', { href: noteHref }],
                 ['footnoteContent', { href: noteHref, text: 'Section 6, page 2.', isTargetOnPage: true }],
             ]);
-        expect(paintConfirmedSince(from)).toEqual([]);
+        expect(navigationLandedSince(from)).toEqual([]);
     });
 
     // ── Moves that fail ──
@@ -971,7 +990,7 @@ describe('the reader page moves with preloaded sections', () => {
         return consoleSpies[2];
     }
 
-    it('a link whose jump fails is logged as an error, confirms no paint, and lets the next '
+    it('a link whose jump fails is logged as an error, reports no landing, and lets the next '
         + 'turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
@@ -985,17 +1004,18 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
 
         expect(spyOnConsoleError().mock.calls).toEqual([['[Link] jump failed:', failure]]);
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
-        expect(paintConfirmedSince(from)).toEqual([]);
+        expect(navigationLandedSince(from)).toEqual([]);
         expect(bridge.isPageMoving).toBe(false);
 
         await bridge.turnPageRightAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(4, 3)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
     });
 
-    it('a Dart goto whose jump fails tells Flutter navigation failed, confirms no paint, and '
+    it('a Dart goto whose jump fails tells Flutter navigation failed, reports no landing, and '
         + 'lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
@@ -1006,13 +1026,14 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(listSentSince(from).filter(([route]) => route === 'navigationFailed'))
             .toEqual([['navigationFailed']]);
+        expect(listJumpsSince(from)).toEqual(['jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
-        expect(paintConfirmedSince(from)).toEqual([]);
+        expect(navigationLandedSince(from)).toEqual([]);
 
         await bridge.turnPageRightAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
-        expect(paintConfirmedSince(from)).toEqual([buildCfiOf(4, 3)]);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
     });
 
     it('a goto whose jump fails resolves false', async () => {

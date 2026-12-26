@@ -184,19 +184,19 @@ abstract class ReaderCoreRepository {
   /// empty on a page no entry covers, this always names the section shown.
   Stream<String> get onCurrentSection;
 
-  /// Emits the CFI of a navigation that has been confirmed visually
-  /// stable by the renderer (post double rAF after `relocate`). Use as
-  /// the gate signal for post-nav overlay clear / recapture.
-  Stream<String> get onPaintConfirmed;
+  /// Emits the CFI of a navigation once the page holds the place it went to. The
+  /// WebView may not have drawn it yet; a picture of it waits for that by
+  /// itself. Use as the gate signal for post-nav overlay clear / recapture.
+  Stream<String> get onNavigationLanded;
 
-  /// Emits once the viewport has stopped resizing and the re-laid-out page
-  /// has painted. Carries no payload. Separate from [onPaintConfirmed]
+  /// Emits once the viewport has stopped resizing and the page is laid out
+  /// again. Carries no payload. Separate from [onNavigationLanded]
   /// because the two carry opposite cache policies: a navigation must not
   /// clobber a fresher cached frame, a resize invalidates every cached frame.
   Stream<void> get onLayoutSettled;
 
   /// Emits once a text selection that went away, or a highlight that was
-  /// added, changed or removed, is painted. Any picture of the page taken
+  /// added, changed or removed, is in the page. Any picture of the page taken
   /// before it is stale. Carries no payload.
   Stream<void> get onPageMarksRepainted;
 
@@ -249,6 +249,17 @@ abstract class ReaderCoreRepository {
   /// notice. Distinct from an initial-load failure, which surfaces as a
   /// thrown [ReaderRenderFailedException] from [initialize].
   Stream<void> get onNavigationFailed;
+
+  /// Emits when the reader is about to leave the page on screen for another
+  /// place in the book: [goTo] was called, or a link in the text was tapped,
+  /// which the renderer follows by itself. Each start is answered with one
+  /// [onJumpEnded]. A footnote link that opens the note's sheet is no jump.
+  Stream<void> get onJumpStarted;
+
+  /// Emits when a jump told of by [onJumpStarted] is over: at its target, or on
+  /// the page it started from when the target can't be reached. It comes after
+  /// the new page's [onSetState] and [onNavigationLanded].
+  Stream<void> get onJumpEnded;
 
   /// Emits why a chapter the reader navigated to could not be read, so it
   /// shows blank while the rest of the book reads on. Only the chapter

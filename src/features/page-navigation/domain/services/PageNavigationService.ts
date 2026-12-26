@@ -1,11 +1,15 @@
+import type { FoliateLinkJumpListener } from '../../../../core/foliate/domain/repositories/FoliateLinkJumpListener';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /**
  * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
- * and `setGestureEnabled` routes. It owns the one message `navigationFailed`.
+ * and `setGestureEnabled` routes. It owns the messages `navigationFailed`,
+ * `linkJumpStarted` and `jumpEnded`: Flutter doesn't ask for a link's jump, so
+ * only the page can tell it that the page in view is about to go. Every jump,
+ * a link's or a `goto`, is answered with one `jumpEnded`.
  */
-export class PageNavigationService {
+export class PageNavigationService implements FoliateLinkJumpListener {
     constructor(
         private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
@@ -30,17 +34,29 @@ export class PageNavigationService {
         this._pageNavigationHostRepository.sendNavigationFailed();
     }
 
+    onLinkJumpStarted(): void {
+        this._pageNavigationHostRepository.sendLinkJumpStarted();
+    }
+
+    onLinkJumpEnded(): void {
+        this._pageNavigationHostRepository.sendJumpEnded();
+    }
+
     /**
-     * The 'goto' route handler for a runtime navigation (a tapped in-text
-     * link, a TOC jump). Wraps the bridge's goto to signal navigationFailed when the
+     * The 'goto' route handler for a runtime navigation (a TOC jump, a
+     * search result). Wraps the bridge's goto to signal navigationFailed when the
      * target cannot be resolved, so the Dart side can show a transient notice
      * while keeping the current page. Kept separate from the bridge's goto so the
      * initial-load path (`BookOpenService`) does not emit a spurious navigationFailed
      * on its start-of-book fallback.
      */
     private async _gotoAsync(destination: string): Promise<void> {
-        if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
-            this.tellNavigationFailed();
+        try {
+            if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
+                this.tellNavigationFailed();
+            }
+        } finally {
+            this._pageNavigationHostRepository.sendJumpEnded();
         }
     }
 }

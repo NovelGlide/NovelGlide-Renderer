@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
@@ -29,27 +29,26 @@ abstract class ReaderWebViewDataSource {
   /// `communicationService`.
   Stream<void> get onReady;
 
-  /// Captures the visible viewport of the underlying WKWebView as PNG bytes on
-  /// iOS, or `null` off iOS / when the native view can't be resolved. iOS
-  /// composites the WKWebView above the Flutter surface, so the page-turn
-  /// animator cannot screenshot it via `RepaintBoundary.toImage()` and routes
-  /// through this native `WKWebView.takeSnapshot` path instead.
-  Future<Uint8List?> captureViewportSnapshot();
+  /// A picture of the visible part of the page, which the WebView draws itself:
+  /// what Flutter holds of it can be the page before, and on iOS nothing. It
+  /// waits by itself until every change made to the page so far is ready to be
+  /// drawn. Null when none could be taken.
+  Future<ui.Image?> captureViewportSnapshot();
 
   Stream<ReaderSetStateEntity> get onSetState;
 
-  /// Emits the CFI of a navigation that has been confirmed visually
-  /// stable by the renderer (post double rAF after `relocate`). Unlike
-  /// [onSetState], this fires only for nav code paths
+  /// Emits the CFI of a navigation once the page holds the place it went to,
+  /// which the WebView may not have drawn yet; [captureViewportSnapshot] waits
+  /// for that by itself. Unlike [onSetState], this fires only for nav code paths
   /// (`nextPage` / `prevPage` / `goto` / etc.), not for resize / fonts.ready
   /// / setSpreadMode reflows. Use this as the gate signal for
   /// post-navigation overlay clear / recapture.
-  Stream<String> get onPaintConfirmed;
+  Stream<String> get onNavigationLanded;
 
   /// Emits once the renderer's `#container` has stopped resizing and the
-  /// re-columnized layout has painted. Carries no payload — the consumer
+  /// layout is re-columnized. Carries no payload — the consumer
   /// reads the current page identity itself. The complement of
-  /// [onPaintConfirmed]: that one means "a navigation painted", this one
+  /// [onNavigationLanded]: that one means "a navigation landed", this one
   /// means "the viewport changed and the layout re-settled".
   ///
   /// They are separate routes because their cache policies are opposite — a
@@ -59,7 +58,7 @@ abstract class ReaderWebViewDataSource {
   Stream<void> get onLayoutSettled;
 
   /// Emits once a text selection that went away, or a highlight that was
-  /// added, changed or removed, is painted. Any picture of the page taken
+  /// added, changed or removed, is in the page. Any picture of the page taken
   /// before it is stale. Carries no payload.
   Stream<void> get onPageMarksRepainted;
 
@@ -98,6 +97,15 @@ abstract class ReaderWebViewDataSource {
   Stream<void> get onReadingAidError;
 
   Stream<void> get onNavigationFailed;
+
+  Stream<void> get onJumpStarted;
+
+  /// Tells [onJumpStarted] of a jump the host is about to ask for. Call it
+  /// before [send], so the start always comes before the renderer's answer that
+  /// the jump has ended. A jump by a tapped link is told of by the renderer.
+  void notifyJumpStarted();
+
+  Stream<void> get onJumpEnded;
 
   /// A chapter of the open book failed to load while the reader was showing
   /// content, so it shows blank; the rest of the book reads on.

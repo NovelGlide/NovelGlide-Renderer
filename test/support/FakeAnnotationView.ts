@@ -23,9 +23,7 @@ export class FakeAnnotationView extends EventTarget {
     }
 }
 
-/** The bridge `HighlightService` reads: the view, and the wait for a paint, over at once unless a test holds it. */
+/** The bridge `HighlightService` reads: the view. */
 export class FakeAnnotationReaderRepository {
-    readonly waitForPaintCommitAsync = jest.fn().mockResolvedValue(undefined);
-
     constructor(readonly view: FakeAnnotationView) {}
 }

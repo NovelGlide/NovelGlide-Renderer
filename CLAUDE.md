@@ -122,7 +122,7 @@ container wires the page.
   bundle shortens. The names are string literals, never `Class.name`: the
   production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
-  register the routes, then the seven foliate listeners, then
+  register the routes, then the eight foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
 - A class takes its collaborators as constructor parameters, listed, each kept
   in a `private readonly _<name>` field named after its class; there is no
@@ -167,13 +167,15 @@ container wires the page.
   out only one kind, so a move across them opens a view afresh (#43): a
   Service asks `isFixedLayoutDocument(doc)` what a document is;
   `isFixedLayout` says only what the view in viewport shows.
-- The repository tells one listener per moment, seven setters
+- The repository tells one listener per moment, eight setters
   (`setDocumentLoadedListener`, `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
-  `setPaintConfirmedListener`, `setLayoutSettledListener`); each moment has
+  `setNavigationLandedListener`, `setLinkJumpListener`,
+  `setLayoutSettledListener`); each moment has
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
-  writing mode, position and paint). A moment never gains a second listener.
+  writing mode, position and landing, and `PageNavigationService` for a link's
+  jump). A moment never gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
   fixed-layout page does without, #43) belong to that feature's Service. A
@@ -241,7 +243,7 @@ the next number here and there, and delete both for code that's gone.
 23. / 24. A preload slot columnized before the width settled keeps a stale column width
 25. `Paginator.setStyles()` schedules a rAF repaint and a `fonts.ready` re-expand that deref `#view` after a slot may be destroyed
 26. / 27. / 28. Startup is renderer-driven
-29. rAF is suspended while the page is hidden
+29. The page can't tell when it is drawn
 30. `Paginator.goTo` is not serialized
 31. foliate keys files by `decodeURI`
 32. The book is read one entry at a time
