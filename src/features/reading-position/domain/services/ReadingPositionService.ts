@@ -82,7 +82,7 @@ export class ReadingPositionService implements
     }
 
     /**
-     * Tells the host a navigation landed. Once the WebView says the page is
+     * Tells the host a navigation is over. Once the WebView says the page is
      * drawn, the host uses it to (a) take the target picture for a page-turn
      * overlay and (b) release the overlay clear that waits for this signal after a
      * cancelled drag.

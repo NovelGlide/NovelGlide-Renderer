@@ -592,7 +592,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this._followHrefAsync(href)).finally(() => {
+        this._jumpAsync(() => this._jumpToLinkTargetAsync(href)).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1099,10 +1099,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Tells the listener the page in view changed. The page itself can't tell
-     * when that is drawn: an animation frame runs before the drawing, and the
-     * WebView hands its frames on to the screen on a clock of its own. The
-     * host asks the WebView instead, once it hears of the landing.
+     * Tells the listener a navigation is over, with the page at [cfi] in view.
+     * The page itself can't tell when that is drawn: an animation frame runs
+     * before the drawing, and the WebView hands its frames on to the screen on
+     * a clock of its own. The host asks the WebView instead, once it hears of
+     * the landing.
      */
     private _notifyNavigationLanded(cfi: string): void {
         this._navigationLandedListener?.onNavigationLanded(cfi);
@@ -1275,27 +1276,22 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Goes to [href], an in-text link's target, and tells the listener once
-     * that is over, also when it failed. Told under the page-move lock, so the
-     * CFI is where this jump left the reader.
+     * Goes to [href], an in-text link's target, with foliate's `goTo` where it
+     * can, and tells the listener once that is over, also when it failed. Told
+     * under the page-move lock, so the CFI is where this jump left the reader.
      */
-    private async _followHrefAsync(href: string): Promise<void> {
+    private async _jumpToLinkTargetAsync(href: string): Promise<void> {
         try {
-            await this._goToHrefAsync(href);
+            const resolved = this.view.resolveNavigation(href);
+            if (resolved == null || resolved.index < 0) {
+                // foliate reports a link it cannot resolve itself.
+                await this.view.goTo(href);
+                return;
+            }
+            await this._moveAsync(() => resolved, () => this.view.goTo(href));
         } finally {
             this._notifyNavigationLanded(this._currentCfi);
         }
-    }
-
-    /** Goes to [href], an in-text link's target, with foliate's `goTo` where it can. */
-    private async _goToHrefAsync(href: string): Promise<void> {
-        const resolved = this.view.resolveNavigation(href);
-        if (resolved == null || resolved.index < 0) {
-            // foliate reports a link it cannot resolve itself.
-            await this.view.goTo(href);
-            return;
-        }
-        await this._moveAsync(() => resolved, () => this.view.goTo(href));
     }
 
     /**
