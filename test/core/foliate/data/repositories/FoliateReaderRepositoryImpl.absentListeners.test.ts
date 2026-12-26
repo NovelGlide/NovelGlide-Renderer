@@ -146,13 +146,15 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     it('a tapped link with no link-jump listener still takes the reader to its target', async () => {
         page.graph.foliateReaderRepository.setLinkJumpListener(null as never);
         const view = page.findActiveView();
-        loadInView(page.createSectionDocument());
+        const doc = page.createSectionDocument();
+        const a = doc.body.appendChild(doc.createElement('p')).appendChild(doc.createElement('a'));
+        loadInView(doc);
         view.resolveNavigation.mockReturnValue({ index: 0 });
         view.goTo.mockClear();
         errorSpy.mockClear();
 
         view.dispatchEvent(new CustomEvent('link', {
-            detail: { a: document.createElement('a'), href: 'a.xhtml' },
+            detail: { a, href: 'a.xhtml' },
             cancelable: true,
         }));
         await jest.advanceTimersByTimeAsync(0);
