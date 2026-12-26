@@ -142,6 +142,11 @@ describe('the reader page moves with preloaded sections', () => {
         return mockSend.mock.calls.length;
     }
 
+    /** The messages about a link's jump sent from call [from] on, in order. */
+    function listLinkJumpsSince(from: number): string[] {
+        return listSentSince(from).map(([route]) => String(route)).filter((route) => route.startsWith('linkJump'));
+    }
+
     /** The `navigationLanded` CFIs sent from call [from] on. */
     function navigationLandedSince(from: number): Array<string> {
         return listSentSince(from)
@@ -738,6 +743,39 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([]);
     });
 
+    it('an in-text link tells Flutter as soon as it is tapped, and again once its target\'s '
+        + 'state has gone out', async () => {
+        await openAtAsync(4, 4);
+        const active = findShownView();
+        const a = findLinkInView('ch8.xhtml#p2');
+        const release = active.renderer!.holdNextMove();
+        const from = sendCount();
+
+        const click = active.clickLink(a, `${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted']);
+
+        release();
+        await click;
+        await settleAsync();
+
+        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted', 'linkJumpEnded']);
+        const routes = listSentSince(from).map(([route]) => route);
+        expect(routes.lastIndexOf('setState')).toBeGreaterThan(routes.indexOf('linkJumpStarted'));
+        expect(routes.lastIndexOf('setState')).toBeLessThan(routes.indexOf('linkJumpEnded'));
+    });
+
+    it('a jump Flutter asked for is no link jump', async () => {
+        await openAtAsync(4, 2);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(listLinkJumpsSince(from)).toEqual([]);
+    });
+
     it('a jump on its way is not a page move: the voices see no page moving', async () => {
         await openAtAsync(4, 2);
         const release = findShownView().renderer!.holdNextMove();
@@ -963,6 +1001,7 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
 
         expect(spyOnConsoleError().mock.calls).toEqual([['[Link] jump failed:', failure]]);
+        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted', 'linkJumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(navigationLandedSince(from)).toEqual([]);
         expect(bridge.isPageMoving).toBe(false);

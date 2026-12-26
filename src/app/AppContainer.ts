@@ -517,7 +517,7 @@ export class AppContainer {
         container.resolve('footnoteService');
         container.resolve('imageTapService');
         container.resolve('bookOpenService');
-        container.resolve('pageNavigationService');
+        const pageNavigationService = container.resolve('pageNavigationService');
         container.resolve('textStyleService');
         container.resolve('columnLayoutService');
         const readingPositionService = container.resolve('readingPositionService');
@@ -530,6 +530,7 @@ export class AppContainer {
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(container.resolve('readerPageChangedService'));
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);
+        foliateReaderRepository.setLinkJumpListener(pageNavigationService);
         foliateReaderRepository.setLayoutSettledListener(container.resolve('readerLayoutSettledService'));
 
         // Renderer → Flutter diagnostics bridge — after the parts, so their

@@ -14,4 +14,10 @@ export interface PageNavigationHostRepository {
 
     /** Tells Flutter that the place it asked for could not be reached. */
     sendNavigationFailed(): void;
+
+    /** Tells Flutter that a tapped link is taking the reader to another place. */
+    sendLinkJumpStarted(): void;
+
+    /** Tells Flutter that the jump of a tapped link is over, wherever it ended. */
+    sendLinkJumpEnded(): void;
 }

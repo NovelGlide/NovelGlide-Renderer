@@ -153,6 +153,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<void>.broadcast();
   final StreamController<void> _navigationFailedStreamController =
       StreamController<void>.broadcast();
+  final StreamController<void> _linkJumpStartedStreamController =
+      StreamController<void>.broadcast();
+  final StreamController<void> _linkJumpEndedStreamController =
+      StreamController<void>.broadcast();
   final StreamController<ReaderChapterLoadFailureCause>
   _chapterLoadFailedStreamController =
       StreamController<ReaderChapterLoadFailureCause>.broadcast();
@@ -203,6 +207,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         'loadFailed': _handleLoadFailed,
         'navigationFailed': (dynamic _) =>
             _navigationFailedStreamController.add(null),
+        'linkJumpStarted': (dynamic _) =>
+            _linkJumpStartedStreamController.add(null),
+        'linkJumpEnded': (dynamic _) =>
+            _linkJumpEndedStreamController.add(null),
         'chapterLoadFailed': _handleChapterLoadFailed,
         'setState': _handleSetState,
         'navigationLanded': _handleNavigationLanded,
@@ -701,6 +709,12 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _navigationFailedStreamController.stream;
 
   @override
+  Stream<void> get onLinkJumpStarted => _linkJumpStartedStreamController.stream;
+
+  @override
+  Stream<void> get onLinkJumpEnded => _linkJumpEndedStreamController.stream;
+
+  @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
       _chapterLoadFailedStreamController.stream;
 
@@ -793,6 +807,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _footnoteContentFailedStreamController.close();
     await _readingAidErrorStreamController.close();
     await _navigationFailedStreamController.close();
+    await _linkJumpStartedStreamController.close();
+    await _linkJumpEndedStreamController.close();
     await _chapterLoadFailedStreamController.close();
     await _narrationCurrentSectionStreamController.close();
     await _chapterTitlesStreamController.close();

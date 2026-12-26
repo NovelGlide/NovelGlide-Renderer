@@ -47,6 +47,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setPositionListener(null as never);
         bridge.setPageChangedListener(null as never);
         bridge.setNavigationLandedListener(null as never);
+        bridge.setLinkJumpListener(null as never);
         bridge.setLayoutSettledListener(null as never);
     }
 

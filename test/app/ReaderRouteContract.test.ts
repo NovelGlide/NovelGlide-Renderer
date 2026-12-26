@@ -416,6 +416,7 @@ describe('the reader behind Flutter\'s routes', () => {
 
             expect(listPostedOf('footnoteClick').map((message) => message.data)).toEqual([{ href: `${buildSectionIdOf(5)}#p2` }]);
             expect(view.goTo).not.toHaveBeenCalled();
+            expect(listPostedOf('linkJumpStarted')).toEqual([]);
             expect(findPlaceInView()).toEqual({ section: 4, page: 2 });
         });
 

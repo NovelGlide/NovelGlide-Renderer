@@ -27,4 +27,12 @@ export class PageNavigationHostRepositoryImpl implements PageNavigationHostRepos
     sendNavigationFailed(): void {
         this._flutterChannelDataSource.send('navigationFailed');
     }
+
+    sendLinkJumpStarted(): void {
+        this._flutterChannelDataSource.send('linkJumpStarted');
+    }
+
+    sendLinkJumpEnded(): void {
+        this._flutterChannelDataSource.send('linkJumpEnded');
+    }
 }

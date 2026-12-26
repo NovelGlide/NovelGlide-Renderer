@@ -1,11 +1,14 @@
+import type { FoliateLinkJumpListener } from '../../../../core/foliate/domain/repositories/FoliateLinkJumpListener';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /**
  * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
- * and `setGestureEnabled` routes. It owns the one message `navigationFailed`.
+ * and `setGestureEnabled` routes. It owns the messages `navigationFailed`,
+ * `linkJumpStarted` and `linkJumpEnded`: Flutter doesn't ask for a link's jump,
+ * so only the page can tell it that the page in view is about to go.
  */
-export class PageNavigationService {
+export class PageNavigationService implements FoliateLinkJumpListener {
     constructor(
         private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
@@ -28,6 +31,14 @@ export class PageNavigationService {
     /** Tells Flutter that the place it asked for could not be reached. */
     tellNavigationFailed(): void {
         this._pageNavigationHostRepository.sendNavigationFailed();
+    }
+
+    onLinkJumpStarted(): void {
+        this._pageNavigationHostRepository.sendLinkJumpStarted();
+    }
+
+    onLinkJumpEnded(): void {
+        this._pageNavigationHostRepository.sendLinkJumpEnded();
     }
 
     /**

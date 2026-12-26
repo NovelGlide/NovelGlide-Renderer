@@ -102,6 +102,10 @@ abstract class ReaderWebViewDataSource {
 
   Stream<void> get onNavigationFailed;
 
+  Stream<void> get onLinkJumpStarted;
+
+  Stream<void> get onLinkJumpEnded;
+
   /// A chapter of the open book failed to load while the reader was showing
   /// content, so it shows blank; the rest of the book reads on.
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed;

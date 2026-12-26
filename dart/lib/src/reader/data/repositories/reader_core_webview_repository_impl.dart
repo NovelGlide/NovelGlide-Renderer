@@ -708,6 +708,12 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<void> get onNavigationFailed => _dataSource.onNavigationFailed;
 
   @override
+  Stream<void> get onLinkJumpStarted => _dataSource.onLinkJumpStarted;
+
+  @override
+  Stream<void> get onLinkJumpEnded => _dataSource.onLinkJumpEnded;
+
+  @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
       _dataSource.onChapterLoadFailed;
 

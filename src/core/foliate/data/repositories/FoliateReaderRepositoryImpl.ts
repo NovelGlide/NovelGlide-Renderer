@@ -25,6 +25,7 @@ import type { FoliateActiveSectionLoadedListener } from '../../domain/repositori
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from '../../domain/repositories/FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from '../../domain/repositories/FoliatePageChangedListener';
+import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
@@ -50,7 +51,7 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of seven moments, in the order foliate gives them. Each
+ * listener for each of eight moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
@@ -61,6 +62,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _positionListener: FoliatePositionListener | null = null;
     private _pageChangedListener: FoliatePageChangedListener | null = null;
     private _navigationLandedListener: FoliateNavigationLandedListener | null = null;
+    private _linkJumpListener: FoliateLinkJumpListener | null = null;
     private _layoutSettledListener: FoliateLayoutSettledListener | null = null;
 
     /**
@@ -245,6 +247,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that a navigation landed. */
     public setNavigationLandedListener(listener: FoliateNavigationLandedListener): void {
         this._navigationLandedListener = listener;
+    }
+
+    /** Sets who is told that a jump to a tapped link's target starts and ends. */
+    public setLinkJumpListener(listener: FoliateLinkJumpListener): void {
+        this._linkJumpListener = listener;
     }
 
     /** Sets who is told that a re-layout settled. */
@@ -583,10 +590,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (e.defaultPrevented) return;
         e.preventDefault();
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
+        this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
         this._jumpAsync(() => this._goToHrefAsync(href)).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
-        });
+        }).finally(() => this._linkJumpListener?.onLinkJumpEnded());
     }
 
     private _onLoad(e: Event): void {

@@ -1191,6 +1191,27 @@ void main() {
       },
     );
 
+    test('TC-WVDS-SIG-9 [EP]: `linkJumpStarted` and `linkJumpEnded` each emit '
+        'on their own stream', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final List<String> heard = <String>[];
+      final List<StreamSubscription<void>> subs = <StreamSubscription<void>>[
+        dataSource.onLinkJumpStarted.listen((_) => heard.add('started')),
+        dataSource.onLinkJumpEnded.listen((_) => heard.add('ended')),
+      ];
+
+      sendMessage('linkJumpStarted');
+      await pumpEventQueue();
+      expect(heard, <String>['started']);
+
+      sendMessage('linkJumpEnded');
+      await pumpEventQueue();
+      expect(heard, <String>['started', 'ended']);
+      for (final StreamSubscription<void> sub in subs) {
+        await sub.cancel();
+      }
+    });
+
     test('TC-WVDS-SIG-4 [EP]: `onSelectionDismissed` emits on '
         'onSelectionDismissed', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
@@ -1871,6 +1892,8 @@ void main() {
         'onFootnoteContentFailed': dataSource.onFootnoteContentFailed,
         'onReadingAidError': dataSource.onReadingAidError,
         'onNavigationFailed': dataSource.onNavigationFailed,
+        'onLinkJumpStarted': dataSource.onLinkJumpStarted,
+        'onLinkJumpEnded': dataSource.onLinkJumpEnded,
         'onChapterLoadFailed': dataSource.onChapterLoadFailed,
         'onNarrationCurrentSection': dataSource.onNarrationCurrentSection,
         'onChapterTitles': dataSource.onChapterTitles,

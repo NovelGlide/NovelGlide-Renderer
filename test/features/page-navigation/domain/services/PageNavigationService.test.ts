@@ -9,8 +9,8 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `PageNavigationService`: Flutter's `prevPage`, `nextPage`, `goto` and
- * `setGestureEnabled` routes, and the one message `navigationFailed`, which
- * nothing else sends. Written from the service's design.
+ * `setGestureEnabled` routes, and the messages `navigationFailed`,
+ * `linkJumpStarted` and `linkJumpEnded`, which nothing else sends. Written from the service's design.
  */
 describe('PageNavigationService', () => {
     const page = new ReaderPage();

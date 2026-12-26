@@ -1478,6 +1478,16 @@ void main() {
         },
       );
 
+      test('TC-RCWV-52c [Scenario]: onLinkJumpStarted and onLinkJumpEnded '
+          'forward the start and the end of a link jump', () async {
+        final Future<void> started = repo.onLinkJumpStarted.first;
+        final Future<void> ended = repo.onLinkJumpEnded.first;
+        mockDataSource.onLinkJumpStartedController.add(null);
+        await started;
+        mockDataSource.onLinkJumpEndedController.add(null);
+        await ended;
+      });
+
       test('TC-RCWV-52b [Scenario]: onChapterLoadFailed forwards the cause '
           'unchanged', () async {
         final Future<ReaderChapterLoadFailureCause> received =
