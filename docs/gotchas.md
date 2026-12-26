@@ -204,7 +204,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       every view opens a fresh `EPUB` whose `rendition.layout` is that of
       the file it opens at (`FoliateFixedLayoutDataSource.prepareBook`), and
       a move across the two layouts opens the target file afresh in the next
-      slot and swaps it in (`_moveAsync`, `reopenAtAsync`). A book of one
+      slot and swaps it in (`_reopenViewAsync`, `reopenAtAsync`). A book of one
       layout still moves in place as foliate moves it. The page direction of
       a mixed book is decided once, at open: the book's
       `page-progression-direction`, else the writing mode of its first

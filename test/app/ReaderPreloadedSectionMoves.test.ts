@@ -599,6 +599,7 @@ describe('the reader page moves with preloaded sections', () => {
     it.each([
         ['left from the last page', 'turnPageLeftAsync', 4, FoliateSlotRoleEnum.Next, { section: 5, page: 1 }],
         ['right from the first page', 'turnPageRightAsync', 1, FoliateSlotRoleEnum.Prev, { section: 3, page: 4 }],
+        ['on from the last page', 'turnPageForwardAsync', 4, FoliateSlotRoleEnum.Next, { section: 5, page: 1 }],
     ] as const)('in vertical-rl, turning %s takes over the section that comes there in '
         + 'reading order', async (_label, turn, page, role, landing) => {
         layout = buildUniformLayout(10, 4, true);
@@ -1145,7 +1146,7 @@ describe('the reader page moves with preloaded sections', () => {
         ['reading on', (view: FoliateViewFake) => view.next, (): Promise<void> => bridge.turnPageForwardAsync()],
         ['the reader\'s turn', (view: FoliateViewFake) => view.goRight, (): Promise<void> => bridge.turnPageRightAsync()],
         ['a voice\'s turn to a section', (view: FoliateViewFake) => view.renderer!.goTo,
-            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)],
     ])('%s that fails leaves no page moving, and the turn and jump after it run', async (
         _label,
         moverOf,
@@ -1172,9 +1173,9 @@ describe('the reader page moves with preloaded sections', () => {
         ['a turn right', (): Promise<void> => bridge.turnPageRightAsync()],
         ['reading on', (): Promise<void> => bridge.turnPageForwardAsync()],
         ['a voice\'s move within the section',
-            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)],
         ['a voice\'s move to a section no slot holds',
-            (): Promise<unknown> => bridge.gotoAsync({ index: 8, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)],
+            (): Promise<unknown> => bridge.gotoAsync({ index: 8, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)],
     ])('%s that fails midway rejects with its error and reports the page that stayed, once, and '
         + 'the next turn runs', async (_label, moveAsync) => {
         await openAtAsync(4, 2);
@@ -1207,7 +1208,7 @@ describe('the reader page moves with preloaded sections', () => {
         findSlotView(FoliateSlotRoleEnum.Next).renderer!.goTo.mockRejectedValueOnce(failure);
         const from = sendCount();
 
-        await expect(bridge.gotoAsync({ index: 5, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.Turn)).rejects.toBe(failure);
+        await expect(bridge.gotoAsync({ index: 5, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)).rejects.toBe(failure);
         await settleAsync();
 
         expect(findPlace()).toEqual({ section: 5, page: 1 });

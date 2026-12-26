@@ -173,7 +173,9 @@ export interface FoliateReaderRepository {
      */
     gotoAsync(
         destination: FoliateGoToTargetEntity | string | null,
-        kind: FoliatePageMoveKindEnum,
+        kind: FoliatePageMoveKindEnum.FollowVoice
+            | FoliatePageMoveKindEnum.Jump
+            | FoliatePageMoveKindEnum.Opening,
     ): Promise<boolean>;
 
     /** Sets how many columns, at most, a page holds. */

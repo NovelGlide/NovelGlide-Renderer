@@ -1511,8 +1511,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 }),
             );
 
-            const first = bridge.gotoAsync({ index: 2 }, FoliatePageMoveKindEnum.Turn);
-            const second = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.Turn);
+            const first = bridge.gotoAsync({ index: 2 }, FoliatePageMoveKindEnum.FollowVoice);
+            const second = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(mockRenderer.goTo).toHaveBeenCalledTimes(1);
 
@@ -1535,7 +1535,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockResolvedValue(undefined);
 
             const move = bridge.turnPageForwardAsync();
-            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.Turn);
+            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(mockRenderer.goTo).not.toHaveBeenCalled();
 
@@ -1550,7 +1550,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             const anchor = (doc: Document): Range => doc.createRange();
             const swap = jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(true);
 
-            await expect(bridge.gotoAsync({ index: 1, anchor }, FoliatePageMoveKindEnum.Turn)).resolves.toBe(true);
+            await expect(bridge.gotoAsync({ index: 1, anchor }, FoliatePageMoveKindEnum.FollowVoice)).resolves.toBe(true);
 
             expect(swap).toHaveBeenCalledWith(1, anchor);
             expect(mockRenderer.goTo).not.toHaveBeenCalled();
@@ -1561,9 +1561,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockResolvedValue(undefined);
             const target = { index: 1, anchor: (doc: Document): Range => doc.createRange() };
 
-            await bridge.gotoAsync(target, FoliatePageMoveKindEnum.Turn);
+            await expect(bridge.gotoAsync(target, FoliatePageMoveKindEnum.FollowVoice)).resolves.toBe(true);
 
             expect(mockRenderer.goTo).toHaveBeenCalledWith(target);
+        });
+
+        it('a turn, which has no place to reach, resolves as reached', async () => {
+            findActiveView().next = jest.fn().mockResolvedValue(undefined);
+
+            const move = (bridge as any)._movePageAsync(FoliatePageMoveKindEnum.TurnForward, null);
+
+            await expect(move).resolves.toBe(true);
         });
 
         it('a turn that fails to land still lets the next page move run',
@@ -1571,7 +1579,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockRenderer.goTo.mockRejectedValueOnce(new Error('no section'));
                 findActiveView().next = jest.fn().mockResolvedValue(undefined);
 
-                await expect(bridge.gotoAsync({ index: 9 }, FoliatePageMoveKindEnum.Turn)).rejects.toThrow('no section');
+                await expect(bridge.gotoAsync({ index: 9 }, FoliatePageMoveKindEnum.FollowVoice)).rejects.toThrow('no section');
                 await bridge.turnPageForwardAsync();
 
                 expect(findActiveView().next).toHaveBeenCalledTimes(1);
@@ -1584,7 +1592,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockImplementation(() => new Promise<void>(r => { land = r; }));
             expect(bridge.isPageMoving).toBe(false);
 
-            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.Turn);
+            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(bridge.isPageMoving).toBe(true);
 

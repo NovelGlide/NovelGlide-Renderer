@@ -1094,30 +1094,32 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Turns one page in reading [direction]. Called under the page-move lock.
+     * Turns one page the way [turn] says. Called under the page-move lock.
      *
-     * Within a section, [turnInView], foliate's own turn, does it. At the
-     * section's edge, the section it goes to is taken over from its preload
-     * slot, landing where foliate's turn lands: the first page going forward,
-     * the last going back (`paginator.#turnPage`). Every turn of a
-     * fixed-layout file lands on another spread, so is at the edge. Where no
-     * slot holds that section READY, a book that mixes the two layouts turns
-     * from or onto a fixed-layout file through the one way in (foliate's own
-     * turn stops at such a file, and `FixedLayout` skips the reflowed files
-     * between its spreads); any other turn goes through [turnInView], which
-     * lays the section out again.
+     * Within a section, foliate's own turn does it. At the section's edge, the
+     * section it goes to is taken over from its preload slot, landing where
+     * foliate's turn lands: the first page going forward, the last going back
+     * (`paginator.#turnPage`). Every turn of a fixed-layout file lands on
+     * another spread, so is at the edge. Where no slot holds that section
+     * READY, a book that mixes the two layouts turns from or onto a
+     * fixed-layout file through the one way in (foliate's own turn stops at
+     * such a file, and `FixedLayout` skips the reflowed files between its
+     * spreads); any other turn goes through foliate's, which lays the section
+     * out again.
      */
     private async _turnPageAsync(
-        direction: FoliateTurnDirectionEnum,
-        turnInView: () => Promise<void>,
+        turn: FoliatePageMoveKindEnum.TurnLeft
+            | FoliatePageMoveKindEnum.TurnRight
+            | FoliatePageMoveKindEnum.TurnForward,
     ): Promise<void> {
+        const direction = this._findTurnDirection(turn);
         const isForward = direction === FoliateTurnDirectionEnum.Forward;
         if (!this.isFixedLayout) {
             const isAtEdge = isForward
                 ? this._chapterCurrentPage >= this._chapterTotalPage
                 : this._chapterCurrentPage <= 1;
             if (!isAtEdge) {
-                await turnInView();
+                await this._turnInViewAsync(turn);
                 return;
             }
         }
@@ -1135,24 +1137,46 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             await this._goToTargetAsync({ index: target, anchor });
             return;
         }
-        await turnInView();
+        await this._turnInViewAsync(turn);
+    }
+
+    /** Foliate's own turn of the view in viewport, the way [turn] says. */
+    private async _turnInViewAsync(
+        turn: FoliatePageMoveKindEnum.TurnLeft
+            | FoliatePageMoveKindEnum.TurnRight
+            | FoliatePageMoveKindEnum.TurnForward,
+    ): Promise<void> {
+        if (turn === FoliatePageMoveKindEnum.TurnLeft) {
+            await this.view.goLeft();
+        } else if (turn === FoliatePageMoveKindEnum.TurnRight) {
+            await this.view.goRight();
+        } else {
+            await this.view.next();
+        }
     }
 
     /**
-     * The reading direction a turn to the physical left or right goes in, the
-     * one `goLeft` / `goRight` take. A book that lays some files out as pages
-     * and others as text turns one way throughout, the way decided at open.
-     * Any other book turns as it always has: a reflowed one the other way in
-     * vertical-rl text, a fixed-layout one, whose pages are never vertical
+     * The reading direction [turn] goes in: for a turn to the physical left or
+     * right, the one `goLeft` / `goRight` take. A book that lays some files out
+     * as pages and others as text turns one way throughout, the way decided at
+     * open. Any other book turns as it always has: a reflowed one the other way
+     * in vertical-rl text, a fixed-layout one, whose pages are never vertical
      * text, in a book that declares right-to-left (`FixedLayout.next()` is
      * its `goLeft`). For a mixed book the decided direction is every EPUB's
      * `dir`, so `View.goLeft` turns the same way.
      */
-    private _findTurnDirection(isPhysicalLeft: boolean): FoliateTurnDirectionEnum {
+    private _findTurnDirection(
+        turn: FoliatePageMoveKindEnum.TurnLeft
+            | FoliatePageMoveKindEnum.TurnRight
+            | FoliatePageMoveKindEnum.TurnForward,
+    ): FoliateTurnDirectionEnum {
+        if (turn === FoliatePageMoveKindEnum.TurnForward) {
+            return FoliateTurnDirectionEnum.Forward;
+        }
         const isReadRightToLeft = this._decidedRightToLeft ?? (
             this.isFixedLayout ? this.view.book.dir === RIGHT_TO_LEFT : this._isVerticalRl
         );
-        return isPhysicalLeft === isReadRightToLeft
+        return (turn === FoliatePageMoveKindEnum.TurnLeft) === isReadRightToLeft
             ? FoliateTurnDirectionEnum.Forward
             : FoliateTurnDirectionEnum.Backward;
     }
@@ -1177,18 +1201,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * `_findTurnDirection` says which, once the moves before it have landed.
      */
     async turnPageLeftAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
-            this._turnPageAsync(this._findTurnDirection(true), () => this.view.goLeft())
-        ));
+        await this._movePageAsync(FoliatePageMoveKindEnum.TurnLeft, null);
     }
 
     /**
      * Turns to the page on the right (see `turnPageLeftAsync`).
      */
     async turnPageRightAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
-            this._turnPageAsync(this._findTurnDirection(false), () => this.view.goRight())
-        ));
+        await this._movePageAsync(FoliatePageMoveKindEnum.TurnRight, null);
     }
 
     /**
@@ -1197,15 +1217,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * this always goes to the next logical page regardless of book direction.
      */
     async turnPageForwardAsync(): Promise<void> {
-        await this._movePageAsync(FoliatePageMoveKindEnum.Turn, () => (
-            this._turnPageAsync(FoliateTurnDirectionEnum.Forward, () => this.view.next())
-        ));
+        await this._movePageAsync(FoliatePageMoveKindEnum.TurnForward, null);
     }
 
     /**
      * Section [target.index] at [target.anchor], taken over from a slot that
-     * holds it READY, else reached with the paginator's `goTo` (see
-     * `_moveAsync`). Resolves whether the reader landed there. Called under
+     * holds it READY, else reached with the paginator's `goTo`, or in a view
+     * opened afresh. Resolves whether the reader landed there. Called under
      * the page-move lock.
      */
     private async _goToTargetAsync(target: FoliateNavigationTarget): Promise<boolean> {
@@ -1213,26 +1231,30 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (await this._foliatePreloadDataSource.swapToSectionAsync(target.index, anchor)) {
             return true;
         }
-        return this._moveAsync(() => target, () => this.view.renderer.goTo(target));
+        if (this._isInOtherLayout(target)) {
+            return this._reopenViewAsync(target);
+        }
+        await this.view.renderer.goTo(target);
+        return true;
     }
 
     /**
-     * The one way the reader is moved to a place: [moveInPlace], foliate's
-     * own move of the view in viewport, when that view lays out the file the
-     * place is in the same way (foliate shows one layout per view); else a
-     * view opened afresh for that file takes its place. [findTarget] names
-     * the place, asked only in a book that mixes the two layouts. Resolves
-     * whether the reader landed there. Called under the page-move lock.
+     * Whether [target] is in a file the view in viewport can't lay out:
+     * foliate shows one layout per view. Every move to a place asks this
+     * before it moves the view, and goes through {@link _reopenViewAsync}
+     * when it is.
      */
-    private async _moveAsync(
-        findTarget: () => FoliateNavigationTarget,
-        moveInPlace: () => Promise<unknown>,
-    ): Promise<boolean> {
-        const target = this._isMixedLayoutBook ? findTarget() : null;
-        if (target === null || this.isFixedLayoutSection(target.index) === this.isFixedLayout) {
-            await moveInPlace();
-            return true;
-        }
+    private _isInOtherLayout(target: FoliateNavigationTarget): boolean {
+        return this._isMixedLayoutBook
+            && this.isFixedLayoutSection(target.index) !== this.isFixedLayout;
+    }
+
+    /**
+     * Puts a view opened afresh at [target] in place of the one in viewport.
+     * Resolves whether the reader landed there. Called under the page-move
+     * lock.
+     */
+    private async _reopenViewAsync(target: FoliateNavigationTarget): Promise<boolean> {
         const isReopened = await this._foliatePreloadDataSource
             .reopenAtAsync(target.index, target.anchor ?? null);
         // The view in viewport may be a new one: the lock follows it.
@@ -1241,39 +1263,60 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * The file foliate's `goToTextStart` goes to, which decides whether a
-     * view opened afresh lays it out.
+     * Moves the view to [destination], which foliate finds at [target].
+     * Resolves whether the reader landed there.
      */
-    private _findTextStart(): FoliateNavigationTarget {
-        return { index: this._findTextStartIndex(this.view.book) };
+    private async _goToResolvedAsync(
+        target: FoliateNavigationTarget,
+        destination: string | number,
+    ): Promise<boolean> {
+        if (this._isInOtherLayout(target)) {
+            return this._reopenViewAsync(target);
+        }
+        await this.view.goTo(destination);
+        return true;
+    }
+
+    /** Moves the view to [fraction] of the book. Resolves whether the reader landed there. */
+    private async _goToFractionAsync(fraction: number): Promise<boolean> {
+        const target = this._foliateFixedLayoutDataSource
+            .findFractionTarget(this.view.book, fraction);
+        if (this._isInOtherLayout(target)) {
+            return this._reopenViewAsync(target);
+        }
+        await this.view.goToFraction(fraction);
+        return true;
     }
 
     /**
-     * Runs [move], a move of the view of [kind], once every one asked for
-     * before it has landed. A turn counts as {@link isPageMoving} from when it
-     * is asked for until it lands.
+     * Moves the page the way [kind] says, once every move asked for before it
+     * has landed: turns it, or goes to [destination], which is null for a
+     * turn. A turn or a voice's follow counts as {@link isPageMoving} from
+     * when it is asked for until it lands. Resolves to whether [destination]
+     * could be reached, and for a turn to true.
      *
      * The listener is told here, and nowhere else, once the move is over. A
      * failed one is told too, or a host holding something back for the landing
      * would wait for ever, unless a book was opening: its failure is told as
      * the book's.
      */
-    private async _movePageAsync<T>(
+    private async _movePageAsync(
         kind: FoliatePageMoveKindEnum,
-        move: () => Promise<T>,
-    ): Promise<T> {
-        const isTurn = kind === FoliatePageMoveKindEnum.Turn;
-        if (isTurn) {
+        destination: FoliateGoToTargetEntity | string | null,
+    ): Promise<boolean> {
+        const isOpening = kind === FoliatePageMoveKindEnum.Opening;
+        const isPending = !isOpening && kind !== FoliatePageMoveKindEnum.Jump;
+        if (isPending) {
             this._pendingTurnCount++;
         }
         await this._pageMoveMutex.lockAsync();
-        let isTold = kind !== FoliatePageMoveKindEnum.Opening;
+        let isTold = !isOpening;
         try {
-            const result = await move();
+            const hasReached = await this._moveViewAsync(kind, destination);
             isTold = true;
-            return result;
+            return hasReached;
         } finally {
-            if (isTurn) {
+            if (isPending) {
                 this._pendingTurnCount--;
             }
             this._pageMoveMutex.release();
@@ -1283,6 +1326,29 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._notifyNavigationLanded();
             }
         }
+    }
+
+    /**
+     * The move {@link _movePageAsync} makes once it is its turn. As a book
+     * opens, a [destination] that can't be reached gives way to the start of
+     * the book.
+     */
+    private async _moveViewAsync(
+        kind: FoliatePageMoveKindEnum,
+        destination: FoliateGoToTargetEntity | string | null,
+    ): Promise<boolean> {
+        if (kind === FoliatePageMoveKindEnum.TurnLeft
+            || kind === FoliatePageMoveKindEnum.TurnRight
+            || kind === FoliatePageMoveKindEnum.TurnForward) {
+            await this._turnPageAsync(kind);
+            return true;
+        }
+        const hasReached = await this._reachDestinationAsync(destination);
+        if (!hasReached && kind === FoliatePageMoveKindEnum.Opening) {
+            // The view was opened to lay out the file the text starts in.
+            await this.view.init({ showTextStart: true });
+        }
+        return hasReached;
     }
 
     /**
@@ -1385,7 +1451,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * is only seen while it has not landed.
      */
     private async _turnToVoiceTargetAsync(move: FoliateVoiceMoveEntity): Promise<void> {
-        await this.gotoAsync(move.target, FoliatePageMoveKindEnum.Turn);
+        await this.gotoAsync(move.target, FoliatePageMoveKindEnum.FollowVoice);
         await this._turnPagesForwardAsync(move.pagesOn);
     }
 
@@ -1421,21 +1487,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     async gotoAsync(
         destination: FoliateGoToTargetEntity | string | null,
-        kind: FoliatePageMoveKindEnum,
+        kind: FoliatePageMoveKindEnum.FollowVoice
+            | FoliatePageMoveKindEnum.Jump
+            | FoliatePageMoveKindEnum.Opening,
     ): Promise<boolean> {
-        const isOpening = kind === FoliatePageMoveKindEnum.Opening;
-        const hasReached = await this._movePageAsync(kind, async () => {
-            const hasLanded = await this._reachDestinationAsync(destination);
-            if (!hasLanded && isOpening) {
-                await this._moveAsync(
-                    () => this._findTextStart(),
-                    () => this.view.init({ showTextStart: true }),
-                );
-            }
-            return hasLanded;
-        });
-
-        if (isOpening) {
+        const hasReached = await this._movePageAsync(kind, destination);
+        if (kind === FoliatePageMoveKindEnum.Opening) {
             // Realign a restored start-of-book page (Gotcha #13).
             await this._realignStartPageAfterRestoreAsync();
         }
@@ -1506,7 +1563,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             if (resolved != null && resolved.index >= 0) {
                 console.log('[Goto] calling view.goTo...');
                 return this._logLanding(
-                    await this._moveAsync(() => resolved, () => this.view.goTo(destination)),
+                    await this._goToResolvedAsync(resolved, destination),
                     'goTo',
                 );
             }
@@ -1520,18 +1577,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             );
             if (index !== null) {
                 return this._logLanding(
-                    await this._moveAsync(() => ({ index }), () => this.view.goTo(index)),
+                    await this._goToResolvedAsync({ index }, index),
                     'section index fallback',
                 );
             }
 
             if (PROGRESS_FRACTION.test(destination)) {
-                const fraction = Number(destination);
                 return this._logLanding(
-                    await this._moveAsync(
-                        () => this._foliateFixedLayoutDataSource.findFractionTarget(book, fraction),
-                        () => this.view.goToFraction(fraction),
-                    ),
+                    await this._goToFractionAsync(Number(destination)),
                     'goToFraction',
                 );
             }
