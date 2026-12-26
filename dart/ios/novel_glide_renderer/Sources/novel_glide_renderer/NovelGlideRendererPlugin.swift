@@ -2,7 +2,7 @@ import Flutter
 import Foundation
 
 public final class NovelGlideRendererPlugin: NSObject, FlutterPlugin {
-  private let pageModule = WebViewPageModule()
+  private let pageModule = WebViewSnapshotModule()
   private let scrollLockModule = WebViewScrollLockModule()
   private let selectionMenuModule = WebViewSelectionMenuModule()
 

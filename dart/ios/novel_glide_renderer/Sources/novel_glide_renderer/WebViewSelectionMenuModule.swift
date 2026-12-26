@@ -21,7 +21,7 @@ import webview_flutter_wkwebview
 ///
 /// `NovelGlideRendererPlugin.register(with:)` calls `register(with:)` once per launch;
 /// AFTER `GeneratedPluginRegistrant.register` has published
-/// `WebViewFlutterPlugin`, like `WebViewPageModule`.
+/// `WebViewFlutterPlugin`, like `WebViewSnapshotModule`.
 final class WebViewSelectionMenuModule {
   private typealias BuildMenuFunction = @convention(c) (WKWebView, Selector, UIMenuBuilder) -> Void
   private typealias BuildMenuBlock = @convention(block) (WKWebView, UIMenuBuilder) -> Void

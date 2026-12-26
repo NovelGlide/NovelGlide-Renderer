@@ -10,7 +10,7 @@ import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_serve
 import 'package:novel_glide_renderer/src/reader/reader_bridge_bundle.dart';
 import 'package:novel_glide_renderer/src/web_server/data/data_sources/shelf_io_server_impl.dart';
 import 'package:novel_glide_renderer/src/web_server/data/repositories/web_server_repository_impl.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source_impl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// The one entry point to the package: builds the bridge to the renderer.
@@ -27,7 +27,8 @@ class ReaderBridgeFactory {
       );
 
   final ReaderServerRepository _serverRepository;
-  final WebViewPageDataSourceImpl _pageDataSource = WebViewPageDataSourceImpl();
+  final WebViewSnapshotDataSourceImpl _snapshotDataSource =
+      WebViewSnapshotDataSourceImpl();
   final IosWebViewScrollLockDataSourceImpl _scrollLockDataSource =
       IosWebViewScrollLockDataSourceImpl();
   final IosWebViewSelectionMenuDataSourceImpl _selectionMenuDataSource =
@@ -41,7 +42,7 @@ class ReaderBridgeFactory {
     final WebViewController controller = WebViewController();
     final ReaderWebViewDataSourceImpl dataSource = ReaderWebViewDataSourceImpl(
       controller,
-      _pageDataSource,
+      _snapshotDataSource,
       _scrollLockDataSource,
       _selectionMenuDataSource,
     );

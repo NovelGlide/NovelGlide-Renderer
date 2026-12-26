@@ -31,7 +31,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
@@ -39,14 +39,14 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   factory ReaderWebViewDataSourceImpl(
     WebViewController controller,
-    WebViewPageDataSource webViewPageDataSource,
+    WebViewSnapshotDataSource webViewSnapshotDataSource,
     IosWebViewScrollLockDataSource iosWebViewScrollLockDataSource,
     IosWebViewSelectionMenuDataSource iosWebViewSelectionMenuDataSource, {
     bool isInspectable = kProfileMode,
   }) {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl._(
       controller,
-      webViewPageDataSource,
+      webViewSnapshotDataSource,
     );
 
     controller.enableZoom(false);
@@ -90,7 +90,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     return instance;
   }
 
-  ReaderWebViewDataSourceImpl._(this._controller, this._webViewPageDataSource);
+  ReaderWebViewDataSourceImpl._(
+    this._controller,
+    this._webViewSnapshotDataSource,
+  );
 
   static const String _channelName = 'appApi';
 
@@ -102,12 +105,26 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   static const Duration _renderTimeout = Duration(seconds: 20);
 
   final WebViewController _controller;
-  final WebViewPageDataSource _webViewPageDataSource;
+  final WebViewSnapshotDataSource _webViewSnapshotDataSource;
 
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
   /// so a retry (page reload) can await a fresh render.
   Completer<void> _loadDoneCompleter = Completer<void>();
+
+  /// How many times the page may have changed so far: once for each message
+  /// sent to it, and for each one it sent that is no log.
+  int _pageChangeCount = 0;
+
+  /// The [_pageChangeCount] the WebView last said it is ready to draw.
+  int? _drawnPageChangeCount;
+
+  static const Set<String> _logRoutes = <String>{
+    'debugLog',
+    'infoLog',
+    'warningLog',
+    'reportError',
+  };
 
   /// ========== Messages Stream Controllers ==========
   final StreamController<void> _readyStreamController =
@@ -261,6 +278,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       if (data['route'] != 'debugLog') {
         LogSystem.debug("Reader: Receive - ${data['route']} ${data['data']}");
       }
+      if (!_logRoutes.contains(data['route'])) {
+        _pageChangeCount++;
+      }
 
       final ReaderWebMessageDto message = ReaderWebMessageDto(
         route: data['route'],
@@ -279,7 +299,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // A retry can re-arm the field while the paint is waited for.
     final Completer<void> loadDoneCompleter = _loadDoneCompleter;
     // The host shows the page on it, so the page must be there to show.
-    await waitForPaint();
+    await _waitUntilPageDrawn();
     if (!loadDoneCompleter.isCompleted) {
       loadDoneCompleter.complete();
     }
@@ -317,21 +337,26 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     StreamController<T> controller,
     T event,
   ) async {
-    await waitForPaint();
+    await _waitUntilPageDrawn();
     // The reader can close while the paint is waited for.
     if (!controller.isClosed) {
       controller.add(event);
     }
   }
 
-  @override
-  Future<void> waitForPaint() async {
+  /// Completes once the WebView says that what the page holds now is ready to
+  /// be drawn, or at once when it already said so and the page hasn't changed
+  /// since, or when it can't tell.
+  Future<void> _waitUntilPageDrawn() async {
     final int? webViewIdentifier = _webViewIdentifier;
-    if (webViewIdentifier != null) {
-      await _webViewPageDataSource.waitForPaint(
-        webViewIdentifier: webViewIdentifier,
-      );
+    final int pageChangeCount = _pageChangeCount;
+    if (webViewIdentifier == null || pageChangeCount == _drawnPageChangeCount) {
+      return;
     }
+    await _webViewSnapshotDataSource.waitForPaint(
+      webViewIdentifier: webViewIdentifier,
+    );
+    _drawnPageChangeCount = pageChangeCount;
   }
 
   /// What the native side finds the WebView by; null on a platform the package
@@ -635,6 +660,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     if (message.route == 'goto' && !_jumpStartedStreamController.isClosed) {
       _jumpStartedStreamController.add(null);
     }
+    _pageChangeCount++;
     _controller.runJavaScript(
       'window.communicationService.receive("${message.route}", '
       '${message.data != null ? jsonEncode(message.data) : 'undefined'})',
@@ -777,11 +803,13 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   @override
   Future<ui.Image?> captureViewportSnapshot() async {
     final int? webViewIdentifier = _webViewIdentifier;
-    return webViewIdentifier == null
-        ? null
-        : await _webViewPageDataSource.takeSnapshot(
-            webViewIdentifier: webViewIdentifier,
-          );
+    if (webViewIdentifier == null) {
+      return null;
+    }
+    await _waitUntilPageDrawn();
+    return _webViewSnapshotDataSource.takeSnapshot(
+      webViewIdentifier: webViewIdentifier,
+    );
   }
 
   @override

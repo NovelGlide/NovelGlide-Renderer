@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 /// Both answers come from the WebView itself. The page can't tell when it is
 /// drawn (an animation frame runs before the drawing), and a Flutter frame can
 /// still hold the page before.
-abstract class WebViewPageDataSource {
+abstract class WebViewSnapshotDataSource {
   /// Completes once what the page holds now is ready to be shown.
   ///
   /// Completes at once while the app is out of sight, where a WebView draws

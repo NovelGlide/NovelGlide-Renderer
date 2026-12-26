@@ -73,7 +73,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     WebView hands its frames on by a clock of its own. So the page only says that
     a navigation landed (`navigationLanded`), a re-layout settled or the marks
     changed, and the Dart package asks the WebView when that is drawn
-    (`dart/lib/src/webview_page/`). Never count frames for it, here or in
+    (`dart/lib/src/webview_snapshot/`). Never count frames for it, here or in
     Flutter: a picture taken on a count can show the page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page

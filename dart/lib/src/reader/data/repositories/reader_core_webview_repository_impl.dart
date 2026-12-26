@@ -626,9 +626,6 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<String> get onCurrentSection => _dataSource.onNarrationCurrentSection;
 
   @override
-  Future<void> waitForPaint() => _dataSource.waitForPaint();
-
-  @override
   Stream<String> get onPaintConfirmed => _dataSource.onPaintConfirmed;
 
   @override

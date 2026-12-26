@@ -3,7 +3,7 @@ import Foundation
 import WebKit
 import webview_flutter_wkwebview
 
-/// Answers the `novel_glide_renderer/webview_page` MethodChannel for a
+/// Answers the `novel_glide_renderer/webview_snapshot` MethodChannel for a
 /// `webview_flutter` WKWebView: `waitForPaint` once what the page holds now is
 /// on screen, and `takeSnapshot` with a PNG of its visible viewport.
 ///
@@ -17,8 +17,8 @@ import webview_flutter_wkwebview
 /// the registrar resolves `WebViewFlutterPlugin`, published by the webview plugin,
 /// — and resolves the identifier the Dart side reads off
 /// `WebKitWebViewController.webViewIdentifier` back to the native `WKWebView`.
-final class WebViewPageModule {
-  private let channelName = "novel_glide_renderer/webview_page"
+final class WebViewSnapshotModule {
+  private let channelName = "novel_glide_renderer/webview_snapshot"
   private var pluginRegistrar: FlutterPluginRegistrar?
 
   func register(with registrar: FlutterPluginRegistrar) {
@@ -37,7 +37,7 @@ final class WebViewPageModule {
         // Known method, malformed args → FlutterError (surfaces as a
         // PlatformException on the Dart side), not FlutterMethodNotImplemented.
         result(FlutterError(
-          code: "PAGE_BAD_ARGS",
+          code: "SNAPSHOT_BAD_ARGS",
           message: "\(call.method) requires an int 'identifier' argument",
           details: nil
         ))
@@ -53,7 +53,7 @@ final class WebViewPageModule {
         // plugin unregistered) — surface as a Dart-visible failure, never nil
         // bytes; the animator falls back to its last warm frame.
         result(FlutterError(
-          code: "PAGE_NO_WEBVIEW",
+          code: "SNAPSHOT_NO_WEBVIEW",
           message: "no WKWebView for the given identifier",
           details: nil
         ))

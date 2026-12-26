@@ -29,7 +29,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_sele
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
@@ -51,9 +51,10 @@ class MockWebViewController extends Mock implements WebViewController {}
 class MockPlatformWebViewController extends Mock
     implements PlatformWebViewController {}
 
-/// `WebViewPageDataSource` returns only `Future`s — no Stream
+/// `WebViewSnapshotDataSource` returns only `Future`s — no Stream
 /// exposure — so a plain `Mock` is Rule-3-compliant.
-class MockWebViewPageDataSource extends Mock implements WebViewPageDataSource {}
+class MockWebViewSnapshotDataSource extends Mock
+    implements WebViewSnapshotDataSource {}
 
 /// `IosWebViewScrollLockDataSource` returns `Future<void>` — no Stream
 /// exposure — so a plain `Mock` is Rule-3-compliant.
@@ -84,7 +85,7 @@ const Duration _routeEventTimeout = Duration(seconds: 1);
 
 void main() {
   late MockWebViewController mockController;
-  late MockWebViewPageDataSource mockPageDataSource;
+  late MockWebViewSnapshotDataSource mockSnapshotDataSource;
   late MockIosWebViewScrollLockDataSource mockScrollLockDataSource;
   late MockIosWebViewSelectionMenuDataSource mockSelectionMenuDataSource;
   late void Function(JavaScriptMessage) onMessageReceived;
@@ -105,7 +106,7 @@ void main() {
 
   setUp(() {
     mockController = MockWebViewController();
-    mockPageDataSource = MockWebViewPageDataSource();
+    mockSnapshotDataSource = MockWebViewSnapshotDataSource();
     mockScrollLockDataSource = MockIosWebViewScrollLockDataSource();
     mockSelectionMenuDataSource = MockIosWebViewSelectionMenuDataSource();
     when(
@@ -152,7 +153,7 @@ void main() {
   ReaderWebViewDataSourceImpl buildDataSource() {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl(
       mockController,
-      mockPageDataSource,
+      mockSnapshotDataSource,
       mockScrollLockDataSource,
       mockSelectionMenuDataSource,
     );
@@ -261,7 +262,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockPageDataSource,
+          mockSnapshotDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
           isInspectable: true,
@@ -285,7 +286,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockPageDataSource,
+          mockSnapshotDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
         );
@@ -311,7 +312,7 @@ void main() {
         expect(
           () => ReaderWebViewDataSourceImpl(
             mockController,
-            mockPageDataSource,
+            mockSnapshotDataSource,
             mockScrollLockDataSource,
             mockSelectionMenuDataSource,
             isInspectable: true,
@@ -336,7 +337,7 @@ void main() {
 
         ReaderWebViewDataSourceImpl(
           mockController,
-          mockPageDataSource,
+          mockSnapshotDataSource,
           mockScrollLockDataSource,
           mockSelectionMenuDataSource,
           isInspectable: true,
@@ -890,12 +891,20 @@ void main() {
   });
 
   group('ReaderWebViewDataSourceImpl.captureViewportSnapshot', () {
+    setUp(() {
+      when(
+        () => mockSnapshotDataSource.waitForPaint(
+          webViewIdentifier: any(named: 'webViewIdentifier'),
+        ),
+      ).thenAnswer((_) async {});
+    });
+
     test('a platform with no native side has no picture', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
       expect(await dataSource.captureViewportSnapshot(), isNull);
       verifyNever(
-        () => mockPageDataSource.takeSnapshot(
+        () => mockSnapshotDataSource.takeSnapshot(
           webViewIdentifier: any(named: 'webViewIdentifier'),
         ),
       );
@@ -909,7 +918,7 @@ void main() {
       final ui.Image picture = await createTestImage(cache: false);
       addTearDown(picture.dispose);
       when(
-        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 7),
+        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 7),
       ).thenAnswer((_) async => picture);
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
@@ -924,7 +933,7 @@ void main() {
       final ui.Image picture = await createTestImage(cache: false);
       addTearDown(picture.dispose);
       when(
-        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 8),
+        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 8),
       ).thenAnswer((_) async => picture);
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
@@ -937,7 +946,7 @@ void main() {
       when(() => platform.webViewIdentifier).thenReturn(9);
       when(() => mockController.platform).thenReturn(platform);
       when(
-        () => mockPageDataSource.takeSnapshot(webViewIdentifier: 9),
+        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 9),
       ).thenAnswer((_) async => null);
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
@@ -955,7 +964,7 @@ void main() {
       when(() => mockController.platform).thenReturn(platform);
       paintCompleter = Completer<void>();
       when(
-        () => mockPageDataSource.waitForPaint(webViewIdentifier: 5),
+        () => mockSnapshotDataSource.waitForPaint(webViewIdentifier: 5),
       ).thenAnswer((_) => paintCompleter.future);
     });
 
@@ -997,6 +1006,84 @@ void main() {
       for (final StreamSubscription<dynamic> sub in subs) {
         await sub.cancel();
       }
+    });
+
+    group('a picture', () {
+      late ui.Image picture;
+      late int photographCount;
+
+      setUp(() async {
+        picture = await createTestImage(cache: false);
+        addTearDown(picture.dispose);
+        photographCount = 0;
+        when(
+          () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 5),
+        ).thenAnswer((_) async {
+          photographCount++;
+          return picture;
+        });
+      });
+
+      void verifyWaitCount(int count) => verify(
+        () => mockSnapshotDataSource.waitForPaint(webViewIdentifier: 5),
+      ).called(count);
+
+      test('is taken only once the page is ready to be drawn', () async {
+        final Future<ui.Image?> capturing = buildDataSource()
+            .captureViewportSnapshot();
+        await pumpEventQueue();
+        expect(photographCount, 0);
+
+        paintCompleter.complete();
+        expect(await capturing, same(picture));
+      });
+
+      test('does not wait again for a page already told of as painted, and a '
+          'log changes nothing', () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+        paintCompleter.complete();
+        sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
+        await pumpEventQueue();
+        sendMessage('infoLog', <String, dynamic>{'message': 'm'});
+
+        await dataSource.captureViewportSnapshot();
+        verifyWaitCount(1);
+      });
+
+      for (final (String change, void Function(ReaderWebViewDataSource) act)
+          in <(String, void Function(ReaderWebViewDataSource))>[
+            (
+              'the app sent it something',
+              (ReaderWebViewDataSource d) =>
+                  d.send(const ReaderWebMessageDto(route: 'setFontSize')),
+            ),
+            (
+              'it told of a change',
+              (ReaderWebViewDataSource _) => sendMessage('setState'),
+            ),
+          ]) {
+        test('waits again once $change', () async {
+          final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+          paintCompleter.complete();
+          await dataSource.captureViewportSnapshot();
+          act(dataSource);
+
+          await dataSource.captureViewportSnapshot();
+          verifyWaitCount(2);
+        });
+      }
+
+      test('waits again for a change made during the last wait', () async {
+        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+        final Future<ui.Image?> capturing = dataSource
+            .captureViewportSnapshot();
+        dataSource.send(const ReaderWebMessageDto(route: 'setFontSize'));
+        paintCompleter.complete();
+        await capturing;
+
+        await dataSource.captureViewportSnapshot();
+        verifyWaitCount(2);
+      });
     });
 
     test(

@@ -15,7 +15,7 @@ import webview_flutter_wkwebview
 ///
 /// `NovelGlideRendererPlugin.register(with:)` calls `register(with:)` once per launch;
 /// AFTER `GeneratedPluginRegistrant.register` has published
-/// `WebViewFlutterPlugin`, like `WebViewPageModule`.
+/// `WebViewFlutterPlugin`, like `WebViewSnapshotModule`.
 final class WebViewScrollLockModule {
   private let channelName = "novel_glide_renderer/webview_scroll_lock"
   private var pluginRegistrar: FlutterPluginRegistrar?

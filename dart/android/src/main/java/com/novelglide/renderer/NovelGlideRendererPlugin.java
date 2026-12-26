@@ -5,11 +5,11 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin;
 
 /** The Android side of the package: it reads the page straight from its WebView. */
 public final class NovelGlideRendererPlugin implements FlutterPlugin {
-  private WebViewPageModule pageModule;
+  private WebViewSnapshotModule pageModule;
 
   @Override
   public void onAttachedToEngine(@NonNull FlutterPluginBinding binding) {
-    pageModule = new WebViewPageModule(binding);
+    pageModule = new WebViewSnapshotModule(binding);
   }
 
   @Override

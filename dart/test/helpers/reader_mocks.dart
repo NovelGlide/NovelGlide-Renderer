@@ -18,7 +18,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_sele
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_snapshot_repository.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 
 // A mock of an interface that exposes a Stream or a Listenable is a class that
 // extends this marker's proxy and hand-wires each such getter to a real
@@ -110,11 +110,6 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
 
   @override
   Stream<ReaderSetStateEntity> get onSetState => onSetStateController.stream;
-
-  Completer<void> paintCompleter = Completer<void>()..complete();
-
-  @override
-  Future<void> waitForPaint() => paintCompleter.future;
 
   @override
   Stream<String> get onPaintConfirmed => onPaintConfirmedController.stream;
@@ -224,7 +219,8 @@ class MockReaderServerRepository extends Mock
 class MockReaderSnapshotRepository extends Mock
     implements ReaderSnapshotRepository {}
 
-class MockWebViewPageDataSource extends Mock implements WebViewPageDataSource {}
+class MockWebViewSnapshotDataSource extends Mock
+    implements WebViewSnapshotDataSource {}
 
 class MockIosWebViewScrollLockDataSource extends Mock
     implements IosWebViewScrollLockDataSource {}

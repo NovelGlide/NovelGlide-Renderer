@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_method_enum.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_method_enum.dart';
 
-class WebViewPageDataSourceImpl implements WebViewPageDataSource {
-  static const String _channelName = 'novel_glide_renderer/webview_page';
+class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
+  static const String _channelName = 'novel_glide_renderer/webview_snapshot';
 
   /// Bounds a native side that never answers. No drawing takes this long; it
   /// only keeps a hung WebView from holding up the reader.
@@ -28,7 +28,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
     );
     await Future.any(<Future<void>>[
       hiddenCompleter.future,
-      _invoke<void>(WebViewPageMethodEnum.waitForPaint, <String, int>{
+      _invoke<void>(WebViewSnapshotMethodEnum.waitForPaint, <String, int>{
         'identifier': webViewIdentifier,
       }),
     ]);
@@ -50,7 +50,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
     final Map<Object?, Object?>? snapshot =
         await _invoke<Map<Object?, Object?>>(
-          WebViewPageMethodEnum.takeSnapshot,
+          WebViewSnapshotMethodEnum.takeSnapshot,
           <String, int>{'identifier': webViewIdentifier},
         );
     return switch (snapshot) {
@@ -94,7 +94,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
   }
 
   Future<void> _releaseTexture(int textureId) => _invoke<void>(
-    WebViewPageMethodEnum.releaseSnapshot,
+    WebViewSnapshotMethodEnum.releaseSnapshot,
     <String, int>{'textureId': textureId},
   );
 
@@ -126,7 +126,7 @@ class WebViewPageDataSourceImpl implements WebViewPageDataSource {
   /// Calls [method] on the native side; null when the native side fails, which is
   /// logged. A missed picture costs the page turn one stale frame, never data.
   Future<T?> _invoke<T>(
-    WebViewPageMethodEnum method,
+    WebViewSnapshotMethodEnum method,
     Map<String, int> arguments,
   ) async {
     final Future<T?> answer = _methodChannel.invokeMethod<T>(

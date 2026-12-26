@@ -5,18 +5,18 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/webview_page/webview_page_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source_impl.dart';
 
-/// Coverage for [WebViewPageDataSourceImpl]: the native side is mocked through
+/// Coverage for [WebViewSnapshotDataSourceImpl]: the native side is mocked through
 /// the binary messenger, so a channel or an argument that is renamed on one
 /// side only fails here.
 void main() {
   const MethodChannel channel = MethodChannel(
-    'novel_glide_renderer/webview_page',
+    'novel_glide_renderer/webview_snapshot',
   );
   final TestWidgetsFlutterBinding binding =
       TestWidgetsFlutterBinding.ensureInitialized();
-  late WebViewPageDataSourceImpl dataSource;
+  late WebViewSnapshotDataSourceImpl dataSource;
   late List<MethodCall> calls;
 
   void answerWith(Future<Object?> Function() answer) {
@@ -33,7 +33,7 @@ void main() {
       states.forEach(binding.handleAppLifecycleStateChanged);
 
   setUp(() {
-    dataSource = WebViewPageDataSourceImpl();
+    dataSource = WebViewSnapshotDataSourceImpl();
     calls = <MethodCall>[];
   });
 

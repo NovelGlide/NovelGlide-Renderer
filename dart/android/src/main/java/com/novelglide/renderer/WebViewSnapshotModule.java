@@ -9,7 +9,7 @@ import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi;
 
 /**
- * Answers the {@code novel_glide_renderer/webview_page} channel: {@code waitForPaint}
+ * Answers the {@code novel_glide_renderer/webview_snapshot} channel: {@code waitForPaint}
  * once what the page holds now is ready to be drawn, and {@code takeSnapshot} at once with a
  * picture of what the WebView draws, which {@code releaseSnapshot} gives back when it is a texture.
  *
@@ -17,15 +17,15 @@ import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi;
  * frames, in the page or in Flutter, can't tell: the page, the WebView and Flutter each draw on a
  * clock of their own, so a counted frame may still hold the page before.
  */
-final class WebViewPageModule implements MethodChannel.MethodCallHandler {
-  private static final String CHANNEL_NAME = "novel_glide_renderer/webview_page";
+final class WebViewSnapshotModule implements MethodChannel.MethodCallHandler {
+  private static final String CHANNEL_NAME = "novel_glide_renderer/webview_snapshot";
 
   private final FlutterPluginBinding binding;
   private final MethodChannel channel;
   private final WebViewSnapshotter snapshotter;
   private long lastRequestId = 0;
 
-  WebViewPageModule(@NonNull FlutterPluginBinding binding) {
+  WebViewSnapshotModule(@NonNull FlutterPluginBinding binding) {
     this.binding = binding;
     channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL_NAME);
     channel.setMethodCallHandler(this);
@@ -63,7 +63,7 @@ final class WebViewPageModule implements MethodChannel.MethodCallHandler {
   private void releaseSnapshot(MethodCall call, MethodChannel.Result result) {
     final Number textureId = call.argument("textureId");
     if (textureId == null) {
-      result.error("PAGE_BAD_ARGS", "releaseSnapshot requires an int 'textureId' argument", null);
+      result.error("SNAPSHOT_BAD_ARGS", "releaseSnapshot requires an int 'textureId' argument", null);
       return;
     }
     snapshotter.releaseTexture(textureId.longValue());
@@ -75,13 +75,13 @@ final class WebViewPageModule implements MethodChannel.MethodCallHandler {
   private WebView findWebView(MethodCall call, MethodChannel.Result result) {
     final Number identifier = call.argument("identifier");
     if (identifier == null) {
-      result.error("PAGE_BAD_ARGS", call.method + " requires an int 'identifier' argument", null);
+      result.error("SNAPSHOT_BAD_ARGS", call.method + " requires an int 'identifier' argument", null);
       return null;
     }
     final WebView webView =
         WebViewFlutterAndroidExternalApi.getWebView(binding, identifier.longValue());
     if (webView == null) {
-      result.error("PAGE_NO_WEBVIEW", "no WebView for the given identifier", null);
+      result.error("SNAPSHOT_NO_WEBVIEW", "no WebView for the given identifier", null);
     }
     return webView;
   }

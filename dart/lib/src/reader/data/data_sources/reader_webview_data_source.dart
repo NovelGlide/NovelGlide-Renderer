@@ -30,16 +30,12 @@ abstract class ReaderWebViewDataSource {
   Stream<void> get onReady;
 
   /// A picture of the visible part of the page, which the WebView draws itself:
-  /// what Flutter holds of it can be the page before, and on iOS nothing. Null
-  /// when none could be taken.
+  /// what Flutter holds of it can be the page before, and on iOS nothing. It
+  /// waits by itself until every change made to the page so far is ready to be
+  /// drawn. Null when none could be taken.
   Future<ui.Image?> captureViewportSnapshot();
 
   Stream<ReaderSetStateEntity> get onSetState;
-
-  /// Completes once the WebView says that what the page holds now is ready to
-  /// be drawn, or at once when it can't tell. Wait for it before
-  /// [captureViewportSnapshot] after a change no paint signal below tells of.
-  Future<void> waitForPaint();
 
   /// Emits the CFI of a navigation once the WebView says that its page is ready
   /// to be drawn. Unlike
