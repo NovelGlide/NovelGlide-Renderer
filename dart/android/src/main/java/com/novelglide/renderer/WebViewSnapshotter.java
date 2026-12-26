@@ -15,7 +15,7 @@ import android.view.Surface;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import io.flutter.plugin.common.MethodChannel;
+import com.novelglide.renderer.WebViewSnapshotNativeApi.Answer;
 import io.flutter.view.TextureRegistry;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -65,17 +65,17 @@ final class WebViewSnapshotter {
     copyThread.quitSafely();
   }
 
-  /** Answers [result] with a picture of what [webView] draws now, or with null when it has no size. */
-  void takeSnapshot(@NonNull WebView webView, @NonNull MethodChannel.Result result) {
+  /** Answers with a picture of what [webView] draws now, or with null when it has no size. */
+  void takeSnapshot(@NonNull WebView webView, @NonNull Answer<WebViewSnapshot> answer) {
     if (webView.getWidth() == 0 || webView.getHeight() == 0) {
-      result.success(null);
+      answer.onSuccess(null);
       return;
     }
 
     final ImageReader reader =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            ? createTextureReader(webView, result)
-            : createPixelReader(webView, result);
+            ? createTextureReader(webView, answer)
+            : createPixelReader(webView, answer);
     pendingReaders.add(reader);
     try {
       drawInto(reader.getSurface(), webView);
@@ -116,7 +116,7 @@ final class WebViewSnapshotter {
   // ── A texture for Flutter ─────────────────────────────────────────────
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-  private ImageReader createTextureReader(WebView webView, MethodChannel.Result result) {
+  private ImageReader createTextureReader(WebView webView, Answer<WebViewSnapshot> answer) {
     final ImageReader reader =
         ImageReader.newInstance(
             webView.getWidth(),
@@ -127,39 +127,35 @@ final class WebViewSnapshotter {
     reader.setOnImageAvailableListener(
         (ImageReader source) -> {
           if (pendingReaders.remove(source)) {
-            result.success(publishTexture(source));
+            answer.onSuccess(publishTexture(source));
           }
         },
         mainHandler);
     return reader;
   }
 
-  private Map<String, Object> publishTexture(ImageReader reader) {
+  private WebViewSnapshot publishTexture(ImageReader reader) {
     final TextureRegistry.ImageTextureEntry entry = textureRegistry.createImageTexture();
     entry.pushImage(reader.acquireNextImage());
     textures.put(entry.id(), new SnapshotTexture(entry, reader));
 
-    final Map<String, Object> snapshot = new HashMap<>();
-    snapshot.put("width", reader.getWidth());
-    snapshot.put("height", reader.getHeight());
-    snapshot.put("textureId", entry.id());
-    return snapshot;
+    return WebViewSnapshot.fromTexture(reader.getWidth(), reader.getHeight(), entry.id());
   }
 
   // ── Pixels, before Android 13 ─────────────────────────────────────────
 
-  private ImageReader createPixelReader(WebView webView, MethodChannel.Result result) {
+  private ImageReader createPixelReader(WebView webView, Answer<WebViewSnapshot> answer) {
     final ImageReader reader =
         ImageReader.newInstance(
             webView.getWidth(), webView.getHeight(), PixelFormat.RGBA_8888, 1);
     reader.setOnImageAvailableListener(
         (ImageReader source) -> {
-          final Map<String, Object> snapshot = readPixels(source);
+          final WebViewSnapshot snapshot = readPixels(source);
           source.close();
           mainHandler.post(
               () -> {
                 if (pendingReaders.remove(source)) {
-                  result.success(snapshot);
+                  answer.onSuccess(snapshot);
                 }
               });
         },
@@ -167,7 +163,7 @@ final class WebViewSnapshotter {
     return reader;
   }
 
-  private static Map<String, Object> readPixels(ImageReader reader) {
+  private static WebViewSnapshot readPixels(ImageReader reader) {
     try (Image image = reader.acquireNextImage()) {
       final int width = image.getWidth();
       final int height = image.getHeight();
@@ -181,12 +177,7 @@ final class WebViewSnapshotter {
         buffer.position(row * rowStride);
         buffer.get(pixels, row * rowLength, rowLength);
       }
-
-      final Map<String, Object> snapshot = new HashMap<>();
-      snapshot.put("width", width);
-      snapshot.put("height", height);
-      snapshot.put("pixels", pixels);
-      return snapshot;
+      return WebViewSnapshot.fromPixels(width, height, pixels);
     }
   }
 

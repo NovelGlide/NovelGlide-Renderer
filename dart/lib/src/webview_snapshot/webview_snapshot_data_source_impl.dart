@@ -5,16 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
-import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_method_enum.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_dto.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_native_api.dart';
 
 class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
-  static const String _channelName = 'novel_glide_renderer/webview_snapshot';
+  WebViewSnapshotDataSourceImpl(this._nativeApi);
 
   /// Bounds a native side that never answers. No drawing takes this long; it
   /// only keeps a hung WebView from holding up the reader.
   static const Duration _hangTimeout = Duration(seconds: 2);
 
-  final MethodChannel _methodChannel = const MethodChannel(_channelName);
+  final WebViewSnapshotNativeApi _nativeApi;
 
   @override
   Future<void> waitForPaint({required int webViewIdentifier}) async {
@@ -28,9 +29,9 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
     );
     await Future.any(<Future<void>>[
       hiddenCompleter.future,
-      _invoke<void>(WebViewSnapshotMethodEnum.waitForPaint, <String, int>{
-        'identifier': webViewIdentifier,
-      }),
+      _waitForAnswer<void>(
+        _nativeApi.waitForPaint(webViewIdentifier: webViewIdentifier),
+      ),
     ]);
     lifecycleListener.dispose();
   }
@@ -48,21 +49,29 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
 
   @override
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier}) async {
-    final Map<Object?, Object?>? snapshot =
-        await _invoke<Map<Object?, Object?>>(
-          WebViewSnapshotMethodEnum.takeSnapshot,
-          <String, int>{'identifier': webViewIdentifier},
+    final Future<WebViewSnapshotDto?> answer = _nativeApi.takeSnapshot(
+      webViewIdentifier: webViewIdentifier,
+    );
+    final WebViewSnapshotDto? snapshot =
+        await _waitForAnswer<WebViewSnapshotDto>(
+          answer,
+          onTimeout: () => unawaited(_releaseLateTexture(answer)),
         );
     return switch (snapshot) {
-      null => null,
-      {'png': final Uint8List png} => await _decodePng(png),
-      {
-        'textureId': final int textureId,
-        'width': final int width,
-        'height': final int height,
-      } =>
+      WebViewSnapshotDto(png: final Uint8List png) => await _decodePng(png),
+      WebViewSnapshotDto(
+        textureId: final int textureId,
+        width: final int width,
+        height: final int height,
+      ) =>
         await _drawTexture(textureId, width, height),
-      _ => await _decodePixels(snapshot),
+      WebViewSnapshotDto(
+        pixels: final Uint8List pixels,
+        width: final int width,
+        height: final int height,
+      ) =>
+        await _decodePixels(pixels, width, height),
+      _ => null,
     };
   }
 
@@ -93,16 +102,18 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
     }
   }
 
-  Future<void> _releaseTexture(int textureId) => _invoke<void>(
-    WebViewSnapshotMethodEnum.releaseSnapshot,
-    <String, int>{'textureId': textureId},
-  );
+  Future<void> _releaseTexture(int textureId) =>
+      _waitForAnswer<void>(_nativeApi.releaseSnapshot(textureId: textureId));
 
   /// Gives back the texture of a picture that lands after its caller gave up:
   /// nothing else would, and each holds a full screen of memory.
-  Future<void> _releaseLateTexture(Future<Object?> lateAnswer) async {
+  Future<void> _releaseLateTexture(
+    Future<WebViewSnapshotDto?> lateAnswer,
+  ) async {
     try {
-      if (await lateAnswer case {'textureId': final int textureId}) {
+      if (await lateAnswer case WebViewSnapshotDto(
+        textureId: final int textureId,
+      )) {
         await _releaseTexture(textureId);
       }
     } on PlatformException catch (e, st) {
@@ -111,43 +122,35 @@ class WebViewSnapshotDataSourceImpl implements WebViewSnapshotDataSource {
   }
 
   /// What Android before 13 answers with.
-  Future<ui.Image> _decodePixels(Map<Object?, Object?> snapshot) {
+  Future<ui.Image> _decodePixels(Uint8List pixels, int width, int height) {
     final Completer<ui.Image> imageCompleter = Completer<ui.Image>();
     ui.decodeImageFromPixels(
-      snapshot['pixels']! as Uint8List,
-      snapshot['width']! as int,
-      snapshot['height']! as int,
+      pixels,
+      width,
+      height,
       ui.PixelFormat.rgba8888,
       imageCompleter.complete,
     );
     return imageCompleter.future;
   }
 
-  /// Calls [method] on the native side; null when the native side fails, which is
+  /// What the native side answers; null when it fails or never does, which is
   /// logged. A missed picture costs the page turn one stale frame, never data.
-  Future<T?> _invoke<T>(
-    WebViewSnapshotMethodEnum method,
-    Map<String, int> arguments,
-  ) async {
-    final Future<T?> answer = _methodChannel.invokeMethod<T>(
-      method.name,
-      arguments,
-    );
+  Future<T?> _waitForAnswer<T>(
+    Future<T?> answer, {
+    void Function()? onTimeout,
+  }) async {
     try {
       return await answer.timeout(_hangTimeout);
     } on PlatformException catch (e, st) {
-      LogSystem.warning('WebView $method failed', error: e, stackTrace: st);
+      LogSystem.warning('WebView failed to answer', error: e, stackTrace: st);
       return null;
     } on MissingPluginException catch (e, st) {
-      LogSystem.warning(
-        'WebView $method channel missing',
-        error: e,
-        stackTrace: st,
-      );
+      LogSystem.warning('WebView channel missing', error: e, stackTrace: st);
       return null;
     } on TimeoutException catch (e, st) {
-      LogSystem.warning('WebView $method timed out', error: e, stackTrace: st);
-      unawaited(_releaseLateTexture(answer));
+      LogSystem.warning('WebView answer timed out', error: e, stackTrace: st);
+      onTimeout?.call();
       return null;
     }
   }

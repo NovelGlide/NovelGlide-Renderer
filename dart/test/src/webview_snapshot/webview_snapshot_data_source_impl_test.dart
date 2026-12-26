@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_native_api_impl.dart';
 
-/// Coverage for [WebViewSnapshotDataSourceImpl]: the native side is mocked through
+/// Coverage for [WebViewSnapshotDataSourceImpl] and the
+/// [WebViewSnapshotNativeApiImpl] it calls: the native side is mocked through
 /// the binary messenger, so a channel or an argument that is renamed on one
 /// side only fails here.
 void main() {
@@ -33,7 +35,7 @@ void main() {
       states.forEach(binding.handleAppLifecycleStateChanged);
 
   setUp(() {
-    dataSource = WebViewSnapshotDataSourceImpl();
+    dataSource = WebViewSnapshotDataSourceImpl(WebViewSnapshotNativeApiImpl());
     calls = <MethodCall>[];
   });
 
@@ -56,7 +58,7 @@ void main() {
       final Future<void> waiting = waitAndMark(() => isPainted = true);
       await pumpEventQueue();
       expect(calls.single.method, 'waitForPaint');
-      expect(calls.single.arguments, <String, int>{'identifier': 42});
+      expect(calls.single.arguments, <String, int>{'webViewIdentifier': 42});
       expect(isPainted, isFalse);
 
       paintCompleter.complete();
@@ -164,7 +166,7 @@ void main() {
       addTearDown(picture!.dispose);
 
       expect(calls.single.method, 'takeSnapshot');
-      expect(calls.single.arguments, <String, int>{'identifier': 42});
+      expect(calls.single.arguments, <String, int>{'webViewIdentifier': 42});
       expect((picture.width, picture.height), (2, 1));
       final ByteData? pixels = await picture.toByteData();
       expect(pixels!.buffer.asUint8List(), <int>[255, 0, 0, 255, 0, 0, 0, 0]);
