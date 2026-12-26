@@ -528,7 +528,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * move to the start rejects, so does this, and nothing is told.
      */
     public async goToStartAsync(destination: string | null): Promise<boolean> {
-        const isDestinationUnresolved = await this._jumpAsync(async () => {
+        const isDestinationUnresolved = await this._navigateAsync(async () => {
             const hasLanded = destination !== null
                 && await this._moveToDestinationAsync(destination);
             if (!hasLanded) {
@@ -537,9 +537,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                     () => this.view.init({ showTextStart: true }),
                 );
             }
-            this._notifyNavigationLanded(this._currentCfi);
             return !hasLanded && Boolean(destination);
-        });
+        }, false);
 
         // Realign a restored start-of-book page (Gotcha #13).
         await this._realignStartPageAfterRestoreAsync();
@@ -597,7 +596,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap; a failed jump is reported as foliate's own was.
-        this._jumpAsync(() => this._jumpToLinkTargetAsync(href)).finally(() => {
+        this._navigateAsync(() => this._jumpToLinkTargetAsync(href)).finally(() => {
             this._linkJumpListener?.onLinkJumpEnded();
         }).catch((err: unknown) => {
             console.error('[Link] jump failed:', err);
@@ -1104,14 +1103,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Tells the listener a navigation is over, with the page at [cfi] in view.
+     * Tells the listener a navigation is over, with the page then in view.
      * The page itself can't tell when that is drawn: an animation frame runs
      * before the drawing, and the WebView hands its frames on to the screen on
      * a clock of its own. The host asks the WebView instead, once it hears of
      * the landing.
      */
-    private _notifyNavigationLanded(cfi: string): void {
-        this._navigationLandedListener?.onNavigationLanded(cfi);
+    private _notifyNavigationLanded(): void {
+        this._navigationLandedListener?.onNavigationLanded(this._currentCfi);
     }
 
     /**
@@ -1282,21 +1281,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * Goes to [href], an in-text link's target, with foliate's `goTo` where it
-     * can, and tells the listener once that is over, also when it failed. Told
-     * under the page-move lock, so the CFI is where this jump left the reader.
+     * can. Called under the page-move lock.
      */
     private async _jumpToLinkTargetAsync(href: string): Promise<void> {
-        try {
-            const resolved = this.view.resolveNavigation(href);
-            if (resolved == null || resolved.index < 0) {
-                // foliate reports a link it cannot resolve itself.
-                await this.view.goTo(href);
-                return;
-            }
-            await this._moveAsync(() => resolved, () => this.view.goTo(href));
-        } finally {
-            this._notifyNavigationLanded(this._currentCfi);
+        const resolved = this.view.resolveNavigation(href);
+        if (resolved == null || resolved.index < 0) {
+            // foliate reports a link it cannot resolve itself.
+            await this.view.goTo(href);
+            return;
         }
+        await this._moveAsync(() => resolved, () => this.view.goTo(href));
     }
 
     /**
@@ -1310,22 +1304,43 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Runs [turn], a page turn or a voice's follow, once every move of the
      * view asked for before it has landed; it counts as {@link isPageMoving}
-     * from when it is asked for until it lands. The listener is told once it
-     * is over, also when [turn] failed: a host holding something back for the
-     * landing would otherwise wait for ever.
+     * from when it is asked for until it lands.
      */
-    private async _turnPageAsync(turn: () => Promise<unknown>): Promise<void> {
+    private _turnPageAsync(turn: () => Promise<unknown>): Promise<void> {
         this._pendingTurnCount++;
-        await this._pageMoveMutex.lockAsync();
-        try {
-            await turn();
-        } finally {
-            this._pendingTurnCount--;
-            this._pageMoveMutex.release();
-            // In the same step as the release: the next move cannot have
-            // changed the CFI yet.
-            this._notifyNavigationLanded(this._currentCfi);
-        }
+        return this._navigateAsync(async () => {
+            try {
+                await turn();
+            } finally {
+                this._pendingTurnCount--;
+            }
+        });
+    }
+
+    /**
+     * Runs [navigation], a move the reader or a voice asked for, as a jump
+     * ({@link _jumpAsync}), and tells the listener once it is over: the one
+     * place that does. Told under the page-move lock, so the CFI is where this
+     * navigation left the reader. A failed one is told too, or a host holding
+     * something back for the landing would wait for ever, unless
+     * [isFailureTold] is false.
+     */
+    private _navigateAsync<T>(
+        navigation: () => Promise<T>,
+        isFailureTold: boolean = true,
+    ): Promise<T> {
+        return this._jumpAsync(async () => {
+            let isTold = isFailureTold;
+            try {
+                const result = await navigation();
+                isTold = true;
+                return result;
+            } finally {
+                if (isTold) {
+                    this._notifyNavigationLanded();
+                }
+            }
+        });
     }
 
     /**
@@ -1466,15 +1481,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Navigates to target position (CFI, percentage, or href).
      * Returns true on success, false on failure. The listener is told either
-     * way, under the page-move lock, so the CFI is where this jump left the
-     * reader.
+     * way.
      */
     async gotoAsync(destination: string): Promise<boolean> {
-        return this._jumpAsync(async () => {
-            const hasLanded = await this._moveToDestinationAsync(destination);
-            this._notifyNavigationLanded(this._currentCfi);
-            return hasLanded;
-        });
+        return this._navigateAsync(() => this._moveToDestinationAsync(destination));
     }
 
     /**
