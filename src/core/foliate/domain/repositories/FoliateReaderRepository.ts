@@ -2,6 +2,7 @@ import type { View } from '@foliate/view.js';
 
 import type { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLoadFailureCauseEnum';
 import type { FoliateGoToTargetEntity } from '../entities/FoliateGoToTargetEntity';
+import type { FoliatePageMoveKindEnum } from '../entities/FoliatePageMoveKindEnum';
 import type { FoliateVoiceMoveEntity } from '../entities/FoliateVoiceMoveEntity';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 import type { FoliateActiveSectionLoadedListener } from './FoliateActiveSectionLoadedListener';
@@ -43,7 +44,7 @@ export interface FoliateReaderRepository {
     /** Sets who is told that the page in view changed. */
     setPageChangedListener(listener: FoliatePageChangedListener): void;
 
-    /** Sets who is told that a navigation landed. */
+    /** Sets who is told that a navigation is over. */
     setNavigationLandedListener(listener: FoliateNavigationLandedListener): void;
 
     /** Sets who is told that a jump to a tapped link's target starts and ends. */
@@ -133,12 +134,6 @@ export interface FoliateReaderRepository {
      */
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
 
-    /**
-     * Navigates to [destination], falling back to the start of the book, and
-     * resolves to whether [destination] was given and could not be resolved.
-     */
-    goToStartAsync(destination: string | null): Promise<boolean>;
-
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;
 
@@ -157,9 +152,6 @@ export interface FoliateReaderRepository {
     /** Turns to the next page in reading order. */
     turnPageForwardAsync(): Promise<void>;
 
-    /** Turns to [target] once the page moves already asked for have landed. */
-    goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void>;
-
     /** Moves the view where a voice reads, as [move] says; resolves to whether it arrived. */
     followVoiceAsync(move: FoliateVoiceMoveEntity): Promise<boolean>;
 
@@ -172,8 +164,20 @@ export interface FoliateReaderRepository {
     /** Whether a page turn or a voice's follow has not landed yet. */
     readonly isPageMoving: boolean;
 
-    /** Navigates to [destination] (CFI, fraction or href); resolves to whether it could. */
-    gotoAsync(destination: string): Promise<boolean>;
+    /**
+     * Navigates to [destination] (a CFI, fraction or href, or a section and
+     * anchor), once the page moves already asked for have landed; resolves to
+     * whether it could, and rejects when a move to a section throws. As a book
+     * opens ([kind]), it goes to the start of the book when there is no
+     * [destination] or it can't be reached.
+     */
+    gotoAsync(
+        destination: FoliateGoToTargetEntity | string | null,
+        kind: FoliatePageMoveKindEnum.FollowVoice
+            | FoliatePageMoveKindEnum.Jump
+            | FoliatePageMoveKindEnum.LinkJump
+            | FoliatePageMoveKindEnum.Opening,
+    ): Promise<boolean>;
 
     /** Sets how many columns, at most, a page holds. */
     setMaxColumnCount(count: number): void;

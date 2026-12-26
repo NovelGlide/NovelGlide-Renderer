@@ -1,3 +1,4 @@
+import { FoliatePageMoveKindEnum } from '../../../../core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateLinkJumpListener } from '../../../../core/foliate/domain/repositories/FoliateLinkJumpListener';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
@@ -52,7 +53,9 @@ export class PageNavigationService implements FoliateLinkJumpListener {
      */
     private async _gotoAsync(destination: string): Promise<void> {
         try {
-            if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
+            const hasReached = await this._foliateReaderRepository
+                .gotoAsync(destination, FoliatePageMoveKindEnum.Jump);
+            if (!hasReached) {
                 this.tellNavigationFailed();
             }
         } finally {

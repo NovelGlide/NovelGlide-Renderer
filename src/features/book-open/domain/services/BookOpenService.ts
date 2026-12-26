@@ -1,3 +1,4 @@
+import { FoliatePageMoveKindEnum } from '../../../../core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { BookOpenChapterLoadFailureEntity } from '../entities/BookOpenChapterLoadFailureEntity';
 import type { BookOpenHostRepository } from '../repositories/BookOpenHostRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
@@ -84,8 +85,9 @@ export class BookOpenService {
             // from a real saved position / bookmark that could not resolve —
             // the latter falls back to the book start and the user should be
             // told their location couldn't be opened.
-            const isDestinationUnresolved = await this._foliateReaderRepository
-                .goToStartAsync(destination);
+            const hasReached = await this._foliateReaderRepository
+                .gotoAsync(destination, FoliatePageMoveKindEnum.Opening);
+            const isDestinationUnresolved = !hasReached && Boolean(destination);
 
             // Disable native swipe handling — Flutter manages page turn
             // gestures and animation on the native side.

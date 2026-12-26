@@ -71,7 +71,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
 29. **The page can't tell when it is drawn.** A `requestAnimationFrame`
     callback runs before the drawing, never while the page is hidden, and the
     WebView hands its frames on by a clock of its own. So the page only says that
-    a navigation landed (`navigationLanded`), a re-layout settled or the marks
+    a navigation is over (`navigationLanded`), a re-layout settled or the marks
     changed, which the Dart package passes on at once. What needs the page drawn
     is a picture of it, and `takeSnapshot` waits for that by itself: the native
     side asks the WebView (`dart/lib/src/webview_snapshot/`). Never count
@@ -79,7 +79,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
-    turns, voice follows and jumps (`gotoAsync`, in-text links) — runs in
+    turns, and jumps, voice follows and opening (`gotoAsync`) — runs in
     its page-move lock, released once the view lands. Every move a voice
     makes to follow what it reads goes through `FoliateReaderRepositoryImpl.followVoiceAsync`:
     one at a time, a later one taking over, and turned again only when the
@@ -204,7 +204,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       every view opens a fresh `EPUB` whose `rendition.layout` is that of
       the file it opens at (`FoliateFixedLayoutDataSource.prepareBook`), and
       a move across the two layouts opens the target file afresh in the next
-      slot and swaps it in (`_moveAsync`, `reopenAtAsync`). A book of one
+      slot and swaps it in (`_reopenViewAsync`, `reopenAtAsync`). A book of one
       layout still moves in place as foliate moves it. The page direction of
       a mixed book is decided once, at open: the book's
       `page-progression-direction`, else the writing mode of its first

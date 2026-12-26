@@ -46,6 +46,7 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     return originalCreateElement(tag);
 });
 
+import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
 import * as fs from 'fs';
@@ -529,7 +530,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     describe('gotoAsync', () => {
         it('should call view.goTo on the active slot with CFI '
             + 'destination', async () => {
-            await bridge.gotoAsync('epubcfi(/6/4)');
+            await bridge.gotoAsync('epubcfi(/6/4)', FoliatePageMoveKindEnum.Jump);
 
             expect(findActiveView().goTo).toHaveBeenCalledWith('epubcfi(/6/4)');
         });
@@ -539,7 +540,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             // foliate resolves no chapter from a bare number.
             findActiveView().resolveNavigation.mockReturnValue(null);
 
-            const result = await bridge.gotoAsync('0.5');
+            const result = await bridge.gotoAsync('0.5', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().goToFraction).toHaveBeenCalledWith(0.5);
@@ -549,7 +550,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         it('should read a bare whole number as a progress fraction', async () => {
             findActiveView().resolveNavigation.mockReturnValue(null);
 
-            await bridge.gotoAsync('1');
+            await bridge.gotoAsync('1', FoliatePageMoveKindEnum.Jump);
 
             expect(findActiveView().goToFraction).toHaveBeenCalledWith(1);
         });
@@ -560,7 +561,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 findActiveView().resolveNavigation.mockReturnValue(null);
                 findActiveView().book.sections = [new FakeBookSection('OEBPS/cover.xhtml')];
 
-                const result = await bridge.gotoAsync(destination);
+                const result = await bridge.gotoAsync(destination, FoliatePageMoveKindEnum.Jump);
 
                 expect(result).toBe(false);
                 expect(findActiveView().goToFraction).not.toHaveBeenCalled();
@@ -570,7 +571,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         it('should go to a chapter whose file name starts with digits, not '
             + 'read it as a progress fraction', async () => {
             // parseFloat reads `001.xhtml` as 1 — the end of the book.
-            const result = await bridge.gotoAsync('001.xhtml');
+            const result = await bridge.gotoAsync('001.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().goToFraction).not.toHaveBeenCalled();
@@ -585,7 +586,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 new FakeBookSection('OEBPS/1-intro.xhtml'),
             ];
 
-            const result = await bridge.gotoAsync('1-intro.xhtml');
+            const result = await bridge.gotoAsync('1-intro.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().goToFraction).not.toHaveBeenCalled();
@@ -596,7 +597,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             async () => {
                 findActiveView().resolveNavigation.mockReturnValue(null);
 
-                await bridge.gotoAsync('.25');
+                await bridge.gotoAsync('.25', FoliatePageMoveKindEnum.Jump);
 
                 expect(findActiveView().goToFraction).toHaveBeenCalledWith(0.25);
             });
@@ -609,7 +610,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 new FakeBookSection('001'),
             ];
 
-            const result = await bridge.gotoAsync('001');
+            const result = await bridge.gotoAsync('001', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().goToFraction).not.toHaveBeenCalled();
@@ -618,7 +619,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it('should still hand foliate a CFI whose element id carries a bare '
             + '`%`, which foliate resolves without decoding', async () => {
-            const result = await bridge.gotoAsync('epubcfi(/6/4!/4[p50%]/2)');
+            const result = await bridge.gotoAsync('epubcfi(/6/4!/4[p50%]/2)', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().resolveNavigation)
@@ -635,7 +636,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 new FakeBookSection('OEBPS/100%.xhtml'),
             ];
 
-            const result = await bridge.gotoAsync('100%.xhtml');
+            const result = await bridge.gotoAsync('100%.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().resolveNavigation).not.toHaveBeenCalled();
@@ -643,7 +644,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         });
 
         it('should do nothing with empty destination', async () => {
-            await bridge.gotoAsync('');
+            await bridge.gotoAsync('', FoliatePageMoveKindEnum.Jump);
 
             expect(findActiveView().goTo).not.toHaveBeenCalled();
             expect(findActiveView().goToFraction).not.toHaveBeenCalled();
@@ -659,17 +660,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 new FakeBookSection('OEBPS/a%26b%23c%3Fd.xhtml'),
             ];
 
-            const result = await bridge.gotoAsync('a&b#c?d.xhtml');
+            const result = await bridge.gotoAsync('a&b#c?d.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(true);
             expect(findActiveView().goTo).toHaveBeenCalledWith(1);
+        });
+
+        it('a link is not matched by file name, and resolves as not reached', async () => {
+            findActiveView().resolveNavigation.mockReturnValue(null);
+            findActiveView().book.sections = [new FakeBookSection('OEBPS/cover.xhtml')];
+
+            await expect(bridge.gotoAsync('cover.xhtml', FoliatePageMoveKindEnum.LinkJump)).resolves.toBe(false);
+
+            expect(findActiveView().goTo).not.toHaveBeenCalled();
         });
 
         it('should fail when no section carries the file name', async () => {
             findActiveView().resolveNavigation.mockReturnValue(null);
             findActiveView().book.sections = [new FakeBookSection('OEBPS/cover.xhtml')];
 
-            const result = await bridge.gotoAsync('missing.xhtml');
+            const result = await bridge.gotoAsync('missing.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(result).toBe(false);
             expect(findActiveView().goTo).not.toHaveBeenCalled();
@@ -1496,7 +1506,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         });
     });
 
-    describe('goToSectionAsync', () => {
+    describe('gotoAsync to a voice\'s section', () => {
         it('a turn asked while an earlier turn is still landing waits '
             + 'for it, so the reader is left where the later turn goes', async () => {
             const landed: number[] = [];
@@ -1510,8 +1520,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 }),
             );
 
-            const first = bridge.goToSectionAsync({ index: 2 });
-            const second = bridge.goToSectionAsync({ index: 1 });
+            const first = bridge.gotoAsync({ index: 2 }, FoliatePageMoveKindEnum.FollowVoice);
+            const second = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(mockRenderer.goTo).toHaveBeenCalledTimes(1);
 
@@ -1534,7 +1544,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockResolvedValue(undefined);
 
             const move = bridge.turnPageForwardAsync();
-            const turn = bridge.goToSectionAsync({ index: 1 });
+            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(mockRenderer.goTo).not.toHaveBeenCalled();
 
@@ -1549,7 +1559,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             const anchor = (doc: Document): Range => doc.createRange();
             const swap = jest.spyOn(graph.foliatePreloadDataSource, 'swapToSectionAsync').mockResolvedValue(true);
 
-            await bridge.goToSectionAsync({ index: 1, anchor });
+            await expect(bridge.gotoAsync({ index: 1, anchor }, FoliatePageMoveKindEnum.FollowVoice)).resolves.toBe(true);
 
             expect(swap).toHaveBeenCalledWith(1, anchor);
             expect(mockRenderer.goTo).not.toHaveBeenCalled();
@@ -1560,9 +1570,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockResolvedValue(undefined);
             const target = { index: 1, anchor: (doc: Document): Range => doc.createRange() };
 
-            await bridge.goToSectionAsync(target);
+            await expect(bridge.gotoAsync(target, FoliatePageMoveKindEnum.FollowVoice)).resolves.toBe(true);
 
             expect(mockRenderer.goTo).toHaveBeenCalledWith(target);
+        });
+
+        it('a turn, which has no place to reach, resolves as reached', async () => {
+            findActiveView().next = jest.fn().mockResolvedValue(undefined);
+
+            const move = (bridge as any)._movePageAsync(FoliatePageMoveKindEnum.TurnForward, null);
+
+            await expect(move).resolves.toBe(true);
         });
 
         it('a turn that fails to land still lets the next page move run',
@@ -1570,7 +1588,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 mockRenderer.goTo.mockRejectedValueOnce(new Error('no section'));
                 findActiveView().next = jest.fn().mockResolvedValue(undefined);
 
-                await expect(bridge.goToSectionAsync({ index: 9 })).rejects.toThrow('no section');
+                await expect(bridge.gotoAsync({ index: 9 }, FoliatePageMoveKindEnum.FollowVoice)).rejects.toThrow('no section');
                 await bridge.turnPageForwardAsync();
 
                 expect(findActiveView().next).toHaveBeenCalledTimes(1);
@@ -1583,7 +1601,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             mockRenderer.goTo.mockImplementation(() => new Promise<void>(r => { land = r; }));
             expect(bridge.isPageMoving).toBe(false);
 
-            const turn = bridge.goToSectionAsync({ index: 1 });
+            const turn = bridge.gotoAsync({ index: 1 }, FoliatePageMoveKindEnum.FollowVoice);
             await settle();
             expect(bridge.isPageMoving).toBe(true);
 
@@ -1751,13 +1769,23 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 // Arrange: no destination → BookOpenService falls into init() branch.
                 mockRenderer.atStart = true;
 
-                // destination: null is falsy, so gotoAsync is skipped entirely.
+                // With no destination, the book opens at its start.
                 await flutter.sendMainAsync({ destination: null });
 
                 expect(mockRenderer.scrollToAnchor).toHaveBeenCalledTimes(1);
                 expect(mockRenderer.scrollToAnchor).toHaveBeenCalledWith(0);
             },
         );
+
+        it('a goto after the book opened realigns nothing', async () => {
+            await flutter.sendMainAsync({ destination: null });
+            mockRenderer.atStart = true;
+            mockRenderer.scrollToAnchor.mockClear();
+
+            await bridge.gotoAsync('epubcfi(/6/2!/4/2,,/2)', FoliatePageMoveKindEnum.Jump);
+
+            expect(mockRenderer.scrollToAnchor).not.toHaveBeenCalled();
+        });
     });
 
     // Regression suite for Gotcha #12: `preserveAspectRatio="none"` on
@@ -2160,7 +2188,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     /// A `ResizeObserver` on `#container` is what tells Flutter a viewport
     /// change finished re-columnizing, so every cached page-turn screenshot
     /// can be replaced. It is deliberately NOT `navigationLanded`: that channel
-    /// means "a navigation landed", and a resize is the opposite instruction
+    /// means "a navigation is over", and a resize is the opposite instruction
     /// to the cache, so the two travel on separate routes.
     ///
     /// These cases pin the string `'layoutSettled'` at its only producer —

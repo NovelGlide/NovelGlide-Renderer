@@ -84,7 +84,7 @@ const MOMENTS: readonly MomentCase[] = [
         async (page) => { page.relocate({}); },
     ),
     new MomentCase(
-        'a navigation landed',
+        'a navigation is over',
         (bridge, listener) => bridge.setNavigationLandedListener(listener),
         () => new RecordingNavigationLandedListener(),
         async (page) => { await page.graph.foliateReaderRepository.turnPageRightAsync(); },

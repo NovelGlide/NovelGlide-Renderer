@@ -28,6 +28,7 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
 });
 }
 
+import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
 import { View } from '@foliate/view.js';
@@ -575,7 +576,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         });
 
         it('fails on an empty destination without asking foliate', async () => {
-            await expect(bridge.gotoAsync('')).resolves.toBe(false);
+            await expect(bridge.gotoAsync('', FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 
             expect(log).toHaveBeenCalledWith('[Goto] FAILED: empty destination');
             expect(findActiveView().resolveNavigation).not.toHaveBeenCalled();
@@ -584,7 +585,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it('logs the destination and the section foliate resolved it to', async () => {
             findActiveView().resolveNavigation.mockReturnValue({ index: 3 });
 
-            await bridge.gotoAsync('epubcfi(/6/8)');
+            await bridge.gotoAsync('epubcfi(/6/8)', FoliatePageMoveKindEnum.Jump);
 
             expect(log).toHaveBeenCalledWith('[Goto] called, destination:', 'epubcfi(/6/8)');
             expect(log).toHaveBeenCalledWith('[Goto] resolveNavigation result:', { index: 3 });
@@ -595,7 +596,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it('logs a destination foliate resolved to nothing as null', async () => {
             findActiveView().resolveNavigation.mockReturnValue(null);
 
-            await bridge.gotoAsync('nowhere.xhtml');
+            await bridge.gotoAsync('nowhere.xhtml', FoliatePageMoveKindEnum.Jump);
 
             expect(log).toHaveBeenCalledWith('[Goto] resolveNavigation result:', null);
             expect(log).toHaveBeenCalledWith('[Goto] FAILED: could not resolve destination');
@@ -605,7 +606,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             findActiveView().resolveNavigation.mockReturnValue({ index: -1 });
             findActiveView().book.sections = [new FakeBookSection('OEBPS/a.xhtml'), new FakeBookSection('OEBPS/b.xhtml')];
 
-            await expect(bridge.gotoAsync('OEBPS/b.xhtml')).resolves.toBe(true);
+            await expect(bridge.gotoAsync('OEBPS/b.xhtml', FoliatePageMoveKindEnum.Jump)).resolves.toBe(true);
 
             expect(findActiveView().goTo).toHaveBeenCalledTimes(1);
             expect(findActiveView().goTo).toHaveBeenCalledWith(1);
@@ -615,7 +616,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it('logs a jump to a progress fraction', async () => {
             findActiveView().resolveNavigation.mockReturnValue(null);
 
-            await bridge.gotoAsync('0.25');
+            await bridge.gotoAsync('0.25', FoliatePageMoveKindEnum.Jump);
 
             expect(log).toHaveBeenCalledWith('[Goto] SUCCESS via goToFraction');
         });
@@ -624,14 +625,14 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             const cause = new Error('boom');
             findActiveView().goTo.mockRejectedValue(cause);
 
-            await expect(bridge.gotoAsync('epubcfi(/6/4)')).resolves.toBe(false);
+            await expect(bridge.gotoAsync('epubcfi(/6/4)', FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 
             expect(log).toHaveBeenCalledWith('[Goto] FAILED with error:', cause);
-            expect(listSentOf('navigationLanded')).toHaveLength(0);
+            expect(listSentOf('navigationLanded')).toHaveLength(1);
         });
 
         it('logs the CFI a landed navigation carries', async () => {
-            await bridge.gotoAsync('epubcfi(/6/4)');
+            await bridge.gotoAsync('epubcfi(/6/4)', FoliatePageMoveKindEnum.Jump);
 
             expect(log).toHaveBeenCalledWith('[NavigationLanded] sending, cfi:', '');
         });
@@ -826,7 +827,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             mockSend.mockClear();
             const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
 
-            await bridge.gotoAsync('epubcfi(/6/4)');
+            await bridge.gotoAsync('epubcfi(/6/4)', FoliatePageMoveKindEnum.Jump);
 
             expect(frame).not.toHaveBeenCalled();
             expect(listSentOf('navigationLanded')).toHaveLength(1);

@@ -8,7 +8,7 @@ import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/F
 export interface FakeVoicePageMover {
     readonly isPageMoving: boolean;
     turnPageForwardAsync(): Promise<void>;
-    goToSectionAsync(target: FoliateGoToTargetEntity): Promise<void>;
+    gotoAsync(target: FoliateGoToTargetEntity): Promise<void>;
 }
 
 /**
@@ -85,7 +85,7 @@ export class FakeVoicePageFollower {
     }
 
     private async _turnToAsync(move: FoliateVoiceMoveEntity): Promise<void> {
-        await this._mover.goToSectionAsync(move.target);
+        await this._mover.gotoAsync(move.target);
         for (let page = 0; page < move.pagesOn; page += 1) {
             await this._mover.turnPageForwardAsync();
         }
