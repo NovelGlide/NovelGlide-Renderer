@@ -32,7 +32,7 @@ export class PageNavigationHostRepositoryImpl implements PageNavigationHostRepos
         this._flutterChannelDataSource.send('linkJumpStarted');
     }
 
-    sendLinkJumpEnded(): void {
-        this._flutterChannelDataSource.send('linkJumpEnded');
+    sendJumpEnded(): void {
+        this._flutterChannelDataSource.send('jumpEnded');
     }
 }

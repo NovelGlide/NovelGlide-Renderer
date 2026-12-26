@@ -153,9 +153,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<void>.broadcast();
   final StreamController<void> _navigationFailedStreamController =
       StreamController<void>.broadcast();
-  final StreamController<void> _linkJumpStartedStreamController =
+  final StreamController<void> _jumpStartedStreamController =
       StreamController<void>.broadcast();
-  final StreamController<void> _linkJumpEndedStreamController =
+  final StreamController<void> _jumpEndedStreamController =
       StreamController<void>.broadcast();
   final StreamController<ReaderChapterLoadFailureCause>
   _chapterLoadFailedStreamController =
@@ -208,9 +208,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
         'navigationFailed': (dynamic _) =>
             _navigationFailedStreamController.add(null),
         'linkJumpStarted': (dynamic _) =>
-            _linkJumpStartedStreamController.add(null),
-        'linkJumpEnded': (dynamic _) =>
-            _linkJumpEndedStreamController.add(null),
+            _jumpStartedStreamController.add(null),
+        'jumpEnded': (dynamic _) =>
+            _addOncePainted(_jumpEndedStreamController, null),
         'chapterLoadFailed': _handleChapterLoadFailed,
         'setState': _handleSetState,
         'navigationLanded': _handleNavigationLanded,
@@ -630,6 +630,11 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   @override
   void send(ReaderWebMessageDto message) {
+    // Told before the renderer hears of it, so the start always comes before
+    // the renderer's answer that the jump has ended.
+    if (message.route == 'goto' && !_jumpStartedStreamController.isClosed) {
+      _jumpStartedStreamController.add(null);
+    }
     _controller.runJavaScript(
       'window.communicationService.receive("${message.route}", '
       '${message.data != null ? jsonEncode(message.data) : 'undefined'})',
@@ -709,10 +714,10 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _navigationFailedStreamController.stream;
 
   @override
-  Stream<void> get onLinkJumpStarted => _linkJumpStartedStreamController.stream;
+  Stream<void> get onJumpStarted => _jumpStartedStreamController.stream;
 
   @override
-  Stream<void> get onLinkJumpEnded => _linkJumpEndedStreamController.stream;
+  Stream<void> get onJumpEnded => _jumpEndedStreamController.stream;
 
   @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
@@ -807,8 +812,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _footnoteContentFailedStreamController.close();
     await _readingAidErrorStreamController.close();
     await _navigationFailedStreamController.close();
-    await _linkJumpStartedStreamController.close();
-    await _linkJumpEndedStreamController.close();
+    await _jumpStartedStreamController.close();
+    await _jumpEndedStreamController.close();
     await _chapterLoadFailedStreamController.close();
     await _narrationCurrentSectionStreamController.close();
     await _chapterTitlesStreamController.close();

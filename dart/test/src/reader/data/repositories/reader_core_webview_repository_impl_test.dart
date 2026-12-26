@@ -1478,13 +1478,13 @@ void main() {
         },
       );
 
-      test('TC-RCWV-52c [Scenario]: onLinkJumpStarted and onLinkJumpEnded '
-          'forward the start and the end of a link jump', () async {
-        final Future<void> started = repo.onLinkJumpStarted.first;
-        final Future<void> ended = repo.onLinkJumpEnded.first;
-        mockDataSource.onLinkJumpStartedController.add(null);
+      test('TC-RCWV-52c [Scenario]: onJumpStarted and onJumpEnded '
+          'forward the start and the end of a jump', () async {
+        final Future<void> started = repo.onJumpStarted.first;
+        final Future<void> ended = repo.onJumpEnded.first;
+        mockDataSource.onJumpStartedController.add(null);
         await started;
-        mockDataSource.onLinkJumpEndedController.add(null);
+        mockDataSource.onJumpEndedController.add(null);
         await ended;
       });
 

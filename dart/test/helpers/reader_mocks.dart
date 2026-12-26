@@ -93,9 +93,9 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
       StreamController<void>.broadcast();
   final StreamController<void> onNavigationFailedController =
       StreamController<void>.broadcast();
-  final StreamController<void> onLinkJumpStartedController =
+  final StreamController<void> onJumpStartedController =
       StreamController<void>.broadcast();
-  final StreamController<void> onLinkJumpEndedController =
+  final StreamController<void> onJumpEndedController =
       StreamController<void>.broadcast();
   final StreamController<ReaderChapterLoadFailureCause>
   onChapterLoadFailedController =
@@ -189,10 +189,10 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   Stream<void> get onNavigationFailed => onNavigationFailedController.stream;
 
   @override
-  Stream<void> get onLinkJumpStarted => onLinkJumpStartedController.stream;
+  Stream<void> get onJumpStarted => onJumpStartedController.stream;
 
   @override
-  Stream<void> get onLinkJumpEnded => onLinkJumpEndedController.stream;
+  Stream<void> get onJumpEnded => onJumpEndedController.stream;
 
   @override
   Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>

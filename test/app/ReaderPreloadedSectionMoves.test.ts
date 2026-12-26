@@ -142,9 +142,9 @@ describe('the reader page moves with preloaded sections', () => {
         return mockSend.mock.calls.length;
     }
 
-    /** The messages about a link's jump sent from call [from] on, in order. */
-    function listLinkJumpsSince(from: number): string[] {
-        return listSentSince(from).map(([route]) => String(route)).filter((route) => route.startsWith('linkJump'));
+    /** The messages about a jump sent from call [from] on, in order. */
+    function listJumpsSince(from: number): string[] {
+        return listSentSince(from).map(([route]) => String(route)).filter((route) => ['linkJumpStarted', 'jumpEnded'].includes(route));
     }
 
     /** The `navigationLanded` CFIs sent from call [from] on. */
@@ -754,26 +754,29 @@ describe('the reader page moves with preloaded sections', () => {
         const click = active.clickLink(a, `${buildSectionIdOf(8)}#p2`);
         await settleAsync();
 
-        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted']);
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted']);
 
         release();
         await click;
         await settleAsync();
 
-        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted', 'linkJumpEnded']);
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
         const routes = listSentSince(from).map(([route]) => route);
         expect(routes.lastIndexOf('setState')).toBeGreaterThan(routes.indexOf('linkJumpStarted'));
-        expect(routes.lastIndexOf('setState')).toBeLessThan(routes.indexOf('linkJumpEnded'));
+        expect(routes.lastIndexOf('setState')).toBeLessThan(routes.indexOf('jumpEnded'));
     });
 
-    it('a jump Flutter asked for is no link jump', async () => {
+    it('a jump Flutter asked for is answered once it has landed, and is no link jump', async () => {
         await openAtAsync(4, 2);
         const from = sendCount();
 
         await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
         await settleAsync();
 
-        expect(listLinkJumpsSince(from)).toEqual([]);
+        expect(listJumpsSince(from)).toEqual(['jumpEnded']);
+        const routes = listSentSince(from).map(([route]) => route);
+        expect(routes.indexOf('navigationLanded')).toBeGreaterThan(-1);
+        expect(routes.indexOf('navigationLanded')).toBeLessThan(routes.indexOf('jumpEnded'));
     });
 
     it('a jump on its way is not a page move: the voices see no page moving', async () => {
@@ -1001,7 +1004,7 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
 
         expect(spyOnConsoleError().mock.calls).toEqual([['[Link] jump failed:', failure]]);
-        expect(listLinkJumpsSince(from)).toEqual(['linkJumpStarted', 'linkJumpEnded']);
+        expect(listJumpsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(navigationLandedSince(from)).toEqual([]);
         expect(bridge.isPageMoving).toBe(false);
@@ -1023,6 +1026,7 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(listSentSince(from).filter(([route]) => route === 'navigationFailed'))
             .toEqual([['navigationFailed']]);
+        expect(listJumpsSince(from)).toEqual(['jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(navigationLandedSince(from)).toEqual([]);
 

@@ -976,6 +976,29 @@ void main() {
       await sub.cancel();
     });
 
+    test('a jump ends only once its page is painted, after the paint is told '
+        'of', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      final List<String> received = <String>[];
+      final List<StreamSubscription<dynamic>> subs =
+          <StreamSubscription<dynamic>>[
+            dataSource.onPaintConfirmed.listen(received.add),
+            dataSource.onJumpEnded.listen((_) => received.add('ended')),
+          ];
+
+      sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
+      sendMessage('jumpEnded');
+      await pumpEventQueue();
+      expect(received, isEmpty);
+
+      paintCompleter.complete();
+      await pumpEventQueue();
+      expect(received, <String>['x', 'ended']);
+      for (final StreamSubscription<dynamic> sub in subs) {
+        await sub.cancel();
+      }
+    });
+
     test(
       'a reader closed while the paint is waited for hears nothing',
       () async {
@@ -1191,25 +1214,43 @@ void main() {
       },
     );
 
-    test('TC-WVDS-SIG-9 [EP]: `linkJumpStarted` and `linkJumpEnded` each emit '
+    test('TC-WVDS-SIG-9 [EP]: `linkJumpStarted` and `jumpEnded` each emit '
         'on their own stream', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
       final List<String> heard = <String>[];
       final List<StreamSubscription<void>> subs = <StreamSubscription<void>>[
-        dataSource.onLinkJumpStarted.listen((_) => heard.add('started')),
-        dataSource.onLinkJumpEnded.listen((_) => heard.add('ended')),
+        dataSource.onJumpStarted.listen((_) => heard.add('started')),
+        dataSource.onJumpEnded.listen((_) => heard.add('ended')),
       ];
 
       sendMessage('linkJumpStarted');
       await pumpEventQueue();
       expect(heard, <String>['started']);
 
-      sendMessage('linkJumpEnded');
+      sendMessage('jumpEnded');
       await pumpEventQueue();
       expect(heard, <String>['started', 'ended']);
       for (final StreamSubscription<void> sub in subs) {
         await sub.cancel();
       }
+    });
+
+    test('TC-WVDS-SIG-10 [EP]: sending `goto` starts a jump, and no other '
+        'route does', () async {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      int startCount = 0;
+      final StreamSubscription<void> sub = dataSource.onJumpStarted.listen(
+        (_) => startCount++,
+      );
+
+      dataSource.send(const ReaderWebMessageDto(route: 'nextPage'));
+      await pumpEventQueue();
+      expect(startCount, 0);
+
+      dataSource.send(const ReaderWebMessageDto(route: 'goto', data: 'a'));
+      await pumpEventQueue();
+      expect(startCount, 1);
+      await sub.cancel();
     });
 
     test('TC-WVDS-SIG-4 [EP]: `onSelectionDismissed` emits on '
@@ -1892,8 +1933,8 @@ void main() {
         'onFootnoteContentFailed': dataSource.onFootnoteContentFailed,
         'onReadingAidError': dataSource.onReadingAidError,
         'onNavigationFailed': dataSource.onNavigationFailed,
-        'onLinkJumpStarted': dataSource.onLinkJumpStarted,
-        'onLinkJumpEnded': dataSource.onLinkJumpEnded,
+        'onJumpStarted': dataSource.onJumpStarted,
+        'onJumpEnded': dataSource.onJumpEnded,
         'onChapterLoadFailed': dataSource.onChapterLoadFailed,
         'onNarrationCurrentSection': dataSource.onNarrationCurrentSection,
         'onChapterTitles': dataSource.onChapterTitles,

@@ -256,17 +256,17 @@ abstract class ReaderCoreRepository {
   /// thrown [ReaderRenderFailedException] from [initialize].
   Stream<void> get onNavigationFailed;
 
-  /// Emits when the reader taps a link in the text that leads to another place
-  /// in the book. The renderer goes there by itself, so this is the only notice
-  /// that the page on screen is about to go. [onLinkJumpEnded] always follows.
-  /// A footnote link that opens the note's sheet is no jump.
-  Stream<void> get onLinkJumpStarted;
+  /// Emits when the reader is about to leave the page on screen for another
+  /// place in the book: [goTo] was called, or a link in the text was tapped,
+  /// which the renderer follows by itself. Each start is answered with one
+  /// [onJumpEnded]. A footnote link that opens the note's sheet is no jump.
+  Stream<void> get onJumpStarted;
 
-  /// Emits when the jump told of by [onLinkJumpStarted] is over: at the link's
-  /// target, after that page's [onSetState], or on the page it started from
-  /// when the target can't be reached. The page may not be painted yet; see
-  /// [waitForPaint].
-  Stream<void> get onLinkJumpEnded;
+  /// Emits when a jump told of by [onJumpStarted] is over: at its target, or on
+  /// the page it started from when the target can't be reached. It comes after
+  /// the new page's [onSetState] and [onPaintConfirmed], and the page is ready
+  /// to be drawn by then.
+  Stream<void> get onJumpEnded;
 
   /// Emits why a chapter the reader navigated to could not be read, so it
   /// shows blank while the rest of the book reads on. Only the chapter

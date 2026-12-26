@@ -5,8 +5,9 @@ import type { PageNavigationHostRepository } from '../repositories/PageNavigatio
 /**
  * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
  * and `setGestureEnabled` routes. It owns the messages `navigationFailed`,
- * `linkJumpStarted` and `linkJumpEnded`: Flutter doesn't ask for a link's jump,
- * so only the page can tell it that the page in view is about to go.
+ * `linkJumpStarted` and `jumpEnded`: Flutter doesn't ask for a link's jump, so
+ * only the page can tell it that the page in view is about to go. Every jump,
+ * a link's or a `goto`, is answered with one `jumpEnded`.
  */
 export class PageNavigationService implements FoliateLinkJumpListener {
     constructor(
@@ -38,20 +39,24 @@ export class PageNavigationService implements FoliateLinkJumpListener {
     }
 
     onLinkJumpEnded(): void {
-        this._pageNavigationHostRepository.sendLinkJumpEnded();
+        this._pageNavigationHostRepository.sendJumpEnded();
     }
 
     /**
-     * The 'goto' route handler for a runtime navigation (a tapped in-text
-     * link, a TOC jump). Wraps the bridge's goto to signal navigationFailed when the
+     * The 'goto' route handler for a runtime navigation (a TOC jump, a
+     * search result). Wraps the bridge's goto to signal navigationFailed when the
      * target cannot be resolved, so the Dart side can show a transient notice
      * while keeping the current page. Kept separate from the bridge's goto so the
      * initial-load path (`BookOpenService`) does not emit a spurious navigationFailed
      * on its start-of-book fallback.
      */
     private async _gotoAsync(destination: string): Promise<void> {
-        if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
-            this.tellNavigationFailed();
+        try {
+            if (!(await this._foliateReaderRepository.gotoAsync(destination))) {
+                this.tellNavigationFailed();
+            }
+        } finally {
+            this._pageNavigationHostRepository.sendJumpEnded();
         }
     }
 }

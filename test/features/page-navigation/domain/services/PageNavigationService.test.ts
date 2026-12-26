@@ -10,7 +10,7 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 /**
  * `PageNavigationService`: Flutter's `prevPage`, `nextPage`, `goto` and
  * `setGestureEnabled` routes, and the messages `navigationFailed`,
- * `linkJumpStarted` and `linkJumpEnded`, which nothing else sends. Written from the service's design.
+ * `linkJumpStarted` and `jumpEnded`, which nothing else sends. Written from the service's design.
  */
 describe('PageNavigationService', () => {
     const page = new ReaderPage();
@@ -89,6 +89,17 @@ describe('PageNavigationService', () => {
         await page.graph.flutter.sendGotoAsync('epubcfi(/6/4)');
 
         expect(page.listSentOf('navigationFailed')).toHaveLength(0);
+    });
+
+    it('answers a goto that throws, so that Flutter does not wait for it for ever', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.sent.mockClear();
+        const failure = new Error('view gone');
+        jest.spyOn(page.graph.foliateReaderRepository, 'gotoAsync').mockRejectedValue(failure);
+
+        await page.graph.flutter.sendGotoAsync('epubcfi(/6/4)').catch(() => undefined);
+
+        expect(page.listSentOf('jumpEnded')).toEqual([['jumpEnded']]);
     });
 
     it('tellNavigationFailed sends navigationFailed, for the book-open service to ask once the book is open', () => {

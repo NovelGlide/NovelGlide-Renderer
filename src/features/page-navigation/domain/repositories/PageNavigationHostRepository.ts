@@ -18,6 +18,6 @@ export interface PageNavigationHostRepository {
     /** Tells Flutter that a tapped link is taking the reader to another place. */
     sendLinkJumpStarted(): void;
 
-    /** Tells Flutter that the jump of a tapped link is over, wherever it ended. */
-    sendLinkJumpEnded(): void;
+    /** Tells Flutter that a jump, its own or a tapped link's, is over, wherever it ended. */
+    sendJumpEnded(): void;
 }
