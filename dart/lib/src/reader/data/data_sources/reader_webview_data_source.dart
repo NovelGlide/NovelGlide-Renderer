@@ -37,18 +37,18 @@ abstract class ReaderWebViewDataSource {
 
   Stream<ReaderSetStateEntity> get onSetState;
 
-  /// Emits the CFI of a navigation once the WebView says that its page is ready
-  /// to be drawn. Unlike
-  /// [onSetState], this fires only for nav code paths
+  /// Emits the CFI of a navigation once the page holds the place it went to,
+  /// which the WebView may not have drawn yet; [captureViewportSnapshot] waits
+  /// for that by itself. Unlike [onSetState], this fires only for nav code paths
   /// (`nextPage` / `prevPage` / `goto` / etc.), not for resize / fonts.ready
   /// / setSpreadMode reflows. Use this as the gate signal for
   /// post-navigation overlay clear / recapture.
-  Stream<String> get onPaintConfirmed;
+  Stream<String> get onNavigationLanded;
 
   /// Emits once the renderer's `#container` has stopped resizing and the
-  /// re-columnized layout has painted. Carries no payload — the consumer
+  /// layout is re-columnized. Carries no payload — the consumer
   /// reads the current page identity itself. The complement of
-  /// [onPaintConfirmed]: that one means "a navigation painted", this one
+  /// [onNavigationLanded]: that one means "a navigation landed", this one
   /// means "the viewport changed and the layout re-settled".
   ///
   /// They are separate routes because their cache policies are opposite — a
@@ -58,7 +58,7 @@ abstract class ReaderWebViewDataSource {
   Stream<void> get onLayoutSettled;
 
   /// Emits once a text selection that went away, or a highlight that was
-  /// added, changed or removed, is painted. Any picture of the page taken
+  /// added, changed or removed, is in the page. Any picture of the page taken
   /// before it is stale. Carries no payload.
   Stream<void> get onPageMarksRepainted;
 

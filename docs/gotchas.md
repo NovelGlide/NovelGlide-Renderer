@@ -72,9 +72,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
     callback runs before the drawing, never while the page is hidden, and the
     WebView hands its frames on by a clock of its own. So the page only says that
     a navigation landed (`navigationLanded`), a re-layout settled or the marks
-    changed, and the Dart package asks the WebView when that is drawn
-    (`dart/lib/src/webview_snapshot/`). Never count frames for it, here or in
-    Flutter: a picture taken on a count can show the page before.
+    changed, which the Dart package passes on at once. What needs the page drawn
+    is a picture of it, and `takeSnapshot` waits for that by itself: the native
+    side asks the WebView (`dart/lib/src/webview_snapshot/`). Never count
+    frames for it, here or in Flutter: a picture taken on a count can show the
+    page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
     turns, voice follows and jumps (`gotoAsync`, in-text links) — runs in

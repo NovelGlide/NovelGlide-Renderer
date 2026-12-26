@@ -1335,10 +1335,10 @@ void main() {
       });
 
       test(
-        'TC-RCWV-39 [Scenario]: onPaintConfirmed forwards the CFI',
+        'TC-RCWV-39 [Scenario]: onNavigationLanded forwards the CFI',
         () async {
-          final Future<String> received = repo.onPaintConfirmed.first;
-          mockDataSource.onPaintConfirmedController.add(testCfi.cfiString);
+          final Future<String> received = repo.onNavigationLanded.first;
+          mockDataSource.onNavigationLandedController.add(testCfi.cfiString);
           expect(await received, testCfi.cfiString);
         },
       );

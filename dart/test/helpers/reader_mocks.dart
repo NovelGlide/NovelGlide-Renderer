@@ -46,7 +46,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   final StreamController<Map<String, String>> onChapterTitlesController =
       StreamController<Map<String, String>>.broadcast();
 
-  final StreamController<String> onPaintConfirmedController =
+  final StreamController<String> onNavigationLandedController =
       StreamController<String>.broadcast();
   final StreamController<ReaderReadAloudPageTurnsDto>
   onReadAloudPageTurnsController =
@@ -112,7 +112,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   Stream<ReaderSetStateEntity> get onSetState => onSetStateController.stream;
 
   @override
-  Stream<String> get onPaintConfirmed => onPaintConfirmedController.stream;
+  Stream<String> get onNavigationLanded => onNavigationLandedController.stream;
 
   @override
   Stream<ReaderReadAloudPageTurnsDto> get onReadAloudPageTurns =>

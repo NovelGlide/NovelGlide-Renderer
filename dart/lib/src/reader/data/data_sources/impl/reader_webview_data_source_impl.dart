@@ -99,13 +99,14 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   /// Upper bound on a render attempt. The renderer's explicit `loadFailed`
   /// handles a corrupt-book failure fast; this only guards a signal-less
-  /// hang (paint never confirmed / JS locked) so the reader can never spin
+  /// hang (load never ended / JS locked) so the reader can never spin
   /// forever. Generous so a slow-but-valid render on a low-end device is
   /// not mistaken for a hang.
   static const Duration _renderTimeout = Duration(seconds: 20);
 
   final WebViewController _controller;
   final WebViewSnapshotDataSource _webViewSnapshotDataSource;
+  bool _isDisposed = false;
 
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
@@ -117,7 +118,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       StreamController<void>.broadcast();
   final StreamController<ReaderSetStateEntity> _setStateStreamController =
       StreamController<ReaderSetStateEntity>.broadcast();
-  final StreamController<String> _paintConfirmedStreamController =
+  final StreamController<String> _navigationLandedStreamController =
       StreamController<String>.broadcast();
   final StreamController<void> _layoutSettledStreamController =
       StreamController<void>.broadcast();
@@ -199,62 +200,59 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   /// fallthrough (no `default` arm). `late` because the entries tear off
   /// instance methods — a plain `final` field initializer runs before
   /// `this` exists, which `implicit_this_reference_in_initializer` forbids.
-  late final Map<String, void Function(dynamic)> _routeHandlers =
-      <String, void Function(dynamic)>{
-        // Renderer connected the message channel + registered every route.
-        // The core repo sends the initial `main` on this signal. Broadcast
-        // (not a completer) — a page reload re-fires `channelReady` and must
-        // re-bootstrap.
-        'channelReady': (dynamic _) => _readyStreamController.add(null),
-        'loadDone': _handleLoadDone,
-        'loadFailed': _handleLoadFailed,
-        'navigationFailed': (dynamic _) =>
-            _navigationFailedStreamController.add(null),
-        'linkJumpStarted': (dynamic _) =>
-            _jumpStartedStreamController.add(null),
-        'jumpEnded': (dynamic _) =>
-            _addOncePainted(_jumpEndedStreamController, null),
-        'chapterLoadFailed': _handleChapterLoadFailed,
-        'setState': _handleSetState,
-        'navigationLanded': _handleNavigationLanded,
-        'layoutSettled': (dynamic _) =>
-            _addOncePainted(_layoutSettledStreamController, null),
-        'pageMarksRepainted': (dynamic _) =>
-            _addOncePainted(_pageMarksRepaintedStreamController, null),
-        'setSearchResultList': _handleSetSearchResultList,
-        'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
-        'imageClick': _handleImageClick,
-        'setWritingMode': _handleSetWritingMode,
-        'infoLog': _handleInfoLog,
-        'warningLog': _handleWarningLog,
-        'onTextSelected': _handleOnTextSelected,
-        'onWordTapped': _handleOnWordTapped,
-        'onLookupDismissRequested': (dynamic _) =>
-            _lookupDismissRequestedStreamController.add(null),
-        'onHighlightTapped': _handleOnHighlightTapped,
-        'onTappedOutsideHighlights': (dynamic _) =>
-            _tappedOutsideHighlightsStreamController.add(null),
-        'onSelectionDismissed': (dynamic _) =>
-            _selectionDismissedStreamController.add(null),
-        'narrationCurrentSection': _handleNarrationCurrentSection,
-        'narrationToc': _handleChapterTitles,
-        'readAloudSpine': _handleReadAloudSpine,
-        'readAloudPageTurns': _handleReadAloudPageTurns,
-        'readAloudSentences': _handleReadAloudSentences,
-        'readAloudSentenceBefore': _handleReadAloudSentenceBefore,
-        'readAloudElementRanges': _handleReadAloudElementRanges,
-        'readAloudOffsetInRange': _handleReadAloudOffsetInRange,
-        'readAloudSentencesFailed': _handleReadAloudSentencesFailed,
-        // Payload-less by contract — the renderer never forwards EPUB
-        // text on this route (privacy F-1).
-        'onReadingAidError': (dynamic _) =>
-            _readingAidErrorStreamController.add(null),
-        'setBookScript': _handleSetBookScript,
-        'footnoteClick': _handleFootnoteClick,
-        'footnoteContent': _handleFootnoteContent,
-        'footnoteContentFailed': _handleFootnoteContentFailed,
-        'reportError': _handleReportError,
-      };
+  late final Map<String, void Function(dynamic)>
+  _routeHandlers = <String, void Function(dynamic)>{
+    // Renderer connected the message channel + registered every route.
+    // The core repo sends the initial `main` on this signal. Broadcast
+    // (not a completer) — a page reload re-fires `channelReady` and must
+    // re-bootstrap.
+    'channelReady': (dynamic _) => _readyStreamController.add(null),
+    'loadDone': _handleLoadDone,
+    'loadFailed': _handleLoadFailed,
+    'navigationFailed': (dynamic _) =>
+        _navigationFailedStreamController.add(null),
+    'linkJumpStarted': (dynamic _) => _jumpStartedStreamController.add(null),
+    'jumpEnded': (dynamic _) => _jumpEndedStreamController.add(null),
+    'chapterLoadFailed': _handleChapterLoadFailed,
+    'setState': _handleSetState,
+    'navigationLanded': _handleNavigationLanded,
+    'layoutSettled': (dynamic _) => _layoutSettledStreamController.add(null),
+    'pageMarksRepainted': (dynamic _) =>
+        _pageMarksRepaintedStreamController.add(null),
+    'setSearchResultList': _handleSetSearchResultList,
+    'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
+    'imageClick': _handleImageClick,
+    'setWritingMode': _handleSetWritingMode,
+    'infoLog': _handleInfoLog,
+    'warningLog': _handleWarningLog,
+    'onTextSelected': _handleOnTextSelected,
+    'onWordTapped': _handleOnWordTapped,
+    'onLookupDismissRequested': (dynamic _) =>
+        _lookupDismissRequestedStreamController.add(null),
+    'onHighlightTapped': _handleOnHighlightTapped,
+    'onTappedOutsideHighlights': (dynamic _) =>
+        _tappedOutsideHighlightsStreamController.add(null),
+    'onSelectionDismissed': (dynamic _) =>
+        _selectionDismissedStreamController.add(null),
+    'narrationCurrentSection': _handleNarrationCurrentSection,
+    'narrationToc': _handleChapterTitles,
+    'readAloudSpine': _handleReadAloudSpine,
+    'readAloudPageTurns': _handleReadAloudPageTurns,
+    'readAloudSentences': _handleReadAloudSentences,
+    'readAloudSentenceBefore': _handleReadAloudSentenceBefore,
+    'readAloudElementRanges': _handleReadAloudElementRanges,
+    'readAloudOffsetInRange': _handleReadAloudOffsetInRange,
+    'readAloudSentencesFailed': _handleReadAloudSentencesFailed,
+    // Payload-less by contract — the renderer never forwards EPUB
+    // text on this route (privacy F-1).
+    'onReadingAidError': (dynamic _) =>
+        _readingAidErrorStreamController.add(null),
+    'setBookScript': _handleSetBookScript,
+    'footnoteClick': _handleFootnoteClick,
+    'footnoteContent': _handleFootnoteContent,
+    'footnoteContentFailed': _handleFootnoteContentFailed,
+    'reportError': _handleReportError,
+  };
 
   void _receive(JavaScriptMessage message) {
     // Decode the raw JS payload.
@@ -278,13 +276,9 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   // Completer guard: a late loadDone can arrive after the render already
   // failed (loadFailed / timeout completed the completer) or after a retry
   // re-armed it — drop the stale signal, don't double-complete.
-  Future<void> _handleLoadDone(dynamic data) async {
-    // A retry can re-arm the field while the paint is waited for.
-    final Completer<void> loadDoneCompleter = _loadDoneCompleter;
-    // The host shows the page on it, so the page must be there to show.
-    await _waitUntilPageDrawn();
-    if (!loadDoneCompleter.isCompleted) {
-      loadDoneCompleter.complete();
+  void _handleLoadDone(dynamic data) {
+    if (!_loadDoneCompleter.isCompleted) {
+      _loadDoneCompleter.complete();
     }
   }
 
@@ -305,36 +299,12 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     }
   }
 
-  Future<void> _handleNavigationLanded(dynamic data) async {
+  void _handleNavigationLanded(dynamic data) {
     if (data is Map<String, dynamic>) {
       final String? cfi = data['cfi'] as String?;
       if (cfi != null) {
-        await _addOncePainted(_paintConfirmedStreamController, cfi);
+        _navigationLandedStreamController.add(cfi);
       }
-    }
-  }
-
-  /// Adds [event] once the page it tells of is ready to be drawn: whoever hears
-  /// it shows that page.
-  Future<void> _addOncePainted<T>(
-    StreamController<T> controller,
-    T event,
-  ) async {
-    await _waitUntilPageDrawn();
-    // The reader can close while the paint is waited for.
-    if (!controller.isClosed) {
-      controller.add(event);
-    }
-  }
-
-  /// Completes once the WebView says that what the page holds now is ready to
-  /// be drawn, or at once when it can't tell.
-  Future<void> _waitUntilPageDrawn() async {
-    final int? webViewIdentifier = _webViewIdentifier;
-    if (webViewIdentifier != null) {
-      await _webViewSnapshotDataSource.waitForPaint(
-        webViewIdentifier: webViewIdentifier,
-      );
     }
   }
 
@@ -617,14 +587,13 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // Fresh signal per attempt: every load (first open or a retry, including
     // one after a timeout that left the prior completer pending) awaits a new
     // completer, never a prior attempt's. `loadRequest` tears down the prior
-    // page, so a superseded attempt sends no more signals; one of its loadDones
-    // still waiting for the paint ends the completer it was sent for, not this.
+    // page, so a superseded attempt sends no more signals.
     _loadDoneCompleter = Completer<void>();
 
     _controller.loadRequest(uri);
 
-    // Safety net: if the renderer neither signals loadDone/loadFailed nor
-    // paints within the bound, surface a render failure so the reader can't
+    // Safety net: if the renderer neither signals loadDone nor
+    // loadFailed within the bound, surface a render failure so the reader can't
     // hang forever.
     return _loadDoneCompleter.future.timeout(
       _renderTimeout,
@@ -656,7 +625,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       _setStateStreamController.stream;
 
   @override
-  Stream<String> get onPaintConfirmed => _paintConfirmedStreamController.stream;
+  Stream<String> get onNavigationLanded =>
+      _navigationLandedStreamController.stream;
 
   @override
   Stream<void> get onLayoutSettled => _layoutSettledStreamController.stream;
@@ -787,13 +757,20 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     if (webViewIdentifier == null) {
       return null;
     }
-    return _webViewSnapshotDataSource.takeSnapshot(
+    final ui.Image? picture = await _webViewSnapshotDataSource.takeSnapshot(
       webViewIdentifier: webViewIdentifier,
     );
+    if (_isDisposed) {
+      // The reader closed meanwhile: nobody is left to show it.
+      picture?.dispose();
+      return null;
+    }
+    return picture;
   }
 
   @override
   Future<void> dispose() async {
+    _isDisposed = true;
     // Disconnect the source before closing the sinks: removing the JS channel
     // stops `_receive` from firing, so no late channel message can add to a
     // stream controller after it is closed below. Order is load-bearing.
@@ -804,7 +781,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     await _setStateStreamController.close();
     await _layoutSettledStreamController.close();
     await _pageMarksRepaintedStreamController.close();
-    await _paintConfirmedStreamController.close();
+    await _navigationLandedStreamController.close();
     await _searchResultStreamController.close();
     await _searchFailedStreamController.close();
     await _imageClickStreamController.close();

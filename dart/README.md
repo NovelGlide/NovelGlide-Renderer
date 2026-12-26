@@ -54,10 +54,11 @@ on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 
-On both platforms a native plugin (`NovelGlideRendererPlugin`) asks the web
-view itself two things: when what the page now holds is ready to be shown
-(`onPaintConfirmed` and the end of a load wait for it), and a picture of the
-page for page-turn animations. On Android it is written in Kotlin, reaches the
+On both platforms a native plugin (`NovelGlideRendererPlugin`) has the web view
+take a picture of the page for page-turn animations. The picture waits by
+itself until the page is drawn, and until the app is back when it is out of
+sight; the events of the page (`onNavigationLanded` and the end of a load) don't
+wait for either. On Android it is written in Kotlin, reaches the
 `WebView` through `webview_flutter_android` 4.13 or later and needs API 24.
 
 On iOS the plugin (Swift, Swift Package Manager only) adds two things WebKit

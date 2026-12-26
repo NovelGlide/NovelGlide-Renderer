@@ -1,24 +1,15 @@
 import 'dart:ui' as ui;
 
-/// What the native side of a `webview_flutter` WebView knows of the page it
-/// shows, keyed by the `webViewIdentifier` its platform controller exposes.
-///
-/// Both answers come from the WebView itself. The page can't tell when it is
-/// drawn (an animation frame runs before the drawing), and a Flutter frame can
-/// still hold the page before.
+/// Pictures of what a `webview_flutter` WebView shows, keyed by the
+/// `webViewIdentifier` its platform controller exposes. The WebView draws them
+/// itself: a Flutter frame can still hold the page before.
 abstract class WebViewSnapshotDataSource {
-  /// Completes once what the page holds now is ready to be shown. Only for who
-  /// needs no picture: [takeSnapshot] waits by itself.
+  /// A picture of the visible part of the page, transparent where the page is.
   ///
-  /// Completes at once while the app is out of sight, where a WebView draws
-  /// nothing, and when the native side fails: whoever waits must go on.
-  Future<void> waitForPaint({required int webViewIdentifier});
-
-  /// A picture of the visible part of the page as it is now, transparent where
-  /// the page is. It is taken once the page is ready to be drawn, so it never
-  /// shows the page before.
+  /// The native side does all of the waiting: until every change made to the
+  /// page so far can be drawn, and, while the app is out of sight, where a
+  /// WebView draws nothing, until the app is back.
   ///
-  /// While the app is out of sight a WebView draws nothing, so the picture waits
-  /// until the app is back. Null when none could be taken.
+  /// Null when none could be taken. Asking again is fine.
   Future<ui.Image?> takeSnapshot({required int webViewIdentifier});
 }

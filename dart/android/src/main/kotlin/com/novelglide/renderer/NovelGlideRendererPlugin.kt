@@ -5,19 +5,20 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding
 
 /** The Android side of the package: it reads the page straight from its WebView. */
 class NovelGlideRendererPlugin : FlutterPlugin {
-    private var snapshotModule: WebViewSnapshotModule? = null
-    private var snapshotChannel: WebViewSnapshotNativeApiChannel? = null
+    private var snapshotDataSource: WebViewSnapshotDataSourceImpl? = null
+    private var snapshotMethodCallHandler: WebViewSnapshotMethodCallHandler? = null
 
     override fun onAttachedToEngine(binding: FlutterPluginBinding) {
-        val module = WebViewSnapshotModule(binding)
-        snapshotModule = module
-        snapshotChannel = WebViewSnapshotNativeApiChannel(binding.binaryMessenger, module)
+        val dataSource = WebViewSnapshotDataSourceImpl(binding)
+        snapshotDataSource = dataSource
+        snapshotMethodCallHandler =
+            WebViewSnapshotMethodCallHandler(binding.binaryMessenger, dataSource)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPluginBinding) {
-        snapshotChannel?.dispose()
-        snapshotChannel = null
-        snapshotModule?.dispose()
-        snapshotModule = null
+        snapshotMethodCallHandler?.dispose()
+        snapshotMethodCallHandler = null
+        snapshotDataSource?.dispose()
+        snapshotDataSource = null
     }
 }

@@ -627,7 +627,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<String> get onCurrentSection => _dataSource.onNarrationCurrentSection;
 
   @override
-  Stream<String> get onPaintConfirmed => _dataSource.onPaintConfirmed;
+  Stream<String> get onNavigationLanded => _dataSource.onNavigationLanded;
 
   @override
   Stream<void> get onLayoutSettled => _dataSource.onLayoutSettled;

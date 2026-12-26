@@ -12,7 +12,6 @@ import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
 import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
@@ -891,14 +890,6 @@ void main() {
   });
 
   group('ReaderWebViewDataSourceImpl.captureViewportSnapshot', () {
-    setUp(() {
-      when(
-        () => mockSnapshotDataSource.waitForPaint(
-          webViewIdentifier: any(named: 'webViewIdentifier'),
-        ),
-      ).thenAnswer((_) async {});
-    });
-
     test('a platform with no native side has no picture', () async {
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
 
@@ -952,161 +943,63 @@ void main() {
 
       expect(await dataSource.captureViewportSnapshot(), isNull);
     });
-  });
 
-  group('ReaderWebViewDataSourceImpl — waiting for the WebView to paint', () {
-    late Completer<void> paintCompleter;
-
-    setUp(() {
+    test('a picture that lands after the reader closed is let go of', () async {
       final MockAndroidWebViewController platform =
           MockAndroidWebViewController();
-      when(() => platform.webViewIdentifier).thenReturn(5);
+      when(() => platform.webViewIdentifier).thenReturn(10);
       when(() => mockController.platform).thenReturn(platform);
-      paintCompleter = Completer<void>();
+      final Completer<ui.Image?> pictureCompleter = Completer<ui.Image?>();
       when(
-        () => mockSnapshotDataSource.waitForPaint(webViewIdentifier: 5),
-      ).thenAnswer((_) => paintCompleter.future);
-    });
-
-    test('a landed navigation is told of only once it is painted', () async {
+        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 10),
+      ).thenAnswer((_) => pictureCompleter.future);
       final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-      final List<String> received = <String>[];
-      final StreamSubscription<String> sub = dataSource.onPaintConfirmed.listen(
-        received.add,
-      );
 
-      sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
-      await pumpEventQueue();
-      expect(received, isEmpty);
-
-      paintCompleter.complete();
-      await pumpEventQueue();
-      expect(received, <String>['x']);
-      await sub.cancel();
-    });
-
-    test('a jump ends only once its page is painted, after the paint is told '
-        'of', () async {
-      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-      final List<String> received = <String>[];
-      final List<StreamSubscription<dynamic>> subs =
-          <StreamSubscription<dynamic>>[
-            dataSource.onPaintConfirmed.listen(received.add),
-            dataSource.onJumpEnded.listen((_) => received.add('ended')),
-          ];
-
-      sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
-      sendMessage('jumpEnded');
-      await pumpEventQueue();
-      expect(received, isEmpty);
-
-      paintCompleter.complete();
-      await pumpEventQueue();
-      expect(received, <String>['x', 'ended']);
-      for (final StreamSubscription<dynamic> sub in subs) {
-        await sub.cancel();
-      }
-    });
-
-    test('a picture is left to wait by itself', () async {
+      final Future<ui.Image?> taking = dataSource.captureViewportSnapshot();
+      await dataSource.dispose();
       final ui.Image picture = await createTestImage(cache: false);
-      addTearDown(picture.dispose);
-      when(
-        () => mockSnapshotDataSource.takeSnapshot(webViewIdentifier: 5),
-      ).thenAnswer((_) async => picture);
+      pictureCompleter.complete(picture);
 
-      expect(await buildDataSource().captureViewportSnapshot(), same(picture));
-      verifyNever(
-        () => mockSnapshotDataSource.waitForPaint(webViewIdentifier: 5),
-      );
+      expect(await taking, isNull);
+      expect(picture.clone, throwsStateError);
     });
+  });
 
-    test(
-      'a reader closed while the paint is waited for hears nothing',
-      () async {
-        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-        final List<String> received = <String>[];
-        final StreamSubscription<String> sub = dataSource.onPaintConfirmed
-            .listen(received.add);
-        sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
-
-        await dataSource.dispose();
-        paintCompleter.complete();
-        await pumpEventQueue();
-
-        expect(received, isEmpty);
-        await sub.cancel();
-      },
-    );
-
-    test('a load ends only once its page is painted', () async {
-      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-      bool isLoaded = false;
-      Future<void> loadAsync() async {
-        await dataSource.loadPage(Uri.parse('http://localhost:8080/'));
-        isLoaded = true;
-      }
-
-      final Future<void> loading = loadAsync();
-
-      sendMessage('loadDone');
-      await pumpEventQueue();
-      expect(isLoaded, isFalse);
-
-      paintCompleter.complete();
-      await loading;
-      expect(isLoaded, isTrue);
-    });
-
-    test("a retry isn't ended by the load before it", () async {
-      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-      final Uri page = Uri.parse('http://localhost:8080/');
-      final Future<void> firstLoading = dataSource.loadPage(page);
-      sendMessage('loadDone');
-      await pumpEventQueue();
-      bool isRetryLoaded = false;
-      Future<void> retryAsync() async {
-        await dataSource.loadPage(page);
-        isRetryLoaded = true;
-      }
-
-      final Future<void> retrying = retryAsync();
-      paintCompleter.complete();
-      await firstLoading;
-      await pumpEventQueue();
-      expect(isRetryLoaded, isFalse);
-
-      sendMessage('loadDone');
-      await retrying;
-      expect(isRetryLoaded, isTrue);
-    });
-
-    for (final (
-          String route,
-          Stream<void> Function(ReaderWebViewDataSource) listenTo,
-        )
-        in <(String, Stream<void> Function(ReaderWebViewDataSource))>[
-          ('layoutSettled', (ReaderWebViewDataSource d) => d.onLayoutSettled),
-          (
-            'pageMarksRepainted',
-            (ReaderWebViewDataSource d) => d.onPageMarksRepainted,
+  test('what the page tells of is passed on at once, in its order, and asks '
+      'the WebView nothing', () async {
+    final MockAndroidWebViewController platform =
+        MockAndroidWebViewController();
+    when(() => platform.webViewIdentifier).thenReturn(5);
+    when(() => mockController.platform).thenReturn(platform);
+    final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+    final List<String> received = <String>[];
+    final List<StreamSubscription<dynamic>> subs =
+        <StreamSubscription<dynamic>>[
+          dataSource.onNavigationLanded.listen(received.add),
+          dataSource.onJumpEnded.listen((_) => received.add('jumpEnded')),
+          dataSource.onLayoutSettled.listen(
+            (_) => received.add('layoutSettled'),
           ),
-        ]) {
-      test('`$route` is told of only once it is painted', () async {
-        int receivedCount = 0;
-        final StreamSubscription<void> sub = listenTo(
-          buildDataSource(),
-        ).listen((_) => receivedCount++);
+          dataSource.onPageMarksRepainted.listen(
+            (_) => received.add('pageMarksRepainted'),
+          ),
+        ];
 
-        sendMessage(route);
-        await pumpEventQueue();
-        expect(receivedCount, 0);
+    sendMessage('navigationLanded', <String, dynamic>{'cfi': 'x'});
+    sendMessage('jumpEnded');
+    sendMessage('layoutSettled');
+    sendMessage('pageMarksRepainted');
+    await pumpEventQueue();
 
-        paintCompleter.complete();
-        await pumpEventQueue();
-        expect(receivedCount, 1);
-        await sub.cancel();
-      });
+    expect(received, <String>[
+      'x',
+      'jumpEnded',
+      'layoutSettled',
+      'pageMarksRepainted',
+    ]);
+    verifyZeroInteractions(mockSnapshotDataSource);
+    for (final StreamSubscription<dynamic> sub in subs) {
+      await sub.cancel();
     }
   });
 
@@ -1493,7 +1386,7 @@ void main() {
       'TC-WVDS-MAP-4 [Scenario]: `navigationLanded` emits the confirmed CFI',
       () async {
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-        final Future<String> received = dataSource.onPaintConfirmed.first;
+        final Future<String> received = dataSource.onNavigationLanded.first;
 
         sendMessage('navigationLanded', <String, dynamic>{
           'cfi': 'epubcfi(/6/4[chap01]!/4/2/1:0)',
@@ -1511,7 +1404,7 @@ void main() {
       () async {
         final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
         final List<String> received = <String>[];
-        final StreamSubscription<String> sub = dataSource.onPaintConfirmed
+        final StreamSubscription<String> sub = dataSource.onNavigationLanded
             .listen(received.add);
 
         sendMessage('navigationLanded', <String, dynamic>{'cfi': null});
@@ -1947,7 +1840,7 @@ void main() {
         'onSetState': dataSource.onSetState,
         'onLayoutSettled': dataSource.onLayoutSettled,
         'onPageMarksRepainted': dataSource.onPageMarksRepainted,
-        'onPaintConfirmed': dataSource.onPaintConfirmed,
+        'onNavigationLanded': dataSource.onNavigationLanded,
         'onSetSearchResultList': dataSource.onSetSearchResultList,
         'onSearchFailed': dataSource.onSearchFailed,
         'onImageClick': dataSource.onImageClick,
