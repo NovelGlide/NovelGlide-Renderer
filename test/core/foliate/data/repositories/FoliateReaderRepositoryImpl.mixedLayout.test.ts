@@ -85,11 +85,15 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
                 render: jest.fn(),
                 shadowRoot: createScrollContainerRoot(),
             });
-            renderer.goTo.mockImplementation(async (target: { index: number }) => {
+            renderer.goTo.mockImplementation(async (target: { index: number; anchor?: unknown }) => {
                 const doc = sectionDocs.get(target.index);
                 renderer.getContents.mockReturnValue(doc === undefined ? [] : [{ index: target.index, doc }]);
                 if (doc !== undefined) {
                     view.dispatchEvent(new CustomEvent('load', { detail: { doc, index: target.index } }));
+                    // As the paginator does once the file is laid out.
+                    if (typeof target.anchor === 'function') {
+                        target.anchor(doc);
+                    }
                 }
             });
             view.renderer = renderer as never;
@@ -749,5 +753,27 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
                 .toEqual([[FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Idle], 'both']);
             expect(textView.close).not.toHaveBeenCalledWith(expect.anything());
         });
+    });
+
+    it('a place that is gone from a file of the other layout opens the book at its start, '
+        + 'in the start file\'s own layout', async () => {
+        const saved = 'epubcfi(/6/4!/4/98/2/1:7)';
+        sectionDocs.set(1, page.createSectionDocument());
+        page.views[0].resolveNavigation.mockImplementation((target: unknown) => (target === saved
+            ? {
+                index: 1,
+                anchor: () => {
+                    throw new Error('no such place');
+                },
+            }
+            : null) as never);
+        page.openBookAsync.mockImplementation(async () => buildBook(['pre-paginated', 'reflowable', 'reflowable'], 'ltr'));
+
+        await page.graph.flutter.sendMainAsync({ destination: saved });
+        await settleRoundsAsync();
+
+        const view = findViewInViewport();
+        expect(view.isFixedLayout).toBe(true);
+        expect(view.renderer!.getContents()[0]?.index).toBe(0);
     });
 });

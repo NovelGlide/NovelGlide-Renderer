@@ -1102,7 +1102,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * (`paginator.#turnPage`). Every turn of a fixed-layout file lands on
      * another spread, so is at the edge. Where no slot holds that section
      * READY, a book that mixes the two layouts turns from or onto a
-     * fixed-layout file through the one way in (foliate's own turn stops at
+     * fixed-layout file through `_goToTargetAsync` (foliate's own turn stops at
      * such a file, and `FixedLayout` skips the reflowed files between its
      * spreads); any other turn goes through foliate's, which lays the section
      * out again.
@@ -1266,7 +1266,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Moves the view to [destination], which foliate finds at [target].
      * Resolves whether the reader landed there.
      */
-    private async _goToResolvedAsync(
+    private async _goToResolvedPlaceAsync(
         target: FoliateNavigationTarget,
         destination: string | number,
     ): Promise<boolean> {
@@ -1286,6 +1286,20 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         await this.view.goToFraction(fraction);
         return true;
+    }
+
+    /**
+     * Moves the view to where the book's text starts. The view was opened for
+     * that file, but a move to a place that failed only after its file was
+     * shown may have left one of the other layout in viewport.
+     */
+    private async _goToTextStartAsync(): Promise<void> {
+        const target = { index: this._findTextStartIndex(this.view.book) };
+        if (this._isInOtherLayout(target)) {
+            await this._reopenViewAsync(target);
+        } else {
+            await this.view.init({ showTextStart: true });
+        }
     }
 
     /**
@@ -1345,8 +1359,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const hasReached = await this._reachDestinationAsync(destination);
         if (!hasReached && kind === FoliatePageMoveKindEnum.Opening) {
-            // The view was opened to lay out the file the text starts in.
-            await this.view.init({ showTextStart: true });
+            await this._goToTextStartAsync();
         }
         return hasReached;
     }
@@ -1563,7 +1576,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             if (resolved != null && resolved.index >= 0) {
                 console.log('[Goto] calling view.goTo...');
                 return this._logLanding(
-                    await this._goToResolvedAsync(resolved, destination),
+                    await this._goToResolvedPlaceAsync(resolved, destination),
                     'goTo',
                 );
             }
@@ -1577,7 +1590,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             );
             if (index !== null) {
                 return this._logLanding(
-                    await this._goToResolvedAsync({ index }, index),
+                    await this._goToResolvedPlaceAsync({ index }, index),
                     'section index fallback',
                 );
             }
