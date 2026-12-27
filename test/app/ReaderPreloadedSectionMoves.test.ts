@@ -914,7 +914,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'jumpEnded']);
     });
 
-    it('a goto to an id an SVG page lacks leaves the reader on their page', async () => {
+    it('a goto to an id an SVG page lacks leaves the reader on their page, and is logged as a missing place', async () => {
         await openAtAsync(4, 3);
         const { createDocument } = findShownView().book!.sections[8];
         (createDocument as jest.Mock).mockResolvedValue(
@@ -927,6 +927,29 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
         expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'navigationFailed', 'jumpEnded']);
+        expect(consoleSpies[0]).toHaveBeenCalledWith('[Goto] FAILED: the place is missing from its file');
+    });
+
+    it('a goto into a file that can\'t be parsed beforehand goes there', async () => {
+        await openAtAsync(4, 3);
+        Object.assign(findShownView().book!.sections[8], { createDocument: undefined });
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+    });
+
+    it('a goto to a missing place while no section shows does not move to the start of the book', async () => {
+        await openAtAsync(4, 3);
+        const { renderer } = findShownView();
+        jest.spyOn(renderer!, 'getContents').mockReturnValue([]);
+        renderer!.goTo.mockClear();
+
+        await flutter.sendGotoAsync('nowhere.xhtml');
+        await settleAsync();
+
+        expect(renderer!.goTo).not.toHaveBeenCalled();
     });
 
     it('a goto to a place the section in view hides leaves the reader on their page', async () => {
@@ -1220,6 +1243,7 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(spyOnConsoleError()).toHaveBeenCalledWith('[Link] jump failed:', failure);
         expect(listJumpAndLandingsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
+        expect(listOutcomesSince(from)).toEqual(['navigationFailed', 'jumpEnded']);
     });
 
     it('a Dart goto whose jump fails tells Flutter navigation failed, reports the page that '
