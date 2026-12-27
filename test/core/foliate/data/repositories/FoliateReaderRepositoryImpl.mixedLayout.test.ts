@@ -755,8 +755,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
         });
     });
 
-    it('a place that is gone from a file of the other layout opens the book at its start, '
-        + 'in the start file\'s own layout', async () => {
+    it('a place that is gone from a file of the other layout opens the book at that '
+        + 'file\'s start, in its own layout', async () => {
         const saved = 'epubcfi(/6/4!/4/98/2/1:7)';
         sectionDocs.set(1, page.createSectionDocument());
         page.views[0].resolveNavigation.mockImplementation((target: unknown) => (target === saved
@@ -767,13 +767,18 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
                 },
             }
             : null) as never);
-        page.openBookAsync.mockImplementation(async () => buildBook(['pre-paginated', 'reflowable', 'reflowable'], 'ltr'));
+        page.openBookAsync.mockImplementation(async () => {
+            const book = buildBook(['pre-paginated', 'reflowable', 'reflowable'], 'ltr');
+            Object.assign(book.sections[1], { createDocument: async () => sectionDocs.get(1) });
+            return book;
+        });
 
         await page.graph.flutter.sendMainAsync({ destination: saved });
         await settleRoundsAsync();
 
         const view = findViewInViewport();
-        expect(view.isFixedLayout).toBe(true);
-        expect(view.renderer!.getContents()[0]?.index).toBe(0);
+        expect(view.isFixedLayout).toBe(false);
+        expect(view.renderer!.getContents()[0]?.index).toBe(1);
+        expect(page.listSentOf('navigationFailed')).toHaveLength(1);
     });
 });

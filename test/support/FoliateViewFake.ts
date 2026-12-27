@@ -33,7 +33,7 @@ export function buildUniformLayout(count: number, pages: number, isVerticalRl: b
 
 /** Where an href inside the book leads: the section, and how to find the element it names in the section's document. */
 class FakeHrefTarget {
-    constructor(readonly index: number, readonly anchor: (doc: Document) => Element | null) {}
+    constructor(readonly index: number, readonly anchor: (doc: Document) => Element | number | null) {}
 }
 
 /** Which way a book turns its pages. */
@@ -53,7 +53,15 @@ export class FoliateBookFake {
     readonly dir: PageDirectionName;
 
     constructor(readonly layout: FoliateBookLayout) {
-        this.sections = layout.sections.map((section, index) => new FakeBookSection(buildSectionIdOf(index), section.linear ?? undefined));
+        this.sections = layout.sections.map((section, index) => new FakeBookSection(
+            buildSectionIdOf(index),
+            section.linear ?? undefined,
+            jest.fn(async () => {
+                const doc = document.implementation.createHTMLDocument('');
+                appendPages(doc, layout, index);
+                return doc;
+            }),
+        ));
         this.dir = layout.isVerticalRl ? 'rtl' : 'ltr';
     }
 
@@ -68,7 +76,7 @@ export class FoliateBookFake {
             return null;
         }
         const id = match[2];
-        return new FakeHrefTarget(index, (doc: Document) => (id === undefined ? null : doc.getElementById(id)));
+        return new FakeHrefTarget(index, (doc: Document) => (id === undefined ? 0 : doc.getElementById(id)));
     }
 }
 
@@ -86,6 +94,17 @@ function buildSectionWindowOverrides(frame: HTMLElement, layout: FoliateBookLayo
         });
     }
     return overrides;
+}
+
+/** Adds section [index]'s text to [doc]: one paragraph `p<k>` per page `k`. */
+function appendPages(doc: Document, layout: FoliateBookLayout, index: number): void {
+    for (let page = 1; page <= layout.sections[index].pages; page++) {
+        const paragraph = doc.createElement('p');
+        paragraph.id = `p${page}`;
+        paragraph.setAttribute('data-page', String(page));
+        paragraph.textContent = `Section ${index}, page ${page}.`;
+        doc.body.appendChild(paragraph);
+    }
 }
 
 /**
@@ -109,13 +128,7 @@ function findSectionDocumentOf(frame: HTMLElement, layout: FoliateBookLayout, in
     Object.defineProperty(doc, 'defaultView', {
         value: new Proxy(childWindow, new SectionWindowProxyHandler(buildSectionWindowOverrides(frame, layout))),
     });
-    for (let page = 1; page <= layout.sections[index].pages; page++) {
-        const paragraph = doc.createElement('p');
-        paragraph.id = `p${page}`;
-        paragraph.setAttribute('data-page', String(page));
-        paragraph.textContent = `Section ${index}, page ${page}.`;
-        doc.body.appendChild(paragraph);
-    }
+    appendPages(doc, layout, index);
     return doc;
 }
 

@@ -69,8 +69,8 @@ export class BookOpenService {
         // forever. Signal loadFailed so the Dart state machine can surface the
         // error. A signal-less hang (paint never confirmed) is caught by the
         // Dart-side render timeout instead. An unresolvable destination is NOT
-        // a failure — it falls back to the book start and still reaches
-        // loadDone.
+        // a failure — the book opens at the start of its chapter, or of the
+        // book, and still reaches loadDone.
         try {
             await this._foliateReaderRepository.openBookAsync();
             // Playback and availability belong to the native Dart player; the
@@ -80,11 +80,10 @@ export class BookOpenService {
             this._readAloudService.handleBookOpened();
             this._readAloudService.reportToc();
 
-            // Navigate to the saved position, falling back to the start.
+            // Navigate to the saved position, falling back to a start.
             // Distinguish a fresh book with no saved position (silent, normal)
             // from a real saved position / bookmark that could not resolve —
-            // the latter falls back to the book start and the user should be
-            // told their location couldn't be opened.
+            // the user should be told that the latter couldn't be opened.
             const hasReached = await this._foliateReaderRepository
                 .gotoAsync(destination, FoliatePageMoveKindEnum.Opening);
             const isDestinationUnresolved = !hasReached && Boolean(destination);
@@ -103,13 +102,13 @@ export class BookOpenService {
                 this._chapterLoadFailureBeforeLoadDone = null;
             }
 
-            // The book opened at the start because the requested position was
-            // unresolvable (stale bookmark / reading position). Tell the host
-            // so the user isn't silently dropped at page 1. Sent AFTER
-            // loadDone: the host shows this notice only while the reader is
-            // in the loaded state.
+            // The book opened at the start of the chapter, or of the book,
+            // because the requested position couldn't be found (stale bookmark
+            // / reading position). Tell the host so the user isn't silently
+            // dropped at page 1. Sent AFTER loadDone: the host tells the user
+            // only while the reader is in the loaded state.
             if (isDestinationUnresolved) {
-                this._pageNavigationService.tellNavigationFailed();
+                this._pageNavigationService.sendNavigationFailed();
             }
         } catch (e) {
             console.error('[Main] FAILED to open book:', e);

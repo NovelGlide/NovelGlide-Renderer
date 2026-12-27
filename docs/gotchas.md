@@ -29,8 +29,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     silent no-op**, and the WebView's width settles after first layout, so a
     restored first page sits off-centre. Re-anchor a start-of-section restore
     to fraction `0` (`_realignStartPageAfterRestoreAsync`).
-    A jump into another section can end the same way: a stale CFI or a hidden
-    element never scrolls, and the new section stays where the previous
+    A place missing from its file is found out before the view moves
+    (`_isPlaceInFileAsync`), but a jump into another section can still end the
+    same way: an element the book hides never scrolls, and the new section stays where the previous
     `#anchor` put it (no page at all for a range of the old document, the last
     page after a turn back into a section). `_goToResolvedPlaceAsync` goes to
     the section's start first.

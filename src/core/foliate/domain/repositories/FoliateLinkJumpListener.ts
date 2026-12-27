@@ -4,8 +4,8 @@ export interface FoliateLinkJumpListener {
     onLinkJumpStarted(): void;
 
     /**
-     * The jump last started is over: the view holds the link's target, or
-     * could not reach it and kept its page.
+     * The jump last started is over: the view holds the link's target
+     * ([hasReached]), or could not reach it and kept its page.
      */
-    onLinkJumpEnded(): void;
+    onLinkJumpEnded(hasReached: boolean): void;
 }

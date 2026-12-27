@@ -31,7 +31,7 @@ export class PageNavigationService implements FoliateLinkJumpListener {
     }
 
     /** Tells Flutter that the place it asked for could not be reached. */
-    tellNavigationFailed(): void {
+    sendNavigationFailed(): void {
         this._pageNavigationHostRepository.sendNavigationFailed();
     }
 
@@ -39,24 +39,27 @@ export class PageNavigationService implements FoliateLinkJumpListener {
         this._pageNavigationHostRepository.sendLinkJumpStarted();
     }
 
-    onLinkJumpEnded(): void {
+    onLinkJumpEnded(hasReached: boolean): void {
+        if (!hasReached) {
+            this.sendNavigationFailed();
+        }
         this._pageNavigationHostRepository.sendJumpEnded();
     }
 
     /**
      * The 'goto' route handler for a runtime navigation (a TOC jump, a
      * search result). Wraps the bridge's goto to signal navigationFailed when the
-     * target cannot be resolved, so the Dart side can show a transient notice
-     * while keeping the current page. Kept separate from the bridge's goto so the
-     * initial-load path (`BookOpenService`) does not emit a spurious navigationFailed
-     * on its start-of-book fallback.
+     * target cannot be reached, so the Dart side can tell the reader while the
+     * page stays. Kept separate from the bridge's goto because the
+     * initial-load path (`BookOpenService`) sends its navigationFailed only
+     * after loadDone.
      */
     private async _gotoAsync(destination: string): Promise<void> {
         try {
             const hasReached = await this._foliateReaderRepository
                 .gotoAsync(destination, FoliatePageMoveKindEnum.Jump);
             if (!hasReached) {
-                this.tellNavigationFailed();
+                this.sendNavigationFailed();
             }
         } finally {
             this._pageNavigationHostRepository.sendJumpEnded();
