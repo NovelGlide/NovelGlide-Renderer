@@ -49,10 +49,6 @@ export class FlutterRouteCaller {
         this._call('setJustified', value);
     }
 
-    sendSetGestureEnabled(enable: boolean): void {
-        this._call('setGestureEnabled', enable);
-    }
-
     sendSetSpreadMode(data: unknown): void {
         this._call('setSpreadMode', data);
     }

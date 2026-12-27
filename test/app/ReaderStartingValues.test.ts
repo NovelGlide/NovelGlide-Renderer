@@ -835,7 +835,7 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
     });
 
     describe('the writing mode', () => {
-        it('reports a vertical-rl section to Flutter and answers isVerticalRl from it', async () => {
+        it('reports a vertical-rl section to Flutter', async () => {
             await flutter.sendMainAsync({});
             mockSend.mockClear();
             const doc = createSectionDocument();
@@ -844,11 +844,6 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             loadSectionInView(doc);
 
             expect(listSentOf('setWritingMode')).toEqual([['setWritingMode', { isVerticalRl: true }]]);
-            expect(bridge.isVerticalRl).toBe(true);
-        });
-
-        it('is not vertical before any section says so', () => {
-            expect(bridge.isVerticalRl).toBe(false);
         });
     });
 });

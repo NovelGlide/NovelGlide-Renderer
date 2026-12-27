@@ -21,6 +21,7 @@ import { HeldPromise } from '../../../../support/HeldPromise';
 import { RoleViews } from '../../../../support/RoleViews';
 import { ReaderPlace } from '../../../../support/ReaderPlace';
 import type { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { readNextSlotState, readPrevSlotState } from '../../../../support/SlotStates';
 import type { FoliateSlotLoadEntity } from '@src/core/foliate/domain/entities/FoliateSlotLoadEntity';
 
 // ── The API this file assumes ──
@@ -189,7 +190,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         return new SlotsSnapshot(
             views,
             views.map((view) => new ReaderPlace(view.renderer?.index ?? null, view.renderer?.page ?? null)),
-            [coordinator.getPrevSlotState(), coordinator.getNextSlotState()],
+            [readPrevSlotState(coordinator), readNextSlotState(coordinator)],
             coordinator.getAllLoadedContents().map(({ index }) => index),
         );
     }
@@ -290,7 +291,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await openWithoutPreloadAsync(4);
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
         await settleAsync();
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
         const read = jest.fn((doc: Document) => readFirstLineOf(doc));
         const result = readLaidOutSectionAsync(coordinator, 5, read);
@@ -303,7 +304,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         expect(read.mock.calls[0][0]).toBe(findDocOf(next));
         expect(next.renderer!.loads).toEqual([5]);
         expect(listRoleViews().next).toBe(next);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(listTemporaryViews()).toEqual([]);
     });
 
@@ -331,7 +332,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         async () => {
             await openWithoutPreloadAsync(4);
             const next = findSlotView(FoliateSlotRoleEnum.Next);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
 
             const read = jest.fn((doc: Document) => readFirstLineOf(doc));
             await expect(readLaidOutSectionAsync(coordinator, 5, read)).resolves.toBe('Section 5, page 1.');
@@ -339,7 +340,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             expect(listRoleViews().next).toBe(next);
             expect(read.mock.calls[0][0]).toBe(findDocOf(next));
             expect(next.renderer!.loads).toEqual([5]);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(listTemporaryViews()).toEqual([]);
         });
 
@@ -552,7 +553,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await openWithoutPreloadAsync(4);
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
         await settleAsync();
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
         let result: string | null | undefined;
         async function readSection8Async(): Promise<void> {
@@ -566,7 +567,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await settleAsync();
 
         expect(result).toBe('Section 8, page 1.');
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         release();
         await settleAsync();
     });
@@ -579,7 +580,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             .resolves.toBe('Section 8, page 1.');
         await settleAsync();
 
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         expect(next.open).not.toHaveBeenCalled();
         expect(next.renderer).toBeNull();
     });
@@ -648,7 +649,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await expect(load!.done).resolves.toBeUndefined();
 
         expect(findSlotLoadOf(coordinator, FoliateSlotRoleEnum.Next)).toBe(load);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
     });
 
     it('a slot\'s load that fails settles `done` without rejecting, and the slot no longer holds it',
@@ -715,7 +716,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await openWithoutPreloadAsync(4);
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
         await settleAsync();
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         const active = findSlotView(FoliateSlotRoleEnum.Active);
 
         const read = jest.fn((doc: Document) => readFirstLineOf(doc));
@@ -793,7 +794,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         await openWithoutPreloadAsync(4);
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
         await settleAsync();
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         expect(next.renderer!.loads).toEqual([5]);
 
         await findSlotView(FoliateSlotRoleEnum.Active).renderer!.goTo({ index: 8, anchor: () => 0 });
@@ -949,7 +950,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             coordinator.followVoiceSection(4);
             coordinator.startPreloadNextAsync(4).catch(() => undefined);
             await settleAsync();
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
             await jumpInPlaceAsync(9);
             release();
@@ -1119,7 +1120,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             expect(read).not.toHaveBeenCalled();
 
             await coordinator.startPreloadPrevAsync(5);
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             releaseVoiceLoad();
 
             await expect(result).resolves.toBe('Section 4, page 1.');
@@ -1143,7 +1144,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             const release = holdFirstLoad(findSlotView(FoliateSlotRoleEnum.Next));
             coordinator.startPreloadNextAsync(3).catch(() => undefined);
             await settleAsync();
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
             coordinator.followVoiceSection(4);
 
@@ -1156,7 +1157,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             release();
             await settleAsync();
 
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(kept.close).toHaveBeenCalledTimes(1);
             expect(kept.isConnected).toBe(false);
             expect(findVoiceViews()).toEqual([]);
@@ -1199,7 +1200,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
 
             expect(listRoleViews().prev).toBe(prev);
             expect(prev.close).not.toHaveBeenCalled();
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         });
 
         // ── settings reach the views kept for the voice ──

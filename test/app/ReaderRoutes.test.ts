@@ -54,19 +54,12 @@ import * as path from 'path';
 
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { ColumnLayoutSpreadModeEnum } from '@src/features/column-layout/domain/entities/ColumnLayoutSpreadModeEnum';
-import { BookOpenService } from '@src/features/book-open/domain/services/BookOpenService';
-import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
-import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import { ReaderLayoutSettledService } from '@src/features/reader/domain/services/ReaderLayoutSettledService';
-import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
-import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
-import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { buildBookTextBlockDataSource } from '../support/CoreParts';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
@@ -290,7 +283,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(routes).toContain('setFontColor');
             expect(routes).toContain('setFontSize');
             expect(routes).toContain('setLineHeight');
-            expect(routes).toContain('setGestureEnabled');
         });
 
         // The page colour is there for the negative mark alone, so it is the
@@ -1677,16 +1669,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             await expect(waiting).resolves.toBe(false);
             expect(mockRenderer.goTo).toHaveBeenCalledTimes(1);
             expect(bridge.isViewSettled).toBe(true);
-        });
-    });
-
-    describe('setGestureEnabled', () => {
-        it('sets and clears `no-swipe` on the loaded renderer', () => {
-            flutter.sendSetGestureEnabled(false);
-            expect(mockRenderer.toggleAttribute).toHaveBeenLastCalledWith('no-swipe', true);
-
-            flutter.sendSetGestureEnabled(true);
-            expect(mockRenderer.toggleAttribute).toHaveBeenLastCalledWith('no-swipe', false);
         });
     });
 

@@ -175,7 +175,6 @@ export class ReaderGraph {
         );
         this.readerPageChangedService = new ReaderPageChangedService(readAloudService, textMarkService, readingAidService);
         this.readerLayoutSettledService = new ReaderLayoutSettledService(
-            foliateReaderRepository,
             readingAidService,
             bookTextDocumentRepository,
             readAloudService,

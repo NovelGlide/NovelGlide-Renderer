@@ -6,7 +6,7 @@ import type { PageNavigationHostListener } from './PageNavigationHostListener';
  * the left or the right means.
  */
 export interface PageNavigationHostRepository {
-    /** Tells [listener] each `prevPage`, `nextPage`, `goto` and `setGestureEnabled`. */
+    /** Tells [listener] each `prevPage`, `nextPage` and `goto`. */
     listenPageNavigation(listener: PageNavigationHostListener): void;
 
     /** Tells Flutter that the place it asked for could not be reached. */

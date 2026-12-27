@@ -413,10 +413,6 @@ describe('ReadingAidZhReadingFinder: the pinyin Finder', () => {
             // Mirrors the real CC-CEDICT 不是 = bu4 shi5 word entry behavior:
             // the word entry encodes 不 as bu4 (base), 是 as shi5 (neutral in-context).
             // But we test via per-char map so the sandhi pass alone is under test.
-            const map = new Map([
-                ['不', 'bu4'],
-                ['是', 'shi4'],  // single-char citation = shi4 (4th)
-            ]);
             // Simulate what the word-entry would produce: next raw syllable = shi5.
             // We must construct a case where in-context raw[i+1] is 'shi5'.
             // The way to get that without a word entry is to use a map that has

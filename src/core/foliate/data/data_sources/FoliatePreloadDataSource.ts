@@ -1125,14 +1125,6 @@ export class FoliatePreloadDataSource {
         }
     }
 
-    public getNextSlotState(): FoliateSlotStateEnum {
-        return this._nextSlot.state;
-    }
-
-    public getPrevSlotState(): FoliateSlotStateEnum {
-        return this._prevSlot.state;
-    }
-
     /**
      * Awaits image-decode completion for HTML `<img>` and SVG `<image>`
      * elements in the slot's freshly-loaded section. SVG images use a

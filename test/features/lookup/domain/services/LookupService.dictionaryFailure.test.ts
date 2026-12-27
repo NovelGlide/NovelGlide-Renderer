@@ -1,5 +1,4 @@
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 /**
  * A tap whose dictionary cannot be loaded, through the real `LookupService`
  * and the real `ReadingAidService` it asks: the error is sent in

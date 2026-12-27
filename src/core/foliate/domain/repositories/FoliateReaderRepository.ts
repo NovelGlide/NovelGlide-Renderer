@@ -210,9 +210,6 @@ export interface FoliateReaderRepository {
     /** Sets whether a swipe on the page turns it; one that the host turns must not. */
     setSwipeEnabled(isEnabled: boolean): void;
 
-    /** Whether the book renders in vertical-rl writing mode. */
-    readonly isVerticalRl: boolean;
-
     /** Whether [node] is on the page the view holding its document stands on. */
     isNodeOnCurrentPage(node: Node): boolean;
 

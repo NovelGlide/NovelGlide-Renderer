@@ -1,5 +1,4 @@
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
-import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateLayoutSettledListener } from '../../../../core/foliate/domain/repositories/FoliateLayoutSettledListener';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
@@ -13,7 +12,6 @@ import type { ReadingPositionService } from '../../../reading-position/domain/se
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     constructor(
-        private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
         private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
         private readonly _readAloudService: ReadAloudService,

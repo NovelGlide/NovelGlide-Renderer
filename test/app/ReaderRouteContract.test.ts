@@ -31,7 +31,6 @@ jest.mock('@foliate/footnotes.js', () => {
     return { FootnoteHandler: FakeFootnoteHandler };
 });
 
-import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import {
     buildCfiOf,
@@ -43,8 +42,7 @@ import {
     buildUniformLayout,
 } from '../support/FoliateViewFake';
 import { FakeResizeObserverRegistry } from '../support/FakeResizeObserver';
-import { buildRectList, layOut, tearDownLayout } from '../support/FakeLayout';
-import { FakeOverlayer } from '../support/FakeOverlayer';
+import { buildRectList, tearDownLayout } from '../support/FakeLayout';
 import { ReaderPlace } from '../support/ReaderPlace';
 import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
 import type { FakeLoadedContent } from '../support/FakeLoadedContent';
@@ -233,11 +231,6 @@ describe('the reader behind Flutter\'s routes', () => {
     /** The view in viewport. */
     function findActiveView(): FoliateViewFake {
         return document.querySelector('#app > [data-slot="active"]') as FoliateViewFake;
-    }
-
-    /** The view in slot [role]. */
-    function findSlotView(role: FoliateSlotRoleEnum): FoliateViewFake {
-        return document.querySelector(`#app > [data-slot="${role}"]`) as FoliateViewFake;
     }
 
     /** The section and page in view. */

@@ -17,7 +17,7 @@ import * as fs from 'fs';
 
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
-    makePolyMap, makeZhuyinFinder, makeZhuyinPolyMap, listReadingsOf, writeMapText,
+    makeZhuyinFinder, makeZhuyinPolyMap, listReadingsOf, writeMapText,
 } from '../../../../../support/ReadingFinderFixtures';
 import { resolveRepoPath } from '../../../../../support/RepoPath';
 

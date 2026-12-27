@@ -176,21 +176,6 @@ function findClassedElements(doc: Document): Element[] {
     return Array.from(doc.querySelectorAll('[class]'));
 }
 
-/** The whole element [id] of section [SECTION_INDEX], as the recorded voice marks one. */
-function createElementMarkRange(id: string): TextMarkRangeEntity {
-    function resolveBeforeElement(doc: Document): Range {
-        const range = doc.createRange();
-        range.setStartBefore(doc.getElementById(id)!);
-        return range;
-    }
-    function resolveAfterElement(doc: Document): Range {
-        const range = doc.createRange();
-        range.setStartAfter(doc.getElementById(id)!);
-        return range;
-    }
-    return new TextMarkRangeEntity(SECTION_INDEX, resolveBeforeElement, resolveAfterElement);
-}
-
 afterEach(() => {
     tearDownLayout();
 });

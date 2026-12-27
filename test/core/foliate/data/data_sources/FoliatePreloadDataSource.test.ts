@@ -34,6 +34,7 @@ import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/Fo
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { readNextSlotState, readPrevSlotState } from '../../../../support/SlotStates';
 import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 /** A section of the book; a \`linear\` of \`'no'\` keeps it out of the reading order. */
@@ -144,8 +145,8 @@ describe('FoliatePreloadDataSource', () => {
         });
 
         it('prev and next slots start in IDLE state', () => {
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         });
     });
 
@@ -336,7 +337,7 @@ describe('FoliatePreloadDataSource', () => {
             createdViews[2].renderer = nextRenderer;
             coordinator.setBookOpener(async () => preloadBook());
             await coordinator.startPreloadNextAsync(0);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             // foliate's `open()` gives the view its book.
             createdViews[2].book = createdViews[0].book;
             const beforeSwapCount = createdViews.length;
@@ -376,8 +377,8 @@ describe('FoliatePreloadDataSource', () => {
             createdViews[2].renderer = nextRenderer;
             coordinator.setBookOpener(async () => preloadBook());
             await coordinator.startPreloadNextAsync(0);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
 
             const removeOrder: string[] = [];
             for (const v of createdViews) {
@@ -408,7 +409,7 @@ describe('FoliatePreloadDataSource', () => {
 
             await coordinator.startPreloadNextAsync(0);
 
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
             expect(createdViews[2].open).not.toHaveBeenCalled();
             // No preload began, so none failed: a preload that fails
             // disposes its slot's view and creates a fresh one, which also
@@ -426,7 +427,7 @@ describe('FoliatePreloadDataSource', () => {
 
             await coordinator.startPreloadNextAsync(0);
 
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
             expect(createdViews[2].open).not.toHaveBeenCalled();
         });
 
@@ -454,7 +455,7 @@ describe('FoliatePreloadDataSource', () => {
                 index: 1,
                 anchor: expect.any(Function),
             });
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         });
 
         it('each preload slot opens a book of its own — one book '
@@ -485,7 +486,7 @@ describe('FoliatePreloadDataSource', () => {
 
             await coordinator.startPreloadNextAsync(0);
 
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         });
 
         it('anchor argument differs by direction — prev '
@@ -583,7 +584,7 @@ describe('FoliatePreloadDataSource', () => {
                 index: 2,
                 anchor: expect.any(Function),
             });
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         });
 
         it('idempotent — calling startPreloadNextAsync twice '
@@ -804,7 +805,7 @@ describe('FoliatePreloadDataSource', () => {
             const book = preloadBook();
             coordinator.setBookOpener(async () => book);
             await coordinator.startPreloadNextAsync(0);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
 
             const oldNext = createdViews[2];
             const removeSpy = jest.spyOn(oldNext, 'remove');
@@ -818,7 +819,7 @@ describe('FoliatePreloadDataSource', () => {
             expect(closeSpy).toHaveBeenCalled();
             expect(removeSpy).toHaveBeenCalled();
             // A fresh slot took its place — back to IDLE.
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         });
 
         it('when the active relocates to a section whose '
@@ -835,7 +836,7 @@ describe('FoliatePreloadDataSource', () => {
             const book = preloadBook();
             coordinator.setBookOpener(async () => book);
             await coordinator.startPreloadNextAsync(0);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
 
             const oldNext = createdViews[2];
             const closeSpy = oldNext.close;
@@ -847,7 +848,7 @@ describe('FoliatePreloadDataSource', () => {
             coordinator.notifyActiveSectionChanged(0);
 
             expect(closeSpy).not.toHaveBeenCalled();
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         });
     });
 });

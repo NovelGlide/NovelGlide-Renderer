@@ -5,8 +5,8 @@ import type { PageNavigationHostListener } from '../repositories/PageNavigationH
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /**
- * Turns the page and jumps for Flutter: the `prevPage`, `nextPage`, `goto`
- * and `setGestureEnabled` routes. It owns the messages `navigationFailed`,
+ * Turns the page and jumps for Flutter: the `prevPage`, `nextPage` and
+ * `goto` routes. It owns the messages `navigationFailed`,
  * `linkJumpStarted` and `jumpEnded`: Flutter doesn't ask for a link's jump, so
  * only the page can tell it that the page in view is about to go. Every jump,
  * a link's or a `goto`, is answered with one `jumpEnded`.
@@ -25,10 +25,6 @@ export class PageNavigationService implements FoliateLinkJumpListener, PageNavig
 
     async onNextPageAsync(): Promise<void> {
         await this._foliateReaderRepository.turnPageForwardAsync();
-    }
-
-    onGestureEnabled(isEnabled: boolean): void {
-        this.setGestureEnabled(isEnabled);
     }
 
     /** Enable or disable swipe gesture for page flipping. */

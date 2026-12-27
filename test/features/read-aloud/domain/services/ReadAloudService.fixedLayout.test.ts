@@ -1,6 +1,5 @@
 import * as CFI from '@foliate/epubcfi.js';
 
-import type { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 import { buildReadAloudService, buildReadAloudServiceMarking, buildTextMarkServiceOver } from '../../../../support/ReadAloudServiceBuilder';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';

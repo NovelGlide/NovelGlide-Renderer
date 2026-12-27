@@ -18,6 +18,7 @@ import {
     SpreadSideEnum,
     type FakeFixedLayoutView,
 } from '../../../../support/FakeFixedLayoutView';
+import { readNextSlotState, readPrevSlotState } from '../../../../support/SlotStates';
 
 /**
  * Seven plain pages in pairs, left to right: the cover alone, then 1+2, 3+4
@@ -113,8 +114,8 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             await openAtAsync(3);
 
             expect([
-                coordinator.getPrevSlotState(),
-                coordinator.getNextSlotState(),
+                readPrevSlotState(coordinator),
+                readNextSlotState(coordinator),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Prev)),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Next)),
             ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [1, 2], [5, 6]]);
@@ -157,16 +158,16 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         it('[B1] a book of one spread preloads nothing, either way', async () => {
             await openAtAsync(0, 1);
 
-            expect([coordinator.getPrevSlotState(), coordinator.getNextSlotState()])
+            expect([readPrevSlotState(coordinator), readNextSlotState(coordinator)])
                 .toEqual([FoliateSlotStateEnum.Idle, FoliateSlotStateEnum.Idle]);
         });
 
         it('[B2] the last spread has no next slot and the first has no previous one', async () => {
             await openAtAsync(6);
-            const atEnd = [coordinator.getPrevSlotState(), coordinator.getNextSlotState()];
+            const atEnd = [readPrevSlotState(coordinator), readNextSlotState(coordinator)];
 
             await openAtAsync(0);
-            const atStart = [coordinator.getPrevSlotState(), coordinator.getNextSlotState()];
+            const atStart = [readPrevSlotState(coordinator), readNextSlotState(coordinator)];
 
             expect([atEnd, atStart]).toEqual([
                 [FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Idle],
@@ -178,8 +179,8 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             await openAtAsync(2, 5, CENTER_PLACEMENTS);
 
             expect([
-                coordinator.getPrevSlotState(),
-                coordinator.getNextSlotState(),
+                readPrevSlotState(coordinator),
+                readNextSlotState(coordinator),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Prev)),
                 listShownSections(findSlotView(FoliateSlotRoleEnum.Next)),
             ]).toEqual([FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready, [1], [3, 4]]);
@@ -286,7 +287,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
 
             await coordinator.startPreloadNextAsync(3);
 
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
             await expect(coordinator.swapToSectionAsync(5, findAnchor)).resolves.toBe(false);
             expect(warn).toHaveBeenCalledTimes(1);
         });
@@ -312,7 +313,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
 
             await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(false);
 
-            expect([findSlotView(FoliateSlotRoleEnum.Active), coordinator.getPrevSlotState(), coordinator.getNextSlotState()])
+            expect([findSlotView(FoliateSlotRoleEnum.Active), readPrevSlotState(coordinator), readNextSlotState(coordinator)])
                 .toEqual([active, FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready]);
         });
     });

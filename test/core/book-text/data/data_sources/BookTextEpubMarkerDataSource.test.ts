@@ -348,8 +348,6 @@ describe('the stylesheet hides every footnote BookTextEpubMarkerDataSource reads
         });
 
     it('BookTextEpubMarkerDataSource holds no stylesheet text of its own', () => {
-        const bookTextEpubMarkerDataSource = new BookTextEpubMarkerDataSource();
-
         expect('cssNamespaceRule' in BookTextEpubMarkerDataSource).toBe(false);
         expect('footnoteBodySelectors' in BookTextEpubMarkerDataSource).toBe(false);
     });

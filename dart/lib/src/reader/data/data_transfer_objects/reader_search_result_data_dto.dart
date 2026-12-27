@@ -12,7 +12,6 @@ abstract class ReaderSearchResultDataDto with _$ReaderSearchResultDataDto {
   const factory ReaderSearchResultDataDto({
     @JsonKey(name: 'cfi') required String destination,
     required String excerpt,
-    int? targetIndex,
   }) = _ReaderSearchResultDataDto;
 
   const ReaderSearchResultDataDto._();
@@ -20,9 +19,6 @@ abstract class ReaderSearchResultDataDto with _$ReaderSearchResultDataDto {
   factory ReaderSearchResultDataDto.fromJson(Map<String, dynamic> json) =>
       _$ReaderSearchResultDataDtoFromJson(json);
 
-  ReaderSearchResultEntity toDomain() => ReaderSearchResultEntity(
-    destination: destination,
-    excerpt: excerpt,
-    targetIndex: targetIndex,
-  );
+  ReaderSearchResultEntity toDomain() =>
+      ReaderSearchResultEntity(destination: destination, excerpt: excerpt);
 }
