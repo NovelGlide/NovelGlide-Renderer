@@ -11,6 +11,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_href_dto.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_nearby_page_shown_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
@@ -23,6 +24,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_text_selection_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_tapped_data_dto.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
@@ -112,6 +114,21 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [loadPage]
   /// so a retry (page reload) can await a fresh render.
   Completer<void> _loadDoneCompleter = Completer<void>();
+
+  /// Completes once the picture being taken is there; null while none is. Only
+  /// one is taken at a time: a page raised for one would be in the other.
+  Completer<void>? _pictureEnd;
+
+  /// Whether a [captureNearbyPage] waits for its page to be shown, the time in
+  /// which it can be called off.
+  bool _isNearbyPageAwaited = false;
+
+  /// The `showNearbyPage` and `hideNearbyPage` requests without a reply yet, by
+  /// request id. A reload of the page or the end of the reader answers them
+  /// with null.
+  final Map<String, Completer<Map<String, dynamic>?>> _nearbyPageRequests =
+      <String, Completer<Map<String, dynamic>?>>{};
+  int _nearbyPageRequestCount = 0;
 
   /// ========== Messages Stream Controllers ==========
   final StreamController<void> _readyStreamController =
@@ -206,7 +223,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // The core repo sends the initial `main` on this signal. Broadcast
     // (not a completer) — a page reload re-fires `channelReady` and must
     // re-bootstrap.
-    'channelReady': (dynamic _) => _readyStreamController.add(null),
+    'channelReady': _handleChannelReady,
     'loadDone': _handleLoadDone,
     'loadFailed': _handleLoadFailed,
     'navigationFailed': (dynamic _) =>
@@ -219,6 +236,8 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     'layoutSettled': (dynamic _) => _layoutSettledStreamController.add(null),
     'pageMarksRepainted': (dynamic _) =>
         _pageMarksRepaintedStreamController.add(null),
+    'nearbyPageShown': _handleNearbyPageReply,
+    'nearbyPageHidden': _handleNearbyPageReply,
     'setSearchResultList': _handleSetSearchResultList,
     'searchFailed': (dynamic _) => _searchFailedStreamController.add(null),
     'imageClick': _handleImageClick,
@@ -271,6 +290,26 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
       // Dispatch to the route's handler, if one is registered.
       _routeHandlers[message.route]?.call(message.data);
     }
+  }
+
+  void _handleChannelReady(dynamic _) {
+    // The page that owed these replies is gone.
+    _dropNearbyPageRequests();
+    _readyStreamController.add(null);
+  }
+
+  void _handleNearbyPageReply(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      _nearbyPageRequests.remove(data['requestId'])?.complete(data);
+    }
+  }
+
+  void _dropNearbyPageRequests() {
+    for (final Completer<Map<String, dynamic>?> request
+        in _nearbyPageRequests.values) {
+      request.complete(null);
+    }
+    _nearbyPageRequests.clear();
   }
 
   // Completer guard: a late loadDone can arrive after the render already
@@ -589,6 +628,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     // completer, never a prior attempt's. `loadRequest` tears down the prior
     // page, so a superseded attempt sends no more signals.
     _loadDoneCompleter = Completer<void>();
+    _dropNearbyPageRequests();
 
     _controller.loadRequest(uri);
 
@@ -753,6 +793,150 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
 
   @override
   Future<ui.Image?> captureViewportSnapshot() async {
+    if (_isNearbyPageAwaited) {
+      _isNearbyPageAwaited = false;
+      // Ends the renderer's wait for the page, so its answer comes at once.
+      unawaited(_requestNearbyPage('hideNearbyPage'));
+    }
+    final Completer<void> end = await _startPicture();
+    try {
+      return await _takePicture();
+    } finally {
+      _endPicture(end);
+    }
+  }
+
+  @override
+  Future<NearbyPagePictureEntity?> captureNearbyPage(int pageOffset) async {
+    final Completer<void> end = await _startPicture();
+    try {
+      _isNearbyPageAwaited = true;
+      final Map<String, dynamic>? reply = await _requestNearbyPage(
+        'showNearbyPage',
+        <String, dynamic>{'pageOffset': pageOffset},
+      );
+      final bool isWanted = _isNearbyPageAwaited;
+      _isNearbyPageAwaited = false;
+      if (reply == null) {
+        return null;
+      }
+      final ReaderNearbyPageShownDto shown = ReaderNearbyPageShownDto.fromJson(
+        reply,
+      );
+      final String? sectionCfi = shown.sectionCfi;
+      final int? chapterCurrentPage = shown.chapterCurrentPage;
+      if (sectionCfi == null || chapterCurrentPage == null) {
+        return null;
+      }
+      final ui.Image? picture = await _takeNearbyPicture(isWanted: isWanted);
+      return picture == null
+          ? null
+          : NearbyPagePictureEntity(
+              sectionCfi: sectionCfi,
+              chapterCurrentPage: chapterCurrentPage,
+              picture: picture,
+            );
+    } finally {
+      _endPicture(end);
+    }
+  }
+
+  /// Takes the picture of the nearby page now shown, unless it was called off,
+  /// and has the page put away again whatever comes of it.
+  Future<ui.Image?> _takeNearbyPicture({required bool isWanted}) async {
+    ui.Image? picture;
+    try {
+      picture = isWanted ? await _takePictureInSight() : null;
+    } finally {
+      await _requestNearbyPage('hideNearbyPage');
+    }
+    if (_isDisposed) {
+      picture?.dispose();
+      return null;
+    }
+    return picture;
+  }
+
+  /// Takes a picture, or answers null once the app goes out of sight. The
+  /// picture would wait until the app is back, and with it every page move,
+  /// also one of read-aloud, which goes on in the background.
+  Future<ui.Image?> _takePictureInSight() async {
+    if (_isAppOutOfSight) {
+      return null;
+    }
+    final Completer<ui.Image?> appLeft = Completer<ui.Image?>();
+    final AppLifecycleListener lifecycleListener = AppLifecycleListener(
+      onHide: () {
+        if (!appLeft.isCompleted) {
+          appLeft.complete(null);
+        }
+      },
+    );
+    try {
+      return await Future.any(<Future<ui.Image?>>[
+        _takePictureBefore(appLeft),
+        appLeft.future,
+      ]);
+    } finally {
+      lifecycleListener.dispose();
+    }
+  }
+
+  /// The listener tells only of the app leaving, not that it has left.
+  bool get _isAppOutOfSight => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.hidden ||
+    AppLifecycleState.paused ||
+    AppLifecycleState.detached => true,
+    AppLifecycleState.resumed || AppLifecycleState.inactive || null => false,
+  };
+
+  /// Takes a picture, and releases one that comes after [end].
+  Future<ui.Image?> _takePictureBefore(Completer<ui.Image?> end) async {
+    final ui.Image? picture = await _takePicture();
+    if (end.isCompleted) {
+      picture?.dispose();
+      return null;
+    }
+    return picture;
+  }
+
+  /// Sends a nearby page request and answers its reply; null when the page or
+  /// the reader goes before there is one.
+  Future<Map<String, dynamic>?> _requestNearbyPage(
+    String route, [
+    Map<String, dynamic> data = const <String, dynamic>{},
+  ]) async {
+    if (_isDisposed) {
+      return null;
+    }
+    _nearbyPageRequestCount++;
+    final String requestId = '$_nearbyPageRequestCount';
+    final Completer<Map<String, dynamic>?> reply =
+        _nearbyPageRequests[requestId] = Completer<Map<String, dynamic>?>();
+    send(
+      ReaderWebMessageDto(
+        route: route,
+        data: <String, dynamic>{'requestId': requestId, ...data},
+      ),
+    );
+    return reply.future;
+  }
+
+  /// Waits for the picture being taken, if any, and starts the next one, which
+  /// [_endPicture] ends.
+  Future<Completer<void>> _startPicture() async {
+    while (_pictureEnd != null) {
+      await _pictureEnd!.future;
+    }
+    return _pictureEnd = Completer<void>();
+  }
+
+  void _endPicture(Completer<void> end) {
+    _pictureEnd = null;
+    end.complete();
+  }
+
+  Future<ui.Image?> _takePicture() async {
     final int? webViewIdentifier = _webViewIdentifier;
     if (webViewIdentifier == null) {
       return null;
@@ -771,6 +955,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
   @override
   Future<void> dispose() async {
     _isDisposed = true;
+    _dropNearbyPageRequests();
     // Disconnect the source before closing the sinks: removing the JS channel
     // stops `_receive` from firing, so no late channel message can add to a
     // stream controller after it is closed below. Order is load-bearing.

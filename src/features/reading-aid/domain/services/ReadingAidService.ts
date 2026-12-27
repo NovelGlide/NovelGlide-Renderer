@@ -36,8 +36,8 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
  * created with `document.createElementNS` + `textContent` — never
  * `innerHTML`, never `<foreignObject>` (which would re-introduce an HTML
  * parse context). No EPUB-derived string is ever forwarded to the
- * Flutter bridge: the only messages this service sends are a content-free
- * `onReadingAidError` and `setBookScript`, which carries only the
+ * Flutter bridge: the only messages this service sends are the content-free
+ * `onReadingAidError` and `pageMarksRepainted`, and `setBookScript`, which carries only the
  * classification `'hant' | 'hans' | 'unknown'`, never book text. The tokenizer dict is fetched
  * same-origin from the local reader server (`connect-src 'self'`).
  */
@@ -83,7 +83,8 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * Windowed to the active section's CURRENT page (`_drawVisible` →
  * `isNodeOnCurrentPage`), keyed per (doc, page) so a repeat is a no-op:
  * `ReaderActiveSectionLoadedService` draws the first page, `ReaderPageChangedService`
- * redraws on each page turn, and off-screen preload siblings are never drawn.
+ * redraws on each page turn, and an off-screen view is drawn only for a
+ * photograph of its page (`annotateNearbyViewAsync`).
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
  * is loaded the first time it is needed, same-origin from the reader server;
@@ -105,6 +106,9 @@ export class ReadingAidService {
     // once and never tried again.
     private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
 
+    // The notations whose table is still loading.
+    private readonly _loadingNotations = new Set<ReadingAidNotationEnum>();
+
     private _isEnabled: boolean = false;
     // The Chinese notation in effect: `Pinyin` (大陸 pinyin, drawn above) or `Zhuyin`
     // (台灣 注音, drawn right). Set from `setReadingAid`; defaults to 大陸 pinyin until
@@ -119,6 +123,10 @@ export class ReadingAidService {
     // for. Windowing draws only the active section's visible page; a repeat call
     // for the same page is a no-op, and a page turn redraws. Absence = not drawn.
     private _pageKeyByDoc: WeakMap<Document, string> = new WeakMap();
+
+    // The last draw started in each document, which a nearby page is not shown
+    // before the end of. Weak, as above.
+    private readonly _annotationByDoc = new WeakMap<Document, Promise<void>>();
 
     // The readings last drawn on each document's page, so eviction can
     // target only this section's readings (and the previous page's, on a
@@ -346,7 +354,7 @@ export class ReadingAidService {
     }
 
     /**
-     * Draw readings for the active view's current section. No-op when the
+     * Draw readings for the page [view] stands on, in its section [doc]. No-op when the
      * aid is off or this document was already annotated for the current
      * toggle generation.
      */
@@ -356,6 +364,17 @@ export class ReadingAidService {
         if (content?.overlayer) {
             this._drawVisible(doc, content.overlayer, content.index, view.renderer.page);
         }
+    }
+
+    /**
+     * Draws the readings of the page [view] stands on, one near the page in
+     * viewport about to be photographed, and settles once they are drawn. When
+     * the reader turns to that page they are there already.
+     */
+    async annotateNearbyViewAsync(view: View): Promise<void> {
+        const [{ doc }] = view.renderer.getContents();
+        this.annotateActive(view, doc);
+        await this._annotationByDoc.get(doc);
     }
 
     /**
@@ -373,9 +392,9 @@ export class ReadingAidService {
     }
 
     /**
-     * Draw readings for the ACTIVE section's currently-visible page only —
-     * windowed so the overlay stays ~one page regardless of chapter length, and
-     * off-screen preload siblings are never drawn. Idempotent per (doc, page):
+     * Draw readings for the page a view stands on only — windowed so the
+     * overlay stays ~one page regardless of chapter length. An off-screen view
+     * is drawn only for a photograph of its page. Idempotent per (doc, page):
      * a repeat call for the same page short-circuits. A page turn / toggle draws
      * the new page after `_clearDoc` evicts the old one.
      */
@@ -396,11 +415,18 @@ export class ReadingAidService {
         }
         const pageKey = `${activeIndex}:${page}`;
         if (this._pageKeyByDoc.get(doc) === pageKey) {
+            // foliate may have laid the section out again since, as it does when
+            // a view is swapped into viewport.
+            this._reserveVerticalEdge(
+                doc, this._readingAidDocumentRepository.readWritingMode(doc),
+            );
             return;
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        this._annotateDocAsync(doc, overlayer).catch(() => this._reportAnnotateError());
+        const annotation = this._annotateDocAsync(doc, overlayer)
+            .catch(() => this._reportAnnotateError());
+        this._annotationByDoc.set(doc, annotation);
     }
 
     /** Remove just this doc's reading overlays (leaves highlights untouched). */
@@ -473,12 +499,28 @@ export class ReadingAidService {
         // so each token lays out against the reserved space — above readings
         // need line-height, right-side zhuyin needs letter-spacing. The reserve
         // also reflects the new mode (hanyuPinyin↔taiwanZhuyin switches above↔right).
-        this._applySpacingToLoadedDocuments();
+        const isLaidOutAgain = this._applySpacingToLoadedDocuments();
 
         // A toggle / mode change supersedes any in-flight live-restyle
         // suspension, so the redraw below isn't blocked.
         this._isSuspended = false;
         this.redrawReadings();
+        // A page laid out again is photographed again without being asked.
+        if (!isLaidOutAgain) {
+            this._tellReadingsRedrawnAsync().catch((error: unknown) => console.error(error));
+        }
+    }
+
+    /**
+     * Tells Flutter that the page in view has other readings, once they are
+     * drawn: it keeps pictures of the pages for the page-turn animation.
+     */
+    private async _tellReadingsRedrawnAsync(): Promise<void> {
+        const content = this._foliateReaderRepository.view.renderer?.getContents()[0];
+        if (content?.doc) {
+            await this._annotationByDoc.get(content.doc);
+            this._readingAidHostRepository.sendPageMarksRepainted();
+        }
     }
 
     /**
@@ -501,10 +543,10 @@ export class ReadingAidService {
      * `Right` (zhuyin) a right-side column via letter-spacing; the rules in
      * `book-content.sass` match only while the class is on the root. Each
      * document by its own writing mode, so a vertical section never takes
-     * the letter-spacing reserve. A reserve that changed lays the page out
-     * again.
+     * the letter-spacing reserve. Returns whether a reserve changed, which lays
+     * the page out again.
      */
-    private _applySpacingToLoadedDocuments(): void {
+    private _applySpacingToLoadedDocuments(): boolean {
         let isAnyChanged = false;
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             // A fixed-layout page is not text to draw readings over, and gives
@@ -519,6 +561,7 @@ export class ReadingAidService {
         if (isAnyChanged) {
             this._foliateReaderRepository.startLayoutSettleTimer();
         }
+        return isAnyChanged;
     }
 
     /**
@@ -592,7 +635,7 @@ export class ReadingAidService {
         // Collect text nodes up front so the (lazy) tables can be awaited once
         // before the synchronous draw pass — no await inside the per-node loop.
         const nodes = this._collectVisibleTextNodes(doc);
-        await this._loadTablesAsync(nodes);
+        const isDrawnLate = await this._loadTablesAsync(nodes);
 
         const ctx = new ReadingAidDrawContextEntity(
             overlayer,
@@ -605,6 +648,14 @@ export class ReadingAidService {
         for (const onReadingsAdded of this._readingsAddedListeners) {
             onReadingsAdded(doc);
         }
+        if (isDrawnLate && this._isInView(doc)) {
+            this._readingAidHostRepository.sendPageMarksRepainted();
+        }
+    }
+
+    private _isInView(doc: Document): boolean {
+        return this._foliateReaderRepository.view.renderer?.getContents()
+            .some((content) => content.doc === doc) ?? false;
     }
 
     /**
@@ -622,7 +673,7 @@ export class ReadingAidService {
     }
 
     /**
-     * Windowed: only nodes on the active view's CURRENT page — bounds the
+     * Windowed: only nodes on the page [doc]'s view stands on — bounds the
      * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
      * on page turn by `handlePageChanged`. Only text the reader can see on
      * that page is annotated, judged on the layout of this pass: a
@@ -638,9 +689,10 @@ export class ReadingAidService {
      * Await the table of every notation the nodes need, in parallel, before
      * the synchronous draw pass — a mixed section can need the kuromoji
      * dictionary AND a Chinese table (e.g. stray kana in a Chinese-resolved
-     * book). A notation whose load failed draws nothing.
+     * book). A notation whose load failed draws nothing. Returns whether a table
+     * was still to load, so that the page stood without its readings meanwhile.
      */
-    private async _loadTablesAsync(nodes: Text[]): Promise<void> {
+    private async _loadTablesAsync(nodes: Text[]): Promise<boolean> {
         const needed = new Set<ReadingAidNotationEnum>();
         for (const node of nodes) {
             const notation = this._resolveNotationOf(node.data);
@@ -648,7 +700,10 @@ export class ReadingAidService {
                 needed.add(notation);
             }
         }
-        await Promise.all([...needed].map((notation) => this._findTableLoad(notation)));
+        const loads = [...needed].map((notation) => this._findTableLoad(notation));
+        const isLoading = [...needed].some((notation) => this._loadingNotations.has(notation));
+        await Promise.all(loads);
+        return isLoading;
     }
 
     private _resolveNotationOf(text: string): ReadingAidNotationEnum | null {
@@ -662,7 +717,9 @@ export class ReadingAidService {
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
         let load = this._tableLoadByNotation.get(notation);
         if (load === undefined) {
-            load = this._loadAndReportAsync(this._findFinder(notation));
+            this._loadingNotations.add(notation);
+            load = this._loadAndReportAsync(this._findFinder(notation))
+                .finally(() => this._loadingNotations.delete(notation));
             this._tableLoadByNotation.set(notation, load);
         }
         return load;

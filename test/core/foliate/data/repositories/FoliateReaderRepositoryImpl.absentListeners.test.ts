@@ -140,7 +140,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
     it('a page turn with no navigation-landed listener completes', async () => {
         page.graph.foliateReaderRepository.setNavigationLandedListener(null as never);
 
-        await expect(page.graph.foliateReaderRepository.turnPageRightAsync()).resolves.not.toThrow();
+        await expect(page.graph.foliateReaderRepository.turnPageForwardAsync()).resolves.not.toThrow();
     });
 
     it('a tapped link with no link-jump listener still takes the reader to its target', async () => {

@@ -33,10 +33,6 @@ declare module '@foliate/view.js' {
 
         goToFraction(frac: number): Promise<void>;
 
-        goLeft(): Promise<void>;
-
-        goRight(): Promise<void>;
-
         prev(distance?: number): Promise<void>;
 
         next(distance?: number): Promise<void>;

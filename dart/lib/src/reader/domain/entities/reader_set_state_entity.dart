@@ -42,8 +42,11 @@ class ReaderSetStateEntity extends Equatable {
   /// fixed-layout and reflowed files, so this can change from page to page.
   final bool isFixedLayout;
 
-  /// Whether the pages turn from right to left: the one direction the
-  /// renderer turns them in for the whole book.
+  /// Whether the host should take left to mean the next page: true when the
+  /// book declares that its pages go from right to left, or the text in view
+  /// is vertical. It can change from one chapter to the next, except in a book
+  /// that mixes fixed-layout and reflowed files. The renderer turns pages in
+  /// reading order and never by this.
   final bool isRtl;
 
   @override

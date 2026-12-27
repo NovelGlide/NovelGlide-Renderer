@@ -31,4 +31,8 @@ export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
     sendReadingAidError(): void {
         this._flutterChannelDataSource.send('onReadingAidError');
     }
+
+    sendPageMarksRepainted(): void {
+        this._flutterChannelDataSource.send('pageMarksRepainted');
+    }
 }

@@ -253,8 +253,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       keyed by the spread's smallest section index (every `sectionIndex`
       `FoliatePreloadDataSource` stores is such a key; a reflowed file is its
       own), the neighbours of the whole book's reading order
-      (`findNeighbourKey`), and a turn swaps the slot in the direction the
-      book's `dir` gives; a change of shape drops both. No voice slot (#41): the voice reads past the neighbours in a
+      (`findNeighbourKey`): `nextPage` swaps in the next slot and `prevPage` the
+      previous one, whatever the book's `dir`; a change of shape drops both. No voice slot (#41): the voice reads past the neighbours in a
       temporary view (`showAlone`). No start-page realign (#13) or
       re-columnize (#23); the column setters start no layout settle of their
       own.
@@ -368,3 +368,17 @@ entry, give a new one the next number, and delete entries for code that's gone.
     opened. `HighlightService` finds the tapped highlight itself, among the
     highlights only (`HighlightDocumentRepository.isOnRange`); do not go back
     to the event.
+48. **A page is photographed only while it is on screen.** The WebView's picture
+    is of what the WebView shows, so a page near the one in view has to be
+    raised over it (`NearbyPageService`). The reader's own page never moves for
+    that: moving it would send foliate's events and lose its place. Another page
+    of the same section comes from a second layout of it, off-screen, and one
+    past the section's edge from the preloaded neighbour. The reader's own view
+    is made transparent meanwhile, because the page has no background to hide it
+    with, and still takes the taps. Every page move waits until the raised page
+    is put away, so a host must always send `hideNearbyPage` after
+    `showNearbyPage`; the Dart package's `captureNearbyPage` does. The host
+    covers the page in view meanwhile, so there is no picture while text is
+    selected, and the wait for the second layout ends once text is selected or
+    the page in view is laid out again. A fixed-layout book has no second
+    layout, so only the pages one spread away can be shown.

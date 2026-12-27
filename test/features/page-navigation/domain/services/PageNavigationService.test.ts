@@ -56,15 +56,17 @@ describe('PageNavigationService', () => {
         expect(listSwipeOff().at(-1)).toBe(true);
     });
 
-    it('turns the page for prevPage and nextPage', async () => {
+    it('turns to the next page in reading order for nextPage and to the previous one for prevPage', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
 
         await page.graph.flutter.sendNextPageAsync();
-        await page.graph.flutter.sendPrevPageAsync();
+        expect(page.findActiveView().next).toHaveBeenCalledTimes(1);
+        expect(page.findActiveView().prev).not.toHaveBeenCalled();
 
-        expect(page.findActiveView().goRight).toHaveBeenCalledTimes(1);
-        expect(page.findActiveView().goLeft).toHaveBeenCalledTimes(1);
+        await page.graph.flutter.sendPrevPageAsync();
+        expect(page.findActiveView().next).toHaveBeenCalledTimes(1);
+        expect(page.findActiveView().prev).toHaveBeenCalledTimes(1);
         expect(page.listSentOf('navigationLanded')).toHaveLength(2);
     });
 

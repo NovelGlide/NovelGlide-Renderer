@@ -108,6 +108,7 @@ describe('SearchService', () => {
             await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).searchInWholeBookAsync('query');
 
             expect(mockSend.mock.calls).toEqual([
+                ['pageMarksRepainted'],
                 ['setSearchResultList', { searchResultList: [{ cfi: 'bare', excerpt: '' }] }],
             ]);
         });
@@ -129,7 +130,7 @@ describe('SearchService', () => {
             releaseOld();
             await stale;
 
-            expect(mockSend.mock.calls).toEqual([['setSearchResultList', { searchResultList: [] }]]);
+            expect(mockSend.mock.calls).toEqual([['pageMarksRepainted'], ['setSearchResultList', { searchResultList: [] }]]);
         });
 
         describe('a search that throws partway (gotcha #37)', () => {
@@ -158,7 +159,7 @@ describe('SearchService', () => {
                 const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
                 await expect(service.searchInWholeBookAsync('query')).resolves.toBeUndefined();
 
-                expect(mockSend.mock.calls).toEqual([['searchFailed']]);
+                expect(mockSend.mock.calls).toEqual([['pageMarksRepainted'], ['searchFailed']]);
                 expect(consoleError).toHaveBeenCalledWith('[SearchService] whole-book search failed:', cause);
             });
 
@@ -175,7 +176,7 @@ describe('SearchService', () => {
                 failSearch(new TypeError('Load failed'));
                 await stale;
 
-                expect(mockSend.mock.calls).toEqual([['setSearchResultList', { searchResultList: [] }]]);
+                expect(mockSend.mock.calls).toEqual([['pageMarksRepainted'], ['setSearchResultList', { searchResultList: [] }]]);
                 expect(consoleError).not.toHaveBeenCalled();
             });
         });
@@ -220,6 +221,7 @@ describe('SearchService', () => {
 
             expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, Overlayer.highlight, { color: 'orange' }]]);
             expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(1);
+            expect(mockSend.mock.calls).toEqual([['pageMarksRepainted']]);
         });
 
         it('a section that is laid out a little later is marked then, and no try follows', async () => {
@@ -229,6 +231,7 @@ describe('SearchService', () => {
             await service.setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(50);
             expect(overlayer.add).not.toHaveBeenCalled();
+            expect(mockSend).not.toHaveBeenCalled();
 
             layOutSection();
             jest.advanceTimersByTime(100);
@@ -237,6 +240,7 @@ describe('SearchService', () => {
             jest.advanceTimersByTime(10_000);
             expect(overlayer.add).toHaveBeenCalledTimes(1);
             expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(3);
+            expect(mockSend.mock.calls).toEqual([['pageMarksRepainted']]);
         });
 
         it('a section that never lays out is tried again ten times and then given up on', async () => {
@@ -248,6 +252,7 @@ describe('SearchService', () => {
             // The first try, then ten retries.
             expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(11);
             expect(overlayer.add).not.toHaveBeenCalled();
+            expect(mockSend).not.toHaveBeenCalled();
         });
     });
 });

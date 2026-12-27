@@ -97,8 +97,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
                 }
             });
             view.renderer = renderer as never;
-            view.goLeft.mockResolvedValue(undefined);
-            view.goRight.mockResolvedValue(undefined);
+            view.prev.mockResolvedValue(undefined);
+            view.next.mockResolvedValue(undefined);
             view.goTo.mockResolvedValue(undefined as never);
         });
         return view;
@@ -401,7 +401,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             await settleRoundsAsync();
 
             const view = findViewInViewport();
-            expect([view === textView, view.isFixedLayout, view.findLayout().index, textView.goRight.mock.calls.length])
+            expect([view === textView, view.isFixedLayout, view.findLayout().index, textView.next.mock.calls.length])
                 .toEqual([false, true, 1, 0]);
         });
 
@@ -418,7 +418,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             const view = findViewInViewport();
             expect(view.isFixedLayout).toBe(false);
             const target = (view.renderer!.goTo as jest.Mock).mock.calls.at(-1)[0];
-            expect([target.index, target.anchor()]).toEqual([3, 0]);
+            expect([target.index, target.anchor]).toEqual([3, 0]);
         });
 
         it('back from pages onto text opens the text on its last page', async () => {
@@ -434,7 +434,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             const view = findViewInViewport();
             expect(view.isFixedLayout).toBe(false);
             const target = (view.renderer!.goTo as jest.Mock).mock.calls.at(-1)[0];
-            expect([target.index, target.anchor()]).toEqual([0, 1]);
+            expect([target.index, target.anchor]).toEqual([0, 1]);
         });
 
         it('from text onto text no slot holds turns through foliate, in the same view', async () => {
@@ -447,7 +447,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect([findViewInViewport(), textView.goRight.mock.calls.length]).toEqual([textView, 1]);
+            expect([findViewInViewport(), textView.next.mock.calls.length]).toEqual([textView, 1]);
         });
 
         it('past the end of the book turns through foliate', async () => {
@@ -460,7 +460,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect([findViewInViewport(), textView.goRight.mock.calls.length]).toEqual([textView, 1]);
+            expect([findViewInViewport(), textView.next.mock.calls.length]).toEqual([textView, 1]);
         });
     });
 
@@ -606,7 +606,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             await settleRoundsAsync();
 
             const view = findViewInViewport();
-            expect([view === textView, textView.goRight.mock.calls.length, view.renderer!.goTo.mock.calls.length])
+            expect([view === textView, textView.next.mock.calls.length, view.renderer!.goTo.mock.calls.length])
                 .toEqual([false, 0, 2]);
         });
 
@@ -621,7 +621,7 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 
-            expect([findViewInViewport(), pagesView.goRight.mock.calls.length]).toEqual([pagesView, 1]);
+            expect([findViewInViewport(), pagesView.next.mock.calls.length]).toEqual([pagesView, 1]);
         });
     });
 

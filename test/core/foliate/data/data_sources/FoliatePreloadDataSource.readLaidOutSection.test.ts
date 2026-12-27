@@ -641,7 +641,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
         await settleAsync();
         const load = findSlotLoadOf(coordinator, FoliateSlotRoleEnum.Next);
-        expect(load).toEqual({ done: expect.any(Promise) });
+        expect(load).toEqual({ done: expect.any(Promise), ended: expect.any(Promise) });
         expect((coordinator as any)._nextSlot).not.toHaveProperty('loadToken');
 
         release();

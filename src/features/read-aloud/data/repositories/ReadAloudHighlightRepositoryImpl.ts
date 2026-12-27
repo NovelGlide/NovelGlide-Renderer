@@ -6,7 +6,6 @@ import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entitie
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 import type { FoliateCfiTarget } from '../../../../core/foliate/types/FoliateCfiTarget';
-import { ReadAloudFollowTargetEntity } from '../../domain/entities/ReadAloudFollowTargetEntity';
 import { ReadAloudHighlightedSentenceEntity } from '../../domain/entities/ReadAloudHighlightedSentenceEntity';
 import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { ReadAloudSectionTextDataSource } from '../data_sources/ReadAloudSectionTextDataSource';
@@ -75,7 +74,6 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
                 : this._followAnchorAsync(
                     range.sectionIndex,
                     (doc: Document) => this._findElementFirstCharacter(doc, elementId, range),
-                    `${range.sectionIndex}#${elementId}`,
                 ));
         } catch (e: unknown) {
             // The sentence is measured in whatever page is in view instead.
@@ -163,7 +161,7 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
      */
     followCfiAsync(cfi: string): Promise<void> {
         const { index, anchor } = this._foliateReaderRepository.view.resolveCFI(cfi);
-        return this._followAnchorAsync(index, anchor, `${index}@${cfi}`);
+        return this._followAnchorAsync(index, anchor);
     }
 
     stopFollowing(): void {
@@ -172,13 +170,11 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
 
     /**
      * Shows the first character [anchor] finds in section [index], as
-     * {@link followCfiAsync} shows a CFI's; [key] names the place, so a
-     * burst of follows to it lands one navigation (gotcha #30).
+     * {@link followCfiAsync} shows a CFI's.
      */
     private _followAnchorAsync(
         index: number,
         anchor: (doc: Document) => Range,
-        key: string,
     ): Promise<void> {
         // Text with no place on any page (moved out of the layout, clipped to
         // nothing) is read but leaves the page where it is: turning to its
@@ -189,29 +185,20 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
         if (this._foliateReaderRepository.isViewSettled && this._isAnchorInView(index, anchor)) {
             return Promise.resolve();
         }
-        return this._followToAsync(index, new ReadAloudFollowTargetEntity(key, anchor));
+        return this._followToAsync(new FoliateGoToTargetEntity(index, anchor));
     }
 
     /**
-     * Moves the reader to [target] in section [index].
+     * Moves the reader to [target].
      * A burst of follows lands one navigation rather than a visible jump
      * through every destination it passed: a later one takes over from one
      * still waiting (gotcha 30). Resolves once it has landed, been taken over,
      * or failed.
      */
-    private async _followToAsync(
-        index: number,
-        target: ReadAloudFollowTargetEntity,
-    ): Promise<void> {
+    private async _followToAsync(target: FoliateGoToTargetEntity): Promise<void> {
         try {
-            await this._foliateReaderRepository.followVoiceAsync(new FoliateVoiceMoveEntity(
-                this,
-                target.key,
-                new FoliateGoToTargetEntity(index, target.anchor),
-                0,
-                false,
-                () => undefined,
-            ));
+            await this._foliateReaderRepository
+                .followVoiceAsync(new FoliateVoiceMoveEntity(this, target));
         } catch (e: unknown) {
             if (!(e instanceof FoliateVoicePageMoveError)) {
                 throw e;

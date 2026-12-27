@@ -61,6 +61,10 @@ sight; the events of the page (`onNavigationLanded` and the end of a load) don't
 wait for either. On Android it is written in Kotlin, reaches the
 `WebView` through `webview_flutter_android` 4.13 or later and needs API 24.
 
+`captureNearbyPage` takes a picture of a page up to a few pages away before the
+reader turns to it. That page shows in the web view for a moment, so cover the
+web view with a picture of the page in view until the call answers.
+
 On iOS the plugin (Swift, Swift Package Manager only) adds two things WebKit
 needs: a switch that turns off the web view's own
 scrolling (it takes every drag while the keyboard is up), and a text selection menu without WebKit's "Copy

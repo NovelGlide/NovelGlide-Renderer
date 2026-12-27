@@ -28,7 +28,7 @@ const mockRenderer = new FakeFoliateRenderer();
 // (most recently created) for symmetry with how foliate's
 // `customElements.define('foliate-view', ...)` would have observed
 // element creation pre-coordinator. Tests that assert on the active
-// view's bridge methods (open / goTo / goLeft / goRight / etc.) use
+// view's bridge methods (open / goTo / next / prev / etc.) use
 // `activeView()` instead.
 let mockView: FakeFoliateViewElement;
 const createdViews: FakeFoliateViewElement[] = [];
@@ -71,7 +71,8 @@ import { buildBookTextBlockDataSource } from '../support/CoreParts';
 import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkRangeEntity } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
-import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
+import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FakeFlutterChannelDataSource } from '../support/FakeFlutterChannelDataSource';
 import { FlutterRouteCaller } from '../support/FlutterRouteCaller';
 import { ReaderGraph } from '../support/ReaderGraph';
@@ -96,7 +97,6 @@ import { SpyOverlayer } from '../support/SpyOverlayer';
 import { firePointer } from '../support/FirePointer';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import type { ReadingPositionStateDto } from '@src/features/reading-position/data/data_transfer_objects/ReadingPositionStateDto';
-import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 
 // The parts the reader is built from; `beforeEach` builds a fresh graph, and these read its
 // channel (what is sent and registered) and its blob registry (the bytes behind a `blob:` URL).
@@ -167,7 +167,7 @@ class FakeLaidOutChapter {
 }
 
 /// The active view is the FIRST `<foliate-view>` the coordinator creates.
-/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
+/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `next`, `prev`,
 /// `init`, `resolveNavigation`) all route to this slot via
 /// `coordinator.activeView` → `FoliateReaderRepositoryImpl.view` (a getter, not a field).
 function findActiveView(): FakeFoliateViewElement {
@@ -1350,33 +1350,33 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
     });
 
-    describe('turnPageLeftAsync / turnPageRightAsync', () => {
+    describe('turnPageBackwardAsync', () => {
         it('serializes a concurrent page move instead of dropping it — one '
-            + 'goLeft runs at a time, and the second still runs (the cross-'
+            + 'prev() runs at a time, and the second still runs (the cross-'
             + 'section swap path is skipped because the prev slot is IDLE, '
             + 'not READY)', async () => {
             // One resolver per call, so each navigation can be released on its
             // own and the second cannot borrow the first's completion.
             const resolvers: Array<() => void> = [];
-            findActiveView().goLeft.mockImplementation(() => new Promise<void>(r => {
+            findActiveView().prev.mockImplementation(() => new Promise<void>(r => {
                 resolvers.push(r);
             }));
 
-            const first = bridge.turnPageLeftAsync();
-            const second = bridge.turnPageLeftAsync();
+            const first = bridge.turnPageBackwardAsync();
+            const second = bridge.turnPageBackwardAsync();
 
             // Drain microtasks: both callers have reached the mutex, but only
-            // the holder may be inside goLeft. Two here would mean the moves ran
+            // the holder may be inside prev(). Two here would mean the moves ran
             // concurrently — the state foliate's own `#display` cannot survive.
             await new Promise<void>(r => setTimeout(r, 0));
-            expect(findActiveView().goLeft).toHaveBeenCalledTimes(1);
+            expect(findActiveView().prev).toHaveBeenCalledTimes(1);
 
             // Releasing the holder hands the lock to the queued caller rather
             // than discarding it.
             resolvers[0]();
             await first;
             await new Promise<void>(r => setTimeout(r, 0));
-            expect(findActiveView().goLeft).toHaveBeenCalledTimes(2);
+            expect(findActiveView().prev).toHaveBeenCalledTimes(2);
 
             resolvers[1]();
             await second;
@@ -1616,15 +1616,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
     describe('followVoiceAsync', () => {
         const voice = {};
 
-        function moveOf(key: string, index: number, arrive: () => void): FoliateVoiceMoveEntity {
-            return {
-                voice,
-                key,
-                target: { index },
-                pagesOn: 0,
-                isNextPage: false,
-                arrive,
-            };
+        function moveOf(index: number): FoliateVoiceMoveEntity {
+            return new FoliateVoiceMoveEntity(voice, new FoliateGoToTargetEntity(index, null));
         }
 
         /** Every `goTo` stays on its way until the returned function lands the oldest one. */
@@ -1636,22 +1629,20 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             return () => landings.shift()!();
         }
 
-        it('a move of a voice turns the view to its target and, once the view is there, resolves true after running arrive', async () => {
+        it('a move of a voice turns the view to its target and, once the view is there, resolves true', async () => {
             mockRenderer.goTo.mockResolvedValue(undefined);
-            const arrive = jest.fn();
 
-            await expect(bridge.followVoiceAsync(moveOf('a', 2, arrive))).resolves.toBe(true);
+            await expect(bridge.followVoiceAsync(moveOf(2))).resolves.toBe(true);
 
             expect(mockRenderer.goTo).toHaveBeenCalledTimes(1);
-            expect(mockRenderer.goTo).toHaveBeenCalledWith({ index: 2 });
-            expect(arrive).toHaveBeenCalledTimes(1);
+            expect(mockRenderer.goTo).toHaveBeenCalledWith({ index: 2, anchor: null });
         });
 
         it('the view is not settled while a voice\'s move is on its way, and is once it has landed', async () => {
             expect(bridge.isViewSettled).toBe(true);
             const land = holdTurns();
 
-            const follow = bridge.followVoiceAsync(moveOf('a', 2, jest.fn()));
+            const follow = bridge.followVoiceAsync(moveOf(2));
             await settle();
             expect(bridge.isViewSettled).toBe(false);
 
@@ -1675,9 +1666,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it('the voice stops while a move of its waits behind one on its way: the waiting move never starts, and the view is settled once the one on its way lands', async () => {
             const land = holdTurns();
-            const arrive = jest.fn();
-            const onItsWay = bridge.followVoiceAsync(moveOf('a', 2, arrive));
-            const waiting = bridge.followVoiceAsync(moveOf('b', 3, arrive));
+            const onItsWay = bridge.followVoiceAsync(moveOf(2));
+            const waiting = bridge.followVoiceAsync(moveOf(3));
             await settle();
 
             bridge.stopFollowingVoice(voice);
@@ -1686,7 +1676,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             await expect(onItsWay).resolves.toBe(false);
             await expect(waiting).resolves.toBe(false);
             expect(mockRenderer.goTo).toHaveBeenCalledTimes(1);
-            expect(arrive).not.toHaveBeenCalled();
             expect(bridge.isViewSettled).toBe(true);
         });
     });
