@@ -8,9 +8,9 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
- * `PageNavigationService`: Flutter's `prevPage`, `nextPage`, `goto` and
- * `setGestureEnabled` routes, and the messages `navigationFailed`,
- * `linkJumpStarted` and `jumpEnded`, which nothing else sends. Written from the service's design.
+ * `PageNavigationService`: Flutter's `prevPage`, `nextPage` and `goto` routes,
+ * and the messages `navigationFailed`, `linkJumpStarted` and `jumpEnded`,
+ * which nothing else sends. Written from the service's design.
  */
 describe('PageNavigationService', () => {
     const page = new ReaderPage();
@@ -30,29 +30,19 @@ describe('PageNavigationService', () => {
             .map(([, isOff]) => isOff as boolean);
     }
 
-    it('registers prevPage, nextPage, goto and setGestureEnabled, and no other route', () => {
+    it('registers prevPage, nextPage and goto, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
         new PageNavigationService(new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
-            .toEqual(['goto', 'nextPage', 'prevPage', 'setGestureEnabled']);
+            .toEqual(['goto', 'nextPage', 'prevPage']);
     });
 
     it('leaves the swipe to the paginator until the book is open, then turns it off', async () => {
         await page.graph.flutter.sendMainAsync({});
 
         expect(listSwipeOff()[0]).toBe(false);
-        expect(listSwipeOff().at(-1)).toBe(true);
-    });
-
-    it('turns the paginator\'s swipe on and off as Flutter asks', async () => {
-        await page.graph.flutter.sendMainAsync({});
-
-        page.graph.flutter.sendSetGestureEnabled(true);
-        expect(listSwipeOff().at(-1)).toBe(false);
-
-        page.graph.flutter.sendSetGestureEnabled(false);
         expect(listSwipeOff().at(-1)).toBe(true);
     });
 

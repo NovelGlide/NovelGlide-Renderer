@@ -1830,11 +1830,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
     }
 
-    /** Whether the current book renders in vertical-rl writing mode. */
-    get isVerticalRl(): boolean {
-        return this._isVerticalRl;
-    }
-
     /**
      * Check whether a text node belongs to the page its view stands on: the
      * visible one in the view in viewport, or the one a preload slot is on.

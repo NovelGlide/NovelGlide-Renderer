@@ -1,5 +1,4 @@
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 jest.mock('@sglkc/kuromoji', () => ({
     builder: jest.fn(),

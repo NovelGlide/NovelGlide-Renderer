@@ -169,11 +169,6 @@ export class ReadingAidService {
         _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
     }
 
-    /** Whether the aid is currently on. */
-    get isEnabled(): boolean {
-        return this._isEnabled;
-    }
-
     /**
      * Where the readings sit for a doc of the given orientation, so the aid
      * reserves the matching room per doc. 台灣 注音 (`taiwanZhuyin`) renders to the

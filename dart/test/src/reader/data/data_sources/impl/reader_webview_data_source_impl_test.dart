@@ -1772,21 +1772,13 @@ void main() {
 
         sendMessage('setSearchResultList', <String, dynamic>{
           'searchResultList': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'cfi': 'cfi-1',
-              'excerpt': 'first',
-              'targetIndex': 3,
-            },
+            <String, dynamic>{'cfi': 'cfi-1', 'excerpt': 'first'},
             <String, dynamic>{'cfi': 'cfi-2', 'excerpt': 'second'},
           ],
         });
 
         expect(await received, const <ReaderSearchResultEntity>[
-          ReaderSearchResultEntity(
-            destination: 'cfi-1',
-            excerpt: 'first',
-            targetIndex: 3,
-          ),
+          ReaderSearchResultEntity(destination: 'cfi-1', excerpt: 'first'),
           ReaderSearchResultEntity(destination: 'cfi-2', excerpt: 'second'),
         ]);
       },
@@ -2501,26 +2493,17 @@ void main() {
       );
     });
 
-    // The `debugLog` route carries the renderer's own verbose tracing; the
-    // receive-side breadcrumb is suppressed for it so a trace-heavy session
-    // does not double every line. Every OTHER route keeps its breadcrumb.
-    test(
-      'TC-WVDS-LOG-9 [Decision table]: the receive breadcrumb is written for '
-      'an ordinary route and suppressed for `debugLog`',
-      () {
-        final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
-        expect(dataSource, isNotNull);
+    test('TC-WVDS-LOG-9 [Scenario]: a message from the page leaves a receive '
+        'breadcrumb', () {
+      final ReaderWebViewDataSourceImpl dataSource = buildDataSource();
+      expect(dataSource, isNotNull);
 
-        sendMessage('navigationFailed');
-        expect(
-          logCapture.containsDebug('Reader: Receive - navigationFailed'),
-          isTrue,
-        );
-
-        sendMessage('debugLog', <String, dynamic>{'message': 'trace'});
-        expect(logCapture.containsDebug('Reader: Receive - debugLog'), isFalse);
-      },
-    );
+      sendMessage('navigationFailed');
+      expect(
+        logCapture.containsDebug('Reader: Receive - navigationFailed'),
+        isTrue,
+      );
+    });
 
     // The cause's decoder and the handler both see an unknown cause; only
     // the handler may log it, or one event reaches the breadcrumbs twice.

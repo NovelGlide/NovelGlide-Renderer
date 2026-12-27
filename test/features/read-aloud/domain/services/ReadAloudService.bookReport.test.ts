@@ -7,7 +7,6 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
-const mockRegister = flutterChannelDataSource.registerMock;
 
 /** A section of the book foliate lists: its file name. */
 class BookSectionStub {

@@ -65,36 +65,4 @@ class ReaderSetStateEntity extends Equatable {
     isFixedLayout,
     isRtl,
   ];
-
-  ReaderSetStateEntity copyWith({
-    String? breadcrumb,
-    String? chapterIdentifier,
-    EpubCfi? startCfi,
-    int? chapterCurrentPage,
-    int? chapterTotalPage,
-    bool? atStart,
-    bool? atEnd,
-    int? actualColumnCount,
-    bool? canSpread,
-    double? bookFraction,
-    List<EpubCfi>? pageCfis,
-    bool? isFixedLayout,
-    bool? isRtl,
-  }) {
-    return ReaderSetStateEntity(
-      breadcrumb: breadcrumb ?? this.breadcrumb,
-      chapterIdentifier: chapterIdentifier ?? this.chapterIdentifier,
-      startCfi: startCfi ?? this.startCfi,
-      chapterCurrentPage: chapterCurrentPage ?? this.chapterCurrentPage,
-      chapterTotalPage: chapterTotalPage ?? this.chapterTotalPage,
-      atStart: atStart ?? this.atStart,
-      atEnd: atEnd ?? this.atEnd,
-      actualColumnCount: actualColumnCount ?? this.actualColumnCount,
-      canSpread: canSpread ?? this.canSpread,
-      bookFraction: bookFraction ?? this.bookFraction,
-      pageCfis: pageCfis ?? this.pageCfis,
-      isFixedLayout: isFixedLayout ?? this.isFixedLayout,
-      isRtl: isRtl ?? this.isRtl,
-    );
-  }
 }

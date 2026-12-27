@@ -1,6 +1,6 @@
 import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 
-/// Parses and constructs EPUB Canonical Fragment Identifiers (CFIs).
+/// Parses EPUB Canonical Fragment Identifiers (CFIs).
 ///
 /// CFI format: `epubcfi(/6/{step}[chapterId]!/path/...)` where `{step}` is
 /// derived from the zero-based spine index as `(spineIndex + 1) * 2`,
@@ -35,29 +35,6 @@ abstract final class EpubCfiParser {
     final RegExpMatch? match = _chapterIdPattern.firstMatch(cfiString);
 
     return EpubCfi(cfiString: cfiString, chapterIdRef: match?.group(1) ?? '');
-  }
-
-  /// Builds a chapter-level [EpubCfi] for [chapterIdentifier].
-  ///
-  /// [spineIndex] is the zero-based position of the chapter in the epub spine.
-  /// The resulting CFI takes the form `epubcfi(/6/{step}[id]!/4)`.
-  ///
-  /// Example:
-  /// ```dart
-  /// final EpubCfi cfi = EpubCfiParser.fromChapterIdentifier(
-  ///   chapterIdentifier: 'chapter_03.xhtml',
-  ///   spineIndex: 1,
-  /// );
-  /// // cfi.cfiString == 'epubcfi(/6/4[chapter_03.xhtml]!/4)'
-  /// ```
-  static EpubCfi fromChapterIdentifier({
-    required String chapterIdentifier,
-    required int spineIndex,
-  }) {
-    final int cfiStep = (spineIndex + 1) * 2;
-    final String cfiString = 'epubcfi(/6/$cfiStep[$chapterIdentifier]!/4)';
-
-    return EpubCfi(cfiString: cfiString, chapterIdRef: chapterIdentifier);
   }
 
   /// Extracts the zero-based spine index from [cfiString].

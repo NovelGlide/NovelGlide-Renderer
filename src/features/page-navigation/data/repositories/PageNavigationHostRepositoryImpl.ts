@@ -13,10 +13,6 @@ export class PageNavigationHostRepositoryImpl implements PageNavigationHostRepos
             'goto',
             (data: unknown) => listener.onGotoAsync(data as string),
         );
-        this._flutterChannelDataSource.register(
-            'setGestureEnabled',
-            (data: unknown) => listener.onGestureEnabled(data as boolean),
-        );
     }
 
     sendNavigationFailed(): void {

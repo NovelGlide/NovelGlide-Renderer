@@ -11,13 +11,6 @@ class ReaderReadAloudSentencesEntity extends Equatable {
     required this.isSectionEnd,
   });
 
-  /// No sentence to read from the asked place on.
-  const ReaderReadAloudSentencesEntity.empty()
-    : sentences = const <ReaderReadAloudSentenceEntity>[],
-      readFromOffset = 0,
-      isSectionStart = false,
-      isSectionEnd = true;
-
   /// In reading order; empty when the section has nothing to read from the
   /// asked place on.
   final List<ReaderReadAloudSentenceEntity> sentences;

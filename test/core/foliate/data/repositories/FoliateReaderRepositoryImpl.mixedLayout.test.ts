@@ -12,6 +12,7 @@ import {
     PageDirectionEnum,
     type FakeFixedLayoutView,
 } from '../../../../support/FakeFixedLayoutView';
+import { readNextSlotState } from '../../../../support/SlotStates';
 
 /**
  * A book that lays some files out as pages and others as text: each file is
@@ -739,11 +740,11 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             jest.spyOn(textView, 'getBoundingClientRect').mockReturnValue({ width: 1000 } as DOMRect);
             await page.graph.foliatePreloadDataSource.startPreloadNextAsync(0);
             await settleRoundsAsync();
-            const nextState = page.graph.foliatePreloadDataSource.getNextSlotState();
+            const nextState = readNextSlotState(page.graph.foliatePreloadDataSource);
 
             page.graph.foliateReaderRepository.setMaxColumnCount(2);
             await settleRoundsAsync();
-            const states = [nextState, page.graph.foliatePreloadDataSource.getNextSlotState()];
+            const states = [nextState, readNextSlotState(page.graph.foliatePreloadDataSource)];
             const viewAfterRegroup = findViewInViewport();
             await page.graph.flutter.sendGotoAsync('1');
             await settleRoundsAsync();

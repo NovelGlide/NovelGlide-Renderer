@@ -8,7 +8,4 @@ export interface PageNavigationHostListener {
 
     /** Flutter asked to go to [destination] (a CFI, a fraction or an href). */
     onGotoAsync(destination: string): Promise<void>;
-
-    /** Flutter switched the swipe that turns pages on or off. */
-    onGestureEnabled(isEnabled: boolean): void;
 }

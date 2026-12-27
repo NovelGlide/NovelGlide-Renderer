@@ -16,7 +16,7 @@ module.exports = (evn, argv) => {
                 '@src': path.resolve(__dirname, 'src'),
                 '@foliate': path.resolve(__dirname, 'foliate-js'),
             },
-            extensions: ['.tsx', '.ts', '.js'],
+            extensions: ['.ts', '.js'],
         },
         output: {
             path: path.resolve(__dirname, 'dist'),

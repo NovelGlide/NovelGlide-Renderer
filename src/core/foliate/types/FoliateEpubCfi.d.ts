@@ -1,5 +1,4 @@
 declare module '@foliate/epubcfi.js' {
-    export const isCFI: RegExp;
     export function joinIndir(...cfis: string[]): string;
     export function fromRange(range: Range): string;
     export function toRange(doc: Document, parts: unknown): Range;

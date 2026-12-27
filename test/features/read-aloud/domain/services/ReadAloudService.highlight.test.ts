@@ -204,8 +204,8 @@ class FakeReaderView {
 
     readonly renderer: FakeReaderRenderer;
 
-    constructor(private readonly _reader: FakeReader) {
-        this.renderer = new FakeReaderRenderer(_reader);
+    constructor(reader: FakeReader) {
+        this.renderer = new FakeReaderRenderer(reader);
     }
 
     getCFI(index: number, range: Range): string {

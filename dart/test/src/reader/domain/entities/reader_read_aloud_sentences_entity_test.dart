@@ -50,16 +50,4 @@ void main() {
   test('unequal when only isSectionEnd differs', () {
     expect(_build(), isNot(_build(isSectionEnd: false)));
   });
-
-  test('empty has no sentence, starts nothing and ends the section', () {
-    expect(
-      const ReaderReadAloudSentencesEntity.empty(),
-      const ReaderReadAloudSentencesEntity(
-        sentences: <ReaderReadAloudSentenceEntity>[],
-        readFromOffset: 0,
-        isSectionStart: false,
-        isSectionEnd: true,
-      ),
-    );
-  });
 }

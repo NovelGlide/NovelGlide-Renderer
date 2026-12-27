@@ -18,7 +18,6 @@
  * section, no-op collaborator calls that must never throw).
  */
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
-import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
 /** The computed style of a section's root: the width and height of the page-turn stride. */
 class StrideStyle {

@@ -278,9 +278,7 @@ class ReaderWebViewDataSourceImpl implements ReaderWebViewDataSource {
     final Map<String, dynamic> data = jsonDecode(message.message);
 
     if (data['route'] is String) {
-      if (data['route'] != 'debugLog') {
-        LogSystem.debug("Reader: Receive - ${data['route']} ${data['data']}");
-      }
+      LogSystem.debug("Reader: Receive - ${data['route']} ${data['data']}");
 
       final ReaderWebMessageDto message = ReaderWebMessageDto(
         route: data['route'],

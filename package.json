@@ -27,8 +27,6 @@
     "@babel/core": "^7.26.0",
     "@babel/preset-env": "^7.26.0",
     "@babel/preset-typescript": "^7.26.0",
-    "@babel/register": "^7.25.9",
-    "@eslint/compat": "^2.0.3",
     "@eslint/eslintrc": "^3.3.5",
     "@eslint/js": "^9.39.4",
     "@kai-tw/eslint-config": "github:kai-tw/eslint-config#v0.7.0",
@@ -42,7 +40,6 @@
     "css-loader": "^7.1.2",
     "eslint": "^9.39.4",
     "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-airbnb-typescript": "^18.0.0",
     "eslint-plugin-import": "^2.32.0",
     "globals": "^17.4.0",
     "html-webpack-plugin": "^5.6.0",
@@ -52,11 +49,8 @@
     "pinyin-pro": "3.28.1",
     "postcss": "^8.5.34",
     "postcss-nesting": "^13.0.2",
-    "pug": "^3.0.3",
-    "read-excel-file": "9.2.0",
     "sass": "^1.77.8",
     "sass-loader": "^16.0.1",
-    "ts-loader": "^9.5.1",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.56.1",
     "webpack": "^5.93.0",
@@ -73,11 +67,6 @@
   "overrides": {
     "eslint-config-airbnb-base": {
       "eslint": "$eslint"
-    },
-    "eslint-config-airbnb-typescript": {
-      "eslint": "$eslint",
-      "@typescript-eslint/eslint-plugin": "^8.0.0",
-      "@typescript-eslint/parser": "^8.0.0"
     },
     "fast-uri": "^3.1.2"
   }

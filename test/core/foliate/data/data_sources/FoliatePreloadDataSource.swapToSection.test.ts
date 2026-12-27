@@ -21,6 +21,7 @@ import { RoleViews } from '../../../../support/RoleViews';
 import { ReaderPlace } from '../../../../support/ReaderPlace';
 import { UncaughtErrors } from '../../../../support/UncaughtErrors';
 import { HeldViewLoad } from '../../../../support/HeldViewLoad';
+import { readNextSlotState, readPrevSlotState } from '../../../../support/SlotStates';
 
 const originalCreateElement = document.createElement.bind(document);
 jest.spyOn(document, 'createElement').mockImplementation((tag: string) => (
@@ -224,8 +225,8 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(findPlaceOf(active)).toEqual({ section: 4, page: 4 });
         expect(findPlaceOf(prev)).toEqual({ section: 3, page: 4 });
         expect(findPlaceOf(next)).toEqual({ section: 5, page: 1 });
-        expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         for (const flip of flips) {
             expect(flip).not.toHaveBeenCalled();
         }
@@ -240,7 +241,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         await expect(coordinator.swapToSectionAsync(5, buildParagraphOn(1))).resolves.toBe(false);
 
         expect(coordinator.activeView).toBe(active);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         expect(findPlaceOf(active)).toEqual({ section: 4, page: 4 });
     });
 
@@ -252,12 +253,12 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         coordinator.setBookOpener(() => new Promise<FoliateBookFake>(() => undefined));
         // Its book never opens: the slot stays LOADING for the rest of the test.
         coordinator.startPreloadNextAsync(4).catch(() => undefined);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
         await expect(coordinator.swapToSectionAsync(5, buildParagraphOn(1))).resolves.toBe(false);
 
         expect(coordinator.activeView).toBe(active);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         expect(findPlaceOf(active)).toEqual({ section: 4, page: 4 });
     });
 
@@ -275,7 +276,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(coordinator.activeView).toBe(active);
         expect(next.close).toHaveBeenCalledTimes(1);
         expect(next.isConnected).toBe(false);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
     });
 
     it('past a section out of the reading order, the next slot holds the next linear '
@@ -305,11 +306,11 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         await settleAsync();
 
         expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(oldActive);
-        expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(oldActive.renderer!.getContents()[0].doc).toBe(oldActiveDoc);
         expect(oldPrev.close).toHaveBeenCalledTimes(1);
         expect(oldPrev.isConnected).toBe(false);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(findSlotView(FoliateSlotRoleEnum.Next))).toEqual({ section: 6, page: 1 });
         expect(coordinator.getAllLoadedContents().map(({ index }) => index)).toEqual([5, 4, 6]);
     });
@@ -328,17 +329,17 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         const freshPrev = findSlotView(FoliateSlotRoleEnum.Prev);
         expect(freshPrev).not.toBe(oldPrev);
         expect(freshPrev).not.toBe(oldActive);
-        expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
         await settleAsync();
 
         expect(coordinator.activeView).toBe(oldPrev);
         expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(freshPrev);
-        expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(freshPrev)).toEqual({ section: 2, page: 4 });
         expect(freshPrev.renderer!.loads).toEqual([2]);
         expect(findSlotView(FoliateSlotRoleEnum.Next)).toBe(oldActive);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(oldActive)).toEqual({ section: 4, page: 1 });
         expect(oldActive.renderer!.loads).toEqual([4]);
         expect(oldActive.renderer!.getContents()[0].doc).toBe(oldActiveDoc);
@@ -419,7 +420,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
     it('a slot discarded while its section loads is closed only once the load has ended, '
         + 'and its side preloads again', async () => {
         const { view: loading, release } = await openWithLoadingAsync(4, 4, FoliateSlotRoleEnum.Next);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         const uncaught = collectUncaught();
         const active = findSlotView(FoliateSlotRoleEnum.Active);
 
@@ -430,7 +431,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(roles.next).not.toBe(loading);
         expect(roles.prev).not.toBe(loading);
         expect(roles.active).toBe(active);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Idle);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
         expect(loading.getAttribute('data-slot')).not.toBe('active');
         expect(loading.isConnected).toBe(true);
         expect(loading.close).not.toHaveBeenCalled();
@@ -441,7 +442,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(loading.close).toHaveBeenCalledTimes(1);
         expect(loading.isConnected).toBe(false);
         await coordinator.startPreloadNextAsync(8);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(listRoleViews().next)).toEqual({ section: 9, page: 1 });
         uncaught.stop();
         expect(uncaught.errors).toEqual([]);
@@ -464,7 +465,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(loading.isConnected).toBe(false);
         expect(listRoleViews().next).not.toBe(loading);
         await coordinator.startPreloadNextAsync(8);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         uncaught.stop();
         expect(uncaught.errors).toEqual([]);
     });
@@ -472,8 +473,8 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
     it('a takeover discarding the slot on the far side while its section loads returns true, '
         + 'rotates every role, and closes that slot only once its load has ended', async () => {
         const { view: loading, release } = await openWithLoadingAsync(4, 4, FoliateSlotRoleEnum.Prev);
-        expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Loading);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         const uncaught = collectUncaught();
         const oldActive = findSlotView(FoliateSlotRoleEnum.Active);
         const oldNext = listRoleViews().next;
@@ -498,7 +499,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
 
         expect(loading.close).toHaveBeenCalledTimes(1);
         expect(loading.isConnected).toBe(false);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(listRoleViews().next)).toEqual({ section: 6, page: 1 });
         expect(coordinator.getAllLoadedContents().map(({ index }) => index)).toEqual([5, 4, 6]);
         uncaught.stop();
@@ -523,8 +524,8 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         const uncaught = collectUncaught();
         function findStateOf(): string {
             return role === FoliateSlotRoleEnum.Next
-                ? coordinator.getNextSlotState()
-                : coordinator.getPrevSlotState();
+                ? readNextSlotState(coordinator)
+                : readPrevSlotState(coordinator);
         }
         function preloadAsync(): Promise<void> {
             return role === FoliateSlotRoleEnum.Next
@@ -574,8 +575,8 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         const replacement = listRoleViews()[role];
         function findStateOf(): string {
             return role === FoliateSlotRoleEnum.Next
-                ? coordinator.getNextSlotState()
-                : coordinator.getPrevSlotState();
+                ? readNextSlotState(coordinator)
+                : readPrevSlotState(coordinator);
         }
         expect(replacement).not.toBe(failed);
         expect(findStateOf()).toBe(FoliateSlotStateEnum.Ready);
@@ -611,7 +612,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         await settleAsync();
         const discardedSlot = (coordinator as any)._nextSlot;
         expect(discardedSlot.view).toBe(opening);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
         expect(opening.open).toHaveBeenCalledTimes(1);
         expect(opening.renderer).toBeNull();
 
@@ -629,7 +630,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         expect(opening.close).not.toHaveBeenCalled();
         expect(opening.isConnected).toBe(false);
         await coordinator.startPreloadNextAsync(8);
-        expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+        expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
         expect(findPlaceOf(listRoleViews().next)).toEqual({ section: 9, page: 1 });
         uncaught.stop();
         expect(uncaught.errors).toEqual([]);
@@ -784,7 +785,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             const roles = listRoleViews();
             expect(roles.next).toBe(view5);
             expect(view5.getAttribute('data-slot')).toBe('next');
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect([view6, view7, view8]).not.toContain(roles.prev);
             for (const view of [view6, view7, view8]) {
                 expect(view.close).toHaveBeenCalledTimes(1);
@@ -837,7 +838,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             expect(coordinator.activeView).toBe(view6);
             expect(listRoleViews().next).toBe(view7);
             expect(view7.getAttribute('data-slot')).toBe('next');
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(view7.renderer!.loads).toEqual([7]);
             expect(view7.close).not.toHaveBeenCalled();
             const viewsHolding7 = (Array.from(container.children) as Array<FoliateViewFake>)
@@ -870,18 +871,18 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
                 await expect(coordinator.swapToSectionAsync(4, buildParagraphOn(1))).resolves.toBe(true);
 
                 expect(coordinator.activeView).toBe(view4);
-                expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+                expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
                 await settleAsync();
-                expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+                expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
                 expect(findPlaceOf(listRoleViews().next)).toEqual({ section: 5, page: 1 });
-                expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+                expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
                 const prev = listRoleViews().prev;
                 expect(prev.open).not.toHaveBeenCalled();
 
                 await coordinator.startPreloadPrevAsync(4);
 
                 expect(listRoleViews().prev).toBe(prev);
-                expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+                expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
                 expect(findPlaceOf(prev)).toEqual({ section: 3, page: 4 });
             });
 
@@ -900,13 +901,13 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
                 expect(coordinator.activeView).toBe(view4);
                 expect(listRoleViews().next).toBe(view5);
                 expect(view5.renderer!.loads).toEqual([5]);
-                expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+                expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
                 const prev = listRoleViews().prev;
                 expect(prev.open).not.toHaveBeenCalled();
 
                 await coordinator.startPreloadPrevAsync(4);
 
-                expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+                expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
                 expect(findPlaceOf(prev)).toEqual({ section: 3, page: 4 });
             });
         });
@@ -918,11 +919,11 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             await expect(coordinator.swapToSectionAsync(4, buildParagraphOn(1))).resolves.toBe(true);
 
             expect(coordinator.activeView).toBe(view4);
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
             await settleAsync();
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(findPlaceOf(listRoleViews().next)).toEqual({ section: 5, page: 1 });
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
             expect(listRoleViews().prev.open).not.toHaveBeenCalled();
         });
 
@@ -972,7 +973,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             expect(coordinator.activeView).toBe(view5);
             expect(listRoleViews().prev).toBe(view4);
             expect(view4.getAttribute('data-slot')).toBe('prev');
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(view4.renderer!.loads).toEqual([4]);
             expect(view4.close).not.toHaveBeenCalled();
             expect(findVoiceViews()).toEqual([]);
@@ -995,7 +996,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             expect(coordinator.activeView).toBe(view4);
             expect(listRoleViews().prev).toBe(view3);
             expect(view3.getAttribute('data-slot')).toBe('prev');
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(view3.renderer!.loads).toEqual([3]);
             expect(view3.close).not.toHaveBeenCalled();
             for (const view of [view1, view2]) {
@@ -1011,19 +1012,19 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             const view4 = await openWithVoiceViewAsync(2, 4);
             coordinator.startPreloadNextAsync(2).catch(() => undefined);
             await settleAsync();
-            expect(coordinator.getNextSlotState()).toBe(FoliateSlotStateEnum.Loading);
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Loading);
 
             await expect(coordinator.swapToSectionAsync(4, buildParagraphOn(1))).resolves.toBe(true);
 
             expect(coordinator.activeView).toBe(view4);
             expect(listRoleViews().prev).not.toBe(loading);
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
 
             release();
             await settleAsync();
 
             expect(listRoleViews().prev).not.toBe(loading);
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Idle);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
             expect(loading.close).toHaveBeenCalledTimes(1);
             expect(loading.isConnected).toBe(false);
         });
@@ -1053,7 +1054,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
             expect(roles.prev).toBe(view1);
             expect(roles.next).toBe(view3);
             expect(view1.getAttribute('data-slot')).toBe('prev');
-            expect(coordinator.getPrevSlotState()).toBe(FoliateSlotStateEnum.Ready);
+            expect(readPrevSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
             expect(view1.close).not.toHaveBeenCalled();
             for (const view of Object.values(roles)) {
                 expect(view.isConnected).toBe(true);

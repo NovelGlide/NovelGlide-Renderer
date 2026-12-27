@@ -2,7 +2,6 @@ import { LookupWordLanguageEnum } from '@src/features/lookup/domain/entities/Loo
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { buildLookupDocumentRepository, pressLookup, releaseLookup } from '../../../../support/LookupTaps';
-import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
 /**
  * Unit tests for `LookupService` (src/features/lookup/domain/services/LookupService.ts).
@@ -1679,7 +1678,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
     }
 
     /** A document of [text] whose caret falls at [offset], listed by the view with a spy overlayer. */
-    function buildTappableDoc(foliateReaderRepository: FakeLookupReaderRepository, text: string, offset: number): TappedText {
+    function buildTappableDoc(text: string, offset: number): TappedText {
         const doc = document.implementation.createHTMLDocument('test');
         const textNode = doc.createTextNode(text);
         doc.body.appendChild(textNode);
@@ -1693,7 +1692,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a tap before Flutter sets a colour draws the highlight in the neutral grey', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         const { content, add } = new OverlayedContent(doc);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
         const service = buildLookupService(foliateReaderRepository);
@@ -1711,7 +1710,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a pointerup that no pointerdown came before is looked up, not read as the closing of a popover', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
         const service = buildLookupService(foliateReaderRepository);
         service.attachTapListener(doc);
@@ -1739,7 +1738,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         isLookedUp: boolean,
     ) => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
         const service = buildLookupService(foliateReaderRepository);
 
@@ -1752,7 +1751,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('the range of the word runs from where the word starts to where it ends, in the tapped text node', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc, textNode } = buildTappableDoc(foliateReaderRepository, '前漢字後', 1);
+        const { doc, textNode } = buildTappableDoc('前漢字後', 1);
         const { content, add } = new OverlayedContent(doc);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
         findWord.mockResolvedValueOnce(buildZhWord(1, '漢字'));
@@ -1769,7 +1768,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a tap in a document no section of the view holds ends quietly: no error is sent and nothing is logged', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([]);
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         const service = buildLookupService(foliateReaderRepository);
@@ -1783,7 +1782,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('drawing the highlight of a tap first takes the earlier one off every section of the view', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         const tapped = new OverlayedContent(doc);
         const other = new OverlayedContent(document.implementation.createHTMLDocument('other'));
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([other.content, tapped.content]);
@@ -1799,7 +1798,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a section document that is not in a frame (no frame element) sends the rect as it measured', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         Object.defineProperty(doc, 'defaultView', { configurable: true, value: { frameElement: null } });
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
         const service = buildLookupService(foliateReaderRepository);
@@ -1815,7 +1814,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
     it('a fixed-layout page drawn at half size sends the rect as the screen shows it: '
         + 'the local rect scaled, then moved by the frame\'s own position', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         // A frame whose 600 px layout is drawn 300 px wide, at (100, 200).
         Object.defineProperty(doc, 'defaultView', {
             configurable: true,
@@ -1846,7 +1845,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
             getBoundingClientRect: (): DOMRect => new DOMRect(0, 0, boxWidth, 800),
         });
 
-        const shrunk = buildTappableDoc(foliateReaderRepository, '漢', 0).doc;
+        const shrunk = buildTappableDoc('漢', 0).doc;
         Object.defineProperty(shrunk, 'defaultView', {
             configurable: true, value: { frameElement: buildFrame(200) },
         });
@@ -1857,7 +1856,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
 
         mockSend.mockClear();
-        const unscaled = buildTappableDoc(foliateReaderRepository, '漢', 0).doc;
+        const unscaled = buildTappableDoc('漢', 0).doc;
         Object.defineProperty(unscaled, 'defaultView', {
             configurable: true, value: { frameElement: buildFrame(600) },
         });
@@ -1881,7 +1880,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
             await settleAsync();
         };
 
-        const shrunk = buildTappableDoc(foliateReaderRepository, '漢', 0).doc;
+        const shrunk = buildTappableDoc('漢', 0).doc;
         Object.defineProperty(shrunk, 'defaultView', {
             configurable: true, value: { frameElement: buildFrame(200) },
         });
@@ -1890,7 +1889,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.anything());
 
         mockSend.mockClear();
-        const unscaled = buildTappableDoc(foliateReaderRepository, '漢', 0).doc;
+        const unscaled = buildTappableDoc('漢', 0).doc;
         Object.defineProperty(unscaled, 'defaultView', {
             configurable: true, value: { frameElement: buildFrame(600) },
         });
@@ -1901,7 +1900,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a browser that answers the tap with a caret position (not a range) is looked up at that position', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc, textNode } = buildTappableDoc(foliateReaderRepository, '中文', 0);
+        const { doc, textNode } = buildTappableDoc('中文', 0);
         delete (doc as any).caretRangeFromPoint;
         (doc as any).caretPositionFromPoint = jest.fn(() => ({ offsetNode: textNode, offset: 1 }));
         foliateReaderRepository.view.renderer.getContents.mockReturnValue([new FakeLoadedContent(doc, 0)]);
@@ -1915,7 +1914,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
 
     it('a failed lookup pass logs one warning that names the lookup and carries no text of the book', async () => {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
-        const { doc } = buildTappableDoc(foliateReaderRepository, '漢', 0);
+        const { doc } = buildTappableDoc('漢', 0);
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         findWord.mockRejectedValueOnce(new Error('lookup failed'));
         const service = buildLookupService(foliateReaderRepository);

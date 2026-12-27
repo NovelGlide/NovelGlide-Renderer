@@ -248,21 +248,11 @@ describe('ReadingAidService', () => {
         dictionaries.install();
     });
 
-    // ── isEnabled / toggle-off no-op (state-transition) ──────────────────
+    // ── toggle-off no-op (state-transition) ──────────────────────────────
 
-    describe('isEnabled — toggle state and annotateActive no-op when off '
-        + '(state-transition)', () => {
+    describe('annotateActive no-op when off (state-transition)', () => {
 
-        it('service starts with isEnabled = false', () => {
-            const doc = document.implementation.createHTMLDocument('test');
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = buildReadingAidServiceOver(foliateReaderRepository);
-
-            expect(service.isEnabled).toBe(false);
-        });
-
-        it('annotateActive is a no-op when isEnabled = false — '
+        it('annotateActive is a no-op while the aid is off — '
             + 'overlayer.add is never called (state-transition: off)', () => {
             const doc = document.implementation.createHTMLDocument('test');
             const overlayer = makeMockOverlayer();
@@ -272,29 +262,6 @@ describe('ReadingAidService', () => {
             service.annotateActive(foliateReaderRepository.view, doc);
 
             expect(overlayer.add).not.toHaveBeenCalled();
-        });
-
-        it('setReadingAid(enabled=true) sets isEnabled', () => {
-            const doc = document.implementation.createHTMLDocument('test');
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = buildReadingAidServiceOver(foliateReaderRepository);
-
-            expect(service.isEnabled).toBe(false);
-            setReadingAid(new DartReadingAid({ enabled: true }));
-
-            expect(service.isEnabled).toBe(true);
-        });
-
-        it.each([['undefined', undefined], ['a string', 'x'], ['an empty object', {}], ['enabled as the string true', { enabled: 'true' }]])('setReadingAid with %s turns the aid off, as base reads a payload with no true enabled', (_label, payload) => {
-            const doc = document.implementation.createHTMLDocument('test');
-            const service = buildReadingAidServiceOver(makeFoliateReaderRepository(doc, makeMockOverlayer()));
-            setReadingAid(new DartReadingAid({ enabled: true }));
-            expect(service.isEnabled).toBe(true);
-
-            flutterChannelDataSource.receive('setReadingAid', payload);
-
-            expect(service.isEnabled).toBe(false);
         });
     });
 
@@ -313,7 +280,7 @@ describe('ReadingAidService', () => {
 
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
-            const service = buildReadingAidServiceOver(foliateReaderRepository);
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             // Enable the aid.
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'auto' }));
@@ -642,7 +609,7 @@ describe('ReadingAidService', () => {
             doc.body.appendChild(doc.createTextNode('漢字'));
             const contents = [new FakeLoadedContent<unknown>(doc, 0)];
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(null, new FakeReadingAidRenderer(contents)), contents);
-            const service = buildReadingAidServiceOver(foliateReaderRepository);
+            buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true }));
             // Wait for the async pass.
@@ -2988,8 +2955,6 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
             expect(() => service.handlePageChanged()).not.toThrow();
             expect(() => setReadingAid(new DartReadingAid({ enabled: true }))).not.toThrow();
-
-            expect(service.isEnabled).toBe(true);
         });
 
         it('with the aid off, neither a page turn nor annotateActive draws anything', async () => {
@@ -3003,6 +2968,30 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             await settle();
 
             expect(overlayer.add).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['undefined', undefined],
+            ['a string', 'x'],
+            ['an empty object', {}],
+            ['enabled as the string true', { enabled: 'true' }],
+        ])('setReadingAid with %s turns the aid off, as base reads a payload with no true enabled', async (_label, payload) => {
+            const overlayer = makeMockOverlayer();
+            const content = buildContent('<p>漢</p>', overlayer);
+            const foliateReaderRepository = buildReaderRepositoryOver([content]);
+            const service = buildReadingAidServiceOver(foliateReaderRepository);
+            setReadingAid(new DartReadingAid({ enabled: true }));
+            await settle();
+            expect(listReadingsOf(overlayer)).toEqual(['hàn']);
+
+            flutterChannelDataSource.receive('setReadingAid', payload);
+            expect(overlayer.remove.mock.calls.map((call: unknown[]) => call[0]))
+                .toEqual(expect.arrayContaining(listKeysOf(overlayer)));
+
+            service.annotateActive(foliateReaderRepository.view as never, content.doc);
+            await settle();
+
+            expect(listReadingsOf(overlayer)).toEqual(['hàn']);
         });
 
         it('while a live restyle suspends the aid, a page turn draws nothing; once the layout settles the page is drawn', async () => {
@@ -3043,15 +3032,13 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const overlayer = makeMockOverlayer();
             const content = buildContent('<p>漢</p>', overlayer);
             const foliateReaderRepository = buildReaderRepositoryOver([content]);
-            const service = buildReadingAidServiceOver(foliateReaderRepository);
+            buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             expect(overlayer.add).toHaveBeenCalledTimes(1);
             content.overlayer = undefined;
 
             expect(() => setReadingAid(new DartReadingAid({ enabled: false }))).not.toThrow();
-
-            expect(service.isEnabled).toBe(false);
         });
     });
 
