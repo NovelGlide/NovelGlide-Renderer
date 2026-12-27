@@ -59,6 +59,7 @@ describe('ReadingAidService — pageMarksRepainted', () => {
     let service: ReadingAidService;
     /** What was done, in order: a reading drawn, or a route sent. */
     let steps: string[];
+    let errorSpy: jest.SpyInstance;
 
     function buildView(): FakeView {
         const view = new FakeView(layOut('<p>看字</p>', { book: new FakeStyle({ writingMode: 'vertical-rl' }) }).doc);
@@ -74,6 +75,7 @@ describe('ReadingAidService — pageMarksRepainted', () => {
 
     beforeEach(() => {
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockReturnValue(NaN);
+        errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         dictionaries.install();
         dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
@@ -138,6 +140,30 @@ describe('ReadingAidService — pageMarksRepainted', () => {
         await settleAsync();
 
         expect(steps).toEqual([]);
+        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('a book with no page in view yet: not sent', async () => {
+        shown.renderer.getContents = () => [];
+        reader.getAllLoadedContents.mockReturnValue([]);
+
+        setAid();
+        await settleAsync();
+
+        expect(steps).toEqual([]);
+        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('a message that fails to go out is logged', async () => {
+        setAid();
+        await settleAsync();
+        const error = new Error('no channel');
+        channel.sendMock.mockImplementation(() => { throw error; });
+
+        setAid({ toneSandhi: false });
+        await settleAsync();
+
+        expect(errorSpy).toHaveBeenCalledWith(error);
     });
 
     it('the first page, drawn once the dictionary has loaded: sent then, and not for the next page', async () => {
@@ -154,10 +180,32 @@ describe('ReadingAidService — pageMarksRepainted', () => {
         expect(steps).not.toContain('pageMarksRepainted');
     });
 
+    it('the first page beside another document in view: sent, too', async () => {
+        const beside = buildView().content;
+        shown.renderer.getContents = () => [shown.content, beside];
+
+        setAid();
+        await settleAsync();
+
+        expect(steps[steps.length - 1]).toBe('pageMarksRepainted');
+    });
+
     it('a page not in view that waited for the dictionary: not sent', async () => {
         reader.isNodeOnCurrentPage.mockImplementation((node: Node) => node.ownerDocument !== shown.doc);
         setAid();
         const nearby = buildView();
+
+        await service.annotateNearbyViewAsync(nearby as never);
+
+        expect(nearby.overlayer.add).toHaveBeenCalled();
+        expect(steps).toEqual([]);
+    });
+
+    it('a page not in view, while the view in viewport has no renderer: not sent', async () => {
+        reader.isNodeOnCurrentPage.mockImplementation((node: Node) => node.ownerDocument !== shown.doc);
+        setAid();
+        const nearby = buildView();
+        Object.assign(shown, { renderer: undefined });
 
         await service.annotateNearbyViewAsync(nearby as never);
 

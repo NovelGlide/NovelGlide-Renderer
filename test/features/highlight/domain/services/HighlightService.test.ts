@@ -354,6 +354,14 @@ describe('HighlightService — a selection that ends', () => {
         expect(reader.stopNearbyPageWait).toHaveBeenCalledTimes(1);
     });
 
+    it('text selected in one of two documents in view counts', () => {
+        const other = document.implementation.createHTMLDocument();
+        jest.spyOn(view.renderer, 'getContents').mockReturnValue([{ doc: other }, { doc }] as any);
+        (doc.getSelection() as Selection).selectAllChildren(doc.body);
+
+        expect(service.isTextSelected).toBe(true);
+    });
+
     it('a selection that is dropped after Flutter was told of it is reported dismissed once, and a drop with none held says nothing', () => {
         const selection = doc.getSelection() as Selection;
         settleSelection();
