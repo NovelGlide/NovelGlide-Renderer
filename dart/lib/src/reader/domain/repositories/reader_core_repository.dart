@@ -16,7 +16,10 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/spread_mode.dart
 import 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
 
 abstract class ReaderCoreRepository {
-  /// Opens the EPUB file at [bookPath] in the renderer.
+  /// Opens the EPUB file at [bookPath] in the renderer, at [cfi], or else at
+  /// [pageIdentifier]: a file name, which `#` and an element's id may follow.
+  /// Where that file has no such place, the book opens at its first page and
+  /// `onNavigationFailed` tells so.
   Future<void> initialize({
     required String bookPath,
     required SpreadMode spreadMode,

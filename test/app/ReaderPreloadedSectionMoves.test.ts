@@ -861,6 +861,8 @@ describe('the reader page moves with preloaded sections', () => {
 
     it.each([
         ['an id its file lacks', (): string => `${buildSectionIdOf(4)}#gone`],
+        ['an id its file lacks, by the name Dart holds for the file', (): string => 'ch4.xhtml#gone'],
+        ['an id its file lacks, with a `%` in it', (): string => 'ch4.xhtml#50%'],
         ['a stale CFI', (): string => {
             resolveToStaleCfi(4);
             // The start of the file resolves as foliate resolves it.
@@ -877,6 +879,25 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(findPlace()).toEqual({ section: 4, page: 1 });
         expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'loadDone', 'navigationFailed']);
+    });
+
+    it('a goto to a Dart file name and an id asks foliate for the file by its section id', async () => {
+        await openAtAsync(4, 3);
+        findShownView().goTo.mockClear();
+
+        await flutter.sendGotoAsync('ch8.xhtml#p2');
+        await settleAsync();
+
+        expect(findShownView().goTo).toHaveBeenCalledWith(`${buildSectionIdOf(8)}#p2`);
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+    });
+
+    it('a link jump is never matched by file name: an href foliate cannot resolve goes nowhere', async () => {
+        await openAtAsync(4, 3);
+
+        await expect(bridge.gotoAsync('ch8.xhtml#p2', FoliatePageMoveKindEnum.LinkJump)).resolves.toBe(false);
+
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
     });
 
     it('a book opened at a file it does not hold starts at its text, and tells Flutter so once it is open', async () => {

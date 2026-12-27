@@ -42,12 +42,12 @@ export class FoliateSectionHrefDataSource {
 
     /**
      * Whether foliate can take [href] through the `decodeURI` its resolveHref
-     * runs on every href it resolves. A `%` that does not begin an escape
+     * runs on the file part of every href it resolves. A `%` that does not begin an escape
      * (`100%.xhtml`, a Dart name for a file literally called that) cannot.
      */
     isDecodable(href: string): boolean {
         try {
-            decodeURI(href);
+            decodeURI(href.split('#')[0]);
             return true;
         } catch {
             return false;
@@ -76,5 +76,24 @@ export class FoliateSectionHrefDataSource {
             }
         });
         return found;
+    }
+
+    /**
+     * [destination] as an href foliate resolves, when it is a Dart file name
+     * followed by `#` and an anchor; any other destination comes back as it is.
+     * The file becomes its section id, encoded because foliate decodes an href
+     * before it looks the file up.
+     */
+    toFoliateAnchorHref(
+        sections: readonly FoliateSection[],
+        destination: string,
+    ): string {
+        const hash = destination.lastIndexOf('#');
+        const index = hash === -1
+            ? null
+            : this.findSectionIndex(sections, destination.slice(0, hash));
+        return index === null
+            ? destination
+            : encodeURI(sections[index].id) + destination.slice(hash);
     }
 }

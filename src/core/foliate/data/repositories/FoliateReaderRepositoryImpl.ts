@@ -1584,7 +1584,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Moves the view to [destination] (CFI, percentage, or href). Resolves
+     * Moves the view to [requested] (CFI, percentage, or href). Resolves
      * whether the reader landed there. A place missing from its file is found
      * out before the view moves: the reader stays where they are, or, as a
      * book opens ([kind]), starts at the file's first page.
@@ -1595,14 +1595,19 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private async _moveToDestinationAsync(
         kind: FoliatePageMoveKindEnum,
-        destination: string,
+        requested: string,
     ): Promise<boolean> {
-        console.log('[Goto] called, destination:', destination);
-        if (!destination) {
+        console.log('[Goto] called, destination:', requested);
+        if (!requested) {
             console.log('[Goto] FAILED: empty destination');
             return false;
         }
         try {
+            const { book } = this.view;
+            // A link's href is foliate's own already.
+            const destination = kind === FoliatePageMoveKindEnum.LinkJump
+                ? requested
+                : this._foliateSectionHrefDataSource.toFoliateAnchorHref(book.sections, requested);
             const resolved = this._resolveWithFoliate(destination);
             // Check if foliate-js can resolve this target before calling goTo,
             // to avoid console.error noise from failed resolution attempts.
@@ -1641,7 +1646,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // What foliate cannot resolve is a Dart file name: relative to the
             // package document, and decoded where foliate's section ids may
             // still carry an escape.
-            const { book } = this.view;
             const index = this._foliateSectionHrefDataSource.findSectionIndex(
                 book.sections, destination,
             );

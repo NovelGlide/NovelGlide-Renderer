@@ -127,6 +127,37 @@ describe('FoliateSectionHrefDataSource', () => {
         });
     });
 
+    describe('toFoliateAnchorHref', () => {
+        const sections = [
+            new FakeBookSection('OEBPS/ch1.xhtml'),
+            new FakeBookSection('OEBPS/a%26b.xhtml'),
+            new FakeBookSection('OEBPS/c%23.xhtml'),
+            new FakeBookSection('OEBPS/100%.xhtml'),
+        ];
+
+        it.each([
+            ['a file name relative to the package document', 'ch1.xhtml#p2', 'OEBPS/ch1.xhtml#p2'],
+            ['a file name foliate keeps an escape in', 'a&b.xhtml#p2', 'OEBPS/a%2526b.xhtml#p2'],
+            ['a file name with a `#` of its own', 'c#.xhtml#p2', 'OEBPS/c%2523.xhtml#p2'],
+            ['a file name with a `%` of its own', '100%.xhtml#p2', 'OEBPS/100%25.xhtml#p2'],
+            ['a file name and an empty anchor', 'ch1.xhtml#', 'OEBPS/ch1.xhtml#'],
+            ['a section id', 'OEBPS/ch1.xhtml#p2', 'OEBPS/ch1.xhtml#p2'],
+        ])('%s and an anchor: foliate decodes the href to the section id', (_, destination, href) => {
+            expect(sectionHrefResolver.toFoliateAnchorHref(sections, destination)).toBe(href);
+        });
+
+        it.each([
+            ['a file name alone', 'ch1.xhtml'],
+            ['a file name one character longer than another', 'ch1.xhtmlx'],
+            ['a file name with a `#` and no anchor', 'c#.xhtml'],
+            ['a file the book lacks', 'gone.xhtml#p2'],
+            ['a CFI', 'epubcfi(/6/2!/4/2[a#b])'],
+            ['a fraction', '0.5'],
+        ])('%s comes back as it is', (_, destination) => {
+            expect(sectionHrefResolver.toFoliateAnchorHref(sections, destination)).toBe(destination);
+        });
+    });
+
     describe('isDecodable', () => {
         it('[EP]: a name with escapes, or none, can be decoded', () => {
             expect(sectionHrefResolver.isDecodable('第一章.xhtml')).toBe(true);
@@ -137,6 +168,11 @@ describe('FoliateSectionHrefDataSource', () => {
         it('[Boundary]: a `%` that does not begin an escape cannot', () => {
             expect(sectionHrefResolver.isDecodable('100%.xhtml')).toBe(false);
             expect(sectionHrefResolver.isDecodable('100%4.xhtml')).toBe(false);
+            expect(sectionHrefResolver.isDecodable('100%.xhtml#p2')).toBe(false);
+        });
+
+        it('a `%` in the anchor does not matter: foliate never decodes it', () => {
+            expect(sectionHrefResolver.isDecodable('ch1.xhtml#50%')).toBe(true);
         });
     });
 });
