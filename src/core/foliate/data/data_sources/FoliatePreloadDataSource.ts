@@ -16,7 +16,8 @@ import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSigna
  * viewport), `prev` and `next` (off-screen left and right, preloading the
  * sections beside it), up to two voice slots (off-screen, the section a
  * read-aloud voice reads and the one after it, while none of the other
- * three holds it) and at most one temporary view laid out for a read. It
+ * three holds it), at most one temporary view laid out for a read and at most
+ * one nearby slot (off-screen, a second layout of the section in viewport). It
  * exposes the active view as the single source of truth for `FoliateReaderRepositoryImpl`'s
  * bridge handlers, broadcasts the reader's settings to every slot but the
  * temporary view, and swaps a slot into viewport across a section's edge.
@@ -71,6 +72,17 @@ export class FoliatePreloadDataSource {
      * moves on to the next section, that view needs no move.
      */
     private _voiceSlots: FoliatePreloadSlotEntity[] = [];
+
+    /**
+     * A second layout of the section in viewport, kept off-screen so its other
+     * pages can be raised to be photographed while the reader's own stays on
+     * its page. Made by the first page asked for, let go once another section
+     * is in viewport; null while there is none.
+     */
+    private _nearbySlot: FoliatePreloadSlotEntity | null = null;
+
+    /** The slot whose page is raised over the one in viewport; null while none is. */
+    private _raisedSlot: FoliatePreloadSlotEntity | null = null;
 
     /**
      * Most recently broadcast book stylesheet / paginator attributes.
@@ -176,8 +188,8 @@ export class FoliatePreloadDataSource {
     }
 
     /**
-     * Every currently-loaded section across ALL slots (active, prev, next and
-     * voice; not the temporary view), each with its overlayer. The
+     * Every currently-loaded section across ALL slots (active, prev, next,
+     * voice and nearby; not the temporary view), each with its overlayer. The
      * reading-aid clear must reach the off-screen slots too: clearing only
      * the active section leaves a toggled-off
      * overlay lingering on a preloaded chapter until it is navigated back to.
@@ -375,6 +387,163 @@ export class FoliatePreloadDataSource {
         // The view in viewport may have been navigated in place onto a
         // section a voice slot holds.
         this._releaseUnneededVoiceSlots();
+        if (this._nearbySlot !== null && this._nearbySlot.sectionIndex !== key) {
+            this._disposeSlotView(this._nearbySlot);
+            this._nearbySlot = null;
+        }
+    }
+
+    /**
+     * Settles once the slot holding the page [pageOffset] pages on from the one
+     * in viewport has ended its load, starting the nearby slot when the page is
+     * in the section in viewport. Settles at once when nothing is loading.
+     */
+    public async waitForNearbySlotAsync(pageOffset: number): Promise<void> {
+        const slot = this._findSlotOfNearbyPage(pageOffset) ?? this._startNearbySlot();
+        await slot.load?.ended;
+        if (slot === this._nearbySlot && slot.state === FoliateSlotStateEnum.Ready) {
+            await this._copyRootStyleAsync(slot.view);
+        }
+    }
+
+    /**
+     * Gives the document of [view], the second layout, the styles set since on
+     * the root of the one in viewport, such as the room the reading aid keeps at
+     * a vertical page's edge. Without them it can come out with another number
+     * of pages.
+     */
+    private async _copyRootStyleAsync(view: View): Promise<void> {
+        const [nearbyStyle, activeStyle] = [view, this._activeSlot.view]
+            .map(({ renderer }) => renderer.getContents()[0]?.doc.documentElement.style);
+        if (nearbyStyle === undefined || activeStyle === undefined
+            || nearbyStyle.cssText === activeStyle.cssText) {
+            return;
+        }
+        nearbyStyle.cssText = activeStyle.cssText;
+        // foliate has counted the pages again by the second frame.
+        await this._waitForFrameAsync();
+        await this._waitForFrameAsync();
+    }
+
+    /**
+     * Raises the page [pageOffset] pages on from the one in viewport (negative:
+     * back) over it, for a photograph: the reader's own view stays where it is,
+     * unseen but still taking taps, so nothing on it is lost. A page past the
+     * section's edge is the preloaded neighbour's.
+     *
+     * Raises none, so {@link raisedView} stays null, when no READY slot holds
+     * the page, or the slot's pages don't match those in viewport.
+     */
+    public async raiseNearbyPageAsync(pageOffset: number): Promise<void> {
+        const slot = this._findSlotOfNearbyPage(pageOffset);
+        if (slot?.state !== FoliateSlotStateEnum.Ready) return;
+        const { view } = slot;
+        if (!view.isFixedLayout) {
+            const { renderer } = view;
+            this._foliateStaleColumnizeDataSource
+                .recolumnizeIfStale(renderer, renderer.sideProp === 'height');
+        }
+        const page = this._findPageInSlot(slot, pageOffset);
+        const pageCount = this._countPages(view);
+        if (page < 1 || page > pageCount) return;
+        if (!view.isFixedLayout) {
+            // foliate takes a fraction of the way from the first page to the last.
+            const fraction = pageCount === 1 ? 0 : (page - 1) / (pageCount - 1);
+            await view.renderer.goTo({ index: slot.sectionIndex!, anchor: () => fraction });
+            if (view.renderer.page !== page) return;
+        }
+        this._raisedSlot = slot;
+        this._activeSlot.view.toggleAttribute('data-lowered', true);
+        view.toggleAttribute('data-raised', true);
+    }
+
+    /** The view {@link raiseNearbyPageAsync} raised; null while none is. */
+    public get raisedView(): View | null {
+        return this._raisedSlot?.view ?? null;
+    }
+
+    /**
+     * Puts the raised page away and settles once the reader's own page has been
+     * drawn again. A neighbour goes back to the page a turn onto it lands on.
+     */
+    public async hideNearbyPageAsync(): Promise<void> {
+        const slot = this._raisedSlot;
+        if (slot === null) return;
+        this._raisedSlot = null;
+        slot.view.toggleAttribute('data-raised', false);
+        this._activeSlot.view.toggleAttribute('data-lowered', false);
+        // The second layout has no page to go back to, and may be gone by now.
+        const isNeighbour = slot === this._prevSlot || slot === this._nextSlot;
+        if (isNeighbour && !slot.view.isFixedLayout) {
+            const fraction = slot === this._prevSlot ? 1 : 0;
+            await slot.view.renderer.goTo({ index: slot.sectionIndex!, anchor: () => fraction });
+        }
+        // The first frame runs before the page is drawn, the second after it.
+        await this._waitForFrameAsync();
+        await this._waitForFrameAsync();
+    }
+
+    private _waitForFrameAsync(): Promise<void> {
+        return new Promise<void>((resolve) => {
+            requestAnimationFrame(() => resolve());
+        });
+    }
+
+    /** Whether the page [pageOffset] pages on is in the reflowed section in viewport. */
+    private _isPageInActiveSection(pageOffset: number): boolean {
+        const { view } = this._activeSlot;
+        const page = this._readPage(view) + pageOffset;
+        return page >= 1 && page <= this._countPages(view);
+    }
+
+    /**
+     * The slot the page [pageOffset] pages on from the one in viewport is
+     * raised from; null when that is the nearby slot and it isn't started.
+     */
+    private _findSlotOfNearbyPage(pageOffset: number): FoliatePreloadSlotEntity | null {
+        if (this._isPageInActiveSection(pageOffset)) return this._nearbySlot;
+        return Math.sign(pageOffset) === 1 ? this._nextSlot : this._prevSlot;
+    }
+
+    /**
+     * Which page of [slot] is [pageOffset] pages on from the one in viewport.
+     * 0, which no slot has, in a second layout that came out with another
+     * number of pages: its pages are not the reader's.
+     */
+    private _findPageInSlot(slot: FoliatePreloadSlotEntity, pageOffset: number): number {
+        const activeView = this._activeSlot.view;
+        const page = this._readPage(activeView) + pageOffset;
+        const activePageCount = this._countPages(activeView);
+        const slotPageCount = this._countPages(slot.view);
+        if (slot === this._nextSlot) return page - activePageCount;
+        if (slot === this._prevSlot) return page + slotPageCount;
+        return slotPageCount === activePageCount ? page : 0;
+    }
+
+    /** The page of its section [view] stands on, from 1; a fixed-layout spread is one page. */
+    private _readPage(view: View): number {
+        return view.isFixedLayout ? 1 : view.renderer.page;
+    }
+
+    /** How many pages the section [view] holds has. */
+    private _countPages(view: View): number {
+        // The paginator counts an empty page before the text and one after it.
+        return view.isFixedLayout ? 1 : view.renderer.pages - 2;
+    }
+
+    /** Lays the section in viewport out a second time, in the nearby slot. */
+    private _startNearbySlot(): FoliatePreloadSlotEntity {
+        const slot = this._createSlot(FoliateSlotRoleEnum.Nearby);
+        this._nearbySlot = slot;
+        // Not awaited: what shows a page waits on the slot's load. The load
+        // logs its own failure; this catch is the same safety net as the
+        // post-swap spawn's.
+        this._preloadSectionAsync(
+            slot, this._openBookAsync!, this._activeSlot.sectionIndex!, 1,
+        ).catch((e) => {
+            console.warn('[Preload] nearby spawn failed', e);
+        });
+        return slot;
     }
 
     /**
@@ -717,7 +886,8 @@ export class FoliatePreloadDataSource {
         // letting preload complete.
         slot.sectionIndex = targetIndex;
         const layoutEnded = new SharedSignalEntity();
-        const load = new FoliateSlotLoadEntity(layoutEnded.promise);
+        const loadEnded = new SharedSignalEntity();
+        const load = new FoliateSlotLoadEntity(layoutEnded.promise, loadEnded.promise);
         slot.load = load;
         const startTime = performance.now();
 
@@ -754,11 +924,20 @@ export class FoliatePreloadDataSource {
                 this._endFailedSlotRole(slot);
             }
         } finally {
-            // A load that has ended short of READY leaves the slot with no
-            // role: discarded on the way, or failed. Its view goes now.
-            if (slot.state !== FoliateSlotStateEnum.Ready) {
+            if (slot.state === FoliateSlotStateEnum.Ready) {
+                // The styles a document is given as it loads reflow it after
+                // foliate's first layout, and foliate counts its pages again
+                // once its ResizeObserver tells it, which is later in the next
+                // frame than that frame's callbacks.
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => loadEnded.resolve());
+                });
+            } else {
+                // A load that has ended short of READY leaves the slot with no
+                // role: discarded on the way, or failed. Its view goes now.
                 slot.state = FoliateSlotStateEnum.Idle;
                 this._disposeSlotView(slot);
+                loadEnded.resolve();
             }
         }
     }
@@ -1121,13 +1300,16 @@ export class FoliatePreloadDataSource {
             this._invalidateSlot(FoliateSlotRoleEnum.Prev);
         } else if (slot === this._nextSlot) {
             this._invalidateSlot(FoliateSlotRoleEnum.Next);
+        } else if (slot === this._nearbySlot) {
+            this._nearbySlot = null;
         } else {
             this._voiceSlots = this._voiceSlots.filter((voiceSlot) => voiceSlot !== slot);
         }
     }
 
     private _listAllSlots(): FoliatePreloadSlotEntity[] {
-        return [this._activeSlot, this._prevSlot, this._nextSlot, ...this._voiceSlots];
+        const slots = [this._activeSlot, this._prevSlot, this._nextSlot, ...this._voiceSlots];
+        return this._nearbySlot === null ? slots : [...slots, this._nearbySlot];
     }
 
     private _createSlot(role: FoliateSlotRoleEnum): FoliatePreloadSlotEntity {

@@ -175,6 +175,34 @@ describe('FoliateStaleColumnizeDataSource', () => {
         });
     });
 
+    describe('recolumnizeIfStale: whatever section the view holds, each time it is asked', () => {
+        function buildRenderer(size: number, stride: StrideStyle): StaleRenderer {
+            return new StaleRenderer(size, [new StrideContent(1, new StrideDocument(stride))]);
+        }
+
+        it.each([
+            ['narrower by 3 px', 411, 408, 2],
+            ['wider by 3 px', 411, 414, 2],
+            ['narrower by 2 px, within the tolerance', 411, 409, 0],
+            ['wider by 2 px, within the tolerance', 411, 413, 0],
+        ])('a stride %s, asked twice, renders %#', (_name, size, stride, renders) => {
+            const renderer = buildRenderer(size, new StrideStyle(`${stride}px`, '0px'));
+
+            columnizePatcher.recolumnizeIfStale(renderer, false);
+            columnizePatcher.recolumnizeIfStale(renderer, false);
+
+            expect(renderer.render).toHaveBeenCalledTimes(renders);
+        });
+
+        it('vertical-rl compares the height', () => {
+            const renderer = buildRenderer(411, new StrideStyle('411px', '308px'));
+
+            columnizePatcher.recolumnizeIfStale(renderer, true);
+
+            expect(renderer.render).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('recolumnizeActiveIfStale: a section document with no window', () => {
         it('measures nothing and renders nothing, without throwing', () => {
             const detached = { documentElement: new StrideRoot(), defaultView: null };

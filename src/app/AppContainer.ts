@@ -64,6 +64,8 @@ import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services
 import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidZhuyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
 import { ReadingAidPinyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidPinyinToneReader';
+import { NearbyPageService } from '../features/nearby-page/domain/services/NearbyPageService';
+import { NearbyPageHostRepositoryImpl } from '../features/nearby-page/data/repositories/NearbyPageHostRepositoryImpl';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
 import { SearchService } from '../features/search/domain/services/SearchService';
@@ -96,6 +98,8 @@ export interface AppCradle {
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
     readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
+    readonly nearbyPageService: NearbyPageService;
+    readonly nearbyPageHostRepository: NearbyPageHostRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
     readonly readingPositionHostRepository: ReadingPositionHostRepositoryImpl;
     readonly textStyleService: TextStyleService;
@@ -229,6 +233,19 @@ export class AppContainer {
             )).singleton(),
             pageNavigationHostRepository: asFunction(
                 (c: AppCradle) => new PageNavigationHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            nearbyPageService: asFunction((c: AppCradle) => new NearbyPageService(
+                c.nearbyPageHostRepository,
+                c.foliateReaderRepository,
+                c.highlightService,
+                c.searchService,
+                c.readingAidService,
+                c.textMarkService,
+            )).singleton(),
+            nearbyPageHostRepository: asFunction(
+                (c: AppCradle) => new NearbyPageHostRepositoryImpl(
                     c.flutterChannelDataSource,
                 ),
             ).singleton(),
@@ -520,6 +537,7 @@ export class AppContainer {
         const pageNavigationService = container.resolve('pageNavigationService');
         container.resolve('textStyleService');
         container.resolve('columnLayoutService');
+        container.resolve('nearbyPageService');
         const readingPositionService = container.resolve('readingPositionService');
 
         // One listener for each moment of foliate, all set before Flutter is told

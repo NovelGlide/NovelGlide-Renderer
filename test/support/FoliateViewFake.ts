@@ -201,6 +201,11 @@ export class FoliatePaginatorFake {
 
     readonly atStart = false;
 
+    /** The side of the container a page is measured along: its height in a vertical-rl book. */
+    get sideProp(): string {
+        return this._layout.isVerticalRl ? 'height' : 'width';
+    }
+
     /** The section laid out; null before the first one. */
     index: number | null = null;
 
@@ -429,6 +434,9 @@ export class FoliateViewFake extends HTMLElement {
 
     readonly goToFraction = jest.fn();
 
+    // foliate-js `View.getCFI` with no range: the section's own CFI.
+    readonly getCFI = jest.fn((index: number) => `epubcfi(/6/${(index + 1) * 2})`);
+
     // The book's TOC is empty: foliate places no entry at any section.
     readonly getProgressOf = jest.fn(() => ({ tocItem: null, pageItem: null }));
 
@@ -460,11 +468,11 @@ export class FoliateViewFake extends HTMLElement {
     }
 }
 
-customElements.define('fake-foliate-view', FoliateViewFake);
+customElements.define('fake-paged-foliate-view', FoliateViewFake);
 
 /** A new {@link FoliateViewFake}, no book opened in it. */
 export function createFoliateViewFake(): FoliateViewFake {
-    return document.createElement('fake-foliate-view') as FoliateViewFake;
+    return document.createElement('fake-paged-foliate-view') as FoliateViewFake;
 }
 
 /**

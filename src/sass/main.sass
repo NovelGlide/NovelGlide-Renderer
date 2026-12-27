@@ -35,3 +35,19 @@ foliate-view[data-slot="temporary"]
 // of a voice's section judge what is shown by its computed style.
 foliate-view[data-slot="voice"]
   transform: translateX(100%)
+
+// A second layout of the section in viewport, off-screen until one of its
+// pages is raised to be photographed.
+foliate-view[data-slot="nearby"]
+  transform: translateX(100%)
+
+// The page being photographed, in viewport over the reader's own. The page is
+// transparent, so the reader's own is not drawn meanwhile; it still takes the
+// taps, which the raised one lets through.
+foliate-view[data-raised]
+  transform: none
+  z-index: 1
+  pointer-events: none
+
+foliate-view[data-lowered]
+  opacity: 0

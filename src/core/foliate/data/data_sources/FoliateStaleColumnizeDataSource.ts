@@ -78,25 +78,28 @@ export class FoliateStaleColumnizeDataSource {
 
         // Compare the section's laid-out stride (width horizontally, height in
         // vertical-rl) against the live container width on the same axis.
-        const { renderer } = view;
-        const stride = this._measureStride(renderer, isVerticalRl);
-        const container = renderer.size;
-        // Bail on unmeasurable geometry rather than comparing against NaN.
-        if (!Number.isFinite(stride) || !Number.isFinite(container)) {
-            return;
-        }
-
-        // Re-columnize only on a real mismatch. The >2px tolerance sits well below
-        // the smallest observed stale gap (tens–hundreds px — the settle bug is
-        // proportional, ~25% narrow) and above the sub-px slack of reading back the
-        // inline `documentElement.style` width foliate's own `expand()` just wrote.
         // The reentrant setState is benign:
         // render()'s own relocate re-enters `_onRelocate` synchronously; the
         // section check blocks recursion, page fields converge (call #2
         // completes first), the reading-aid redraw is idempotent-per-page, and
         // the host's persist is last-wins on an unchanged CFI (the fraction
         // self-heals next turn).
-        if (Math.abs(stride - container) > 2) {
+        this.recolumnizeIfStale(view.renderer, isVerticalRl);
+    }
+
+    /**
+     * Re-columnizes the section [renderer] holds when it was laid out for
+     * another width than its container has now, whatever section it is: asked
+     * before a page of an off-screen view is shown.
+     */
+    recolumnizeIfStale(renderer: Paginator, isVerticalRl: boolean): void {
+        // The >2px tolerance sits well below the smallest observed stale gap
+        // (tens–hundreds px — the settle bug is proportional, ~25% narrow) and
+        // above the sub-px slack of reading back the inline
+        // `documentElement.style` width foliate's own `expand()` just wrote.
+        // Geometry that can't be measured is NaN, which is never past it.
+        const stride = this._measureStride(renderer, isVerticalRl);
+        if (Math.abs(stride - renderer.size) > 2) {
             renderer.render();
         }
     }

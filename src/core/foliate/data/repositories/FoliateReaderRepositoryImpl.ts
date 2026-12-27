@@ -6,6 +6,7 @@ import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateSta
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
+import { FoliateNearbyPageEntity } from '../../domain/entities/FoliateNearbyPageEntity';
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
@@ -17,6 +18,7 @@ import { FoliateRegroupError } from '../../domain/exceptions/FoliateRegroupError
 import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
 import type { FoliateBook } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
+import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignalEntity';
 import bookContentCss from '../../../../sass/book-content.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
@@ -91,6 +93,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** A voice's moves, one at a time: one taken over while it waits never starts. */
     private readonly _voiceMoveMutex: FoliateMutexEntity = new FoliateMutexEntity();
 
+    /**
+     * Ends the wait of a nearby page still being laid out, once a page move is
+     * asked for or the page is no longer wanted; null while none waits.
+     */
+    private _nearbyPageWaitEnd: SharedSignalEntity | null = null;
+
     private _currentContentDoc: Document | null = null;
     private _chapterCurrentPage: number = 0;
     private _chapterTotalPage: number = 0;
@@ -151,6 +159,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * asked about before its view is the one in viewport.
      */
     private readonly _documentSectionIndexes: WeakMap<Document, number> = new WeakMap();
+
+    /** The view each loaded document is in, recorded with its section. */
+    private readonly _documentViews: WeakMap<Document, View> = new WeakMap();
 
     /** The column count `setMaxColumnCount` last set; null before Flutter has set one. */
     private _requestedColumnCount: number | null = null;
@@ -581,6 +592,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _onLoad(e: Event): void {
         const { doc, index } = (e as CustomEvent<LoadDetail>).detail;
         this._documentSectionIndexes.set(doc, index);
+        this._documentViews.set(doc, e.currentTarget as View);
         // A file laid out to decide the page direction loads before the view
         // in viewport has a book: no listener is told of it.
         if (this.view.book === undefined) return;
@@ -1318,6 +1330,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (isPending) {
             this._pendingTurnCount++;
         }
+        this._endNearbyPageWait();
         await this._pageMoveMutex.lockAsync();
         let isTold = !isOpening;
         try {
@@ -1335,6 +1348,69 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._notifyNavigationLanded();
             }
         }
+    }
+
+    async showNearbyPageAsync(pageOffset: number): Promise<FoliateNearbyPageEntity | null> {
+        const waitEnd = new SharedSignalEntity();
+        this._nearbyPageWaitEnd = waitEnd;
+        // Outside the lock: laying a section out takes far longer than a page
+        // turn may wait.
+        await Promise.race([
+            this._foliatePreloadDataSource.waitForNearbySlotAsync(pageOffset),
+            waitEnd.promise,
+        ]);
+        if (this._nearbyPageWaitEnd !== waitEnd || this._pageMoveMutex.isLocked) {
+            return null;
+        }
+        this._nearbyPageWaitEnd = null;
+        await this._pageMoveMutex.lockAsync();
+        try {
+            await this._foliatePreloadDataSource.raiseNearbyPageAsync(pageOffset);
+        } finally {
+            if (this._foliatePreloadDataSource.raisedView === null) {
+                this._pageMoveMutex.release();
+            }
+        }
+        const view = this._foliatePreloadDataSource.raisedView;
+        return view === null ? null : this._buildNearbyPage(view);
+    }
+
+    async hideNearbyPageAsync(): Promise<void> {
+        this._endNearbyPageWait();
+        if (this._foliatePreloadDataSource.raisedView === null) {
+            return;
+        }
+        const hidden = this._foliatePreloadDataSource.hideNearbyPageAsync();
+        // The page is put away by now. Page moves don't wait for the frames
+        // after it: none comes while the app is in the background, where a
+        // voice still turns the pages.
+        this._pageMoveMutex.release();
+        await hidden;
+    }
+
+    private _endNearbyPageWait(): void {
+        this._nearbyPageWaitEnd?.resolve();
+        this._nearbyPageWaitEnd = null;
+    }
+
+    /**
+     * What is told of the page [view], raised, stands on, as it will be told
+     * once the reader has turned there: a pair of fixed-layout pages by its
+     * first one (gotcha #43). foliate lists the left one first, which is the
+     * second in a book read right to left.
+     */
+    private _buildNearbyPage(view: View): FoliateNearbyPageEntity {
+        const index = Math.min(...view.renderer.getContents().map((content) => content.index));
+        const place = view.isFixedLayout
+            ? this._foliateFixedLayoutDataSource.findPlace(
+                view.book, index, this._fixedLayoutChapterStarts, null,
+            )
+            : null;
+        return new FoliateNearbyPageEntity(
+            view,
+            view.getCFI(index),
+            place?.chapterCurrentPage ?? view.renderer.page,
+        );
     }
 
     /** Whether a move of [kind] turns one page, and so has no destination. */
@@ -1795,7 +1871,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Check whether a text node belongs to the currently visible page.
+     * Check whether a text node belongs to the page its view stands on: the
+     * visible one in the view in viewport, or the one a preload slot is on.
      *
      * The paginator expands the iframe to fit all pages, so the iframe
      * viewport spans every column. This method uses the paginator's
@@ -1805,7 +1882,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * column.
      */
     isNodeOnCurrentPage(node: Node): boolean {
-        return this.isRectOnCurrentPage(this._readNodeRect(node));
+        const view = this._documentViews.get(node.ownerDocument!) ?? this.view;
+        return this._isRectOnPageOf(view, this._readNodeRect(node));
     }
 
     /** [node]'s bounding box, in its document's own space. */
@@ -1817,16 +1895,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** Whether [rect] (in section content space) overlaps the visible page column. */
     isRectOnCurrentPage(rect: DOMRect): boolean {
+        return this._isRectOnPageOf(this.view, rect);
+    }
+
+    /** Whether [rect], in the space of a section [view] holds, is on the page it stands on. */
+    private _isRectOnPageOf(view: View, rect: DOMRect): boolean {
         // A fixed-layout page is one section laid out whole, and a pair shows
         // both its pages: whatever is laid out is on the page.
-        if (this.isFixedLayout) {
+        if (view.isFixedLayout) {
             return true;
         }
-        const { renderer } = this.view;
+        const { renderer } = view;
         const pageEnd = renderer.start;
         const pageStart = pageEnd - renderer.size;
+        const isVertical = view === this.view
+            ? this._isVerticalRl
+            : renderer.sideProp === 'height';
 
-        if (this._isVerticalRl) {
+        if (isVertical) {
             return rect.height > 0
                 && rect.bottom > pageStart
                 && rect.top < pageEnd;

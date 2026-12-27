@@ -2,17 +2,34 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { SearchExcerpt, SearchResult, View } from '@foliate/view.js';
 
+import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import type { FoliateSearchSubitem } from '../../../../core/foliate/types/FoliateSearchSubitem';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import { SearchNearbyMarksEntity } from '../entities/SearchNearbyMarksEntity';
 import { SearchResultEntity } from '../entities/SearchResultEntity';
 import type { SearchHostRepository } from '../repositories/SearchHostRepository';
 
 const SEARCH_PREFIX = 'foliate-search:';
 
+/** How the current match is filled. */
+const CURRENT_MATCH_OPTIONS = { color: 'orange' };
+
+const NO_CFIS: ReadonlySet<string> = new Set();
+
 export class SearchService {
     private _currentCfi: string | null = null;
     private _searchController: AbortController | null = null;
     private _pendingRetryTimer: number | null = null;
+
+    /**
+     * The CFIs of the matches marked in each view. foliate outlines those of a
+     * search as it finds them, in the view the search ran in alone; the ones
+     * the reader picked are marked in whichever view was in viewport then.
+     */
+    private readonly _markedCfis = new WeakMap<View, Set<string>>();
+
+    /** The marks drawn on each off-screen view by {@link drawOnNearbyView}. */
+    private readonly _nearbyMarks = new WeakMap<View, SearchNearbyMarksEntity>();
 
     constructor(
         private readonly _searchHostRepository: SearchHostRepository,
@@ -41,6 +58,8 @@ export class SearchService {
         this._searchController = controller;
         const { signal } = controller;
         const results: SearchResultEntity[] = [];
+        const markedCfis = new Set<string>();
+        this._markedCfis.set(view, markedCfis);
 
         try {
             for await (const result of view.search({ query: q })) {
@@ -52,6 +71,7 @@ export class SearchService {
                 }
                 for (const item of this._listSubitems(result)) {
                     results.push(new SearchResultEntity(item.cfi, this._joinExcerpt(item.excerpt)));
+                    markedCfis.add(item.cfi);
                 }
             }
         } catch (e) {
@@ -63,10 +83,12 @@ export class SearchService {
             // there: the Dart side reduces the message to its type name, and
             // the cause stays in the device console.
             console.error('[SearchService] whole-book search failed:', e);
+            this._searchHostRepository.sendPageMarksRepainted();
             this._searchHostRepository.sendSearchFailed();
             return;
         }
 
+        this._searchHostRepository.sendPageMarksRepainted();
         this._searchHostRepository.sendSearchResultList(results);
     }
 
@@ -104,13 +126,15 @@ export class SearchService {
         // Draw the new current match with a filled highlight.
         this._currentCfi = cfi;
         const isHighlightDrawn = await this._redrawSearchAnnotationAsync(
-            view, cfi, Overlayer.highlight, { color: 'orange' },
+            view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
         );
 
         // If the highlight failed (chapter not loaded yet), retry with
         // a short delay. The goto async operation typically completes
         // within ~100ms, after which the overlayer is ready.
-        if (!isHighlightDrawn) {
+        if (isHighlightDrawn) {
+            this._searchHostRepository.sendPageMarksRepainted();
+        } else {
             console.log('[SearchService] Highlight deferred — will retry');
             this._retryHighlight(view, cfi, 0);
         }
@@ -132,9 +156,11 @@ export class SearchService {
             }
             console.log('[SearchService] retry attempt', attempt + 1);
             const isHighlightDrawn = this._redrawSearchAnnotationSync(
-                view, cfi, Overlayer.highlight, { color: 'orange' },
+                view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
             );
-            if (!isHighlightDrawn && attempt + 1 < maxAttempts) {
+            if (isHighlightDrawn) {
+                this._searchHostRepository.sendPageMarksRepainted();
+            } else if (attempt + 1 < maxAttempts) {
                 this._retryHighlight(view, cfi, attempt + 1);
             }
         }, delay);
@@ -176,6 +202,7 @@ export class SearchService {
         overlayer.remove(key);
         const range = doc ? (anchor as (doc: Document) => Range)(doc) : anchor as Range;
         overlayer.add(key, range, drawFn, options);
+        this._noteMarked(view, cfi);
         console.log('[SearchService] retry SUCCESS, cfi:', cfi);
         return true;
     }
@@ -213,8 +240,14 @@ export class SearchService {
         overlayer.remove(key);
         const range = doc ? (anchor as (doc: Document) => Range)(doc) : anchor as Range;
         overlayer.add(key, range, drawFn, options);
+        this._noteMarked(view, cfi);
         console.log('[SearchService] redraw SUCCESS, cfi:', cfi);
         return true;
+    }
+
+    private _noteMarked(view: View, cfi: string): void {
+        const markedCfis = this._markedCfis.get(view) ?? new Set<string>();
+        this._markedCfis.set(view, markedCfis.add(cfi));
     }
 
     /**
@@ -225,6 +258,58 @@ export class SearchService {
         console.log('[SearchService] clearSearch called');
         this._cancelPendingRetry();
         this._currentCfi = null;
+        this._markedCfis.delete(view);
         view.clearSearch();
+        this._searchHostRepository.sendPageMarksRepainted();
+    }
+
+    /**
+     * Marks the matches on [view], an off-screen one about to be photographed,
+     * as they are marked in viewport: a second layout of the section in
+     * viewport takes that section's marks, and any other view none, as foliate
+     * gives it none when the reader turns to it.
+     */
+    drawOnNearbyView(view: View): void {
+        const [content] = view.renderer.getContents();
+        const { overlayer } = content;
+        const cfis = this._findMarkedInViewport(content.index);
+        const marks = new SearchNearbyMarksEntity(cfis, cfis.size, this._currentCfi);
+        const drawnMarks = this._nearbyMarks.get(view);
+        if (overlayer !== undefined && !marks.isSameAs(drawnMarks)) {
+            for (const cfi of drawnMarks?.cfis ?? []) {
+                overlayer.remove(`${SEARCH_PREFIX}${cfi}`);
+            }
+            this._drawMatches(view, content, overlayer, cfis);
+            this._nearbyMarks.set(view, marks);
+        }
+    }
+
+    /** The matches marked in viewport, none unless it shows section [index]. */
+    private _findMarkedInViewport(index: number): ReadonlySet<string> {
+        const { view } = this._foliateReaderRepository;
+        const isInViewport = view.renderer.getContents()[0].index === index;
+        return (isInViewport ? this._markedCfis.get(view) : undefined) ?? NO_CFIS;
+    }
+
+    /** Marks those of [cfis] that are in the section [view] holds, [content]. */
+    private _drawMatches(
+        view: View,
+        { index, doc }: FoliateLoadedContent,
+        overlayer: Overlayer,
+        cfis: ReadonlySet<string>,
+    ): void {
+        for (const cfi of cfis) {
+            const resolved = view.resolveNavigation(cfi);
+            if (resolved?.index === index) {
+                const range = (resolved.anchor as (d: Document) => Range)(doc);
+                const isCurrent = cfi === this._currentCfi;
+                overlayer.add(
+                    `${SEARCH_PREFIX}${cfi}`,
+                    range,
+                    isCurrent ? Overlayer.highlight : Overlayer.outline,
+                    isCurrent ? CURRENT_MATCH_OPTIONS : {},
+                );
+            }
+        }
     }
 }

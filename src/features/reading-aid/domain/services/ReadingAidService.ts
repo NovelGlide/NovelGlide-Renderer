@@ -83,7 +83,8 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * Windowed to the active section's CURRENT page (`_drawVisible` →
  * `isNodeOnCurrentPage`), keyed per (doc, page) so a repeat is a no-op:
  * `ReaderActiveSectionLoadedService` draws the first page, `ReaderPageChangedService`
- * redraws on each page turn, and off-screen preload siblings are never drawn.
+ * redraws on each page turn, and an off-screen view is drawn only for a
+ * photograph of its page (`annotateNearbyViewAsync`).
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
  * is loaded the first time it is needed, same-origin from the reader server;
@@ -119,6 +120,10 @@ export class ReadingAidService {
     // for. Windowing draws only the active section's visible page; a repeat call
     // for the same page is a no-op, and a page turn redraws. Absence = not drawn.
     private _pageKeyByDoc: WeakMap<Document, string> = new WeakMap();
+
+    // The last draw started in each document, which a nearby page is not shown
+    // before the end of. Weak, as above.
+    private readonly _annotationByDoc = new WeakMap<Document, Promise<void>>();
 
     // The readings last drawn on each document's page, so eviction can
     // target only this section's readings (and the previous page's, on a
@@ -346,7 +351,7 @@ export class ReadingAidService {
     }
 
     /**
-     * Draw readings for the active view's current section. No-op when the
+     * Draw readings for the page [view] stands on, in its section [doc]. No-op when the
      * aid is off or this document was already annotated for the current
      * toggle generation.
      */
@@ -356,6 +361,17 @@ export class ReadingAidService {
         if (content?.overlayer) {
             this._drawVisible(doc, content.overlayer, content.index, view.renderer.page);
         }
+    }
+
+    /**
+     * Draws the readings of the page [view] stands on, one near the page in
+     * viewport about to be photographed, and settles once they are drawn. When
+     * the reader turns to that page they are there already.
+     */
+    async annotateNearbyViewAsync(view: View): Promise<void> {
+        const [{ doc }] = view.renderer.getContents();
+        this.annotateActive(view, doc);
+        await this._annotationByDoc.get(doc);
     }
 
     /**
@@ -373,9 +389,9 @@ export class ReadingAidService {
     }
 
     /**
-     * Draw readings for the ACTIVE section's currently-visible page only —
-     * windowed so the overlay stays ~one page regardless of chapter length, and
-     * off-screen preload siblings are never drawn. Idempotent per (doc, page):
+     * Draw readings for the page a view stands on only — windowed so the
+     * overlay stays ~one page regardless of chapter length. An off-screen view
+     * is drawn only for a photograph of its page. Idempotent per (doc, page):
      * a repeat call for the same page short-circuits. A page turn / toggle draws
      * the new page after `_clearDoc` evicts the old one.
      */
@@ -396,11 +412,18 @@ export class ReadingAidService {
         }
         const pageKey = `${activeIndex}:${page}`;
         if (this._pageKeyByDoc.get(doc) === pageKey) {
+            // foliate may have laid the section out again since, as it does when
+            // a view is swapped into viewport.
+            this._reserveVerticalEdge(
+                doc, this._readingAidDocumentRepository.readWritingMode(doc),
+            );
             return;
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        this._annotateDocAsync(doc, overlayer).catch(() => this._reportAnnotateError());
+        const annotation = this._annotateDocAsync(doc, overlayer)
+            .catch(() => this._reportAnnotateError());
+        this._annotationByDoc.set(doc, annotation);
     }
 
     /** Remove just this doc's reading overlays (leaves highlights untouched). */
@@ -622,7 +645,7 @@ export class ReadingAidService {
     }
 
     /**
-     * Windowed: only nodes on the active view's CURRENT page — bounds the
+     * Windowed: only nodes on the page [doc]'s view stands on — bounds the
      * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
      * on page turn by `handlePageChanged`. Only text the reader can see on
      * that page is annotated, judged on the layout of this pass: a

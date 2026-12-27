@@ -262,3 +262,4 @@ the next number here and there, and delete both for code that's gone.
 45. A touch on the margins never reaches a section's document
 46. foliate turns the page under a selection
 47. foliate's hit test answers the drawing on top, whoever drew it
+48. A page is photographed only while it is on screen
