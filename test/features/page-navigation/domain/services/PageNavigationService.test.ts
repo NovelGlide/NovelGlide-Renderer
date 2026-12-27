@@ -104,8 +104,8 @@ describe('PageNavigationService', () => {
         expect(page.listSentOf('jumpEnded')).toEqual([['jumpEnded']]);
     });
 
-    it('tellNavigationFailed sends navigationFailed, for the book-open service to ask once the book is open', () => {
-        page.graph.pageNavigationService.tellNavigationFailed();
+    it('sendNavigationFailed sends navigationFailed, for the book-open service to ask once the book is open', () => {
+        page.graph.pageNavigationService.sendNavigationFailed();
 
         expect(page.listSentOf('navigationFailed')).toEqual([['navigationFailed']]);
     });

@@ -779,6 +779,234 @@ describe('the reader page moves with preloaded sections', () => {
         expect(routes.indexOf('navigationLanded')).toBeLessThan(routes.indexOf('jumpEnded'));
     });
 
+    it.each([
+        ['a goto', 'on a page turned to', (href: string): Promise<unknown> => flutter.sendGotoAsync(href), 3, 'turnPageForwardAsync', 4],
+        ['a tapped link', 'on a page turned to', (href: string): Promise<unknown> => (
+            findShownView().clickLink(findLinkInView(href), href)), 3, 'turnPageForwardAsync', 4],
+        ['a goto', 'after turning back into the section before', (href: string): Promise<unknown> => (
+            flutter.sendGotoAsync(href)), 1, 'turnPageBackwardAsync', 3],
+    ] as const)('%s to a place another section hides, %s, lands on that section\'s first page, and the '
+        + 'next turn goes on from there', async (_label, _when, jumpAsync, page, turn, section) => {
+        await openAtAsync(4, page);
+        await bridge[turn]();
+        await settleAsync();
+        expect(findPlace()).toEqual({ section, page: 4 });
+        findShownView().renderer!.hideEveryPlace();
+        const from = sendCount();
+
+        await jumpAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 1 });
+        expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(8), chapterCurrentPage: 1 });
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(8, 1)]);
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+
+        await bridge.turnPageForwardAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+    });
+
+    /** Every route sent since [from] that tells how a jump, or a book's opening, went. */
+    function listOutcomesSince(from: number): string[] {
+        return listSentSince(from).map(([route]) => route as string)
+            .filter((route) => ['loadDone', 'navigationFailed', 'navigationLanded', 'jumpEnded'].includes(route));
+    }
+
+    /** A place whose text the file no longer holds: foliate's anchor for a stale CFI throws. */
+    function resolveToStaleCfi(index: number): void {
+        findShownView().resolveNavigation.mockReturnValue({
+            index,
+            anchor: () => { throw new Error('no such node'); },
+        } as never);
+    }
+
+    it.each([
+        ['a goto to an id another section lacks', (): Promise<unknown> => (
+            flutter.sendGotoAsync(`${buildSectionIdOf(8)}#gone`))],
+        ['a goto to an id the section in view lacks', (): Promise<unknown> => (
+            flutter.sendGotoAsync(`${buildSectionIdOf(4)}#gone`))],
+        ['a goto to a stale CFI', (): Promise<unknown> => {
+            resolveToStaleCfi(8);
+            return flutter.sendGotoAsync(buildCfiOf(8, 99));
+        }],
+        ['a tapped link to an id another section lacks', (): Promise<unknown> => (
+            findShownView().clickLink(findLinkInView('ch8.xhtml#gone'), `${buildSectionIdOf(8)}#gone`))],
+        ['a tapped link to a file the book does not hold', (): Promise<unknown> => (
+            findShownView().clickLink(findLinkInView('nowhere.xhtml'), 'nowhere.xhtml'))],
+    ])('%s never moves the view, and tells Flutter so once, before the jump ends', async (_label, jumpAsync) => {
+        await openAtAsync(4, 3);
+        findShownView().renderer!.goTo.mockClear();
+        const from = sendCount();
+
+        await jumpAsync();
+        await settleAsync();
+
+        expect(findShownView().renderer!.goTo).not.toHaveBeenCalled();
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'navigationFailed', 'jumpEnded']);
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
+    });
+
+    it('a tapped link that reaches its target is not told as failed', async () => {
+        await openAtAsync(4, 3);
+        const from = sendCount();
+
+        await findShownView().clickLink(findLinkInView('ch8.xhtml#p2'), `${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'jumpEnded']);
+    });
+
+    it.each([
+        ['an id its file lacks', (): string => `${buildSectionIdOf(4)}#gone`],
+        ['a stale CFI', (): string => {
+            resolveToStaleCfi(4);
+            // The start of the file resolves as foliate resolves it.
+            findShownView().goTo.mockImplementation((target: unknown) => (
+                findShownView().renderer!.goTo({ index: target })) as never);
+            return buildCfiOf(4, 99);
+        }],
+    ])('a book opened at %s starts at that file\'s first page, and tells Flutter so once it is '
+        + 'open', async (_label, findDestination) => {
+        const from = sendCount();
+
+        await flutter.sendMainAsync({ destination: findDestination() });
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 4, page: 1 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'loadDone', 'navigationFailed']);
+    });
+
+    it('a book opened at a file it does not hold starts at its text, and tells Flutter so once it is open', async () => {
+        const from = sendCount();
+
+        await flutter.sendMainAsync({ destination: 'nowhere.xhtml' });
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 0, page: 1 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'loadDone', 'navigationFailed']);
+    });
+
+    it('a goto into a file that was refused, parsed as a blank page, goes there: the failed load is told by itself', async () => {
+        await openAtAsync(4, 3);
+        const { createDocument } = findShownView().book!.sections[8];
+        (createDocument as jest.Mock).mockResolvedValue(document.implementation.createHTMLDocument(''));
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#gone`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 1 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'jumpEnded']);
+    });
+
+    it('a goto to an id an SVG page lacks leaves the reader on their page, and is logged as a missing place', async () => {
+        await openAtAsync(4, 3);
+        const { createDocument } = findShownView().book!.sections[8];
+        (createDocument as jest.Mock).mockResolvedValue(
+            new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml'),
+        );
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#gone`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+        expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'navigationFailed', 'jumpEnded']);
+        expect(consoleSpies[0]).toHaveBeenCalledWith('[Goto] FAILED: the place is missing from its file');
+    });
+
+    it('a goto to a CFI that names only a file, as a fixed-layout page\'s own does, never parses it and goes there', async () => {
+        await openAtAsync(4, 3);
+        // foliate throws for it: no step of the path is left inside the file.
+        resolveToStaleCfi(8);
+        findShownView().goTo.mockClear();
+        findShownView().goTo.mockResolvedValue(undefined as never);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync('epubcfi(/6/18)');
+        await settleAsync();
+
+        expect(findShownView().book!.sections[8].createDocument).not.toHaveBeenCalled();
+        expect(findShownView().goTo).toHaveBeenCalledWith('epubcfi(/6/18)');
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+    });
+
+    it.each([
+        ['has no way to be parsed', undefined],
+        ['is no markup, or fails to load', async (): Promise<Document> => {
+            throw new TypeError('image/png');
+        }],
+        ['isn\'t valid XHTML, and parses only up to the error', async (): Promise<Document> => (
+            new DOMParser().parseFromString('<html><body><p>a&nbsp;</p><p id="p2"/></body></html>', 'application/xhtml+xml'))],
+    ])('a goto into a file that %s goes there', async (_label, createDocument) => {
+        await openAtAsync(4, 3);
+        Object.assign(findShownView().book!.sections[8], { createDocument });
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 8, page: 2 });
+    });
+
+    it('a goto that foliate resolves to a file alone goes there, though its destination names a place', async () => {
+        await openAtAsync(4, 3);
+        findShownView().resolveNavigation.mockReturnValue({ index: 8 } as never);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace().section).toBe(8);
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+    });
+
+    it('a goto to a stale CFI logs why its place can\'t be found', async () => {
+        await openAtAsync(4, 3);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        resolveToStaleCfi(8);
+
+        await flutter.sendGotoAsync(buildCfiOf(8, 99));
+        await settleAsync();
+
+        expect(warn).toHaveBeenCalledWith('[Goto] the place can\'t be found:', new Error('no such node'));
+    });
+
+    it('a goto to a missing place while no section shows does not move to the start of the book', async () => {
+        await openAtAsync(4, 3);
+        const { renderer } = findShownView();
+        jest.spyOn(renderer!, 'getContents').mockReturnValue([]);
+        renderer!.goTo.mockClear();
+
+        await flutter.sendGotoAsync('nowhere.xhtml');
+        await settleAsync();
+
+        expect(renderer!.goTo).not.toHaveBeenCalled();
+    });
+
+    it('a goto to a place the section in view hides leaves the reader on their page', async () => {
+        await openAtAsync(4, 3);
+        findShownView().renderer!.hideEveryPlace();
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(4)}#p1`);
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+        expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 3)]);
+    });
+
+    it('a book opened at a place goes there in one move, with no section in view to leave', async () => {
+        const view = findShownView();
+
+        await openAtAsync(4, 3);
+
+        expect(view.renderer!.goTo).toHaveBeenCalledTimes(1);
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
+    });
+
     it('a jump on its way is not a page move: the voices see no page moving', async () => {
         await openAtAsync(4, 2);
         const release = findShownView().renderer!.holdNextMove();
@@ -786,7 +1014,7 @@ describe('the reader page moves with preloaded sections', () => {
         const jump = flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
         await settleAsync();
 
-        expect(findShownView().goTo).toHaveBeenCalledWith(`${buildSectionIdOf(8)}#p2`);
+        expect(findShownView().renderer!.goTo).toHaveBeenLastCalledWith({ index: 8 });
         expect(bridge.isPageMoving).toBe(false);
         release();
         await jump;
@@ -996,7 +1224,7 @@ describe('the reader page moves with preloaded sections', () => {
         + 'jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        active.goTo.mockRejectedValueOnce(new Error('section refused'));
+        active.renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
         const a = findLinkInView('ch8.xhtml#p2');
         spyOnConsoleError().mockClear();
         const from = sendCount();
@@ -1049,13 +1277,14 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(spyOnConsoleError()).toHaveBeenCalledWith('[Link] jump failed:', failure);
         expect(listJumpAndLandingsSince(from)).toEqual(['linkJumpStarted', 'jumpEnded']);
+        expect(listOutcomesSince(from)).toEqual(['navigationFailed', 'jumpEnded']);
     });
 
     it('a Dart goto whose jump fails tells Flutter navigation failed, reports the page that '
         + 'stayed before the jump ends, and lets the next turn run', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        active.goTo.mockRejectedValueOnce(new Error('section refused'));
+        active.renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
         const from = sendCount();
 
         await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
@@ -1123,7 +1352,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it('a goto whose jump fails resolves false', async () => {
         await openAtAsync(4, 2);
-        findShownView().goTo.mockRejectedValueOnce(new Error('section refused'));
+        findShownView().renderer!.goTo.mockRejectedValueOnce(new Error('section refused'));
 
         await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p2`, FoliatePageMoveKindEnum.Jump)).resolves.toBe(false);
 

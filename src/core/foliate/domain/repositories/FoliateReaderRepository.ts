@@ -166,8 +166,8 @@ export interface FoliateReaderRepository {
      * Navigates to [destination] (a CFI, fraction or href, or a section and
      * anchor), once the page moves already asked for have landed; resolves to
      * whether it could, and rejects when a move to a section throws. As a book
-     * opens ([kind]), it goes to the start of the book when there is no
-     * [destination] or it can't be reached.
+     * opens ([kind]), a [destination] missing from its file goes to the start
+     * of that file, and none, or one in no file, to the start of the book.
      */
     gotoAsync(
         destination: FoliateGoToTargetEntity | string | null,

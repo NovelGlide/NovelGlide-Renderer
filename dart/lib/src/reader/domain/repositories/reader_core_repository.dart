@@ -190,11 +190,11 @@ abstract class ReaderCoreRepository {
 
   /// Emits the CFI of the page in view once a navigation is over: a page turn,
   /// a voice's follow, a tapped link's jump, a [goTo] or the opening of a book.
-  /// One that failed emits too, with the page then in view; for a [goTo],
-  /// [onNavigationFailed] also tells of the failure. A book that fails to open
-  /// emits none. The WebView may not have drawn the page yet; a picture of it
-  /// waits for that by itself. Use as the gate signal for post-nav overlay
-  /// clear / recapture.
+  /// One that failed emits too, with the page then in view; [onNavigationFailed]
+  /// also tells of a failed [goTo] or link, or a book opened at a lost place. A
+  /// book that fails to open emits none. The WebView may not have drawn the page
+  /// yet; a picture of it waits for that by itself. Use as the gate signal for
+  /// post-nav overlay clear / recapture.
   Stream<String> get onNavigationLanded;
 
   /// Emits once the viewport has stopped resizing and the page is laid out
@@ -251,10 +251,11 @@ abstract class ReaderCoreRepository {
   /// error chip. The renderer never forwards any EPUB text on this route.
   Stream<void> get onReadingAidError;
 
-  /// Emits when a navigation resolution fails while the reader is already
-  /// showing content (a dead in-text link / broken TOC target). Carries no
-  /// payload — the current page is preserved; the UI shows a transient
-  /// notice. Distinct from an initial-load failure, which surfaces as a
+  /// Emits when a place can't be found: the target of a [goTo] or of a tapped
+  /// in-text link, which leaves the page in view, or the place a book was to
+  /// open at, which opens at the start of its chapter, or of the book when no
+  /// file holds the place, and emits once the book is open. Carries no payload;
+  /// the UI tells the reader. Distinct from an initial-load failure, which surfaces as a
   /// thrown [ReaderRenderFailedException] from [initialize].
   Stream<void> get onNavigationFailed;
 

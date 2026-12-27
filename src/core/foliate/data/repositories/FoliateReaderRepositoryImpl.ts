@@ -35,6 +35,12 @@ import type { FoliateReaderRepository } from '../../domain/repositories/FoliateR
 import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
 /**
+ * A destination that names a place inside its file: an href's `#id`, or a
+ * CFI's path after the `!`. A fixed-layout page's own CFI names only the file.
+ */
+const PLACE_IN_FILE = /[#!][^)]/;
+
+/**
  * A goto destination that is a reading-progress fraction (`0.5`). Only a
  * bare number qualifies: a chapter file name that merely starts with digits
  * (`001.xhtml`) is a place in the book, and `parseFloat` alone would read it
@@ -580,11 +586,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { href } = (e as CustomEvent<FoliateLinkDetail>).detail;
         this._linkJumpListener?.onLinkJumpStarted();
         // Nobody waits on a tap.
-        this.gotoAsync(href, FoliatePageMoveKindEnum.LinkJump).finally(() => {
-            this._linkJumpListener?.onLinkJumpEnded();
-        }).catch((err: unknown) => {
-            console.error('[Link] jump failed:', err);
-        });
+        this.gotoAsync(href, FoliatePageMoveKindEnum.LinkJump).then(
+            (hasReached) => this._linkJumpListener?.onLinkJumpEnded(hasReached),
+            (err: unknown) => {
+                console.error('[Link] jump failed:', err);
+                this._linkJumpListener?.onLinkJumpEnded(false);
+            },
+        );
     }
 
     private _onLoad(e: Event): void {
@@ -1225,6 +1233,53 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
+     * Whether the file foliate finds [destination] in, at [target], holds the
+     * place it names: the element of an href's `#id`, or the text a CFI
+     * points at. The file is only parsed, not laid out, which would take many
+     * times longer: a place the book's CSS hides counts as there, and so does
+     * one that parsing can't tell about.
+     */
+    private async _isPlaceInFileAsync(
+        destination: string,
+        { index, anchor }: FoliateNavigationTarget,
+    ): Promise<boolean> {
+        if (!PLACE_IN_FILE.test(destination) || typeof anchor !== 'function') {
+            return true;
+        }
+        const doc = await this._parseSectionAsync(index);
+        if (doc === null) {
+            return true;
+        }
+        try {
+            return (anchor(doc) ?? null) !== null;
+        } catch (err) {
+            // foliate throws for a CFI whose nodes or offset aren't there.
+            console.warn('[Goto] the place can\'t be found:', err);
+            return false;
+        }
+    }
+
+    /**
+     * Section [index]'s document as the view would show it, or null when
+     * parsing doesn't give that: the file can't be read, or isn't markup; the
+     * server refused it, which parses as a blank page; or it isn't valid
+     * XHTML, which foliate lays out as HTML but parses only up to the error.
+     */
+    private async _parseSectionAsync(index: number): Promise<Document | null> {
+        const section = this.view.book.sections[index];
+        if (section.createDocument === undefined) {
+            return null;
+        }
+        const doc = await section.createDocument().catch(() => null);
+        if (doc === null) {
+            return null;
+        }
+        const isWhole = (doc.body === null || doc.body.hasChildNodes())
+            && doc.querySelector('parsererror') === null;
+        return isWhole ? doc : null;
+    }
+
+    /**
      * Moves the view to [destination], which foliate finds at [target].
      * Resolves whether the reader landed there.
      */
@@ -1234,6 +1289,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     ): Promise<boolean> {
         if (this._isInOtherLayout(target)) {
             return this._reopenViewAsync(target);
+        }
+        // A section taking another's place opens where the anchor of the last
+        // move points, and foliate leaves it there when it can't scroll to
+        // [destination] (gotcha 13). Going to its start first makes that page 1.
+        const shownIndex = this.findShownSectionIndex();
+        if (!this.isFixedLayout && shownIndex !== null && shownIndex !== target.index) {
+            await this.view.renderer.goTo({ index: target.index });
         }
         await this.view.goTo(destination);
         return true;
@@ -1456,9 +1518,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * not be reached.
      *
      * A [destination] that is null or can't be reached leaves the reader where
-     * they are. As a book opens ([kind]), it gives way to the start of the
-     * book, and the listener is told on the page the reader ends up on. When
-     * the move to the start rejects, so does this, and nothing is told.
+     * they are. As a book opens ([kind]), it gives way to the start of its
+     * file, or of the book when no file holds it, and the listener is told on
+     * the page the reader ends up on. When the move to the start of the book
+     * rejects, so does this, and nothing is told.
      */
     async gotoAsync(
         destination: FoliateGoToTargetEntity | string | null,
@@ -1478,8 +1541,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Moves the view to [destination] the way its kind of place is reached.
      * Resolves whether the reader landed there; null is nowhere to go. As a
-     * book opens, a [destination] that can't be reached gives way to the start
-     * of the book, which still resolves to false.
+     * book opens, a [destination] in no file of the book gives way to the
+     * start of the book, which still resolves to false; one that is only
+     * missing from its file has opened that file.
      */
     private async _reachDestinationAsync(
         kind: FoliatePageMoveKindEnum,
@@ -1491,7 +1555,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         } else if (destination !== null) {
             hasReached = await this._goToTargetAsync(destination);
         }
-        if (!hasReached && kind === FoliatePageMoveKindEnum.Opening) {
+        if (!hasReached && kind === FoliatePageMoveKindEnum.Opening
+            && this.findShownSectionIndex() === null) {
             await this._goToTextStartAsync();
         }
         return hasReached;
@@ -1519,8 +1584,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Moves the view to [destination] (CFI, percentage, or href). Returns
-     * whether it could be resolved.
+     * Moves the view to [destination] (CFI, percentage, or href). Resolves
+     * whether the reader landed there. A place missing from its file is found
+     * out before the view moves: the reader stays where they are, or, as a
+     * book opens ([kind]), starts at the file's first page.
      *
      * A link ([kind]) to a file outside the reading order leaves the reader
      * where they are: matching by file name or fraction, as for a place the
@@ -1552,6 +1619,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // below still treats index < 0 as unresolved.
             console.log('[Goto] resolveNavigation result:', resolved ? { index: resolved.index } : null);
             if (resolved != null && resolved.index >= 0) {
+                if (!await this._isPlaceInFileAsync(destination, resolved)) {
+                    console.log('[Goto] FAILED: the place is missing from its file');
+                    if (kind === FoliatePageMoveKindEnum.Opening) {
+                        const { index } = resolved;
+                        await this._goToResolvedPlaceAsync({ index }, index);
+                    }
+                    return false;
+                }
                 console.log('[Goto] calling view.goTo...');
                 return this._logLanding(
                     await this._goToResolvedPlaceAsync(resolved, destination),
