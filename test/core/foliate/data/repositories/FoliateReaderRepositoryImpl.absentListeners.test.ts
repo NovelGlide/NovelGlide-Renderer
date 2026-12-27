@@ -164,6 +164,24 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         expect(uncaught).toEqual([]);
     });
 
+    it('a tapped link whose jump rejects with no link-jump listener is logged, and nothing more', async () => {
+        const failure = new Error('jump failed');
+        page.graph.foliateReaderRepository.setLinkJumpListener(null as never);
+        const doc = page.createSectionDocument();
+        const a = doc.body.appendChild(doc.createElement('p')).appendChild(doc.createElement('a'));
+        loadInView(doc);
+        errorSpy.mockClear();
+        jest.spyOn(page.graph.foliateReaderRepository, 'gotoAsync').mockRejectedValueOnce(failure);
+
+        page.findActiveView().dispatchEvent(new CustomEvent('link', {
+            detail: { a, href: 'b.xhtml' },
+            cancelable: true,
+        }));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(errorSpy.mock.calls).toEqual([['[Link] jump failed:', failure]]);
+    });
+
     it('a re-layout settling with no layout-settled listener logs nothing', async () => {
         page.graph.foliateReaderRepository.setLayoutSettledListener(null as never);
 

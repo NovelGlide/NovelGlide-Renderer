@@ -1285,8 +1285,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         try {
             return (anchor(doc) ?? null) !== null;
-        } catch {
+        } catch (err) {
             // foliate throws for a CFI whose nodes or offset aren't there.
+            console.warn('[Goto] the place can\'t be found:', err);
             return false;
         }
     }
@@ -1298,15 +1299,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * XHTML, which foliate lays out as HTML but parses only up to the error.
      */
     private async _parseSectionAsync(index: number): Promise<Document | null> {
-        try {
-            const doc = await this.view.book.sections[index].createDocument?.();
-            const isWhole = doc !== undefined
-                && (doc.body === null || doc.body.hasChildNodes())
-                && doc.querySelector('parsererror') === null;
-            return isWhole ? doc : null;
-        } catch {
+        const section = this.view.book.sections[index];
+        if (section.createDocument === undefined) {
             return null;
         }
+        const doc = await section.createDocument().catch(() => null);
+        if (doc === null) {
+            return null;
+        }
+        const isWhole = (doc.body === null || doc.body.hasChildNodes())
+            && doc.querySelector('parsererror') === null;
+        return isWhole ? doc : null;
     }
 
     /**

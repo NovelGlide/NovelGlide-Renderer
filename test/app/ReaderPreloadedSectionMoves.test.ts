@@ -963,6 +963,29 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 8, page: 2 });
     });
 
+    it('a goto that foliate resolves to a file alone goes there, though its destination names a place', async () => {
+        await openAtAsync(4, 3);
+        findShownView().resolveNavigation.mockReturnValue({ index: 8 } as never);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
+        await settleAsync();
+
+        expect(findPlace().section).toBe(8);
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+    });
+
+    it('a goto to a stale CFI logs why its place can\'t be found', async () => {
+        await openAtAsync(4, 3);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        resolveToStaleCfi(8);
+
+        await flutter.sendGotoAsync(buildCfiOf(8, 99));
+        await settleAsync();
+
+        expect(warn).toHaveBeenCalledWith('[Goto] the place can\'t be found:', new Error('no such node'));
+    });
+
     it('a goto to a missing place while no section shows does not move to the start of the book', async () => {
         await openAtAsync(4, 3);
         const { renderer } = findShownView();
