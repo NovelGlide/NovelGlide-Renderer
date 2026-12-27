@@ -2,6 +2,7 @@ import type { View } from '@foliate/view.js';
 
 import type { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLoadFailureCauseEnum';
 import type { FoliateGoToTargetEntity } from '../entities/FoliateGoToTargetEntity';
+import type { FoliateNearbyPageEntity } from '../entities/FoliateNearbyPageEntity';
 import type { FoliatePageMoveKindEnum } from '../entities/FoliatePageMoveKindEnum';
 import type { FoliateVoiceMoveEntity } from '../entities/FoliateVoiceMoveEntity';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
@@ -179,6 +180,30 @@ export interface FoliateReaderRepository {
             | FoliatePageMoveKindEnum.Opening,
     ): Promise<boolean>;
 
+    /**
+     * Raises the page [pageOffset] pages on from the one in view (negative:
+     * back) over it, for the host to photograph, and holds every page move
+     * until {@link hideNearbyPageAsync}. The page in view does not move, and
+     * no listener is told of anything.
+     *
+     * Null, with nothing raised, when there is no such page laid out, or once a
+     * page move is asked for: where it lands is another page's neighbourhood.
+     */
+    showNearbyPageAsync(pageOffset: number): Promise<FoliateNearbyPageEntity | null>;
+
+    /**
+     * Puts the page {@link showNearbyPageAsync} raised away and lets page moves
+     * go on; settles once the page in view is drawn again. With none raised it
+     * ends the wait of one still on its way.
+     */
+    hideNearbyPageAsync(): Promise<void>;
+
+    /**
+     * Calls off a page {@link showNearbyPageAsync} still waits for, which then
+     * settles to null. One raised already stays.
+     */
+    stopNearbyPageWait(): void;
+
     /** Sets how many columns, at most, a page holds. */
     setMaxColumnCount(count: number): void;
 
@@ -191,7 +216,7 @@ export interface FoliateReaderRepository {
     /** Whether the book renders in vertical-rl writing mode. */
     readonly isVerticalRl: boolean;
 
-    /** Whether [node] is on the page in view. */
+    /** Whether [node] is on the page the view holding its document stands on. */
     isNodeOnCurrentPage(node: Node): boolean;
 
     /** Whether [rect], in section content space, overlaps the page in view. */

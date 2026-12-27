@@ -250,6 +250,36 @@ describe('a fixed-layout book', () => {
         });
     });
 
+    it.each([
+        { direction: 'left to right', indexes: [3, 4] },
+        { direction: 'right to left', indexes: [4, 3] },
+    ])('a pair near the one in view is told of by its first page, in a book read $direction too', async ({ indexes }) => {
+        openAsFixedLayout(undefined, [0, 2]);
+        await page.graph.flutter.sendMainAsync({});
+        const view = page.findActiveView();
+        view.renderer!.getContents.mockReturnValue(indexes.map((index) => ({ index })));
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raiseNearbyPageAsync').mockResolvedValue(undefined);
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raisedView', 'get').mockReturnValue(view as never);
+
+        const nearby = await page.graph.foliateReaderRepository.showNearbyPageAsync(-1);
+
+        expect(nearby?.cfi).toBe('epubcfi(/6/8)');
+    });
+
+    it('a page near the one in view is told of by its section and its spread\'s place in the chapter', async () => {
+        // Chapters start at sections 0 and 2: spread 0, then spreads 1 and 2.
+        openAsFixedLayout(undefined, [0, 2]);
+        await page.graph.flutter.sendMainAsync({});
+        const view = page.findActiveView();
+        view.renderer!.getContents.mockReturnValue([{ index: 4 }]);
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raiseNearbyPageAsync').mockResolvedValue(undefined);
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raisedView', 'get').mockReturnValue(view as never);
+
+        const nearby = await page.graph.foliateReaderRepository.showNearbyPageAsync(1);
+
+        expect(nearby).toEqual({ view, cfi: 'epubcfi(/6/10)', chapterCurrentPage: 2 });
+    });
+
     describe('what foliate is not asked', () => {
         it('[S8] both neighbouring spreads are preloaded on a relocate, as a reflowable book\'s are', async () => {
             const renderer = openAsFixedLayout();

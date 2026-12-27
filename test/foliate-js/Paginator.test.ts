@@ -309,6 +309,33 @@ describe('the foliate fork\'s Paginator', () => {
         });
     });
 
+    describe('a page turn', () => {
+        const pageSize = 100;
+
+        beforeEach(async () => {
+            await paginator.goTo({ index: 0 });
+            Object.defineProperty(paginator, 'size', { value: pageSize });
+            Object.defineProperty(paginator, 'viewSize', { value: 7 * pageSize });
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        it.each(['next', 'prev'] as const)('%s() is over once the page is there, on no timer', async (turn) => {
+            await paginator.scrollToAnchor(0.5);
+            const relocated = jest.fn();
+            paginator.addEventListener('relocate', relocated);
+            jest.useFakeTimers();
+
+            // On a timer, the first turn would never end.
+            await paginator[turn]();
+            await paginator[turn]();
+
+            expect(relocated).toHaveBeenCalledTimes(2);
+        });
+    });
+
     describe('[#25] setStyles callbacks after the view is gone', () => {
         it('the background repaint does nothing', async () => {
             await paginator.goTo({ index: 0 });

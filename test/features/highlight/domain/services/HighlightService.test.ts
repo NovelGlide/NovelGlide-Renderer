@@ -304,6 +304,7 @@ describe('HighlightService — a selection that ends', () => {
     let doc: Document;
     let service: HighlightService;
     let view: FakeSelectingView;
+    let reader: FakeAnnotationReaderRepository;
 
     /** Lets the debounce of the selection change run out. */
     function settleSelection(): void {
@@ -325,7 +326,8 @@ describe('HighlightService — a selection that ends', () => {
         doc = frame.contentDocument as Document;
         doc.body.textContent = ' 鯨 ';
         view = new FakeSelectingView(doc);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
+        reader = new FakeAnnotationReaderRepository(view);
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), reader as any, new FakeLookupState() as any, new FakeTextMarkService());
         service.attachSelectionListener(doc);
     });
 
@@ -333,6 +335,31 @@ describe('HighlightService — a selection that ends', () => {
         frame.remove();
         jest.useRealTimers();
         jest.restoreAllMocks();
+    });
+
+    it('text being selected calls off the wait for a nearby page, and the page has a selection until it is dropped', () => {
+        const selection = doc.getSelection() as Selection;
+        doc.dispatchEvent(new Event('selectionchange'));
+        expect(service.isTextSelected).toBe(false);
+        expect(reader.stopNearbyPageWait).not.toHaveBeenCalled();
+
+        selection.selectAllChildren(doc.body);
+        doc.dispatchEvent(new Event('selectionchange'));
+        expect(service.isTextSelected).toBe(true);
+        expect(reader.stopNearbyPageWait).toHaveBeenCalledTimes(1);
+
+        selection.removeAllRanges();
+        doc.dispatchEvent(new Event('selectionchange'));
+        expect(service.isTextSelected).toBe(false);
+        expect(reader.stopNearbyPageWait).toHaveBeenCalledTimes(1);
+    });
+
+    it('text selected in one of two documents in view counts', () => {
+        const other = document.implementation.createHTMLDocument();
+        jest.spyOn(view.renderer, 'getContents').mockReturnValue([{ doc: other }, { doc }] as any);
+        (doc.getSelection() as Selection).selectAllChildren(doc.body);
+
+        expect(service.isTextSelected).toBe(true);
     });
 
     it('a selection that is dropped after Flutter was told of it is reported dismissed once, and a drop with none held says nothing', () => {

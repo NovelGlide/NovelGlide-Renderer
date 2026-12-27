@@ -11,4 +11,7 @@ export interface ReadingAidHostRepository {
 
     /** Tells Flutter the aid failed, with nothing of the book. */
     sendReadingAidError(): void;
+
+    /** Tells Flutter the readings on the page in view changed. */
+    sendPageMarksRepainted(): void;
 }

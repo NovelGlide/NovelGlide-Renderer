@@ -10,6 +10,7 @@ export 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
 export 'package:novel_glide_renderer/src/epub_cfi/epub_cfi_parser.dart';
 export 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
 export 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';

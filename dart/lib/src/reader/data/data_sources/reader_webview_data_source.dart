@@ -8,6 +8,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_failed_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_spine_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
@@ -33,7 +34,19 @@ abstract class ReaderWebViewDataSource {
   /// what Flutter holds of it can be the page before, and on iOS nothing. It
   /// waits by itself until every change made to the page so far is ready to be
   /// drawn. Null when none could be taken.
+  ///
+  /// It goes before a [captureNearbyPage] whose page is not shown yet, which
+  /// then answers null, and after one whose page is.
   Future<ui.Image?> captureViewportSnapshot();
+
+  /// A picture of the page [pageOffset] pages on from the one in view, negative
+  /// for one before it. The page is raised over the one in view for as long as
+  /// that takes, so the WebView has to be covered until this answers: by then
+  /// the page in view is drawn again.
+  ///
+  /// Null when there is no such page laid out (the book ends, or it is past the
+  /// chapter beside the one in view), or none could be taken.
+  Future<NearbyPagePictureEntity?> captureNearbyPage(int pageOffset);
 
   Stream<ReaderSetStateEntity> get onSetState;
 
@@ -58,9 +71,9 @@ abstract class ReaderWebViewDataSource {
   /// kind field would push that fork into every consumer.
   Stream<void> get onLayoutSettled;
 
-  /// Emits once a text selection that went away, or a highlight that was
-  /// added, changed or removed, is in the page. Any picture of the page taken
-  /// before it is stale. Carries no payload.
+  /// Emits once a change to what is drawn over the page's text is on the page: a
+  /// text selection that went away, a highlight, a search mark or the readings.
+  /// Any picture of the page taken before it is stale. Carries no payload.
   Stream<void> get onPageMarksRepainted;
 
   Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList;

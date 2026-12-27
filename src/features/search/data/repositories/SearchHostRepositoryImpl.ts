@@ -26,6 +26,10 @@ export class SearchHostRepositoryImpl implements SearchHostRepository {
         ));
     }
 
+    sendPageMarksRepainted(): void {
+        this._flutterChannelDataSource.send('pageMarksRepainted');
+    }
+
     sendSearchFailed(): void {
         this._flutterChannelDataSource.send('searchFailed');
     }

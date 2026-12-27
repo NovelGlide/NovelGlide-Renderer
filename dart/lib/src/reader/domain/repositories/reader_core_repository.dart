@@ -199,9 +199,9 @@ abstract class ReaderCoreRepository {
   /// clobber a fresher cached frame, a resize invalidates every cached frame.
   Stream<void> get onLayoutSettled;
 
-  /// Emits once a text selection that went away, or a highlight that was
-  /// added, changed or removed, is in the page. Any picture of the page taken
-  /// before it is stale. Carries no payload.
+  /// Emits once a change to what is drawn over the page's text is on the page: a
+  /// text selection that went away, a highlight, a search mark or the readings.
+  /// Any picture of the page taken before it is stale. Carries no payload.
   Stream<void> get onPageMarksRepainted;
 
   Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList;

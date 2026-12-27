@@ -14,6 +14,9 @@ export interface SearchHostRepository {
     /** Tells Flutter every match of the search. */
     sendSearchResultList(results: readonly SearchResultEntity[]): void;
 
+    /** Tells Flutter that the marks of the search on the page changed. */
+    sendPageMarksRepainted(): void;
+
     /** Tells Flutter the search failed. */
     sendSearchFailed(): void;
 }

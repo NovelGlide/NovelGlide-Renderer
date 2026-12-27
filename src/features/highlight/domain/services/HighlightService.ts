@@ -68,6 +68,13 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _attachedViews: WeakSet<View> = new WeakSet();
 
+    /**
+     * The highlights drawn on each view, by CFI. A change is drawn in the view
+     * in viewport alone, so any other view is brought up to date from this
+     * before it is seen.
+     */
+    private readonly _drawnHighlights = new WeakMap<View, Map<string, HighlightEntity>>();
+
     constructor(
         private readonly _highlightDocumentRepository: HighlightDocumentRepository,
         private readonly _highlightHostRepository: HighlightHostRepository,
@@ -89,10 +96,10 @@ export class HighlightService implements HighlightAnnotationListener {
      * Register foliate event listeners on the view, then sync the
      * current section's highlights into the view.
      *
-     * Active-only: `ReaderActiveSectionLoadedService.onActiveSectionLoaded` calls
-     * this for the active view (after the active-view filter), so prev / next preload slots do
-     * not get listeners and their off-screen `create-overlay` events
-     * do not draw overlays into hidden iframes.
+     * `ReaderActiveSectionLoadedService.onActiveSectionLoaded` calls this for
+     * the active view (after the active-view filter). An off-screen view gets
+     * listeners only once a page of it is photographed
+     * ({@link drawOnNearbyViewAsync}).
      *
      * Idempotent: a view that has already been attached skips the
      * listener step. The initial-sync still runs on every call so a
@@ -100,12 +107,9 @@ export class HighlightService implements HighlightAnnotationListener {
      * current highlight set against the section the view has loaded.
      */
     attachToView(view: View): void {
-        if (!this._attachedViews.has(view)) {
-            this._attachedViews.add(view);
-            console.log('[Highlight] attachToView');
-            this._highlightDocumentRepository.listenAnnotations(view, this);
-            this._highlightDocumentRepository
-                .listenMarginTaps(view, this._handleMarginTap.bind(this));
+        this._listenToView(view);
+        for (const erasing of this._eraseOutdatedHighlights(view)) {
+            erasing.catch((error: unknown) => console.error(error));
         }
         // Initial sync: cover the swap-in case where `create-overlay`
         // already fired for this section during preload (with no
@@ -115,6 +119,42 @@ export class HighlightService implements HighlightAnnotationListener {
         // One section in a reflowed view; a fixed-layout spread holds two.
         for (const { index } of view.renderer.getContents()) {
             this._restoreSection(view, index);
+        }
+    }
+
+    /**
+     * Brings the highlights of the sections [view] holds up to date, in an
+     * off-screen view a page of which is about to be photographed, and settles
+     * once they are drawn. What is drawn already stays as it is.
+     */
+    async drawOnNearbyViewAsync(view: View): Promise<void> {
+        this._listenToView(view);
+        const drawings = this._eraseOutdatedHighlights(view);
+        const drawn = this._findDrawnHighlights(view);
+        for (const { index } of view.renderer.getContents()) {
+            for (const highlight of this._highlights.values()) {
+                if (!drawn.has(highlight.cfi)
+                    && view.resolveNavigation(highlight.cfi)?.index === index) {
+                    drawings.push(this._drawHighlight(view, highlight));
+                }
+            }
+        }
+        await Promise.all(this._reportFailures(drawings));
+    }
+
+    /** Whether text is selected on the page in view now, reported to Flutter or not. */
+    get isTextSelected(): boolean {
+        return this._foliateReaderRepository.view.renderer.getContents()
+            .some(({ doc }) => this._highlightDocumentRepository.readSelection(doc) !== null);
+    }
+
+    private _listenToView(view: View): void {
+        if (!this._attachedViews.has(view)) {
+            this._attachedViews.add(view);
+            console.log('[Highlight] attachToView');
+            this._highlightDocumentRepository.listenAnnotations(view, this);
+            this._highlightDocumentRepository
+                .listenMarginTaps(view, this._handleMarginTap.bind(this));
         }
     }
 
@@ -151,7 +191,7 @@ export class HighlightService implements HighlightAnnotationListener {
         for (const data of this._highlights.values()) {
             const resolved = view.resolveNavigation(data.cfi);
             if (resolved?.index === index) {
-                view.addAnnotation(this._buildAnnotation(data))
+                this._drawHighlight(view, data)
                     .catch((error: unknown) => console.error(error));
                 count += 1;
             }
@@ -262,6 +302,10 @@ export class HighlightService implements HighlightAnnotationListener {
         if (wasSelectionShown && !this._isSelectionShown) {
             this._tellPageMarksRepainted([]);
         }
+        if (this._isSelectionShown) {
+            // Flutter covers the page while it waits for one nearby.
+            this._foliateReaderRepository.stopNearbyPageWait();
+        }
         if (this._lookupService.isLookingUp && this._isSelectionShown) {
             this._highlightDocumentRepository.clearSelection(doc);
             return;
@@ -292,14 +336,14 @@ export class HighlightService implements HighlightAnnotationListener {
         // Remove existing annotations from foliate.
         const drawings: Promise<unknown>[] = [];
         for (const existing of this._highlights.values()) {
-            drawings.push(view.deleteAnnotation(this._buildAnnotation(existing)));
+            drawings.push(this._eraseHighlight(view, existing));
         }
         this._highlights.clear();
 
         // Add new highlights.
         for (const highlight of highlights) {
             this._highlights.set(highlight.cfi, highlight);
-            drawings.push(view.addAnnotation(this._buildAnnotation(highlight)));
+            drawings.push(this._drawHighlight(view, highlight));
         }
         this._drawPickedFrame();
         this._tellPageMarksRepainted(drawings);
@@ -310,7 +354,7 @@ export class HighlightService implements HighlightAnnotationListener {
         const { view } = this._foliateReaderRepository;
         console.log(`[Highlight] addHighlight id=${data.id} cfi=${data.cfi}`);
         this._highlights.set(data.cfi, data);
-        this._tellPageMarksRepainted([view.addAnnotation(this._buildAnnotation(data))]);
+        this._tellPageMarksRepainted([this._drawHighlight(view, data)]);
 
         // Clear the native text selection so the handles disappear
         // once the highlight overlay is drawn. Reset the flag so the
@@ -343,9 +387,7 @@ export class HighlightService implements HighlightAnnotationListener {
         console.log(`[Highlight] removeHighlight id=${id}`);
         for (const [cfi, highlight] of this._highlights) {
             if (highlight.id === id) {
-                this._tellPageMarksRepainted([
-                    view.deleteAnnotation(this._buildAnnotation(highlight)),
-                ]);
+                this._tellPageMarksRepainted([this._eraseHighlight(view, highlight)]);
                 this._highlights.delete(cfi);
                 if (id === this._pickedId) {
                     this._setPickedId(null);
@@ -361,6 +403,29 @@ export class HighlightService implements HighlightAnnotationListener {
         this._removeHighlight(highlight.id);
         this._addHighlight(highlight);
         this._setPickedId(pickedId);
+    }
+
+    private _drawHighlight(view: View, highlight: HighlightEntity): Promise<unknown> {
+        this._findDrawnHighlights(view).set(highlight.cfi, highlight);
+        return view.addAnnotation(this._buildAnnotation(highlight));
+    }
+
+    private _eraseHighlight(view: View, highlight: HighlightEntity): Promise<unknown> {
+        this._findDrawnHighlights(view).delete(highlight.cfi);
+        return view.deleteAnnotation(this._buildAnnotation(highlight));
+    }
+
+    /** Erases what is drawn on [view] of highlights removed or changed since. */
+    private _eraseOutdatedHighlights(view: View): Promise<unknown>[] {
+        return [...this._findDrawnHighlights(view).values()]
+            .filter((highlight) => this._highlights.get(highlight.cfi) !== highlight)
+            .map((highlight) => this._eraseHighlight(view, highlight));
+    }
+
+    private _findDrawnHighlights(view: View): Map<string, HighlightEntity> {
+        const drawn = this._drawnHighlights.get(view) ?? new Map<string, HighlightEntity>();
+        this._drawnHighlights.set(view, drawn);
+        return drawn;
     }
 
     /**
@@ -384,11 +449,16 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _tellPageMarksRepainted(drawings: readonly Promise<unknown>[]): void {
         this._undrawnChangeCount++;
-        const reportedDrawings = drawings
-            .map((drawing) => drawing.catch((error: unknown) => console.error(error)));
-        Promise.all(reportedDrawings)
+        Promise.all(this._reportFailures(drawings))
             .then(() => this._finishUndrawnChange())
             .catch((error: unknown) => console.error(error));
+    }
+
+    /** [drawings], none of which rejects: one that fails is reported. */
+    private _reportFailures(drawings: readonly Promise<unknown>[]): Promise<unknown>[] {
+        return drawings.map((drawing) => (
+            drawing.catch((error: unknown) => console.error(error))
+        ));
     }
 
     /** Tells Flutter of the changes once none is left to draw. */

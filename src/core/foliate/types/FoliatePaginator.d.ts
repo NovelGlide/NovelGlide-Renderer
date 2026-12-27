@@ -38,6 +38,9 @@ declare module '@foliate/paginator.js' {
 
         size: number;
 
+        /** The side pages follow one another along: `height` in vertical text, else `width`. */
+        sideProp: string;
+
         start: number;
 
         scrolled: boolean;
