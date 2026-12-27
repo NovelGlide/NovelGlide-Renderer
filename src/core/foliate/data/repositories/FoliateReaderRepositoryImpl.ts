@@ -737,9 +737,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Starts the window a re-layout settles in, or restarts it while one runs:
      * a slider or divider drag re-lays out every frame, and the listener is
-     * told once, after the last.
+     * told once, after the last. A nearby page still being laid out is called
+     * off: the page in view must not stay covered while it changes.
      */
     public startLayoutSettleTimer(): void {
+        this.stopNearbyPageWait();
         clearTimeout(this._layoutSettleTimer ?? undefined);
         this._layoutSettleTimer = setTimeout(
             this._onLayoutSettleTimerEnded.bind(this),
@@ -1330,7 +1332,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (isPending) {
             this._pendingTurnCount++;
         }
-        this._endNearbyPageWait();
+        this.stopNearbyPageWait();
         await this._pageMoveMutex.lockAsync();
         let isTold = !isOpening;
         try {
@@ -1376,7 +1378,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     async hideNearbyPageAsync(): Promise<void> {
-        this._endNearbyPageWait();
+        this.stopNearbyPageWait();
         if (this._foliatePreloadDataSource.raisedView === null) {
             return;
         }
@@ -1388,7 +1390,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         await hidden;
     }
 
-    private _endNearbyPageWait(): void {
+    stopNearbyPageWait(): void {
         this._nearbyPageWaitEnd?.resolve();
         this._nearbyPageWaitEnd = null;
     }

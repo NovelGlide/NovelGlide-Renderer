@@ -142,6 +142,12 @@ export class HighlightService implements HighlightAnnotationListener {
         await Promise.all(this._reportFailures(drawings));
     }
 
+    /** Whether text is selected on the page in view now, reported to Flutter or not. */
+    get isTextSelected(): boolean {
+        return this._foliateReaderRepository.view.renderer.getContents()
+            .some(({ doc }) => this._highlightDocumentRepository.readSelection(doc) !== null);
+    }
+
     private _listenToView(view: View): void {
         if (!this._attachedViews.has(view)) {
             this._attachedViews.add(view);
@@ -295,6 +301,10 @@ export class HighlightService implements HighlightAnnotationListener {
         this._isSelectionShown = this._highlightDocumentRepository.readSelection(doc) !== null;
         if (wasSelectionShown && !this._isSelectionShown) {
             this._tellPageMarksRepainted([]);
+        }
+        if (this._isSelectionShown) {
+            // Flutter covers the page while it waits for one nearby.
+            this._foliateReaderRepository.stopNearbyPageWait();
         }
         if (this._lookupService.isLookingUp && this._isSelectionShown) {
             this._highlightDocumentRepository.clearSelection(doc);

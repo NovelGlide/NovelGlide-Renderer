@@ -26,6 +26,7 @@ describe('NearbyPageService', () => {
     let drawHighlights: jest.Mock;
     let drawSearchMarks: jest.Mock;
     let annotate: jest.Mock;
+    let highlightService: { drawOnNearbyViewAsync: jest.Mock; isTextSelected: boolean };
     let consoleError: jest.SpyInstance;
 
     beforeEach(() => {
@@ -41,10 +42,11 @@ describe('NearbyPageService', () => {
         drawHighlights = jest.fn(async () => { steps.push('highlights'); });
         drawSearchMarks = jest.fn(() => { steps.push('search'); });
         annotate = jest.fn(async () => { steps.push('readings'); });
+        highlightService = { drawOnNearbyViewAsync: drawHighlights, isTextSelected: false };
         new NearbyPageService(
             new NearbyPageHostRepositoryImpl(channel),
             { showNearbyPageAsync, hideNearbyPageAsync } as never,
-            { drawOnNearbyViewAsync: drawHighlights } as never,
+            highlightService as never,
             { drawOnNearbyView: drawSearchMarks } as never,
             { annotateNearbyViewAsync: annotate } as never,
             { drawInNewlyLoadedDocuments: () => { steps.push('text marks'); } } as never,
@@ -92,6 +94,18 @@ describe('NearbyPageService', () => {
         expect(channel.sendMock).toHaveBeenCalledWith(
             'nearbyPageShown', { requestId: 'r1', sectionCfi: null, chapterCurrentPage: null },
         );
+    });
+
+    it('shows no page while text is selected, which the host would cover', async () => {
+        highlightService.isTextSelected = true;
+
+        channel.receive('showNearbyPage', { requestId: 'r1', pageOffset: 1 });
+        await settleAsync();
+
+        expect(showNearbyPageAsync).not.toHaveBeenCalled();
+        expect(channel.sendMock.mock.calls).toEqual([
+            ['nearbyPageShown', { requestId: 'r1', sectionCfi: null, chapterCurrentPage: null }],
+        ]);
     });
 
     it('puts a page away whose marks fail, reports it, and answers that there is none', async () => {

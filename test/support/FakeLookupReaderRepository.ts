@@ -31,6 +31,8 @@ class FakeLookupView {
 export class FakeLookupReaderRepository {
     readonly view: FakeLookupView;
 
+    readonly stopNearbyPageWait = jest.fn();
+
     private readonly _foliateFixedLayoutDataSource = buildFoliateFixedLayoutDataSource();
 
     constructor(contents: FakeLoadedContent[] = [], cfi: string = 'epubcfi(/6/4!/4/2/1:0)') {

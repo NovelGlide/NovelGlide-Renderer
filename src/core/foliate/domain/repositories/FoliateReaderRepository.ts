@@ -198,6 +198,12 @@ export interface FoliateReaderRepository {
      */
     hideNearbyPageAsync(): Promise<void>;
 
+    /**
+     * Calls off a page {@link showNearbyPageAsync} still waits for, which then
+     * settles to null. One raised already stays.
+     */
+    stopNearbyPageWait(): void;
+
     /** Sets how many columns, at most, a page holds. */
     setMaxColumnCount(count: number): void;
 

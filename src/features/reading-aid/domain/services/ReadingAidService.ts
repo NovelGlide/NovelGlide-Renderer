@@ -36,8 +36,8 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
  * created with `document.createElementNS` + `textContent` — never
  * `innerHTML`, never `<foreignObject>` (which would re-introduce an HTML
  * parse context). No EPUB-derived string is ever forwarded to the
- * Flutter bridge: the only messages this service sends are a content-free
- * `onReadingAidError` and `setBookScript`, which carries only the
+ * Flutter bridge: the only messages this service sends are the content-free
+ * `onReadingAidError` and `pageMarksRepainted`, and `setBookScript`, which carries only the
  * classification `'hant' | 'hans' | 'unknown'`, never book text. The tokenizer dict is fetched
  * same-origin from the local reader server (`connect-src 'self'`).
  */
@@ -105,6 +105,9 @@ export class ReadingAidService {
     // table is needed and kept whatever its outcome. A failed load is reported
     // once and never tried again.
     private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
+
+    // The notations whose table is still loading.
+    private readonly _loadingNotations = new Set<ReadingAidNotationEnum>();
 
     private _isEnabled: boolean = false;
     // The Chinese notation in effect: `Pinyin` (大陸 pinyin, drawn above) or `Zhuyin`
@@ -496,12 +499,28 @@ export class ReadingAidService {
         // so each token lays out against the reserved space — above readings
         // need line-height, right-side zhuyin needs letter-spacing. The reserve
         // also reflects the new mode (hanyuPinyin↔taiwanZhuyin switches above↔right).
-        this._applySpacingToLoadedDocuments();
+        const isLaidOutAgain = this._applySpacingToLoadedDocuments();
 
         // A toggle / mode change supersedes any in-flight live-restyle
         // suspension, so the redraw below isn't blocked.
         this._isSuspended = false;
         this.redrawReadings();
+        // A page laid out again is photographed again without being asked.
+        if (!isLaidOutAgain) {
+            this._tellReadingsRedrawnAsync().catch((error: unknown) => console.error(error));
+        }
+    }
+
+    /**
+     * Tells Flutter that the page in view has other readings, once they are
+     * drawn: it keeps pictures of the pages for the page-turn animation.
+     */
+    private async _tellReadingsRedrawnAsync(): Promise<void> {
+        const content = this._foliateReaderRepository.view.renderer?.getContents()[0];
+        if (content?.doc) {
+            await this._annotationByDoc.get(content.doc);
+            this._readingAidHostRepository.sendPageMarksRepainted();
+        }
     }
 
     /**
@@ -524,10 +543,10 @@ export class ReadingAidService {
      * `Right` (zhuyin) a right-side column via letter-spacing; the rules in
      * `book-content.sass` match only while the class is on the root. Each
      * document by its own writing mode, so a vertical section never takes
-     * the letter-spacing reserve. A reserve that changed lays the page out
-     * again.
+     * the letter-spacing reserve. Returns whether a reserve changed, which lays
+     * the page out again.
      */
-    private _applySpacingToLoadedDocuments(): void {
+    private _applySpacingToLoadedDocuments(): boolean {
         let isAnyChanged = false;
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             // A fixed-layout page is not text to draw readings over, and gives
@@ -542,6 +561,7 @@ export class ReadingAidService {
         if (isAnyChanged) {
             this._foliateReaderRepository.startLayoutSettleTimer();
         }
+        return isAnyChanged;
     }
 
     /**
@@ -615,7 +635,7 @@ export class ReadingAidService {
         // Collect text nodes up front so the (lazy) tables can be awaited once
         // before the synchronous draw pass — no await inside the per-node loop.
         const nodes = this._collectVisibleTextNodes(doc);
-        await this._loadTablesAsync(nodes);
+        const isDrawnLate = await this._loadTablesAsync(nodes);
 
         const ctx = new ReadingAidDrawContextEntity(
             overlayer,
@@ -628,6 +648,14 @@ export class ReadingAidService {
         for (const onReadingsAdded of this._readingsAddedListeners) {
             onReadingsAdded(doc);
         }
+        if (isDrawnLate && this._isInView(doc)) {
+            this._readingAidHostRepository.sendPageMarksRepainted();
+        }
+    }
+
+    private _isInView(doc: Document): boolean {
+        return this._foliateReaderRepository.view.renderer?.getContents()
+            .some((content) => content.doc === doc) ?? false;
     }
 
     /**
@@ -661,9 +689,10 @@ export class ReadingAidService {
      * Await the table of every notation the nodes need, in parallel, before
      * the synchronous draw pass — a mixed section can need the kuromoji
      * dictionary AND a Chinese table (e.g. stray kana in a Chinese-resolved
-     * book). A notation whose load failed draws nothing.
+     * book). A notation whose load failed draws nothing. Returns whether a table
+     * was still to load, so that the page stood without its readings meanwhile.
      */
-    private async _loadTablesAsync(nodes: Text[]): Promise<void> {
+    private async _loadTablesAsync(nodes: Text[]): Promise<boolean> {
         const needed = new Set<ReadingAidNotationEnum>();
         for (const node of nodes) {
             const notation = this._resolveNotationOf(node.data);
@@ -671,7 +700,10 @@ export class ReadingAidService {
                 needed.add(notation);
             }
         }
-        await Promise.all([...needed].map((notation) => this._findTableLoad(notation)));
+        const loads = [...needed].map((notation) => this._findTableLoad(notation));
+        const isLoading = [...needed].some((notation) => this._loadingNotations.has(notation));
+        await Promise.all(loads);
+        return isLoading;
     }
 
     private _resolveNotationOf(text: string): ReadingAidNotationEnum | null {
@@ -685,7 +717,9 @@ export class ReadingAidService {
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
         let load = this._tableLoadByNotation.get(notation);
         if (load === undefined) {
-            load = this._loadAndReportAsync(this._findFinder(notation));
+            this._loadingNotations.add(notation);
+            load = this._loadAndReportAsync(this._findFinder(notation))
+                .finally(() => this._loadingNotations.delete(notation));
             this._tableLoadByNotation.set(notation, load);
         }
         return load;

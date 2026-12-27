@@ -27,7 +27,11 @@ export class NearbyPageService {
     /** Every request is answered once, also when showing the page fails. */
     private async _showAsync(requestId: string, pageOffset: number): Promise<void> {
         try {
-            const page = await this._foliateReaderRepository.showNearbyPageAsync(pageOffset);
+            // Flutter covers the page in view meanwhile, which would hide the
+            // selection. It asks again once the selection is gone.
+            const page = this._highlightService.isTextSelected
+                ? null
+                : await this._foliateReaderRepository.showNearbyPageAsync(pageOffset);
             if (page !== null) {
                 await this._drawMarksAsync(page);
                 this._nearbyPageHostRepository

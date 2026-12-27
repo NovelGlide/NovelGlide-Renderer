@@ -227,6 +227,20 @@ describe('FoliateReaderRepositoryImpl: a page near the one in view', () => {
             expect(isAnyRaised()).toBe(false);
         });
 
+        it('the page in view being laid out again ends the wait with no page', async () => {
+            await openAtAsync(4, 2);
+            const opening = holdBookOpening();
+            const showing = showAsync(1);
+            await settleAsync();
+
+            graph.foliateReaderRepository.startLayoutSettleTimer();
+
+            await expect(showing).resolves.toBeNull();
+            opening.release();
+            await settleAsync();
+            expect(isAnyRaised()).toBe(false);
+        });
+
         it('one asked for again while it is laid out: the earlier call has no page, the later one has', async () => {
             await openAtAsync(4, 2);
             const opening = holdBookOpening();

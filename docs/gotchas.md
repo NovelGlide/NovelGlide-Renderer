@@ -368,6 +368,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     is made transparent meanwhile, because the page has no background to hide it
     with, and still takes the taps. Every page move waits until the raised page
     is put away, so a host must always send `hideNearbyPage` after
-    `showNearbyPage`; the Dart package's `captureNearbyPage` does. A
-    fixed-layout book has no second layout, so only the pages one spread away
-    can be shown.
+    `showNearbyPage`; the Dart package's `captureNearbyPage` does. The host
+    covers the page in view meanwhile, so there is no picture while text is
+    selected, and the wait for the second layout ends once text is selected or
+    the page in view is laid out again. A fixed-layout book has no second
+    layout, so only the pages one spread away can be shown.
