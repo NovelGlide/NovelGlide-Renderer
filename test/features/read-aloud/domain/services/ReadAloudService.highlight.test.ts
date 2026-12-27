@@ -89,8 +89,8 @@ import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../..
  * - the answer is measured over the element's read text, over every
  *   block it holds, and names the sentence's two positions.
  * - the page is brought to the element's first character that is not
- *   white space (the whole element when it has none), keyed by section and
- *   element.
+ *   white space (the whole element when it has none), in the
+ *   element's section.
  * - another sentence of the element marked leaves the mark and the
  *   page as they are and is answered with its own positions; sent while the
  *   page still moves, it waits for that move, and only it answers.

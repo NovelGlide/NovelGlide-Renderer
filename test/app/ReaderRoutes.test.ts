@@ -28,7 +28,7 @@ const mockRenderer = new FakeFoliateRenderer();
 // (most recently created) for symmetry with how foliate's
 // `customElements.define('foliate-view', ...)` would have observed
 // element creation pre-coordinator. Tests that assert on the active
-// view's bridge methods (open / goTo / goLeft / goRight / etc.) use
+// view's bridge methods (open / goTo / next / prev / etc.) use
 // `activeView()` instead.
 let mockView: FakeFoliateViewElement;
 const createdViews: FakeFoliateViewElement[] = [];
@@ -167,7 +167,7 @@ class FakeLaidOutChapter {
 }
 
 /// The active view is the FIRST `<foliate-view>` the coordinator creates.
-/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `goLeft`, `goRight`,
+/// FoliateReaderRepositoryImpl methods (`open`, `goTo`, `goToFraction`, `next`, `prev`,
 /// `init`, `resolveNavigation`) all route to this slot via
 /// `coordinator.activeView` → `FoliateReaderRepositoryImpl.view` (a getter, not a field).
 function findActiveView(): FakeFoliateViewElement {

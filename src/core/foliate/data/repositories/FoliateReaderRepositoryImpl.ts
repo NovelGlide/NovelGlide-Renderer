@@ -1145,11 +1145,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Whether the next page is on the left of the page in view. No turn reads
-     * it: the host does, to tell which way a tap or a swipe goes. It is the direction
-     * decided at open for a book that mixes the two layouts; else, for a
-     * fixed-layout book, its declared direction, and for a reflowed one also
-     * vertical-rl text in the file in view.
+     * Whether the host should take left to mean the next page. No turn reads
+     * it. It is the direction decided at open for a book that mixes the two
+     * layouts; else, for a fixed-layout book, its declared direction, and for
+     * a reflowed one also vertical-rl text in the file in view.
      */
     public get isRightToLeft(): boolean {
         if (this._decidedRightToLeft !== null) {
