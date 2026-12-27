@@ -930,9 +930,32 @@ describe('the reader page moves with preloaded sections', () => {
         expect(consoleSpies[0]).toHaveBeenCalledWith('[Goto] FAILED: the place is missing from its file');
     });
 
-    it('a goto into a file that can\'t be parsed beforehand goes there', async () => {
+    it('a goto to a CFI that names only a file, as a fixed-layout page\'s own does, never parses it and goes there', async () => {
         await openAtAsync(4, 3);
-        Object.assign(findShownView().book!.sections[8], { createDocument: undefined });
+        // foliate throws for it: no step of the path is left inside the file.
+        resolveToStaleCfi(8);
+        findShownView().goTo.mockClear();
+        findShownView().goTo.mockResolvedValue(undefined as never);
+        const from = sendCount();
+
+        await flutter.sendGotoAsync('epubcfi(/6/18)');
+        await settleAsync();
+
+        expect(findShownView().book!.sections[8].createDocument).not.toHaveBeenCalled();
+        expect(findShownView().goTo).toHaveBeenCalledWith('epubcfi(/6/18)');
+        expect(listSentSince(from).map(([route]) => route)).not.toContain('navigationFailed');
+    });
+
+    it.each([
+        ['has no way to be parsed', undefined],
+        ['is no markup, or fails to load', async (): Promise<Document> => {
+            throw new TypeError('image/png');
+        }],
+        ['isn\'t valid XHTML, and parses only up to the error', async (): Promise<Document> => (
+            new DOMParser().parseFromString('<html><body><p>a&nbsp;</p><p id="p2"/></body></html>', 'application/xhtml+xml'))],
+    ])('a goto into a file that %s goes there', async (_label, createDocument) => {
+        await openAtAsync(4, 3);
+        Object.assign(findShownView().book!.sections[8], { createDocument });
 
         await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
         await settleAsync();

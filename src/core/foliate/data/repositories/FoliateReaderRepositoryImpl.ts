@@ -35,6 +35,12 @@ import type { FoliateReaderRepository } from '../../domain/repositories/FoliateR
 import type { FoliateChapterLoadFailureCauseEnum } from '../../domain/entities/FoliateChapterLoadFailureCauseEnum';
 
 /**
+ * A destination that names a place inside its file: an href's `#id`, or a
+ * CFI's path after the `!`. A fixed-layout page's own CFI names only the file.
+ */
+const PLACE_IN_FILE = /[#!][^)]/;
+
+/**
  * A goto destination that is a reading-progress fraction (`0.5`). Only a
  * bare number qualifies: a chapter file name that merely starts with digits
  * (`001.xhtml`) is a place in the book, and `parseFloat` alone would read it
@@ -1260,21 +1266,21 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Whether the file [target] is in holds the place it names: the element of
-     * an href's `#id`, or the text a CFI points at. The file is only parsed,
-     * not laid out, which would take many times longer: a place the book's CSS
-     * hides counts as there.
+     * Whether the file foliate finds [destination] in, at [target], holds the
+     * place it names: the element of an href's `#id`, or the text a CFI
+     * points at. The file is only parsed, not laid out, which would take many
+     * times longer: a place the book's CSS hides counts as there, and so does
+     * one that parsing can't tell about.
      */
-    private async _isPlaceInFileAsync(target: FoliateNavigationTarget): Promise<boolean> {
-        const { index, anchor } = target;
-        const section = this.view.book.sections[index];
-        if (typeof anchor !== 'function' || section.createDocument === undefined) {
+    private async _isPlaceInFileAsync(
+        destination: string,
+        { index, anchor }: FoliateNavigationTarget,
+    ): Promise<boolean> {
+        if (!PLACE_IN_FILE.test(destination) || typeof anchor !== 'function') {
             return true;
         }
-        const doc = await section.createDocument();
-        // A file the server refused parses as a blank page: it can't tell, and
-        // the reader is told that the chapter failed to load instead.
-        if (doc.body !== null && !doc.body.hasChildNodes()) {
+        const doc = await this._parseSectionAsync(index);
+        if (doc === null) {
             return true;
         }
         try {
@@ -1282,6 +1288,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         } catch {
             // foliate throws for a CFI whose nodes or offset aren't there.
             return false;
+        }
+    }
+
+    /**
+     * Section [index]'s document as the view would show it, or null when
+     * parsing doesn't give that: the file can't be read, or isn't markup; the
+     * server refused it, which parses as a blank page; or it isn't valid
+     * XHTML, which foliate lays out as HTML but parses only up to the error.
+     */
+    private async _parseSectionAsync(index: number): Promise<Document | null> {
+        try {
+            const doc = await this.view.book.sections[index].createDocument?.();
+            const isWhole = doc !== undefined
+                && (doc.body === null || doc.body.hasChildNodes())
+                && doc.querySelector('parsererror') === null;
+            return isWhole ? doc : null;
+        } catch {
+            return null;
         }
     }
 
@@ -1625,7 +1649,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             // below still treats index < 0 as unresolved.
             console.log('[Goto] resolveNavigation result:', resolved ? { index: resolved.index } : null);
             if (resolved != null && resolved.index >= 0) {
-                if (!await this._isPlaceInFileAsync(resolved)) {
+                if (!await this._isPlaceInFileAsync(destination, resolved)) {
                     console.log('[Goto] FAILED: the place is missing from its file');
                     if (kind === FoliatePageMoveKindEnum.Opening) {
                         const { index } = resolved;

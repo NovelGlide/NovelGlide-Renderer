@@ -31,10 +31,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
     to fraction `0` (`_realignStartPageAfterRestoreAsync`).
     A place missing from its file is found out before the view moves
     (`_isPlaceInFileAsync`), but a jump into another section can still end the
-    same way: an element the book hides never scrolls, and the new section stays where the previous
-    `#anchor` put it (no page at all for a range of the old document, the last
-    page after a turn back into a section). `_goToResolvedPlaceAsync` goes to
-    the section's start first.
+    same way: an element the book hides never scrolls, and neither does a place
+    missing from a file that parsing can't tell about. The new section stays
+    where the previous `#anchor` put it (no page at all for a range of the old
+    document, the last page after a turn back into a section).
+    `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
     aid can be turned on after `loadDone` and fetches `dict/` from it.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:
@@ -106,8 +107,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     blank XHTML page, and `BookOpenService` sends `chapterLoadFailed` on the
     active-view `load`, after `loadDone`.
 34. **`section.createDocument()` bypasses the loader's `data` hook** (search,
-    `getTOCItemOf`), so `openBookAsync` wraps it to parse a refused section
-    as the same blank page.
+    `getTOCItemOf`, the check before a jump), so `openBookAsync` wraps it to
+    parse a refused section as the same blank page. It also skips the loader's
+    second try as HTML: a file that isn't valid XHTML ends at the error, in a
+    `parsererror` document, until the view has loaded it once.
 35. **`chapterLoadFailed` goes once per section per page load**, keyed by
     section name, since each preload slot has its own `EPUB`.
 36. **On iOS a tap the host's tap catcher wins still reaches the WebView.**
