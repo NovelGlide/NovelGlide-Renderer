@@ -384,7 +384,7 @@ describe('a fixed-layout book', () => {
 
             const swaps = log.mock.calls.filter((call: unknown[]) => call[0] === '[Preload]');
             expect(swaps).toEqual([]);
-            expect(page.findActiveView().goRight).toHaveBeenCalledTimes(1);
+            expect(page.findActiveView().next).toHaveBeenCalledTimes(1);
         });
 
         it('a page turn of a reflowable book at the edge of its section tries a swap, as the control of the case above', async () => {

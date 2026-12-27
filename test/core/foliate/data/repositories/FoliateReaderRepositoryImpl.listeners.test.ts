@@ -87,7 +87,7 @@ const MOMENTS: readonly MomentCase[] = [
         'a navigation is over',
         (bridge, listener) => bridge.setNavigationLandedListener(listener),
         () => new RecordingNavigationLandedListener(),
-        async (page) => { await page.graph.foliateReaderRepository.turnPageRightAsync(); },
+        async (page) => { await page.graph.foliateReaderRepository.turnPageForwardAsync(); },
     ),
     new MomentCase(
         'a layout settled',

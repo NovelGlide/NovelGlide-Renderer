@@ -140,10 +140,10 @@ describe('a fixed-layout book as a reflowed one is', () => {
 
     describe('the way a page turn goes', () => {
         it.each([
-            ['[C1] a left-to-right book, a turn to the physical left, takes the previous spread', PageDirectionEnum.Ltr, 'prev', 'prev', 1],
-            ['[C2] a left-to-right book, a turn to the physical right, takes the next spread', PageDirectionEnum.Ltr, 'next', 'next', 5],
-            ['[C3] a right-to-left book, a turn to the physical left, takes the next spread', PageDirectionEnum.Rtl, 'prev', 'next', 5],
-            ['[C4] a right-to-left book, a turn to the physical right, takes the previous spread', PageDirectionEnum.Rtl, 'next', 'prev', 1],
+            ['[C1] a left-to-right book, prevPage, takes the previous spread', PageDirectionEnum.Ltr, 'prev', 'prev', 1],
+            ['[C2] a left-to-right book, nextPage, takes the next spread', PageDirectionEnum.Ltr, 'next', 'next', 5],
+            ['[C3] a right-to-left book, nextPage, takes the next spread', PageDirectionEnum.Rtl, 'next', 'next', 5],
+            ['[C4] a right-to-left book, prevPage, takes the previous spread', PageDirectionEnum.Rtl, 'prev', 'prev', 1],
         ])('%s', async (_name, dir, route, slot, key) => {
             await openAtAsync(3, dir);
             const slotView = findViewIn(slot);
@@ -151,7 +151,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             await (route === 'prev' ? page.graph.flutter.sendPrevPageAsync() : page.graph.flutter.sendNextPageAsync());
 
             expect([findViewIn('active'), findShownSection()]).toEqual([slotView, key]);
-            expect([page.findActiveView().goLeft, page.findActiveView().goRight].map((turn) => turn.mock.calls.length)).toEqual([0, 0]);
+            expect([page.findActiveView().prev, page.findActiveView().next].map((turn) => turn.mock.calls.length)).toEqual([0, 0]);
         });
 
         it('[S12] three turns forward and three back in a left-to-right book give the pages in order, none twice, none skipped', async () => {
@@ -167,11 +167,11 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect(seen).toEqual([1, 3, 5, 3, 1, 0]);
         });
 
-        it('[S7] two turns to the physical left and two back to the right in a right-to-left book give the pages in order', async () => {
+        it('[S7] two turns forward and two back in a right-to-left book give the pages in order', async () => {
             await openAtAsync(1, PageDirectionEnum.Rtl);
             const seen: number[] = [];
 
-            for (const turn of ['prev', 'prev', 'next', 'next']) {
+            for (const turn of ['next', 'next', 'prev', 'prev']) {
                 await (turn === 'next' ? page.graph.flutter.sendNextPageAsync() : page.graph.flutter.sendPrevPageAsync());
                 await settleRoundsAsync();
                 seen.push(findShownSection());
@@ -186,7 +186,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             expect([findLayout().index, findLayout().side]).toEqual([3, SpreadSideEnum.Right]);
         });
 
-        it('[S8] a turn while the neighbour has not finished preloading shows it as foliate does, by the old goRight', async () => {
+        it('[S8] a turn while the neighbour has not finished preloading shows it as foliate does, by its own next()', async () => {
             page.openBookAsync.mockImplementation(async () => buildBookOf(PageDirectionEnum.Ltr, PAGE_COUNT));
             ask(2);
             await page.graph.flutter.sendMainAsync({});
@@ -196,7 +196,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
 
             await page.graph.flutter.sendNextPageAsync();
 
-            expect([findViewIn('active'), active.goRight.mock.calls.length]).toEqual([active, 1]);
+            expect([findViewIn('active'), active.next.mock.calls.length]).toEqual([active, 1]);
         });
 
         it.each([
@@ -416,7 +416,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         it('[B9] a voice following into the first lands on it, and the page-move lock is free for the next turn', async () => {
             await openAtAsync(0, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both, 5, CENTER_PLACEMENTS);
             const move = new FoliateVoiceMoveEntity(
-                {}, '1@x', new FoliateGoToTargetEntity(1, () => document.createRange()), 0, false, () => undefined,
+                {}, new FoliateGoToTargetEntity(1, () => document.createRange()),
             );
 
             await expect(page.graph.foliateReaderRepository.followVoiceAsync(move)).resolves.toBe(true);
@@ -593,7 +593,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
             page.sent.mockClear();
 
             await page.graph.foliateReaderRepository.followVoiceAsync(new FoliateVoiceMoveEntity(
-                {}, '5@x', new FoliateGoToTargetEntity(5, () => document.createRange()), 0, false, () => undefined,
+                {}, new FoliateGoToTargetEntity(5, () => document.createRange()),
             ));
             await settleRoundsAsync();
 

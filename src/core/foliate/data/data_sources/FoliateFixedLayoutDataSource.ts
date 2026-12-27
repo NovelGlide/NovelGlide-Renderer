@@ -171,7 +171,7 @@ export class FoliateFixedLayoutDataSource {
      * file's book takes [shape] as its spread value, which `FixedLayout.open`
      * builds its spreads from. [isRightToLeft] is the page direction decided
      * for the whole book, null to keep the book's own: it becomes the book's
-     * `dir`, which both renderers and `View.goLeft` read, and turns a first
+     * `dir`, which both renderers read, and turns a first
      * page Apple's `open-to-spread` option placed for the other direction.
      */
     prepareBook(

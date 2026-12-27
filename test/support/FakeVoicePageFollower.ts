@@ -1,13 +1,11 @@
 import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateMutexEntity } from '@src/core/foliate/domain/entities/FoliateMutexEntity';
-import { FoliateQueuedVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateQueuedVoiceMoveEntity';
 import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '@src/core/foliate/domain/exceptions/FoliateVoicePageMoveError';
 
 /** The page moves of a fake reader a voice's move is made of. */
 export interface FakeVoicePageMover {
     readonly isPageMoving: boolean;
-    turnPageForwardAsync(): Promise<void>;
     gotoAsync(target: FoliateGoToTargetEntity): Promise<void>;
 }
 
@@ -18,7 +16,7 @@ export interface FakeVoicePageMover {
  * its own voice's stop, over the page moves of [_mover].
  */
 export class FakeVoicePageFollower {
-    private _wanted: FoliateQueuedVoiceMoveEntity | null = null;
+    private _wanted: FoliateVoiceMoveEntity | null = null;
 
     private readonly _mutex = new FoliateMutexEntity();
 
@@ -28,66 +26,35 @@ export class FakeVoicePageFollower {
         return this._wanted === null && !this._mover.isPageMoving;
     }
 
-    followAsync(move: FoliateVoiceMoveEntity): Promise<boolean> {
-        const wanted = this._wanted;
-        if (wanted !== null && wanted.key === move.key) {
-            return wanted.promise;
+    async followAsync(move: FoliateVoiceMoveEntity): Promise<boolean> {
+        this._wanted = move;
+        await this._mutex.lockAsync();
+        try {
+            if (this._wanted !== move) {
+                return false;
+            }
+            await this._mover.gotoAsync(move.target);
+            if (this._wanted !== move) {
+                return false;
+            }
+            if (!this._mover.isPageMoving) {
+                this._wanted = null;
+                return true;
+            }
+        } catch (e: unknown) {
+            if (this._wanted === move) {
+                this._wanted = null;
+            }
+            throw new FoliateVoicePageMoveError(e);
+        } finally {
+            this._mutex.release();
         }
-        const entry: FoliateQueuedVoiceMoveEntity = new FoliateQueuedVoiceMoveEntity(
-            move.voice,
-            move.key,
-            this._moveAsync(() => entry, move),
-        );
-        this._wanted = entry;
-        return entry.promise;
+        return this.followAsync(move);
     }
 
     stop(voice: object): void {
         if (this._wanted?.voice === voice) {
             this._wanted = null;
-        }
-    }
-
-    private async _moveAsync(
-        findQueuedEntry: () => FoliateQueuedVoiceMoveEntity,
-        move: FoliateVoiceMoveEntity,
-    ): Promise<boolean> {
-        await this._mutex.lockAsync();
-        const entry = findQueuedEntry();
-        try {
-            if (this._wanted !== entry) {
-                return false;
-            }
-            try {
-                if (move.isNextPage) {
-                    await this._mover.turnPageForwardAsync();
-                } else {
-                    await this._turnToAsync(move);
-                }
-                while (this._wanted === entry && this._mover.isPageMoving) {
-                    await this._turnToAsync(move);
-                }
-            } catch (e: unknown) {
-                if (this._wanted === entry) {
-                    this._wanted = null;
-                }
-                throw new FoliateVoicePageMoveError(e);
-            }
-            if (this._wanted !== entry) {
-                return false;
-            }
-            this._wanted = null;
-            move.arrive();
-            return true;
-        } finally {
-            this._mutex.release();
-        }
-    }
-
-    private async _turnToAsync(move: FoliateVoiceMoveEntity): Promise<void> {
-        await this._mover.gotoAsync(move.target);
-        for (let page = 0; page < move.pagesOn; page += 1) {
-            await this._mover.turnPageForwardAsync();
         }
     }
 }

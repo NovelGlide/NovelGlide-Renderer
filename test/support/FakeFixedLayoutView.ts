@@ -243,8 +243,7 @@ if (customElements.get('foliate-fxl') === undefined) {
 /**
  * A `<foliate-view>` standing in for foliate's, once it has opened a
  * fixed-layout book: its renderer is a {@link FakeTurningFixedLayoutRenderer}, its
- * `goLeft` and `goRight` turn as foliate's view does (left is the next page of
- * a right-to-left book), and the `load` and `relocate` events reach it as the
+ * `next` and `prev` turn it in reading order as foliate's view does, and the `load` and `relocate` events reach it as the
  * `View` relays them.
  */
 export class FakeFixedLayoutView extends FakeFoliateViewElement {
@@ -274,9 +273,9 @@ export class FakeFixedLayoutView extends FakeFoliateViewElement {
         return resolved;
     });
 
-    readonly goLeft = jest.fn(() => (this.findLayout().rtl ? this.findLayout().next() : this.findLayout().prev()));
+    readonly next = jest.fn(() => this.findLayout().next());
 
-    readonly goRight = jest.fn(() => (this.findLayout().rtl ? this.findLayout().prev() : this.findLayout().next()));
+    readonly prev = jest.fn(() => this.findLayout().prev());
 
     /** The renderer, which exists once a book is opened. */
     findLayout(): FakeTurningFixedLayoutRenderer {

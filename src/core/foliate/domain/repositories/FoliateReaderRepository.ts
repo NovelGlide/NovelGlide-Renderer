@@ -144,16 +144,13 @@ export interface FoliateReaderRepository {
     /** Whether the container could fit a spread; null before the first layout. */
     readonly canRenderSpread: boolean | null;
 
-    /** Turns to the page on the left. */
-    turnPageLeftAsync(): Promise<void>;
-
-    /** Turns to the page on the right. */
-    turnPageRightAsync(): Promise<void>;
+    /** Turns to the previous page in reading order. */
+    turnPageBackwardAsync(): Promise<void>;
 
     /** Turns to the next page in reading order. */
     turnPageForwardAsync(): Promise<void>;
 
-    /** Moves the view where a voice reads, as [move] says; resolves to whether it arrived. */
+    /** Moves the view to [move]'s target, where a voice reads; resolves to whether it arrived. */
     followVoiceAsync(move: FoliateVoiceMoveEntity): Promise<boolean>;
 
     /** [voice] stopped: the view is left where the reader puts it. */

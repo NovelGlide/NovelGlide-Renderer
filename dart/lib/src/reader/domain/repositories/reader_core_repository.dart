@@ -32,8 +32,12 @@ abstract class ReaderCoreRepository {
   /// [ReaderRenderFailedException] on the same terms as [initialize].
   Future<void> reload();
 
+  /// Turns to the next page in reading order. A host maps left and right to it
+  /// with [ReaderSetStateEntity.isRtl].
   Future<void> goToNextPage();
 
+  /// Turns to the previous page in reading order. A host maps left and right to
+  /// it with [ReaderSetStateEntity.isRtl].
   Future<void> goToPreviousPage();
 
   /// Up to [count] consecutive sentences of the spine section named

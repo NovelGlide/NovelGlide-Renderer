@@ -11,8 +11,10 @@
  * `relocate`; [pageCfis] the CFI of each page a fixed-layout spread shows, in
  * reading order, so a host can tell a bookmark on the second page of a pair
  * is in view, empty for a reflowed file; [isFixedLayout] whether the file in
- * view is laid out as pages (a book may mix the two); [isRtl] whether the
- * pages turn from right to left, the one direction the renderer turns them in.
+ * view is laid out as pages (a book may mix the two); [isRtl] whether the host
+ * should take left to mean the next page, which can change with the file
+ * (`FoliateReaderRepository.isRightToLeft`). The renderer turns pages in
+ * reading order and never by it.
  */
 export class ReadingPositionStateDto {
     constructor(

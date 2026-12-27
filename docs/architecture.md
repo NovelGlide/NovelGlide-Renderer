@@ -52,7 +52,8 @@ keeps the rules and the state; the repository keeps none of either. An event rea
 `Listener` interface in `domain/repositories/` that the Service implements
 (`LookupTapListener`, `ImageTapPointerListener`, `FootnoteNoteListener`,
 `HighlightAnnotationListener`), handed entities read from the event, never
-the event's DOM. A value or a constant is an entity; an entity may carry a
+the event's DOM. The host's messages may reach a Service the same way
+(`PageNavigationHostListener`). A value or a constant is an entity; an entity may carry a
 DOM object it was handed (a `Range`, a `Text`) for a repository to use, and
 functions a Service builds (`TextMarkReadingAidAreasEntity` hands the
 reading aid's answers to the text-mark drawing without the drawing holding

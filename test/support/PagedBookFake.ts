@@ -104,14 +104,6 @@ export class PagedBookReaderRepository {
         return this._book.listLoadedContents();
     }
 
-    turnPageForwardAsync(): Promise<void> {
-        return this._book.moveAsync(() => this._book.forward());
-    }
-
-    turnPageRightAsync(): Promise<void> {
-        return this._book.turnPageAsReaderAsync();
-    }
-
     gotoAsync(target: unknown): Promise<void> {
         return this._book.moveAsync(() => this.view.renderer.goTo(target));
     }
