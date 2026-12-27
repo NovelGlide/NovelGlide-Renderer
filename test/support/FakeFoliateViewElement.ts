@@ -61,9 +61,9 @@ export class FakeFoliateViewElement extends HTMLElement {
 
     readonly goToFraction = jest.fn().mockResolvedValue(undefined);
 
-    readonly goLeft = jest.fn().mockResolvedValue(undefined);
+    readonly next = jest.fn().mockResolvedValue(undefined);
 
-    readonly goRight = jest.fn().mockResolvedValue(undefined);
+    readonly prev = jest.fn().mockResolvedValue(undefined);
 
     readonly close = jest.fn();
 

@@ -3,18 +3,19 @@ import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 const mockFollow = jest.fn();
 const mockFollowAnchor = jest.fn();
 
+/** The CFI each anchor {@link FakeResolvedCfi} made was resolved from. */
+const cfiByAnchor = new WeakMap<object, string>();
+
 /**
  * The page move the voice asks the view for, as the bridge takes it: a follow
- * of a CFI is keyed `<section>@<cfi>`, one of an element `<section>#<id>`.
+ * of a CFI carries the anchor {@link FakeResolvedCfi} made of it.
  * What it is asked is read from `mockFollow` (the CFI) and `mockFollowAnchor`
- * (the section, the anchor and the key).
+ * (the section and the anchor).
  */
 function moveVoiceAsync(move: FoliateVoiceMoveEntity): Promise<void> {
-    const { key, target } = move;
-    const cfiPrefix = `${target.index}@`;
-    return key.startsWith(cfiPrefix)
-        ? mockFollow(key.slice(cfiPrefix.length))
-        : mockFollowAnchor(target.index, target.anchor, key);
+    const { index, anchor } = move.target;
+    const cfi = cfiByAnchor.get(anchor!);
+    return cfi === undefined ? mockFollowAnchor(index, anchor) : mockFollow(cfi);
 }
 import * as CFI from '@foliate/epubcfi.js';
 
@@ -216,7 +217,9 @@ class FakeReaderView {
         if (cfi === UNREADABLE_CFI) {
             throw new Error('unreadable cfi');
         }
-        return new FakeResolvedCfi(cfi);
+        const resolved = new FakeResolvedCfi(cfi);
+        cfiByAnchor.set(resolved.anchor, cfi);
+        return resolved;
     }
 }
 
@@ -1675,7 +1678,7 @@ describe('ReadAloudService highlighting marking a whole element', () => {
             }]);
         });
 
-    it('brings the page to the element\'s first character, keyed by section and element', async () => {
+    it('brings the page to the element\'s first character, in its section', async () => {
         const content = createContent(ELEMENT_HTML);
         buildReadAloudServiceOverReader(new FakeReader([content]));
 
@@ -1685,7 +1688,6 @@ describe('ReadAloudService highlighting marking a whole element', () => {
         expect(mockFollow).not.toHaveBeenCalled();
         expect(mockFollowAnchor).toHaveBeenCalledTimes(1);
         expect(mockFollowAnchor.mock.calls[0][0]).toBe(SECTION_INDEX);
-        expect(mockFollowAnchor.mock.calls[0][2]).toBe(`${SECTION_INDEX}#e`);
         expect(findFollowAnchor()(content.doc).toString()).toBe('丁');
     });
 

@@ -8,9 +8,17 @@ export class FoliateSectionLayout {
     constructor(readonly pages: number, readonly linear: 'no' | null = null) {}
 }
 
-/** How a book lays out: its sections in spine order, and its writing mode. */
+/**
+ * How a book lays out: its sections in spine order, its writing mode, and the
+ * page direction its package document declares, null for none. Without one
+ * given, it declares the direction that fits its writing mode.
+ */
 export class FoliateBookLayout {
-    constructor(readonly sections: ReadonlyArray<FoliateSectionLayout>, readonly isVerticalRl: boolean) {}
+    constructor(
+        readonly sections: ReadonlyArray<FoliateSectionLayout>,
+        readonly isVerticalRl: boolean,
+        readonly dir: PageDirectionName | null = isVerticalRl ? 'rtl' : 'ltr',
+    ) {}
 }
 
 /** The font size the base page counts of a {@link FoliateSectionLayout} are laid out at. */
@@ -49,12 +57,11 @@ export class FoliateBookFake {
 
     readonly toc: Array<unknown> = [];
 
-    /** A vertical-rl book turns its pages right to left. */
-    readonly dir: PageDirectionName;
+    readonly dir: PageDirectionName | null;
 
     constructor(readonly layout: FoliateBookLayout) {
         this.sections = layout.sections.map((section, index) => new FakeBookSection(buildSectionIdOf(index), section.linear ?? undefined));
-        this.dir = layout.isVerticalRl ? 'rtl' : 'ltr';
+        this.dir = layout.dir;
     }
 
     /** `ch<i>.xhtml#<id>` as foliate resolves it: the section, and the element named. */
@@ -394,7 +401,7 @@ export class FoliatePaginatorFake {
  * A `<foliate-view>` standing in for foliate's: a real element, so slots and
  * listeners work on it, whose `open` gives it a {@link FoliatePaginatorFake}
  * as its renderer. Navigation resolves `ch<i>.xhtml#<id>` hrefs and section
- * indices; a vertical-rl book's left is its next page. Build one with
+ * indices. Build one with
  * {@link createFoliateViewFake}.
  */
 export class FoliateViewFake extends HTMLElement {
@@ -439,10 +446,6 @@ export class FoliateViewFake extends HTMLElement {
     readonly next = jest.fn(() => this.renderer!.next());
 
     readonly prev = jest.fn(() => this.renderer!.prev());
-
-    readonly goLeft = jest.fn(() => (this.book!.dir === 'rtl' ? this.next() : this.prev()));
-
-    readonly goRight = jest.fn(() => (this.book!.dir === 'rtl' ? this.prev() : this.next()));
 
     /**
      * The reader taps the in-text link [a] to [href], as foliate's view

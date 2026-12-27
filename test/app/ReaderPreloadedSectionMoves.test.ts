@@ -7,7 +7,7 @@
 import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import type { FlutterRouteCaller } from '../support/FlutterRouteCaller';
-import type { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
+import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import { FakeResizeObserverRegistry } from '../support/FakeResizeObserver';
@@ -26,7 +26,8 @@ import { ReaderPlace } from '../support/ReaderPlace';
 import { UncaughtErrors } from '../support/UncaughtErrors';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
 import { HeldViewLoad } from '../support/HeldViewLoad';
-import type { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
+import { FoliateGoToTargetEntity } from '@src/core/foliate/domain/entities/FoliateGoToTargetEntity';
+import type { FoliateNavigationTarget } from '@src/core/foliate/types/FoliateNavigationTarget';
 import type { FoliatePreloadSlotEntity } from '@src/core/foliate/domain/entities/FoliatePreloadSlotEntity';
 
 jest.mock('@foliate/view.js', () => ({
@@ -181,27 +182,18 @@ describe('the reader page moves with preloaded sections', () => {
         return pairs;
     }
 
-    let movesAskedFor = 0;
-
-    /** A voice's move to [anchor] in section [index], a key of its own so it never joins another. */
+    /** A voice's move to [anchor] in section [index]. */
     function moveTo(index: number, anchor: FoliateVoiceMoveEntity['target']['anchor']): FoliateVoiceMoveEntity {
-        return {
-            voice,
-            key: `${index}#${movesAskedFor++}`,
-            target: { index, anchor },
-            pagesOn: 0,
-            isNextPage: false,
-            arrive: () => undefined,
-        };
+        return new FoliateVoiceMoveEntity(voice, new FoliateGoToTargetEntity(index, anchor));
     }
 
     /**
-     * What the anchor of the last `renderer.goTo` [view] was turned with
-     * resolves to in the document it shows.
+     * The anchor of the last `renderer.goTo` [view] was turned with: how far
+     * into the section, 0 its start and 1 its end.
      */
-    function findLastAnchorValueOf(view: FoliateViewFake): unknown {
+    function findLastAnchorOf(view: FoliateViewFake): unknown {
         const [target] = view.renderer!.goTo.mock.calls[view.renderer!.goTo.mock.calls.length - 1];
-        return (target as FoliateGoToTargetEntity).anchor!(view.renderer!.getContents()[0].doc);
+        return (target as FoliateNavigationTarget).anchor;
     }
 
     /** The `[Preload]` hit-or-miss lines logged since the log spy was last cleared. */
@@ -322,7 +314,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(next);
         expect(findPlace()).toEqual({ section: 5, page: 1 });
         expect(next.renderer!.loads).toEqual([5]);
-        expect(findLastAnchorValueOf(next)).toBe(0);
+        expect(findLastAnchorOf(next)).toBe(0);
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'forward' }]]);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
         const routes = listSentSince(from).map(([route, data]) => (
@@ -380,11 +372,11 @@ describe('the reader page moves with preloaded sections', () => {
         layout = new FoliateBookLayout([new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4),
                 new FoliateSectionLayout(10), new FoliateSectionLayout(4), new FoliateSectionLayout(4)], false);
         await openAtAsync(4, 4);
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
         const view5 = findShownView();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
         for (let turn = 0; turn < 6; turn++) {
-            await bridge.turnPageRightAsync();
+            await bridge.turnPageForwardAsync();
         }
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 7 });
@@ -405,21 +397,8 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findShownView()).toBe(view5);
         expect(findPlace()).toEqual({ section: 5, page: 1 });
         expect(view5.renderer!.loads).toEqual([5]);
-        expect(findLastAnchorValueOf(view5)).toBe(0);
+        expect(findLastAnchorOf(view5)).toBe(0);
         expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(5), chapterCurrentPage: 1 });
-        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
-    });
-
-    it('after the voice brought the view back, the reader turning on from the last page '
-        + 'lands on the next section\'s first page, not the page they had left it at', async () => {
-        const view5 = await leaveSectionFiveOnPageSevenAsync();
-        const from = sendCount();
-
-        await bridge.turnPageRightAsync();
-
-        expect(findShownView()).toBe(view5);
-        expect(findPlace()).toEqual({ section: 5, page: 1 });
-        expect(view5.renderer!.loads).toEqual([5]);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
@@ -428,11 +407,11 @@ describe('the reader page moves with preloaded sections', () => {
         layout = new FoliateBookLayout([new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(10),
                 new FoliateSectionLayout(4), new FoliateSectionLayout(4), new FoliateSectionLayout(4)], false);
         await openAtAsync(5, 1);
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
         const view4 = findShownView();
         expect(findPlace()).toEqual({ section: 4, page: 10 });
         for (let turn = 0; turn < 8; turn++) {
-            await bridge.turnPageLeftAsync();
+            await bridge.turnPageBackwardAsync();
         }
         await settleAsync();
         expect(findPlace()).toEqual({ section: 4, page: 2 });
@@ -442,33 +421,16 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(view4);
         const from = sendCount();
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 10 });
         expect(view4.renderer!.loads).toEqual([4]);
-        expect(findLastAnchorValueOf(view4)).toBe(1);
+        expect(findLastAnchorOf(view4)).toBe(1);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 10)]);
     });
 
     // ── The reader's own turns ──
-
-    it('with no voice, turning on from the last page takes over the next section on its '
-        + 'first page', async () => {
-        await openAtAsync(4, 4);
-        const next = findSlotView(FoliateSlotRoleEnum.Next);
-        const from = sendCount();
-        consoleSpies[0].mockClear();
-
-        await bridge.turnPageRightAsync();
-
-        expect(findShownView()).toBe(next);
-        expect(findPlace()).toEqual({ section: 5, page: 1 });
-        expect(next.renderer!.loads).toEqual([5]);
-        expect(findLastAnchorValueOf(next)).toBe(0);
-        expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'forward' }]]);
-        expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
-    });
 
     it('with no voice and the layout unchanged, turning back from the first page takes over '
         + 'the previous section on its last page', async () => {
@@ -477,12 +439,12 @@ describe('the reader page moves with preloaded sections', () => {
         const from = sendCount();
         consoleSpies[0].mockClear();
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findShownView()).toBe(prev);
         expect(findPlace()).toEqual({ section: 3, page: 4 });
         expect(prev.renderer!.loads).toEqual([3]);
-        expect(findLastAnchorValueOf(prev)).toBe(1);
+        expect(findLastAnchorOf(prev)).toBe(1);
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'HIT', direction: 'backward' }]]);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(3, 4)]);
     });
@@ -491,7 +453,7 @@ describe('the reader page moves with preloaded sections', () => {
         + 'into it lands on its last page', async () => {
         await openAtAsync(4, 4);
         const view4 = findShownView();
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
 
@@ -500,7 +462,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(view4.renderer!.textPages).toBe(6);
         const from = sendCount();
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 6 });
@@ -514,7 +476,7 @@ describe('the reader page moves with preloaded sections', () => {
         await openAtAsync(4, 2);
         const view4 = findShownView();
         expect(view4.renderer!.textPages).toBe(2);
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
 
@@ -522,23 +484,23 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlaceOf(view4)).toEqual({ section: 4, page: 2 });
         expect(view4.renderer!.textPages).toBe(4);
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 4 });
     });
 
-    it('a turn short of the section\'s edge turns within it and leaves the slots alone', async () => {
+    it('turning back short of the first page turns one page back and leaves the slots alone', async () => {
         await openAtAsync(4, 2);
         const active = findShownView();
-        const next = findSlotView(FoliateSlotRoleEnum.Next);
+        const prev = findSlotView(FoliateSlotRoleEnum.Prev);
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findShownView()).toBe(active);
-        expect(findPlace()).toEqual({ section: 4, page: 3 });
+        expect(findPlace()).toEqual({ section: 4, page: 1 });
         expect(active.renderer!.loads).toEqual([4]);
-        expect(findSlotView(FoliateSlotRoleEnum.Next)).toBe(next);
+        expect(findSlotView(FoliateSlotRoleEnum.Prev)).toBe(prev);
     });
 
     it('turning back from the first page with the previous section not preloaded yet lays it '
@@ -549,7 +511,7 @@ describe('the reader page moves with preloaded sections', () => {
         const from = sendCount();
         consoleSpies[0].mockClear();
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'MISS', direction: 'backward' }]]);
 
@@ -567,7 +529,7 @@ describe('the reader page moves with preloaded sections', () => {
         const from = sendCount();
         consoleSpies[0].mockClear();
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
 
         expect(preloadLogs()).toEqual([['[Preload]', { event: 'MISS', direction: 'forward' }]]);
         expect(findShownView()).toBe(active);
@@ -576,16 +538,13 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(5, 1)]);
     });
 
-    it.each([
-        ['the reader\'s turn on', (): Promise<void> => bridge.turnPageRightAsync()],
-        ['reading on', (): Promise<void> => bridge.turnPageForwardAsync()],
-    ])('%s from the last page of the book stays on it and confirms its paint', async (_label, turnAsync) => {
+    it('reading on from the last page of the book stays on it and confirms its paint', async () => {
         await openAtAsync(9, 4);
         const active = findShownView();
         const prev = findSlotView(FoliateSlotRoleEnum.Prev);
         const from = sendCount();
 
-        await turnAsync();
+        await bridge.turnPageForwardAsync();
 
         expect(findShownView()).toBe(active);
         expect(findPlace()).toEqual({ section: 9, page: 4 });
@@ -594,11 +553,40 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(9, 4)]);
     });
 
+    // ── A book whose declared direction and writing mode disagree ──
+
+    it.each([
+        ['vertical text and no declared direction', true, null],
+        ['vertical text and a left-to-right direction', true, 'ltr'],
+        ['horizontal text and a right-to-left direction', false, 'rtl'],
+    ] as const)('in a book of %s, nextPage goes on to the last page and prevPage back to the first, '
+        + 'through every page once', async (_label, isVerticalRl, dir) => {
+        layout = new FoliateBookLayout(Array.from({ length: 3 }, () => new FoliateSectionLayout(2)), isVerticalRl, dir);
+        await openAtAsync(0, 1);
+        const pages = [[0, 1], [0, 2], [1, 1], [1, 2], [2, 1], [2, 2]]
+            .map(([section, page]) => ({ section, page }));
+
+        const seenOn = [findPlace()];
+        for (let turn = 1; turn < pages.length; turn++) {
+            await flutter.sendNextPageAsync();
+            await settleAsync();
+            seenOn.push(findPlace());
+        }
+        const seenBack = [findPlace()];
+        for (let turn = 1; turn < pages.length; turn++) {
+            await flutter.sendPrevPageAsync();
+            await settleAsync();
+            seenBack.push(findPlace());
+        }
+
+        expect(seenOn).toEqual(pages);
+        expect(seenBack).toEqual([...pages].reverse());
+    });
+
     // ── Vertical writing ──
 
     it.each([
-        ['left from the last page', 'turnPageLeftAsync', 4, FoliateSlotRoleEnum.Next, { section: 5, page: 1 }],
-        ['right from the first page', 'turnPageRightAsync', 1, FoliateSlotRoleEnum.Prev, { section: 3, page: 4 }],
+        ['back from the first page', 'turnPageBackwardAsync', 1, FoliateSlotRoleEnum.Prev, { section: 3, page: 4 }],
         ['on from the last page', 'turnPageForwardAsync', 4, FoliateSlotRoleEnum.Next, { section: 5, page: 1 }],
     ] as const)('in vertical-rl, turning %s takes over the section that comes there in '
         + 'reading order', async (_label, turn, page, role, landing) => {
@@ -854,7 +842,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(bridge.getAllLoadedContents().map(({ index }) => index)).toEqual([5, 4, 6]);
         expect(states.map(([told]) => told)).toEqual(states.map(([, inView]) => inView));
 
-        await bridge.turnPageLeftAsync();
+        await bridge.turnPageBackwardAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 4 });
         expect(findLastState()).toMatchObject({ chapterIdentifier: buildSectionIdOf(4), chapterCurrentPage: 4 });
@@ -874,7 +862,7 @@ describe('the reader page moves with preloaded sections', () => {
         const from = sendCount();
 
         const click = active.clickLink(a, href);
-        const turn = bridge.turnPageRightAsync();
+        const turn = bridge.turnPageForwardAsync();
         await settleAsync();
 
         expect(findShownView()).toBe(active);
@@ -902,7 +890,7 @@ describe('the reader page moves with preloaded sections', () => {
         active.goTo.mockClear();
         const release = active.renderer!.holdNextMove();
 
-        const turn = bridge.turnPageRightAsync();
+        const turn = bridge.turnPageForwardAsync();
         const jump = flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
         await settleAsync();
 
@@ -950,7 +938,7 @@ describe('the reader page moves with preloaded sections', () => {
         active.goTo.mockClear();
         const release = active.renderer!.holdNextMove();
 
-        const turn = bridge.turnPageRightAsync();
+        const turn = bridge.turnPageForwardAsync();
         const click = active.clickLink(a, href);
         await settleAsync();
 
@@ -1022,7 +1010,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(bridge.isPageMoving).toBe(false);
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
@@ -1077,7 +1065,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(listJumpAndLandingsSince(from)).toEqual([`navigationLanded ${buildCfiOf(4, 2)}`, 'jumpEnded']);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
@@ -1125,7 +1113,7 @@ describe('the reader page moves with preloaded sections', () => {
         const from = sendCount();
 
         const jump = jumpAsync();
-        const turn = bridge.turnPageRightAsync();
+        const turn = bridge.turnPageForwardAsync();
         await jump;
         await turn;
         await settleAsync();
@@ -1144,7 +1132,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it.each([
         ['reading on', (view: FoliateViewFake) => view.next, (): Promise<void> => bridge.turnPageForwardAsync()],
-        ['the reader\'s turn', (view: FoliateViewFake) => view.goRight, (): Promise<void> => bridge.turnPageRightAsync()],
+        ['turning back', (view: FoliateViewFake) => view.prev, (): Promise<void> => bridge.turnPageBackwardAsync()],
         ['a voice\'s turn to a section', (view: FoliateViewFake) => view.renderer!.goTo,
             (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)],
     ])('%s that fails leaves no page moving, and the turn and jump after it run', async (
@@ -1160,7 +1148,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(bridge.isPageMoving).toBe(false);
         expect(findPlace()).toEqual({ section: 4, page: 2 });
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
         expect(findPlace()).toEqual({ section: 4, page: 3 });
 
         await flutter.sendGotoAsync(`${buildSectionIdOf(8)}#p2`);
@@ -1169,8 +1157,7 @@ describe('the reader page moves with preloaded sections', () => {
     });
 
     it.each([
-        ['a turn left', (): Promise<void> => bridge.turnPageLeftAsync()],
-        ['a turn right', (): Promise<void> => bridge.turnPageRightAsync()],
+        ['turning back', (): Promise<void> => bridge.turnPageBackwardAsync()],
         ['reading on', (): Promise<void> => bridge.turnPageForwardAsync()],
         ['a voice\'s move within the section',
             (): Promise<unknown> => bridge.gotoAsync({ index: 4, anchor: buildParagraphOn(3) }, FoliatePageMoveKindEnum.FollowVoice)],
@@ -1195,7 +1182,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(findPlace()).toEqual({ section: 4, page: 2 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2)]);
 
-        await bridge.turnPageRightAsync();
+        await bridge.turnPageForwardAsync();
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 2), buildCfiOf(4, 3)]);
@@ -1220,8 +1207,8 @@ describe('the reader page moves with preloaded sections', () => {
         const release = findShownView().renderer!.holdNextMove();
         const from = sendCount();
 
-        const first = bridge.turnPageRightAsync();
-        const second = bridge.turnPageRightAsync();
+        const first = bridge.turnPageForwardAsync();
+        const second = bridge.turnPageForwardAsync();
         await settleAsync();
         expect(navigationLandedSince(from)).toEqual([]);
 

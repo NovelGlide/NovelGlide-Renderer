@@ -1,6 +1,7 @@
 import { FoliatePageMoveKindEnum } from '../../../../core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateLinkJumpListener } from '../../../../core/foliate/domain/repositories/FoliateLinkJumpListener';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { PageNavigationHostListener } from '../repositories/PageNavigationHostListener';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
 /**
@@ -10,19 +11,24 @@ import type { PageNavigationHostRepository } from '../repositories/PageNavigatio
  * only the page can tell it that the page in view is about to go. Every jump,
  * a link's or a `goto`, is answered with one `jumpEnded`.
  */
-export class PageNavigationService implements FoliateLinkJumpListener {
+export class PageNavigationService implements FoliateLinkJumpListener, PageNavigationHostListener {
     constructor(
         private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
     ) {
-        this._pageNavigationHostRepository.listenPrevPage(
-            this._foliateReaderRepository.turnPageLeftAsync.bind(this._foliateReaderRepository),
-        );
-        this._pageNavigationHostRepository.listenNextPage(
-            this._foliateReaderRepository.turnPageRightAsync.bind(this._foliateReaderRepository),
-        );
-        this._pageNavigationHostRepository.listenGoto(this._gotoAsync.bind(this));
-        this._pageNavigationHostRepository.listenGestureEnabled(this.setGestureEnabled.bind(this));
+        this._pageNavigationHostRepository.listenPageNavigation(this);
+    }
+
+    async onPrevPageAsync(): Promise<void> {
+        await this._foliateReaderRepository.turnPageBackwardAsync();
+    }
+
+    async onNextPageAsync(): Promise<void> {
+        await this._foliateReaderRepository.turnPageForwardAsync();
+    }
+
+    onGestureEnabled(isEnabled: boolean): void {
+        this.setGestureEnabled(isEnabled);
     }
 
     /** Enable or disable swipe gesture for page flipping. */
@@ -51,7 +57,7 @@ export class PageNavigationService implements FoliateLinkJumpListener {
      * initial-load path (`BookOpenService`) does not emit a spurious navigationFailed
      * on its start-of-book fallback.
      */
-    private async _gotoAsync(destination: string): Promise<void> {
+    async onGotoAsync(destination: string): Promise<void> {
         try {
             const hasReached = await this._foliateReaderRepository
                 .gotoAsync(destination, FoliatePageMoveKindEnum.Jump);

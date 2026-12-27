@@ -244,8 +244,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       keyed by the spread's smallest section index (every `sectionIndex`
       `FoliatePreloadDataSource` stores is such a key; a reflowed file is its
       own), the neighbours of the whole book's reading order
-      (`findNeighbourKey`), and a turn swaps the slot in the direction the
-      book's `dir` gives; a change of shape drops both. No voice slot (#41): the voice reads past the neighbours in a
+      (`findNeighbourKey`): `nextPage` swaps in the next slot and `prevPage` the
+      previous one, whatever the book's `dir`; a change of shape drops both. No voice slot (#41): the voice reads past the neighbours in a
       temporary view (`showAlone`). No start-page realign (#13) or
       re-columnize (#23); the column setters start no layout settle of their
       own.
