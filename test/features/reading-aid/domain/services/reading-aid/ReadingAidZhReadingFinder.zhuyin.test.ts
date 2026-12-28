@@ -16,7 +16,9 @@
 import * as fs from 'fs';
 
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
-import { FakeReadingDictionaries, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH } from '../../../../../support/FakeReadingDictionaries';
+import {
+    EXTRA_VARIANT_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH, FakeReadingDictionaries, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
+} from '../../../../../support/FakeReadingDictionaries';
 import { buildReadingAidZhuyinReadingFinder } from '../../../../../support/ReadingAidParts';
 import {
     makeZhuyinFinder, makeZhuyinPolyMap, listReadingsOf, writeMapText,
@@ -827,7 +829,9 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             const finder = buildReadingAidZhuyinReadingFinder();
             const dictionaries = new FakeReadingDictionaries();
             dictionaries.serveTable(ZHUYIN_TABLE_PATH, '換\tㄏㄨㄢˋ\n行\tㄒㄧㄥˊ\n');
-            dictionaries.serveTable(VARIANT_TABLE_PATH, '');
+            for (const path of [EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH]) {
+                dictionaries.serveTable(path, '');
+            }
             dictionaries.install();
 
             await finder.loadTableAsync();

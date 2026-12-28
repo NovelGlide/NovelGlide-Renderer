@@ -523,13 +523,16 @@ describe('ReadingAidZhWordMatcher', () => {
             expect(listWordsAt(text, 7)).toEqual([...'一二三四五六七', '[八]', ...'丙九十百千萬億']);
         });
 
-        it.each(['，', '。', '「', 'a', '1', ' ', 'の', '々', '😀', '𠮷'])('stop at %p, on both sides', (mark) => {
+        it.each(['，', '。', '「', 'a', '1', ' ', 'の', '々', '😀'])('stop at %p, on both sides', (mark) => {
             expect(listWordsAt(`丁${mark}丙甲乙戊${mark}己`, 2 + mark.length)).toEqual(['丙', '[甲乙]', '戊']);
         });
 
-        it('a tap on half of a character of two UTF-16 units finds no word', () => {
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙𠮷丙', 1)).toBeNull();
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙𠮷丙', 2)).toBeNull();
+        it.each([1, 2])('a tap on unit %i of a Han character of two finds the whole character', (offset) => {
+            expect(listWordsAt('丙𠮷丁', offset)).toEqual(['丙', '[𠮷]', '丁']);
+        });
+
+        it.each([1, 2])('a tap on unit %i of an emoji finds no word', (offset) => {
+            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙😀丙', offset)).toBeNull();
         });
 
         it('are split as the text is read from its start, and know where they start', () => {

@@ -17,8 +17,8 @@ describe('ReadingAidZhVariantMapper', () => {
             expect(warn).not.toHaveBeenCalled();
         });
 
-        it.each([['于', '於'], ['鈔', '抄'], ['嬾', '懶'], ['尙', '尚']])(
-            'adds %s → %s, which the file does not hold', (variant, standard) => {
+        it.each([['于', '於'], ['鈔', '抄']])(
+            'adds %s → %s, which no file holds', (variant, standard) => {
                 expect(mapper.parseVariants('').standardCharsByVariant.get(variant)).toEqual([standard]);
             },
         );
@@ -34,13 +34,6 @@ describe('ReadingAidZhVariantMapper', () => {
         );
     });
 
-    it.each([[0, 1, false], [0, 2, true], [1, 2, true], [2, 3, false], [1, 1, false]])(
-        '什麽事 from %d up to %d has a variant: %s', (start, end, expected) => {
-            const variants = new ReadingAidZhVariantTableEntity(new Map([['麽', ['麼']]]));
-            expect(mapper.hasVariant(variants, '什麽事', start, end)).toBe(expected);
-        },
-    );
-
     it('warns with the start of a malformed line only', () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
         mapper.parseVariants(`${'麽'.repeat(30)}\n`);
@@ -49,18 +42,9 @@ describe('ReadingAidZhVariantMapper', () => {
         );
     });
 
-    describe('listStandardSpellings', () => {
+    it.each([['什', ['什']], ['麽', ['麽', '麼']], ['机', ['机', '几', '機']]])('%s can be spelled %j', (char, spellings) => {
         const variants = new ReadingAidZhVariantTableEntity(new Map([['麽', ['麼']], ['机', ['几', '機']]]));
-
-        it.each([
-            ['什麼', []],
-            ['什麽', ['什麼']],
-            ['机', ['几', '機']],
-            ['机麽', ['机麼', '几麽', '几麼', '機麽', '機麼']],
-            ['', []],
-        ])('%s → %j', (word, spellings) => {
-            expect(mapper.listStandardSpellings(variants, word)).toEqual(spellings);
-        });
+        expect(mapper.listCharSpellings(variants, char)).toEqual(spellings);
     });
 
     it.each([['台', true], ['万', true], ['洒', true], ['坏', true], ['据', true], ['几', false], ['于', false], ['鈔', false]])(

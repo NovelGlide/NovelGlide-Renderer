@@ -14,6 +14,24 @@ export const CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
 /** Where the CC-CEDICT 漢語拼音 table is served from: the pinyin Finder loads it. */
 export const PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
 
+/** Where the characters the 教育部 table lacks are served from. */
+export const EXTRA_ZHUYIN_TABLE_PATH = 'dict/taiwan_extra_reading_map.txt';
+
+/** Where the variant characters the 教育部 ones lack are served from. */
+export const EXTRA_VARIANT_TABLE_PATH = 'dict/taiwan_extra_variant_map.txt';
+
+/** Where the characters the CC-CEDICT table lacks are served from. */
+export const EXTRA_PINYIN_TABLE_PATH = 'dict/pinyin_extra_reading_map.txt';
+
+/** Every path the zhuyin Finder loads, in the order it asks for them. */
+export const ZHUYIN_FINDER_PATHS: readonly string[] = [
+    ZHUYIN_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH,
+    CONTEXT_TABLE_PATH,
+];
+
+/** Every path the pinyin Finder loads, in the order it asks for them. */
+export const PINYIN_FINDER_PATHS: readonly string[] = [PINYIN_TABLE_PATH, EXTRA_PINYIN_TABLE_PATH];
+
 // Every Han character of the BMP's main block, so a table can give "every
 // character a reading" without a test listing the characters it draws.
 const FIRST_HAN_CODE = 0x4e00;

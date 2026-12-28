@@ -59,8 +59,8 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_VARIANT_TABLE_PATH,
-    READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
+    READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
@@ -432,8 +432,8 @@ export class AppContainer {
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidZhuyinToneReader,
-                    READING_AID_ZHUYIN_TABLE_PATH,
-                    READING_AID_VARIANT_TABLE_PATH,
+                    READING_AID_ZHUYIN_TABLE_PATHS,
+                    READING_AID_VARIANT_TABLE_PATHS,
                     READING_AID_CONTEXT_TABLE_PATH,
                 ),
             ).singleton(),
@@ -445,8 +445,8 @@ export class AppContainer {
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
-                    READING_AID_PINYIN_TABLE_PATH,
-                    null,
+                    READING_AID_PINYIN_TABLE_PATHS,
+                    [],
                     null,
                 ),
             ).singleton(),

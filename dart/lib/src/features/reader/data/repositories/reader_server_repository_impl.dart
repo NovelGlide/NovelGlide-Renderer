@@ -56,12 +56,16 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   /// lazily per the active reading mode by `ReadingAidZhReadingFinder`:
   /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音,
   /// `taiwan_variant_map` = the 異體字 and the 正字 they stand for,
-  /// `taiwan_context_rules` = the 注音 of polyphones by the text around them.
+  /// `taiwan_context_rules` = the 注音 of polyphones by the text around them,
+  /// and the `extra` ones = the variant and rare characters the maps lack.
   static const List<String> _readingMapFiles = <String>[
     'zhuyin_reading_map.txt',
     'taiwan_reading_map.txt',
     'taiwan_variant_map.txt',
     'taiwan_context_rules.txt',
+    'taiwan_extra_reading_map.txt',
+    'taiwan_extra_variant_map.txt',
+    'pinyin_extra_reading_map.txt',
   ];
 
   @override

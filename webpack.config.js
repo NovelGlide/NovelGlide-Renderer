@@ -82,8 +82,9 @@ module.exports = (evn, argv) => {
             //     (教育部重編本), a committed build INPUT.
             //   • taiwan_context_rules.txt — when a word of the 注音 map is read another
             //     way because of the text around it, written by hand in this repo.
-            //   • the notices of the 教育部, CC-CEDICT and kuromoji data, so every copy
-            //     carries them.
+            //   • *_extra_*.txt — the variant and rare characters the reading and
+            //     variant maps lack, committed build INPUTs.
+            //   • the notices of them all, so every copy of the data carries them.
             new CopyWebpackPlugin({
                 patterns: [
                     {
@@ -120,6 +121,27 @@ module.exports = (evn, argv) => {
                         ),
                         to: 'dict/taiwan_context_rules.txt',
                     },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_extra_reading_map.txt',
+                        ),
+                        to: 'dict/taiwan_extra_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_extra_variant_map.txt',
+                        ),
+                        to: 'dict/taiwan_extra_variant_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'pinyin_extra_reading_map.txt',
+                        ),
+                        to: 'dict/pinyin_extra_reading_map.txt',
+                    },
                     // Notices travel with the data they cover, in the same dict/
                     // folder, under names that cannot collide.
                     {
@@ -142,6 +164,13 @@ module.exports = (evn, argv) => {
                             'NOTICE-taiwan_variant_map.md',
                         ),
                         to: 'dict/NOTICE-taiwan_variant_map.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'NOTICE-extra_maps.md',
+                        ),
+                        to: 'dict/NOTICE-extra_maps.md',
                     },
                     {
                         from: path.resolve(
