@@ -245,7 +245,7 @@ describe('ReadingAidZhWordMatcher', () => {
     //
     // `findToken(table, variants, text, offset)` is the read-only forward-maximum-matching word-
     // boundary API added for tap-to-lookup. It reuses the same `readings` +
-    // `maxKeyLength` of the table the overlay's `match` walks, so word boundaries are
+    // `prefixes` of the table the overlay's `match` walks, so word boundaries are
     // identical between the two paths.
     //
     // Contract (from source, ReadingAidZhWordMatcher.ts §findToken):
