@@ -1,0 +1,25 @@
+// What a link in the book looks like while a finger is on it. These rules are
+// apart from book-content.sass because a fixed-layout page needs them too, and
+// that file's rules would restyle it. FoliateReaderRepositoryImpl puts them in
+// every section, of either layout.
+
+// The system's own highlight of a link stays off. iOS draws it over the whole
+// WebView, not in the page, so after a tap on a link it was still there on the
+// page jumped to, and in the pictures taken of the pages for the page turn
+// (gotcha #49).
+a[href],
+a[href] *
+  -webkit-tap-highlight-color: transparent !important
+
+// The shade goes with the link's own page. iOS WebKit shows `:active` only
+// where the document listens for touches. Half-clear grey can be seen on a
+// light page and on a dark one.
+a[href]:active
+  background-color: rgba(128, 128, 128, 0.5) !important
+
+// A picture hides the background of the link it is in, and a link drawn in an
+// svg has none.
+a[href]:active img,
+a[href]:active svg,
+svg a[href]:active
+  opacity: 0.6 !important

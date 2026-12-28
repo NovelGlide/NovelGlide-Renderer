@@ -275,7 +275,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       (`TextStyleService`); the reading aid draws nothing and opens no
       reserve (`ReadingAidService`, so a mark reaches over no zhuyin column);
       the footnote's temporary view shows the note's page alone and takes every
-      note as shown, as no stylesheet reaches the page. Selection, lookup,
+      note as shown, as no stylesheet of ours reaches the page in it (a page
+      in the reader's own view gets the links' alone, #49). Selection, lookup,
       highlights, search and read-aloud run as on a
       reflowed page: a page is one section, so a sentence never crosses one
       and `readAloudPageTurns` answers no turns.
@@ -391,12 +392,26 @@ entry, give a new one the next number, and delete entries for code that's gone.
     selected, and the wait for the second layout ends once text is selected or
     the page in view is laid out again. A fixed-layout book has no second
     layout, so only the pages one spread away can be shown.
-49. **foliate counts a blank page after a box taller than the page.** Its page
+49. **iOS draws its tap highlight over the WebView, not in the page.** The grey
+    on a tapped link is a native view at a fixed place, which fades out after
+    the tap. A link jump is faster, so the grey stayed over the page jumped to,
+    and `takeSnapshot` put it in the pictures of that page and the one after
+    it. Nothing tells a host when it's gone. Chromium ties its highlight to
+    the link, so there it leaves with the page. `book-link.sass` turns a
+    link's highlight off and shades a pressed link with `:active`, which
+    belongs to the link's own document. The paginator gets that stylesheet after
+    `book-content.sass`; a fixed-layout page, which has no `setStyles`, gets it
+    from `FoliateFixedLayoutDataSource.addStylesheet`. Keep a link's
+    `-webkit-tap-highlight-color` at `transparent`. iOS WebKit shows `:active`
+    only where the document listens for touches: foliate's paginator adds a
+    `touchstart` listener to each section, while a fixed-layout page has only
+    pointer listeners. Checked on an iPhone: no grey is left after a jump.
+50. **foliate counts a blank page after a box taller than the page.** Its page
     count is the number of columns the section's boxes reach into, so a
     picture in a box of `height: 100vh` was followed by an empty page.
     `FoliateTrailingBlankPageDataSource` wraps `Paginator.pages` at startup and
     leaves out the pages at a section's end on which nothing starts and nothing
-    is drawn; an empty paragraph with a height keeps its page after a page break. It wraps
-    `scrollToAnchor` too, so an anchor on such a page lands on the last page
-    left. A right-to-left section keeps foliate's count, because foliate places
+    is drawn; an empty paragraph with a height keeps its page after a page
+    break. It wraps `scrollToAnchor` too, so an anchor on such a page lands on
+    the last page left. A right-to-left section keeps foliate's count, because foliate places
     its pages from the section's end by that same count, in private code.

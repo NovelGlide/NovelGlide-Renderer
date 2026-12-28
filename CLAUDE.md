@@ -82,7 +82,7 @@ code cannot tell you. Other docs:
   in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
   Two foliate behaviours are changed from our side too, because a wrap of
   public members is enough and the fork stays closer to upstream: the page
-  count (`FoliateTrailingBlankPageDataSource.ts`, #49) and a section whose load
+  count (`FoliateTrailingBlankPageDataSource.ts`, #50) and a section whose load
   rejects (`FoliateBookEntryDataSource.ts`, #33).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
@@ -231,9 +231,9 @@ New drawing over the book's text goes through `TextMarkService` (`textMarkServic
 in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a style
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
-`src/sass/book-content.sass`; no code builds a rule. How the mark is drawn, backed,
-ordered with the reading aid and repainted is in `docs/text-marks.md`: read it before
-you change any of them.
+`src/sass/book-content.sass`, or in `book-link.sass` for a pressed link (#49); no
+code builds a rule. How the mark is drawn, backed, ordered with the reading aid and
+repainted is in `docs/text-marks.md`: read it before you change any of them.
 
 ## Vertical writing mode
 
@@ -283,4 +283,5 @@ the next number here and there, and delete both for code that's gone.
 46. foliate turns the page under a selection
 47. foliate's hit test answers the drawing on top, whoever drew it
 48. A page is photographed only while it is on screen
-49. foliate counts a blank page after a box taller than the page
+49. iOS draws its tap highlight over the WebView, not in the page
+50. foliate counts a blank page after a box taller than the page

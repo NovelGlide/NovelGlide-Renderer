@@ -11,7 +11,7 @@ const EDGE_TOLERANCE = 1;
 
 /**
  * Leaves the blank pages at the end of a section out of its page count
- * (gotcha #49). foliate counts the columns the section's boxes reach into, so
+ * (gotcha #50). foliate counts the columns the section's boxes reach into, so
  * a box taller than the page, such as one of `height: 100vh` around a
  * picture, adds a page with nothing on it.
  *

@@ -22,6 +22,7 @@ import type { FoliateBook } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
 import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignalEntity';
 import bookContentCss from '../../../../sass/book-content.sass';
+import bookLinkCss from '../../../../sass/book-link.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKindEnum';
@@ -233,9 +234,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
     ) {
-        // The book-content stylesheet's text never changes, so it is handed
+        // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
-        this._foliatePreloadDataSource.broadcastStyles(bookContentCss);
+        // The content's comes first: its `@namespace` has to precede every rule.
+        this._foliatePreloadDataSource.broadcastStyles(`${bookContentCss}\n${bookLinkCss}`);
     }
 
     /** Sets who is told that a section document loaded in any slot. */
@@ -624,9 +626,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 // image gets the browser's viewport meta taken out here, inside
                 // foliate's own `load`, before foliate reads the page's size
                 // from the document (gotcha #43). A page that is one `svg` is
-                // put right once its frame is sized, which comes after.
+                // put right once its frame is sized, which comes after. foliate
+                // puts no stylesheet of ours in the page, so the links' is added
+                // here.
                 this._foliateFixedLayoutDataSource.removeImageViewport(doc);
                 this._foliateFixedLayoutDataSource.watchFullPageSvg(doc);
+                this._foliateFixedLayoutDataSource.addStylesheet(doc, bookLinkCss);
             } else {
                 this._normalizeSvgAspectRatio(doc);
             }
