@@ -56,11 +56,11 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
         const readMark = (reading: string): DrawnZhuyinText => readDrawnZhuyin(PLAIN_BOX, reading, 20, 0).at(-1)!;
 
         expect(['ㄅㄨˊ', 'ㄅㄨˇ', 'ㄅㄨˋ'].map(readMark).map((mark) => [mark.content, mark.x, mark.y, mark.size])).toEqual([
-            ['ˊ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 2.046, 5), expect.closeTo(7.92, 5)],
-            ['ˇ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 1.65, 5), expect.closeTo(7.92, 5)],
-            ['ˋ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 0.462, 5), expect.closeTo(7.92, 5)],
+            ['ˊ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 0.066, 5), expect.closeTo(11.88, 5)],
+            ['ˇ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 0.792, 5), expect.closeTo(11.88, 5)],
+            ['ˋ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 1.782, 5), expect.closeTo(11.88, 5)],
         ]);
-        expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(19.708 - 0.462);
+        expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(19.708 + 1.782);
     });
 
     it('after a Latin run the symbols sit at the inner edge of the spacing, the neutral dot above the top one', () => {
@@ -93,8 +93,8 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
             expect(column.right).toBeGreaterThan(Math.max(...anchors));
         }
 
-        // Past the tone mark's strokes, 1.12 symbols right of the axis.
-        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.12);
+        // Past the tone mark's strokes, 1.05 symbols right of the axis.
+        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.05);
     });
 });
 
@@ -141,6 +141,20 @@ describe('drawReading: what the reader sees on edge cases', () => {
         const texts = drawZhuyinTexts({ reading: '˙ㄌㄜ', baseFontSize: 20 });
 
         expect(texts.map((text) => text.getAttribute('text-anchor'))).toEqual(Array(3).fill('middle'));
+    });
+
+    it('the marks beside the symbols are lighter, as they are drawn larger; the neutral dot is not', () => {
+        const readWeights = (reading: string): string[][] => drawZhuyinTexts({ reading, baseFontSize: 20 })
+            .map((text) => [text.textContent ?? '', text.getAttribute('font-family') ?? '', text.getAttribute('font-weight') ?? '']);
+
+        expect(readWeights('ㄨˇ')).toEqual([
+            ['ㄨ', 'NovelGlide Zhuyin', '700'],
+            ['ˇ', 'NovelGlide Zhuyin', '400'],
+        ]);
+        expect(readWeights('˙ㄌ')).toEqual([
+            ['ㄌ', 'NovelGlide Zhuyin', '700'],
+            ['˙', 'NovelGlide Zhuyin', '700'],
+        ]);
     });
 
     it('a first-tone reading draws its symbols only, no tone mark', () => {

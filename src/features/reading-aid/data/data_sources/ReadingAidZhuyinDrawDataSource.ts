@@ -1,6 +1,13 @@
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 import { ReadingAidZhuyinSyllableEntity, ZHUYIN_NEUTRAL_TONE } from '../../domain/entities/ReadingAidZhuyinSyllableEntity';
 
+// The font `src/sass/main.sass` declares, with the symbols in one weight and the
+// 2nd, 3rd and 4th tone marks in a lighter one. Its marks are small, so they are set
+// larger than the symbols; the lighter weight then makes the strokes equally thick.
+const FONT_FAMILY = 'NovelGlide Zhuyin';
+const SYMBOL_WEIGHT = 700;
+const TONE_WEIGHT = 400;
+
 // Bopomofo symbol size relative to the base glyph: three of them take the height
 // of a glyph's strokes.
 const SYMBOL_SCALE = 0.33;
@@ -21,23 +28,23 @@ const SYMBOL_BASELINE_SCALE = 0.88;
 // The space between two symbols; three leave none.
 const PAIR_GAP_SCALE = 0.3;
 
-// The em of a 2nd, 3rd or 4th tone mark, larger than a symbol's to be easy to read.
-const TONE_SCALE = 1.2;
+// The em of a 2nd, 3rd or 4th tone mark.
+const TONE_SCALE = 1.8;
 
 // How far right of the symbols' axis a 2nd, 3rd or 4th tone mark sits.
 const TONE_OFFSET_SCALE = 0.8;
 
-// How far above the last symbol's baseline each mark's baseline is: the strokes of
+// How far below the last symbol's baseline each mark's baseline is: the strokes of
 // ˋ are level with the top of the symbol, and ˊ is the highest.
-const TONE_LIFT_SCALES: ReadonlyMap<string, number> = new Map([
-    ['ˊ', 0.31],
-    ['ˇ', 0.25],
-    ['ˋ', 0.07],
+const TONE_DROP_SCALES: ReadonlyMap<string, number> = new Map([
+    ['ˊ', 0.01],
+    ['ˇ', 0.12],
+    ['ˋ', 0.27],
 ]);
 
 // Half the width of a symbol and of a tone mark's strokes: each is centred on its anchor.
 const HALF_SYMBOL_SCALE = 0.5;
-const HALF_TONE_SCALE = 0.32;
+const HALF_TONE_SCALE = 0.25;
 
 /** Draws and locates the zhuyin (注音) readings to the RIGHT of the base character. */
 export class ReadingAidZhuyinDrawDataSource {
@@ -138,6 +145,7 @@ export class ReadingAidZhuyinDrawDataSource {
                 columnX,
                 firstBaseline + i * pitch,
                 symbolSize,
+                SYMBOL_WEIGHT,
                 color,
             ));
         });
@@ -176,6 +184,7 @@ export class ReadingAidZhuyinDrawDataSource {
                 columnX,
                 firstBaseline - symbolSize * 0.5,
                 symbolSize,
+                SYMBOL_WEIGHT,
                 color,
             ));
             return;
@@ -184,8 +193,9 @@ export class ReadingAidZhuyinDrawDataSource {
         g.append(this._makeText(
             tone,
             columnX + symbolSize * TONE_OFFSET_SCALE,
-            lastBaseline - symbolSize * (TONE_LIFT_SCALES.get(tone) ?? 0),
+            lastBaseline + symbolSize * (TONE_DROP_SCALES.get(tone) ?? 0),
             symbolSize * TONE_SCALE,
+            TONE_WEIGHT,
             color,
         ));
     }
@@ -195,12 +205,15 @@ export class ReadingAidZhuyinDrawDataSource {
         x: number,
         y: number,
         fontSize: number,
+        fontWeight: number,
         color: string,
     ): SVGElement {
         const text = document.createElementNS(SHARED_SVG_NAMESPACE, 'text');
         text.textContent = content;
         text.setAttribute('x', String(x));
         text.setAttribute('y', String(y));
+        text.setAttribute('font-family', FONT_FAMILY);
+        text.setAttribute('font-weight', String(fontWeight));
         text.setAttribute('font-size', `${fontSize}px`);
         text.setAttribute('fill', color);
         text.setAttribute('text-anchor', 'middle');
