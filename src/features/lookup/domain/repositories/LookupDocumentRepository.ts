@@ -27,13 +27,15 @@ export interface LookupDocumentRepository {
 
     /**
      * The text of the block [point] is in, read across its inline elements,
-     * with where [point] and its text node fall in it.
+     * with where [point] and its text node fall in it. A space stands where
+     * the text on the two sides is not one word: at a `<br>`, an image, a block
+     * or a reading (`<rt>`), and around the number of a footnote.
      */
-    readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity;
+    readBlockText(point: LookupTextPointEntity): LookupBlockTextEntity;
 
     /**
-     * The text of the block [point] is in as {@link readBlockText} reads it,
-     * but without the readings beside the characters (`<rt>`), and with a line
+     * The text of the block [point] is in, read across its inline elements,
+     * without the readings beside the characters (`<rt>`), and with a line
      * break for each `<br>` and each block in it. Null when [point] is in a
      * reading itself.
      */

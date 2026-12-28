@@ -2,11 +2,11 @@ import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/reposito
 import { LookupPointerEntity } from '@src/features/lookup/domain/entities/LookupPointerEntity';
 import { LookupTapEntity } from '@src/features/lookup/domain/entities/LookupTapEntity';
 import type { LookupService } from '@src/features/lookup/domain/services/LookupService';
-import { buildBookTextDocumentRepository } from './CoreParts';
+import { buildBookTextDocumentRepository, buildFoliateFootnoteDataSource } from './CoreParts';
 
 /** The repository a test's `LookupService` reads the document through. */
 export function buildLookupDocumentRepository(): LookupDocumentRepositoryImpl {
-    return new LookupDocumentRepositoryImpl(buildBookTextDocumentRepository());
+    return new LookupDocumentRepositoryImpl(buildBookTextDocumentRepository(), buildFoliateFootnoteDataSource());
 }
 
 /** Hands [service] a `pointerdown` at ([clientX], [clientY]) and [timeStamp] (0 when left out), as its document's listener would. */
