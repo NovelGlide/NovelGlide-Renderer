@@ -21,6 +21,7 @@ import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sou
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
+import { FoliateFootnoteDataSource } from '@src/core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
@@ -132,9 +133,10 @@ export class ReaderGraph {
         const { readingAidService } = this;
         this.textMarkService = new TextMarkService(new TextMarkHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, buildTextMarkDrawingRepository());
         const { textMarkService } = this;
-        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder(), new LookupSentenceFinder());
+        const footnoteHandler = new FootnoteHandler();
+        this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository, new FoliateFootnoteDataSource(footnoteHandler)), new LookupEnglishWordFinder(), new LookupSentenceFinder());
         this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(foliateReaderRepository), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
-        this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, this.foliateSectionHrefDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
+        this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(footnoteHandler, this.foliateFixedLayoutDataSource, this.foliateSectionHrefDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(
             new ImageTapHostRepositoryImpl(flutterChannelDataSource),
             new ImageTapImageRepositoryImpl(foliateBlobDataSource),
