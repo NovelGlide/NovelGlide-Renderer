@@ -76,6 +76,14 @@ rt
   position: relative
   left: var(--reader-ruby-offset)
 
+// iOS WebKit keeps an `rt` at `position: static` whatever a sheet says, so there
+// a transform moves it. Chromium is the other way round: it moves an `rt` by its
+// position and leaves a transform on it out. The condition holds on iOS only.
+@supports (-webkit-touch-callout: none)
+  rt
+    position: static
+    transform: translateX(var(--reader-ruby-offset))
+
 a
   color: inherit !important
 

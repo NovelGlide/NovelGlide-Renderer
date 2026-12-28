@@ -154,7 +154,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
   widened by as much on both sides (root class `reader-ruby-offset`; while the
-  reading aid is on, its own line height leaves the room). In Chinese the line runs on the
+  reading aid is on, its own line height leaves the room). The `rt` is moved by its
+  position in Chromium and by a transform on iOS: WebKit keeps every `rt` at
+  `position: static`, and Chromium leaves a transform on one out, so measure both
+  engines, in a font whose box is 1em thick, as iOS's Japanese font is. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in

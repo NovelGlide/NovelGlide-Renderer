@@ -815,6 +815,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'user-select: none',
                         'position: relative',
                         'left: var(--reader-ruby-offset)',
+                        // On iOS alone, below.
+                        'position: static',
+                        'transform: translateX(var(--reader-ruby-offset))',
                     ]],
                     ['a', ['color: inherit !important']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
@@ -825,6 +828,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     (selector, declarations) => {
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
+
+                // WebKit never positions an `rt`, and Chromium never transforms one:
+                // both at once would move it twice in an engine that did both.
+                it('moves the book\'s readings aside on iOS by a transform alone', () => {
+                    const iosRules = /@supports \(-webkit-touch-callout: none\)\s*\{([^{}]*\{[^{}]*\})\s*\}/
+                        .exec(loadBookContentCss())?.[1] ?? '';
+
+                    expect(parseCssRules(iosRules).map((rule) => [rule.selector, rule.declarations])).toEqual([
+                        ['rt', 'position: static; transform: translateX(var(--reader-ruby-offset));'],
+                    ]);
+                });
 
                 it('writes no font size, line height or colour of its own outside rt and a, no length in px '
                     + 'or pt, and no fallback', () => {
