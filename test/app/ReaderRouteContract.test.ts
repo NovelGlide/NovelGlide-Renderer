@@ -14,7 +14,7 @@ jest.mock('@foliate/view.js', () => ({
 }));
 
 // foliate's `FootnoteHandler` decides which links open the panel and renders the
-// target in a temporary view, both inside the submodule: a link marked
+// target in a temporary view, both inside foliate: a link marked
 // `noteref` is taken, any other is left for the reader.
 jest.mock('@foliate/footnotes.js', () => {
     const OPS_NS = 'http://www.idpf.org/2007/ops';
