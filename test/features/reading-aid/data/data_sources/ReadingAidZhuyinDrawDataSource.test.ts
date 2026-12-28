@@ -4,10 +4,6 @@
  * (`src/features/reading-aid/domain/services/ReadingAidZhuyinDrawDataSource.ts`). The split of
  * a reading into symbols and tone mark is `ReadingAidZhuyinSyllableEntity.fromReading`'s now,
  * tested in its own file.
- *
- * `drawReading` is the old `drawReading` under the name every
- * `ReadingAidReadingDrawer` shares (assumed); the symbols and
- * tone marks sit where they sat.
  */
 
 import { ReadingAidZhuyinDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhuyinDrawDataSource';
@@ -37,24 +33,45 @@ const AFTER_LATIN_BOX = new DOMRect(100, 0, 40, 20);
 const PLAIN_BOX = new DOMRect(100, 0, 20, 20);
 
 describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the reader draws)', () => {
-    it('drawReading draws each symbol and tone mark where it did before the column was shared', () => {
-        const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛˊ', 20, 0);
+    it('three symbols stack without a gap, centred on the character', () => {
+        const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛ', 20, 0);
+
+        // 1.2 em right of the character's left; symbols 0.33 em, their middle
+        // 0.03 em below the middle of the box, each baseline 0.88 of a symbol
+        // below its top.
+        expect(stacked.map((text) => [text.content, text.x, text.y, text.size])).toEqual([
+            ['ㄓ', 124, expect.closeTo(6.508, 5), expect.closeTo(6.6, 5)],
+            ['ㄨ', 124, expect.closeTo(13.108, 5), expect.closeTo(6.6, 5)],
+            ['ㄛ', 124, expect.closeTo(19.708, 5), expect.closeTo(6.6, 5)],
+        ]);
+    });
+
+    it('two symbols stand 0.3 of a symbol apart, around the same middle; one sits on it', () => {
+        const pair = readDrawnZhuyin(PLAIN_BOX, 'ㄏㄨ', 20, 0);
+        const single = readDrawnZhuyin(PLAIN_BOX, 'ㄕ', 20, 0);
+
+        expect(pair.map((text) => text.y)).toEqual([expect.closeTo(8.818, 5), expect.closeTo(17.398, 5)]);
+        expect(single.map((text) => text.y)).toEqual([expect.closeTo(13.108, 5)]);
+    });
+
+    it('a tone mark sits at the upper right of the last symbol, ˊ highest and ˋ lowest', () => {
+        const readMark = (reading: string): DrawnZhuyinText => readDrawnZhuyin(PLAIN_BOX, reading, 20, 0).at(-1)!;
+
+        expect(['ㄅㄨˊ', 'ㄅㄨˇ', 'ㄅㄨˋ'].map(readMark).map((mark) => [mark.content, mark.x, mark.y, mark.size])).toEqual([
+            ['ˊ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 2.046, 5), expect.closeTo(7.92, 5)],
+            ['ˇ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 1.65, 5), expect.closeTo(7.92, 5)],
+            ['ˋ', expect.closeTo(129.28, 5), expect.closeTo(17.398 - 0.462, 5), expect.closeTo(7.92, 5)],
+        ]);
+        expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(19.708 - 0.462);
+    });
+
+    it('after a Latin run the symbols sit at the inner edge of the spacing, the neutral dot above the top one', () => {
         const neutral = readDrawnZhuyin(AFTER_LATIN_BOX, '˙ㄌㄜ', 20, 13);
 
-        // 1.25 em right of the character's left, or the inner edge of its
-        // spacing where that is further right; symbols 0.4 em, stacked and
-        // centred on the line, the tone mark beside the bottom one and the
-        // neutral dot above the top one.
-        expect(stacked.map((text) => [text.content, text.x, text.y, text.size])).toEqual([
-            ['ㄓ', 125, expect.closeTo(6.4, 5), 8],
-            ['ㄨ', 125, expect.closeTo(14.4, 5), 8],
-            ['ㄛ', 125, expect.closeTo(22.4, 5), 8],
-            ['ˊ', expect.closeTo(129.4, 5), expect.closeTo(20, 5), 8],
-        ]);
-        expect(neutral.map((text) => [text.content, text.x, text.y, text.size])).toEqual([
-            ['ㄌ', 127, expect.closeTo(10.4, 5), 8],
-            ['ㄜ', 127, expect.closeTo(18.4, 5), 8],
-            ['˙', 127, expect.closeTo(6.4, 5), 8],
+        expect(neutral.map((text) => [text.content, text.x, text.y])).toEqual([
+            ['ㄌ', 127, expect.closeTo(8.818, 5)],
+            ['ㄜ', 127, expect.closeTo(17.398, 5)],
+            ['˙', 127, expect.closeTo(8.818 - 3.3, 5)],
         ]);
     });
 
@@ -77,6 +94,9 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
             // Its outer edge is past every anchor, the tone mark's included.
             expect(column.right).toBeGreaterThan(Math.max(...anchors));
         }
+
+        // Past the tone mark's strokes, 1.12 symbols right of the axis.
+        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.12);
     });
 });
 
@@ -84,13 +104,13 @@ describe('drawReading: the base font size the symbols scale from', () => {
     it('the captured base font size wins over the rect height', () => {
         const group = drawer.drawReading(buildRectList([PLAIN_BOX]), { reading: 'ㄚ', baseFontSize: 30 });
 
-        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(12);
+        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(9.9);
     });
 
     it('with no captured size, the rect height is the size', () => {
         const group = drawer.drawReading(buildRectList([PLAIN_BOX]), { reading: 'ㄚ' });
 
-        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(8);
+        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(6.6);
     });
 });
 
