@@ -12,8 +12,8 @@ module.exports = {
         // A stylesheet imported for its text gets the compiled CSS, as webpack hands it over.
         '^.+\\.sass$': '<rootDir>/test/support/SassCssTextTransformer.js',
     },
-    // awilix's browser build is an ES module, which jest must transform to run.
-    transformIgnorePatterns: ['/node_modules/(?!(?:awilix|foliate-js)/)'],
+    // awilix's browser build and MathJax are ES modules, which jest must transform to run.
+    transformIgnorePatterns: ['/node_modules/(?!(?:@mathjax|awilix|foliate-js)/)'],
     // A promise that rejects after its test has ended, with nobody awaiting it,
     // can be reported to Node only after jest-circus has removed its
     // `unhandledRejection` handler, and then the whole worker process crashes.

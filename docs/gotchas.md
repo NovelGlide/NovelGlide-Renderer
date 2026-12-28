@@ -40,7 +40,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     aid can be turned on after `loadDone` and fetches `dict/` from it.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:
     no inline `<script>`, no `eval` / `new Function` / WASM (webpack stays
-    `devtool: false`); every fetch same-origin (`connect-src 'self'` — no
+    `devtool: false`); a worker only from the page's own files (`worker-src
+    'self'`, for the formula worker); every fetch same-origin (`connect-src 'self'` — no
     cross-origin fetch, XHR, WebSocket or beacon); `style-src` keeps
     `'unsafe-inline'`; `blob:` / `data:` allowed for img, font, media, frame.
 16. **`Paginator.render()` meets a null `doc.body`** while a preload slot is
@@ -400,6 +401,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
+50. **On WebKit a prefixed MathML element (`m:math`) is an unknown element.** A
+    WebKit section loads through `srcdoc` (#17), which is always read as HTML,
+    and HTML knows no namespace prefixes: the formula would show as plain text.
+    `FormulaDocumentRepositoryImpl` renames the elements before foliate loads
+    the section. Every node keeps its place, so no CFI changes.
 51. **A table wider than the page is shrunk by its styles, right after the first
     layout.** A page is a CSS column, so a wider table is painted over the next
     page. `WideContentShrinkService` first lifts the widths the book set and
