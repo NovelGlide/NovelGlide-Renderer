@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // The pages near the one in viewport, raised over it one at a time to be
 // photographed: which view each is raised from, what is left behind once it is
 // put away, and when there is none to raise.
@@ -104,7 +105,7 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
         document.body.appendChild(container);
         staleColumnize = new FoliateStaleColumnizeDataSource();
         recolumnize = jest.spyOn(staleColumnize, 'recolumnizeIfStale');
-        coordinator = new FoliatePreloadDataSource(container, staleColumnize, new FoliateFixedLayoutDataSource());
+        coordinator = new FoliatePreloadDataSource(container, staleColumnize, new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
         coordinator.setBookOpener(async () => new FoliateBookFake(layout));
     });
 
@@ -442,7 +443,7 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
                 views.push(view);
                 return view;
             };
-            const fixedLayout = new FoliateFixedLayoutDataSource();
+            const fixedLayout = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
             coordinator = new FoliatePreloadDataSource(container, staleColumnize, fixedLayout);
             const build = (): ReturnType<typeof buildFixedLayoutBook> => (
                 buildFixedLayoutBook(7, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both)

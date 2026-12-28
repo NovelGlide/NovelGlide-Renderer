@@ -173,7 +173,7 @@ describe('ReadingAidService — pageMarksRepainted', () => {
         steps = [];
 
         shown.renderer.page = 2;
-        service.handlePageChanged();
+        service.redrawActivePage();
         await settleAsync();
 
         expect(steps).toContain('drawn');

@@ -3,7 +3,6 @@ import Foundation
 import ObjectiveC
 import UIKit
 import WebKit
-import webview_flutter_wkwebview
 
 /// Takes "Copy Link with Highlight" out of a `webview_flutter` WKWebView's text
 /// selection menu over the `novel_glide_renderer/webview_selection_menu`
@@ -44,30 +43,16 @@ final class WebViewSelectionMenuModule {
       binaryMessenger: registrar.messenger()
     )
     channel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "hideCopyLinkWithHighlight" else {
+      guard call.method == "hideCopyLinkWithHighlight",
+            let registrar = self?.pluginRegistrar else {
         result(FlutterMethodNotImplemented)
         return
       }
-      guard let args = call.arguments as? [String: Any],
-            let identifier = args["identifier"] as? Int else {
-        result(FlutterError(
-          code: "SELECTION_MENU_BAD_ARGS",
-          message: "hideCopyLinkWithHighlight requires an int 'identifier' argument",
-          details: nil
-        ))
-        return
-      }
-      guard let self = self,
-            let registrar = self.pluginRegistrar,
-            let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
-              forIdentifier: Int64(identifier),
-              withPluginRegistrar: registrar
-            ) else {
-        result(FlutterError(
-          code: "SELECTION_MENU_NO_WEBVIEW",
-          message: "no WKWebView for the given identifier",
-          details: nil
-        ))
+      guard let webView = registrar.findWebView(
+        for: call,
+        errorPrefix: "SELECTION_MENU",
+        result: result
+      ) else {
         return
       }
       guard Self.overrideBuildMenu(of: webView) else {

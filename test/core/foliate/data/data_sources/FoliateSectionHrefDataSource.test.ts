@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
+import type { FoliateBook, FoliateTocItem } from '@src/core/foliate/types/FoliateBook';
+import { LinkedBookFile, openLinkedBookAsync } from '../../../../support/LinkedBookFake';
 import { resolveRepoPath } from '../../../../support/RepoPath';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 
@@ -124,6 +126,50 @@ describe('FoliateSectionHrefDataSource', () => {
 
         it('[Negative]: no section is no match', () => {
             expect(sectionHrefResolver.findSectionIndex([], 'ch.xhtml')).toBeNull();
+        });
+    });
+
+    describe('findTocSectionIndex', () => {
+        /** The entry a table of contents links to [href] with. */
+        function buildEntry(href: string | null): FoliateTocItem {
+            return { label: 'entry', href };
+        }
+
+        /** Foliate's own book of two chapters; between them the spine lists a file the manifest lacks. */
+        function openBookAsync(): Promise<FoliateBook> {
+            return openLinkedBookAsync([
+                new LinkedBookFile('ch1.xhtml', '<p>1</p>'),
+                new LinkedBookFile('gone.xhtml', '<p>x</p>', true, false),
+                new LinkedBookFile('ch2.xhtml', '<p>2</p>'),
+            ]);
+        }
+
+        it('finds the section of a file, with a fragment or without', async () => {
+            const book = await openBookAsync();
+
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry('OEBPS/ch1.xhtml'))).toBe(0);
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry('OEBPS/ch2.xhtml#a'))).toBe(1);
+        });
+
+        it('a spine entry the manifest lacks does not shift the sections after it, as it does foliate\'s resolveHref', async () => {
+            const book = await openBookAsync();
+
+            expect(book.sections).toHaveLength(2);
+            expect(book.resolveHref!('OEBPS/ch2.xhtml')!.index).toBe(2);
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry('OEBPS/ch2.xhtml'))).toBe(1);
+        });
+
+        it('an entry that links nowhere, or to a file the spine lacks, has none', async () => {
+            const book = await openBookAsync();
+
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry(null))).toBeNull();
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry('OEBPS/gone.xhtml'))).toBeNull();
+        });
+
+        it('a book that cannot split an href has none', async () => {
+            const book = Object.assign(await openBookAsync(), { splitTOCHref: undefined });
+
+            expect(sectionHrefResolver.findTocSectionIndex(book, buildEntry('OEBPS/ch1.xhtml'))).toBeNull();
         });
     });
 

@@ -5,8 +5,6 @@ import { ReadAloudTocEntity } from '../../domain/entities/ReadAloudTocEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { ReadAloudBookRepository } from '../../domain/repositories/ReadAloudBookRepository';
 import type { FoliateBook, FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
-import type { FoliateHrefTarget } from '../../../../core/foliate/types/FoliateHrefTarget';
-import type { FoliateSection } from '../../../../core/foliate/types/FoliateSection';
 import type { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
@@ -115,46 +113,15 @@ export class ReadAloudBookRepositoryImpl implements ReadAloudBookRepository {
         book: FoliateBook,
         out: Record<string, string>,
     ): void {
-        const resolved = this._resolveTocHref(item.href, book);
-        if (!resolved) {
+        const index = this._foliateSectionHrefDataSource.findTocSectionIndex(book, item);
+        if (index === null) {
             return;
         }
-        // An href may resolve to an index the spine does not hold.
-        const section = book.sections[resolved.index] as FoliateSection | undefined;
-        if (section === undefined) {
-            return;
-        }
-        const sectionHref = this._foliateSectionHrefDataSource.readSectionFileName(section.id);
+        const sectionHref = this._foliateSectionHrefDataSource
+            .readSectionFileName(book.sections[index].id);
         const title = typeof item.label === 'string' ? item.label.trim() : '';
         if (!(sectionHref in out) && title.length > 0) {
             out[sectionHref] = title;
-        }
-    }
-
-    /**
-     * An entry that links nowhere (an EPUB 3 `<span>` heading) has
-     * a null href; foliate's resolveHref would throw on it. Its
-     * subitems still link to sections.
-     *
-     * foliate has decoded a TOC href twice by now and resolveHref
-     * decodes it once more (gotcha #31), so a file whose name
-     * literally contains `%25` (written `100%2525.xhtml`) reads as
-     * `100%.xhtml` there and throws a URIError. Either way the entry
-     * is left out, as a section with no TOC entry is, rather than
-     * aborting the book open.
-     */
-    private _resolveTocHref(href: unknown, book: FoliateBook): FoliateHrefTarget | null {
-        if (typeof href !== 'string') {
-            return null;
-        }
-        try {
-            return book.resolveHref(href);
-        } catch (e: unknown) {
-            if (!(e instanceof URIError)) {
-                throw e;
-            }
-            console.warn('[Narration] TOC entry href could not be decoded; title skipped');
-            return null;
         }
     }
 

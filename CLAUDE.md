@@ -154,10 +154,14 @@ container wires the page.
   and what a drawing needs of another feature comes in as an entity the
   Service builds (`TextMarkReadingAidAreasEntity`).
 - Each feature that talks to the host has a `<Prefix>HostRepository` and its
-  `<Prefix>HostRepositoryImpl`: the routes it registers (`listen…`, a
-  malformed payload warned of and dropped) and the messages it sends
-  (`send…`), with the DTOs in `data/data_transfer_objects/` mapping each
-  payload to an entity. A Service never names a route.
+  `<Prefix>HostRepositoryImpl`: the routes it registers (`listen…`) and the
+  messages it sends (`send…`), with the DTOs in `data/data_transfer_objects/`
+  mapping each payload to an entity. A route with a payload is registered with
+  `FlutterChannelDataSource.registerParsed`, which warns of a malformed one and
+  drops it. For `goto` and `searchInWholeBook` it also tells the host that the
+  move or the search failed (`onMalformed`); no other route answers a malformed
+  payload. `main` and `setReadingAid` fall back to defaults instead. A Service
+  never names a route.
 - `FoliateReaderRepository` (`core/foliate/`) is foliate's side: the view and
   its preload slots, opening a book, page turns and jumps, position,
   geometry, the time a re-layout takes to settle and the patches foliate

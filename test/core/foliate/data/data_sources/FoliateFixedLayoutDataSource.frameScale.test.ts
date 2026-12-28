@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * `FoliateFixedLayoutDataSource`: the scale of the frame a document sits in.
@@ -10,7 +11,7 @@ import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_source
  * frame), boundary value (a frame with no width).
  */
 describe('FoliateFixedLayoutDataSource', () => {
-    const reader = new FoliateFixedLayoutDataSource();
+    const reader = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
 
     /** A document in a frame whose layout width is [clientWidth] and whose box is [boxWidth] wide. */
     function buildDocument(clientWidth: number, boxWidth: number): Document {

@@ -4,12 +4,13 @@ import type { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
 import type { LookupSentenceEntity } from '../../domain/entities/LookupSentenceEntity';
 import type { LookupTappedWordEntity } from '../../domain/entities/LookupTappedWordEntity';
 import type { LookupHostRepository } from '../../domain/repositories/LookupHostRepository';
+import { LookupHighlightColorDto } from '../data_transfer_objects/LookupHighlightColorDto';
 import { LookupHighlightExtentDto } from '../data_transfer_objects/LookupHighlightExtentDto';
 import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';
 import { LookupSentenceDto } from '../data_transfer_objects/LookupSentenceDto';
 import { LookupWordTappedDto } from '../data_transfer_objects/LookupWordTappedDto';
 
-/** The lookup's routes on Flutter's channel. Each payload is handed on as Flutter sent it. */
+/** The lookup's routes on Flutter's channel. */
 export class LookupHostRepositoryImpl implements LookupHostRepository {
     constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
@@ -18,23 +19,24 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
     }
 
     listenLookupHighlightColor(onColor: (color: string) => void): void {
-        this._flutterChannelDataSource.register('setLookupHighlightColor', (data: unknown) => onColor(data as string));
+        this._flutterChannelDataSource.registerParsed(
+            'setLookupHighlightColor',
+            (data) => LookupHighlightColorDto.parse(data),
+            (message) => onColor(message.color),
+        );
     }
 
     listenLookupHighlightExtent(onExtent: (extent: LookupHighlightExtentEntity) => void): void {
-        this._flutterChannelDataSource.register('setLookupHighlightExtent', (data: unknown) => {
-            const extent = LookupHighlightExtentDto.parse(data);
-            if (extent === null) {
-                console.warn('setLookupHighlightExtent: malformed payload');
-                return;
-            }
-            onExtent(new LookupHighlightExtentEntity(
+        this._flutterChannelDataSource.registerParsed(
+            'setLookupHighlightExtent',
+            (data) => LookupHighlightExtentDto.parse(data),
+            (extent) => onExtent(new LookupHighlightExtentEntity(
                 extent.cfi,
                 extent.wordsBefore,
                 extent.wordsAfter,
                 extent.isCompound,
-            ));
-        });
+            )),
+        );
     }
 
     /**

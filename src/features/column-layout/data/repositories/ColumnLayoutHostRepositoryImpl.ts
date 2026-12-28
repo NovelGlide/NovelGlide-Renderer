@@ -4,25 +4,23 @@ import type { ColumnLayoutHostRepository } from '../../domain/repositories/Colum
 import { ColumnLayoutMaxInlineSizeDto } from '../data_transfer_objects/ColumnLayoutMaxInlineSizeDto';
 import { ColumnLayoutSpreadModeDto } from '../data_transfer_objects/ColumnLayoutSpreadModeDto';
 
-/** The column layout's routes on Flutter's channel; a payload that cannot be read is dropped. */
+/** The column layout's routes on Flutter's channel. */
 export class ColumnLayoutHostRepositoryImpl implements ColumnLayoutHostRepository {
     constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenSpreadMode(onSpreadMode: (mode: ColumnLayoutSpreadModeEnum) => void): void {
-        this._flutterChannelDataSource.register('setSpreadMode', (data: unknown) => {
-            const request = ColumnLayoutSpreadModeDto.parse(data);
-            if (request !== null) {
-                onSpreadMode(request.mode);
-            }
-        });
+        this._flutterChannelDataSource.registerParsed(
+            'setSpreadMode',
+            (data) => ColumnLayoutSpreadModeDto.parse(data),
+            (request) => onSpreadMode(request.mode),
+        );
     }
 
     listenMaxInlineSize(onMaxInlineSize: (pixels: number) => void): void {
-        this._flutterChannelDataSource.register('setMaxInlineSize', (data: unknown) => {
-            const request = ColumnLayoutMaxInlineSizeDto.parse(data);
-            if (request !== null) {
-                onMaxInlineSize(request.pixels);
-            }
-        });
+        this._flutterChannelDataSource.registerParsed(
+            'setMaxInlineSize',
+            (data) => ColumnLayoutMaxInlineSizeDto.parse(data),
+            (request) => onMaxInlineSize(request.pixels),
+        );
     }
 }

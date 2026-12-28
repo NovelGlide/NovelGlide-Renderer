@@ -1,12 +1,13 @@
 import { EPUB } from '@foliate/epub.js';
 import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 
-/** One file of a test book: its name under `OEBPS/`, its body, and whether the spine lists it. */
+/** One file of a test book: its name under `OEBPS/`, its body, and whether the spine and the manifest list it. */
 export class LinkedBookFile {
     constructor(
         readonly name: string,
         readonly bodyXhtml: string,
         readonly isInSpine: boolean = true,
+        readonly isInManifest: boolean = true,
     ) {}
 }
 
@@ -54,7 +55,7 @@ export async function openLinkedBookAsync(files: readonly LinkedBookFile[]): Pro
             + '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
             + '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier>'
             + '<dc:title>T</dc:title><dc:language>zh</dc:language></metadata><manifest>'
-            + files.map((file, index) => `<item id="f${index}" href="${file.name}" media-type="application/xhtml+xml"/>`).join('')
+            + files.map((file, index) => (file.isInManifest ? `<item id="f${index}" href="${file.name}" media-type="application/xhtml+xml"/>` : '')).join('')
             + '</manifest><spine>'
             + files.map((file, index) => (file.isInSpine ? `<itemref idref="f${index}"/>` : '')).join('')
             + '</spine></package>'],

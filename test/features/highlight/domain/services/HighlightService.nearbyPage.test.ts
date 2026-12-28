@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
@@ -74,7 +75,7 @@ describe('HighlightService — a view off-screen', () => {
         reported.install();
         shown = makeViewOf(4);
         nearby = makeViewOf(4);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(shown) as any, new FakeLookupState() as any, new FakeTextMarkService());
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(shown) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('loadHighlights', { highlights: [inFour, inFive, alsoInFour] });
     });
 

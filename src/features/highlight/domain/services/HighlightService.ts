@@ -357,19 +357,14 @@ export class HighlightService implements HighlightAnnotationListener {
         this._tellPageMarksRepainted([this._drawHighlight(view, data)]);
 
         // Clear the native text selection so the handles disappear
-        // once the highlight overlay is drawn. Reset the flag so the
-        // subsequent selectionchange → collapsed doesn't send a
-        // spurious dismissal.
-        this._hasActiveSelection = false;
-        for (const { doc } of view.renderer.getContents()) {
-            if (doc) {
-                this._highlightDocumentRepository.clearSelection(doc);
-            }
-        }
+        // once the highlight overlay is drawn.
+        this._clearSelection();
     }
 
     /**
-     * Clear the native text selection so handles and toolbar disappear.
+     * Clear the native text selection so handles and toolbar disappear. The
+     * flag is reset first, so the `selectionchange` that follows doesn't send
+     * a spurious dismissal.
      */
     private _clearSelection(): void {
         this._hasActiveSelection = false;

@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // `FoliatePreloadDataSource.readLaidOutSectionAsync`: a read of a section's
 // laid-out document, from the view in viewport, a preload slot, or a
 // temporary off-screen view laid out for the read and let go after it.
@@ -213,7 +214,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         layout = buildUniformLayout(12, 4);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource());
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
         coordinator.setBookOpener(async () => new FoliateBookFake(layout));
     });
 

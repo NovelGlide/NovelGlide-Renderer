@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
@@ -72,7 +73,7 @@ class FakeView {
  * The part of the reader the read-aloud routes reach: a book of one section
  * with a table of contents of no entry, shown in the one document the view holds.
  */
-class FakeSectionReaderRepository {
+class FakeSectionReaderRepository extends FakeCfiReaderRepository {
     readonly doc = document.implementation.createHTMLDocument('section');
 
     readonly view: unknown;
@@ -100,6 +101,7 @@ class FakeSectionReaderRepository {
     }
 
     constructor() {
+        super();
         this.doc.body.innerHTML = '<p>甲乙丙。</p>';
         this.view = new FakeView(
             new FakeEmptyBook([new FakeBookSection(SECTION_HREF)]),

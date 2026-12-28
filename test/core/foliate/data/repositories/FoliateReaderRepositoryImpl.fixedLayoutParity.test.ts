@@ -96,7 +96,7 @@ describe('a fixed-layout book as a reflowed one is', () => {
         const book = buildFixedLayoutBook(count, dir, SpreadGroupingEnum.None, placements);
         return Object.assign(book, {
             toc: CHAPTER_STARTS.map((start) => ({ label: `c${start}`, href: String(start) })),
-            splitTOCHref: async (href: string) => [href, ''],
+            splitTOCHref: (href: string) => [href],
             resolveHref: (href: string) => ({ index: Number(href), anchor: () => 0 as const }),
         });
     }

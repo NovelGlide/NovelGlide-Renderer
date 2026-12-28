@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import * as CFI from '@foliate/epubcfi.js';
 
 import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
@@ -41,7 +42,7 @@ class FakeSpineSection {
 }
 
 /** The reader the service is built over. */
-class FakeSpreadReaderRepository {
+class FakeSpreadReaderRepository extends FakeCfiReaderRepository {
     readonly isFixedLayout = true;
 
     readonly findPageIndexOfRect = jest.fn(() => 0);
@@ -65,7 +66,9 @@ class FakeSpreadReaderRepository {
         resolveCFI: (cfi: string) => new FakeResolvedCfi(cfi),
     };
 
-    constructor(readonly contents: FakeLoadedContent<FakeOverlayer>[], private readonly _shownSection: number) {}
+    constructor(readonly contents: FakeLoadedContent<FakeOverlayer>[], private readonly _shownSection: number) {
+        super();
+    }
 
     findActiveDocument(index: number): Document | null {
         return this.contents.find((content) => content.index === index)?.doc ?? null;

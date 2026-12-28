@@ -23,23 +23,43 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
     constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenSentences(onRequest: (request: ReadAloudSentencesRequestEntity) => void): void {
-        this._listenParsed('readAloudSentences', (data) => ReadAloudSentencesRequestDto.parse(data)?.toEntity(), onRequest);
+        this._flutterChannelDataSource.registerParsed(
+            'readAloudSentences',
+            (data) => ReadAloudSentencesRequestDto.parse(data)?.toEntity() ?? null,
+            onRequest,
+        );
     }
 
     listenSentenceBefore(onRequest: (request: ReadAloudSentenceBeforeRequestEntity) => void): void {
-        this._listenParsed('readAloudSentenceBefore', (data) => ReadAloudSentenceBeforeRequestDto.parse(data)?.toEntity(), onRequest);
+        this._flutterChannelDataSource.registerParsed(
+            'readAloudSentenceBefore',
+            (data) => ReadAloudSentenceBeforeRequestDto.parse(data)?.toEntity() ?? null,
+            onRequest,
+        );
     }
 
     listenElementRanges(onRequest: (request: ReadAloudElementRangesRequestEntity) => void): void {
-        this._listenParsed('readAloudElementRanges', (data) => ReadAloudElementRangesRequestDto.parse(data)?.toEntity(), onRequest);
+        this._flutterChannelDataSource.registerParsed(
+            'readAloudElementRanges',
+            (data) => ReadAloudElementRangesRequestDto.parse(data)?.toEntity() ?? null,
+            onRequest,
+        );
     }
 
     listenOffsetInRange(onRequest: (request: ReadAloudOffsetInRangeRequestEntity) => void): void {
-        this._listenParsed('readAloudOffsetInRange', (data) => ReadAloudOffsetInRangeRequestDto.parse(data)?.toEntity(), onRequest);
+        this._flutterChannelDataSource.registerParsed(
+            'readAloudOffsetInRange',
+            (data) => ReadAloudOffsetInRangeRequestDto.parse(data)?.toEntity() ?? null,
+            onRequest,
+        );
     }
 
     listenHighlight(onHighlight: (highlight: ReadAloudHighlightEntity) => void): void {
-        this._listenParsed('readAloudHighlight', (data) => ReadAloudHighlightDto.parse(data)?.toEntity(), onHighlight);
+        this._flutterChannelDataSource.registerParsed(
+            'readAloudHighlight',
+            (data) => ReadAloudHighlightDto.parse(data)?.toEntity() ?? null,
+            onHighlight,
+        );
     }
 
     listenClearHighlight(onClear: () => void): void {
@@ -51,7 +71,11 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
     }
 
     listenFollowCfi(onFollow: (cfi: string) => void): void {
-        this._listenParsed('narrationFollowCfi', (data) => ReadAloudFollowCfiDto.parse(data)?.cfi, onFollow);
+        this._flutterChannelDataSource.registerParsed(
+            'narrationFollowCfi',
+            (data) => ReadAloudFollowCfiDto.parse(data)?.cfi ?? null,
+            onFollow,
+        );
     }
 
     sendReply(route: string, reply: ReadAloudReplyEntity): void {
@@ -75,24 +99,5 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
 
     sendCurrentSection(section: ReadAloudCurrentSectionEntity): void {
         this._flutterChannelDataSource.send('narrationCurrentSection', section);
-    }
-
-    /**
-     * Registers [route], handing [onValue] what [parse] reads; a malformed
-     * payload, which [parse] reads as nothing, is warned of and dropped.
-     */
-    private _listenParsed<T>(
-        route: string,
-        parse: (data: unknown) => T | undefined,
-        onValue: (value: T) => void,
-    ): void {
-        this._flutterChannelDataSource.register(route, (data: unknown) => {
-            const value = parse(data);
-            if (value === undefined) {
-                console.warn(`${route}: malformed payload`);
-                return;
-            }
-            onValue(value);
-        });
     }
 }

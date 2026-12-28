@@ -21,3 +21,22 @@ describe('LookupHostRepositoryImpl.sendWordTapped', () => {
         expect(readWireOf(payload)).toMatchObject({ surface: 'word', sentence: null });
     });
 });
+
+describe('LookupHostRepositoryImpl: what Flutter sets the highlight to', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('setLookupHighlightColor hands on the colour, and drops a malformed one with a warning', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const channel = new FakeFlutterChannelDataSource();
+        const onColor = jest.fn();
+        new LookupHostRepositoryImpl(channel).listenLookupHighlightColor(onColor);
+
+        channel.receive('setLookupHighlightColor', 'rgb(1, 2, 3)');
+        channel.receive('setLookupHighlightColor', '');
+
+        expect(onColor.mock.calls).toEqual([['rgb(1, 2, 3)']]);
+        expect(warn.mock.calls).toEqual([['setLookupHighlightColor: malformed payload']]);
+    });
+});

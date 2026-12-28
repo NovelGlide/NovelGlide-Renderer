@@ -1,7 +1,6 @@
 import Flutter
 import Foundation
 import WebKit
-import webview_flutter_wkwebview
 
 /// Turns off native scrolling on a `webview_flutter` WKWebView over the
 /// `novel_glide_renderer/webview_scroll_lock` MethodChannel.
@@ -27,30 +26,16 @@ final class WebViewScrollLockModule {
       binaryMessenger: registrar.messenger()
     )
     channel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "disableScroll" else {
+      guard call.method == "disableScroll",
+            let registrar = self?.pluginRegistrar else {
         result(FlutterMethodNotImplemented)
         return
       }
-      guard let args = call.arguments as? [String: Any],
-            let identifier = args["identifier"] as? Int else {
-        result(FlutterError(
-          code: "SCROLL_LOCK_BAD_ARGS",
-          message: "disableScroll requires an int 'identifier' argument",
-          details: nil
-        ))
-        return
-      }
-      guard let self = self,
-            let registrar = self.pluginRegistrar,
-            let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
-              forIdentifier: Int64(identifier),
-              withPluginRegistrar: registrar
-            ) else {
-        result(FlutterError(
-          code: "SCROLL_LOCK_NO_WEBVIEW",
-          message: "no WKWebView for the given identifier",
-          details: nil
-        ))
+      guard let webView = registrar.findWebView(
+        for: call,
+        errorPrefix: "SCROLL_LOCK",
+        result: result
+      ) else {
         return
       }
 

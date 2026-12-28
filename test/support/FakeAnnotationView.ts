@@ -6,7 +6,7 @@ class FakeEmptyRenderer {
 /**
  * A `<foliate-view>` as `HighlightService` drives it: real events, annotations
  * added and deleted, and no book. [resolvedNavigation] is what `resolveNavigation`
- * answers for every target.
+ * answers for every target, and `resolveCFI` for every CFI.
  */
 export class FakeAnnotationView extends EventTarget {
     readonly addAnnotation = jest.fn().mockResolvedValue(undefined);
@@ -14,6 +14,8 @@ export class FakeAnnotationView extends EventTarget {
     readonly deleteAnnotation = jest.fn().mockResolvedValue(undefined);
 
     readonly resolveNavigation: jest.Mock;
+
+    readonly resolveCFI = jest.fn((cfi: string): unknown => this.resolveNavigation(cfi));
 
     readonly renderer = new FakeEmptyRenderer();
 

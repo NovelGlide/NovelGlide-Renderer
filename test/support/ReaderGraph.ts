@@ -65,9 +65,9 @@ export class ReaderGraph {
 
     readonly foliateStaleColumnizeDataSource = new FoliateStaleColumnizeDataSource();
 
-    readonly foliateFixedLayoutDataSource = new FoliateFixedLayoutDataSource();
-
     readonly foliateSectionHrefDataSource = new FoliateSectionHrefDataSource();
+
+    readonly foliateFixedLayoutDataSource = new FoliateFixedLayoutDataSource(this.foliateSectionHrefDataSource);
 
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
 
@@ -133,7 +133,7 @@ export class ReaderGraph {
         this.textMarkService = new TextMarkService(new TextMarkHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, buildTextMarkDrawingRepository());
         const { textMarkService } = this;
         this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder(), new LookupSentenceFinder());
-        this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
+        this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(foliateReaderRepository), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
         this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(
             new ImageTapHostRepositoryImpl(flutterChannelDataSource),

@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // `FoliatePreloadDataSource` over a fixed-layout book, where read-aloud is
 // read from the spreads' documents: it keeps no voice slot, and a section no
 // slot holds is read in a temporary view that opens the book the way the
@@ -78,7 +79,7 @@ describe('FoliatePreloadDataSource, read-aloud and a section no slot holds', () 
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource());
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
     });
 
     afterEach(() => {

@@ -3,6 +3,7 @@ import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
+import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
@@ -15,6 +16,7 @@ import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntr
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
 import { FoliateRegroupError } from '../../domain/exceptions/FoliateRegroupError';
 import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
+import type { FoliateCfiTarget } from '../../types/FoliateCfiTarget';
 import type { FoliateBook } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
 import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignalEntity';
@@ -1246,7 +1248,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (!PLACE_IN_FILE.test(destination) || typeof anchor !== 'function') {
             return true;
         }
-        const doc = await this._parseSectionAsync(index);
+        const doc = await this._parseWholeSectionAsync(index);
         if (doc === null) {
             return true;
         }
@@ -1265,7 +1267,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * server refused it, which parses as a blank page; or it isn't valid
      * XHTML, which foliate lays out as HTML but parses only up to the error.
      */
-    private async _parseSectionAsync(index: number): Promise<Document | null> {
+    private async _parseWholeSectionAsync(index: number): Promise<Document | null> {
         const section = this.view.book.sections[index];
         if (section.createDocument === undefined) {
             return null;
@@ -1673,6 +1675,27 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         return hasLanded;
     }
 
+    /** Where [startCfi] and [endCfi], CFIs of [view]'s book, lead. */
+    resolveCfiRange(view: View, startCfi: string, endCfi: string): FoliateCfiRangeEntity {
+        return new FoliateCfiRangeEntity(
+            this._resolveCfi(view, startCfi),
+            this._resolveCfi(view, endCfi),
+        );
+    }
+
+    /**
+     * Where [cfi] leads; null when [view]'s book can't resolve it. Not
+     * `view.resolveNavigation`, which takes what isn't a CFI for an href and
+     * reports a failure itself.
+     */
+    private _resolveCfi(view: View, cfi: string): FoliateCfiTarget | null {
+        try {
+            return view.resolveCFI(cfi) ?? null;
+        } catch {
+            return null;
+        }
+    }
+
     /**
      * Sets `max-column-count` on every slot's paginator: how many columns, at
      * most, a page holds.
@@ -1691,14 +1714,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     setMaxColumnCount(count: number): void {
         this._requestedColumnCount = count;
         this._foliatePreloadDataSource.broadcastColumnCount(count);
-        // Flutter sends this before `main` (gotchas 26–28), while foliate has
-        // not set the view's renderer yet (it does in `open`): nothing is laid
-        // out, so no settle starts. `setMaxInlineSize` guards the same way. A
-        // fixed-layout book lays out no column: nothing to settle either.
-        if (this.view.renderer && !this.isFixedLayout) {
-            this.startLayoutSettleTimer();
-        }
-        this._requestFixedLayoutReshape();
+        this._settleColumnChange();
     }
 
     /**
@@ -1721,8 +1737,18 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     setMaxInlineSize(pixels: number): void {
         this._requestedMaxInlineSize = pixels;
         this._foliatePreloadDataSource.broadcastMaxInlineSize(`${pixels}px`);
-        // Flutter may send this before `main`, while the view has no renderer
-        // and nothing is laid out: no settle starts (as in `setMaxColumnCount`).
+        this._settleColumnChange();
+    }
+
+    /**
+     * What follows a new column count or width: a settle starts, and the
+     * fixed-layout pages are regrouped when they are now called for in another
+     * shape. Flutter sends both settings before `main` too (gotchas 26–28),
+     * while foliate has not set the view's renderer yet (it does in `open`):
+     * nothing is laid out, so no settle starts. A fixed-layout book lays out no
+     * column: nothing to settle either.
+     */
+    private _settleColumnChange(): void {
         if (this.view.renderer && !this.isFixedLayout) {
             this.startLayoutSettleTimer();
         }

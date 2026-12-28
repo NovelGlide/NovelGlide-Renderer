@@ -130,7 +130,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         const service = await startAidAsync(bridge, mode);
 
         service.annotateActive(bridge.view as never, pages[0].doc);
-        service.handlePageChanged();
+        service.redrawActivePage();
         flutterChannelDataSource.receive('setReadingAid', {
             enabled: true, zhReadingMode: mode === 'taiwanZhuyin' ? 'hanyuPinyin' : 'taiwanZhuyin', language: 'auto', toneSandhi: true,
         });
@@ -158,7 +158,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
         const service = await startAidAsync(bridge, 'taiwanZhuyin');
 
         service.annotateActive(bridge.view as never, pages[1].doc);
-        service.handlePageChanged();
+        service.redrawActivePage();
         await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
         expect(countDrawings(pages)).toBe(0);

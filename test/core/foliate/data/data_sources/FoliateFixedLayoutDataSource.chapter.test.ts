@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBook, FoliateTocItem } from '@src/core/foliate/types/FoliateBook';
 import { FakeBookSection } from '../../../../support/FakeBookSection';
 
@@ -14,7 +15,7 @@ import { FakeBookSection } from '../../../../support/FakeBookSection';
  * entries out of order, the first and the last section).
  */
 describe('FoliateFixedLayoutDataSource', () => {
-    const finder = new FoliateFixedLayoutDataSource();
+    const finder = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
 
     function buildBook(
         toc: FoliateTocItem[] | null | undefined,
@@ -25,7 +26,7 @@ describe('FoliateFixedLayoutDataSource', () => {
             sections: ['p0.xhtml', 'p1.xhtml', 'p2.xhtml', 'p3.xhtml', 'p4.xhtml']
                 .map((id) => new FakeBookSection(id)),
             splitTOCHref: hasSplitter
-                ? async (href: string) => href.split('#') as [string, string]
+                ? (href: string) => href.split('#')
                 : undefined,
         } as never;
     }
@@ -70,9 +71,9 @@ describe('FoliateFixedLayoutDataSource', () => {
         expect(await finder.findChapterStartsAsync(book)).toEqual([2]);
     });
 
-    it('skips an entry foliate cannot split', async () => {
+    it('skips an entry foliate names no section for', async () => {
         const book = buildBook([item('p2.xhtml')]);
-        book.splitTOCHref = async () => null;
+        book.splitTOCHref = () => [];
 
         expect(await finder.findChapterStartsAsync(book)).toEqual([]);
     });

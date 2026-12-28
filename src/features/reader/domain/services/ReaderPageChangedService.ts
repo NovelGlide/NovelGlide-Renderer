@@ -23,6 +23,6 @@ export class ReaderPageChangedService implements FoliatePageChangedListener {
         // the aid is off or the page didn't change). A page turn scrolls within
         // the already-laid-out section, so the readings — windowed to one page —
         // must be redrawn for the page now on screen.
-        this._readingAidService.handlePageChanged();
+        this._readingAidService.redrawActivePage();
     }
 }

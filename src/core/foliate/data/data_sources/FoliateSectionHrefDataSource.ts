@@ -1,4 +1,6 @@
+import type { FoliateBook, FoliateTocItem } from '../../types/FoliateBook';
 import type { FoliateSection } from '../../types/FoliateSection';
+
 /**
  * `%XX` escapes of the URI-reserved characters `# $ & + , / : ; = ? @` — the
  * only escapes `decodeURI` leaves in place.
@@ -38,6 +40,22 @@ export class FoliateSectionHrefDataSource {
     readTocFileName(tocHref: string): string {
         const hash = tocHref.indexOf('#');
         return this.readSectionFileName(hash >= 0 ? tocHref.slice(0, hash) : tocHref);
+    }
+
+    /**
+     * The index of the section [item], an entry of [book]'s table of contents,
+     * points at; null when it links nowhere or to a file the spine lacks. The
+     * file is matched by section id, as foliate matches it for the page label.
+     * foliate's `resolveHref` counts the package's spine entries instead, which
+     * runs past `book.sections` when the spine lists a file the manifest lacks.
+     */
+    findTocSectionIndex(book: FoliateBook, item: FoliateTocItem): number | null {
+        if (typeof item.href !== 'string' || book.splitTOCHref === undefined) {
+            return null;
+        }
+        const [sectionId] = book.splitTOCHref(item.href);
+        const index = book.sections.findIndex((section) => section.id === sectionId);
+        return index === -1 ? null : index;
     }
 
     /**

@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import type { View } from '@foliate/view.js';
 
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
@@ -26,7 +27,7 @@ function buildListener(highlight: HighlightEntity | null): HighlightAnnotationLi
 }
 
 describe('HighlightDocumentRepositoryImpl', () => {
-    const repository = new HighlightDocumentRepositoryImpl();
+    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never);
 
     afterEach(() => {
         document.body.replaceChildren();
@@ -109,7 +110,7 @@ describe('HighlightDocumentRepositoryImpl', () => {
                 detail: { draw, annotation: { value: CFI }, doc: null, range: null },
             }))).not.toThrow();
             expect(draw).not.toHaveBeenCalled();
-            expect(view.resolveNavigation).not.toHaveBeenCalled();
+            expect(view.resolveCFI).not.toHaveBeenCalled();
         });
 
         it('a highlight reaching past its start node is drawn to its end CFI', () => {
@@ -127,7 +128,7 @@ describe('HighlightDocumentRepositoryImpl', () => {
 
             const draw = askToDraw(view, doc, range);
 
-            expect(view.resolveNavigation).toHaveBeenCalledWith(END_CFI);
+            expect(view.resolveCFI).toHaveBeenCalledWith(END_CFI);
             expect(anchor).toHaveBeenCalledWith(doc);
             expect([range.endContainer, range.endOffset]).toEqual([second, 2]);
             expect(draw).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ color: '#ff0' }));
@@ -246,9 +247,28 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledTimes(1);
         });
 
-        it('an end CFI that resolves to nothing leaves the range as given', () => {
+        it.each([
+            ['both ends resolve', [], 0],
+            ['the start does not', [CFI], 1],
+            ['the end does not', [END_CFI], 1],
+        ])('a CFI that can\'t be resolved is reported once: %s', (_, lostCfis, reports) => {
+            const doc = buildFrameDocument('<p>甲乙</p>');
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const view = new FakeAnnotationView({ index: 1, anchor: () => doc.createRange() });
+            const resolved = view.resolveCFI(CFI);
+            view.resolveCFI.mockImplementation((cfi) => ((lostCfis as string[]).includes(cfi) ? null : resolved));
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+
+            askToDraw(view, doc, doc.createRange());
+
+            expect(error).toHaveBeenCalledTimes(reports as number);
+            error.mockRestore();
+        });
+
+        it('an end CFI that resolves to nothing leaves the range as given, and is reported without the CFI', () => {
             const doc = buildFrameDocument('<p>甲乙</p>');
             const text = doc.querySelector('p')!.firstChild as Text;
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             const view = new FakeAnnotationView(null);
             repository.listenAnnotations(view as unknown as View, buildListener(highlight));
             const range = doc.createRange();
@@ -259,6 +279,8 @@ describe('HighlightDocumentRepositoryImpl', () => {
 
             expect([range.endContainer, range.endOffset]).toEqual([text, 1]);
             expect(draw).toHaveBeenCalledTimes(1);
+            expect(error.mock.calls).toEqual([['[Highlight] a CFI could not be resolved']]);
+            error.mockRestore();
         });
     });
 });

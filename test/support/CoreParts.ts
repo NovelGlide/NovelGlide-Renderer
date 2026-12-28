@@ -26,7 +26,7 @@ export function buildBookTextDocumentRepository(): BookTextDocumentRepositoryImp
 
 /** A `FoliateFixedLayoutDataSource` built as the container builds it. */
 export function buildFoliateFixedLayoutDataSource(): FoliateFixedLayoutDataSource {
-    return new FoliateFixedLayoutDataSource();
+    return new FoliateFixedLayoutDataSource(buildFoliateSectionHrefDataSource());
 }
 
 /** A `FoliateSectionHrefDataSource` built as the container builds it. */

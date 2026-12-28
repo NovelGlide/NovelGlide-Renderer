@@ -344,7 +344,7 @@ describe('the reader behind Flutter\'s routes', () => {
                 columnPatch: jest.spyOn(FoliateStaleColumnizeDataSource.prototype, 'recolumnizeActiveIfStale'),
                 narration: jest.spyOn(ReadAloudService.prototype, 'reportCurrentSection'),
                 textMarks: jest.spyOn(TextMarkService.prototype, 'drawInNewlyLoadedDocuments'),
-                readingAid: jest.spyOn(ReadingAidService.prototype, 'handlePageChanged'),
+                readingAid: jest.spyOn(ReadingAidService.prototype, 'redrawActivePage'),
             };
         }
 

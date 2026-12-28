@@ -1,5 +1,6 @@
 import type { View } from '@foliate/view.js';
 
+import type { FoliateCfiRangeEntity } from '../entities/FoliateCfiRangeEntity';
 import type { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLoadFailureCauseEnum';
 import type { FoliateGoToTargetEntity } from '../entities/FoliateGoToTargetEntity';
 import type { FoliateNearbyPageEntity } from '../entities/FoliateNearbyPageEntity';
@@ -200,6 +201,13 @@ export interface FoliateReaderRepository {
      * settles to null. One raised already stays.
      */
     stopNearbyPageWait(): void;
+
+    /**
+     * Where [startCfi] and [endCfi], the two ends of a stretch of text of
+     * [view]'s book, lead. An end that can't be resolved is null, and nothing
+     * is logged: the caller knows whether it matters.
+     */
+    resolveCfiRange(view: View, startCfi: string, endCfi: string): FoliateCfiRangeEntity;
 
     /** Sets how many columns, at most, a page holds. */
     setMaxColumnCount(count: number): void;

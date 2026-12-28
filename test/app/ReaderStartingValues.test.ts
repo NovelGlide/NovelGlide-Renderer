@@ -551,12 +551,12 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         });
 
         it('lets the reading aid re-window the page after a relocate', async () => {
-            const handlePageChanged = jest.spyOn(ReadingAidService.prototype, 'handlePageChanged');
+            const redrawActivePage = jest.spyOn(ReadingAidService.prototype, 'redrawActivePage');
             await openBookAsync();
 
             relocate({});
 
-            expect(handlePageChanged).toHaveBeenCalledTimes(1);
+            expect(redrawActivePage).toHaveBeenCalledTimes(1);
         });
 
         it('reports an empty breadcrumb when the location is before the first table-of-contents entry', async () => {

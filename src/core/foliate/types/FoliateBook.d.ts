@@ -5,7 +5,8 @@ export interface FoliateBook {
     dir: string;
     sections: import('./FoliateSection').FoliateSection[];
     rendition?: import('./FoliateRendition').FoliateRendition;
-    splitTOCHref?(href: string): Promise<[string, string] | null>;
+    /** The section id [href] names, then the fragment when it has one; empty for no href. */
+    splitTOCHref?(href: string): string[];
     getTOCFragment?(doc: Document, fragment: string): Element | null;
     resolveHref(href: string): import('./FoliateHrefTarget').FoliateHrefTarget | null;
     resolveCFI?(cfi: string): import('./FoliateCfiTarget').FoliateCfiTarget;
@@ -18,7 +19,8 @@ export interface FoliateBook {
 
 export interface FoliateTocItem {
     label: string;
-    href: string;
+    /** Null for an entry that links nowhere (an EPUB 3 `<span>` heading). */
+    href: string | null;
     id?: number;
     subitems?: FoliateTocItem[];
 }

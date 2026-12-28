@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { ReadAloudHighlightRepositoryImpl } from '@src/features/read-aloud/data/repositories/ReadAloudHighlightRepositoryImpl';
 import { buildBookTextDocumentRepository } from '../../../../support/CoreParts';
 const mockFollow = jest.fn();
@@ -233,7 +234,7 @@ class FakeReaderRenderer {
 }
 
 /** The reader API a service is built over: the view, the documents loaded, and the voice's sections. */
-class FakeReaderReaderRepository {
+class FakeReaderReaderRepository extends FakeCfiReaderRepository {
     readonly findPageIndexOfRect = jest.fn((rect: DOMRect) => Math.floor(rect.left / PAGE_WIDTH));
 
     readonly view: FakeReaderView;
@@ -254,6 +255,7 @@ class FakeReaderReaderRepository {
     }
 
     constructor(private readonly _reader: FakeReader) {
+        super();
         this.view = new FakeReaderView(_reader);
     }
 

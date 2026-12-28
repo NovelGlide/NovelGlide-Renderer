@@ -200,7 +200,9 @@ export class AppContainer {
                 () => new FoliateBookEntryDataSource(),
             ).singleton(),
             foliateFixedLayoutDataSource: asFunction(
-                () => new FoliateFixedLayoutDataSource(),
+                (c: AppCradle) => new FoliateFixedLayoutDataSource(
+                    c.foliateSectionHrefDataSource,
+                ),
             ).singleton(),
             foliateSectionHrefDataSource: asFunction(
                 () => new FoliateSectionHrefDataSource(),
@@ -335,7 +337,7 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             highlightDocumentRepository: asFunction(
-                () => new HighlightDocumentRepositoryImpl(),
+                (c: AppCradle) => new HighlightDocumentRepositoryImpl(c.foliateReaderRepository),
             ).singleton(),
             imageTapService: asFunction((c: AppCradle) => new ImageTapService(
                 c.imageTapHostRepository,

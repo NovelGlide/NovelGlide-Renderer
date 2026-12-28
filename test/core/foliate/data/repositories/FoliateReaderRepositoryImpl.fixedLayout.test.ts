@@ -67,7 +67,7 @@ describe('a fixed-layout book', () => {
             ))),
             {
                 toc: chapterStarts.map((start) => ({ label: `c${start}`, href: String(start) })),
-                splitTOCHref: async (href: string) => [href, ''],
+                splitTOCHref: (href: string) => [href],
             },
         );
         view.book.rendition = { layout: 'pre-paginated' };
@@ -89,15 +89,12 @@ describe('a fixed-layout book', () => {
     }
 
     describe('what Flutter is told', () => {
-        it('a reflowable book whose table of contents cannot be split still opens, since chapters are looked for in a fixed-layout book only', async () => {
+        it('a reflowable book that cannot split its table of contents still opens', async () => {
             page.findActiveView().book = Object.assign(
                 new FakeEmptyBook([new FakeBookSection('0')]),
                 {
                     toc: [{ label: 'c0', href: '0' }],
                     resolveHref: () => ({ index: 0, anchor: () => 0 as const }),
-                    splitTOCHref: async (): Promise<never> => {
-                        throw new Error('bad href');
-                    },
                 },
             );
 

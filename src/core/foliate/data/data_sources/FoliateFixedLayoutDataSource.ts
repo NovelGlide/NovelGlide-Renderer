@@ -7,6 +7,7 @@ import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedL
 import { FoliateSpreadTableEntity } from '../../domain/entities/FoliateSpreadTableEntity';
 import type { FoliateBook, FoliateTocItem } from '../../types/FoliateBook';
 import type { FoliateNavigationTarget } from '../../types/FoliateNavigationTarget';
+import type { FoliateSectionHrefDataSource } from './FoliateSectionHrefDataSource';
 
 /**
  * foliate's paginator `max-inline-size` default, which `hasRoomForSpread`
@@ -112,6 +113,8 @@ export class FoliateFixedLayoutDataSource {
     private _spreadTable: FoliateSpreadTableEntity = new FoliateSpreadTableEntity(
         Array.of(), Array.of(), new Map(),
     );
+
+    constructor(private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource) {}
 
     /**
      * Whether section [index] of [book] is laid out as pages: its own itemref
@@ -351,12 +354,9 @@ export class FoliateFixedLayoutDataSource {
         if (!book.toc) {
             return [];
         }
-        const sectionIds = book.sections.map((section) => section.id);
-        const items = this._listTocItems(book.toc);
-        const indexes = await Promise.all(
-            items.map((item) => this._findTocSectionIndexAsync(book, sectionIds, item)),
-        );
-        const starts = new Set(indexes.filter((index) => index >= 0));
+        const indexes = this._listTocItems(book.toc)
+            .map((item) => this._foliateSectionHrefDataSource.findTocSectionIndex(book, item));
+        const starts = new Set(indexes.filter((index) => index !== null));
         return Array.from(starts).sort((a, b) => a - b);
     }
 
@@ -496,20 +496,6 @@ export class FoliateFixedLayoutDataSource {
     private _listSpreadPages<TSection>(spread: FoliateSpread<TSection>): TSection[] {
         return [spread.left, spread.right, spread.center]
             .filter((section): section is TSection => section !== undefined);
-    }
-
-    /** The index of the section [item] points at; -1 when it points at none the spine holds. */
-    private async _findTocSectionIndexAsync(
-        book: FoliateBook,
-        sectionIds: string[],
-        item: FoliateTocItem,
-    ): Promise<number> {
-        // An entry that links nowhere carries a null href.
-        if (typeof item.href !== 'string') {
-            return -1;
-        }
-        const target = await book.splitTOCHref?.(item.href);
-        return target ? sectionIds.indexOf(target[0]) : -1;
     }
 
     /** [items] and every entry below them, in reading order. */

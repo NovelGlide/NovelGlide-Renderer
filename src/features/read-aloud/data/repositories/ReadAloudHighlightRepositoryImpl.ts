@@ -5,7 +5,6 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import { FoliateGoToTargetEntity } from '../../../../core/foliate/domain/entities/FoliateGoToTargetEntity';
 import { FoliateVoiceMoveEntity } from '../../../../core/foliate/domain/entities/FoliateVoiceMoveEntity';
 import { FoliateVoicePageMoveError } from '../../../../core/foliate/domain/exceptions/FoliateVoicePageMoveError';
-import type { FoliateCfiTarget } from '../../../../core/foliate/types/FoliateCfiTarget';
 import { ReadAloudHighlightedSentenceEntity } from '../../domain/entities/ReadAloudHighlightedSentenceEntity';
 import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { ReadAloudSectionTextDataSource } from '../data_sources/ReadAloudSectionTextDataSource';
@@ -39,14 +38,10 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
         highlight: ReadAloudHighlightEntity,
     ): ReadAloudHighlightedSentenceEntity | null {
         const { view } = this._foliateReaderRepository;
-        let start: FoliateCfiTarget;
-        let end: FoliateCfiTarget;
-        try {
-            start = view.resolveCFI(highlight.startCfi);
-            end = view.resolveCFI(highlight.endCfi);
-        } catch {
-            // foliate throws untyped errors for a CFI it cannot parse; the
-            // highlight stays cleared and Dart gets no answer for it.
+        const { start, end } = this._foliateReaderRepository
+            .resolveCfiRange(view, highlight.startCfi, highlight.endCfi);
+        // One that can't be resolved stays cleared, and Dart gets no answer for it.
+        if (start === null || end === null) {
             return null;
         }
         if (start.index !== end.index) {
