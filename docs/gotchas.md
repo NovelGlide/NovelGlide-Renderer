@@ -392,8 +392,12 @@ entry, give a new one the next number, and delete entries for code that's gone.
     and `takeSnapshot` put it in the pictures of that page and the one after
     it. Nothing tells a host when it's gone. Chromium ties its highlight to
     the link, so there it leaves with the page. `book-link.sass` turns the
-    highlight off and shades a pressed link with `:active`, which belongs to
+    highlight of a link off and shades a pressed link with `:active`, which belongs to
     the link's own document. The paginator gets that stylesheet after
     `book-content.sass`; a fixed-layout page, which has no `setStyles`, gets it
-    from `FoliateFixedLayoutDataSource.addStylesheet`. Don't bring back
-    `-webkit-tap-highlight-color`.
+    from `FoliateFixedLayoutDataSource.addStylesheet`. Keep a link's
+    `-webkit-tap-highlight-color` at `transparent`. iOS WebKit shows `:active`
+    only where the document listens for touches: foliate's paginator adds a
+    `touchstart` listener to each section, while a fixed-layout page has only
+    `LookupDocumentRepositoryImpl`'s pointer listeners. Checked in Chromium,
+    not yet on iOS.

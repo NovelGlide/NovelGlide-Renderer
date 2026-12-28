@@ -893,8 +893,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(css).toContain(loadBookLinkCss());
             });
 
-            it('turns the system\'s tap highlight off on every element', () => {
-                expect(findLinkDeclarations('*')).toMatch(/-webkit-tap-highlight-color: transparent !important/);
+            it.each(['a[href]', 'a[href] *'])('turns the system\'s tap highlight off on %s', (selector) => {
+                expect(findLinkDeclarations(selector)).toMatch(/-webkit-tap-highlight-color: transparent !important/);
             });
 
             it('shades the background of a pressed link', () => {
