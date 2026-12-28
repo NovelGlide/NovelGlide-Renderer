@@ -400,7 +400,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
-50. **A table wider than the page is shrunk by its styles, right after the first
+51. **A table wider than the page is shrunk by its styles, right after the first
     layout.** A page is a CSS column, so a wider table is painted over the next
     page. `WideContentShrinkService` first lifts the widths the book set and
     holds the table to the page, at the size of its own text. Only when that is

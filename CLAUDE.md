@@ -281,4 +281,4 @@ the next number here and there, and delete both for code that's gone.
 47. foliate's hit test answers the drawing on top, whoever drew it
 48. A page is photographed only while it is on screen
 49. iOS draws its tap highlight over the WebView, not in the page
-50. A table wider than the page is shrunk by its styles, right after the first layout
+51. A table wider than the page is shrunk by its styles, right after the first layout
