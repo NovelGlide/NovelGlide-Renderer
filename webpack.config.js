@@ -72,8 +72,8 @@ module.exports = (evn, argv) => {
             //     (CC-CEDICT numbered-pinyin), a committed build INPUT.
             //   • taiwan_reading_map.txt — the 台灣 注音 reading map (教育部簡編本),
             //     a committed build INPUT.
-            //   • taiwan_variant_map.txt — the 異體字 the 注音 map lacks and their
-            //     正字 (教育部重編本), a committed build INPUT.
+            //   • taiwan_variant_map.txt — the 異體字 and the 正字 they stand for
+            //     (教育部重編本), a committed build INPUT.
             //   • the notices of the four, so every copy of the data carries them.
             new CopyWebpackPlugin({
                 patterns: [

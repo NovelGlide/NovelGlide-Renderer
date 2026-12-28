@@ -24,9 +24,9 @@ const INTERCHANGE_CHARS: ReadonlyMap<string, string> = new Map([['鈔', '抄']])
 
 /**
  * Spells Chinese words in standard characters (正字), so that a word a book
- * prints with variant ones (什麽, 儍) is found in the reading table. Every
- * character maps to exactly one, so a spelling is as long as the word and its
- * syllables stay aligned with the book's text. It keeps no table: the zhuyin
+ * prints with variant ones (什麽, 儍) is found in the reading table. A
+ * standard form is always one character, so a spelling is as long as the word
+ * and its syllables stay aligned with the book's text. It keeps no table: the zhuyin
  * Finder keeps the one parsed for it and hands it to each call.
  */
 export class ReadingAidZhVariantMapper {

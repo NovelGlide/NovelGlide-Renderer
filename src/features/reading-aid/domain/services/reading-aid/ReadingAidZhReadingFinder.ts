@@ -25,7 +25,7 @@ export const READING_AID_PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
 
 /**
  * The variant characters (異體字) and the standard ones they stand for, from
- * 教育部: the zhuyin Finder loads it, because its table holds only standard ones.
+ * 教育部: the zhuyin Finder loads it, because its table reads few variants.
  */
 export const READING_AID_VARIANT_TABLE_PATH = 'dict/taiwan_variant_map.txt';
 
@@ -66,18 +66,22 @@ export class ReadingAidZhReadingFinder {
         this._table = this._readingAidZhWordMatcher.parseTable(text);
     }
 
-    /** Downloads the variants; without them the table still reads every standard character. */
+    /**
+     * Downloads the variants. When that fails, the table still reads every
+     * standard character, and the variants the mapper itself knows.
+     */
     private async _loadVariantsAsync(): Promise<void> {
         if (this._variantTablePath === null) {
             return;
         }
+        let text = '';
         try {
-            const text = await this._readingAidDictionaryRepository
+            text = await this._readingAidDictionaryRepository
                 .loadZhTableTextAsync(this._variantTablePath);
-            this._variants = this._readingAidZhVariantMapper.parseVariants(text);
         } catch {
-            console.error('[ReadingAidZhReadingFinder] variant table load failed; variant characters have no reading');
+            console.error('[ReadingAidZhReadingFinder] variant table load failed; most variant characters have no reading');
         }
+        this._variants = this._readingAidZhVariantMapper.parseVariants(text);
     }
 
     /** Whether a table was loaded, so the Finder knows words and readings. */

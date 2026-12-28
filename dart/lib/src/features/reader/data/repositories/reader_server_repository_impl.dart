@@ -55,7 +55,7 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   /// like the kuromoji files) bundled under `renderer/dict/`. Fetched
   /// lazily per the active reading mode by `ReadingAidZhReadingFinder`:
   /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音,
-  /// `taiwan_variant_map` = the 異體字 the 注音 map lacks and their 正字.
+  /// `taiwan_variant_map` = the 異體字 and the 正字 they stand for.
   static const List<String> _readingMapFiles = <String>[
     'zhuyin_reading_map.txt',
     'taiwan_reading_map.txt',

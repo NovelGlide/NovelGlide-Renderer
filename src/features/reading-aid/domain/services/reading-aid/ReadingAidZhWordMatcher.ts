@@ -156,16 +156,26 @@ export class ReadingAidZhWordMatcher {
     /**
      * The standard spellings [word], a word `findToken` gave, is looked up by
      * (什麽: 什麼; 机: 几, 機); none when it is looked up as the book spells it.
+     * A lone variant whose standard characters [table] has no reading for still
+     * gives them (蚦: 蚺): a dictionary may have them.
      */
     listStandardForms(
         table: ReadingAidZhTableEntity,
         variants: ReadingAidZhVariantTableEntity,
         word: string,
     ): string[] {
-        if (table.readings.has(word) && !this._readingAidZhVariantMapper.isReadAsStandard(word)) {
+        if (this._isReadAsSpelled(table, word)) {
             return [];
         }
-        return this._listStandardKeys(table, variants, word);
+        const standardKeys = this._listStandardKeys(table, variants, word);
+        return standardKeys.length === 0
+            ? this._readingAidZhVariantMapper.listStandardSpellings(variants, word)
+            : standardKeys;
+    }
+
+    /** Whether [table] reads [word] in the spelling of the book, before any standard one. */
+    private _isReadAsSpelled(table: ReadingAidZhTableEntity, word: string): boolean {
+        return table.readings.has(word) && !this._readingAidZhVariantMapper.isReadAsStandard(word);
     }
 
     /** The spellings of [word] in standard characters that [table] has. */
@@ -220,12 +230,14 @@ export class ReadingAidZhWordMatcher {
         variants: ReadingAidZhVariantTableEntity,
         char: string,
     ): string {
-        const standardForms = this.listStandardForms(table, variants, char);
-        if (standardForms.length === 0) {
+        const standardKeys = this._isReadAsSpelled(table, char)
+            ? []
+            : this._listStandardKeys(table, variants, char);
+        if (standardKeys.length === 0) {
             return table.readings.has(char) ? char : '';
         }
-        const readings = new Set(standardForms.map((form) => table.readings.get(form)));
-        return readings.size === 1 ? standardForms[0] : '';
+        const readings = new Set(standardKeys.map((key) => table.readings.get(key)));
+        return readings.size === 1 ? standardKeys[0] : '';
     }
 
     /**

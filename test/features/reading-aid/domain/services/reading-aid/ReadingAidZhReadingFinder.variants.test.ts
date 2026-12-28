@@ -68,6 +68,15 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(finder.listStandardForms('啚')).toEqual(['鄙', '圖']);
         });
 
+        it('蚦 alone, whose standard character has no reading, still names it to look up', () => {
+            expect(listReadingsOf(finder, '蚦')).toEqual(['']);
+            expect(finder.listStandardForms('蚦')).toEqual(['蚺']);
+        });
+
+        it('a word the table has in both spellings is looked up as the book spells it', () => {
+            expect(finder.listStandardForms('厘米')).toEqual([]);
+        });
+
         it('in a word, the word decides what 机 stands for', () => {
             expect(listReadingsOf(finder, '机會')).toEqual(listReadingsOf(finder, '機會'));
             expect(finder.listStandardForms('机會')).toEqual(['機會']);
@@ -95,19 +104,23 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         });
     });
 
-    it('a variant table that fails to download leaves the readings of standard characters', async () => {
+    it('a variant table that fails to download leaves the standard characters and the built-in variants', async () => {
         dictionaries.clearTables();
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
         const finder = buildReadingAidZhuyinReadingFinder();
 
         await finder.loadTableAsync();
 
         expect(listReadingsOf(finder, '傻')).toEqual(['ㄕㄚˇ']);
         expect(listReadingsOf(finder, '儍')).toEqual(['']);
+        expect(listReadingsOf(finder, '嬾')).toEqual(['ㄌㄢˇ']);
+        expect(finder.listStandardForms('于是')).toEqual(['於是']);
+        expect(warn).not.toHaveBeenCalled();
         expect(error).toHaveBeenCalledTimes(1);
         expect(error).toHaveBeenCalledWith(
-            '[ReadingAidZhReadingFinder] variant table load failed; variant characters have no reading',
+            '[ReadingAidZhReadingFinder] variant table load failed; most variant characters have no reading',
         );
     });
 

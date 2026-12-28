@@ -30,6 +30,23 @@ const NO_VARIANTS = new ReadingAidZhVariantTableEntity(new Map());
 describe('ReadingAidZhWordMatcher', () => {
     const wordMatcher = new ReadingAidZhWordMatcher(new ReadingAidZhVariantMapper());
 
+    // ── variants: which spelling wins ──
+
+    describe('match — variant characters', () => {
+        const variants = new ReadingAidZhVariantTableEntity(new Map([['乙', ['甲']]]));
+
+        it('at the same length the spelling of the book wins over the standard one', () => {
+            const table = wordMatcher.buildTable(new Map([['甲丙', 'a b'], ['乙丙', 'c d']]));
+            expect(wordMatcher.match(table, variants, '乙丙').syllables).toEqual(['c', 'd']);
+            expect(wordMatcher.listStandardForms(table, variants, '乙丙')).toEqual([]);
+        });
+
+        it('a longer word in the standard spelling wins over a shorter one as spelled', () => {
+            const table = wordMatcher.buildTable(new Map([['甲丙丁', 'a b c'], ['乙丙', 'd e']]));
+            expect(wordMatcher.match(table, variants, '乙丙丁').syllables).toEqual(['a', 'b', 'c']);
+        });
+    });
+
     // ── parseTable: parsing (equivalence partitioning + error guessing) ──
 
     describe('parseTable — map-text parsing '
