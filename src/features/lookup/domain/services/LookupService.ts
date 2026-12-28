@@ -7,10 +7,12 @@ import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
 import type { LookupSentenceFinder } from './lookup/LookupSentenceFinder';
 import type { LookupEnglishWordEntity } from '../entities/LookupEnglishWordEntity';
+import { LookupFoundWordEntity } from '../entities/LookupFoundWordEntity';
 import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
 import { LookupMarkedEnglishWordEntity } from '../entities/LookupMarkedEnglishWordEntity';
 import { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
+import type { LookupWordPlaceEntity } from '../entities/LookupWordPlaceEntity';
 import { ReadingAidLookupLanguageEnum } from '../../../reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import type { LookupPointerEntity } from '../entities/LookupPointerEntity';
 import type { LookupRectEntity } from '../entities/LookupRectEntity';
@@ -227,12 +229,9 @@ export class LookupService implements LookupTapListener {
         const controller = new AbortController();
         this._tapController = controller;
 
-        if (isEnglish) {
-            this._paintHighlightAndSendEnglishWordTapped(doc, point);
-            return;
-        }
-        this._isPressAwaitingWord = true;
-        this._paintHighlightAndSendWordTappedAsync(doc, point, controller.signal)
+        // An English word is found at once, so nothing waits for it.
+        this._isPressAwaitingWord = !isEnglish;
+        this._lookUpWordAsync(doc, point, isEnglish, controller.signal)
             .catch(() => this._reportLookupError())
             .finally(() => {
                 if (!controller.signal.aborted) {
@@ -242,57 +241,106 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
-     * Find the English word under the tap with the words around it in its
-     * sentence, which may run across inline elements, then mark it and send
-     * `onWordTapped`. Synchronous: the segmenter is the browser's own, so no
-     * newer tap can land in between. The mark covers the part of the word in
-     * the tapped text node, until Flutter says what it found
-     * ({@link _setHighlightExtent}).
+     * Look up the word under the tap: find it, highlight it and send
+     * `onWordTapped`. The highlight covers the whole word, which may run
+     * across inline elements; the CFI and the rect are those of its part in the
+     * tapped text node. An English word is found without waiting, so its
+     * popover opens within the tap.
      */
-    private _paintHighlightAndSendEnglishWordTapped(
+    private async _lookUpWordAsync(
         doc: Document,
         point: LookupTextPointEntity,
-    ): void {
-        try {
-            const block = this._lookupDocumentRepository.readBlockText(doc, point);
-            const word = this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
-            if (!word) {
-                return;
-            }
-            const start = Math.max(word.start - block.nodeStart, 0);
-            const end = Math.min(word.start + word.length - block.nodeStart, point.text.length);
-            const place = this._lookupDocumentRepository.findWordPlace(
-                doc,
-                point,
-                start,
-                end - start,
-                this._foliateReaderRepository.readFrameScale(doc),
-            );
-            const content = this._findContentOf(doc);
-            if (!place || !content) {
-                return;
-            }
-            const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
-            if (!cfi) {
-                return;
-            }
-            this._paintHighlight(content, place.range);
-            this._markedEnglishWord = new LookupMarkedEnglishWordEntity(
-                doc,
-                point,
-                word,
-                cfi,
-                place.range,
-            );
-            const span = new LookupTextSpanEntity(word.start - block.nodeStart, word.length);
-            this._sendWordTapped(
-                place.rect,
-                cfi,
-                this._toTappedEnglishWord(word, this._findSentence(doc, point, span)),
-            );
-        } catch {
-            this._reportLookupError();
+        isEnglish: boolean,
+        signal: AbortSignal,
+    ): Promise<void> {
+        const found = isEnglish
+            ? this._findEnglishWord(doc, point)
+            : await this._findReadingAidWordAsync(doc, point);
+        const place = found && this._findTappedPartPlace(doc, point, found);
+        const content = this._findContentOf(doc);
+        if (!place || !content) {
+            return;
         }
+        const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
+        // A newer tap may have come while the word was being found: this one
+        // must not mark a word, or open the popover for one, the reader left.
+        if (!cfi || signal.aborted) {
+            return;
+        }
+        // A later press may have selected text while the word was being found: the
+        // lookup wins, so that selection goes as the popover opens.
+        this._lookupDocumentRepository.clearSelection(doc);
+        this._paintHighlight(
+            content,
+            this._lookupDocumentRepository.buildBlockRange(doc, point, found.span),
+        );
+        this._markedEnglishWord = found.englishWord
+            && new LookupMarkedEnglishWordEntity(doc, point, found.englishWord, cfi);
+        this._sendWordTapped(place.rect, cfi, found.tappedWord);
+    }
+
+    /**
+     * The English word under the tap, with the words around it in its sentence,
+     * read across inline elements; the segmenter is the browser's own.
+     */
+    private _findEnglishWord(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): LookupFoundWordEntity | null {
+        const block = this._lookupDocumentRepository.readBlockText(doc, point);
+        const word = this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
+        if (!word) {
+            return null;
+        }
+        const span = new LookupTextSpanEntity(word.start - block.nodeStart, word.length);
+        return new LookupFoundWordEntity(
+            this._toTappedEnglishWord(word, this._findSentence(doc, point, span)),
+            new LookupTextSpanEntity(word.start, word.length),
+            block.nodeStart,
+            word,
+        );
+    }
+
+    /**
+     * The Chinese or Japanese word under the tap, in the tapped text node, with
+     * its readings. The surface is the one its dictionary is keyed on: the
+     * dictionary (基本) form in Japanese; in Chinese the whole segmented word,
+     * or the single Han character when no word is found.
+     */
+    private async _findReadingAidWordAsync(
+        doc: Document,
+        point: LookupTextPointEntity,
+    ): Promise<LookupFoundWordEntity | null> {
+        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
+        if (!word) {
+            return null;
+        }
+        const { nodeStart } = this._lookupDocumentRepository.readBlockText(doc, point);
+        const span = new LookupTextSpanEntity(word.start, word.length);
+        return new LookupFoundWordEntity(
+            this._toTappedReadingAidWord(word, this._findSentence(doc, point, span)),
+            new LookupTextSpanEntity(nodeStart + word.start, word.length),
+            nodeStart,
+            null,
+        );
+    }
+
+    /** Where the part of the [found] word that lies in the tapped text node is. */
+    private _findTappedPartPlace(
+        doc: Document,
+        point: LookupTextPointEntity,
+        found: LookupFoundWordEntity,
+    ): LookupWordPlaceEntity | null {
+        const wordStart = found.span.start - found.nodeStart;
+        const start = Math.max(wordStart, 0);
+        const end = Math.min(wordStart + found.span.length, point.text.length);
+        return this._lookupDocumentRepository.findWordPlace(
+            doc,
+            point,
+            start,
+            end - start,
+            this._foliateReaderRepository.readFrameScale(doc),
+        );
     }
 
     /**
@@ -355,75 +403,6 @@ export class LookupService implements LookupTapListener {
             || Math.abs(tap.y - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
 
-    /**
-     * Resolve the tapped token, build its CFI + rect, and send
-     * `onWordTapped`. The lookup surface is language-specific: Japanese
-     * sends the kuromoji **dictionary (基本) form** (JMdict is keyed on it);
-     * Chinese sends the whole segmented **word** containing the tap (whole-word lookup),
-     * falling back to the single Han character.
-     */
-    private async _paintHighlightAndSendWordTappedAsync(
-        doc: Document,
-        point: LookupTextPointEntity,
-        signal: AbortSignal,
-    ): Promise<void> {
-        // The word under the tap, in the language it is looked up in, with its
-        // readings: the host shows them (they come from the reading map /
-        // tokenizer). Still only EPUB-derived strings the user already sees.
-        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
-        if (!word) {
-            return;
-        }
-
-        // A read-only Range over the token's character span, used for BOTH
-        // the CFI and the anchor rect. The content DOM is never mutated.
-        const place = this._lookupDocumentRepository.findWordPlace(
-            doc,
-            point,
-            word.start,
-            word.length,
-            this._foliateReaderRepository.readFrameScale(doc),
-        );
-        if (!place) {
-            return;
-        }
-
-        // Resolve this section's index, exactly like HighlightService.
-        const content = this._findContentOf(doc);
-        if (!content) {
-            return;
-        }
-        const cfi = this._foliateReaderRepository.view.getCFI(content.index, place.range);
-        if (!cfi) {
-            return;
-        }
-
-        // Stale-tap guard: a newer tap superseded this lookup
-        // while its word resolution awaited a possibly-cold segmenter/tokenizer.
-        // Bail before any side effect so a slow lookup can't paint its
-        // transient selected highlight over — or reopen the popover for — a word
-        // the user has already moved on from.
-        if (signal.aborted) {
-            return;
-        }
-
-        // A later press may have selected text while the word was being found: the
-        // lookup wins, so that selection goes as the popover opens.
-        this._lookupDocumentRepository.clearSelection(doc);
-
-        // Draw the transient "selected" highlight over the tapped word through
-        // the section's overlayer — the same overlay layer user highlights use,
-        // so it maps iframe→screen coordinates correctly. Cleared on popover
-        // dismiss (`clearLookupHighlight`); a re-tap replaces it (same key).
-        this._paintHighlight(content, place.range);
-        const span = new LookupTextSpanEntity(word.start, word.length);
-        this._sendWordTapped(
-            place.rect,
-            cfi,
-            this._toTappedReadingAidWord(word, this._findSentence(doc, point, span)),
-        );
-    }
-
     /** Replace the transient selected highlight with one over [range] of [content]. */
     private _paintHighlight(content: FoliateLoadedContent, range: Range): void {
         this._clearHighlight();
@@ -434,7 +413,7 @@ export class LookupService implements LookupTapListener {
 
     /**
      * The `setLookupHighlightExtent` route: cover the phrase or the hyphenated
-     * word Flutter found, or the tapped part alone when it found neither. An
+     * word Flutter found, or the word alone when it found neither. An
      * extent for a word no longer marked (closed, or another tapped since) is
      * dropped.
      */
@@ -462,9 +441,6 @@ export class LookupService implements LookupTapListener {
             ...word.spansAfter.slice(0, extent.wordsAfter),
             ...(extent.isCompound ? [word.compoundSpan] : []),
         ];
-        if (spans.length === 0) {
-            return marked.range;
-        }
         const start = Math.min(word.start, ...spans.map((s) => s.start));
         const end = Math.max(word.start + word.length, ...spans.map((s) => s.start + s.length));
         return this._lookupDocumentRepository.buildBlockRange(

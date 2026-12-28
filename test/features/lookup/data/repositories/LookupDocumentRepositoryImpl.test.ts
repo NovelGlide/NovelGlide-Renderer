@@ -2,6 +2,7 @@ import { buildLookupDocumentRepository } from '../../../../support/LookupTaps';
 import { firePointer } from '../../../../support/FirePointer';
 import { LookupBlockTextEntity } from '@src/features/lookup/domain/entities/LookupBlockTextEntity';
 import { LookupTextPointEntity } from '@src/features/lookup/domain/entities/LookupTextPointEntity';
+import { LookupTextSpanEntity } from '@src/features/lookup/domain/entities/LookupTextSpanEntity';
 
 /** A pointer event of [type] at ([x], [y]); jsdom has no `PointerEvent`. */
 function buildPointerEvent(type: string, x: number, y: number): Event {
@@ -106,6 +107,74 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         const node = span.firstChild as Text;
         const repository = buildLookupDocumentRepository();
         expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('word');
+    });
+});
+
+describe('LookupDocumentRepositoryImpl: the elements the block is read across', () => {
+    /** A paragraph holding [html], in a document of its own. */
+    function buildParagraph(html: string): HTMLParagraphElement {
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        return p;
+    }
+
+    /** The point at the start of [node]. */
+    function buildPointAt(node: Node): LookupTextPointEntity {
+        const text = node as Text;
+        return new LookupTextPointEntity(text, 0, text.data);
+    }
+
+    it.each(['big', 'strike', 'label'])('[S9] readBlockText reads across <%s>', (tag) => {
+        const p = buildParagraph(`Then she <${tag}>gave</${tag}> up.`);
+
+        const block = buildLookupDocumentRepository()
+            .readBlockText(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+
+        expect(block).toEqual(new LookupBlockTextEntity('Then she gave up.', 9, 9));
+    });
+
+    it.each(['big', 'strike', 'label'])('[S9] readBlockTextWithoutReadings reads across <%s>', (tag) => {
+        const p = buildParagraph(`Then she <${tag}>gave</${tag}> up.`);
+
+        const block = buildLookupDocumentRepository()
+            .readBlockTextWithoutReadings(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+
+        expect(block).toEqual(new LookupBlockTextEntity('Then she gave up.', 9, 9));
+    });
+
+    it.each(['big', 'strike', 'label'])('[S9] buildBlockRange covers a span across <%s>', (tag) => {
+        const p = buildParagraph(`Then she <${tag}>ga</${tag}>ve up.`);
+
+        const range = buildLookupDocumentRepository().buildBlockRange(
+            p.ownerDocument,
+            buildPointAt(p.querySelector(tag)!.firstChild!),
+            new LookupTextSpanEntity(9, 4),
+        );
+
+        expect(range.toString()).toBe('gave');
+    });
+
+    it.each(['rt', 'rtc'])('[S9] text directly inside <%s> finds the paragraph around its ruby', (tag) => {
+        const p = buildParagraph(`前<ruby>漢字<${tag}>かんじ</${tag}></ruby>後`);
+
+        const block = buildLookupDocumentRepository()
+            .readBlockText(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+
+        expect(block).toEqual(new LookupBlockTextEntity('前漢字かんじ後', 3, 3));
+    });
+
+    it.each(['big', 'strike', 'label'])('[S9] a block around a <%s> still ends the block', (tag) => {
+        const p = buildParagraph(`before <span><${tag}>gave</${tag}></span>`);
+        const div = p.ownerDocument.createElement('div');
+        div.innerHTML = `<${tag}>gave</${tag}> up`;
+        p.appendChild(div);
+
+        const block = buildLookupDocumentRepository()
+            .readBlockText(p.ownerDocument, buildPointAt(div.querySelector(tag)!.firstChild!));
+
+        expect(block).toEqual(new LookupBlockTextEntity('gave up', 0, 0));
     });
 });
 

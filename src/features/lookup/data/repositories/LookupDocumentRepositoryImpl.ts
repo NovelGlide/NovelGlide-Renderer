@@ -1,3 +1,4 @@
+import { BOOK_TEXT_INLINE_TAGS } from '../../../../core/book-text/domain/entities/BookTextInlineTags';
 import type {
     BookTextDocumentRepository,
 } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
@@ -12,18 +13,6 @@ import { LookupWordPlaceEntity } from '../../domain/entities/LookupWordPlaceEnti
 import type { LookupDocumentRepository } from '../../domain/repositories/LookupDocumentRepository';
 import type { LookupTapListener } from '../../domain/repositories/LookupTapListener';
 import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
-
-/**
- * Elements that sit inside a line of text. The block a tap is in is the
- * nearest ancestor that is none of these, read by its tag rather than its
- * laid-out style: a book's own CSS rarely makes a paragraph inline, and the
- * tag needs no layout.
- */
-const INLINE_TAGS: ReadonlySet<string> = new Set([
-    'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i',
-    'ins', 'kbd', 'mark', 'q', 'rb', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span',
-    'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
-]);
 
 /** What a `<ruby>` holds beside its characters: their readings, and the brackets around those. */
 const READING_TAGS: ReadonlySet<string> = new Set(['rp', 'rt', 'rtc']);
@@ -94,7 +83,7 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             }
             if (node.nodeType !== Node.ELEMENT_NODE) {
                 text += (node as Text).data;
-            } else if (!INLINE_TAGS.has(this._readTagOf(node))) {
+            } else if (!BOOK_TEXT_INLINE_TAGS.has(this._readTagOf(node))) {
                 text += '\n';
             }
         }
@@ -163,11 +152,17 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         return node.nodeName.toLowerCase();
     }
 
-    /** The nearest element around [point] that is not inside a line of text. */
+    /**
+     * The nearest element around [point] that is not inside a line of text,
+     * nor a reading beside one: a tapped reading is in the block of its word.
+     */
     private _findBlock(point: LookupTextPointEntity): Element {
         let block: Element = point.node.parentElement!;
-        while (block.parentElement && INLINE_TAGS.has(block.localName.toLowerCase())) {
+        let tag = block.localName.toLowerCase();
+        while (block.parentElement
+            && (BOOK_TEXT_INLINE_TAGS.has(tag) || READING_TAGS.has(tag))) {
             block = block.parentElement;
+            tag = block.localName.toLowerCase();
         }
         return block;
     }
