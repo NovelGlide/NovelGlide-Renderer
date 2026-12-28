@@ -1,4 +1,4 @@
-import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
+import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 
 // ── EPUB CFIs ───────────────────────────────────────────────────────────────
 

@@ -4,18 +4,18 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/column_layout/data/data_transfer_objects/column_layout_spread_mode_converter.dart';
-import 'package:novel_glide_renderer/src/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
-import 'package:novel_glide_renderer/src/highlight/data/data_transfer_objects/highlight_style_converter.dart';
-import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
-import 'package:novel_glide_renderer/src/lookup/data/data_transfer_objects/lookup_word_language_converter.dart';
-import 'package:novel_glide_renderer/src/lookup/domain/entities/lookup_word_language_enum.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_cause_converter.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
-import 'package:novel_glide_renderer/src/reading_aid/data/data_transfer_objects/reading_aid_language_converter.dart';
-import 'package:novel_glide_renderer/src/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
-import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_language_enum.dart';
-import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/column_layout/data/data_transfer_objects/column_layout_spread_mode_converter.dart';
+import 'package:novel_glide_renderer/src/features/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/highlight/data/data_transfer_objects/highlight_style_converter.dart';
+import 'package:novel_glide_renderer/src/features/highlight/domain/entities/highlight_style_enum.dart';
+import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_word_language_converter.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
+import 'package:novel_glide_renderer/src/features/reader/data/data_transfer_objects/reader_chapter_load_failure_cause_converter.dart';
+import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_language_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_language_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 
 import '../helpers/renderer_corpora.dart';
 

@@ -1,8 +1,8 @@
-import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_entity.dart';
-import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
-import 'package:novel_glide_renderer/src/read_aloud/domain/entities/read_aloud_spine_entity.dart';
-import 'package:novel_glide_renderer/src/read_aloud/domain/entities/read_aloud_spine_section_entity.dart';
-import 'package:novel_glide_renderer/src/search/domain/entities/search_result_entity.dart';
+import 'package:novel_glide_renderer/src/features/highlight/domain/entities/highlight_entity.dart';
+import 'package:novel_glide_renderer/src/features/highlight/domain/entities/highlight_style_enum.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_spine_entity.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_spine_section_entity.dart';
+import 'package:novel_glide_renderer/src/features/search/domain/entities/search_result_entity.dart';
 
 import 'common_fixtures.dart';
 

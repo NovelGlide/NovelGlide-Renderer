@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-scanning invariant test: every enum-typed field of a DTO under
-/// `lib/src/*/data/data_transfer_objects/` carries a `@…Converter()`.
+/// `lib/src/{core,features}/*/data/data_transfer_objects/` carries a
+/// `@…Converter()`.
 ///
 /// Why this needs a guard: every bridge code equals its member's name today,
 /// so a field that loses its annotation — or a new enum field added without

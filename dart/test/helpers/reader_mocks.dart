@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:mocktail/mocktail.dart';
-import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
-import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
-import 'package:novel_glide_renderer/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
-import 'package:novel_glide_renderer/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart';
+import 'package:novel_glide_renderer/src/core/bridge/data/data_sources/bridge_web_view_data_source.dart';
+import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
+import 'package:novel_glide_renderer/src/core/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart';
+import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
 
 // A mock of an interface that exposes a Stream or a Listenable is a class that
 // extends this marker's proxy and hand-wires each such getter to a real

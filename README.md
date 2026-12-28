@@ -27,7 +27,7 @@ The page talks to its host over a JSON bridge. Every message is
   reading-aid dictionaries from `dict/`; the page never unzips a book itself.
 
 The routes are the `register('…')` and `send('…')` calls under `src/` on the
-page's side and those in `bridge/` and each feature's repository under
+page's side and those in `core/bridge/` and each feature's repository under
 `dart/lib/src/` on the Dart side; the code is the reference, and a route
 changes on both sides in one commit. The codes both sides send are listed in
 `test/fixtures/reader_bridge_codes/`, which the tests of each side read.

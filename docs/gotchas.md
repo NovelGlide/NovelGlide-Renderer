@@ -81,7 +81,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     a navigation is over (`navigationLanded`), a re-layout settled or the marks
     changed, which the Dart package passes on at once. What needs the page drawn
     is a picture of it, and `takeSnapshot` waits for that by itself: the native
-    side asks the WebView (`dart/lib/src/web_view_snapshot/`). Never count
+    side asks the WebView (`dart/lib/src/core/web_view_snapshot/`). Never count
     frames for it, here or in Flutter: a picture taken on a count can show the
     page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of

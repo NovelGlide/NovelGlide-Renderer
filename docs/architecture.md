@@ -1,7 +1,7 @@
 # Architecture
 
 This file covers the page, `src/`. The Dart package in `dart/` keeps its own
-layout (`lib/src/<area>/data/` and `domain/`, one export file
+layout (`lib/src/{core,features}/<area>/data/` and `domain/`, one export file
 `lib/novel_glide_renderer.dart`) and is held by the shared `dart_lints` rules,
 not by the rules below.
 

@@ -64,39 +64,40 @@ areas:
       - require_folder_suffix
 
 options:
-  # Every feature's layers sit under `lib/src/<name>/{data,domain}/`.
+  # Every folder of `lib/src/core/` and `lib/src/features/` has its layers under
+  # `{data,domain}/`.
   avoid_freezed_in_domain:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
   avoid_layer_violation:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
   domain_entity_suffix:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
   domain_exception_extends_app_exception:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
     # The package cannot use an app's exception base; this is its own.
     baseClasses: [BridgeException]
   domain_pure_dart_imports:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
 
   require_feature_prefix:
-    featureRoots: [lib/src]
+    featureRoots: [lib/src/core, lib/src/features]
   require_folder_suffix:
     folders:
-      - paths: lib/src/*/data/data_sources/*.dart
+      - paths: lib/src/{core,features}/*/data/data_sources/*.dart
         suffixes: [DataSource, DataSourceImpl]
-      - paths: lib/src/*/data/data_transfer_objects/*.dart
+      - paths: lib/src/{core,features}/*/data/data_transfer_objects/*.dart
         suffixes: [Dto, Converter]
-      - paths: lib/src/*/data/extensions/*.dart
+      - paths: lib/src/{core,features}/*/data/extensions/*.dart
         suffixes: Extension
-      - paths: lib/src/*/data/repositories/*.dart
+      - paths: lib/src/{core,features}/*/data/repositories/*.dart
         suffixes: RepositoryImpl
-      - paths: lib/src/*/domain/entities/*.dart
+      - paths: lib/src/{core,features}/*/domain/entities/*.dart
         suffixes: Entity
-      - paths: lib/src/*/domain/exceptions/*.dart
+      - paths: lib/src/{core,features}/*/domain/exceptions/*.dart
         suffixes: Exception
-      - paths: lib/src/*/domain/repositories/*.dart
+      - paths: lib/src/{core,features}/*/domain/repositories/*.dart
         suffixes: Repository
-      - paths: lib/src/*/domain/services/*.dart
+      - paths: lib/src/{core,features}/*/domain/services/*.dart
         suffixes: Parser
   require_mirrored_test:
     # `invariants/` holds the tests of a rule over many files, which have no one
@@ -107,71 +108,73 @@ options:
       - lib/novel_glide_renderer.dart
       # What an app opens a reader with: the factory puts the features together,
       # and the bundle is what it returns.
-      - lib/src/reader/reader_bridge_{bundle,factory}.dart
-      - lib/src/*/data/{data_sources,data_transfer_objects,extensions,repositories}/*.dart
-      - lib/src/*/domain/{entities,exceptions,repositories,services}/*.dart
+      - lib/src/features/reader/reader_bridge_{bundle,factory}.dart
+      - lib/src/{core,features}/*/data/{data_sources,data_transfer_objects,extensions,repositories}/*.dart
+      - lib/src/{core,features}/*/domain/{entities,exceptions,repositories,services}/*.dart
       - test/**
   restrict_import_targets:
-    capsules: [lib/src/*]
-    # The first entry that matches a file decides. Imports go one way: `reader`
-    # opens the book and may use a feature, a feature may use `bridge`, and no
-    # feature uses another. `epub_cfi` and `ruby` hold values any of them may
-    # use.
+    capsules: ["lib/src/{core,features}/*"]
+    # The first entry that matches a file decides. Imports go one way: a feature
+    # may use `core`, `core` never uses a feature, and no feature uses another.
+    # Only `reader`, which opens the book and puts the features together, uses
+    # other features.
     boundaries:
       - from: lib/novel_glide_renderer.dart
         to:
-          - lib/src/*/domain/**
-          - lib/src/reader/reader_bridge_{bundle,factory}.dart
+          - lib/src/{core,features}/*/domain/**
+          - lib/src/features/reader/reader_bridge_{bundle,factory}.dart
           # An app implements this one to serve its books.
-          - lib/src/reader/data/data_sources/reader_book_entry_data_source.dart
-      - from: lib/src/reader/*.dart
+          - lib/src/features/reader/data/data_sources/reader_book_entry_data_source.dart
+      - from: lib/src/features/reader/*.dart
         to: ["lib/src/**"]
-      - from: lib/src/bridge/data/data_sources/*.dart
+      - from: lib/src/core/bridge/data/data_sources/*.dart
         to:
           - "<capsule>/data/**"
-          - lib/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart
-      - from: lib/src/reader/domain/repositories/**
+          - lib/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart
+      - from: lib/src/features/reader/domain/repositories/**
         to:
           - "<capsule>/domain/**"
-          - lib/src/bridge/domain/**
-          - lib/src/{column_layout,epub_cfi}/domain/entities/**
-      - from: lib/src/reader/data/repositories/**
+          - lib/src/core/bridge/domain/**
+          - lib/src/core/epub_cfi/domain/entities/**
+          - lib/src/features/column_layout/domain/entities/**
+      - from: lib/src/features/reader/data/repositories/**
         to:
           - "<capsule>/{data,domain}/**"
-          - lib/src/bridge/{data,domain}/**
-          - lib/src/{column_layout,epub_cfi,web_server}/domain/**
-      - from: lib/src/nearby_page/data/repositories/*.dart
+          - lib/src/core/bridge/{data,domain}/**
+          - lib/src/core/{epub_cfi,web_server}/domain/**
+          - lib/src/features/column_layout/domain/**
+      - from: lib/src/features/nearby_page/data/repositories/*.dart
         to:
           - "<capsule>/{data,domain}/**"
-          - lib/src/bridge/{data,domain}/**
-          - lib/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart
-      - from: lib/src/*/domain/{entities,exceptions}/**
+          - lib/src/core/bridge/{data,domain}/**
+          - lib/src/core/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart
+      - from: lib/src/{core,features}/*/domain/{entities,exceptions}/**
         to:
           - "<capsule>/domain/{entities,exceptions}/**"
-          - lib/src/bridge/domain/exceptions/**
-          - lib/src/{epub_cfi,ruby}/domain/entities/**
-      - from: lib/src/*/domain/**
+          - lib/src/core/bridge/domain/exceptions/**
+          - lib/src/core/{epub_cfi,ruby}/domain/entities/**
+      - from: lib/src/{core,features}/*/domain/**
         to:
           - "<capsule>/domain/**"
-          - lib/src/bridge/domain/exceptions/**
-          - lib/src/{epub_cfi,ruby}/domain/entities/**
-      - from: lib/src/*/data/data_transfer_objects/**
+          - lib/src/core/bridge/domain/exceptions/**
+          - lib/src/core/{epub_cfi,ruby}/domain/entities/**
+      - from: lib/src/{core,features}/*/data/data_transfer_objects/**
         to:
           - "<capsule>/data/data_transfer_objects/**"
           - "<capsule>/domain/**"
-          - lib/src/bridge/data/data_transfer_objects/**
-          - lib/src/bridge/domain/exceptions/**
-          - lib/src/ruby/data/data_transfer_objects/**
-          - lib/src/{epub_cfi,ruby}/domain/**
-      - from: lib/src/*/data/data_sources/*.dart
+          - lib/src/core/bridge/data/data_transfer_objects/**
+          - lib/src/core/bridge/domain/exceptions/**
+          - lib/src/core/ruby/data/data_transfer_objects/**
+          - lib/src/core/{epub_cfi,ruby}/domain/**
+      - from: lib/src/{core,features}/*/data/data_sources/*.dart
         to:
           - "<capsule>/data/{data_sources,data_transfer_objects}/**"
           - "<capsule>/domain/**"
-      - from: lib/src/*/data/**
+      - from: lib/src/{core,features}/*/data/**
         to:
           - "<capsule>/{data,domain}/**"
-          - lib/src/bridge/{data,domain}/**
-          - lib/src/epub_cfi/domain/entities/**
+          - lib/src/core/bridge/{data,domain}/**
+          - lib/src/core/epub_cfi/domain/entities/**
 
   avoid_hardcoded_color:
     # Colour is theme-driven in a widget layer, and this package has none: the
