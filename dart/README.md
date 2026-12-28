@@ -46,6 +46,10 @@ text or images (a page with only pictures has no sentences). The font size,
 line height, colour and justification settings and the reading aid do
 nothing on such a book; the package does not report the layout.
 
+Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be
+selected, highlighted or looked up. `initialize` takes the text shown in place
+of a formula that can't be drawn (`formulaErrorText`), in your app's language.
+
 A tap on the text looks the word up, also inside a highlight. To let the
 reader change highlights, call `setHighlightEditing(isEditing: true)` on the
 highlight repository: lookup is then off, and a tap says which highlight it is

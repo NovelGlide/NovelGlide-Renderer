@@ -25,6 +25,7 @@ const ROUTES_ANSWERED_AT_START: readonly string[] = [
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
     'readAloudSpine', 'narrationFollowCfi',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
+    'setFormulaErrorText',
 ];
 
 /** Highlight's routes: `HighlightService` registers them when it is built, at start-up. */

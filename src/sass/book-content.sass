@@ -62,6 +62,39 @@ rt
 a
   color: inherit !important
 
+// A formula FormulaService drew as a picture: the text colour painted through
+// the drawing, so it follows the theme, and over it the colours the book gives
+// parts of it. The book's MathML stays under it,
+// transparent, for screen readers, search and every CFI that leads into it. It
+// lies outside the flow, or its own baseline would move the picture's. A
+// formula can't be selected, and foliate's stylesheet reaches no fixed-layout
+// page, where formulas stay as the book has them.
+math.reader-formula
+  display: inline-block !important
+  position: relative !important
+  box-sizing: content-box !important
+  width: var(--reader-formula-width) !important
+  height: var(--reader-formula-height) !important
+  margin: 0 !important
+  padding: 0 !important
+  border: 0 !important
+  overflow: hidden !important
+  vertical-align: var(--reader-formula-depth) !important
+  background: var(--reader-formula-colors) 0 0 / 100% 100% no-repeat currentColor !important
+  -webkit-mask-image: var(--reader-formula-image)
+  -webkit-mask-size: 100% 100%
+  -webkit-mask-repeat: no-repeat
+  -webkit-user-select: none
+  user-select: none
+
+math.reader-formula[display="block"]
+  display: block !important
+  margin: 1em auto !important
+
+math.reader-formula > *
+  position: absolute !important
+  opacity: 0 !important
+
 html.reader-justified p,
 html.reader-justified li,
 html.reader-justified blockquote,

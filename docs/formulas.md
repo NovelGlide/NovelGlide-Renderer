@@ -1,0 +1,31 @@
+# Formulas
+
+How a book's MathML becomes a picture. `CLAUDE.md` holds the short rule.
+
+- **When.** `FormulaService` gets a section's text before foliate loads it
+  (`FoliateSectionTextListener`), so the first layout already has every formula at
+  its final size. Fixed-layout files are left alone: the author placed what is in them.
+- **What stays.** The MathML keeps every node, so CFIs, search and screen readers
+  still find it. The drawing is set as variables on the `math` element, with the
+  class `reader-formula`; the rules in `book-content.sass` paint it.
+- **Colours.** The shape is a mask with `currentColor` behind it, so a formula
+  follows the theme. A second SVG, painted over that colour, holds only the parts
+  the book colours. A colour from the book's stylesheets is known only once the
+  document is in the reader: `redrawStyledFormulas` draws those formulas again then,
+  at the same size. Keep `no-repeat` on the background: without it Chromium shows a
+  hairline and clips a glyph.
+- **Size.** `--reader-formula-width`, `-height` and `-depth` are in `em`, so a new
+  font size needs no new drawing.
+- **The worker.** MathJax takes a while on a chapter with hundreds of formulas, so
+  it runs in `dist/formula/worker.js`. It loads the font files for rarer symbols with
+  `importScripts` the first time one is needed. Which files are shipped is listed in
+  `src/app/formula-font-files.json`; `reader_server_repository_impl.dart` serves the
+  same list, and a Dart test compares the two.
+- **What MathJax can't read** is rewritten in a copy first, never in the book:
+  `FormulaNotationDataSource` (`maction`, `mglyph`, `mlabeledtr` and so on) and
+  `FormulaElementaryMathDataSource` (`mstack` and `mlongdiv`, laid out as tables).
+- **When it fails**, the host's text (`setFormulaErrorText`) is drawn in place of the
+  formula. If the worker itself fails, nothing is kept, and the next load tries again.
+- **Not selectable.** A selection across a formula works, and the copied text has only
+  the words around it. A highlight across one isn't drawn over it, and one saved inside it
+  keeps its data without being drawn.

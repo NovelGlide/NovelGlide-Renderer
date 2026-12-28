@@ -1,0 +1,58 @@
+import { FormulaNotationDataSource } from '@src/features/formula/data/data_sources/FormulaNotationDataSource';
+
+const MATHML = 'http://www.w3.org/1998/Math/MathML';
+
+describe('FormulaNotationDataSource', () => {
+    function rewrite(content: string): string {
+        const root = new DOMParser()
+            .parseFromString(`<math xmlns="${MATHML}">${content}</math>`, 'application/xml').documentElement;
+        new FormulaNotationDataSource().rewrite(root);
+        return root.innerHTML.split(` xmlns="${MATHML}"`).join('');
+    }
+
+    it.each([
+        ['the first child', '', 'a'],
+        ['the child it selects', ' selection="2"', 'b'],
+        ['the first child, for a selection it has not', ' selection="9"', 'a'],
+    ])('maction shows %s', (_, selection, shown) => {
+        expect(rewrite(`<maction actiontype="toggle"${selection}><mi>a</mi><mi>b</mi></maction>`))
+            .toBe(`<mi>${shown}</mi>`);
+    });
+
+    it('maction in maction, and an empty one', () => {
+        expect(rewrite('<maction><maction selection="2"><mi>a</mi><mi>b</mi></maction><mi>c</mi></maction><maction/>'))
+            .toBe('<mi>b</mi>');
+    });
+
+    it('mglyph is its text', () => {
+        expect(rewrite('<mi><mglyph src="a.png" alt="G"/></mi><mo><mglyph src="a.png"/></mo>')).toBe('<mi>G</mi><mo></mo>');
+    });
+
+    it('merror is what it holds', () => {
+        expect(rewrite('<merror><mi>x</mi><mn>2</mn></merror>')).toBe('<mrow><mi>x</mi><mn>2</mn></mrow>');
+    });
+
+    it('labels are a column on the right, past the longest row', () => {
+        expect(rewrite(
+            '<mtable><mlabeledtr mathcolor="red"><mtd>(1)</mtd><mtd>a</mtd></mlabeledtr>'
+            + '<mtr><mtd>b</mtd><mtd>c</mtd></mtr></mtable>',
+        )).toBe(
+            '<mtable><mtr mathcolor="red"><mtd>a</mtd><mtd/><mtd>(1)</mtd></mtr>'
+            + '<mtr><mtd>b</mtd><mtd>c</mtd><mtd/></mtr></mtable>',
+        );
+    });
+
+    it.each(['left', 'leftoverlap'])('labels are a column on the left for side="%s"', (side) => {
+        expect(rewrite(
+            `<mtable side="${side}"><mlabeledtr><mtd>(1)</mtd><mtd>a</mtd></mlabeledtr><mtr><mtd>b</mtd></mtr></mtable>`,
+        )).toBe(
+            `<mtable side="${side}"><mtr><mtd>(1)</mtd><mtd>a</mtd></mtr><mtr><mtd/><mtd>b</mtd></mtr></mtable>`,
+        );
+    });
+
+    it('a table with no label stays as it is', () => {
+        const table = '<mtable><mtr><mtd>a</mtd></mtr><mtr><mtd>b</mtd><mtd>c</mtd></mtr></mtable>';
+
+        expect(rewrite(table)).toBe(table);
+    });
+});

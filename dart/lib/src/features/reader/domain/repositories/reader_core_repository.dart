@@ -12,9 +12,13 @@ abstract class ReaderCoreRepository {
   /// the book opens at the file's first page; where the book has no such file,
   /// at the book's. `PageNavigationRepository.onNavigationFailed` tells of
   /// both.
+  ///
+  /// [formulaErrorText] stands in for a formula the renderer can't draw, in the
+  /// app's language.
   Future<void> initialize({
     required String bookPath,
     required ColumnLayoutSpreadModeEnum spreadMode,
+    required String formulaErrorText,
     String? pageIdentifier,
     EpubCfiEntity? cfi,
   });

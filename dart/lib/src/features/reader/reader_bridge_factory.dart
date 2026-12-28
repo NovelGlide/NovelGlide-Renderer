@@ -5,6 +5,7 @@ import 'package:novel_glide_renderer/src/core/web_server/data/repositories/web_s
 import 'package:novel_glide_renderer/src/core/web_view_snapshot/data/data_sources/web_view_snapshot_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/data/repositories/column_layout_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/footnote/data/repositories/footnote_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/formula/data/repositories/formula_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/highlight/data/repositories/highlight_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/image_tap/data/repositories/image_tap_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/repositories/lookup_repository_impl.dart';
@@ -63,6 +64,7 @@ class ReaderBridgeFactory {
         dataSource,
         _serverRepository,
         columnLayoutRepository,
+        FormulaRepositoryImpl(dataSource),
       ),
       columnLayoutRepository: columnLayoutRepository,
       pageNavigationRepository: PageNavigationRepositoryImpl(dataSource),
