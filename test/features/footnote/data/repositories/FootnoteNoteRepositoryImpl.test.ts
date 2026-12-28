@@ -87,7 +87,7 @@ describe.each([
     it('fails when the file is not in the spine, and opens no view', async () => {
         const opening = new NoteOpening();
 
-        await expect(opening.open(buildLink(), -1, layout)).rejects.toThrow();
+        await expect(opening.open(buildLink(), -1, layout)).rejects.toThrow('The note is not in the spine');
 
         expect(opening.onBeforeRender).not.toHaveBeenCalled();
     });

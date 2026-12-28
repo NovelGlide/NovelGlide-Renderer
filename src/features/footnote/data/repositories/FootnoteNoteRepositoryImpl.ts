@@ -37,11 +37,11 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
 
     openNote(book: FoliateBook, linkEvent: Event): Promise<void> | null {
         // foliate places a file outside the spine at index -1 and opens a
-        // hidden view on it, which never loads. Told that the book has no
-        // such file, it fails at once and opens none.
+        // hidden view on it, which never loads. Given an error for the
+        // file's place instead, it fails at once and opens none.
         const { href } = (linkEvent as CustomEvent<FoliateLinkDetail>).detail;
         const askedBook = this._isOutsideSpine(book, href)
-            ? { resolveHref: () => Promise.resolve(null) }
+            ? { resolveHref: () => Promise.reject(new Error('The note is not in the spine')) }
             : this._foliateFixedLayoutDataSource.showAlone(book);
         return this._footnoteHandler.handle(askedBook, linkEvent) ?? null;
     }

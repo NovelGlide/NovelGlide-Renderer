@@ -1,3 +1,5 @@
+import type { FoliateHrefTarget } from '@src/core/foliate/types/FoliateHrefTarget';
+
 import { FakeBookSection } from './FakeBookSection';
 
 /** The book of a stand-in view: no table of contents unless a test gives sections. */
@@ -12,7 +14,7 @@ export class FakeEmptyBook {
     constructor(readonly sections: FakeBookSection[] = []) {}
 
     /** The section whose id is [href]'s file; null when none is. */
-    resolveHref(href: string): { index: number; anchor: () => 0 } | null {
+    resolveHref(href: string): FoliateHrefTarget | null {
         const index = this.sections.findIndex((section) => section.id === href.split('#')[0]);
         return index === -1 ? null : { index, anchor: () => 0 };
     }
