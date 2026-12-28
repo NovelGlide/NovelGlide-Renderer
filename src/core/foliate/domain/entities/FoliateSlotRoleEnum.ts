@@ -12,7 +12,7 @@
  *                         a view kept laid out for the section a read-aloud
  *                         voice reads, or the one after it, while none of
  *                         the three slots holds that section
- *   data-slot="nearby" — transform: translateX(100%) (off-screen right):
+ *   data-slot="preloaded-page" — transform: translateX(100%) (off-screen right):
  *                         a second layout of the section in viewport, whose
  *                         other pages are raised from it to be photographed
  *
@@ -25,5 +25,5 @@ export enum FoliateSlotRoleEnum {
     Next = 'next',
     Temporary = 'temporary',
     Voice = 'voice',
-    Nearby = 'nearby',
+    PreloadedPage = 'preloaded-page',
 }
