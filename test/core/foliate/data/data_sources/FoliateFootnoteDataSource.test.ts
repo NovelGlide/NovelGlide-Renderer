@@ -59,6 +59,20 @@ describe('FoliateFootnoteDataSource.isFootnoteReference', () => {
         expect(dataSource.isFootnoteReference(buildXhtmlLink(html))).toBe(false);
     });
 
+    it('[S8] hands foliate the link as the book wrote it, in a tap like the one its View sends', () => {
+        const handler = new FootnoteHandler();
+        const link = buildHtmlLink('<sup><a href="#n">1</a></sup>');
+        const handed: unknown[] = [];
+        jest.spyOn(handler, 'handle').mockImplementation((_book, event) => {
+            handed.push([event.type, (event as CustomEvent).detail, listAttributes(link)]);
+            return undefined;
+        });
+
+        new FoliateFootnoteDataSource(handler).isFootnoteReference(link);
+
+        expect(handed).toEqual([['link', { a: link, href: '' }, [[null, 'href', '#n']]]]);
+    });
+
     it.each([...FOOTNOTE_LINKS, ...OTHER_LINKS])('[S8] asking about %s opens nothing', async (_what, html) => {
         const handler = new FootnoteHandler();
         const opened = jest.fn();
