@@ -204,10 +204,20 @@ files. Startup order: Flutter injects `window.appApi` → `AppContainer`
 registers every route → `connect()` → `channelReady` → Flutter sends
 `setSpreadMode`, then `main` (#26–#28), ended by `loadDone`.
 
-The Flutter end is `dart/`: `ReaderWebViewDataSourceImpl` sends and receives
-every message, the DTOs and converters under `dart/lib/src/reader/data/` give
-each route its shape, and the local server (`ReaderServerRepositoryImpl`)
-serves the page and the book's entries. An app reaches the page only through
+The Flutter end is `dart/`. `dart/lib/src/features/` has one folder per
+feature, named as in `src/features/` (`book-open` is part of `reader/`).
+`dart/lib/src/core/` holds what they share: `bridge/`, the values `epub_cfi/`
+and `ruby/`, and the platform's side (`web_server/`, `web_view_snapshot/`,
+`ios_web_view_settings/`). `bridge/` only carries messages
+(`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
+`<Feature>RepositoryImpl` reads its own routes off it (`watchSignal`,
+`watchPayload`) and gives them their shape with its own DTOs and converters,
+ending in `skipMalformed()` so a payload it cannot read reaches no listener.
+`reader/` opens the book, serves the page and the book's entries
+(`ReaderServerRepositoryImpl`) and puts the features together in
+`ReaderBridgeBundle`. A feature may import `core/`, `core/` never
+imports a feature, and no feature but `reader/` imports another
+(`restrict_import_targets` in `dart_lints.yaml`). An app reaches the page only through
 what `dart/lib/novel_glide_renderer.dart` exports and never names a route, so
 a route or a code changes in `src/` and `dart/lib/` in the same commit. The
 enum codes both sides send are listed in

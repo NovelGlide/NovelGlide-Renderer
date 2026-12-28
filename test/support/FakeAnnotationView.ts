@@ -27,7 +27,7 @@ export class FakeAnnotationView extends EventTarget {
 
 /** The bridge `HighlightService` reads: the view. */
 export class FakeAnnotationReaderRepository {
-    readonly stopNearbyPageWait = jest.fn();
+    readonly stopPreloadedPageWait = jest.fn();
 
     constructor(readonly view: FakeAnnotationView) {}
 }
