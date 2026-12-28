@@ -23,9 +23,9 @@ export interface ReadingAidDocumentRepository {
 
     /**
      * The box of the one character [range] holds, set in [style], without the letter
-     * spacing after it or its share of a justified line's spare space: that share is
-     * after the character, or before it where it follows another script. As thick as
-     * the line's text. Null when the character has no box.
+     * spacing after it or its share of a justified line's spare space, wherever
+     * the browser puts that: after the character, before it, or both. As thick as the
+     * line's text. Null when the character has no box.
      */
     measureGlyphBox(
         range: Range,

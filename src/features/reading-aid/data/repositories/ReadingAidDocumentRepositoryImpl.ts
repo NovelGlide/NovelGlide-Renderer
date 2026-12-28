@@ -8,12 +8,21 @@ const SAMPLE_GLYPH = '國';
 // round a box's ascent and descent to whole pixels.
 const BOX_HEIGHT_TOLERANCE = 1.5;
 
-// A character a justified line gives no spare space of its own: not white space, and
-// none of the Chinese or Japanese characters and symbols. The space between it and a
-// Chinese character after it then goes to that character. The first ranges are
-// letterlike symbols and Roman numerals, then enclosed numbers and dingbats; the last
-// one is half of a character past U+FFFF, rare Chinese characters among them.
-const OTHER_SCRIPT_PATTERN = /[^\s\u203B\u2100-\u218F\u2460-\u27BF\u2E80-\u9FFF\uF900-\uFFEF\uD800-\uDFFF]/;
+// A character that isn't part of Chinese or Japanese text: a letter, a digit, a quotation
+// mark, an ellipsis. In a justified line, a Chinese character after one has part of its
+// spare space before it. The characters left out here are white space, characters with no
+// width, symbols, Chinese and Japanese text, its punctuation and its full-width letters,
+// and halves of a character past U+FFFF, rare Chinese characters among them. The
+// full-width "－", "；", "＜" and "＞" aren't left out: browsers take them for Latin ones.
+const OTHER_SCRIPT_PATTERN = new RegExp(
+    '[^'
+    + '\\t\\n\\f\\r \\u00A0\\u00AD\\u200B-\\u200F\\u2060-\\u206F'
+    + '\\u2020\\u2021\\u2030\\u203B\\u2103\\u2109\\u2116\\u2121\\u212B\\u2156-\\u215A\\u2160-\\u216B'
+    + '\\u2170-\\u217B\\u2460-\\u2492\\u249C-\\u24FF\\u25A0-\\u27BF'
+    + '\\u2E80-\\u9FFF\\uF900-\\uFAFF\\uFE30-\\uFE4F'
+    + '\\uFF00-\\uFF0C\\uFF0E-\\uFF1A\\uFF1D\\uFF1F-\\uFFEF\\uD800-\\uDFFF'
+    + ']',
+);
 
 const LETTER_PATTERN = /[\p{L}\p{N}]/u;
 
@@ -85,10 +94,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             return null;
         }
         const length = (isVertical ? box.height : box.width) - style.letterSpacing;
-        // An enlarged first letter is larger than its style says: its box is taken whole.
-        const glyphLength = this._isEnlargedFirstLetter(range, box, isVertical)
-            ? length
-            : style.fontSize;
+        const glyphLength = style.fontSize * this._findEnlargement(range, box, style, isVertical);
         const spareSpace = Math.max(0, length - glyphLength);
         const leadingSpace = spareSpace * this._findLeadingShare(range, box, isVertical);
         return isVertical
@@ -140,74 +146,153 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         doc.documentElement.style.removeProperty('padding-block-start');
     }
 
-    /**
-     * How much of its spare space the character in [range] has before it, from 0 to 1.
-     * None, but after another script on the same line: as much as after it then, or
-     * all of it at the end of the line, where none follows.
-     */
+    /** How much of its spare space the character in [range] has before it, from 0 to 1. */
     private _findLeadingShare(range: Range, box: DOMRect, isVertical: boolean): number {
-        const previous = this._findCharacterBefore(range);
+        return this._findRuby(range.startContainer) === null
+            ? this._findShareInLine(range, box, isVertical)
+            : this._findShareUnderReading(range, box, isVertical);
+    }
+
+    /**
+     * That share in the book's plain text. None, but after another script on the same
+     * line: as much as after it then, or all of it at the end of the line.
+     */
+    private _findShareInLine(range: Range, box: DOMRect, isVertical: boolean): number {
+        const previous = this._findContentBefore(range);
         if (
             previous === null
-            || !OTHER_SCRIPT_PATTERN.test(previous.toString())
+            || !this._isOtherScript(previous, isVertical)
             || !this._isOnLineOf(box, previous, isVertical)
         ) {
             return 0;
         }
-        const next = this._findCharacterAfter(range);
-        return next !== null && this._isOnLineOf(box, next, isVertical) ? 0.5 : 1;
+        return this._isOnLineOf(box, this._findCharacterAfter(range), isVertical) ? 0.5 : 1;
     }
 
-    /** Whether the character in [range] opens its text, in a larger size than the rest. */
-    private _isEnlargedFirstLetter(range: Range, box: DOMRect, isVertical: boolean): boolean {
+    /**
+     * That share under the book's own reading. Characters narrower than their reading are
+     * spread out below it, with half a gap at each end: a character alone has half of its
+     * spare space before it, and the first of several has half a gap before and one after.
+     * In a justified paragraph, they stand at the edge of the line where it starts or ends.
+     */
+    private _findShareUnderReading(range: Range, box: DOMRect, isVertical: boolean): number {
         const node = range.startContainer as Text;
-        if (
-            LETTER_PATTERN.test(node.data.slice(0, range.startOffset))
-            || range.endOffset === node.length
-        ) {
-            return false;
-        }
-        const [nextBox] = this._buildCharacterRange(node, range.endOffset).getClientRects();
-        return nextBox !== undefined
-            && this._readThickness(box, isVertical)
-                > this._readThickness(nextBox, isVertical) * ENLARGED_BOX_SCALE;
-    }
-
-    /** The character before [range] in the document, in whichever element; null at its start. */
-    private _findCharacterBefore(range: Range): Range | null {
         if (range.startOffset > 0) {
-            return this._buildCharacterRange(range.startContainer as Text, range.startOffset - 1);
+            return 0;
         }
-        const node = this._findTextNodeFrom(
-            range.startContainer,
-            (walker) => walker.previousNode(),
-        );
-        return node && this._buildCharacterRange(node, node.length - 1);
+        const { textAlign } = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
+        if (textAlign === 'justify') {
+            if (!this._isOnLineOf(box, this._findContentBefore(range), isVertical)) {
+                return 0;
+            }
+            if (!this._isOnLineOf(box, this._findCharacterAfter(range), isVertical)) {
+                return 1;
+            }
+        }
+        return node.length === 1 ? 0.5 : 1 / 3;
     }
 
-    /** The character after [range] in the document, in whichever element; null at its end. */
+    /**
+     * How many times its font size the character in [range] is drawn in: more than 1
+     * for an enlarged first letter, which its style says nothing of.
+     */
+    private _findEnlargement(
+        range: Range,
+        box: DOMRect,
+        style: ReadingAidTextStyleEntity,
+        isVertical: boolean,
+    ): number {
+        const node = range.startContainer as Text;
+        if (LETTER_PATTERN.test(node.data.slice(0, range.startOffset))) {
+            return 1;
+        }
+        const next = this._findCharacterAfter(range);
+        const nextBox = next?.getClientRects()[0];
+        if (!next || !nextBox) {
+            return 1;
+        }
+        const nextStyle = this.readTextStyle(next.startContainer as Text);
+        const enlargement = (this._readThickness(box, isVertical) / style.fontSize)
+            / (this._readThickness(nextBox, isVertical) / nextStyle.fontSize);
+        return enlargement > ENLARGED_BOX_SCALE ? enlargement : 1;
+    }
+
+    /**
+     * What comes right before the character in [range]: a character, an image, or a ruby
+     * of the book's that the character isn't in. Null at the start of the document.
+     */
+    private _findContentBefore(range: Range): Range | Element | null {
+        const node = range.startContainer as Text;
+        if (range.startOffset > 0) {
+            return this._buildCharacterRange(node, range.startOffset - 1);
+        }
+        const walker = this._createWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        let previous = walker.previousNode();
+        while (previous !== null) {
+            const ruby = this._findRuby(previous);
+            if (ruby !== null && !ruby.contains(node)) {
+                return ruby;
+            }
+            if (!this._isText(previous)) {
+                if ((previous as Element).matches('img, svg')) {
+                    return previous as Element;
+                }
+            } else if (previous.length > 0 && !this._isInReading(previous)) {
+                return this._buildCharacterRange(previous, previous.length - 1);
+            }
+            previous = walker.previousNode();
+        }
+        return null;
+    }
+
+    /** Whether a justified line puts space between [content] and a Chinese character after it. */
+    private _isOtherScript(content: Range | Element, isVertical: boolean): boolean {
+        if ('matches' in content) {
+            return !isVertical || !content.matches('ruby');
+        }
+        return OTHER_SCRIPT_PATTERN.test(content.toString());
+    }
+
+    /**
+     * The first character after [range] in whichever element, leaving out white space and
+     * the book's own readings; null when there is none.
+     */
     private _findCharacterAfter(range: Range): Range | null {
-        const container = range.endContainer as Text;
-        if (range.endOffset < container.length) {
-            return this._buildCharacterRange(container, range.endOffset);
+        const walker = this._createWalker(range.endContainer, NodeFilter.SHOW_TEXT);
+        let node: Text | null = range.endContainer as Text;
+        let start = range.endOffset;
+        while (node !== null) {
+            const spaceLength = node.data.slice(start).search(/\S/);
+            if (spaceLength !== -1 && !this._isInReading(node)) {
+                return this._buildCharacterRange(node, start + spaceLength);
+            }
+            // SHOW_TEXT hands the walker text nodes only.
+            node = walker.nextNode() as Text | null;
+            start = 0;
         }
-        const node = this._findTextNodeFrom(container, (walker) => walker.nextNode());
-        return node && this._buildCharacterRange(node, 0);
+        return null;
     }
 
-    /** The first text node with a character that [step] reaches from [start]; null when none is. */
-    private _findTextNodeFrom(start: Node, step: (walker: TreeWalker) => Node | null): Text | null {
-        const walker = start.ownerDocument!.createTreeWalker(
-            start.ownerDocument!.body,
-            NodeFilter.SHOW_TEXT,
-        );
-        walker.currentNode = start;
-        // SHOW_TEXT hands the walker text nodes only.
-        let node = step(walker) as Text | null;
-        while (node?.length === 0) {
-            node = step(walker) as Text | null;
-        }
-        return node;
+    /** A walker over what [whatToShow] names in the body, standing on [node]. */
+    private _createWalker(node: Node, whatToShow: number): TreeWalker {
+        const doc = node.ownerDocument!;
+        const walker = doc.createTreeWalker(doc.body, whatToShow);
+        walker.currentNode = node;
+        return walker;
+    }
+
+    private _isText(node: Node): node is Text {
+        return node.nodeType === Node.TEXT_NODE;
+    }
+
+    /** The book's own ruby [node] is in; null when it's in none. */
+    private _findRuby(node: Node): Element | null {
+        return node.parentElement!.closest('ruby');
+    }
+
+    /** Whether [node] is in a reading of the book's own. */
+    private _isInReading(node: Text): boolean {
+        return node.parentElement!.closest('rt, rp') !== null;
     }
 
     private _buildCharacterRange(node: Text, offset: number): Range {
@@ -217,10 +302,10 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return range;
     }
 
-    /** Whether the character in [other] is on the line of the one whose box is [box]. */
-    private _isOnLineOf(box: DOMRect, other: Range, isVertical: boolean): boolean {
-        const [otherBox] = other.getClientRects();
-        if (!otherBox) {
+    /** Whether [other] ends on the line of the character whose box is [box]; not when it's null. */
+    private _isOnLineOf(box: DOMRect, other: Range | Element | null, isVertical: boolean): boolean {
+        const otherBox = Array.from(other?.getClientRects() ?? []).pop();
+        if (otherBox === undefined) {
             return false;
         }
         const middle = isVertical

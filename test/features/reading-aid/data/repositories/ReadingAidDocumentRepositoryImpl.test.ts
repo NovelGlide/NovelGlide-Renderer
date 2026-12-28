@@ -215,6 +215,7 @@ describe('measureGlyphBox: the box of a character alone', () => {
     const BOX = new DOMRect(100, 40, 43, 30);
 
     beforeEach(() => {
+        document.head.innerHTML = '<style>body * { font-size: 20px }</style>';
         Object.defineProperty(Range.prototype, 'getClientRects', {
             configurable: true,
             value: function getClientRects(this: Range): DOMRect[] {
@@ -226,6 +227,7 @@ describe('measureGlyphBox: the box of a character alone', () => {
 
     afterEach(() => {
         Reflect.deleteProperty(Range.prototype, 'getClientRects');
+        document.head.innerHTML = '';
         document.body.innerHTML = '';
     });
 
@@ -245,8 +247,11 @@ describe('measureGlyphBox: the box of a character alone', () => {
         ['after a circled number', '<p>①國人</p>'],
         ['after a reference mark', '<p>※國人</p>'],
         ['after a degree sign', '<p>℃國人</p>'],
+        ['after a full-width colon', '<p>：國人</p>'],
+        ['after a full-width question mark', '<p>？國人</p>'],
+        ['after a character with no width', '<p>\u200B國人</p>'],
     ])('%s: the spare space is after it', (_name, html) => {
-        layCharactersOut(html, { 甲: BEFORE, '\uDC00': BEFORE, '。': BEFORE, Ａ: BEFORE, ' ': BEFORE, '①': BEFORE, '※': BEFORE, '℃': BEFORE, 國: BOX, 人: AFTER });
+        layCharactersOut(html, { 甲: BEFORE, '\uDC00': BEFORE, '。': BEFORE, Ａ: BEFORE, ' ': BEFORE, '①': BEFORE, '※': BEFORE, '℃': BEFORE, '：': BEFORE, '？': BEFORE, '\u200B': BEFORE, 國: BOX, 人: AFTER });
 
         expect(measure()).toEqual([100, 40, 20, 30]);
     });
@@ -255,10 +260,13 @@ describe('measureGlyphBox: the box of a character alone', () => {
         ['a letter', '<p>Tom國人</p>'],
         ['an ellipsis', '<p>…國人</p>'],
         ['a curly quote', '<p>“國人</p>'],
+        // Chromium lays these full-width ones out as Latin punctuation.
+        ['a full-width semicolon', '<p>；國人</p>'],
+        ['a full-width hyphen', '<p>－國人</p>'],
         ['a letter in another element', '<p><i>Tom</i>國人</p>'],
         ['a footnote link, with an empty text node between', '<p><a>[1]</a><b></b>國人</p>'],
     ])('after %s: half of the spare space is before it', (_name, html) => {
-        layCharactersOut(html, { m: BEFORE, '…': BEFORE, '“': BEFORE, ']': BEFORE, 國: BOX, 人: AFTER });
+        layCharactersOut(html, { m: BEFORE, '…': BEFORE, '“': BEFORE, '；': BEFORE, '－': BEFORE, ']': BEFORE, 國: BOX, 人: AFTER });
         document.querySelector('b')?.append(document.createTextNode(''));
 
         expect(measure()).toEqual([105, 40, 20, 30]);
@@ -269,6 +277,8 @@ describe('measureGlyphBox: the box of a character alone', () => {
         ['the next character is in another element on the next line', '<p>Tom國<i>人</i></p>', { 人: ON_NEXT_LINE }],
         ['the next character has no box', '<p>Tom國人</p>', {}],
         ['nothing follows', '<p>Tom國</p>', {}],
+        ['white space ends the line', '<p>Tom國 人</p>', { ' ': AFTER, 人: ON_NEXT_LINE }],
+        ['white space of its own element ends the line', '<p>Tom國<i> </i>人</p>', { ' ': AFTER, 人: ON_NEXT_LINE }],
     ])('after a letter at the end of a line (%s): all of the spare space is before it', (_name, html, next) => {
         layCharactersOut(html, { m: BEFORE, 國: BOX, ...next });
 
@@ -319,23 +329,117 @@ describe('measureGlyphBox: the box of a character alone', () => {
         expect(measure(isVertical)).toEqual(expected);
     });
 
+    describe('after an image or the book\'s own ruby', () => {
+        function placeElement(selector: string, ...elementBoxes: DOMRect[]): void {
+            jest.spyOn(document.querySelector(selector)!, 'getClientRects').mockReturnValue(elementBoxes as never);
+        }
+
+        const IMAGE_HTML = '<p>甲<img alt="">國人</p>';
+        const RUBY_HTML = '<p>甲<ruby>乙<rt>ㄧˇ</rt></ruby>國人</p>';
+
+        it.each([
+            ['an image', IMAGE_HTML, 'img'],
+            ['an image drawn in SVG', '<p>甲<svg></svg>國人</p>', 'svg'],
+            ['a ruby', RUBY_HTML, 'ruby'],
+        ])('%s on the same line: half of the spare space is before it', (_name, html, selector) => {
+            layCharactersOut(html, { 甲: BEFORE, 乙: BEFORE, 'ˇ': ON_LINE_ABOVE, 國: BOX, 人: AFTER });
+            placeElement(selector, BEFORE);
+
+            expect(measure()).toEqual([105, 40, 20, 30]);
+        });
+
+        it('a ruby broken across lines: half, as its end is on this line', () => {
+            layCharactersOut(RUBY_HTML, { 國: BOX, 人: AFTER });
+            placeElement('ruby', ON_LINE_ABOVE, BEFORE);
+
+            expect(measure()).toEqual([105, 40, 20, 30]);
+        });
+
+        it('a ruby on the line above: the spare space is after it', () => {
+            layCharactersOut(RUBY_HTML, { 國: BOX, 人: AFTER });
+            placeElement('ruby', ON_LINE_ABOVE);
+
+            expect(measure()).toEqual([100, 40, 20, 30]);
+        });
+
+        it('another element, such as a line break: what comes before that counts', () => {
+            layCharactersOut('<p>甲<b></b>國人</p>', { 甲: BEFORE, 國: BOX, 人: AFTER });
+            placeElement('b', BEFORE);
+
+            expect(measure()).toEqual([100, 40, 20, 30]);
+        });
+
+        it.each([
+            ['an image: half is before it', IMAGE_HTML, 'img', 105],
+            ['a ruby: the space is after it', RUBY_HTML, 'ruby', 100],
+        ])('vertical text, %s', (_name, html, selector, top) => {
+            layCharactersOut(html, { 國: new DOMRect(200, 100, 29, 43), 人: new DOMRect(200, 150, 29, 33) });
+            placeElement(selector, new DOMRect(200, 60, 29, 40));
+
+            expect(measure(true)).toEqual([200, top, 29, 20]);
+        });
+    });
+
+    // The book's reading is wider than its character: the box is as wide as the reading.
+    describe('under the book\'s own reading', () => {
+        const JUSTIFIED = 'style="text-align: justify"';
+        const READING = '<rp>(</rp><rt>ㄍㄨㄛˊ</rt><rp>)</rp>';
+
+        it.each([
+            ['in the middle of a line', { 甲: BEFORE, 人: AFTER }, 105],
+            ['at the start of a line', { 甲: ON_LINE_ABOVE, 人: AFTER }, 100],
+            ['at the end of a line', { 甲: BEFORE, 人: ON_NEXT_LINE }, 110],
+        ])('justified, %s', (_name, others, left) => {
+            layCharactersOut(`<p>甲<ruby ${JUSTIFIED}>國${READING}</ruby>人</p>`, { 國: BOX, 'ˊ': ON_LINE_ABOVE, ...others });
+
+            expect(measure()).toEqual([left, 40, 20, 30]);
+        });
+
+        it.each([
+            ['at the start of a line', { 甲: ON_LINE_ABOVE, 人: AFTER }],
+            ['at the end of a line', { 甲: BEFORE, 人: ON_NEXT_LINE }],
+        ])('not justified, %s: in the middle of its box', (_name, others) => {
+            layCharactersOut(`<p>甲<ruby>國${READING}</ruby>人</p>`, { 國: BOX, ...others });
+
+            expect(measure()).toEqual([105, 40, 20, 30]);
+        });
+
+        it('one character and reading after another in a ruby: the character before is on the line', () => {
+            layCharactersOut(`<p><ruby ${JUSTIFIED}>甲${READING}國${READING}</ruby>人</p>`, { 甲: BEFORE, 國: BOX, 'ˊ': ON_LINE_ABOVE, ')': ON_LINE_ABOVE, 人: AFTER });
+
+            expect(measure()).toEqual([105, 40, 20, 30]);
+        });
+
+        it('several characters under one reading: a third before the first, none before the others', () => {
+            const wideBox = new DOMRect(100, 40, 63, 30);
+            layCharactersOut(`<p>甲<ruby>國人${READING}</ruby></p>`, { 甲: BEFORE, 國: wideBox, 人: AFTER });
+            expect(measure()).toEqual([110, 40, 20, 30]);
+
+            layCharactersOut(`<p>甲<ruby>人國${READING}</ruby></p>`, { 甲: BEFORE, 國: wideBox, 人: BEFORE });
+            expect(measure()).toEqual([100, 40, 20, 30]);
+        });
+    });
+
     describe('an enlarged first letter', () => {
+        // 1.5 times as high as the next character, so 30 px and not 20.
         const ENLARGED = new DOMRect(100, 40, 60, 45);
 
         it.each([
             ['first in its text', '<p>國人</p>'],
             ['after an opening quote', '<p>「國人</p>'],
-        ])('%s, in a box over 1.2 times as high as the next character\'s: its whole box but the spacing', (_name, html) => {
+            ['alone in its element', '<p><b>國</b>人</p>'],
+        ])('%s: as many times its font size as its box is higher', (_name, html) => {
             layCharactersOut(html, { 國: ENLARGED, 人: AFTER });
 
-            expect(measure()).toEqual([100, 40, 47, 45]);
+            expect(measure()).toEqual([100, 40, 30, 45]);
         });
 
         it.each([
             ['1.2 times as high as the next character', '<p>國人</p>', { 國: new DOMRect(100, 40, 60, 36), 人: AFTER }, 36],
             ['the next character has no box', '<p>國人</p>', { 國: ENLARGED }, 45],
-            ['alone in its text', '<p>國</p><p>人</p>', { 國: ENLARGED, 人: AFTER }, 45],
+            ['the last character', '<p>國</p>', { 國: ENLARGED }, 45],
             ['after another character', '<p>甲國人</p>', { 國: ENLARGED, 人: AFTER }, 45],
+            ['in a heading, higher because its font size is', '<h1>國</h1><p style="font-size: 10px">人</p>', { 國: ENLARGED, 人: AFTER }, 45],
         ])('%s: one em', (_name, html, characterBoxes, height) => {
             layCharactersOut(html, characterBoxes);
 
@@ -343,9 +447,9 @@ describe('measureGlyphBox: the box of a character alone', () => {
         });
 
         it('vertical text: its box is wider than the next character\'s', () => {
-            layCharactersOut('<p>國人</p>', { 國: new DOMRect(100, 40, 45, 60), 人: new DOMRect(100, 100, 29, 33) });
+            layCharactersOut('<p>國人</p>', { 國: new DOMRect(100, 40, 45, 60), 人: new DOMRect(100, 100, 30, 33) });
 
-            expect(measure(true)).toEqual([100, 40, 45, 47]);
+            expect(measure(true)).toEqual([100, 40, 45, 30]);
         });
     });
 });
