@@ -32,6 +32,10 @@ import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity'
  * default. The matcher knows nothing of the notation: a Finder turns the
  * stored syllables into what is drawn. It keeps no table: a Finder keeps the
  * one parsed for it and hands it to each call.
+ *
+ * `applyWordReadings` takes a second table, in the 台灣 form without col2
+ * (`dict/taiwan_word_readings.txt`): longer words the first one lacks, which
+ * change readings after the match and never how the text is cut.
  */
 export class ReadingAidZhWordMatcher {
     /**
@@ -143,7 +147,9 @@ export class ReadingAidZhWordMatcher {
      * the per-unit context of the match, where neighbouring matched words
      * together make a word of [wordTable], the longest one first: 嘮｜嘮｜叨｜叨 is
      * read as 嘮嘮叨叨. How the text is cut stays as it is, so a word of
-     * [wordTable] is never found across a cut.
+     * [wordTable] is never found across a cut. The read-aloud form of an idiom
+     * inside such a word is dropped from [metas], or it would replace the
+     * word's reading again.
      */
     applyWordReadings(
         wordTable: ReadingAidZhTableEntity,
@@ -156,13 +162,22 @@ export class ReadingAidZhWordMatcher {
             // The end of the first matched word, then of the longest word found from its start.
             let end = this._findWordEnd(metas, start);
             let next = end;
-            while (next < text.length && next - start < wordTable.maxKeyLength) {
+            let reading: string[] = [];
+            const limit = Math.min(text.length, start + wordTable.maxKeyLength);
+            while (next < limit) {
                 next = this._findWordEnd(metas, next);
-                const reading = wordTable.readings.get(text.slice(start, next));
-                if (reading !== undefined) {
+                const found = wordTable.readings.get(text.slice(start, next))?.split(' ');
+                if (found?.length === next - start) {
                     end = next;
-                    syllables.splice(start, end - start, ...reading.split(' '));
+                    reading = found;
                 }
+            }
+            for (const [index, syllable] of reading.entries()) {
+                const { matchLen, isWordFinal, isNumberWord } = metas[start + index];
+                syllables[start + index] = syllable;
+                metas[start + index] = new ReadingAidToneSandhiEntity(
+                    matchLen, isWordFinal, isNumberWord, undefined,
+                );
             }
             start = end;
         }

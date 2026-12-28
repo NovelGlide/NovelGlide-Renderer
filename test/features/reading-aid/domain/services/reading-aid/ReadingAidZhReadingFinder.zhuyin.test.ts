@@ -880,12 +880,30 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             ['有一個人', 1, ['ㄧˊ', '˙ㄍㄜ', 'ㄖㄣˊ']],
             // The dictionary's word, over the rules for 子.
             ['國子監前', 0, ['ㄍㄨㄛˊ', 'ㄗˇ', 'ㄐㄧㄢˋ']],
+            // A rule for 罷 after 他 or 將 before 輩 gives way to the word too.
+            ['他罷官回家', 1, ['ㄅㄚˋ', 'ㄍㄨㄢ']],
+            ['歷代名將輩出', 2, ['ㄇㄧㄥˊ', 'ㄐㄧㄤˋ']],
+            // 一場春夢 is an idiom with a read-aloud form of its own (ㄔㄤˇ).
+            ['富貴一場春夢', 3, ['ㄔㄤˊ']],
             // Two words that only meet by chance are left out of the file.
             ['他說的是我', 2, ['˙ㄉㄜ', 'ㄕˋ']],
             // 任何 is a word of the table, so 在任 is never read out of it.
             ['在任何地方', 0, ['ㄗㄞˋ', 'ㄖㄣˋ', 'ㄏㄜˊ']],
         ])('%s from %d is read %j', (text, start, readings) => {
             expect(realFinder.findWordReadings(text, start, readings.length)).toEqual(readings);
+        });
+
+        it('every word is read as its line says', () => {
+            // One that is not: the file is older than the table or the rules; generate it again.
+            const lines = fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_word_readings.txt'), 'utf-8')
+                .split('\n').filter((line) => line !== '' && !line.startsWith('#'));
+            const misread = lines.filter((line) => {
+                const [word, reading] = line.split('\t');
+                return listReadingsOf(realFinder, word, false).join(' ') !== reading;
+            });
+
+            expect(lines.length).toBeGreaterThan(10000);
+            expect(misread).toEqual([]);
         });
 
         it('a tap still finds the words the table cuts: 嘮嘮叨叨 is 嘮, 嘮叨 and 叨', () => {

@@ -531,9 +531,24 @@ describe('ReadingAidZhWordMatcher', () => {
             ['the next word starts after the one found', '甲丁\tA D\n丁甲\tX Y\n', '甲丁甲丁', ['A', 'D', 'A', 'D']],
             ['a matched word by itself is left alone', '甲\tA\n', '甲', ['a']],
             ['characters that are not Han are stepped over', '甲丁\tA D\n', 'x甲，甲丁', ['', 'a', '', 'A', 'D']],
+            ['a word with fewer syllables than characters is not applied', '甲丁\tA\n', '甲丁乙', ['a', 'd', 'b']],
             ['without words nothing changes', '', '甲丁', ['a', 'd']],
         ])('%s', (_, wordText, text, expected) => {
             expect(applyWords(wordText, text)).toEqual(expected);
+        });
+
+        it('the read-aloud form of an idiom goes where a longer word is applied, and stays elsewhere', () => {
+            const idiomTable = wordMatcher.parseTable('甲\ta\n乙丙\tb c\tB C\n');
+            const text = '甲乙丙乙丙';
+            const { syllables, metas } = wordMatcher.match(idiomTable, text);
+            const cut = metas.map(({ matchLen, isWordFinal, isNumberWord }) => [matchLen, isWordFinal, isNumberWord]);
+
+            wordMatcher.applyWordReadings(wordMatcher.parseTable('甲乙丙\tX Y Z\n'), text, syllables, metas);
+
+            expect(syllables).toEqual(['X', 'Y', 'Z', 'b', 'c']);
+            expect(metas.map((meta) => meta.readAloud)).toEqual([undefined, undefined, undefined, 'B', 'C']);
+            expect(metas.map(({ matchLen, isWordFinal, isNumberWord }) => [matchLen, isWordFinal, isNumberWord]))
+                .toEqual(cut);
         });
     });
 });
