@@ -1,6 +1,7 @@
 import type { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
 import { WideContentSizeEntity } from '@src/features/wide-content/domain/entities/WideContentSizeEntity';
 import type { WideContentDocumentRepository } from '@src/features/wide-content/domain/repositories/WideContentDocumentRepository';
+import type { WideContentLayoutListener } from '@src/features/wide-content/domain/repositories/WideContentLayoutListener';
 
 /** A table of a page that is a number: [scaled] px of it shrink with the ratio, [fixed] px don't. */
 export class FakeWideTable {
@@ -23,7 +24,7 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
     /** The room each shrink was told of. */
     readonly appliedAvailable: number[] = [];
 
-    readonly resizeCallbacks: (() => void)[] = [];
+    readonly layoutListeners: WideContentLayoutListener[] = [];
 
     readonly listenTaps = jest.fn();
 
@@ -35,8 +36,8 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
         return this.tables.map(({ element }) => element);
     }
 
-    listenBodyResize(_doc: Document, onResize: () => void): void {
-        this.resizeCallbacks.push(onResize);
+    listenLayout(_doc: Document, listener: WideContentLayoutListener): void {
+        this.layoutListeners.push(listener);
     }
 
     measure(content: Element): WideContentSizeEntity {

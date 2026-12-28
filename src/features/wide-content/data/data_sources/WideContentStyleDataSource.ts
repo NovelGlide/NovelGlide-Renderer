@@ -7,9 +7,11 @@ const FONT_SIZE = 'font-size';
 const MAX_INLINE_SIZE = 'max-inline-size';
 const TABLE_LAYOUT = 'table-layout';
 const BREAK_INSIDE = 'break-inside';
-/** What a cell's own size is made of, but for its text and what the table gives it. */
-const CELL_SIZES = [
-    'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'min-inline-size',
+const DISPLAY = 'display';
+/** What an element's own size is made of, but for its text. */
+const BOX_SIZES = [
+    'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'min-inline-size',
 ];
 
 /** Whose insides follow their own font size: a formula and a drawing. */
@@ -17,8 +19,8 @@ const SELF_SCALED_SELECTOR = 'math *, svg *';
 
 /**
  * Draws a table smaller by the `style` attribute of its elements: every font
- * size in it and the padding and least width of its cells by one ratio, so it
- * keeps its proportions, and the width the book asked for at most the page's. No node is
+ * size, white space and least width in it by one ratio, so it keeps its
+ * proportions, and the width the book asked for at most the page's. No node is
  * added (it would shift foliate's CFIs), and no `zoom` or `transform` is used:
  * the rectangles read from inside one don't match the page, and every mark over
  * the text is drawn from those.
@@ -36,10 +38,7 @@ export class WideContentStyleDataSource {
     isOutdated(table: HTMLTableElement): boolean {
         const state = this._shrunkStates.get(table);
         return state !== undefined
-            && (state.parentFontSize !== this._readFontSize(table.parentElement!)
-                || state.styles.some(({ element, property }, index) => (
-                    element.style.getPropertyValue(property) !== state.writtenValues[index]
-                )));
+            && state.parentFontSize !== this._readFontSize(table.parentElement!);
     }
 
     /** Every read comes before the first write, which would lay the page out again. */
@@ -56,20 +55,21 @@ export class WideContentStyleDataSource {
                 this._shrunkStates.delete(content);
                 return;
             }
-            const writtenValues = styles.map((style) => this._writeStyle(style, shrink));
+            styles.forEach((style) => this._writeStyle(style, shrink));
             this._shrunkStates.set(
                 content,
-                new WideContentShrunkStateEntity(ratio, styles, writtenValues, parentFontSize),
+                new WideContentShrunkStateEntity(ratio, styles, parentFontSize),
             );
         });
     }
 
     /** What the book gives [table], not shrunk now, of everything that shrinking changes. */
     private _readOwnStyles(table: HTMLTableElement): WideContentStyleEntity[] {
-        const fontSizes = [table, ...this._findResizedElements(table)]
+        const elements = Array.from(table.querySelectorAll<HTMLElement>('*'))
+            .filter((element) => !element.matches(SELF_SCALED_SELECTOR));
+        const fontSizes = [table, ...this._findResizedElements(elements)]
             .map((element) => this._readStyle(element, FONT_SIZE, this._readFontSize(element)));
-        const cellSizes = Array.from(table.querySelectorAll<HTMLElement>('td, th'))
-            .flatMap((cell) => this._readCellSizes(cell));
+        const boxSizes = this._readBoxSizes(table, elements);
         // WebKit would split a table written across the page between two pages,
         // even one that fits on the second.
         const limitProperties = this._wideContentLayoutDataSource.isAcrossPage(table)
@@ -77,23 +77,39 @@ export class WideContentStyleDataSource {
             : [MAX_INLINE_SIZE, TABLE_LAYOUT];
         const limits = limitProperties
             .map((property) => this._readStyle(table, property, 0));
-        return [...fontSizes, ...cellSizes, ...limits];
+        return [...fontSizes, ...boxSizes, ...limits];
     }
 
-    /** The elements in [table] with another font size than the text around them. */
-    private _findResizedElements(table: HTMLTableElement): HTMLElement[] {
-        return Array.from(table.querySelectorAll<HTMLElement>('*')).filter((element) => (
-            !element.matches(SELF_SCALED_SELECTOR)
-            && this._readFontSize(element) !== this._readFontSize(element.parentElement!)
+    /** Those of [elements] with another font size than the text around them. */
+    private _findResizedElements(elements: readonly HTMLElement[]): HTMLElement[] {
+        return elements.filter((element) => (
+            this._readFontSize(element) !== this._readFontSize(element.parentElement!)
         ));
     }
 
-    private _readCellSizes(cell: HTMLElement): WideContentStyleEntity[] {
-        const computed = cell.ownerDocument.defaultView!.getComputedStyle(cell);
-        return CELL_SIZES.flatMap((property) => {
-            const pixels = parseFloat(computed.getPropertyValue(property));
-            return pixels > 0 ? [this._readStyle(cell, property, pixels)] : [];
+    /**
+     * The white space and least widths of [elements], all in [table]. They are
+     * read while nothing draws it: only then does a browser answer `auto` and a
+     * percentage as such, which follow the table by themselves.
+     */
+    private _readBoxSizes(
+        table: HTMLTableElement,
+        elements: readonly HTMLElement[],
+    ): WideContentStyleEntity[] {
+        const display = this._readStyle(table, DISPLAY, 0);
+        table.style.setProperty(DISPLAY, 'none', 'important');
+        const sizes = elements.flatMap((element) => {
+            const computed = element.ownerDocument.defaultView!.getComputedStyle(element);
+            return BOX_SIZES.flatMap((property) => {
+                const value = computed.getPropertyValue(property);
+                const pixels = parseFloat(value);
+                return value.endsWith('px') && pixels !== 0
+                    ? [this._readStyle(element, property, pixels)]
+                    : [];
+            });
         });
+        this._restoreStyles([display]);
+        return sizes;
     }
 
     private _readStyle(
@@ -114,17 +130,16 @@ export class WideContentStyleDataSource {
         return parseFloat(element.ownerDocument.defaultView!.getComputedStyle(element).fontSize);
     }
 
-    /** Gives a style the value the shrink asks for, over the book's; answers it as written. */
+    /** Gives a style the value the shrink asks for, over the book's. */
     private _writeStyle(
         { element, property, ownPixels }: WideContentStyleEntity,
         { ratio, available }: WideContentShrinkEntity,
-    ): string {
+    ): void {
         element.style.setProperty(
             property,
             this._buildValue(property, ownPixels * ratio, available),
             'important',
         );
-        return element.style.getPropertyValue(property);
     }
 
     private _buildValue(property: string, pixels: number, available: number): string {

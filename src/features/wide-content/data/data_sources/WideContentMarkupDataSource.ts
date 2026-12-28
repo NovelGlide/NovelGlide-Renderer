@@ -1,11 +1,12 @@
 import type { FoliateBlobDataSource } from '../../../../core/foliate/data/data_sources/FoliateBlobDataSource';
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** The elements kept as they are: what a table is made of, and what gives its cells their lines. */
 const KEPT_TAGS = new Set([
     'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
-    'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt',
+    'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt', 'sup', 'sub',
 ]);
 
 /** Text at least this heavy is bold. */
@@ -22,8 +23,8 @@ export class WideContentMarkupDataSource {
 
     /**
      * [table], drawn at [ratio] of its own size, as HTML; null when it holds a
-     * formula or a drawing around a picture, which the host can't draw: a table is
-     * never shown with a part missing.
+     * formula or a drawing around a picture, which the host can't draw. A picture
+     * whose bytes are gone is left out, as the page shows none either.
      */
     async readMarkupAsync(table: HTMLTableElement, ratio: number): Promise<string | null> {
         if (table.querySelector('math, svg image') !== null) {
@@ -59,13 +60,15 @@ export class WideContentMarkupDataSource {
         ratio: number,
         copies: Map<HTMLImageElement, HTMLImageElement>,
     ): Element {
-        if (element.namespaceURI !== HTML_NAMESPACE) {
-            // A drawing means nothing taken apart.
+        if (element.namespaceURI === SVG_NAMESPACE) {
+            // A drawing means nothing taken apart, but for a page inside it,
+            // which could load anything.
             const copy = copyDoc.importNode(element, true);
             copy.removeAttribute('style');
+            copy.querySelectorAll('foreignObject').forEach((page) => page.remove());
             return copy;
         }
-        if (element.localName === 'img') {
+        if (element.namespaceURI === HTML_NAMESPACE && element.localName === 'img') {
             const copy = this._copyPicture(element as HTMLImageElement, copyDoc, ratio);
             copies.set(element as HTMLImageElement, copy);
             return copy;
@@ -73,7 +76,7 @@ export class WideContentMarkupDataSource {
         const style = this._readStyle(element);
         const copy = copyDoc.createElement(this._chooseTag(element, style));
         this._copySpans(element, copy);
-        this._copyEmphasis(element, copy);
+        this._copyTextStyle(element, copy);
         for (const child of Array.from(element.childNodes)) {
             if (child.nodeType === Node.TEXT_NODE) {
                 copy.append(child.textContent!);
@@ -98,9 +101,15 @@ export class WideContentMarkupDataSource {
         return display.startsWith('inline') ? 'span' : 'div';
     }
 
-    /** Says whether [copy] is bold or italic, where HTML alone would have it otherwise. */
-    private _copyEmphasis(element: Element, copy: HTMLElement): void {
+    /**
+     * Says whether [copy] is bold or italic and whether it keeps its line breaks,
+     * where HTML alone would have it otherwise.
+     */
+    private _copyTextStyle(element: Element, copy: HTMLElement): void {
         const parent = element.localName === 'table' ? null : element.parentElement;
+        if (this._hasKeptBreaks(element) && (parent === null || !this._hasKeptBreaks(parent))) {
+            copy.style.whiteSpace = 'pre';
+        }
         const isBold = this._isBold(element);
         const isBoldInHtml = element.localName === 'th' || (parent !== null && this._isBold(parent));
         if (isBold !== isBoldInHtml) {
@@ -110,6 +119,10 @@ export class WideContentMarkupDataSource {
         if (isItalic !== (parent !== null && this._isItalic(parent))) {
             copy.style.fontStyle = isItalic ? 'italic' : 'normal';
         }
+    }
+
+    private _hasKeptBreaks(element: Element): boolean {
+        return this._readStyle(element).whiteSpace.startsWith('pre');
     }
 
     private _isBold(element: Element): boolean {

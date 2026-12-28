@@ -52,7 +52,7 @@ pieces it builds in `data/data_sources/` (`BookTextDocumentRepository`,
 keeps the rules and the state; the repository keeps none of either. An event reaches a Service through a
 `Listener` interface in `domain/repositories/` that the Service implements
 (`LookupTapListener`, `ImageTapPointerListener`, `FootnoteNoteListener`,
-`WideContentTapListener`,
+`WideContentLayoutListener`, `WideContentTapListener`,
 `HighlightAnnotationListener`), handed entities read from the event, never
 the event's DOM. The host's messages may reach a Service the same way
 (`PageNavigationHostListener`). A value or a constant is an entity; an entity may carry a

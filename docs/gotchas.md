@@ -402,15 +402,20 @@ entry, give a new one the next number, and delete entries for code that's gone.
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
 50. **A table wider than the page is shrunk by its styles, right after the first
     layout.** A page is a CSS column, so a wider table is painted over the next
-    page. `WideContentShrinkService` writes `font-size` and the cells' padding
-    into the table's `style` attributes. `zoom` and `transform` are no way out:
-    the rects read inside such an element don't match the page, and every mark
-    over the text is drawn from those. It runs on foliate's `create-overlay`,
-    which comes after a section's first layout and before foliate works out the
-    page to go to, so a jump lands on the right page; a `ResizeObserver` on
-    `body` covers every later change of size. Other code may put an older
-    `style` attribute back (`TextMarkBackingDataSource` does), so
-    `isOutdated` checks what was written before trusting it. WebKit splits a
+    page. `WideContentShrinkService` writes `font-size` and the white space of
+    everything in the table into `style` attributes. `zoom` and `transform` are
+    no way out: the rects read inside such an element don't match the page, and
+    every mark over the text is drawn from those. The white space is read while
+    the table is `display: none`, as a laid-out page answers `auto` and
+    percentages in used pixels. It runs on foliate's `create-overlay`, which
+    comes after a section's first layout and before foliate works out the page
+    to go to, so a jump lands on the right page. After that a `ResizeObserver`
+    on `body` and a `MutationObserver` on the root's style tell of a new layout.
+    A re-layout writes the root's style too, so a table that measures as it did
+    last time is left alone, or the two would go round forever. Code that
+    writes a `style` attribute for a while must put back only the properties it
+    wrote (as `TextMarkBackingDataSource` does), not the whole attribute: the
+    table may have changed size in between. WebKit splits a
     table written across a vertical page between two pages, and only its
     first part has the first rect; hence the sum of a row's rects and
     `break-inside: avoid`. An Android WebView draws no text under 8 px unless

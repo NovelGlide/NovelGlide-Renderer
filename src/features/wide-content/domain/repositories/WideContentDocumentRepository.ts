@@ -1,5 +1,6 @@
 import type { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
+import type { WideContentLayoutListener } from './WideContentLayoutListener';
 import type { WideContentTapListener } from './WideContentTapListener';
 
 /**
@@ -11,10 +12,11 @@ export interface WideContentDocumentRepository {
     findContents(doc: Document): Element[];
 
     /**
-     * Calls [onResize] each time [doc] is laid out at another size, and once to
-     * start with, for as long as a frame shows it.
+     * Tells [listener] each time [doc] is laid out at another size or the
+     * reader's text style changes, and once to start with, for as long as a
+     * frame shows it.
      */
-    listenBodyResize(doc: Document, onResize: () => void): void;
+    listenLayout(doc: Document, listener: WideContentLayoutListener): void;
 
     /** Tells [listener] of the pointers on every table of [doc]. */
     listenTaps(doc: Document, listener: WideContentTapListener): void;
@@ -27,8 +29,7 @@ export interface WideContentDocumentRepository {
 
     /**
      * Whether [content] is shrunk from sizes that no longer hold: the text
-     * around it has another font size now, or something else has written over
-     * what it was given.
+     * around it has another font size now.
      */
     isOutdated(content: Element): boolean;
 

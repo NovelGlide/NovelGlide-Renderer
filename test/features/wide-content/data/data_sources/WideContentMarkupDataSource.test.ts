@@ -68,6 +68,36 @@ describe('WideContentMarkupDataSource', () => {
             + '<span style="vertical-align: sub">i</span>')).toBe('x<sup>2</sup><sub>i</sub>');
     });
 
+    it('raised and lowered text stays so where the book moves it another way', async () => {
+        expect(await readCellAsync('x<sup style="vertical-align: baseline; position: relative; top: -.5em">2</sup>'
+            + '<sub style="vertical-align: baseline">i</sub>')).toBe('x<sup>2</sup><sub>i</sub>');
+    });
+
+    it('a listing keeps its line breaks, said once where it starts', async () => {
+        expect(await readCellAsync('<pre style="white-space: pre-wrap">a\n  <b style="white-space: pre">b</b></pre>'))
+            .toBe('<div style="white-space: pre;">a\n  <div>b</div></div>');
+    });
+
+    it('an element of another kind is only its text and pictures: nothing it could load comes along', async () => {
+        document.body.innerHTML = '<table><tbody><tr><td></td></tr></tbody></table>';
+        const foreign = document.createElementNS('urn:x', 'img');
+        foreign.setAttribute('src', 'https://example.org/a.png');
+        foreign.append('text', document.createElement('iframe'));
+        // jsdom can't work out a style in an element of an unknown kind.
+        jest.spyOn(window, 'getComputedStyle')
+            .mockReturnValue(window.getComputedStyle(document.body));
+        document.querySelector('td')!.append(foreign);
+
+        const markup = await dataSource.readMarkupAsync(document.querySelector('table')!, 1);
+
+        expect(markup).toMatch(/<td><(span|div)>text<(span|div)><\/\2><\/\1><\/td>/);
+    });
+
+    it('a drawing comes out without a page inside it', async () => {
+        expect(await readCellAsync('<svg><foreignObject><iframe src="https://example.org"></iframe></foreignObject>'
+            + '<path></path></svg>')).toBe('<svg><path></path></svg>');
+    });
+
     it('text the book hides is left out, and so is a comment', async () => {
         expect(await readCellAsync('a<span style="display: none">hidden</span><!-- note -->b')).toBe('ab');
     });

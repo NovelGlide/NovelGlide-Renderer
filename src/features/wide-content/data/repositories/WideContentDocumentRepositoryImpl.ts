@@ -4,6 +4,7 @@ import { WideContentReleaseEntity } from '../../domain/entities/WideContentRelea
 import type { WideContentShrinkEntity } from '../../domain/entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../../domain/entities/WideContentSizeEntity';
 import type { WideContentDocumentRepository } from '../../domain/repositories/WideContentDocumentRepository';
+import type { WideContentLayoutListener } from '../../domain/repositories/WideContentLayoutListener';
 import type { WideContentTapListener } from '../../domain/repositories/WideContentTapListener';
 import type { WideContentLayoutDataSource } from '../data_sources/WideContentLayoutDataSource';
 import type { WideContentMarkupDataSource } from '../data_sources/WideContentMarkupDataSource';
@@ -22,16 +23,22 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             .filter((table) => table.parentElement!.closest('table') === null);
     }
 
-    listenBodyResize(doc: Document, onResize: () => void): void {
-        const observer = new ResizeObserver(() => {
+    listenLayout(doc: Document, listener: WideContentLayoutListener): void {
+        // A shrunk table has a font size of its own, so a section with nothing
+        // else in it stays as large when the reader's text style changes. That
+        // style is on the root.
+        const styleObserver = new MutationObserver(() => listener.onDocumentLayoutChanged(doc));
+        const resizeObserver = new ResizeObserver(() => {
             // The section left its frame, which empties its boxes.
             if (doc.defaultView === null) {
-                observer.disconnect();
+                resizeObserver.disconnect();
+                styleObserver.disconnect();
                 return;
             }
-            onResize();
+            listener.onDocumentLayoutChanged(doc);
         });
-        observer.observe(doc.body);
+        resizeObserver.observe(doc.body);
+        styleObserver.observe(doc.documentElement, { attributeFilter: ['class', 'style'] });
     }
 
     listenTaps(doc: Document, listener: WideContentTapListener): void {
@@ -41,12 +48,13 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             });
             // `pointerup`, not `click`, as a picture's tap: WKWebView withholds
             // `click` on an element that isn't interactive (gotcha #18).
+            // On its way down, or a picture in the table would take it first.
             content.addEventListener('pointerup', (event: Event) => {
                 if (listener.onContentPointerUp(this._readRelease(event, content))) {
                     event.preventDefault();
                     event.stopPropagation();
                 }
-            });
+            }, { capture: true });
             content.addEventListener('pointercancel', (event: Event) => {
                 listener.onContentPointerCancel(this._readPointer(event));
             });

@@ -111,7 +111,7 @@ describe('WideContentStyleDataSource', () => {
             const fontSize = formulaSizes.get(element as HTMLElement);
             return fontSize === undefined
                 ? readComputedStyle(element)
-                : { fontSize } as CSSStyleDeclaration;
+                : { fontSize, getPropertyValue: () => '' } as unknown as CSSStyleDeclaration;
         });
 
         shrink(0.5);
@@ -168,11 +168,43 @@ describe('WideContentStyleDataSource', () => {
         expect(dataSource.isOutdated(find('table'))).toBe(true);
     });
 
-    it('a shrunk table is out of date once one of its styles is no longer the one written', () => {
+    it('the white space of everything in a cell shrinks too, inwards and outwards', () => {
+        find('#cell').innerHTML = '<ul style="padding-left: 40px; margin-top: 12px; margin-left: -6px"></ul>';
+
         shrink(0.5);
 
-        find('#small').style.fontSize = '10px';
+        expect(readStyle('ul', 'padding-left')).toBe('20px !important');
+        expect(readStyle('ul', 'margin-top')).toBe('6px !important');
+        expect(readStyle('ul', 'margin-left')).toBe('-3px !important');
+    });
 
-        expect(dataSource.isOutdated(find('table'))).toBe(true);
+    it('white space that follows the table by itself is not written to', () => {
+        find('#cell').innerHTML = '<p style="margin-left: auto; padding-left: 5%"></p>';
+
+        shrink(0.5);
+
+        expect(find('p').getAttribute('style')).toBe('margin-left: auto; padding-left: 5%');
+    });
+
+    it('sizes are read while nothing draws the table, and it is drawn as before after that', () => {
+        find('table').style.setProperty('display', 'inline-table', 'important');
+        const readComputedStyle = window.getComputedStyle.bind(window);
+        const displaysWhileRead = new Set<string>();
+        jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+            const computed = readComputedStyle(element);
+            const readValue = computed.getPropertyValue.bind(computed);
+            computed.getPropertyValue = (property) => {
+                if (property === 'padding-left') {
+                    displaysWhileRead.add(readStyle('table', 'display'));
+                }
+                return readValue(property);
+            };
+            return computed;
+        });
+
+        shrink(0.5);
+
+        expect([...displaysWhileRead]).toEqual(['none !important']);
+        expect(readStyle('table', 'display')).toBe('inline-table !important');
     });
 });

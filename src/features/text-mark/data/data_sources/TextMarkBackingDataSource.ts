@@ -4,6 +4,7 @@ import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/Sh
 import { TextMarkBackingColorEntity } from '../../domain/entities/TextMarkBackingColorEntity';
 import { TextMarkBackingLayerEntity } from '../../domain/entities/TextMarkBackingLayerEntity';
 import { TextMarkMarginEntity } from '../../domain/entities/TextMarkMarginEntity';
+import { TextMarkInlineStyleEntity } from '../../domain/entities/TextMarkInlineStyleEntity';
 import type { TextMarkNodeBoxesEntity } from '../../domain/entities/TextMarkNodeBoxesEntity';
 
 /** The contrast WCAG AAA asks of body text. */
@@ -22,6 +23,15 @@ const EDGE_GAP_PX = 1;
  */
 const BLOCK_EDGE_GAP_PX = 0.5;
 
+/**
+ * What of a `style` attribute the layers write over. The shorthand comes first:
+ * one written with a variable has no longhands to read.
+ */
+const BACKGROUND_PROPERTIES = [
+    'background', 'background-image', 'background-position', 'background-size',
+    'background-repeat', 'background-origin', 'background-clip',
+];
+
 /** The variable on a section document's root that holds the page colour. */
 const PAGE_COLOR_VARIABLE = '--reader-page-color';
 
@@ -34,7 +44,8 @@ const PAGE_COLOR_VARIABLE = '--reader-page-color';
  * top of the block's own. Nothing outside the marked boxes changes. The layers
  * are inline styles, not a rule of `book-content.sass`: that sheet doesn't
  * reach a fixed-layout page, where text over a picture is most common. The
- * block's `style` attribute is kept and put back when the mark goes.
+ * background of the block's own `style` attribute is kept and put back when the
+ * mark goes, and no more of it: other code may change the rest meanwhile.
  *
  * The colour is the one the text already sits on (the nearest opaque
  * background colour above it, else the page colour) as long as the inverted
@@ -61,8 +72,8 @@ export class TextMarkBackingDataSource {
         Map<string, Map<HTMLElement, TextMarkBackingLayerEntity[]>>
     >();
 
-    /** The `style` attribute the book wrote on each painted block; null when it wrote none. */
-    private readonly _ownStyleMap = new WeakMap<HTMLElement, string | null>();
+    /** The background each painted block's own `style` attribute gives it. */
+    private readonly _ownStylesMap = new WeakMap<HTMLElement, TextMarkInlineStyleEntity[]>();
 
     constructor(private readonly _bookTextBlockDataSource: BookTextBlockDataSource) {}
 
@@ -120,25 +131,23 @@ export class TextMarkBackingDataSource {
     }
 
     /**
-     * Puts the book's own `style` attribute back on [block], then the layers
+     * Puts the background of [block]'s own `style` attribute back, then the layers
      * every key of [layersByKey] has on it, if any, over its own background.
      */
     private _writeLayers(
         block: HTMLElement,
         layersByKey: ReadonlyMap<string, ReadonlyMap<HTMLElement, TextMarkBackingLayerEntity[]>>,
     ): void {
-        const ownStyle = this._ownStyleMap.get(block);
-        if (ownStyle === undefined) {
-            this._ownStyleMap.set(block, block.getAttribute('style'));
-        } else if (ownStyle === null) {
-            block.removeAttribute('style');
+        const ownStyles = this._ownStylesMap.get(block);
+        if (ownStyles === undefined) {
+            this._ownStylesMap.set(block, this._readOwnStyles(block));
         } else {
-            block.setAttribute('style', ownStyle);
+            this._restoreOwnStyles(block, ownStyles);
         }
         const layers = [...layersByKey.values()]
             .flatMap((layersByBlock) => layersByBlock.get(block) ?? []);
         if (layers.length === 0) {
-            this._ownStyleMap.delete(block);
+            this._ownStylesMap.delete(block);
             return;
         }
         // A block with boxes sits in a document a frame shows.
@@ -160,6 +169,30 @@ export class TextMarkBackingDataSource {
         values.forEach(([property, value]) => {
             block.style.setProperty(property, value, 'important');
         });
+    }
+
+    private _readOwnStyles({ style }: HTMLElement): TextMarkInlineStyleEntity[] {
+        return BACKGROUND_PROPERTIES
+            .map((property) => new TextMarkInlineStyleEntity(
+                property,
+                style.getPropertyValue(property),
+                style.getPropertyPriority(property),
+            ))
+            .filter(({ value }) => value !== '');
+    }
+
+    private _restoreOwnStyles(
+        block: HTMLElement,
+        ownStyles: readonly TextMarkInlineStyleEntity[],
+    ): void {
+        // Not the shorthand: it would take the block's background colour along.
+        BACKGROUND_PROPERTIES.slice(1).forEach((property) => block.style.removeProperty(property));
+        ownStyles.forEach(({ property, value, priority }) => {
+            block.style.setProperty(property, value, priority);
+        });
+        if (block.style.length === 0) {
+            block.removeAttribute('style');
+        }
     }
 
     /** The layers behind [nodeBoxesList], text of [block]. */

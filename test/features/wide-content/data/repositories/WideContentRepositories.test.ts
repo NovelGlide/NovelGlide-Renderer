@@ -85,31 +85,50 @@ describe('WideContentDocumentRepositoryImpl', () => {
         expect(await repository.readMarkupAsync(table)).toBe('<table></table>');
     });
 
-    describe('listenBodyResize', () => {
+    describe('listenLayout', () => {
+        const listener = { onDocumentLayoutChanged: jest.fn() };
         const registry = new FakeResizeObserverRegistry();
 
-        beforeEach(() => registry.install());
+        beforeEach(() => {
+            registry.install();
+            listener.onDocumentLayoutChanged.mockReset();
+        });
 
         afterEach(() => registry.uninstall());
 
         it('tells of every change of the size of the text', () => {
-            const onResize = jest.fn();
-
-            repository.listenBodyResize(document, onResize);
+            repository.listenLayout(document, listener);
             registry.reportSizeIn(document, new FakeLaidOutSize(100, 200));
             registry.reportSizeIn(document, new FakeLaidOutSize(100, 300));
 
-            expect(onResize).toHaveBeenCalledTimes(2);
+            expect(listener.onDocumentLayoutChanged.mock.calls).toEqual([[document], [document]]);
         });
 
-        it('lets go of a document that left its frame, and tells of nothing more', () => {
-            const onResize = jest.fn();
+        it('tells of a new text style, which a page of nothing but a shrunk table does not show', async () => {
+            // The other tests' observers are still on this document.
+            const styleListener = { onDocumentLayoutChanged: jest.fn() };
+            repository.listenLayout(document, styleListener);
+
+            document.documentElement.style.setProperty('--reader-font-size', '20px');
+            await Promise.resolve();
+            document.documentElement.classList.add('justified');
+            await Promise.resolve();
+            document.documentElement.setAttribute('data-other', 'x');
+            await Promise.resolve();
+            ['style', 'class', 'data-other'].forEach((name) => document.documentElement.removeAttribute(name));
+
+            expect(styleListener.onDocumentLayoutChanged).toHaveBeenCalledTimes(2);
+        });
+
+        it('lets go of a document that left its frame, and tells of nothing more', async () => {
             const doc = document.implementation.createHTMLDocument('');
 
-            repository.listenBodyResize(doc, onResize);
+            repository.listenLayout(doc, listener);
             registry.reportSizeIn(doc, new FakeLaidOutSize(0, 0));
+            doc.documentElement.className = 'late';
+            await Promise.resolve();
 
-            expect(onResize).not.toHaveBeenCalled();
+            expect(listener.onDocumentLayoutChanged).not.toHaveBeenCalled();
             expect(registry.observers[0].disconnectCount).toBe(1);
         });
     });
@@ -148,6 +167,18 @@ describe('WideContentDocumentRepositoryImpl', () => {
             firePointer(find('a'), 'pointerup', 10, 20, POINTER_FIELDS);
 
             expect(listener.onContentPointerUp.mock.calls[0][0].isTakenByElement).toBe(true);
+        });
+
+        it('takes a tap on a picture in a table before the picture does', () => {
+            find('td').innerHTML = '<img>';
+            const onImagePointerUp = jest.fn();
+            find('img').addEventListener('pointerup', onImagePointerUp);
+
+            firePointer(find('img'), 'pointerup', 10, 20, POINTER_FIELDS);
+            listener.onContentPointerUp.mockReturnValue(true);
+            firePointer(find('img'), 'pointerup', 10, 20, POINTER_FIELDS);
+
+            expect(onImagePointerUp).toHaveBeenCalledTimes(1);
         });
 
         it('says when text is selected, and not when only a caret is there', () => {
