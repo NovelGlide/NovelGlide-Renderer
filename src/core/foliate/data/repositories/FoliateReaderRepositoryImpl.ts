@@ -1584,7 +1584,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Moves the view to [requested] (CFI, percentage, or href). Resolves
+     * Moves the view to [requested] (CFI, percentage, href or file name). Resolves
      * whether the reader landed there. A place missing from its file is found
      * out before the view moves: the reader stays where they are, or, as a
      * book opens ([kind]), starts at the file's first page.
@@ -1603,11 +1603,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             return false;
         }
         try {
-            const { book } = this.view;
-            // A link's href is foliate's own already.
+            // A link's href is foliate's own already; the host's is a URL as the
+            // book writes it, whose anchor foliate would look up undecoded.
             const destination = kind === FoliatePageMoveKindEnum.LinkJump
                 ? requested
-                : this._foliateSectionHrefDataSource.toFoliateAnchorHref(book.sections, requested);
+                : this._foliateSectionHrefDataSource.decodeAnchor(requested);
             const resolved = this._resolveWithFoliate(destination);
             // Check if foliate-js can resolve this target before calling goTo,
             // to avoid console.error noise from failed resolution attempts.
@@ -1643,11 +1643,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 return false;
             }
 
-            // What foliate cannot resolve is a Dart file name: relative to the
-            // package document, and decoded where foliate's section ids may
-            // still carry an escape.
+            // What foliate cannot resolve is a Dart file name, as the oldest
+            // bookmarks hold: relative to the package document, and decoded
+            // where foliate's section ids may still carry an escape.
+            const { book } = this.view;
             const index = this._foliateSectionHrefDataSource.findSectionIndex(
-                book.sections, destination,
+                book.sections, requested,
             );
             if (index !== null) {
                 return this._logLanding(

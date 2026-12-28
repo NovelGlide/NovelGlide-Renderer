@@ -72,9 +72,9 @@ export class FoliateBookFake {
         this.dir = layout.dir;
     }
 
-    /** `OEBPS/ch<i>.xhtml#<id>` as foliate resolves it: the section, and the element named. */
+    /** `ch<i>.xhtml#<id>` as foliate resolves it: the section, and the element named. */
     resolveHref(href: string): FakeHrefTarget | null {
-        const match = /^OEBPS\/ch(\d+)\.xhtml(?:#(.+))?$/.exec(href);
+        const match = /(?:^|\/)ch(\d+)\.xhtml(?:#(.+))?$/.exec(href);
         if (match === null) {
             return null;
         }

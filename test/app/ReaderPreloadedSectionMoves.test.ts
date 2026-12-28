@@ -861,8 +861,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it.each([
         ['an id its file lacks', (): string => `${buildSectionIdOf(4)}#gone`],
-        ['an id its file lacks, by the name Dart holds for the file', (): string => 'ch4.xhtml#gone'],
-        ['an id its file lacks, with a `%` in it', (): string => 'ch4.xhtml#50%'],
+        ['an id its file lacks, with a `%` in it', (): string => `${buildSectionIdOf(4)}#50%`],
         ['a stale CFI', (): string => {
             resolveToStaleCfi(4);
             // The start of the file resolves as foliate resolves it.
@@ -881,21 +880,18 @@ describe('the reader page moves with preloaded sections', () => {
         expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'loadDone', 'navigationFailed']);
     });
 
-    it('a goto to a Dart file name and an id asks foliate for the file by its section id', async () => {
-        await openAtAsync(4, 3);
-        findShownView().goTo.mockClear();
-
-        await flutter.sendGotoAsync('ch8.xhtml#p2');
+    it('a book opened at a URL with an escaped anchor starts at the element it names', async () => {
+        await flutter.sendMainAsync({ destination: `${buildSectionIdOf(4)}#p%32` });
         await settleAsync();
 
-        expect(findShownView().goTo).toHaveBeenCalledWith(`${buildSectionIdOf(8)}#p2`);
-        expect(findPlace()).toEqual({ section: 8, page: 2 });
+        expect(findPlace()).toEqual({ section: 4, page: 2 });
     });
 
-    it('a link jump is never matched by file name: an href foliate cannot resolve goes nowhere', async () => {
+    it('a link jump hands foliate its href as it is, for foliate made it', async () => {
         await openAtAsync(4, 3);
 
-        await expect(bridge.gotoAsync('ch8.xhtml#p2', FoliatePageMoveKindEnum.LinkJump)).resolves.toBe(false);
+        await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p%32`, FoliatePageMoveKindEnum.LinkJump))
+            .resolves.toBe(false);
 
         expect(findPlace()).toEqual({ section: 4, page: 3 });
     });

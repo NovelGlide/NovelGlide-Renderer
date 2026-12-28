@@ -10,6 +10,7 @@ interface CorpusCase {
     id: string;
     manifestHref: string;
     fileName: string;
+    contentUrl: string;
     note: string;
 }
 
@@ -58,6 +59,15 @@ describe('FoliateSectionHrefDataSource', () => {
                 expect(sectionHrefResolver.findSectionIndex(sections, corpusCase.fileName)).toBe(index);
                 expect(sectionHrefResolver.findSectionIndex(sections, `OEBPS/${corpusCase.fileName}`))
                     .toBe(index);
+            },
+        );
+
+        it.each(corpus.cases.map((c, index) => [c.id, c, index] as const))(
+            '[Round trip] %s: Dart → foliate, the content URL decodes to the section id',
+            (_id, corpusCase, index) => {
+                expect(sectionHrefResolver.isDecodable(corpusCase.contentUrl)).toBe(true);
+                // What foliate's `resolveHref` looks the file up by.
+                expect(decodeURI(corpusCase.contentUrl)).toBe(sections[index].id);
             },
         );
 
@@ -127,34 +137,24 @@ describe('FoliateSectionHrefDataSource', () => {
         });
     });
 
-    describe('toFoliateAnchorHref', () => {
-        const sections = [
-            new FakeBookSection('OEBPS/ch1.xhtml'),
-            new FakeBookSection('OEBPS/a%26b.xhtml'),
-            new FakeBookSection('OEBPS/c%23.xhtml'),
-            new FakeBookSection('OEBPS/100%.xhtml'),
-        ];
-
+    describe('decodeAnchor', () => {
         it.each([
-            ['a file name relative to the package document', 'ch1.xhtml#p2', 'OEBPS/ch1.xhtml#p2'],
-            ['a file name foliate keeps an escape in', 'a&b.xhtml#p2', 'OEBPS/a%2526b.xhtml#p2'],
-            ['a file name with a `#` of its own', 'c#.xhtml#p2', 'OEBPS/c%2523.xhtml#p2'],
-            ['a file name with a `%` of its own', '100%.xhtml#p2', 'OEBPS/100%25.xhtml#p2'],
-            ['a file name and an empty anchor', 'ch1.xhtml#', 'OEBPS/ch1.xhtml#'],
-            ['a section id', 'OEBPS/ch1.xhtml#p2', 'OEBPS/ch1.xhtml#p2'],
-        ])('%s and an anchor: foliate decodes the href to the section id', (_, destination, href) => {
-            expect(sectionHrefResolver.toFoliateAnchorHref(sections, destination)).toBe(href);
+            ['an escaped reserved character', 'OEBPS/ch1.xhtml#a%3Ab', 'OEBPS/ch1.xhtml#a:b'],
+            ['an escaped non-ASCII id', 'OEBPS/ch1.xhtml#%E7%AC%AC', 'OEBPS/ch1.xhtml#第'],
+            ['escapes in the file name too, which stay', 'OEBPS/a%23b%201.xhtml#p%32', 'OEBPS/a%23b%201.xhtml#p2'],
+        ])('%s is decoded', (_, href, decoded) => {
+            expect(sectionHrefResolver.decodeAnchor(href)).toBe(decoded);
         });
 
         it.each([
-            ['a file name alone', 'ch1.xhtml'],
-            ['a file name one character longer than another', 'ch1.xhtmlx'],
-            ['a file name with a `#` and no anchor', 'c#.xhtml'],
-            ['a file the book lacks', 'gone.xhtml#p2'],
-            ['a CFI', 'epubcfi(/6/2!/4/2[a#b])'],
+            ['an anchor with no escape', 'OEBPS/ch1.xhtml#p2'],
+            ['an empty anchor', 'OEBPS/ch1.xhtml#'],
+            ['an anchor with a `%` that begins no escape', 'OEBPS/ch1.xhtml#50%'],
+            ['a file with no anchor', 'OEBPS/ch%201.xhtml'],
+            ['a CFI', 'epubcfi(/6/2!/4/2[a#b%41])'],
             ['a fraction', '0.5'],
-        ])('%s comes back as it is', (_, destination) => {
-            expect(sectionHrefResolver.toFoliateAnchorHref(sections, destination)).toBe(destination);
+        ])('%s comes back as it is', (_, href) => {
+            expect(sectionHrefResolver.decodeAnchor(href)).toBe(href);
         });
     });
 

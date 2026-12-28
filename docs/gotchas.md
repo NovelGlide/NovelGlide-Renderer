@@ -95,7 +95,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
 31. **foliate keys files by `decodeURI`**, which keeps `%23 %26 %3F …` as the
     book wrote them, while the host uses the fully decoded name. Compare through
     `FoliateSectionHrefDataSource`, never decode a host name again; the shared corpus is
-    `test/fixtures/section_href/corpus.json`.
+    `test/fixtures/section_href/corpus.json`. A place the host asks to go to is a URL as
+    the book writes it instead (`OEBPS/ch%201.xhtml#p2`, from the container's root):
+    foliate decodes its file part, but looks an anchor up as it arrives, so `decodeAnchor`
+    decodes that first. A bare file name still opens its file, for the oldest bookmarks.
 32. **The book is read one entry at a time.** Never hand `view.open` a File,
     Blob or URL (foliate would unzip it all in the page); build it with
     `FoliateBookEntryDataSource.openBookAsync()`, one `EPUB` per view. Loader rules

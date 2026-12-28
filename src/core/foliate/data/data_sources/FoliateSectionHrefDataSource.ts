@@ -9,8 +9,10 @@ const RESERVED_ESCAPE = /%(?:2[346BCF]|3[ABDF]|40)/gi;
  * The bridge between foliate's hrefs and the file names the Dart side speaks
  * (gotcha #31).
  *
- * Dart names a chapter by its file name with every `%XX` decoded, and that is
- * the only form it sends or expects. foliate keys a section by `decodeURI`
+ * Dart names a chapter by its file name with every `%XX` decoded. The one other
+ * form it sends is a place to go to, which may be a URL as the book writes it
+ * (`OEBPS/ch%201.xhtml#p2`): foliate resolves that one itself, once
+ * `decodeAnchor` has read its anchor. foliate keys a section by `decodeURI`
  * of the href the book wrote, which decodes every escape except the reserved ones — those stay
  * as the book wrote them, and a book may write `&` either raw or as `%26`.
  * Decoding the reserved escapes is therefore the one step from a foliate
@@ -79,21 +81,20 @@ export class FoliateSectionHrefDataSource {
     }
 
     /**
-     * [destination] as an href foliate resolves, when it is a Dart file name
-     * followed by `#` and an anchor; any other destination comes back as it is.
-     * The file becomes its section id, encoded because foliate decodes an href
-     * before it looks the file up.
+     * [href] with the anchor after its `#` decoded: a URL escapes the element
+     * id it names, and foliate looks that id up as it arrives. The file part
+     * stays escaped, for foliate decodes that itself. An anchor that isn't
+     * escaped right comes back as it is, and so does a CFI, which is no URL.
      */
-    toFoliateAnchorHref(
-        sections: readonly FoliateSection[],
-        destination: string,
-    ): string {
-        const hash = destination.lastIndexOf('#');
-        const index = hash === -1
-            ? null
-            : this.findSectionIndex(sections, destination.slice(0, hash));
-        return index === null
-            ? destination
-            : encodeURI(sections[index].id) + destination.slice(hash);
+    decodeAnchor(href: string): string {
+        const hash = href.indexOf('#');
+        if (hash === -1 || href.startsWith('epubcfi(')) {
+            return href;
+        }
+        try {
+            return href.slice(0, hash) + decodeURIComponent(href.slice(hash));
+        } catch {
+            return href;
+        }
     }
 }

@@ -40,12 +40,14 @@ class ResourceItemStub {
     constructor(readonly href: string, readonly mediaType: string) {}
 }
 
-/** The book's manifest, which finds the one item it lists by its href. */
+/** The book's manifest, which finds the one item it lists by its href; its spine names none. */
 class ResourcesStub {
-    constructor(private readonly _item: ResourceItemStub) {}
+    spine: never[] = [];
+
+    constructor(private readonly _item?: ResourceItemStub) {}
 
     getItemByHref(href: string): ResourceItemStub | undefined {
-        return href === this._item.href ? this._item : undefined;
+        return href === this._item?.href ? this._item : undefined;
     }
 }
 
@@ -53,7 +55,7 @@ class ResourcesStub {
 class BookStub {
     readonly transformTarget = new EventTarget();
 
-    constructor(readonly sections: SectionStub[], readonly resources?: ResourcesStub) {}
+    constructor(readonly sections: SectionStub[], readonly resources: ResourcesStub = new ResourcesStub()) {}
 }
 
 /** The detail of foliate's `data` event: the data a resource loaded as, which a listener may replace. */
