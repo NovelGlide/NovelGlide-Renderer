@@ -11,7 +11,7 @@ abstract class LookupRepository {
   /// once it has been looked up: over [wordsBefore] and [wordsAfter] of the
   /// words around it (a phrase, counted in the words the tap was sent with),
   /// or over the whole hyphenated word it is part of when [isCompound].
-  /// Neither covers the tapped part alone, as the tap left it. The page drops
+  /// Neither covers the word alone, as the tap left it. The page drops
   /// it when that word is no longer the one highlighted.
   void setLookupHighlightExtent({
     required EpubCfiEntity cfi,
