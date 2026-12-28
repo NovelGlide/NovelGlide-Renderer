@@ -146,6 +146,30 @@ it('loads the sections around it as they are, with no cause kept', async () => {
     expect(loader.findChapterLoadFailure(book, 'OEBPS/c3.xhtml')).toBeNull();
 });
 
+describe('a book whose spine names a file its manifest lacks', () => {
+    const OPF = 'OEBPS/content.opf';
+    const intact = FILES[OPF];
+
+    beforeEach(() => {
+        FILES[OPF] = intact.replace('<spine>', '<spine><itemref idref="gone"/>');
+    });
+
+    afterEach(() => {
+        FILES[OPF] = intact;
+    });
+
+    it.each([0, 1, 2])('resolves an href and a CFI to their own section: %i', async (index) => {
+        const loader = new FoliateBookEntryDataSource();
+        await loader.fetchListingAsync();
+        const book = await loader.openBookAsync();
+        const { id, cfi } = book.sections[index];
+
+        expect(book.sections).toHaveLength(3);
+        expect(book.resolveHref!(`${id}#p`)?.index).toBe(index);
+        expect(book.resolveCFI!(cfi!).index).toBe(index);
+    });
+});
+
 /** A resize observer that watches nothing. */
 class IdleResizeObserver {
     observe(): void {}
