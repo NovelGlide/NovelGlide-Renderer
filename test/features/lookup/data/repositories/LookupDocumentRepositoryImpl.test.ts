@@ -55,7 +55,7 @@ describe('LookupDocumentRepositoryImpl.listenTaps', () => {
 describe('LookupDocumentRepositoryImpl.readBlockText', () => {
     const INLINE = [
         'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i',
-        'ins', 'kbd', 'mark', 'q', 'rb', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span',
+        'ins', 'kbd', 'mark', 'q', 'rb', 'ruby', 's', 'samp', 'small', 'span',
         'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
     ];
 
@@ -67,7 +67,7 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         doc.body.appendChild(p);
         const node = p.querySelector(tag)!.firstChild as Text;
         const repository = buildLookupDocumentRepository();
-        return repository.readBlockText(doc, new LookupTextPointEntity(node, offset, node.data));
+        return repository.readBlockText(new LookupTextPointEntity(node, offset, node.data));
     }
 
     it.each(INLINE)('reads across <%s>, an element inside a line', (tag) => {
@@ -75,6 +75,13 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         expect(block.text).toBe('Then she gave up.');
         expect(block.nodeStart).toBe(9);
         expect(block.offset).toBe(11);
+    });
+
+    it.each(['rp', 'rt'])('[S1] puts a space on each side of the text of <%s>', (tag) => {
+        const block = readInside(tag, 2);
+        expect(block.text).toBe('Then she  gave  up.');
+        expect(block.nodeStart).toBe(10);
+        expect(block.offset).toBe(12);
     });
 
     it.each(['div', 'li', 'h1', 'blockquote', 'section'])('stops at <%s>, a block', (tag) => {
@@ -95,7 +102,7 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         body.appendChild(p);
         const node = em.firstChild as Text;
         const repository = buildLookupDocumentRepository();
-        expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('she gave up');
+        expect(repository.readBlockText(new LookupTextPointEntity(node, 0, node.data)).text).toBe('she gave up');
     });
 
     it('stops at the root when the text sits in inline elements only', () => {
@@ -106,20 +113,20 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         doc.body.appendChild(span);
         const node = span.firstChild as Text;
         const repository = buildLookupDocumentRepository();
-        expect(repository.readBlockText(doc, new LookupTextPointEntity(node, 0, node.data)).text).toBe('word');
+        expect(repository.readBlockText(new LookupTextPointEntity(node, 0, node.data)).text).toBe('word');
     });
 });
 
-describe('LookupDocumentRepositoryImpl: the elements the block is read across', () => {
-    /** A paragraph holding [html], in a document of its own. */
-    function buildParagraph(html: string): HTMLParagraphElement {
-        const doc = document.implementation.createHTMLDocument('test');
-        const p = doc.createElement('p');
-        p.innerHTML = html;
-        doc.body.appendChild(p);
-        return p;
-    }
+/** A paragraph holding [html], in a document of its own. */
+function buildParagraph(html: string): HTMLParagraphElement {
+    const doc = document.implementation.createHTMLDocument('test');
+    const p = doc.createElement('p');
+    p.innerHTML = html;
+    doc.body.appendChild(p);
+    return p;
+}
 
+describe('LookupDocumentRepositoryImpl: the elements the block is read across', () => {
     /** The point at the start of [node]. */
     function buildPointAt(node: Node): LookupTextPointEntity {
         const text = node as Text;
@@ -130,7 +137,7 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
         const p = buildParagraph(`Then she <${tag}>gave</${tag}> up.`);
 
         const block = buildLookupDocumentRepository()
-            .readBlockText(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+            .readBlockText(buildPointAt(p.querySelector(tag)!.firstChild!));
 
         expect(block).toEqual(new LookupBlockTextEntity('Then she gave up.', 9, 9));
     });
@@ -160,9 +167,9 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
         const p = buildParagraph(`前<ruby>漢字<${tag}>かんじ</${tag}></ruby>後`);
 
         const block = buildLookupDocumentRepository()
-            .readBlockText(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+            .readBlockText(buildPointAt(p.querySelector(tag)!.firstChild!));
 
-        expect(block).toEqual(new LookupBlockTextEntity('前漢字かんじ後', 3, 3));
+        expect(block).toEqual(new LookupBlockTextEntity('前漢字 かんじ 後', 4, 4));
     });
 
     it.each(['big', 'strike', 'label'])('[S9] a block around a <%s> still ends the block', (tag) => {
@@ -172,7 +179,7 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
         p.appendChild(div);
 
         const block = buildLookupDocumentRepository()
-            .readBlockText(p.ownerDocument, buildPointAt(div.querySelector(tag)!.firstChild!));
+            .readBlockText(buildPointAt(div.querySelector(tag)!.firstChild!));
 
         expect(block).toEqual(new LookupBlockTextEntity('gave up', 0, 0));
     });
@@ -210,5 +217,188 @@ describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
 
     it('reads nothing for a tap on a reading', () => {
         expect(readAround('<ruby>日<rt>にち</rt></ruby>', 'rt', 0)).toBeNull();
+    });
+});
+
+/** A paragraph of a book's own kind of document, XHTML, holding [html]. */
+function buildXhtmlParagraph(html: string): Element {
+    const doc = new DOMParser().parseFromString(
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+            + `<head><title>t</title></head><body><p>${html}</p></body></html>`,
+        'application/xhtml+xml',
+    );
+    return doc.querySelector('p')!;
+}
+
+/** The text nodes under [element], CDATA sections among them, in document order. */
+function listTextNodes(element: Node): Text[] {
+    return Array.from(element.childNodes).flatMap((node) => (
+        node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE
+            ? [node as Text]
+            : listTextNodes(node)
+    ));
+}
+
+/** The block text read for a tap at [offset] of [node]. */
+function readBlockAt(node: Text, offset: number = 0): LookupBlockTextEntity {
+    return buildLookupDocumentRepository()
+        .readBlockText(new LookupTextPointEntity(node, offset, node.data));
+}
+
+/** The block text of [p], read for a tap at the start of its first text. */
+function readParagraph(p: Element): string {
+    return readBlockAt(listTextNodes(p)[0]).text;
+}
+
+describe('LookupDocumentRepositoryImpl: the space where two texts are not one word', () => {
+    it.each([
+        ['a <br>', 'roses<br>are', 'roses  are'],
+        ['two <br>s', 'roses<br><br>are', 'roses    are'],
+        ['an image', 'roses<img src="a.png">are', 'roses  are'],
+        ['a <div>', 'roses<div>and</div>are', 'roses and are'],
+        ['a list', 'one<ul><li>two</li></ul>three', 'one  two  three'],
+        ['a reading outside its ruby', 'Then she <rt>gave</rt> up.', 'Then she  gave  up.'],
+        ['a reading in its ruby', '前<ruby>漢字<rt>かんじ</rt></ruby>後', '前漢字 かんじ 後'],
+        ['a reading in a container', '前<ruby>漢<rtc>かん</rtc></ruby>後', '前漢 かん 後'],
+        ['the brackets of a reading', '<ruby>日<rp>(</rp><rt>にち</rt><rp>)</rp></ruby>', '日 (  にち  ) '],
+    ])('[S1] reads %s as one space before and one after', (_what, html, text) => {
+        expect(readParagraph(buildParagraph(html))).toBe(text);
+    });
+
+    it('[S1] reads a <br> of an XHTML book as a space before and after', () => {
+        expect(readParagraph(buildXhtmlParagraph('roses<br/>are'))).toBe('roses  are');
+    });
+
+    it.each([
+        ['<wbr>', 'super<wbr>cali', 'supercali'],
+        ['inline elements', 'su<span><em>per</em></span>ca<b></b>li', 'supercali'],
+        ['a comment', 'super<!-- note -->cali', 'supercali'],
+    ])('[S2] puts no space at %s', (_what, html, text) => {
+        expect(readParagraph(buildParagraph(html))).toBe(text);
+    });
+
+    it('[S2] reads the text of a CDATA section, and no comment, in an XHTML book', () => {
+        const p = buildXhtmlParagraph('su<![CDATA[per]]><!-- note -->cali');
+
+        expect(readBlockAt(listTextNodes(p)[2], 1)).toEqual(new LookupBlockTextEntity('supercali', 6, 5));
+    });
+
+    it.each([
+        ['epub:type noteref', '<a href="#n" epub:type="noteref">1</a>'],
+        ['epub:type biblioref', '<a href="#n" epub:type="biblioref">1</a>'],
+        ['epub:type glossref', '<a href="#n" epub:type="glossref">1</a>'],
+        ['one epub:type of several', '<a href="#n" epub:type="x noteref">1</a>'],
+        ['role doc-noteref', '<a href="#n" role="doc-noteref">1</a>'],
+        ['role doc-biblioref', '<a href="#n" role="doc-biblioref">1</a>'],
+        ['role doc-glossref', '<a href="#n" role="doc-glossref">1</a>'],
+        ['a link in a <sup>', '<sup><a href="#n">1</a></sup>'],
+        ['a <sup> in a link', '<a href="#n"><sup>1</sup></a>'],
+        ['a link styled as superscript', '<a href="#n" style="vertical-align: super">1</a>'],
+    ])('[S3] puts a space on each side of a footnote link: %s', (_what, link) => {
+        expect(readParagraph(buildXhtmlParagraph(`Hello${link} world`))).toBe('Hello 1  world');
+    });
+
+    it('[S3] counts a plain epub:type="noteref", as an HTML-parsed document has', () => {
+        const p = buildParagraph('Hello<a href="#n" epub:type="noteref">1</a> world');
+
+        expect(readParagraph(p)).toBe('Hello 1  world');
+    });
+
+    it.each([
+        ['an ordinary link inside a word', '<a href="#x">O</a>nce', 'Once'],
+        ['a link with no href in a <sup>', 'Hello<sup><a>1</a></sup>', 'Hello1'],
+        ['a noteref with no href', 'Hello<a epub:type="noteref">1</a>', 'Hello1'],
+        ['a <sup> with no link', 'Hello<sup>1</sup>', 'Hello1'],
+        ['a subscript', 'H<sub>2</sub>O', 'H2O'],
+        ['a power', 'x<sup>2</sup>', 'x2'],
+        ['an ordinal', '1<sup>st</sup>', '1st'],
+        ['an epub:type backlink in a <sup>', 'Hello<sup><a href="#r" epub:type="backlink">1</a></sup>', 'Hello1'],
+        ['a role backlink in a <sup>', 'Hello<sup><a href="#r" role="doc-backlink">1</a></sup>', 'Hello1'],
+    ])('[S4] puts no space at %s', (_what, html, text) => {
+        expect(readParagraph(buildXhtmlParagraph(html))).toBe(text);
+    });
+
+    it.each([
+        ['before the gaps', 0, 0],
+        ['after one <br>', 1, 4],
+        ['after two <br>s', 2, 8],
+    ])('[S5] places a tap %s among text nodes that read the same', (_where, index, nodeStart) => {
+        const p = buildParagraph('ha<br>ha<br>ha');
+
+        const block = readBlockAt(listTextNodes(p)[index], 1);
+
+        expect(block).toEqual(new LookupBlockTextEntity('ha  ha  ha', nodeStart + 1, nodeStart));
+    });
+
+    it.each([
+        ['before', 0, 0],
+        ['in', 1, 6],
+        ['after', 2, 9],
+    ])('[S5] places a tap %s the element that makes the gap', (_where, index, nodeStart) => {
+        const p = buildParagraph('Hello<sup><a href="#n">12</a></sup>you<br>all');
+        const nodes = listTextNodes(p);
+
+        const block = readBlockAt(nodes[index], 1);
+
+        expect(block).toEqual(new LookupBlockTextEntity('Hello 12 you  all', nodeStart + 1, nodeStart));
+    });
+
+    it.each([
+        ['first', 0, 0],
+        ['last', 3, 15],
+    ])('[S5] places a tap in the %s text of a block with blocks nested in it', (_where, index, nodeStart) => {
+        const p = buildParagraph('one<ul><li>two</li><li>two</li></ul>one');
+
+        const block = readBlockAt(listTextNodes(p)[index], 2);
+
+        expect(block).toEqual(new LookupBlockTextEntity('one  two  two  one', nodeStart + 2, nodeStart));
+    });
+});
+
+describe('LookupDocumentRepositoryImpl.buildBlockRange after a gap', () => {
+    /** The range over [length] characters from [start] of the block text of [p]. */
+    function buildRangeIn(p: Element, start: number, length: number): Range {
+        const node = listTextNodes(p)[0];
+        return buildLookupDocumentRepository().buildBlockRange(
+            p.ownerDocument,
+            new LookupTextPointEntity(node, 0, node.data),
+            new LookupTextSpanEntity(start, length),
+        );
+    }
+
+    /** Where [range] starts and ends: the text of each container and the offset in it. */
+    function readEnds(range: Range): unknown[] {
+        return [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+    }
+
+    it('[S6] covers a word split over inline elements after a <br>', () => {
+        const p = buildParagraph('Then<br><big>O</big>nce upon');
+        const [, initial, rest] = listTextNodes(p);
+
+        const range = buildRangeIn(p, 6, 4);
+
+        expect(range.toString()).toBe('Once');
+        expect(readEnds(range)).toEqual([initial, 0, rest, 3]);
+    });
+
+    it('[S6] ends a word before a gap at the end of its own text', () => {
+        const p = buildParagraph('roses<br>are');
+        const [roses] = listTextNodes(p);
+
+        expect(readEnds(buildRangeIn(p, 0, 5))).toEqual([roses, 0, roses, 5]);
+    });
+
+    it('[S6] starts a word after a gap at the start of its own text', () => {
+        const p = buildParagraph('roses<br>are');
+        const [, are] = listTextNodes(p);
+
+        expect(readEnds(buildRangeIn(p, 7, 3))).toEqual([are, 0, are, 3]);
+    });
+
+    it('[S6] covers a word after a footnote number', () => {
+        const p = buildParagraph('Hello<sup><a href="#n">1</a></sup>world');
+        const [, , world] = listTextNodes(p);
+
+        expect(readEnds(buildRangeIn(p, 8, 5))).toEqual([world, 0, world, 5]);
     });
 });

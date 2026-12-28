@@ -287,7 +287,7 @@ export class LookupService implements LookupTapListener {
         doc: Document,
         point: LookupTextPointEntity,
     ): LookupFoundWordEntity | null {
-        const block = this._lookupDocumentRepository.readBlockText(doc, point);
+        const block = this._lookupDocumentRepository.readBlockText(point);
         const word = this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
         if (!word) {
             return null;
@@ -315,7 +315,7 @@ export class LookupService implements LookupTapListener {
         if (!word) {
             return null;
         }
-        const { nodeStart } = this._lookupDocumentRepository.readBlockText(doc, point);
+        const { nodeStart } = this._lookupDocumentRepository.readBlockText(point);
         const span = new LookupTextSpanEntity(word.start, word.length);
         return new LookupFoundWordEntity(
             this._toTappedReadingAidWord(word, this._findSentence(doc, point, span)),

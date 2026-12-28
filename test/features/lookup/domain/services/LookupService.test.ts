@@ -1670,6 +1670,76 @@ describe('LookupService: an English word', () => {
         expect(overlayer.add).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+        ['roses', 'Some roses<br>are red.', 5, ['Some'], ['are', 'red']],
+        ['Hello', 'Hello<sup><a href="#n">1</a></sup> there', 0, [], expect.arrayContaining(['there'])],
+    ])('[S7] a tap on "%s" looks up that word alone', (word, html, start, wordsBefore, wordsAfter) => {
+        const { overlayer } = tapInParagraph(html, (p) => p.firstChild as Text, start + 1);
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: word,
+            wordsBefore,
+            wordsAfter,
+        }));
+        expect(readMarkedText(overlayer)).toBe(word);
+    });
+
+    it('[S7] a tap on the enlarged first letter of a word before a <br> looks up that word', () => {
+        const { overlayer } = tapInParagraph(
+            '<big>O</big>nce<br>upon a time.',
+            (p) => p.querySelector('big')!.firstChild as Text,
+            0,
+        );
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'Once',
+            wordsAfter: ['upon', 'a', 'time'],
+        }));
+        expect(readMarkedText(overlayer)).toBe('Once');
+    });
+
+    it('[S7] a phrase the host found across a <br> is marked from word to word', () => {
+        const { overlayer } = tapInParagraph('roses<br>are red', (p) => p.firstChild as Text, 1);
+
+        sendExtent({ wordsAfter: 1 });
+
+        const marked = overlayer.add.mock.lastCall![1] as Range;
+        expect([marked.startContainer.textContent, marked.startOffset]).toEqual(['roses', 0]);
+        expect([marked.endContainer.textContent, marked.endOffset]).toEqual(['are red', 3]);
+    });
+
+    it('[S7] "well-" and "known" on two lines are not the compound "well-known"', () => {
+        const { overlayer } = tapInParagraph('well-<br>known', (p) => p.firstChild as Text, 1);
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'well',
+            compound: '',
+        }));
+        expect(readMarkedText(overlayer)).toBe('well');
+    });
+
+    it.each([
+        ['before', '漢字テスト<br>次', (p: HTMLElement): Text => p.firstChild as Text],
+        ['after', '前<br>漢字テスト', (p: HTMLElement): Text => p.lastChild as Text],
+    ])('[S7] a Chinese character tapped on the line %s a <br> is sent and marked alone', async (_side, html, findTapped) => {
+        const { overlayer } = tapInParagraph(html, findTapped, 1);
+        await settleLookupAsync();
+
+        expect(findWord).toHaveBeenCalledWith('漢字テスト', 1);
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '字', lang: 'zh' }));
+        expect(readMarkedText(overlayer)).toBe('字');
+    });
+
+    it('[S7] a Japanese word tapped on the line after a <br> is sent and marked as found', async () => {
+        findWord.mockResolvedValueOnce(buildJaWord(0, 2, '食べる', 'タベ'));
+
+        const { overlayer } = tapInParagraph('また<br>食べた', (p) => p.lastChild as Text, 0);
+        await settleLookupAsync();
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '食べる', lang: 'ja' }));
+        expect(readMarkedText(overlayer)).toBe('食べ');
+    });
+
     it('a tap after an English word opened the popover closes it', () => {
         const { tapAgain } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
 

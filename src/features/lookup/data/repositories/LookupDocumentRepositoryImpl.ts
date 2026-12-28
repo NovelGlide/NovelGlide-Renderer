@@ -2,6 +2,9 @@ import { BOOK_TEXT_INLINE_TAGS } from '../../../../core/book-text/domain/entitie
 import type {
     BookTextDocumentRepository,
 } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import type {
+    FoliateFootnoteDataSource,
+} from '../../../../core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { LookupBlockTextEntity } from '../../domain/entities/LookupBlockTextEntity';
 import { LookupPointerEntity } from '../../domain/entities/LookupPointerEntity';
@@ -17,9 +20,15 @@ import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
 /** What a `<ruby>` holds beside its characters: their readings, and the brackets around those. */
 const READING_TAGS: ReadonlySet<string> = new Set(['rp', 'rt', 'rtc']);
 
+/** What the block's text has where two pieces of text stand apart. */
+const GAP = ' ';
+
 /** Reads taps, carets and word boxes from a section document's DOM and layout. */
 export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
-    constructor(private readonly _bookTextDocumentRepository: BookTextDocumentRepository) {}
+    constructor(
+        private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
+        private readonly _foliateFootnoteDataSource: FoliateFootnoteDataSource,
+    ) {}
 
     listenTaps(doc: Document, listener: LookupTapListener): void {
         doc.addEventListener('pointerdown', (event) => {
@@ -54,13 +63,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         return new LookupTextPointEntity(node, offset, node.data);
     }
 
-    readBlockText(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity {
-        const range = doc.createRange();
-        range.selectNodeContents(this._findBlock(point));
-        const text = range.toString();
-        range.setEnd(point.node, point.offset);
-        const offset = range.toString().length;
-        return new LookupBlockTextEntity(text, offset, offset - point.offset);
+    readBlockText(point: LookupTextPointEntity): LookupBlockTextEntity {
+        const nodes = this._listBlockTextNodes(this._findBlock(point));
+        const texts = nodes.map((node) => node?.data ?? GAP);
+        const nodeStart = texts.slice(0, nodes.indexOf(point.node)).join('').length;
+        return new LookupBlockTextEntity(texts.join(''), nodeStart + point.offset, nodeStart);
     }
 
     readBlockTextWithoutReadings(
@@ -98,8 +105,8 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         span: LookupTextSpanEntity,
     ): Range {
         const block = this._findBlock(point);
-        const first = this._findBlockCharacter(doc, block, span.start);
-        const last = this._findBlockCharacter(doc, block, span.start + span.length - 1);
+        const first = this._findBlockCharacter(block, span.start);
+        const last = this._findBlockCharacter(block, span.start + span.length - 1);
         const range = doc.createRange();
         range.setStart(first.node, first.offset);
         range.setEnd(last.node, last.offset + 1);
@@ -128,23 +135,48 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     /** Where the character at [index] of [block]'s text is, in the text node that holds it. */
-    private _findBlockCharacter(
-        doc: Document,
-        block: Element,
-        index: number,
-    ): LookupTextPointEntity {
-        // The text nodes in order, as `Range.toString()` joins them in readBlockText.
-        const walker = doc.createTreeWalker(
-            block,
-            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION,
-        );
-        let node = walker.nextNode() as Text;
+    private _findBlockCharacter(block: Element, index: number): LookupTextPointEntity {
+        const nodes = this._listBlockTextNodes(block);
+        const texts = nodes.map((node) => node?.data ?? GAP);
+        let position = 0;
         let offset = index;
-        while (offset >= node.length) {
-            offset -= node.length;
-            node = walker.nextNode() as Text;
+        while (offset >= texts[position].length) {
+            offset -= texts[position].length;
+            position += 1;
         }
-        return new LookupTextPointEntity(node, offset, node.data);
+        // A span starts and ends on a character of a word, never on a gap.
+        return new LookupTextPointEntity(nodes[position] as Text, offset, texts[position]);
+    }
+
+    /**
+     * The text nodes under [parent] in order, with null for a gap: where the
+     * text on the two sides is not one word. There is one on each side of
+     * every element that is not inside a line of text (`<br>`, an image, a
+     * block, a reading), except `<wbr>`, which only allows a line to break, and
+     * of every link to a footnote, whose number follows the word it is about.
+     */
+    private _listBlockTextNodes(parent: Element): readonly (Text | null)[] {
+        return Array.from(parent.childNodes).flatMap((child) => {
+            if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+                return [child as Text];
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE) {
+                return [];
+            }
+            const element = child as Element;
+            const tag = this._readTagOf(element);
+            const nodes = this._listBlockTextNodes(element);
+            if (tag !== 'wbr' && !BOOK_TEXT_INLINE_TAGS.has(tag)) {
+                return [null, ...nodes, null];
+            }
+            if (!element.matches('a[href]')) {
+                return nodes;
+            }
+            this._bookTextDocumentRepository.copyPlainTypeIntoNamespace(element);
+            return this._foliateFootnoteDataSource.isFootnoteReference(element)
+                ? [null, ...nodes, null]
+                : nodes;
+        });
     }
 
     /** The tag of [node] in lower case; that of a text node is `#text`. */
