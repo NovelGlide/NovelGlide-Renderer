@@ -129,9 +129,10 @@ export class ReadingAidService {
     // before the end of. Weak, as above.
     private readonly _annotationByDoc = new WeakMap<Document, Promise<void>>();
 
-    // The readings last drawn on each document's page, so eviction can
-    // target only this section's readings (and the previous page's, on a
-    // page turn), and the read-aloud mark can be told where they are
+    // The readings of each document's page, set as their draw starts and
+    // filled by it: a draw whose record is no longer here isn't wanted any
+    // more. Eviction targets only this section's readings (and the previous
+    // page's, on a page turn), and the read-aloud mark can be told where they are
     // (`findAboveReadingBoxes`). Kept once they are taken off, until the
     // document's next page replaces it: foliate's `remove` of a key it no
     // longer holds does nothing, and a drawing taken off has no box. Weak:
@@ -428,7 +429,9 @@ export class ReadingAidService {
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        const annotation = this._annotateDocAsync(doc, overlayer)
+        const record = new ReadingAidPageDrawRecordEntity([], new Map());
+        this._drawRecordByDoc.set(doc, record);
+        const annotation = this._annotateDocAsync(doc, overlayer, record)
             .catch(() => this._reportAnnotateError());
         this._annotationByDoc.set(doc, annotation);
     }
@@ -637,7 +640,18 @@ export class ReadingAidService {
         this._drawRecordByDoc = new WeakMap();
     }
 
-    private async _annotateDocAsync(doc: Document, overlayer: Overlayer): Promise<void> {
+    /**
+     * Draws the readings of the page in view in [doc] and notes them in
+     * [record]. Draws nothing when [record] is no longer the document's once
+     * the tables are loaded: meanwhile the aid was turned off, the page was
+     * turned or its text was laid out again, and readings drawn now would
+     * belong to a page that is gone, with nothing left to take them off.
+     */
+    private async _annotateDocAsync(
+        doc: Document,
+        overlayer: Overlayer,
+        record: ReadingAidPageDrawRecordEntity,
+    ): Promise<void> {
         // The overlayer (the same layer highlights draw on) is passed in by the
         // caller so this works for any loaded slot, not only the active view.
         const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
@@ -648,15 +662,16 @@ export class ReadingAidService {
         const nodes = this._collectVisibleTextNodes(doc);
         this._pageTextNodesByDoc.set(doc, nodes);
         const isDrawnLate = await this._loadTablesAsync(nodes);
+        if (this._drawRecordByDoc.get(doc) !== record) {
+            return;
+        }
 
-        const ctx = new ReadingAidDrawContextEntity(
+        this._annotateTextNodes(nodes, new ReadingAidDrawContextEntity(
             overlayer,
             writingMode,
-            new ReadingAidPageDrawRecordEntity([], new Map()),
-        );
-        this._annotateTextNodes(nodes, ctx);
+            record,
+        ));
 
-        this._drawRecordByDoc.set(doc, ctx.record);
         for (const onReadingsAdded of this._readingsAddedListeners) {
             onReadingsAdded(doc);
         }

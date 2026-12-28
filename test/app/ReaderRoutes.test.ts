@@ -3308,7 +3308,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     annotate.mockClear();
                     service.annotateActive(bridge.view, preloaded);
 
-                    expect(annotate).toHaveBeenCalledWith(preloaded, overlayer);
+                    expect(annotate).toHaveBeenCalledWith(preloaded, overlayer, expect.anything());
                 }
             );
 
