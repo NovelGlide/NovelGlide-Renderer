@@ -105,22 +105,22 @@ describe('ReadingAidService — reading-aid spacing classes', () => {
         }
     );
 
-    // The book's own indents widen with the characters, only where zhuyin widens them.
+    // Not when the aid is turned on: the read-aloud mark puts back the `style`
+    // attribute it found, which would undo an indent widened after it was drawn.
     it.each([
-        ['horizontal, zhuyin', 'horizontal-tb', 'taiwanZhuyin', true],
-        ['vertical, zhuyin', 'vertical-rl', 'taiwanZhuyin', false],
-        ['horizontal, pinyin', 'horizontal-tb', 'hanyuPinyin', false],
-    ])('aid on, %s: the book\'s own first-line indents widen only under the letter spacing',
-        (_name, writingMode, zhReadingMode, isWidened) => {
-            makeDoc(writingMode);
+        ['reflowed', false, true],
+        ['fixed-layout', true, false],
+    ])('aid off, %s doc loads: its first-line indents are ready to widen: %s → %s',
+        (_name, isFixedLayout, isReady) => {
+            makeDoc('horizontal-tb');
             doc.body.innerHTML = '<p style="text-indent: 2em">a</p>';
+            reader.isFixedLayoutDocument.mockReturnValue(isFixedLayout);
             const service = buildReadingAidService();
-            sendReadingAid({ enabled: true, zhReadingMode, language: 'chinese' });
 
             service.applySpacingOnLoad(doc);
 
             expect(doc.querySelector('p')!.style.getPropertyValue('text-indent').includes('var('))
-                .toBe(isWidened);
+                .toBe(isReady);
         });
 
     it('aid on: a doc loading later reads its own style and gets its classes', () => {

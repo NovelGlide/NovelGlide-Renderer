@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe('ReadingAidDocumentRepositoryImpl.widenFirstLineIndents', () => {
-    it.each(['1em', '2em', '32px', '5%', '1.5rem', '-2em', '0px'])('multiplies an indent of %s', (indent) => {
+    it.each(['1em', '2em', '32px', '5%', '1.5rem', '-2em', '0px', 'calc(1em + 2px)'])('multiplies an indent of %s', (indent) => {
         const doc = buildDocument(`p { text-indent: ${indent}; margin: 1em; }`);
 
         repository.widenFirstLineIndents(doc);
@@ -51,13 +51,23 @@ describe('ReadingAidDocumentRepositoryImpl.widenFirstLineIndents', () => {
         expect(readRuleStyle(doc).getPropertyPriority('text-indent')).toBe('important');
     });
 
-    it('leaves a keyword and a rule with no indent alone', () => {
-        const doc = buildDocument('p { text-indent: inherit; } h1 { margin: 1em; }');
+    it.each(['inherit', '2em hanging', 'each-line 2em', 'calc(2em) hanging'])('leaves %s alone', (indent) => {
+        const doc = buildDocument('p { margin: 0; }');
+        const style = readRuleStyle(doc);
+        jest.spyOn(style, 'getPropertyValue').mockReturnValue(indent);
+        const setProperty = jest.spyOn(style, 'setProperty');
 
         repository.widenFirstLineIndents(doc);
 
-        expect(readRuleStyle(doc, 0).getPropertyValue('text-indent')).toBe('inherit');
-        expect(readRuleStyle(doc, 1).getPropertyValue('text-indent')).toBe('');
+        expect(setProperty).not.toHaveBeenCalled();
+    });
+
+    it('gives no indent to a rule that has none', () => {
+        const doc = buildDocument('h1 { margin: 1em; }');
+
+        repository.widenFirstLineIndents(doc);
+
+        expect(readRuleStyle(doc).getPropertyValue('text-indent')).toBe('');
     });
 
     it('reaches a rule inside `@media`', () => {

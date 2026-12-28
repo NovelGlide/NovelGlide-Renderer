@@ -9,7 +9,10 @@ const CHARACTER_SCALE_VARIABLE = '--reader-zhuyin-character-scale';
 // (`inherit`, `hanging`) can't be multiplied.
 const INDENT_LENGTH_PATTERN = /^(?:[-+.\d]+(?:[a-z]+|%)|(?:calc|min|max|clamp)\(.*\))$/i;
 
-/** Reads a section document's DOM and computed style, and sets its edge reserve. */
+/**
+ * Reads a section document's DOM and computed style, sets its edge reserve and
+ * makes its first-line indents follow the width of a character.
+ */
 export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepository {
     hasBody(doc: Document): boolean {
         return !!doc.body;
@@ -113,7 +116,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
      * off the column.
      */
     private _widenIndent(style: CSSStyleDeclaration): void {
-        const indent = style.getPropertyValue('text-indent').trim();
+        const indent = style.getPropertyValue('text-indent');
         if (!INDENT_LENGTH_PATTERN.test(indent) || indent.includes(CHARACTER_SCALE_VARIABLE)) {
             return;
         }
