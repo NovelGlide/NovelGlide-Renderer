@@ -326,6 +326,8 @@ export class LookupService implements LookupTapListener {
             word.wordsBefore,
             word.wordsAfter,
             sentence,
+            [],
+            [],
         );
     }
 
@@ -346,6 +348,8 @@ export class LookupService implements LookupTapListener {
             [],
             [],
             sentence,
+            word.standardForms,
+            word.interchangeForms,
         );
     }
 

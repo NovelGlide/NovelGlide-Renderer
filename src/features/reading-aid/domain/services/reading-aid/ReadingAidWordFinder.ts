@@ -29,14 +29,21 @@ export class ReadingAidWordFinder {
         offset: number,
     ): ReadingAidWordEntity {
         if (!finder.hasTable) {
-            return this._buildChineseWord(offset, 1, text[offset], []);
+            return this._buildChineseWord(offset, 1, text[offset], [], [], []);
         }
         const match = finder.findToken(text, offset);
         const start = match?.start ?? offset;
         const length = match?.length ?? 1;
         const surface = match?.surface ?? text[offset];
         const readingPerChar = this._findReadingPerChar(finder, surface);
-        return this._buildChineseWord(start, length, surface, readingPerChar);
+        return this._buildChineseWord(
+            start,
+            length,
+            surface,
+            readingPerChar,
+            finder.listStandardForms(surface),
+            finder.listInterchangeForms(surface),
+        );
     }
 
     /**
@@ -70,6 +77,8 @@ export class ReadingAidWordFinder {
         length: number,
         surface: string,
         readingPerChar: string[],
+        standardForms: string[],
+        interchangeForms: string[],
     ): ReadingAidWordEntity {
         return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
@@ -79,6 +88,8 @@ export class ReadingAidWordFinder {
             '',
             readingPerChar,
             [],
+            standardForms,
+            interchangeForms,
         );
     }
 
@@ -132,6 +143,8 @@ export class ReadingAidWordFinder {
             reading,
             [],
             runs,
+            [],
+            [],
         );
     }
 

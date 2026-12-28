@@ -4,6 +4,8 @@ import { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllable
 import { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern';
 import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
+import type { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
+import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
 
 /**
  * Longest-word matching of Chinese text against one reading table, shared by
@@ -29,11 +31,15 @@ import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity'
  * `match` does forward-maximum-matching (FMM): at each Han position it takes
  * the longest table key that prefixes the remaining text, giving that word's
  * per-character syllables; characters with no word match fall back to their
- * default. The matcher knows nothing of the notation: a Finder turns the
+ * default. At each length it tries the book's own spelling first, then the
+ * spellings in standard characters (`ReadingAidZhVariantMapper`), so 什麽 is
+ * read as 什麼. The matcher knows nothing of the notation: a Finder turns the
  * stored syllables into what is drawn. It keeps no table: a Finder keeps the
  * one parsed for it and hands it to each call.
  */
 export class ReadingAidZhWordMatcher {
+    constructor(private readonly _readingAidZhVariantMapper: ReadingAidZhVariantMapper) {}
+
     /**
      * Parse the table text (skips `#` header lines) into a table. Lines are
      * `surface\t本調[\t讀音]`; the optional 3rd field (成語典 read-aloud) goes to
@@ -117,22 +123,26 @@ export class ReadingAidZhWordMatcher {
      * it (`''` for a non-Han / astral / unknown character), and the context of
      * each unit the 一/不 sandhi needs.
      */
-    match(table: ReadingAidZhTableEntity, text: string): ReadingAidZhSyllablesEntity {
+    match(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        text: string,
+    ): ReadingAidZhSyllablesEntity {
         const syllables: string[] = [];
         const metas: ReadingAidToneSandhiEntity[] = [];
         let i = 0;
 
         while (i < text.length) {
-            const matchLen = this._findMatchLength(table, text, i);
-            if (matchLen === 0) {
+            const spelling = this._findMatchedSpelling(table, variants, text, i);
+            if (spelling === '') {
                 // Non-Han, astral half, or unknown char: empty entry, advance one
                 // unit so syllables + metas stay index-aligned 1:1 with the input.
                 syllables.push('');
                 metas.push(new ReadingAidToneSandhiEntity(0, false, false, undefined));
                 i += 1;
             } else {
-                this._pushWord(table, text.slice(i, i + matchLen), syllables, metas);
-                i += matchLen;
+                this._pushWord(table, spelling, syllables, metas);
+                i += spelling.length;
             }
         }
         return new ReadingAidZhSyllablesEntity(syllables, metas);
@@ -144,25 +154,83 @@ export class ReadingAidZhWordMatcher {
     }
 
     /**
-     * The length of the longest table key that prefixes `text[i:]`, down to the
-     * single-char default; 0 for a non-Han (and astral surrogate half), which
-     * never matches the BMP-Han-keyed table, or for a Han char with no entry.
+     * The standard spellings [word], a word `findToken` gave, is looked up by
+     * (什麽: 什麼; 机: 几, 機); none when it is looked up as the book spells it.
      */
-    private _findMatchLength(table: ReadingAidZhTableEntity, text: string, i: number): number {
-        if (!READING_AID_HAN_PATTERN.test(text[i])) {
-            return 0;
+    listStandardForms(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        word: string,
+    ): string[] {
+        if (table.readings.has(word) && !this._readingAidZhVariantMapper.isReadAsStandard(word)) {
+            return [];
         }
-        const span = Math.min(table.maxKeyLength, text.length - i);
-        for (let len = span; len >= 1; len -= 1) {
-            if (table.readings.has(text.slice(i, i + len))) {
-                return len;
-            }
-        }
-        return 0;
+        return this._listStandardKeys(table, variants, word);
+    }
+
+    /** The spellings of [word] in standard characters that [table] has. */
+    private _listStandardKeys(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        word: string,
+    ): string[] {
+        return this._readingAidZhVariantMapper
+            .listStandardSpellings(variants, word)
+            .filter((spelling) => table.readings.has(spelling));
     }
 
     /**
-     * One STORED syllable per char of the matched [surface] (1:1 by construction),
+     * The longest table key that prefixes `text[i:]`, as the table spells it,
+     * down to the single-char default; as long as the text it matches. `''` for
+     * a non-Han (and astral surrogate half), which never matches the
+     * BMP-Han-keyed table, or for a Han char with no entry.
+     */
+    private _findMatchedSpelling(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        text: string,
+        i: number,
+    ): string {
+        if (!READING_AID_HAN_PATTERN.test(text[i])) {
+            return '';
+        }
+        const span = Math.min(table.maxKeyLength, text.length - i);
+        // Most text has no variant near: one check here spares one per length.
+        const hasVariant = this._readingAidZhVariantMapper.hasVariant(variants, text, i, i + span);
+        for (let len = span; len > 1; len -= 1) {
+            const word = text.slice(i, i + len);
+            if (table.readings.has(word)) {
+                return word;
+            }
+            const standardKeys = hasVariant ? this._listStandardKeys(table, variants, word) : [];
+            if (standardKeys.length > 0) {
+                return standardKeys[0];
+            }
+        }
+        return this._findCharSpelling(table, variants, text[i]);
+    }
+
+    /**
+     * The table key [char] is read by when no word covers it: itself, else its
+     * standard character. `''` when it stands for several that read
+     * differently: nothing tells which one the book means.
+     */
+    private _findCharSpelling(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        char: string,
+    ): string {
+        const standardForms = this.listStandardForms(table, variants, char);
+        if (standardForms.length === 0) {
+            return table.readings.has(char) ? char : '';
+        }
+        const readings = new Set(standardForms.map((form) => table.readings.get(form)));
+        return readings.size === 1 ? standardForms[0] : '';
+    }
+
+    /**
+     * One STORED syllable per char of the matched [surface], a key of the table
+     * (1:1 by construction),
      * plus the per-char sandhi context: the word span, whether the whole word is a
      * number word, and this char's 成語典 read-aloud syllable when present.
      */
@@ -203,6 +271,7 @@ export class ReadingAidZhWordMatcher {
      */
     findToken(
         table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
         text: string,
         offset: number,
     ): ReadingAidZhWordMatchEntity | null {
@@ -217,8 +286,8 @@ export class ReadingAidZhWordMatcher {
         // what the overlay segments.
         let i = 0;
         while (i <= offset) {
-            // A Han char with no table entry (matchLen 0) is its own one-unit token.
-            const length = Math.max(this._findMatchLength(table, text, i), 1);
+            // A Han char with no table entry (no spelling) is its own one-unit token.
+            const length = Math.max(this._findMatchedSpelling(table, variants, text, i).length, 1);
             if (offset < i + length) {
                 return new ReadingAidZhWordMatchEntity(i, length, text.slice(i, i + length));
             }

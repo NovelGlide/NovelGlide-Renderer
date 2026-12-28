@@ -1,0 +1,119 @@
+/**
+ * The variant characters (異體字) of a Traditional book: the zhuyin Finder reads
+ * them as their standard ones (正字) and names those for the lookup, with the
+ * committed 教育部 tables; the pinyin Finder leaves them as they are.
+ */
+
+import * as fs from 'fs';
+
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import {
+    FakeReadingDictionaries, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
+} from '../../../../../support/FakeReadingDictionaries';
+import { listReadingsOf } from '../../../../../support/ReadingFinderFixtures';
+import {
+    buildReadingAidPinyinReadingFinder, buildReadingAidWordFinder, buildReadingAidZhuyinReadingFinder,
+} from '../../../../../support/ReadingAidParts';
+import { resolveRepoPath } from '../../../../../support/RepoPath';
+
+function readMap(name: string): string {
+    return fs.readFileSync(resolveRepoPath(`data/reading-map/${name}`), 'utf8');
+}
+
+describe('ReadingAidZhReadingFinder: variant characters', () => {
+    const dictionaries = new FakeReadingDictionaries();
+
+    beforeEach(() => {
+        dictionaries.install();
+        dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
+        dictionaries.serveTable(VARIANT_TABLE_PATH, readMap('taiwan_variant_map.txt'));
+        dictionaries.serveTable(PINYIN_TABLE_PATH, readMap('zhuyin_reading_map.txt'));
+    });
+
+    afterEach(() => {
+        dictionaries.restore();
+        dictionaries.clearTables();
+        dictionaries.fetchMock.mockClear();
+        jest.restoreAllMocks();
+    });
+
+    describe('the zhuyin Finder', () => {
+        let finder: ReadingAidZhReadingFinder;
+
+        beforeEach(async () => {
+            finder = buildReadingAidZhuyinReadingFinder();
+            await finder.loadTableAsync();
+        });
+
+        it.each([
+            ['儍', '傻'], ['偸', '偷'], ['什麽', '什麼'], ['終于', '終於'], ['于是', '於是'],
+            ['嬾', '懶'], ['尙', '尚'], ['台', '臺'], ['万', '萬'], ['洒', '灑'], ['坏', '壞'], ['据', '據'],
+        ])('reads %s as %s, and looks it up by it', (word, standard) => {
+            expect(listReadingsOf(finder, word)).toEqual(listReadingsOf(finder, standard));
+            expect(listReadingsOf(finder, word)).not.toContain('');
+            expect(finder.listStandardForms(word)).toEqual([standard]);
+        });
+
+        it('a word spelled in standard characters is looked up as it is', () => {
+            expect(finder.listStandardForms('什麼')).toEqual([]);
+        });
+
+        it('机 alone stands for two that read the same: that reading, and both to look up', () => {
+            expect(listReadingsOf(finder, '机')).toEqual(['ㄐㄧ']);
+            expect(finder.listStandardForms('机')).toEqual(['几', '機']);
+        });
+
+        it('啚 alone stands for two that read differently: no reading, and both to look up', () => {
+            expect(listReadingsOf(finder, '啚')).toEqual(['']);
+            expect(finder.listStandardForms('啚')).toEqual(['鄙', '圖']);
+        });
+
+        it('in a word, the word decides what 机 stands for', () => {
+            expect(listReadingsOf(finder, '机會')).toEqual(listReadingsOf(finder, '機會'));
+            expect(finder.listStandardForms('机會')).toEqual(['機會']);
+        });
+
+        it.each([['几', 'ㄐㄧ'], ['于', 'ㄩˊ'], ['鈔', 'ㄔㄠ']])(
+            '%s alone keeps its own reading and is looked up as it is', (char, reading) => {
+                expect(listReadingsOf(finder, char)).toEqual([reading]);
+                expect(finder.listStandardForms(char)).toEqual([]);
+            },
+        );
+
+        it('鈔寫 is read and looked up as 抄寫, and 鈔 alone also stands for 抄', () => {
+            expect(finder.listStandardForms('鈔寫')).toEqual(['抄寫']);
+            expect(finder.listInterchangeForms('鈔')).toEqual(['抄']);
+        });
+
+        it('a tapped word keeps the spelling of the book beside its standard one', () => {
+            const word = buildReadingAidWordFinder().findChineseWord(finder, '說什麽', 2);
+            expect(word.start).toBe(1);
+            expect(word.surface).toBe('什麽');
+            expect(word.readingPerChar).toEqual(listReadingsOf(finder, '什麼'));
+            expect(word.standardForms).toEqual(['什麼']);
+            expect(word.interchangeForms).toEqual([]);
+        });
+    });
+
+    it('a variant table that fails to download leaves the readings of standard characters', async () => {
+        dictionaries.clearTables();
+        dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const finder = buildReadingAidZhuyinReadingFinder();
+
+        await finder.loadTableAsync();
+
+        expect(listReadingsOf(finder, '傻')).toEqual(['ㄕㄚˇ']);
+        expect(listReadingsOf(finder, '儍')).toEqual(['']);
+        expect(error).toHaveBeenCalledTimes(1);
+    });
+
+    it('the pinyin Finder loads no variants and names no other form', async () => {
+        const finder = buildReadingAidPinyinReadingFinder();
+        await finder.loadTableAsync();
+
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
+        expect(finder.listStandardForms('台')).toEqual([]);
+        expect(finder.listInterchangeForms('鈔')).toEqual([]);
+    });
+});

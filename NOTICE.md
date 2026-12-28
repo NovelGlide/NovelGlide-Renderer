@@ -13,6 +13,7 @@ next to the data they cover, the licence texts of the bundled packages into
 | mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary in `dist/dict/` | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/dict/NOTICE-kuromoji.md` |
 | `zhuyin_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-SA 4.0 (derived from CC-CEDICT; pinyin-pro, MIT, used at build time) | `data/reading-map/NOTICE-zhuyin_reading_map.md` |
 | `taiwan_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-ND 3.0 TW (three dictionaries of the Ministry of Education, R.O.C.; format conversion only) | `data/reading-map/NOTICE-taiwan_reading_map.md` |
+| `taiwan_variant_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-ND 3.0 TW (a dictionary of the Ministry of Education, R.O.C.; format conversion only) | `data/reading-map/NOTICE-taiwan_variant_map.md` |
 | awilix | npm dependency, bundled | MIT | `node_modules/awilix/LICENSE.md` |
 | zod | npm dependency, bundled | MIT | `node_modules/zod/LICENSE` |
 | core-js | npm dependency, bundled (the polyfills the build adds for iOS 15; CLAUDE.md #44) | MIT | `node_modules/core-js/LICENSE` |
@@ -21,7 +22,7 @@ next to the data they cover, the licence texts of the bundled packages into
 | doublearray | npm dependency of kuromoji, bundled | MIT | `node_modules/doublearray/LICENSE.txt` |
 | fflate | npm dependency of kuromoji, bundled | MIT | `node_modules/fflate/LICENSE` |
 
-The two reading maps and the kuromoji dictionary are data files. Anyone who
+The two reading maps, the variant map and the kuromoji dictionary are data files. Anyone who
 redistributes `dist/dict/` must keep these notices with the files. The
 build and test tools in `devDependencies` are not part of the bundle and keep
 their own licences.

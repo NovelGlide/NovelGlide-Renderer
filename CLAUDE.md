@@ -63,7 +63,10 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
-- The two Chinese reading maps under `data/reading-map/` are committed inputs.
+- The two Chinese reading maps and the variant-character map (異體字 → 正字, for
+  zhuyin and lookup in Traditional books) under `data/reading-map/` are
+  committed inputs. A pair the last one lacks goes in
+  `ReadingAidZhVariantMapper`, never in the file (its licence allows no edits).
   They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
   fetched lazily only for CJK books. Each keeps its own licence (see
