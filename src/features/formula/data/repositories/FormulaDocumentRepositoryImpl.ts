@@ -13,7 +13,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const PAGE_ATTRIBUTES = ['class', 'style', 'mathsize'];
 
 /** The variables a drawing sets, at the end of an element's style. */
-const DRAWING_VARIABLES = /(?:; )?--reader-formula-image:[^]*$/;
+const DRAWING_VARIABLES = /; --reader-formula-image:[^]*/;
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
@@ -54,7 +54,7 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
     findFormulas(doc: Document): Element[] {
         return Array.from(doc.getElementsByTagNameNS(MATHML_NAMESPACE, 'math'))
             .filter((formula) => formula.childElementCount > 0
-                || (formula.textContent ?? '').trim() !== '');
+                || formula.textContent!.trim() !== '');
     }
 
     readSource(formula: Element): string {

@@ -106,7 +106,7 @@ export class FormulaElementaryMathDataSource {
         for (const group of Array.from(root.querySelectorAll('msgroup'))) {
             Array.from(group.children).forEach((child) => LOOK_ATTRIBUTES
                 .filter((name) => group.hasAttribute(name) && !child.hasAttribute(name))
-                .forEach((name) => child.setAttribute(name, group.getAttribute(name) ?? '')));
+                .forEach((name) => child.setAttribute(name, group.getAttribute(name)!)));
         }
     }
 
@@ -143,10 +143,9 @@ export class FormulaElementaryMathDataSource {
     /** Whether all that stands in [table]'s column [index] is [width] em wide, lines aside. */
     private _isColumnOf(table: Element, index: number, width: number): boolean {
         const widths = Array.from(table.children)
-            .map((row) => row.children[index])
-            .filter((cell) => cell !== undefined && cell.firstElementChild !== null
-                && cell.textContent !== LINE_CHARACTER)
-            .map((cell) => cell.firstElementChild?.getAttribute('width'));
+            .flatMap((row) => Array.from(row.children[index]?.children ?? []))
+            .filter((content) => content.textContent !== LINE_CHARACTER)
+            .map((content) => content.getAttribute('width'));
         return widths.length > 0 && widths.every((own) => own === `${width}em`);
     }
 
@@ -167,34 +166,41 @@ export class FormulaElementaryMathDataSource {
         const rooms = rows.map((_, index) => (
             operatorIndexes.includes(index) ? this._measureOperatorRoom(rows, index) : 0
         ));
-        return rows.map((row, index) => {
+        // The last operator above the row the loop is at.
+        let operatorIndex: number | null = null;
+        const movedRows: FormulaColumnRowEntity[] = [];
+        for (const [index, row] of rows.entries()) {
+            if (operatorIndexes.includes(index)) {
+                operatorIndex = index;
+            }
             if (row.lineSpacings === null) {
-                return this._widenRow(row, 1, rooms[index], () => this._create('mtd'));
+                movedRows.push(this._widenRow(row, 1, rooms[index], () => this._create('mtd')));
+            } else if (operatorIndex === null
+                // Always so for a line across the table, which counts no cells.
+                || row.cellsBefore! < unmovedRows[operatorIndex].cellsBefore!) {
+                movedRows.push(row);
+            } else {
+                const operatorColumn = rows[operatorIndex].cellsBefore! + rooms[operatorIndex];
+                movedRows.push(this._widenRow(
+                    row,
+                    0,
+                    Math.max(0, operatorColumn - row.cellsBefore!),
+                    () => this._buildLineCell(LINE_OFFSET),
+                ));
             }
-            const operatorIndex = operatorIndexes.filter((above) => above < index).pop();
-            if (operatorIndex === undefined || row.cellsBefore === null
-                || row.cellsBefore < unmovedRows[operatorIndex].cellsBefore!) {
-                return row;
-            }
-            const operatorColumn = rows[operatorIndex].cellsBefore! + rooms[operatorIndex];
-            return this._widenRow(
-                row,
-                0,
-                Math.max(0, operatorColumn - row.cellsBefore),
-                () => this._buildLineCell(LINE_OFFSET),
-            );
-        });
+        }
+        return movedRows;
     }
 
     /** [row] without the empty cells a book puts between its operator and its number. */
     private _removeRoomAfterOperator(row: FormulaColumnRowEntity): FormulaColumnRowEntity {
-        const room = row.cells.slice(1).findIndex((cell) => cell.firstChild !== null);
-        return room > 0
-            ? row.replaceCells(
-                [row.cells[0], ...row.cells.slice(room + 1)],
-                row.cellsBefore! - room,
-            )
-            : row;
+        const room = Math.max(
+            0, row.cells.slice(1).findIndex((cell) => cell.firstChild !== null),
+        );
+        return row.replaceCells(
+            [row.cells[0], ...row.cells.slice(room + 1)],
+            row.cellsBefore! - room,
+        );
     }
 
     /** How many columns the operator of the row at [index] has to move to the left. */
@@ -211,7 +217,7 @@ export class FormulaElementaryMathDataSource {
         count: number,
         createCell: () => Element,
     ): FormulaColumnRowEntity {
-        return count === 0 ? row : row.replaceCells([
+        return row.replaceCells([
             ...row.cells.slice(0, start),
             ...Array.from({ length: count }, createCell),
             ...row.cells.slice(start),
@@ -226,8 +232,8 @@ export class FormulaElementaryMathDataSource {
         const rowsAbove = rows.slice(0, index).reverse();
         const rowsBelow = rows.slice(index);
         return [rowsAbove, rowsBelow].flatMap((side) => {
-            const end = side.findIndex(({ lineSpacings }) => lineSpacings !== null);
-            return side.slice(0, end < 0 ? side.length : end);
+            const isLine = side.map(({ lineSpacings }) => lineSpacings !== null);
+            return side.filter((_, at) => !isLine.slice(0, at + 1).includes(true));
         }).filter(({ carries }) => carries === null);
     }
 
@@ -243,9 +249,8 @@ export class FormulaElementaryMathDataSource {
             && this._isOperatorFirst(rows[index]);
     }
 
-    private _isOperatorFirst({ carries, cells }: FormulaColumnRowEntity): boolean {
-        return carries === null && cells[0]?.firstElementChild?.localName === 'mo'
-            && cells.length > 1;
+    private _isOperatorFirst({ cells }: FormulaColumnRowEntity): boolean {
+        return cells.length > 1 && cells[0].firstElementChild?.localName === 'mo';
     }
 
     /** The room between each of [rows] and the next. */
@@ -295,7 +300,7 @@ export class FormulaElementaryMathDataSource {
         let pointAt: number | null = null;
         for (const item of items) {
             if (item.localName === 'mn' && item.childElementCount === 0) {
-                const digits = [...(item.textContent ?? '').replace(/\s/g, '')];
+                const digits = [...item.textContent!.replace(/\s/g, '')];
                 const point = digits.indexOf(decimalPoint);
                 pointAt ??= cells.length + (point < 0 ? digits.length : point);
                 cells.push(...digits.map((digit, index) => (
@@ -461,7 +466,7 @@ export class FormulaElementaryMathDataSource {
         if (dividend === undefined) {
             return division.cloneNode(true) as Element;
         }
-        const style = division.getAttribute('longdivstyle') ?? 'lefttop';
+        const style = division.getAttribute('longdivstyle');
         const table = this._buildTable(division, [
             ...this._listDivisionHead(style, divisor, quotient, dividend),
             ...steps,
@@ -489,6 +494,7 @@ export class FormulaElementaryMathDataSource {
                 this._createGap(),
                 this._enclose(table, 'left'),
             ]);
+        case null:
         default:
             return table;
         }
@@ -496,14 +502,14 @@ export class FormulaElementaryMathDataSource {
 
     /** The rows over a division's working: the dividend and what [style] puts around it. */
     private _listDivisionHead(
-        style: string,
+        style: string | null,
         divisor: Element,
         quotient: Element,
         dividend: Element,
     ): Element[] {
         // One cell however many digits it has, so the dividend's columns are the working's.
         const oneCell = this._create('mrow', [divisor.cloneNode(true)]);
-        const { length } = (dividend.textContent ?? '').replace(/\s/g, '');
+        const { length } = dividend.textContent!.replace(/\s/g, '');
         switch (style) {
         case 'left)(right':
             return [this._createRow([oneCell, ')', dividend, '(', quotient])];
@@ -530,7 +536,7 @@ export class FormulaElementaryMathDataSource {
                     dividend,
                     // It stands where the quotient above has its point and decimals.
                     this._pad(this._enclose(oneCell, 'left bottom'), POINT_WIDTH, 0),
-                    ...this._createRoom((divisor.textContent ?? '').length + 1),
+                    ...this._createRoom(divisor.textContent!.length + 1),
                 ]),
             ];
         case 'stackedleftlinetop':
@@ -539,6 +545,8 @@ export class FormulaElementaryMathDataSource {
                 this._createTopLine(length, 1),
                 this._createRow([this._enclose(oneCell, 'bottom right'), dividend]),
             ];
+        // `lefttop`, also when none is named.
+        case null:
         default:
             return [
                 quotient,
@@ -669,7 +677,7 @@ export class FormulaElementaryMathDataSource {
     }
 
     private _readInteger(element: Element, name: string): number {
-        return this._limit(Number.parseInt(element.getAttribute(name) ?? '', 10) || 0);
+        return this._limit(Number.parseInt(element.getAttribute(name)!, 10) || 0);
     }
 
     private _limit(columns: number): number {
@@ -678,9 +686,8 @@ export class FormulaElementaryMathDataSource {
 
     private _copyLook(from: Element | null, to: Element): void {
         for (const name of LOOK_ATTRIBUTES) {
-            const value = from?.getAttribute(name);
-            if (value !== null && value !== undefined) {
-                to.setAttribute(name, value);
+            if (from?.hasAttribute(name)) {
+                to.setAttribute(name, from.getAttribute(name)!);
             }
         }
     }

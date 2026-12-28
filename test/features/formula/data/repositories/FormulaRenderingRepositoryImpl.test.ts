@@ -8,12 +8,19 @@ const DRAWING = new FormulaDrawingEntity('<svg/>', 1, 2, 0.5, null);
 describe('FormulaRenderingRepositoryImpl', () => {
     let repository: FormulaRenderingRepositoryImpl;
 
+    /** What a listener of the worker threw: jsdom hands it to the window. */
+    const onUncaught = jest.fn((event: ErrorEvent) => event.preventDefault());
+
     beforeEach(() => {
         FakeWorker.install();
+        onUncaught.mockClear();
+        window.addEventListener('error', onUncaught);
         repository = new FormulaRenderingRepositoryImpl();
     });
 
     afterEach(() => {
+        window.removeEventListener('error', onUncaught);
+        expect(onUncaught).not.toHaveBeenCalled();
         FakeWorker.uninstall();
         jest.restoreAllMocks();
     });
@@ -52,8 +59,36 @@ describe('FormulaRenderingRepositoryImpl', () => {
 
         expect(requests.map((request) => request.sources))
             .toEqual([sources.slice(0, 25), sources.slice(25, 50), sources.slice(50)]);
-        requests.forEach((request) => worker.reply({ ...request, drawings: request.sources.map(() => DRAWING) }));
+        const onDrawn = jest.fn();
+        draw.then(onDrawn, onDrawn);
+        const reply = (request: { sources: string[] }) => worker.reply({
+            ...request, drawings: request.sources.map(() => DRAWING),
+        });
+
+        reply(requests[0]);
+        reply(requests[1]);
+        await Promise.resolve();
+        expect(onDrawn).not.toHaveBeenCalled();
+        reply(requests[2]);
         expect([...(await draw).keys()]).toEqual(sources);
+    });
+
+    it('asks no more than it needs to', () => {
+        void repository.drawAsync(Array.from({ length: 25 }, (_, index) => `${index}`));
+
+        expect(FakeWorker.started[0].postMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('a worker that has failed is heard no more', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const draw = repository.drawAsync(['a']);
+        const [failed] = FakeWorker.started;
+        failed.fail('first');
+        failed.fail('second');
+        const drawings = await draw;
+        failed.reply({ id: 1, sources: ['a'], drawings: [DRAWING] });
+
+        expect([...drawings]).toEqual([]);
     });
 
     it('a worker that fails ends every draw with what it has, and the next one starts a new worker', async () => {

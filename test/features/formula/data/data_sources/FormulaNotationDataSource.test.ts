@@ -32,6 +32,14 @@ describe('FormulaNotationDataSource', () => {
         expect(rewrite(`<semantics><mi>y</mi>${presentation}</semantics>`)).toBe('<semantics><mi>y</mi></semantics>');
     });
 
+    it.each([
+        'apply', 'bind', 'ci', 'cn', 'csymbol', 'cerror', 'piecewise', 'set', 'list', 'vector', 'matrix', 'interval', 'lambda',
+    ])('%s says what a formula means', (name) => {
+        expect(rewrite(
+            `<semantics><${name}/><annotation-xml encoding="MathML-Presentation"><mi>x</mi></annotation-xml></semantics>`,
+        )).toBe('<semantics><mrow><mi>x</mi></mrow></semantics>');
+    });
+
     it('semantics with the meaning alone, or empty, stays for MathJax to refuse', () => {
         expect(rewrite('<semantics><ci>x</ci></semantics><semantics/>')).toBe('<semantics><ci>x</ci></semantics><semantics/>');
     });
@@ -67,6 +75,15 @@ describe('FormulaNotationDataSource', () => {
             `<mtable side="${side}"><mlabeledtr><mtd>(1)</mtd><mtd>a</mtd></mlabeledtr><mtr><mtd>b</mtd></mtr></mtable>`,
         )).toBe(
             `<mtable side="${side}"><mtr><mtd>(1)</mtd><mtd>a</mtd></mtr><mtr><mtd/><mtd>b</mtd></mtr></mtable>`,
+        );
+    });
+
+    it('the longest row may be one with a label, and side="right" is the right', () => {
+        expect(rewrite(
+            '<mtable side="right"><mlabeledtr><mtd>(1)</mtd><mtd>a</mtd><mtd>b</mtd></mlabeledtr><mtr><mtd>c</mtd></mtr></mtable>',
+        )).toBe(
+            '<mtable side="right"><mtr><mtd>a</mtd><mtd>b</mtd><mtd>(1)</mtd></mtr>'
+            + '<mtr><mtd>c</mtd><mtd/><mtd/></mtr></mtable>',
         );
     });
 

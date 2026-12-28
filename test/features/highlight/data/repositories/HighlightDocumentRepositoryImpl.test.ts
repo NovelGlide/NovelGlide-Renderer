@@ -335,6 +335,25 @@ describe('HighlightDocumentRepositoryImpl', () => {
             jest.restoreAllMocks();
         });
 
+        it('a formula before or after the range changes nothing', () => {
+            const doc = buildFrameDocument(`<p>${FORMULA}前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.setStart(doc.querySelector('p')!.childNodes[1], 1);
+            range.setEnd(doc.querySelector('p')!.childNodes[1], 2);
+            // Its container is the paragraph, so both formulas are looked at.
+            range.setEndBefore(doc.querySelector('p')!.lastChild!);
+
+            expect(drawPieces(doc, range)).toEqual(['面']);
+        });
+
+        it('the children of a formula: nothing', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.selectNodeContents(doc.querySelector('math')!);
+
+            expect(drawPieces(doc, range)).toEqual([]);
+        });
+
         it('across formulas: the text before, between and after them', () => {
             const doc = buildFrameDocument(`<p>前面${FORMULA}中間<b>${FORMULA}</b>後面</p><p>${FORMULA}別段</p>`);
             const range = doc.createRange();

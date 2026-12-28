@@ -95,6 +95,12 @@ describe('FormulaService', () => {
         expect(drawAsync).toHaveBeenCalledTimes(1);
     });
 
+    it('shows no text until the host has sent one', async () => {
+        const text = await service.onSectionTextLoadedAsync(buildSection(buildFormula('bad')), XHTML);
+
+        expect(listShown(text)).toEqual(['text:']);
+    });
+
     it('asks only for the formulas it has not drawn yet', async () => {
         await service.onSectionTextLoadedAsync(buildSection(buildFormula('a')), XHTML);
         const text = await service.onSectionTextLoadedAsync(
@@ -163,12 +169,25 @@ describe('FormulaService', () => {
 
 
         it('draws those a stylesheet may colour, and leaves one that can\'t be drawn as it is', async () => {
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             service.redrawStyledFormulas(document);
             await flushAsync();
 
+            expect(error).not.toHaveBeenCalled();
             const shown = Array.from(document.querySelectorAll('math')).map((formula) => formula.getAttribute('style'));
             expect(drawAsync.mock.calls.map(([sources]) => sources.map(readName))).toEqual([['a', 'bad']]);
             expect(shown).toEqual([expect.stringContaining('svg+xml,a"'), null, null]);
+        });
+
+        it('a document that can\'t be read is reported', async () => {
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const failure = new Error('gone');
+            jest.spyOn(window, 'getComputedStyle').mockImplementation(() => { throw failure; });
+
+            service.redrawStyledFormulas(document);
+            await flushAsync();
+
+            expect(error.mock.calls).toEqual([[failure]]);
         });
 
         it('a failure is reported', async () => {

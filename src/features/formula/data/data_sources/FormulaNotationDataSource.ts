@@ -39,16 +39,16 @@ export class FormulaNotationDataSource {
         for (const element of [root, ...Array.from(root.querySelectorAll('*'))]) {
             Array.from(element.childNodes)
                 .filter((node) => node.nodeType === Node.CDATA_SECTION_NODE)
-                .forEach((node) => node.replaceWith(node.textContent ?? ''));
+                .forEach((node) => node.replaceWith(node.textContent!));
         }
     }
 
     /** `semantics` that leads with the meaning shows the form noted beside it. */
     private _showPresentations(root: Element): void {
         for (const semantics of Array.from(root.querySelectorAll('semantics'))) {
-            const shown = semantics.firstElementChild;
             const presentation = semantics.querySelector(PRESENTATION_SELECTOR);
-            if (shown !== null && presentation !== null && CONTENT_ELEMENTS.has(shown.localName)) {
+            const shown = semantics.firstElementChild!;
+            if (presentation !== null && CONTENT_ELEMENTS.has(shown.localName)) {
                 shown.replaceWith(this._create('mrow', Array.from(presentation.childNodes)));
             }
         }
@@ -56,8 +56,8 @@ export class FormulaNotationDataSource {
 
     /** `maction` shows one of its children; no tap on the picture could show another. */
     private _replaceActions(root: Element): void {
-        // From the inside out: an action may stand in another.
-        for (const action of Array.from(root.querySelectorAll('maction')).reverse()) {
+        // An action in another is still found where it was put.
+        for (const action of Array.from(root.querySelectorAll('maction'))) {
             const selection = Number(action.getAttribute('selection') ?? 1);
             const shown = action.children[selection - 1] ?? action.firstElementChild;
             action.replaceWith(...[shown].filter((child) => child !== null));

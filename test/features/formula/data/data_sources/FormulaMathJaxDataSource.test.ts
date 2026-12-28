@@ -56,6 +56,13 @@ describe('FormulaMathJaxDataSource', () => {
         expect(drawing.depth).toBeLessThan(drawing.height);
     });
 
+    it('a long formula in a line of text is one picture with all of it', () => {
+        const drawing = draw(Array.from({ length: 60 }, () => '<mi>x</mi><mo>+</mo>').join(''))!;
+
+        expect(drawing.svg.match(/<use/g)).toHaveLength(120);
+        expect(drawing.width).toBeGreaterThan(60);
+    });
+
     it('draws the brackets of mfenced', () => {
         const count = (drawing: FormulaDrawingEntity | null): number => drawing!.svg.match(/<use/g)!.length;
 
@@ -102,11 +109,27 @@ describe('FormulaMathJaxDataSource', () => {
             expect(kept.getAttribute('fill')).toBe('white');
             expect(cut.getAttribute('fill')).toBe('black');
             expect(cut.querySelectorAll('[fill="none"]')).toHaveLength(1);
+            // Both reach over the whole picture.
+            const box = colors.getAttribute('viewBox')!.split(' ');
+            for (const part of [mask, kept]) {
+                expect(['x', 'y', 'width', 'height'].map((name) => part.getAttribute(name))).toEqual(box);
+            }
+            expect(mask.getAttribute('maskUnits')).toBe('userSpaceOnUse');
+            expect(backgrounds.querySelectorAll('g[fill="none"][stroke="none"]')).toHaveLength(2);
             const [rect] = Array.from(backgrounds.querySelectorAll('rect'));
             expect([rect.getAttribute('fill'), rect.getAttribute('stroke'), rect.getAttribute('stroke-width')])
                 .toEqual(['yellow', 'yellow', '50']);
             expect([mask, bleed, glyphs].flatMap((part) => Array.from(part.querySelectorAll('[fill="yellow"]')))).toEqual([]);
         });
+    });
+
+    it('a background alone is a colour, and the line of a fraction is no background', () => {
+        expect(draw('<mi mathbackground="yellow">x</mi>')!.colorsSvg).toContain('fill="yellow"');
+        const fraction = '<mfrac><mi>a</mi><mi>b</mi></mfrac>';
+
+        expect(draw(fraction)!.colorsSvg).toBeNull();
+        // Its line, in the wider copy and in the glyphs, and the mask's own.
+        expect(draw(`<mstyle mathcolor="red">${fraction}</mstyle>`)!.colorsSvg!.match(/<rect/g)).toHaveLength(5);
     });
 
     it('loads a font file the first time a formula needs it, and not again', () => {

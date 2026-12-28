@@ -24,11 +24,11 @@ describe('FormulaDocumentRepositoryImpl', () => {
 
     it('findFormulas: every math that holds something, and none of another namespace', () => {
         const doc = parse(
-            `<math xmlns="${MATHML}" id="a"><mi>x</mi></math><math xmlns="${MATHML}"/>`
+            `<math xmlns="${MATHML}" id="a"><mi>x</mi></math><math xmlns="${MATHML}"/><math xmlns="${MATHML}" id="space"><mspace/></math>`
             + `<math xmlns="${MATHML}"> </math><math xmlns="${MATHML}" id="text">1/2</math><math id="html"><i>x</i></math><m:math id="b"><m:mi>y</m:mi></m:math>`,
         );
 
-        expect(repository.findFormulas(doc).map((formula) => formula.id)).toEqual(['a', 'text', 'b']);
+        expect(repository.findFormulas(doc).map((formula) => formula.id)).toEqual(['a', 'space', 'text', 'b']);
     });
 
     // A WebKit section is read as HTML, which knows no prefixes (CLAUDE.md #17).
@@ -51,7 +51,27 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(html.getElementsByTagNameNS(MATHML, 'math')).toHaveLength(2);
     });
 
+    it('only what has a prefix is written anew, and only that prefix goes', () => {
+        const createElementNS = jest.spyOn(Document.prototype, 'createElementNS');
+        const text = `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:e="urn:e"><body><p title="${MATHML}">a</p>`
+            + `<math xmlns="${MATHML}"><mi>x</mi></math></body></html>`;
+
+        expect(repository.serializeDocument(repository.parseDocument(text, XHTML)!)).toBe(text);
+        expect(createElementNS).not.toHaveBeenCalled();
+        createElementNS.mockRestore();
+    });
+
     describe('readSource', () => {
+        it('leaves out the size the page gives the formula, and has sums as tables', () => {
+            const [formula] = repository.findFormulas(parse(
+                `<math xmlns="${MATHML}" mathsize="big" dir="rtl"><mstack><mn>1</mn></mstack></math>`,
+            ));
+            const source = repository.readSource(formula);
+
+            expect(source).toContain(`<math xmlns="${MATHML}" dir="rtl"><mtable`);
+            expect(source).not.toContain('mstack');
+        });
+
         it('leaves out annotations, HTML elements and ids, and leaves the formula as it is', () => {
             const doc = parse(
                 `<math xmlns="${MATHML}" id="f"><semantics><mrow id="r"><mtext>if <b xmlns="http://www.w3.org/1999/xhtml"><i>x</i> y</b></mtext></mrow>`
@@ -94,6 +114,14 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(style.getPropertyValue('--reader-formula-height')).toBe('1.5em');
         expect(style.getPropertyValue('--reader-formula-depth')).toBe('-0.25em');
         expect(formula.innerHTML).toBe(`<mi xmlns="${MATHML}">x</mi>`);
+    });
+
+    it('applyDrawing on a formula with no style sets only its own', () => {
+        const [formula] = repository.findFormulas(parse(`<math xmlns="${MATHML}"><mi>x</mi></math>`));
+
+        repository.applyDrawing(formula, new FormulaDrawingEntity('<svg/>', 1, 1, 0, null));
+
+        expect(formula.getAttribute('style')).toMatch(/^; --reader-formula-image: /);
     });
 
     it('applyDrawing on a formula with a drawing replaces it, colours and all', () => {

@@ -6,8 +6,6 @@ export class FormulaPendingDrawEntity {
     readonly drawingsBySource: Map<string, FormulaDrawingEntity | null> = new Map();
 
     constructor(
-        readonly sources: readonly string[],
-
         /** Ends the wait with the drawings there are. */
         readonly finish: (drawings: ReadonlyMap<string, FormulaDrawingEntity | null>) => void,
     ) {}

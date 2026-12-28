@@ -34,7 +34,7 @@ export class FormulaRenderingRepositoryImpl implements FormulaRenderingRepositor
         const drawings = await new Promise<ReadonlyMap<string, FormulaDrawingEntity | null>>(
             (resolve) => {
                 timer = window.setTimeout(() => this._stopWorker('it took too long'), DRAW_TIMEOUT);
-                const draw = new FormulaPendingDrawEntity(sources, resolve);
+                const draw = new FormulaPendingDrawEntity(resolve);
                 for (let start = 0; start < sources.length; start += BATCH_SIZE) {
                     this._lastRequestId += 1;
                     this._pendingDrawsById.set(this._lastRequestId, draw);
@@ -62,7 +62,7 @@ export class FormulaRenderingRepositoryImpl implements FormulaRenderingRepositor
         }
         this._pendingDrawsById.delete(id);
         sources.forEach((source, index) => draw.drawingsBySource.set(source, drawings[index]));
-        if (draw.drawingsBySource.size === draw.sources.length) {
+        if (![...this._pendingDrawsById.values()].includes(draw)) {
             draw.finish(draw.drawingsBySource);
         }
     }

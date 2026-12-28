@@ -32,6 +32,7 @@ describe('FormulaElementaryMathDataSource', () => {
     it('numbers with a decimal point line up on it, the character the stack names', () => {
         expect(rewriteRows('<mstack><mn>12.5</mn><mn>3</mn><mn>0.25</mn></mstack>'))
             .toEqual(['1|2|.|5', '~|3', '~|0|.|2|5']);
+        expect(rewriteRows('<mstack><mn>1.2</mn><mn>.5</mn></mstack>')).toEqual(['1|.|2', '~|.|5']);
         expect(rewriteRows('<mstack decimalpoint=","><mn>1,5</mn><mn>12</mn></mstack>'))
             .toEqual(['~|1|,|5', '1|2']);
     });
@@ -71,6 +72,28 @@ describe('FormulaElementaryMathDataSource', () => {
         expect(rewriteRows(
             '<mstack><mn>12345</mn><msline/><mn>12</mn><msrow><mo>×</mo><mn>9</mn></msrow><msline/><mn>108</mn></mstack>',
         )).toEqual(['1|2|3|4|5', '_|_|_|_|_', '~|~|~|1|2', '~|~|×|~|9', '_|_|_|_|_', '~|~|1|0|8']);
+    });
+
+    it('a line is widened for the operator above it, not for one below', () => {
+        expect(rewriteRows(
+            '<mstack><mn>1</mn><msline length="2"/><mn>123</mn><msrow><mo>+</mo><mn>4</mn></msrow><msline/></mstack>',
+        )).toEqual(['~|~|~|1', '~|~|_|_', '~|1|2|3', '+|~|~|4', '_|_|_|_']);
+    });
+
+    it('carries count for no number, and part no operator from what it works on', () => {
+        expect(rewriteRows(
+            '<mstack><mn>99</mn><mscarries><mn>1</mn><none/><none/></mscarries><msrow><mo>+</mo><mn>1</mn></msrow></mstack>',
+        )).toEqual(['~|9|9', '1|~|~', '+|~|1']);
+        // Under a line, carries or not, a sign is the number's own.
+        expect(rewriteRows(
+            '<mstack><mn>5</mn><msline/><mscarries><mn>1</mn></mscarries><msrow><mo>−</mo><mn>7</mn></msrow><mn>123</mn></mstack>',
+        )).toEqual(['~|~|5', '_|_|_', '~|~|1', '~|−|7', '1|2|3']);
+    });
+
+    it('a row with nothing in it, or nothing after its operator, is no number', () => {
+        expect(rewriteRows('<mstack><mn>12</mn><msrow position="1"/><msrow><none/><mn>3</mn></msrow><msrow><mo>+</mo><mn>4</mn></msrow></mstack>'))
+            .toEqual(['~|1|2', '~|~', '~|~|3', '+|~|4']);
+        expect(rewriteRows('<mstack><mn>12</mn><msrow><mo>+</mo><none/></msrow></mstack>')).toEqual(['~|1|2', '+|~|~']);
     });
 
     it('a line of a set length that reached the operator still does, and a shorter one keeps its length', () => {
@@ -115,6 +138,7 @@ describe('FormulaElementaryMathDataSource', () => {
     });
 
     it('what is no plain number takes one cell', () => {
+        expect(rewriteRows('<mstack><mn><mi>12</mi></mn><mn>3</mn></mstack>')).toEqual(['12', '3']);
         expect(rewriteRows('<mstack><msrow><mi>ab</mi><mn>1</mn></msrow><mrow><mn>23</mn></mrow></mstack>'))
             .toEqual(['ab|1', '~|23']);
     });
@@ -146,6 +170,14 @@ describe('FormulaElementaryMathDataSource', () => {
             .map((line) => line.getAttribute('minsize'));
 
         expect(readSizes('<mstack><mn>1.2</mn><msline/></mstack>')).toEqual(['1.07em', '0.67em']);
+        // A shorter row, or one with nothing there, changes nothing.
+        expect(readSizes('<mstack><mn>1.2</mn><mn>.5</mn><mn>3</mn><msline/></mstack>')).toEqual(['1.07em', '0.67em']);
+        // Not where the line ends or starts at the point, nor past every number.
+        expect(readSizes('<mstack><mn>1.2</mn><msline length="1"/></mstack>')).toEqual(['0.67em']);
+        expect(readSizes('<mstack><mn>1.2</mn><msline length="1" position="-1"/></mstack>')).toEqual(['0.67em']);
+        expect(readSizes('<mstack><mn>1</mn><msline length="3"/></mstack>')).toEqual(['0.67em', '0.67em', '0.67em']);
+        // Nor in a column that holds digits and points.
+        expect(readSizes('<mstack stackalign="right"><mn>1.2</mn><mn>345</mn><msline/></mstack>')).toEqual(['0.67em', '0.67em', '0.67em']);
         // After a column of another width, or none, it keeps its own part.
         expect(readSizes('<mstack><msrow><mi>x</mi><mn>.2</mn></msrow><msline/></mstack>')).toEqual(['0.67em', '0.67em', '0.67em']);
         expect(readSizes('<mstack><mn>.2</mn><msline/></mstack>')).toEqual(['0.67em', '0.67em']);
@@ -160,6 +192,45 @@ describe('FormulaElementaryMathDataSource', () => {
         expect(buildRows('lefttop')).toEqual(['~|~|1|.|4', '~|_|_|~|_|_', '3|)|4|.|2|5']);
         expect(buildRows('stackedleftlinetop')).toEqual(['~|1|.|4', '~|_|~|_|_', '3|4|.|2|5']);
         expect(buildRows('righttop')).toEqual(['1|.|4', '_|~|_|_', '4|.|2|5|3|~|~']);
+    });
+
+    /** [element] as markup, without the namespace its parts repeat. */
+    function write(element: Element): string {
+        return element.outerHTML.split(` xmlns="${MATHML}"`).join('');
+    }
+
+    it('a digit, a point and a line as MathJax gets them', () => {
+        const table = rewrite('<mstack><mn>.5</mn><msline length="1" position="-2"/></mstack>').firstElementChild!;
+
+        expect(table.namespaceURI).toBe(MATHML);
+        expect(write(table)).toBe(
+            '<mtable columnspacing="0" rowspacing="-0.25em" align="axis"><mtr>'
+            + '<mtd><mpadded width="0.4em" lspace="0.06em"><mn>.</mn></mpadded></mtd>'
+            + '<mtd><mpadded width="0.67em" lspace="0.085em"><mn>5</mn></mpadded></mtd></mtr>'
+            + '<mtr><mtd/><mtd columnalign="left"><mpadded width="0.4em" lspace="0em" voffset="-0.32em">'
+            + `<mo stretchy="true" minsize="0.67em" lspace="0" rspace="0">${LINE}</mo></mpadded></mtd></mtr></mtable>`,
+        );
+    });
+
+    it.each([
+        ['left/\\right', '<mpadded width="0.4em" lspace="-0.05em"><mo>\\</mo></mpadded>'],
+        ['righttop', '<mpadded width="0.4em" lspace="0em"><menclose notation="left bottom"><mrow><mn>3</mn></mrow></menclose></mpadded>'
+            + '</mtd><mtd><mspace width="0.5em"/></mtd><mtd><mspace width="0.5em"/></mtd></mtr>'],
+        ['stackedleftlinetop', '<mtd><menclose notation="bottom right"><mrow><mn>3</mn></mrow></menclose></mtd>'],
+        ['stackedrightright', '<mspace width="0.2em"/>'],
+    ])('longdivstyle="%s" draws the mark between the divisor and the rest', (style, mark) => {
+        const root = rewrite(`<mlongdiv longdivstyle="${style}"><mn>3</mn><mn>4</mn><mn>12</mn></mlongdiv>`);
+
+        expect(write(root.firstElementChild!)).toContain(mark);
+    });
+
+    it('white space in a dividend is no column, and a table in its working keeps its own place', () => {
+        expect(rewriteRows('<mlongdiv><mn>3</mn><mn>4</mn><mn> 1 2 </mn></mlongdiv>'))
+            .toEqual(['~|~|~|4', '~|_|_|_', '3|)|1|2']);
+        const root = rewrite('<mlongdiv longdivstyle="stackedleftleft"><mn>3</mn><mn>4</mn><mn>12</mn>'
+            + '<mrow><mstack><mn>1</mn></mstack></mrow></mlongdiv>');
+
+        expect(root.querySelector('mtable mtable')!.getAttribute('align')).toBe('axis');
     });
 
     it('the line of a division lies on the dividend, and starts at the top of the bracket', () => {
@@ -200,6 +271,23 @@ describe('FormulaElementaryMathDataSource', () => {
             expect(Array.from(root.querySelectorAll('menclose'))
                 .map((crossed) => [crossed.textContent, crossed.getAttribute('notation')]))
                 .toEqual([['3', 'updiagonalstrike'], ['7', 'verticalstrike']]);
+        });
+
+        it('go with the digits under them, past other carries, where there is one', () => {
+            const root = rewrite('<mstack><mn>11</mn><mscarries crossout="updiagonalstrike"><none/><none/><none/></mscarries>'
+                + '<mscarries><none/><mn>9</mn></mscarries><mn>22</mn></mstack>');
+
+            expect(Array.from(root.querySelectorAll('menclose')).map((crossed) => write(crossed))).toEqual([
+                '<menclose notation="updiagonalstrike" data-padding="0"><mpadded width="0.67em" lspace="0.085em"><mn>2</mn></mpadded></menclose>',
+                '<menclose notation="updiagonalstrike" data-padding="0"><mpadded width="0.67em" lspace="0.085em"><mn>2</mn></mpadded></menclose>',
+            ]);
+            expect(write(root.querySelector('mstyle')!)).toBe('<mstyle mathsize="60%"><mn>9</mn></mstyle>');
+        });
+
+        it('an empty one beside a digit leaves it as it is', () => {
+            const root = rewrite(buildStack('<mscarries location="e"><none/><mn>9</mn></mscarries>'));
+
+            expect(root.querySelectorAll('mpadded[width="0"]')).toHaveLength(1);
         });
 
         it('location="s" puts them in a row under the digits', () => {
@@ -304,13 +392,14 @@ describe('FormulaElementaryMathDataSource', () => {
 
     it('colours and sizes stay on the digits, the rows and the table they were on', () => {
         const root = rewrite(
-            '<mstack mathcolor="red" align="top"><mn mathcolor="blue">12</mn><msrow mathbackground="yellow"><mn>3</mn></msrow>'
+            '<mstack mathcolor="red" style="color: red" align="top"><mn mathcolor="blue">12</mn><msrow mathbackground="yellow"><mn>3</mn></msrow>'
             + '<msline mathcolor="green"/></mstack>',
         );
         const table = root.querySelector('mtable')!;
         const [digits, row, line] = Array.from(table.children);
 
         expect(table.getAttribute('mathcolor')).toBe('red');
+        expect(table.getAttribute('style')).toBe('color: red');
         expect(table.getAttribute('align')).toBe('top');
         expect(digits.hasAttribute('mathcolor')).toBe(false);
         expect(Array.from(digits.querySelectorAll('mn')).map((digit) => digit.getAttribute('mathcolor'))).toEqual(['blue', 'blue']);

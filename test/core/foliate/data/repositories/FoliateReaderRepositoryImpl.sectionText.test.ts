@@ -73,9 +73,12 @@ describe('FoliateReaderRepositoryImpl.setSectionTextListener', () => {
     });
 
     it('with no listener the text is left as it is', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         await openAsync();
 
         expect(await serveAsync('a.xhtml', 'text')).toBe('text');
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
     });
 
     it('a listener that fails leaves the text as it was, and it is reported', async () => {

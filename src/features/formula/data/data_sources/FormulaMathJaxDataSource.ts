@@ -1,5 +1,6 @@
 import * as fontModule from '@mathjax/mathjax-newcm-font/mjs/svg.js';
 import { liteAdaptor, type LiteAdaptor } from '@mathjax/src/mjs/adaptors/liteAdaptor.js';
+import { LiteDocument } from '@mathjax/src/mjs/adaptors/lite/Document.js';
 import type { LiteElement } from '@mathjax/src/mjs/adaptors/lite/Element.js';
 import type { MathDocument } from '@mathjax/src/mjs/core/MathDocument.js';
 import { RegisterHTMLHandler } from '@mathjax/src/mjs/handlers/html.js';
@@ -70,14 +71,13 @@ export class FormulaMathJaxDataSource {
             fontData: fontModule.MathJaxNewcmFont,
             fontCache: 'local',
             dynamicPrefix: fontFolder,
-            displayOverflow: 'overflow',
+            // One picture per formula: broken over lines, each would be several.
             linebreaks: { inline: false },
         });
-        this._mathDocument = mathjax.document('', {
-            ...Object.fromEntries([['InputJax', new MathML()], ['OutputJax', outputJax]]),
-            compileError: this._throwError.bind(this),
-            typesetError: this._throwError.bind(this),
-        });
+        this._mathDocument = mathjax.document(
+            new LiteDocument(),
+            Object.fromEntries([['InputJax', new MathML()], ['OutputJax', outputJax]]),
+        );
     }
 
     /**
@@ -197,10 +197,9 @@ export class FormulaMathJaxDataSource {
     }
 
     private _listColored(root: LiteElement): LiteElement[] {
-        return this._adaptor.tags(root, 'g').filter((part) => {
-            const fill = this._adaptor.getAttribute(part, 'fill') ?? TEXT_COLOR;
-            return fill !== TEXT_COLOR && fill !== 'none';
-        });
+        return this._adaptor.tags(root, 'g').filter((part) => (
+            (this._adaptor.getAttribute(part, 'fill') ?? TEXT_COLOR) !== TEXT_COLOR
+        ));
     }
 
     private _listBackgrounds(root: LiteElement): LiteElement[] {
@@ -219,9 +218,5 @@ export class FormulaMathJaxDataSource {
 
     private _serialize(svg: LiteElement): string {
         return this._adaptor.serializeXML(svg).replace(DATA_ATTRIBUTES, '');
-    }
-
-    private _throwError(_mathDocument: unknown, _formula: unknown, error: Error): never {
-        throw error;
     }
 }
