@@ -158,7 +158,7 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
   widened by as much on both sides (root class `reader-ruby-offset`; while the
   reading aid is on, every line is widened by one offset instead). The aid's kana is
-  0.5em, as the book's `rt` is. In a column each kana is held to 1em of its own
+  0.5em in vertical text, as the book's `rt` is, and 0.55em in horizontal text. In a column each kana is held to 1em of its own
   (`textLength`): iOS advances small vertical SVG text by up to 1 px more, and long
   readings ran into each other. An engine sets an `rt` beside the box of its
   characters, and the boxes are thicker than the characters by an amount that depends

@@ -126,6 +126,19 @@ describe('TextStyleService', () => {
         alignSpy.mockRestore();
     });
 
+    it('logs a failure to align the book\'s own readings', async () => {
+        const failure = new TypeError('a bug of our own');
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings')
+            .mockImplementation(() => { throw failure; });
+
+        page.graph.textStyleService.applyStyleOnLoad(page.createSectionDocument());
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(error.mock.calls).toEqual([[failure]]);
+        alignSpy.mockRestore();
+    });
+
     it('aligns the book\'s own readings of every reflowed document once a new layout settled, not before', () => {
         const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings').mockReturnValue();
         const docs = [page.createSectionDocument(), page.createSectionDocument(), page.createSectionDocument()];

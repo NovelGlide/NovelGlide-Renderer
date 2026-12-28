@@ -135,13 +135,13 @@ describe('drawReading: where it draws a reading', () => {
             expect(text.hasAttribute('textLength')).toBe(false);
         });
 
-    it('kana across: half the size of the characters, as the book\'s own readings are', () => {
+    it('kana across: 0.55 of the characters, as pinyin is', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'かん', ACROSS_RUN).querySelector('text')!;
 
-        expect(text.getAttribute('font-size')).toBe('10px');
+        expect(text.getAttribute('font-size')).toBe('11px');
     });
 
     it.each([

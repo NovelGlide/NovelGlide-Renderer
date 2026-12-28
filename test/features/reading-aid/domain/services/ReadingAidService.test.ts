@@ -1215,7 +1215,7 @@ describe('ReadingAidService', () => {
                 new ReadingAidKuromojiTokenEntity(
                     surface,
                     surface,
-                    'サクノカキカキカキカキカキカトミ',
+                    'サノカキカキカキカキカトミ',
                 ),
             ]));
 
@@ -1230,7 +1230,7 @@ describe('ReadingAidService', () => {
             const [, range, , options] = overlayer.add.mock.calls[0];
             expect((range as Range).startOffset).toBe(0);
             expect((range as Range).endOffset).toBe(surface.length);
-            expect((options as Record<string, unknown>).reading).toBe('さくのかきかきかきかきかきかとみ');
+            expect((options as Record<string, unknown>).reading).toBe('さのかきかきかきかきかとみ');
         });
 
         // Per-token atomic cap: a page that already holds 1999 / 1998 readings
@@ -1509,11 +1509,9 @@ describe('ReadingAidService', () => {
         // source comment above `_isEachRunWithinBudget`): CJK glyphs and kana
         // advance ~1em on either axis, so the horizontal `measureReadingWidth`
         // proxy's RATIOS are reused verbatim to bound vertical-rl extents —
-        // only the draw module (`ReadingAidAboveDrawDataSource`) consults
-        // `options.writingMode` to orient the SVG text; the budget decision
-        // itself never reads `ctx.writingMode` (confirmed by source read: no
-        // `_chooseReadings` / `_isEachRunWithinBudget` parameter or body
-        // reference to writing mode). This block drives the SAME
+        // the budget
+        // decision reads `ctx.writingMode` only for the size of the kana, which
+        // is smaller in a column. This block drives the SAME
         // surface/reading fixtures as the horizontal cases under
         // `writing-mode: vertical-rl` (set on the real global
         // `document.body`, mirroring harness note (1) above — `defaultView`
@@ -2878,6 +2876,16 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         return new FakeLoadedContent<unknown>(layOut(bodyHtml).doc, index, overlayer);
     }
 
+    function buildContentIn(
+        writingMode: string,
+        bodyHtml: string,
+        overlayer: SpyOverlayer,
+    ): FakeLoadedContent<unknown> {
+        const { doc } = layOut(bodyHtml, { [writingMode]: new FakeStyle({ writingMode }) });
+        doc.body.classList.add(writingMode);
+        return new FakeLoadedContent<unknown>(doc, 0, overlayer);
+    }
+
     /** The readings an overlayer was asked to draw, in order. */
     function listReadingsOf(overlayer: SpyOverlayer): string[] {
         return overlayer.add.mock.calls.map((call) => call[3].reading as string);
@@ -3193,7 +3201,8 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
     describe('a Japanese word the runs of which are measured', () => {
         // The width model of the canvas stand-in: every character is as wide as the font size it is
-        // measured at, so a reading, measured at half of it, is half a character wide.
+        // measured at, so a reading, measured at 0.55 of it (half in vertical text), is
+        // that part of a character wide.
         function measureByCharacterCount(text: string, fontSizePx: number): number {
             return Array.from(text).length * fontSizePx;
         }
@@ -3203,13 +3212,16 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             text: string,
             surface: string,
             reading: string,
+            writingMode: string = 'horizontal-tb',
         ): Promise<SpyOverlayer> {
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                 new ReadingAidKuromojiTokenEntity(surface, surface, reading),
             ]));
             const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = buildReaderRepositoryOver([buildContent(`<p>${text}</p>`, overlayer)]);
+            const foliateReaderRepository = buildReaderRepositoryOver([
+                buildContentIn(writingMode, `<p>${text}</p>`, overlayer),
+            ]);
             buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
@@ -3269,19 +3281,47 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             expect(mockMeasureReadingWidth).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ['horizontal-tb', ['りくてんのそら']],
+            ['vertical-rl', ['りくてん', 'そら']],
+            ['vertical-lr', ['りくてん', 'そら']],
+        ])('%s: a word whose runs fit only at the smaller size of vertical kana is read as %s', async (writingMode, readings) => {
+            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
+
+            const overlayer = await drawWord('山川花の鳥木', '山川花の鳥木', 'リクテンノソラ', writingMode);
+
+            expect(listReadingsOf(overlayer)).toEqual(readings);
+        });
+
+        it('a Chinese reading is given no room past its character', async () => {
+            const overlayer = makeMockOverlayer();
+            buildReadingAidServiceOver(buildReaderRepositoryOver([buildContent('<p>漢</p>', overlayer)]));
+
+            setReadingAid(new DartReadingAid({ enabled: true, language: 'chinese' }));
+            await settle();
+
+            expect(overlayer.add.mock.calls.map((call) => call[3].overhang)).toEqual([0]);
+        });
+
         describe('how far a reading may reach past its characters', () => {
             class Word {
                 constructor(readonly surface: string, readonly reading: string) {}
             }
 
             /** The overhang each reading is drawn with, on a page holding [bodyHtml], read as [words]. */
-            async function drawOverhangs(bodyHtml: string, words: Word[]): Promise<number[]> {
+            async function drawOverhangs(
+                bodyHtml: string,
+                words: Word[],
+                writingMode: string = 'vertical-rl',
+            ): Promise<number[]> {
                 setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
                 dictionaries.serveKuromoji(jest.fn().mockReturnValue(
                     words.map((word) => new ReadingAidKuromojiTokenEntity(word.surface, word.surface, word.reading)),
                 ));
                 const overlayer = makeMockOverlayer();
-                buildReadingAidServiceOver(buildReaderRepositoryOver([buildContent(bodyHtml, overlayer)]));
+                buildReadingAidServiceOver(buildReaderRepositoryOver([
+                    buildContentIn(writingMode, bodyHtml, overlayer),
+                ]));
 
                 setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
                 await settle();
@@ -3291,6 +3331,12 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const KOKORO = new Word('志', 'ココロザシ');
             const NO = new Word('の', 'ノ');
 
+            it('in horizontal text, beside a short one: less, as kana is bigger there', async () => {
+                const [overhang] = await drawOverhangs('<p>志火</p>', [KOKORO, new Word('火', 'ヒ')], 'horizontal-tb');
+
+                expect(overhang).toBeCloseTo(0.225);
+            });
+
             it.each([
                 ['alone in its paragraph: one character at most', '<p>志</p>', [KOKORO], [1]],
                 ['one kana from another long one: half of it each, the free side not counting',
@@ -3298,6 +3344,8 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
                 ['next to another long one: none', '<p>志志</p>', [KOKORO, KOKORO], [0, 0]],
                 ['next to a short one: the part of its characters that one leaves free',
                     '<p>志火</p>', [KOKORO, new Word('火', 'ヒ')], [0.25, 0]],
+                ['right after a short one: the part of its characters that one leaves free',
+                    '<p>火志</p>', [new Word('火', 'ヒ'), KOKORO], [0, 0.25]],
                 ['one kana from a short one: the kana and what the short one leaves free, one character at most',
                     '<p>志の火</p>', [KOKORO, NO, new Word('火', 'ヒ')], [1, 0.5]],
                 ['right after text the book reads itself: none',

@@ -53,9 +53,11 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
 // highlight op — the overlay is shared with highlights.
 const MAX_READINGS_PER_PAGE = 2000;
 
-// Kana's scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
-// scale so the extent budget below measures what the draw will actually paint.
-const READING_SCALE = 0.5;
+// Kana's scale relative to the base glyph, in horizontal and in vertical text — mirrors
+// ReadingAidAboveDrawDataSource's draw scale so the extent budget below measures what the
+// draw will actually paint.
+const READING_SCALE = 0.55;
+const VERTICAL_READING_SCALE = 0.5;
 
 // The envelope (fraction of the token's width) that per-run reading extents must
 // stay inside, so that they keep a gap to the readings of neighbouring tokens.
@@ -801,7 +803,7 @@ export class ReadingAidService {
             return drawnSoFar;
         }
         const groups = this._findReadingGroups(notation, node.data);
-        const readingsByGroup = groups.map((group) => this._chooseReadings(node, group));
+        const readingsByGroup = groups.map((group) => this._chooseReadings(node, group, ctx));
         const nodeReadings = readingsByGroup.flat();
         let drawn = drawnSoFar;
         for (const readings of readingsByGroup) {
@@ -834,7 +836,7 @@ export class ReadingAidService {
         let drawn = 0;
         for (const reading of readings) {
             const overhang = notation === ReadingAidNotationEnum.Furigana
-                ? this._calculateOverhang(node, reading, nodeReadings)
+                ? this._calculateOverhang(node, reading, nodeReadings, ctx)
                 : 0;
             if (this._drawToken(node, reading, notation, overhang, drawnSoFar + drawn, ctx)) {
                 drawn += 1;
@@ -852,15 +854,17 @@ export class ReadingAidService {
         node: Text,
         reading: ReadingAidReadingEntity,
         nodeReadings: ReadingAidReadingEntity[],
+        ctx: ReadingAidDrawContextEntity,
     ): number {
+        const scale = this._readKanaScale(ctx);
         const index = nodeReadings.indexOf(reading);
         const end = reading.start + reading.length;
         const roomBefore = index === 0
             ? this._readingAidDocumentRepository.findRoomBeside(node, reading.start, false)
-            : this._calculateRoomToward(node, nodeReadings[index - 1], reading.start);
+            : this._calculateRoomToward(node, nodeReadings[index - 1], reading.start, scale);
         const roomAfter = index === nodeReadings.length - 1
             ? this._readingAidDocumentRepository.findRoomBeside(node, end, true)
-            : this._calculateRoomToward(node, nodeReadings[index + 1], end);
+            : this._calculateRoomToward(node, nodeReadings[index + 1], end, scale);
         return Math.min(roomBefore, roomAfter, MAX_OVERHANG);
     }
 
@@ -874,15 +878,20 @@ export class ReadingAidService {
         node: Text,
         neighbour: ReadingAidReadingEntity,
         edge: number,
+        scale: number,
     ): number {
         const end = neighbour.start + neighbour.length;
-        const between = neighbour.start < edge
-            ? node.data.slice(end, edge)
-            : node.data.slice(edge, neighbour.start);
-        const gap = this._countWideCharacters(between);
+        // One of the two is past the other, whichever side [neighbour] is on.
+        const gap = this._countWideCharacters(
+            node.data.slice(Math.min(end, edge), Math.max(neighbour.start, edge)),
+        );
         const baseLength = this._countWideCharacters(node.data.slice(neighbour.start, end));
-        const free = (baseLength - neighbour.reading.length * READING_SCALE) / 2;
+        const free = (baseLength - neighbour.reading.length * scale) / 2;
         return Math.max(gap / 2, gap + free);
+    }
+
+    private _readKanaScale(ctx: ReadingAidDrawContextEntity): number {
+        return ctx.writingMode.startsWith('vertical') ? VERTICAL_READING_SCALE : READING_SCALE;
     }
 
     /** How many characters of [text] are 1em wide: white space and ASCII are not. */
@@ -901,6 +910,7 @@ export class ReadingAidService {
     private _chooseReadings(
         node: Text,
         group: ReadingAidReadingGroupEntity,
+        ctx: ReadingAidDrawContextEntity,
     ): ReadingAidReadingEntity[] {
         const whole = group.wholeReading;
         if (whole === null || !this._isSplit(group.readings, whole)) {
@@ -909,7 +919,12 @@ export class ReadingAidService {
         const runs = this._buildRuns(node.data, group.readings, whole);
         const surface = node.data.slice(whole.start, whole.start + whole.length);
         const baseFontSize = this._readingAidDocumentRepository.readTextStyle(node).fontSize;
-        const isFit = this._isEachRunWithinBudget(runs, surface, baseFontSize);
+        const isFit = this._isEachRunWithinBudget(
+            runs,
+            surface,
+            baseFontSize,
+            this._readKanaScale(ctx),
+        );
         return isFit ? group.readings : [whole];
     }
 
@@ -966,6 +981,7 @@ export class ReadingAidService {
         runs: ReadingAidFuriganaRunEntity[],
         surface: string,
         fontSizePx: number,
+        scale: number,
     ): boolean {
         if (fontSizePx <= 0) {
             return false;
@@ -987,7 +1003,7 @@ export class ReadingAidService {
             if (run.reading) {
                 const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
                     run.reading,
-                    fontSizePx * READING_SCALE,
+                    fontSizePx * scale,
                 );
                 const center = cursor + runWidth / 2;
                 const extentStart = center - readingWidth / 2;

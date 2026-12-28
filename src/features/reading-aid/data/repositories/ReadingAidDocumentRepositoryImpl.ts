@@ -297,8 +297,12 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         isAfter: boolean,
     ): Generator<string | null> {
         yield ownText;
+        const view = node.ownerDocument.defaultView;
+        if (view === null) {
+            return;
+        }
         const walker = this._createWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-        const block = this._findBlock(node);
+        const block = this._findBlock(view, node);
         while (isAfter ? walker.nextNode() : walker.previousNode()) {
             const current = walker.currentNode;
             if (this._isText(current)) {
@@ -306,7 +310,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
                     yield null;
                     return;
                 }
-                if (this._findBlock(current) !== block) {
+                if (this._findBlock(view, current) !== block) {
                     return;
                 }
                 yield current.data;
@@ -317,11 +321,10 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     }
 
     /** The element whose lines [node]'s text is in. */
-    private _findBlock(node: Text): Element {
-        const view = node.ownerDocument.defaultView;
+    private _findBlock(view: Window, node: Text): Element {
         let element = node.parentElement!;
         while (element.parentElement !== null
-            && INLINE_DISPLAY_PATTERN.test(view?.getComputedStyle(element).display ?? '')) {
+            && INLINE_DISPLAY_PATTERN.test(view.getComputedStyle(element).display)) {
             element = element.parentElement;
         }
         return element;

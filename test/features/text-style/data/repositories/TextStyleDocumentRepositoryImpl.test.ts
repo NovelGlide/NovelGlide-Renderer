@@ -74,6 +74,15 @@ describe('alignRubyReadings', () => {
         expect(readShift(doc)).toBe(ALIGNED_SHIFT);
     });
 
+    it('a reading half a character too far out, the most a font explains: moved back by that', () => {
+        const farBox = new DOMRect(128.5, 0, 10, 16);
+        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', new Map([['空', [BASE_BOX]], ['そら', [farBox]]]));
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('-3px');
+    });
+
     it('measures from the offset again, not from the last shift', () => {
         const doc = loadVertical(
             '<ruby>空<rt>そら</rt></ruby>',
