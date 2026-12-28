@@ -146,18 +146,12 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         doc.documentElement.style.removeProperty('padding-block-start');
     }
 
-    /** How much of its spare space the character in [range] has before it, from 0 to 1. */
-    private _findLeadingShare(range: Range, box: DOMRect, isVertical: boolean): number {
-        return this._findRuby(range.startContainer) === null
-            ? this._findShareInLine(range, box, isVertical)
-            : this._findShareUnderReading(range, box, isVertical);
-    }
-
     /**
-     * That share in the book's plain text. None, but after another script on the same
-     * line: as much as after it then, or all of it at the end of the line.
+     * How much of its spare space the character in [range] has before it, from 0 to 1.
+     * None, but after another script on the same line: as much as after it then, or all
+     * of it at the end of the line.
      */
-    private _findShareInLine(range: Range, box: DOMRect, isVertical: boolean): number {
+    private _findLeadingShare(range: Range, box: DOMRect, isVertical: boolean): number {
         const previous = this._findContentBefore(range);
         if (
             previous === null
@@ -170,31 +164,9 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     }
 
     /**
-     * That share under the book's own reading. Characters narrower than their reading are
-     * spread out below it, with half a gap at each end: a character alone has half of its
-     * spare space before it, and the first of several has half a gap before and one after.
-     * In a justified paragraph, they stand at the edge of the line where it starts or ends.
-     */
-    private _findShareUnderReading(range: Range, box: DOMRect, isVertical: boolean): number {
-        const node = range.startContainer as Text;
-        if (range.startOffset > 0) {
-            return 0;
-        }
-        const { textAlign } = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
-        if (textAlign === 'justify') {
-            if (!this._isOnLineOf(box, this._findContentBefore(range), isVertical)) {
-                return 0;
-            }
-            if (!this._isOnLineOf(box, this._findCharacterAfter(range), isVertical)) {
-                return 1;
-            }
-        }
-        return node.length === 1 ? 0.5 : 1 / 3;
-    }
-
-    /**
      * How many times its font size the character in [range] is drawn in: more than 1
-     * for an enlarged first letter, which its style says nothing of.
+     * for an enlarged first letter, which its style says nothing of. A next character in
+     * another font tells nothing: boxes differ in height from font to font.
      */
     private _findEnlargement(
         range: Range,
@@ -212,6 +184,9 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             return 1;
         }
         const nextStyle = this.readTextStyle(next.startContainer as Text);
+        if (nextStyle.fontFamily !== style.fontFamily || nextStyle.language !== style.language) {
+            return 1;
+        }
         const enlargement = (this._readThickness(box, isVertical) / style.fontSize)
             / (this._readThickness(nextBox, isVertical) / nextStyle.fontSize);
         return enlargement > ENLARGED_BOX_SCALE ? enlargement : 1;
@@ -302,19 +277,26 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return range;
     }
 
-    /** Whether [other] ends on the line of the character whose box is [box]; not when it's null. */
+    /**
+     * Whether [other] ends on the line of the character whose box is [box]; not when it's
+     * null. The middle of one is in the other then, whichever is the taller.
+     */
     private _isOnLineOf(box: DOMRect, other: Range | Element | null, isVertical: boolean): boolean {
         const boxes = other?.getClientRects();
         const otherBox = boxes?.[boxes.length - 1];
         if (otherBox === undefined) {
             return false;
         }
-        const middle = isVertical
-            ? otherBox.left + otherBox.width / 2
-            : otherBox.top + otherBox.height / 2;
+        return this._isMiddleIn(otherBox, box, isVertical)
+            || this._isMiddleIn(box, otherBox, isVertical);
+    }
+
+    /** Whether the middle of [inner], across the line, is in [outer]. */
+    private _isMiddleIn(inner: DOMRect, outer: DOMRect, isVertical: boolean): boolean {
+        const middle = isVertical ? inner.left + inner.width / 2 : inner.top + inner.height / 2;
         return isVertical
-            ? middle > box.left && middle < box.right
-            : middle > box.top && middle < box.bottom;
+            ? middle > outer.left && middle < outer.right
+            : middle > outer.top && middle < outer.bottom;
     }
 
     /** How far [box] reaches across its line. */

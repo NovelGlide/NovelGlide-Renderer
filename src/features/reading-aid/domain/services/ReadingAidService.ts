@@ -138,7 +138,7 @@ export class ReadingAidService {
     // a document left behind by a chapter change is never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
 
-    // Live base-style drag (font-size / line-height): while suspended the
+    // A live restyle (font size, line height, justification): while suspended the
     // readings are dropped so each per-tick reflow stays cheap; they are drawn
     // again when the layout settles (`handleLayoutSettled`).
     private _isSuspended: boolean = false;
@@ -442,10 +442,10 @@ export class ReadingAidService {
     }
 
     /**
-     * Called when the base font-size / line-height is changing live (a slider
-     * drag). Drops the readings so each per-tick reflow stays cheap (no large
-     * per-section redraw) until {@link handleLayoutSettled}. No-op while the aid
-     * is off.
+     * Called when the base font size or line height is changing live (a slider
+     * drag), or justification is turned on or off. Drops the readings so each
+     * per-tick reflow stays cheap (no large per-section redraw) until
+     * {@link handleLayoutSettled}. No-op while the aid is off.
      */
     handleBaseStyleChanging(): void {
         if (!this._isEnabled || this._isSuspended) {

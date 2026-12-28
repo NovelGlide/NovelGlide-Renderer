@@ -348,6 +348,27 @@ describe('measureGlyphBox: the box of a character alone', () => {
             expect(measure()).toEqual([105, 40, 20, 30]);
         });
 
+        it('an image so tall that its middle is above the character: half', () => {
+            layCharactersOut(IMAGE_HTML, { 甲: BEFORE, 國: BOX, 人: AFTER });
+            placeElement('img', new DOMRect(0, -40, 100, 100));
+
+            expect(measure()).toEqual([105, 40, 20, 30]);
+        });
+
+        it('vertical text, an image so wide that its middle is beside the character: half', () => {
+            layCharactersOut(IMAGE_HTML, { 國: new DOMRect(200, 100, 29, 43), 人: new DOMRect(200, 150, 29, 33) });
+            placeElement('img', new DOMRect(205, 0, 100, 100));
+
+            expect(measure(true)).toEqual([200, 105, 29, 20]);
+        });
+
+        it('a line above so close that the boxes overlap: the spare space is after it', () => {
+            layCharactersOut(IMAGE_HTML, { 國: BOX, 人: AFTER });
+            placeElement('img', new DOMRect(300, 20, 33, 30));
+
+            expect(measure()).toEqual([100, 40, 20, 30]);
+        });
+
         it('a ruby broken across lines: half, as its end is on this line', () => {
             layCharactersOut(RUBY_HTML, { 國: BOX, 人: AFTER });
             placeElement('ruby', ON_LINE_ABOVE, BEFORE);
@@ -380,46 +401,6 @@ describe('measureGlyphBox: the box of a character alone', () => {
         });
     });
 
-    // The book's reading is wider than its character: the box is as wide as the reading.
-    describe('under the book\'s own reading', () => {
-        const JUSTIFIED = 'style="text-align: justify"';
-        const READING = '<rp>(</rp><rt>ㄍㄨㄛˊ</rt><rp>)</rp>';
-
-        it.each([
-            ['in the middle of a line', { 甲: BEFORE, 人: AFTER }, 105],
-            ['at the start of a line', { 甲: ON_LINE_ABOVE, 人: AFTER }, 100],
-            ['at the end of a line', { 甲: BEFORE, 人: ON_NEXT_LINE }, 110],
-        ])('justified, %s', (_name, others, left) => {
-            layCharactersOut(`<p>甲<ruby ${JUSTIFIED}>國${READING}</ruby>人</p>`, { 國: BOX, 'ˊ': ON_LINE_ABOVE, ...others });
-
-            expect(measure()).toEqual([left, 40, 20, 30]);
-        });
-
-        it.each([
-            ['at the start of a line', { 甲: ON_LINE_ABOVE, 人: AFTER }],
-            ['at the end of a line', { 甲: BEFORE, 人: ON_NEXT_LINE }],
-        ])('not justified, %s: in the middle of its box', (_name, others) => {
-            layCharactersOut(`<p>甲<ruby>國${READING}</ruby>人</p>`, { 國: BOX, ...others });
-
-            expect(measure()).toEqual([105, 40, 20, 30]);
-        });
-
-        it('one character and reading after another in a ruby: the character before is on the line', () => {
-            layCharactersOut(`<p><ruby ${JUSTIFIED}>甲${READING}國${READING}</ruby>人</p>`, { 甲: BEFORE, 國: BOX, 'ˊ': ON_LINE_ABOVE, ')': ON_LINE_ABOVE, 人: AFTER });
-
-            expect(measure()).toEqual([105, 40, 20, 30]);
-        });
-
-        it('several characters under one reading: a third before the first, none before the others', () => {
-            const wideBox = new DOMRect(100, 40, 63, 30);
-            layCharactersOut(`<p>甲<ruby>國人${READING}</ruby></p>`, { 甲: BEFORE, 國: wideBox, 人: AFTER });
-            expect(measure()).toEqual([110, 40, 20, 30]);
-
-            layCharactersOut(`<p>甲<ruby>人國${READING}</ruby></p>`, { 甲: BEFORE, 國: wideBox, 人: BEFORE });
-            expect(measure()).toEqual([100, 40, 20, 30]);
-        });
-    });
-
     describe('an enlarged first letter', () => {
         // 1.5 times as high as the next character, so 30 px and not 20.
         const ENLARGED = new DOMRect(100, 40, 60, 45);
@@ -439,6 +420,8 @@ describe('measureGlyphBox: the box of a character alone', () => {
             ['the next character has no box', '<p>國人</p>', { 國: ENLARGED }, 45],
             ['the last character', '<p>國</p>', { 國: ENLARGED }, 45],
             ['after another character', '<p>甲國人</p>', { 國: ENLARGED, 人: AFTER }, 45],
+            ['the next character is in another font', '<p>國<b style="font-family: Song">人</b></p>', { 國: ENLARGED, 人: AFTER }, 45],
+            ['the next character is in another language', '<p>國<b lang="ja">人</b></p>', { 國: ENLARGED, 人: AFTER }, 45],
             ['in a heading, higher because its font size is', '<h1>國</h1><p style="font-size: 10px">人</p>', { 國: ENLARGED, 人: AFTER }, 45],
         ])('%s: one em', (_name, html, characterBoxes, height) => {
             layCharactersOut(html, characterBoxes);
