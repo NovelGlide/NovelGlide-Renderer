@@ -1,4 +1,5 @@
 import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
+import { SHARED_VERTICAL_LINE_ROOM } from '../../../../core/shared/domain/entities/SharedVerticalLineRoom';
 import { TextStyleBackgroundEntity } from '../../domain/entities/TextStyleBackgroundEntity';
 import type { TextStyleVariablesEntity } from '../../domain/entities/TextStyleVariablesEntity';
 import type { TextStyleDocumentRepository } from '../../domain/repositories/TextStyleDocumentRepository';
@@ -13,6 +14,12 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
         style.setProperty('--reader-line-height', `${variables.lineHeight}`);
         style.setProperty('--reader-font-color', variables.fontColor);
+    }
+
+    writeRubyOffset(doc: Document): void {
+        const writingMode = doc.defaultView?.getComputedStyle(doc.body).writingMode;
+        const offset = writingMode?.startsWith('vertical') ? SHARED_VERTICAL_LINE_ROOM : 0;
+        doc.documentElement.style.setProperty('--reader-ruby-offset', `${offset}px`);
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

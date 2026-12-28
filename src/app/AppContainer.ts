@@ -337,7 +337,10 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             highlightDocumentRepository: asFunction(
-                (c: AppCradle) => new HighlightDocumentRepositoryImpl(c.foliateReaderRepository),
+                (c: AppCradle) => new HighlightDocumentRepositoryImpl(
+                    c.foliateReaderRepository,
+                    c.bookTextBlockDataSource,
+                ),
             ).singleton(),
             imageTapService: asFunction((c: AppCradle) => new ImageTapService(
                 c.imageTapHostRepository,

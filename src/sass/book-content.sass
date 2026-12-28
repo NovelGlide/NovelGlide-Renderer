@@ -57,6 +57,12 @@ rt
   font-size: 0.5em
   line-height: 1.2
   user-select: none
+  // In vertical text a highlight's line runs between the characters and the
+  // readings on their right, so a reading of the book's own stands aside for
+  // it, as the reading aid's do; 0 in horizontal text. Moved, not spaced, so
+  // the lines of text stay where they are.
+  position: relative
+  inset-block-end: var(--reader-ruby-offset)
 
 a
   color: inherit !important

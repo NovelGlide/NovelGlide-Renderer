@@ -1,5 +1,6 @@
 import { ReadingAidInkOverhangEntity } from '../../domain/entities/ReadingAidInkOverhangEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
+import { SHARED_VERTICAL_LINE_ROOM } from '../../../../core/shared/domain/entities/SharedVerticalLineRoom';
 
 /** The `writing-mode` a reading of vertical text is drawn in, whichever way the columns run. */
 const VERTICAL_READING_WRITING_MODE = 'vertical-rl';
@@ -172,14 +173,14 @@ export class ReadingAidAboveDrawDataSource {
         baseFontSize: number,
     ): number {
         if (writingMode === 'vertical-rl' || writingMode === 'vertical-lr') {
-            // Vertical text: the reading hugs the RIGHT of its base column, seated in
-            // the inter-column gap. Anchor to the glyph's right edge plus half the
-            // reading's width, so the reading's left edge sits ON the glyph edge.
-            // NOT `rect.width * f`: in vertical mode `rect.width` is the cross-axis
-            // font content box (~1.4em, not the 1em advance), so a width-fraction
-            // pushed the reading nearly a full column to the right, overlapping the
-            // neighbouring column. `readingFontSize` is the true em-relative size.
-            text.setAttribute('x', String(rect.right + readingFontSize * 0.5));
+            // Vertical text: the reading stands RIGHT of its base column, past the
+            // room for a highlight's line, as the book's own ruby does. The glyph's
+            // right edge is half an em from the box's middle, NOT the box's own edge:
+            // `rect.width` is the font's content box, about 1em in some fonts and
+            // 1.45em in Android's Noto CJK.
+            const glyphRight = rect.left + (rect.width + baseFontSize) / 2;
+            const readingLeft = glyphRight + SHARED_VERTICAL_LINE_ROOM;
+            text.setAttribute('x', String(readingLeft + readingFontSize * 0.5));
             text.setAttribute('y', String(rect.top + rect.height / 2));
             // The reading stands upright or lies on its side by its characters
             // (`_isUprightInVerticalText`).

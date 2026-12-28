@@ -58,6 +58,7 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
+        this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
     }
 

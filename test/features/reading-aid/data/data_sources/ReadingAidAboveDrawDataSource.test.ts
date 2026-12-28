@@ -133,15 +133,26 @@ describe('drawReading: where it draws a reading', () => {
             expect(text.hasAttribute('textLength')).toBe(false);
         });
 
-    it('vertical: right of the column, half its font size off the edge, at the column\'s middle', () => {
+    it('vertical: past the 5 px kept for a highlight\'s line, right of the column, at the column\'s middle', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('125.5');
+        expect(text.getAttribute('x')).toBe('130.5');
         expect(text.getAttribute('y')).toBe('70');
         expect(text.getAttribute('writing-mode')).toBe('vertical-rl');
+    });
+
+    it('vertical, in a font whose box is thicker than its characters: in the same place', () => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
+        const drawer = new ReadingAidAboveDrawDataSource();
+        // The 20 px characters stay at 100 to 120, in the middle of a box of 28.
+        const thickRun = new DOMRect(96, 50, 28, 40);
+
+        const text = drawReading(drawer, 'かん', thickRun, 'vertical-rl').querySelector('text')!;
+
+        expect(text.getAttribute('x')).toBe('130.5');
     });
 
     it('a reading wider than 85% of its run: squeezed to that length', () => {
@@ -366,7 +377,7 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
 
         const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, mode).querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('125.5');
+        expect(text.getAttribute('x')).toBe('130.5');
         expect(text.getAttribute('y')).toBe('70');
         expect(text.getAttribute('dominant-baseline')).toBe('central');
         expect(text.getAttribute('text-anchor')).toBe('middle');

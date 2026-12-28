@@ -140,11 +140,22 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
   and `--reader-font-color` on every loaded
   document when one changes and on a document when it loads, before its
-  first layout; `TextMarkService` writes `--reader-page-color` (below,
+  first layout, and `--reader-ruby-offset` once, when the document loads;
+  `TextMarkService` writes `--reader-page-color` (below,
   through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view.
+- In vertical text a highlight's underline and squiggly line run on the right
+  edge of the characters (on their left in Chinese), where the readings are, so
+  every reading above the text stands `SHARED_VERTICAL_LINE_ROOM` further out:
+  the pinyin and kana the reading aid draws
+  (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
+  (`--reader-ruby-offset`, 0 in horizontal text). Both count from the
+  characters' edge, half a font size from the middle of their box, never from
+  the box's own edge: a box is about 1em thick in some fonts and 1.45em in
+  others. The line leaves out the book's own readings
+  (`HighlightDocumentRepositoryImpl`), which foliate's boxes hold.
 - What counts as a footnote body is written in two places: the hand-written
   selectors in `book-content.sass` (after its `@namespace`, which CSS takes
   only before every rule) that hide it, and `BookTextEpubMarkerDataSource`'s table that answers

@@ -84,6 +84,31 @@ describe('TextStyleService', () => {
         expect(docs.map((doc) => readRootVariable(doc, variable as string))).toEqual([value, value]);
     });
 
+    it.each([
+        ['vertical-rl', '5px'],
+        ['vertical-lr', '5px'],
+        ['horizontal-tb', '0px'],
+    ])('a document in %s as it loads: the book\'s own readings stand %s aside', (writingMode, offset) => {
+        const doc = page.createSectionDocument();
+        const { defaultView } = doc;
+        const readStyle = defaultView!.getComputedStyle.bind(defaultView);
+        // jsdom doesn't know writing-mode.
+        jest.spyOn(defaultView!, 'getComputedStyle')
+            .mockImplementation((element) => Object.assign(readStyle(element), { writingMode }));
+
+        page.graph.textStyleService.applyStyleOnLoad(doc);
+
+        expect(readRootVariable(doc, '--reader-ruby-offset')).toBe(offset);
+    });
+
+    it('a document whose frame is already gone keeps the readings in place', () => {
+        const doc = document.implementation.createHTMLDocument();
+
+        new TextStyleDocumentRepositoryImpl().writeRubyOffset(doc);
+
+        expect(readRootVariable(doc, '--reader-ruby-offset')).toBe('0px');
+    });
+
     it('a new text colour draws the marks again, once it is on every document; the same one does not', () => {
         const doc = page.createSectionDocument();
         reportLoadedDocuments([doc]);

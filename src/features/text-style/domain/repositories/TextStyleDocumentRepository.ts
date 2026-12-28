@@ -6,6 +6,12 @@ export interface TextStyleDocumentRepository {
     /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
+    /**
+     * Has the readings the book writes in [doc] stand aside for a highlight's
+     * line where [doc]'s text is vertical, and stay in place where it is not.
+     */
+    writeRubyOffset(doc: Document): void;
+
     /** [doc]'s background as its body computes it; null once its frame is gone (no window). */
     readBackground(doc: Document): TextStyleBackgroundEntity | null;
 }
