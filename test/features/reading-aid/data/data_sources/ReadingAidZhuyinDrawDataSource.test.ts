@@ -93,8 +93,8 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
             expect(column.right).toBeGreaterThan(Math.max(...anchors));
         }
 
-        // Past the tone mark's strokes, 1.05 symbols right of the axis.
-        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.05);
+        // Past the tone mark's strokes, 1.06 symbols right of the axis.
+        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.06);
     });
 });
 

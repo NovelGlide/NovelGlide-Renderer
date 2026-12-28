@@ -44,7 +44,7 @@ const TONE_DROP_SCALES: ReadonlyMap<string, number> = new Map([
 
 // Half the width of a symbol and of a tone mark's strokes: each is centred on its anchor.
 const HALF_SYMBOL_SCALE = 0.5;
-const HALF_TONE_SCALE = 0.25;
+const HALF_TONE_SCALE = 0.26;
 
 /** Draws and locates the zhuyin (注音) readings to the RIGHT of the base character. */
 export class ReadingAidZhuyinDrawDataSource {
