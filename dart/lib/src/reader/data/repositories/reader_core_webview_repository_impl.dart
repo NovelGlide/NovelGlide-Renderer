@@ -63,7 +63,7 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   /// to parse the section after a slow fetch.
   static const Duration _sectionTextReplyTimeout = Duration(seconds: 60);
 
-  /// How long [waitForFootnote] waits for any reply from the renderer. The
+  /// How long [getFootnote] waits for any reply from the renderer. The
   /// note is laid out from its section, which the renderer fetches with the
   /// same 30 s abort as [_sectionTextReplyTimeout] describes, then answers
   /// `footnoteContentFailed`; this wait only fires when no reply comes at all.
@@ -453,13 +453,21 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Future<ReaderSpineEntity> _askSpine() async {
     // Listen before sending, so the reply cannot arrive ahead of the listener.
     final Completer<ReaderSpineEntity> reply = Completer<ReaderSpineEntity>();
+
+    // The data source closes the stream only when the reader closes.
+    void onCompleteWithNoReply() {
+      if (!reply.isCompleted) {
+        reply.completeError(const ReaderBridgeNoReplyException());
+      }
+    }
+
     final StreamSubscription<ReaderSpineDto> subscription = _dataSource
         .onReadAloudSpine
         .listen((ReaderSpineDto spine) {
           if (!reply.isCompleted) {
             reply.complete(spine.toDomain());
           }
-        });
+        }, onDone: onCompleteWithNoReply);
 
     try {
       _dataSource.send(const ReaderWebMessageDto(route: 'readAloudSpine'));
@@ -666,9 +674,18 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
   Stream<String> get onFootnoteClick => _dataSource.onFootnoteClick;
 
   @override
-  Future<ReaderFootnoteEntity> waitForFootnote(String href) async {
+  Future<ReaderFootnoteEntity> getFootnote(String href) async {
     final Completer<ReaderFootnoteEntity> reply =
         Completer<ReaderFootnoteEntity>();
+
+    void onCompleteWithFailure() {
+      if (!reply.isCompleted) {
+        reply.completeError(const ReaderFootnoteLoadException());
+      }
+    }
+
+    // The data source closes its streams only when the reader closes, so
+    // either one ending means no answer is coming.
     final StreamSubscription<ReaderFootnoteEntity> contentSubscription =
         _dataSource.onFootnoteContent
             .where((ReaderFootnoteEntity footnote) => footnote.href == href)
@@ -676,15 +693,14 @@ class ReaderCoreWebViewRepositoryImpl implements ReaderCoreRepository {
               if (!reply.isCompleted) {
                 reply.complete(footnote);
               }
-            });
+            }, onDone: onCompleteWithFailure);
     final StreamSubscription<String> failedSubscription = _dataSource
         .onFootnoteContentFailed
         .where((String failedHref) => failedHref == href)
-        .listen((String _) {
-          if (!reply.isCompleted) {
-            reply.completeError(const ReaderFootnoteLoadException());
-          }
-        });
+        .listen(
+          (String _) => onCompleteWithFailure(),
+          onDone: onCompleteWithFailure,
+        );
 
     try {
       return await reply.future.timeout(_footnoteReplyTimeout);

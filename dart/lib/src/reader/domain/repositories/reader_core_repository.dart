@@ -103,8 +103,8 @@ abstract class ReaderCoreRepository {
   /// does not list when a chapter spans several files, and the non-linear
   /// ones a link leads to. Asked of the renderer once per session.
   ///
-  /// Throws [ReaderBridgeNoReplyException] when the renderer does not answer;
-  /// the next call asks again.
+  /// Throws [ReaderBridgeNoReplyException] when the renderer does not answer,
+  /// or as soon as the reader closes; the next call asks again.
   Future<ReaderSpineEntity> getSpine();
 
   /// The first of [sectionHrefs], in their order, that has text a voice speaks
@@ -238,7 +238,7 @@ abstract class ReaderCoreRepository {
   Stream<void> get onSelectionDismissed;
 
   /// The href of a footnote link the reader tapped; its content follows
-  /// through [waitForFootnote].
+  /// through [getFootnote].
   Stream<String> get onFootnoteClick;
 
   /// The content of the footnote [href] names, which the renderer starts
@@ -247,8 +247,8 @@ abstract class ReaderCoreRepository {
   /// the [onFootnoteClick] event.
   ///
   /// Throws [ReaderFootnoteLoadException] when the renderer cannot get the
-  /// content or does not answer.
-  Future<ReaderFootnoteEntity> waitForFootnote(String href);
+  /// content or does not answer, or as soon as the reader closes.
+  Future<ReaderFootnoteEntity> getFootnote(String href);
 
   /// Emits when the renderer failed to render the reading-aid overlay for
   /// the current page (e.g. the tokenizer dictionary could not load).

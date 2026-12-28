@@ -1,5 +1,5 @@
 // Seam-contract tests for ReaderFootnoteDataDto — the wire shape of the
-// WebView bridge's `footnoteClick` message, `{text, href, isTargetOnPage}`.
+// WebView bridge's `footnoteContent` message, `{runs, href, isTargetOnPage}`.
 //
 // 〈閱讀器〉註腳: the panel offers "go to" only while the note's content is
 // still on the page. The renderer decides that (`isTargetOnPage`, required);
@@ -11,13 +11,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_footnote_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 
 Map<String, dynamic> _buildMessage({required bool isTargetOnPage}) =>
     <String, dynamic>{
-      'text': 'the note body',
+      'runs': <Map<String, dynamic>>[
+        <String, dynamic>{'text': 'the note body', 'reading': null},
+      ],
       'href': 'notes.xhtml#fn1',
       'isTargetOnPage': isTargetOnPage,
     };
+
+/// An off-page note whose one run is `漢字` under [reading].
+ReaderFootnoteEntity _readNoteWithReading(String? reading) =>
+    ReaderFootnoteDataDto.fromJson(<String, dynamic>{
+      ..._buildMessage(isTargetOnPage: false),
+      'runs': <Map<String, dynamic>>[
+        <String, dynamic>{'text': '漢字', 'reading': reading},
+      ],
+    }).toDomain();
 
 void main() {
   group('ReaderFootnoteDataDto', () {
@@ -25,12 +37,13 @@ void main() {
       '[S2] [S5] isTargetOnPage survives the wire round trip, both ways',
       () {
         for (final bool onPage in <bool>[true, false]) {
-          final Map<String, dynamic> json = ReaderFootnoteDataDto.fromJson(
+          final ReaderFootnoteDataDto dto = ReaderFootnoteDataDto.fromJson(
             _buildMessage(isTargetOnPage: onPage),
-          ).toJson();
+          );
+          final Map<String, dynamic> json = dto.toJson();
 
           expect(json['isTargetOnPage'], onPage);
-          expect(json['text'], 'the note body');
+          expect(dto.toDomain().text, 'the note body');
           expect(json['href'], 'notes.xhtml#fn1');
         }
       },
@@ -40,7 +53,7 @@ void main() {
         'either answer', () {
       expect(
         () => ReaderFootnoteDataDto.fromJson(<String, dynamic>{
-          'text': 'the note body',
+          'runs': <Map<String, dynamic>>[],
           'href': 'notes.xhtml#fn1',
         }),
         throwsA(isA<TypeError>()),
@@ -57,7 +70,7 @@ void main() {
           },
         ).toJson();
 
-        expect(json.keys.toSet(), <String>{'text', 'href', 'isTargetOnPage'});
+        expect(json.keys.toSet(), <String>{'runs', 'href', 'isTargetOnPage'});
       },
     );
 
@@ -95,6 +108,41 @@ void main() {
       ).toDomain();
 
       expect(withType, withoutType);
+    });
+
+    test('the runs keep their order and readings; a null reading is empty, '
+        'and the text joins the runs without readings', () {
+      final ReaderFootnoteEntity note = ReaderFootnoteDataDto.fromJson(
+        <String, dynamic>{
+          ..._buildMessage(isTargetOnPage: true),
+          'runs': <Map<String, dynamic>>[
+            <String, dynamic>{'text': 'これは', 'reading': null},
+            <String, dynamic>{'text': '漢字', 'reading': 'かんじ'},
+            <String, dynamic>{'text': '\n', 'reading': null},
+            <String, dynamic>{'text': 'です', 'reading': null},
+          ],
+        },
+      ).toDomain();
+
+      expect(note.runs, const <ReaderRubyRunEntity>[
+        ReaderRubyRunEntity(text: 'これは', reading: ''),
+        ReaderRubyRunEntity(text: '漢字', reading: 'かんじ'),
+        ReaderRubyRunEntity(text: '\n', reading: ''),
+        ReaderRubyRunEntity(text: 'です', reading: ''),
+      ]);
+      expect(note.text, 'これは漢字\nです');
+    });
+
+    test('notes with the same text and different readings are not equal', () {
+      expect(_readNoteWithReading('かんじ'), _readNoteWithReading('かんじ'));
+      expect(
+        _readNoteWithReading('かんじ'),
+        isNot(equals(_readNoteWithReading('カンジ'))),
+      );
+      expect(
+        _readNoteWithReading('かんじ'),
+        isNot(equals(_readNoteWithReading(null))),
+      );
     });
   });
 }

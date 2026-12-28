@@ -3,6 +3,7 @@ import type { View } from '@foliate/view.js';
 import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
 import { BookTextEpubMarkerKindEnum } from '../../../../core/book-text/domain/entities/BookTextEpubMarkerKindEnum';
+import type { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import type { FootnoteHostRepository } from '../repositories/FootnoteHostRepository';
 import type { FootnoteNoteListener } from '../repositories/FootnoteNoteListener';
 import type { FootnoteNoteRepository } from '../repositories/FootnoteNoteRepository';
@@ -94,10 +95,14 @@ export class FootnoteService implements FootnoteNoteListener {
         }
     }
 
-    async onNoteReadAsync(href: string, text: string): Promise<void> {
+    async onNoteReadAsync(
+        href: string,
+        runs: readonly ReadingAidFuriganaRunEntity[],
+    ): Promise<void> {
         try {
-            console.log(`[Footnote] render: href=${href}, textLength=${text.length}`);
-            if (!text) {
+            const textLength = runs.reduce((length, run) => length + run.text.length, 0);
+            console.log(`[Footnote] render: href=${href}, textLength=${textLength}`);
+            if (runs.length === 0) {
                 // An empty note is the book's content, not a fault: it stays
                 // on the device (only `console.error` is reported).
                 console.warn('[Footnote] render: empty text, not sending');
@@ -105,7 +110,7 @@ export class FootnoteService implements FootnoteNoteListener {
                 return;
             }
             const isTargetOnPage = await this._isTargetOnPageAsync(this._view.book, href);
-            this._footnoteHostRepository.sendFootnoteContent(href, text, isTargetOnPage);
+            this._footnoteHostRepository.sendFootnoteContent(href, runs, isTargetOnPage);
         } catch (err: unknown) {
             this.onNoteReadFailed(href, err);
         }

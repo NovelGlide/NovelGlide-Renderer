@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -16,6 +17,11 @@ class _MockWebViewSnapshot extends Mock implements WebViewSnapshotDataSource {}
 
 class _MockWebViewSettings extends Mock
     implements IosWebViewSettingsDataSource {}
+
+const List<ReaderRubyRunEntity> _runs = <ReaderRubyRunEntity>[
+  ReaderRubyRunEntity(text: '漢字', reading: 'かんじ'),
+  ReaderRubyRunEntity(text: 'body', reading: ''),
+];
 
 void main() {
   late _MockWebViewController controller;
@@ -93,7 +99,7 @@ void main() {
     );
 
     test(
-      '[行為2] `footnoteContent` maps text, href and isTargetOnPage, both answers',
+      '[行為2] `footnoteContent` maps runs, href and isTargetOnPage, both answers',
       () async {
         final ReaderWebViewDataSourceImpl dataSource = build();
         final List<ReaderFootnoteEntity> received = <ReaderFootnoteEntity>[];
@@ -102,12 +108,18 @@ void main() {
             .listen(received.add);
 
         send('footnoteContent', <String, dynamic>{
-          'text': 'body',
+          'runs': <Map<String, dynamic>>[
+            <String, dynamic>{'text': '漢字', 'reading': 'かんじ'},
+            <String, dynamic>{'text': 'body', 'reading': null},
+          ],
           'href': 'notes.xhtml#fn1',
           'isTargetOnPage': false,
         });
         send('footnoteContent', <String, dynamic>{
-          'text': 'body',
+          'runs': <Map<String, dynamic>>[
+            <String, dynamic>{'text': '漢字', 'reading': 'かんじ'},
+            <String, dynamic>{'text': 'body', 'reading': null},
+          ],
           'href': 'notes.xhtml#fn2',
           'isTargetOnPage': true,
         });
@@ -115,12 +127,12 @@ void main() {
 
         expect(received, const <ReaderFootnoteEntity>[
           ReaderFootnoteEntity(
-            text: 'body',
+            runs: _runs,
             href: 'notes.xhtml#fn1',
             isTargetOnPage: false,
           ),
           ReaderFootnoteEntity(
-            text: 'body',
+            runs: _runs,
             href: 'notes.xhtml#fn2',
             isTargetOnPage: true,
           ),
@@ -177,7 +189,7 @@ void main() {
 
         expect(
           () => send('footnoteContent', <String, dynamic>{
-            'text': 'b',
+            'runs': <Map<String, dynamic>>[],
             'href': 'h',
           }),
           throwsA(isA<TypeError>()),

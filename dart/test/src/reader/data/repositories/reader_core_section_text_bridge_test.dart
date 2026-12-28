@@ -24,7 +24,7 @@ class _MockWebViewController extends Mock implements WebViewController {}
 /// The shared mock hand-wires the sentence replies; the reading order this
 /// suite drives is supplied here with a real broadcast controller.
 class _BridgeDataSource extends MockReaderWebViewDataSource {
-  final StreamController<ReaderSpineDto> spine =
+  StreamController<ReaderSpineDto> spine =
       StreamController<ReaderSpineDto>.broadcast();
 
   @override
@@ -367,6 +367,26 @@ void main() {
         () => zonedSource.send(
           const ReaderWebMessageDto(route: 'readAloudSpine'),
         ),
+      ).called(2);
+    });
+
+    test('fails at once when the reader closes the reply stream, and a later '
+        'call asks again', () async {
+      final Future<void> expectation = expectLater(
+        repo.getSpine().timeout(const Duration(seconds: 1)),
+        throwsA(isA<ReaderBridgeNoReplyException>()),
+      );
+      unawaited(dataSource.spine.close());
+      await expectation;
+
+      dataSource.spine = StreamController<ReaderSpineDto>.broadcast();
+      final Future<ReaderSpineEntity> again = repo.getSpine();
+      dataSource.spine.add(_buildLinearSpineDto(<String>['OPS/a.xhtml']));
+
+      expect(await again, buildLinearReaderSpine(<String>['OPS/a.xhtml']));
+      verify(
+        () =>
+            dataSource.send(const ReaderWebMessageDto(route: 'readAloudSpine')),
       ).called(2);
     });
   });

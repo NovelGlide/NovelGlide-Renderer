@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_ruby_run_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 
 part 'reader_footnote_data_dto.freezed.dart';
@@ -9,7 +10,7 @@ part 'reader_footnote_data_dto.g.dart';
 @freezed
 abstract class ReaderFootnoteDataDto with _$ReaderFootnoteDataDto {
   const factory ReaderFootnoteDataDto({
-    required String text,
+    required List<ReaderRubyRunDto> runs,
     required String href,
     required bool isTargetOnPage,
   }) = _ReaderFootnoteDataDto;
@@ -20,7 +21,7 @@ abstract class ReaderFootnoteDataDto with _$ReaderFootnoteDataDto {
       _$ReaderFootnoteDataDtoFromJson(json);
 
   ReaderFootnoteEntity toDomain() => ReaderFootnoteEntity(
-    text: text,
+    runs: runs.map((ReaderRubyRunDto run) => run.toDomain()).toList(),
     href: href,
     isTargetOnPage: isTargetOnPage,
   );

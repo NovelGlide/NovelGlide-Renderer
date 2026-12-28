@@ -1,5 +1,5 @@
 // 〈閱讀器〉註腳: the renderer starts fetching the note when the link is tapped,
-// so waitForFootnote sends nothing; it only listens for that href's reply.
+// so getFootnote sends nothing; it only listens for that href's reply.
 
 import 'dart:async';
 
@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_web_message_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_webview_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_no_reply_exception.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_footnote_load_exception.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -30,7 +31,9 @@ class _BridgeDataSource extends MockReaderWebViewDataSource {
 }
 
 const ReaderFootnoteEntity _note = ReaderFootnoteEntity(
-  text: 'The note.',
+  runs: <ReaderRubyRunEntity>[
+    ReaderRubyRunEntity(text: 'The note.', reading: ''),
+  ],
   href: 'notes.xhtml#fn1',
   isTargetOnPage: true,
 );
@@ -52,9 +55,9 @@ void main() {
     );
   });
 
-  group('waitForFootnote', () {
+  group('getFootnote', () {
     test('[行為2] answers the content that names its href', () async {
-      final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+      final Future<ReaderFootnoteEntity> result = repo.getFootnote(
         'notes.xhtml#fn1',
       );
 
@@ -66,7 +69,7 @@ void main() {
     test(
       '[行為2] sends nothing to the renderer: it is already fetching',
       () async {
-        final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+        final Future<ReaderFootnoteEntity> result = repo.getFootnote(
           'notes.xhtml#fn1',
         );
         dataSource.content.add(_note);
@@ -79,13 +82,13 @@ void main() {
     test(
       '[行為6] a reply for another href is not this note: it keeps waiting',
       () async {
-        final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+        final Future<ReaderFootnoteEntity> result = repo.getFootnote(
           'notes.xhtml#fn1',
         );
 
         dataSource.content.add(
           const ReaderFootnoteEntity(
-            text: 'Other.',
+            runs: <ReaderRubyRunEntity>[],
             href: 'notes.xhtml#fn2',
             isTargetOnPage: false,
           ),
@@ -99,7 +102,7 @@ void main() {
     test(
       '[行為3] throws ReaderFootnoteLoadException when the renderer says it could not load that href',
       () async {
-        final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+        final Future<ReaderFootnoteEntity> result = repo.getFootnote(
           'notes.xhtml#fn1',
         );
 
@@ -110,7 +113,7 @@ void main() {
     );
 
     test('[行為6] the failure of another href is ignored', () async {
-      final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+      final Future<ReaderFootnoteEntity> result = repo.getFootnote(
         'notes.xhtml#fn1',
       );
 
@@ -123,7 +126,7 @@ void main() {
     test(
       '[行為4修訂5] the first terminal message wins: a failure then a content is the failure',
       () async {
-        final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+        final Future<ReaderFootnoteEntity> result = repo.getFootnote(
           'notes.xhtml#fn1',
         );
         final Future<void> expectation = expectLater(
@@ -141,7 +144,7 @@ void main() {
     test(
       '[行為4修訂5] the first terminal message wins: a content then a failure is the content',
       () async {
-        final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+        final Future<ReaderFootnoteEntity> result = repo.getFootnote(
           'notes.xhtml#fn1',
         );
 
@@ -153,7 +156,7 @@ void main() {
     );
 
     test('[行為5] stops listening on both streams after an answer', () async {
-      final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+      final Future<ReaderFootnoteEntity> result = repo.getFootnote(
         'notes.xhtml#fn1',
       );
       expect(dataSource.content.hasListener, isTrue);
@@ -167,7 +170,7 @@ void main() {
     });
 
     test('[行為3] stops listening after a failure too', () async {
-      final Future<ReaderFootnoteEntity> result = repo.waitForFootnote(
+      final Future<ReaderFootnoteEntity> result = repo.getFootnote(
         'notes.xhtml#fn1',
       );
       final Future<void> expectation = expectLater(
@@ -195,7 +198,7 @@ void main() {
             _MockWebViewController(),
             zoned,
             MockReaderServerRepository(),
-          ).waitForFootnote('notes.xhtml#fn1');
+          ).getFootnote('notes.xhtml#fn1');
           result.ignore();
 
           async
@@ -223,5 +226,45 @@ void main() {
         expect(zoned.failed.hasListener, isFalse);
       },
     );
+
+    for (final (String label, bool closesContent, bool closesFailed)
+        in <(String, bool, bool)>[
+          ('content stream', true, false),
+          ('failed stream', false, true),
+          ('content and failed streams', true, true),
+        ]) {
+      test('fails at once when the reader closes the $label, and listening '
+          'stops', () async {
+        final Future<void> expectation = expectLater(
+          repo
+              .getFootnote('notes.xhtml#fn1')
+              .timeout(const Duration(seconds: 1)),
+          throwsA(isA<ReaderFootnoteLoadException>()),
+        );
+
+        if (closesContent) {
+          unawaited(dataSource.content.close());
+        }
+        if (closesFailed) {
+          unawaited(dataSource.failed.close());
+        }
+        await expectation;
+
+        expect(dataSource.content.hasListener, isFalse);
+        expect(dataSource.failed.hasListener, isFalse);
+      });
+    }
+
+    test('a reply that came before the close still wins', () async {
+      final Future<ReaderFootnoteEntity> result = repo.getFootnote(
+        'notes.xhtml#fn1',
+      );
+
+      dataSource.content.add(_note);
+      unawaited(dataSource.content.close());
+      unawaited(dataSource.failed.close());
+
+      expect(await result, _note);
+    });
   });
 }

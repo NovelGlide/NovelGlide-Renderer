@@ -1,4 +1,5 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
+import type { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import type { FootnoteHostRepository } from '../../domain/repositories/FootnoteHostRepository';
 import { FootnoteClickDto } from '../data_transfer_objects/FootnoteClickDto';
 import { FootnoteContentDto } from '../data_transfer_objects/FootnoteContentDto';
@@ -12,8 +13,12 @@ export class FootnoteHostRepositoryImpl implements FootnoteHostRepository {
         this._flutterChannelDataSource.send('footnoteClick', new FootnoteClickDto(href));
     }
 
-    sendFootnoteContent(href: string, text: string, isTargetOnPage: boolean): void {
-        this._flutterChannelDataSource.send('footnoteContent', new FootnoteContentDto(href, text, isTargetOnPage));
+    sendFootnoteContent(
+        href: string,
+        runs: readonly ReadingAidFuriganaRunEntity[],
+        isTargetOnPage: boolean,
+    ): void {
+        this._flutterChannelDataSource.send('footnoteContent', new FootnoteContentDto(href, runs, isTargetOnPage));
     }
 
     sendFootnoteContentFailed(href: string): void {
