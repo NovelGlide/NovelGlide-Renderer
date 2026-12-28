@@ -17,7 +17,7 @@
 // The plugin knows this one call and nothing else. Any other lookbehind in the
 // code Babel handles fails the build with its position, so a foliate update
 // that adds one is met here, and not by a reader that does not start.
-// Packages under node_modules are not run through Babel; see CLAUDE.md #44.
+// Other packages under node_modules are not run through Babel; see CLAUDE.md #44.
 
 const KNOWN_PATTERN = String.raw`(?<=[{\s;])-epub-`;
 const REWRITTEN_PATTERN = String.raw`([{\s;])-epub-`;
