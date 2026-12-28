@@ -53,7 +53,7 @@ module.exports = (api) => {
         plugins: [foliateLookbehind, foliateNestedCss],
         include: [
             path.resolve(__dirname, 'src/'),
-            path.resolve(__dirname, 'foliate-js/'),
+            path.resolve(__dirname, 'node_modules/foliate-js/'),
         ],
     };
 };

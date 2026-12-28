@@ -22,7 +22,7 @@ code cannot tell you. Other docs:
 
 ## Build system
 
-- Setup: `git submodule update --init foliate-js && npm ci`. After a change
+- Setup: `npm ci`. After a change
   run `npm run lint && npm run build`; a host loads the built bundle, not the
   source.
 - Lint: `eslint.config.js` spreads `kaiTw.configs.browser` from
@@ -71,11 +71,13 @@ code cannot tell you. Other docs:
 
 ## Hard constraints
 
-- `foliate-js` is a git submodule pointing at our public fork
-  `NovelGlide/foliate-js`, which merges upstream from time to time. A fix to
+- `foliate-js` is an npm dependency installed from our public fork
+  `NovelGlide/foliate-js`, pinned by full commit in `package.json`; the fork
+  merges upstream from time to time. A fix to
   foliate itself goes in the fork, in foliate's own style (no semicolons, no
   lint of ours), as few lines as it takes, so an upstream merge rarely
-  conflicts; then the submodule moves to the fork's commit. Its tests are in
+  conflicts; then the pin moves to the fork's commit (README, "Changing
+  foliate-js"). Never edit it in `node_modules/`. Its tests are in
   `test/foliate-js/`. What works around the browser rather than foliate stays
   in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it

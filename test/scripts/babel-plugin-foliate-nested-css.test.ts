@@ -131,7 +131,7 @@ describe('babel-plugin-foliate-nested-css', () => {
     });
 
     describe('on foliate-js/paginator.js', () => {
-        const paginator = transform(fs.readFileSync(resolveRepoPath('foliate-js/paginator.js'), 'utf8'));
+        const paginator = transform(fs.readFileSync(resolveRepoPath('node_modules/foliate-js/paginator.js'), 'utf8'));
         const rules = listRules(readStyleOf(paginator));
 
         function readStyleOf(code: string): string {

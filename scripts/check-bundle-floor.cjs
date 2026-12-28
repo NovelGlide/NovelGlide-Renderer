@@ -4,7 +4,7 @@
 //
 // Checks the built page for syntax a WebKit of iOS 15.0 cannot parse. A
 // syntax error there stops the whole bundle, so the reader would not start.
-// Babel keeps this out of src/ and foliate-js/ (babel.config.js); packages
+// Babel keeps this out of src/ and foliate-js (babel.config.js); other packages
 // under node_modules are not run through Babel, so a package update can bring
 // it in, and this is what meets it. CLAUDE.md #44.
 //

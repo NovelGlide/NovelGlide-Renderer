@@ -314,7 +314,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
       call at build time into an equal one without it, and fails the build for
       any other lookbehind in code Babel handles. It is removable when foliate
       drops it: grep `foliate-lookbehind`.
-    - **Packages under `node_modules` are not run through Babel.** `npm run
+    - **Packages under `node_modules`, except foliate-js, are not run through Babel.** `npm run
       check:floor` (`scripts/check-bundle-floor.cjs`) reads the built bundle as
       ES2022 and refuses a lookbehind, a class static block or `#x in object`,
       and a style rule nested in another (inside a `<style>` block or a CSS
