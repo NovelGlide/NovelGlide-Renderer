@@ -8,6 +8,9 @@ import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity'
 import type { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
 import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
 
+/** Half of a character of two UTF-16 units (an emoji, a rare Han character). */
+const SURROGATE_PATTERN = /[\uD800-\uDFFF]/;
+
 /** How many words on each side of a tapped one go with it, to find a longer word in. */
 export const NEIGHBOR_WORD_COUNT = 7;
 
@@ -280,12 +283,12 @@ export class ReadingAidZhWordMatcher {
      * everything else advances one code unit) up to the token whose span covers
      * `offset`, and returns it with its neighbours, up to
      * `NEIGHBOR_WORD_COUNT` on each side, none past a character that is
-     * not Han (punctuation, a letter, a space).
+     * not Han (punctuation, a letter, a space) or is of two UTF-16 units.
      *
-     * Returns `null` when `offset` is out of range or not a Han character (the
-     * caller resolves kana via kuromoji and ignores other taps). A Han character
-     * with no table entry resolves to itself (a length-1 token) — a single Han char
-     * is still a valid dictionary headword.
+     * Returns `null` when `offset` is out of range or not a Han character of one
+     * UTF-16 unit (the caller resolves kana via kuromoji and ignores other taps).
+     * A Han character with no table entry resolves to itself (a length-1 token): a
+     * single Han char is still a valid dictionary headword.
      */
     findToken(
         table: ReadingAidZhTableEntity,
@@ -295,17 +298,17 @@ export class ReadingAidZhWordMatcher {
     ): ReadingAidZhWordMatchEntity | null {
         // Tap check: only a Han character resolves to a Chinese word.
         // `charAt` is '' out of range, which is no Han character.
-        if (!READING_AID_HAN_PATTERN.test(text.charAt(offset))) {
+        if (!this._canJoinWord(text.charAt(offset))) {
             return null;
         }
 
         // FMM from the start, token by token — the same longest-prefix walk
         // `match` uses, so word boundaries match what the overlay segments.
-        // [starts] are those of the tokens since the last character not Han.
+        // [starts] are those of the tokens a longer word can hold, up to the tapped one.
         const starts: number[] = [];
         let i = 0;
         while (i <= offset) {
-            if (READING_AID_HAN_PATTERN.test(text[i])) {
+            if (this._canJoinWord(text[i])) {
                 starts.push(i);
             } else {
                 starts.length = 0;
@@ -315,7 +318,7 @@ export class ReadingAidZhWordMatcher {
         const nearStarts = starts.slice(-1 - NEIGHBOR_WORD_COUNT);
         const tappedIndex = nearStarts.length - 1;
         while (nearStarts.length <= tappedIndex + NEIGHBOR_WORD_COUNT
-            && READING_AID_HAN_PATTERN.test(text.charAt(i))) {
+            && this._canJoinWord(text.charAt(i))) {
             nearStarts.push(i);
             i += this._measureToken(table, variants, text, i);
         }
@@ -328,6 +331,11 @@ export class ReadingAidZhWordMatcher {
             );
         });
         return new ReadingAidZhWordMatchEntity(words, tappedIndex);
+    }
+
+    /** Whether [char] can be part of a word: a Han character of one UTF-16 unit. */
+    private _canJoinWord(char: string): boolean {
+        return READING_AID_HAN_PATTERN.test(char) && !SURROGATE_PATTERN.test(char);
     }
 
     /**

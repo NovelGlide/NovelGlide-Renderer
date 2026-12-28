@@ -137,16 +137,6 @@ export class ReadingAidZhReadingFinder {
         return this._readingAidZhWordMatcher.findToken(this._table, this._variants, text, offset);
     }
 
-    /**
-     * The standard spellings [word], a word `findToken` gave, is looked up by
-     * (什麽: 什麼; 机: 几, 機); none when the book already spells it so.
-     */
-    listStandardForms(word: string): string[] {
-        return this._table === null
-            ? []
-            : this._readingAidZhWordMatcher.listStandardForms(this._table, this._variants, word);
-    }
-
     /** The characters [word] also stands for (鈔: 抄); none in a table without variants. */
     listInterchangeForms(word: string): string[] {
         return this._variantTablePath === null

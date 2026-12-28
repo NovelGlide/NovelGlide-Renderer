@@ -10,10 +10,10 @@ import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_
 ///
 /// [surface] is the resolved lookup head-word — for Japanese, kuromoji's
 /// dictionary (基本) form so it matches JMdict's headword keying; for
-/// Chinese (v1, char-by-char) the single tapped Han character. [cfi]
+/// Chinese the whole word, or the tapped character when no word covers it. [cfi]
 /// anchors the tapped token in the book; [rect] is the token's viewport
-/// bounding box for popover anchoring; [lang] is the resolved book language
-/// (`ja` / `zh`), which selects the dictionary partition.
+/// bounding box for popover anchoring; [lang] is the language of the word
+/// (`ja` / `zh` / `en`), which selects the dictionary partition.
 ///
 /// [readingPerChar] / [reading] carry the renderer-resolved phonetic reading
 /// (from the reading map / tokenizer, not the dictionary pack) so the popover's
@@ -46,7 +46,7 @@ class LookupWordTappedEntity extends Equatable {
     this.interchangeForms = const <String>[],
   });
 
-  /// The resolved lookup surface (ja: dictionary form; zh: tapped char).
+  /// The resolved lookup surface (ja: dictionary form; zh: the word).
   final String surface;
 
   /// The EPUB CFI of the tapped token's character span.

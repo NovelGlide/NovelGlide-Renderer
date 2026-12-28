@@ -20,6 +20,11 @@ function readMap(name: string): string {
     return fs.readFileSync(resolveRepoPath(`data/reading-map/${name}`), 'utf8');
 }
 
+/** The spellings [finder] gives to look [word], a whole word of a text, up by. */
+function listStandardFormsOf(finder: ReadingAidZhReadingFinder, word: string): string[] | undefined {
+    return finder.findToken(word, 0)?.tappedWord.forms;
+}
+
 describe('ReadingAidZhReadingFinder: variant characters', () => {
     const dictionaries = new FakeReadingDictionaries();
 
@@ -51,46 +56,46 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         ])('reads %s as %s, and looks it up by it', (word, standard) => {
             expect(listReadingsOf(finder, word)).toEqual(listReadingsOf(finder, standard));
             expect(listReadingsOf(finder, word)).not.toContain('');
-            expect(finder.listStandardForms(word)).toEqual([standard]);
+            expect(listStandardFormsOf(finder, word)).toEqual([standard]);
         });
 
         it('a word spelled in standard characters is looked up as it is', () => {
-            expect(finder.listStandardForms('什麼')).toEqual([]);
+            expect(listStandardFormsOf(finder, '什麼')).toEqual([]);
         });
 
         it('机 alone stands for two that read the same: that reading, and both to look up', () => {
             expect(listReadingsOf(finder, '机')).toEqual(['ㄐㄧ']);
-            expect(finder.listStandardForms('机')).toEqual(['几', '機']);
+            expect(listStandardFormsOf(finder, '机')).toEqual(['几', '機']);
         });
 
         it('啚 alone stands for two that read differently: no reading, and both to look up', () => {
             expect(listReadingsOf(finder, '啚')).toEqual(['']);
-            expect(finder.listStandardForms('啚')).toEqual(['鄙', '圖']);
+            expect(listStandardFormsOf(finder, '啚')).toEqual(['鄙', '圖']);
         });
 
         it('蚦 alone, whose standard character has no reading, still names it to look up', () => {
             expect(listReadingsOf(finder, '蚦')).toEqual(['']);
-            expect(finder.listStandardForms('蚦')).toEqual(['蚺']);
+            expect(listStandardFormsOf(finder, '蚦')).toEqual(['蚺']);
         });
 
         it('a word the table has in both spellings is looked up as the book spells it', () => {
-            expect(finder.listStandardForms('厘米')).toEqual([]);
+            expect(listStandardFormsOf(finder, '厘米')).toEqual([]);
         });
 
         it('in a word, the word decides what 机 stands for', () => {
             expect(listReadingsOf(finder, '机會')).toEqual(listReadingsOf(finder, '機會'));
-            expect(finder.listStandardForms('机會')).toEqual(['機會']);
+            expect(listStandardFormsOf(finder, '机會')).toEqual(['機會']);
         });
 
         it.each([['几', 'ㄐㄧ'], ['于', 'ㄩˊ'], ['鈔', 'ㄔㄠ']])(
             '%s alone keeps its own reading and is looked up as it is', (char, reading) => {
                 expect(listReadingsOf(finder, char)).toEqual([reading]);
-                expect(finder.listStandardForms(char)).toEqual([]);
+                expect(listStandardFormsOf(finder, char)).toEqual([]);
             },
         );
 
         it('鈔寫 is read and looked up as 抄寫, and 鈔 alone also stands for 抄', () => {
-            expect(finder.listStandardForms('鈔寫')).toEqual(['抄寫']);
+            expect(listStandardFormsOf(finder, '鈔寫')).toEqual(['抄寫']);
             expect(finder.listInterchangeForms('鈔')).toEqual(['抄']);
         });
 
@@ -130,16 +135,12 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         expect(listReadingsOf(finder, '傻')).toEqual(['ㄕㄚˇ']);
         expect(listReadingsOf(finder, '儍')).toEqual(['']);
         expect(listReadingsOf(finder, '嬾')).toEqual(['ㄌㄢˇ']);
-        expect(finder.listStandardForms('于是')).toEqual(['於是']);
+        expect(listStandardFormsOf(finder, '于是')).toEqual(['於是']);
         expect(warn).not.toHaveBeenCalled();
         expect(error).toHaveBeenCalledTimes(1);
         expect(error).toHaveBeenCalledWith(
             '[ReadingAidZhReadingFinder] variant table load failed; most variant characters have no reading',
         );
-    });
-
-    it('a Finder with no table names no standard form', () => {
-        expect(buildReadingAidZhuyinReadingFinder().listStandardForms('什麽')).toEqual([]);
     });
 
     it('考试, a word the pinyin table leaves out, is found as 考 and 试 side by side from either', async () => {
@@ -159,7 +160,7 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         await finder.loadTableAsync();
 
         expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
-        expect(finder.listStandardForms('台')).toEqual([]);
+        expect(listStandardFormsOf(finder, '台')).toEqual([]);
         expect(finder.listInterchangeForms('鈔')).toEqual([]);
     });
 });

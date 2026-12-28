@@ -110,8 +110,7 @@ export class ReadingAidWordFinder {
         after: ReadingAidBookWordEntity | undefined,
     ): boolean {
         return before !== undefined
-            && after !== undefined
-            && before.start + before.text.length === after.start
+            && after?.start === before.start + before.text.length
             && WORD_CHARACTER_PATTERN.test(before.text)
             && WORD_CHARACTER_PATTERN.test(after.text);
     }
