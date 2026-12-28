@@ -62,7 +62,7 @@ export class ReadingPositionService implements
      */
     private _findBreadcrumb(
         chapterList: Array<FoliateTocItem>,
-        href: string,
+        href: string | null,
         trail: string[] = Array.of<string>(),
         level: number = 0,
     ): string | null {

@@ -373,12 +373,14 @@ export class ReadingAidService {
     }
 
     /**
-     * Re-window the readings after a page turn on the active view — draws the
-     * now-visible page and evicts the previous page's overlays. No-op when the
-     * aid is off / suspended, or when the visible page hasn't actually changed.
-     * Called from `ReaderPageChangedService.onPageChanged` (active view only).
+     * Draws the readings of the page in view and evicts those of the page
+     * before it: after a page turn, and after a toggle, a style change or a
+     * settled drag. No-op when the aid is off or suspended, or when the page's
+     * readings are already drawn; a caller that changed how they look on the
+     * same page clears them first (`_clearAll`). Only the active view:
+     * preloaded siblings are off-screen, and are drawn when they become active.
      */
-    handlePageChanged(): void {
+    redrawActivePage(): void {
         const { renderer } = this._foliateReaderRepository.view;
         const content = renderer?.getContents()[0];
         if (content?.doc && content.overlayer) {
@@ -455,7 +457,7 @@ export class ReadingAidService {
             return;
         }
         this._isSuspended = false;
-        this._reannotateActive();
+        this.redrawActivePage();
     }
 
     /**
@@ -466,7 +468,7 @@ export class ReadingAidService {
      */
     redrawReadings(): void {
         this._clearAll();
-        this._reannotateActive();
+        this.redrawActivePage();
     }
 
     private _setReadingAid(data: ReadingAidSettingsEntity): void {
@@ -585,21 +587,6 @@ export class ReadingAidService {
     }
 
     /**
-     * Redraw the active section's visible page after a toggle / style change /
-     * settled drag. Only the active view — preload siblings are off-screen and
-     * are windowed in when they become active (their swap-in load / a relocate).
-     * Passes the page-key guard because the callers clear the keys first
-     * (`_clearAll`): the page is unchanged but the generation (style / enabled) is.
-     */
-    private _reannotateActive(): void {
-        const { renderer } = this._foliateReaderRepository.view;
-        const content = renderer?.getContents()[0];
-        if (content?.doc && content.overlayer) {
-            this._drawVisible(content.doc, content.overlayer, content.index, renderer.page);
-        }
-    }
-
-    /**
      * Remove every reading overlay this service has drawn and forget which
      * pages were drawn, so each is drawn afresh.
      */
@@ -670,7 +657,7 @@ export class ReadingAidService {
     /**
      * Windowed: only nodes on the page [doc]'s view stands on — bounds the
      * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
-     * on page turn by `handlePageChanged`. Only text the reader can see on
+     * on page turn by `redrawActivePage`. Only text the reader can see on
      * that page is annotated, judged on the layout of this pass: a
      * reading beside hidden, transparent or clipped text floats alone.
      */

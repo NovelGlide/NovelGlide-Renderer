@@ -37,6 +37,17 @@ describe('setMarkOutlineColor', () => {
         expect(readOutlineColor()).toBe('#fff');
     });
 
+    it('setPageColor gives the page colour and leaves the outline colour as it was', () => {
+        const onPageColor = jest.fn();
+        const other = new FakeFlutterChannelDataSource();
+        new TextMarkHostRepositoryImpl(other).listenPageColor(onPageColor);
+
+        other.receive('setPageColor', 'rgb(1, 2, 3)');
+
+        expect(onPageColor.mock.calls).toEqual([['rgb(1, 2, 3)']]);
+        expect(readOutlineColor()).toBe('');
+    });
+
     it.each([undefined, '', 3])('%p is warned of and changes nothing', (payload) => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 

@@ -58,6 +58,20 @@ describe('TextStyleService', () => {
     });
 
     it.each([
+        ['setFontColor', 12], ['setFontSize', '21'], ['setLineHeight', null], ['setJustified', 'true'],
+    ])('a malformed %s (%p) is warned of and changes no document', (route, payload) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const doc = page.createSectionDocument();
+        reportLoadedDocuments([doc]);
+        const before = doc.documentElement.outerHTML;
+
+        page.graph.flutterChannelDataSource.receive(route as string, payload);
+
+        expect(doc.documentElement.outerHTML).toBe(before);
+        expect(warn.mock.calls).toEqual([[`${route}: malformed payload`]]);
+    });
+
+    it.each([
         ['setFontSize', '--reader-font-size', '21px', (): void => page.graph.flutter.sendSetFontSize(21)],
         ['setLineHeight', '--reader-line-height', '1.9', (): void => page.graph.flutter.sendSetLineHeight(1.9)],
         ['setFontColor', '--reader-font-color', FONT_COLOR, (): void => page.graph.flutter.sendSetFontColor(FONT_COLOR)],

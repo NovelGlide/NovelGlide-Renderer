@@ -35,7 +35,7 @@ describe('ReaderPageChangedService', () => {
         jest.spyOn(TextMarkService.prototype, 'drawInNewlyLoadedDocuments').mockImplementation(() => {
             heard.push('text marks');
         });
-        jest.spyOn(ReadingAidService.prototype, 'handlePageChanged').mockImplementation(() => {
+        jest.spyOn(ReadingAidService.prototype, 'redrawActivePage').mockImplementation(() => {
             heard.push('reading aid');
         });
 

@@ -59,13 +59,9 @@ export class TextMarkService {
                 .findZhuyinColumnBox(glyphBox, baseFontSize, letterSpacing),
         );
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
-        this._textMarkHostRepository.listenPageColor(
-            this._applyPageColor.bind(this),
-            () => console.warn('setPageColor: malformed payload'),
-        );
+        this._textMarkHostRepository.listenPageColor(this._applyPageColor.bind(this));
         this._textMarkHostRepository.listenOutlineColor(
             (color) => this._textMarkDrawingRepository.writeOutlineColorOnPage(color),
-            () => console.warn('setMarkOutlineColor: malformed payload'),
         );
     }
 

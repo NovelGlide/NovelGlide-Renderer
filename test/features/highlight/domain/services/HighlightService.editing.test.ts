@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
@@ -53,7 +54,7 @@ describe('HighlightService: editing highlights', () => {
         lookup = new FakeLookupState();
         textMarkService = new FakeTextMarkService();
         service = new HighlightService(
-            new HighlightDocumentRepositoryImpl(),
+            new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never),
             new HighlightHostRepositoryImpl(channel),
             new FakeAnnotationReaderRepository(view) as never,
             lookup as never,
@@ -307,9 +308,12 @@ describe('HighlightService: editing highlights', () => {
     it('a highlight whose place is nowhere in the book gets no frame', () => {
         channel.receive('addHighlight', buildHighlight('a', 2, 5));
         view.resolveNavigation.mockReturnValue(null);
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
         channel.receive('pickHighlight', { id: 'a' });
 
         expect(readFramedOffsets()).toBeNull();
+        // Reported off the device, without the CFI.
+        expect(error).toHaveBeenCalledWith('[Highlight] a CFI could not be resolved');
     });
 });

@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
 import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 
@@ -29,7 +30,7 @@ describe('FoliateFixedLayoutDataSource.findPlace', () => {
     let finder: FoliateFixedLayoutDataSource;
 
     beforeEach(() => {
-        finder = new FoliateFixedLayoutDataSource();
+        finder = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
     });
 
     /** A book of [kinds], read [dir], named by position. */

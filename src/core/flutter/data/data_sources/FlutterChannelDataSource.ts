@@ -84,4 +84,27 @@ export class FlutterChannelDataSource {
     register(route: string, onRoute: (data: unknown) => void): void {
         this._keyMap.set(route, onRoute);
     }
+
+    /**
+     * Registers [route], handing [onValue] what [parse] reads. A payload [parse]
+     * reads as null is warned of, without its content, and dropped; [onMalformed]
+     * then answers a Dart that is waiting for the route to end. What [onValue]
+     * returns is handed back, as {@link register}'s callback does.
+     */
+    registerParsed<T>(
+        route: string,
+        parse: (data: unknown) => T | null,
+        onValue: (value: T) => void | Promise<void>,
+        onMalformed?: () => void,
+    ): void {
+        this.register(route, (data: unknown) => {
+            const value = parse(data);
+            if (value === null) {
+                console.warn(`${route}: malformed payload`);
+                onMalformed?.();
+                return undefined;
+            }
+            return onValue(value);
+        });
+    }
 }

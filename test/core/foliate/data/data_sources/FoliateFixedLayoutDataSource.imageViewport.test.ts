@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * `FoliateFixedLayoutDataSource`: the browser writes a bare image's
@@ -8,7 +9,7 @@ import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_source
  * what foliate sizes the page from.
  */
 describe('FoliateFixedLayoutDataSource', () => {
-    const repairer = new FoliateFixedLayoutDataSource();
+    const repairer = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
 
     /** [doc] of [contentType] as jsdom's `DOMParser` holds it, with a `viewport` meta in its head. */
     function buildDocument(contentType: string): Document {

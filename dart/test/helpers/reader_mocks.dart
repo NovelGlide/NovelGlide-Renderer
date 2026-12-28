@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:mocktail/mocktail.dart';
-import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
@@ -222,8 +221,5 @@ class MockReaderSnapshotRepository extends Mock
 class MockWebViewSnapshotDataSource extends Mock
     implements WebViewSnapshotDataSource {}
 
-class MockIosWebViewScrollLockDataSource extends Mock
-    implements IosWebViewScrollLockDataSource {}
-
-class MockIosWebViewSelectionMenuDataSource extends Mock
-    implements IosWebViewSelectionMenuDataSource {}
+class MockIosWebViewSettingsDataSource extends Mock
+    implements IosWebViewSettingsDataSource {}

@@ -72,6 +72,20 @@ describe('PageNavigationService', () => {
         expect(page.listSentOf('navigationLanded')).toHaveLength(1);
     });
 
+    it('a malformed goto moves nowhere, and Flutter, which waits, is told it failed and is over', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.sent.mockClear();
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const goto = jest.spyOn(page.graph.foliateReaderRepository, 'gotoAsync');
+
+        page.graph.flutterChannelDataSource.receive('goto', null);
+
+        expect(goto).not.toHaveBeenCalled();
+        expect(page.listSentOf('navigationFailed')).toEqual([['navigationFailed']]);
+        expect(page.listSentOf('jumpEnded')).toEqual([['jumpEnded']]);
+        expect(warn.mock.calls).toEqual([['goto: malformed payload']]);
+    });
+
     it('sends no navigationFailed when goto reaches its target', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();

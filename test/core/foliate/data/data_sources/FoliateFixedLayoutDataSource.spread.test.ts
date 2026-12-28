@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
 import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 import {
@@ -34,7 +35,7 @@ describe('FoliateFixedLayoutDataSource', () => {
     let finder: FoliateFixedLayoutDataSource;
 
     beforeEach(() => {
-        finder = new FoliateFixedLayoutDataSource();
+        finder = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
     });
 
     /** A fixed-layout book of [count] pages read [dir], its table built as [grouping]. */
@@ -205,7 +206,7 @@ describe('FoliateFixedLayoutDataSource.findFractionTarget', () => {
         [0.5, 1, 0.5],
         [1, 2, 1],
     ])('finds %p of the book in section %i, %p of the way into it, by size as foliate does', (fraction, index, anchor) => {
-        const target = new FoliateFixedLayoutDataSource().findFractionTarget(buildBook([1000, 2000, 1000]), fraction);
+        const target = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()).findFractionTarget(buildBook([1000, 2000, 1000]), fraction);
 
         expect(target.index).toBe(index);
         expect(target.anchor).toBeCloseTo(anchor);

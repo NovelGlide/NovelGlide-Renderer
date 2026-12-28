@@ -362,7 +362,7 @@ describe('ReadingAidService', () => {
 
         it('a new toggle generation (setReadingAid called again '
             + 'with changed data) evicts ALL loaded slots via _clearAll '
-            + 'and re-annotates the ACTIVE slot via _reannotateActive '
+            + 'and re-annotates the ACTIVE slot via redrawActivePage '
             + '(state-transition: hanyuPinyin → taiwanZhuyin; '
             + 'mutation pin A: removing _pageKeyByDoc = new WeakMap() reset '
             + 'blocks re-annotation of the active doc already visited; '
@@ -382,7 +382,7 @@ describe('ReadingAidService', () => {
 
             // Two-slot api: getAllLoadedContents returns both slots (used by
             // _clearAll for full eviction); getContents returns only the active
-            // slot (used by _reannotateActive for re-annotation after a change).
+            // slot (used by redrawActivePage for re-annotation after a change).
             const twoSlotContents = [
                 new FakeLoadedContent<unknown>(docA, 0, overlayerA),
                 new FakeLoadedContent<unknown>(docB, 1, overlayerB),
@@ -401,7 +401,7 @@ describe('ReadingAidService', () => {
             const getAllBefore = (foliateReaderRepository.getAllLoadedContents as jest.Mock).mock.calls.length;
 
             // Second generation (style change → _clearAll across all slots +
-            // _reannotateActive on the active slot).
+            // redrawActivePage on the active slot).
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin' }));
             await new Promise<void>((r) => setTimeout(r, 0));
 
@@ -2050,7 +2050,7 @@ describe('ReadingAidService', () => {
                 changing.turn.opacity = '0';
                 overlayer.add.mockClear();
                 renderer.page = 1;
-                service.handlePageChanged();
+                service.redrawActivePage();
                 await settle();
 
                 expect(listDrawnTexts(overlayer)).toEqual(['看字']);
@@ -2132,7 +2132,7 @@ describe('ReadingAidService', () => {
             await settle();
 
             foliateReaderRepository.view.renderer.page = 1;
-            service.handlePageChanged();
+            service.redrawActivePage();
             await settle();
 
             expect(toldDocuments).toEqual([section.doc, section.doc]);
@@ -2357,7 +2357,7 @@ describe('ReadingAidService', () => {
             stubReadingFontFamily();
 
             foliateReaderRepository.view.renderer.page = 1;
-            service.handlePageChanged();
+            service.redrawActivePage();
 
             expect(service.findAboveReadingBoxes(section.doc)).toEqual([]);
         });
@@ -2688,7 +2688,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
 
     /** The three redraws a reader has: a page turn, a settled layout, a new font colour. */
     async function redrawThreeTimes(service: ReadingAidService): Promise<void> {
-        service.handlePageChanged();
+        service.redrawActivePage();
         await settle();
         service.handleLayoutSettled();
         await settle();
@@ -2953,7 +2953,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const foliateReaderRepository = new FakeReadingAidReaderRepository(new FakeReadingAidView(new FakeMetadataBook(), null), []);
             const service = buildReadingAidServiceOver(foliateReaderRepository);
 
-            expect(() => service.handlePageChanged()).not.toThrow();
+            expect(() => service.redrawActivePage()).not.toThrow();
             expect(() => setReadingAid(new DartReadingAid({ enabled: true }))).not.toThrow();
         });
 
@@ -2963,7 +2963,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             const foliateReaderRepository = buildReaderRepositoryOver([content]);
             const service = buildReadingAidServiceOver(foliateReaderRepository);
 
-            service.handlePageChanged();
+            service.redrawActivePage();
             service.annotateActive(foliateReaderRepository.view as never, content.doc);
             await settle();
 
@@ -3003,7 +3003,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             service.handleBaseStyleChanging();
 
             foliateReaderRepository.view.renderer.page = 1;
-            service.handlePageChanged();
+            service.redrawActivePage();
             await settle();
             expect(listReadingsOf(overlayer)).toEqual(['hàn']);
 
@@ -3022,7 +3022,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             expect(overlayer.add).toHaveBeenCalledTimes(1);
 
             foliateReaderRepository.view.renderer.page = 3;
-            service.handlePageChanged();
+            service.redrawActivePage();
             await settle();
 
             expect(overlayer.add).toHaveBeenCalledTimes(2);

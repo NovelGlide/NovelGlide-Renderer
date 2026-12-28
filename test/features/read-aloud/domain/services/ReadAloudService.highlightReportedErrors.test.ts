@@ -1,3 +1,4 @@
+import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { buildReadAloudService } from '../../../../support/ReadAloudServiceBuilder';
 import { ReportedErrors } from '../../../../support/ReportedErrors';
@@ -49,7 +50,7 @@ class FakeFailingView {
 }
 
 /** A bridge over a view that throws [error] when asked for the page in view once told to. */
-class FakeFailingReaderRepository {
+class FakeFailingReaderRepository extends FakeCfiReaderRepository {
     readonly view: FakeFailingView;
 
     readonly getAllLoadedContents = jest.fn().mockReturnValue([]);
@@ -74,6 +75,7 @@ class FakeFailingReaderRepository {
     }
 
     constructor(error: Error) {
+        super();
         this.view = new FakeFailingView(error);
     }
 }

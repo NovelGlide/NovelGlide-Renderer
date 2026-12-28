@@ -2,6 +2,8 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View } from '@foliate/view.js';
 
+import type { FoliateCfiRangeEntity } from '../../../../core/foliate/domain/entities/FoliateCfiRangeEntity';
+import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
 import type { HighlightEntity } from '../../domain/entities/HighlightEntity';
@@ -36,6 +38,8 @@ const TAP_TAKING_SELECTOR = `${SHARED_TAPPED_CONTROL_SELECTOR}, img, image`;
  * aid's as soon as it draws a reading there.
  */
 export class HighlightDocumentRepositoryImpl implements HighlightDocumentRepository {
+    constructor(private readonly _foliateReaderRepository: FoliateReaderRepository) {}
+
     listenAnnotations(view: View, listener: HighlightAnnotationListener): void {
         view.addEventListener('create-overlay', (e: Event) => {
             const { index } = (e as CustomEvent).detail;
@@ -84,22 +88,16 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     }
 
     findHighlightRange(view: View, highlight: HighlightEntity): TextMarkRangeEntity | null {
-        const start = view.resolveNavigation(highlight.cfi);
-        const end = view.resolveNavigation(highlight.endCfi);
-        if (!start || !end) {
+        const { start, end } = this._resolveCfiRange(view, highlight);
+        if (start === null || end === null) {
             return null;
         }
-        return new TextMarkRangeEntity(
-            start.index,
-            start.anchor as (d: Document) => Range,
-            end.anchor as (d: Document) => Range,
-        );
+        return new TextMarkRangeEntity(start.index, start.anchor, end.anchor);
     }
 
     isOnRange(tap: HighlightTapEntity, range: TextMarkRangeEntity): boolean {
         const highlighted = range.resolveStartInDocument(tap.doc);
-        const end = range.resolveEndInDocument(tap.doc);
-        highlighted.setEnd(end.endContainer, end.endOffset);
+        this._extendRange(highlighted, range.resolveEndInDocument(tap.doc));
         return Array.from(highlighted.getClientRects()).some((rect) => (
             tap.x >= rect.left && tap.x < rect.right && tap.y >= rect.top && tap.y < rect.bottom
         ));
@@ -114,11 +112,9 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         if (!data) return;
 
         // Extend the range to the end CFI for multi-node selections.
-        const endResolved = view.resolveNavigation(data.endCfi);
-        if (endResolved && doc) {
-            const resolveEndRange = endResolved.anchor as ((d: Document) => Range);
-            const endRange = resolveEndRange(doc);
-            range.setEnd(endRange.endContainer, endRange.endOffset);
+        const { end } = this._resolveCfiRange(view, data);
+        if (end !== null && doc) {
+            this._extendRange(range, end.anchor(doc));
         }
 
         // foliate draws a line along the text only when told which way it runs.
@@ -127,6 +123,21 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
             && writingMode === 'vertical-rl';
         const drawFn = this._findDrawFn(data.style, isVerticalChinese);
         draw(drawFn, { color: data.color, writingMode });
+    }
+
+    /** Where [highlight]'s two CFIs lead; one that can't be resolved is reported. */
+    private _resolveCfiRange(view: View, highlight: HighlightEntity): FoliateCfiRangeEntity {
+        const cfiRange = this._foliateReaderRepository
+            .resolveCfiRange(view, highlight.cfi, highlight.endCfi);
+        if (cfiRange.start === null || cfiRange.end === null) {
+            console.error('[Highlight] a CFI could not be resolved');
+        }
+        return cfiRange;
+    }
+
+    /** Moves the end of [range] to the end of [endRange]. */
+    private _extendRange(range: Range, endRange: Range): void {
+        range.setEnd(endRange.endContainer, endRange.endOffset);
     }
 
     /**

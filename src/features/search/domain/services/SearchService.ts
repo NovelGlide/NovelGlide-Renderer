@@ -118,14 +118,14 @@ export class SearchService {
         // Revert the previous current match back to outline.
         if (this._currentCfi) {
             console.log('[SearchService] Reverting previous highlight, cfi:', this._currentCfi);
-            await this._redrawSearchAnnotationAsync(
+            this._redrawSearchAnnotation(
                 view, this._currentCfi, Overlayer.outline,
             );
         }
 
         // Draw the new current match with a filled highlight.
         this._currentCfi = cfi;
-        const isHighlightDrawn = await this._redrawSearchAnnotationAsync(
+        const isHighlightDrawn = this._redrawSearchAnnotation(
             view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
         );
 
@@ -155,7 +155,7 @@ export class SearchService {
                 return;
             }
             console.log('[SearchService] retry attempt', attempt + 1);
-            const isHighlightDrawn = this._redrawSearchAnnotationSync(
+            const isHighlightDrawn = this._redrawSearchAnnotation(
                 view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
             );
             if (isHighlightDrawn) {
@@ -177,46 +177,15 @@ export class SearchService {
     }
 
     /**
-     * Synchronous version of redrawSearchAnnotation for retry use.
+     * Remove and re-add a search annotation with the given draw function.
+     * Returns true if the annotation was drawn, false if content was not ready.
      */
-    private _redrawSearchAnnotationSync(
+    private _redrawSearchAnnotation(
         view: View,
         cfi: string,
         drawFn: OverlayerDrawFn,
         options: Record<string, unknown> = {},
     ): boolean {
-        const key = `${SEARCH_PREFIX}${cfi}`;
-        const resolved = view.resolveNavigation(cfi);
-        if (!resolved) return false;
-
-        const { index, anchor } = resolved;
-        const contents = view.renderer.getContents();
-        const content = contents
-            .find((c) => c.index === index && c.overlayer);
-        if (!content?.overlayer) {
-            console.log(`[SearchService] retry: overlayer not ready yet, index=${index}`);
-            return false;
-        }
-
-        const { overlayer, doc } = content;
-        overlayer.remove(key);
-        const range = doc ? (anchor as (doc: Document) => Range)(doc) : anchor as Range;
-        overlayer.add(key, range, drawFn, options);
-        this._noteMarked(view, cfi);
-        console.log('[SearchService] retry SUCCESS, cfi:', cfi);
-        return true;
-    }
-
-    /**
-     * Remove and re-add a search annotation with the given draw function.
-     * Returns true if the annotation was drawn, false if content was not ready.
-     */
-    private async _redrawSearchAnnotationAsync(
-        view: View,
-        cfi: string,
-        drawFn: OverlayerDrawFn,
-        options: Record<string, unknown> = {},
-    ): Promise<boolean> {
         const key = `${SEARCH_PREFIX}${cfi}`;
         const resolved = view.resolveNavigation(cfi);
         if (!resolved) {

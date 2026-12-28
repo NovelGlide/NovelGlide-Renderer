@@ -13,24 +13,35 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
     constructor(private readonly _flutterChannelDataSource: FlutterChannelDataSource) {}
 
     listenLoadHighlights(onLoad: (highlights: readonly HighlightEntity[]) => void): void {
-        this._flutterChannelDataSource.register('loadHighlights', (data: unknown) => {
-            const list = HighlightListDto.parse(data);
-            if (list !== null) {
-                onLoad(list.highlights.map((highlight) => this._buildEntity(highlight)));
-            }
-        });
+        this._flutterChannelDataSource.registerParsed(
+            'loadHighlights',
+            (data) => HighlightListDto.parse(data),
+            (list) => onLoad(list.highlights.map((highlight) => this._buildEntity(highlight))),
+        );
     }
 
     listenAddHighlight(onAdd: (highlight: HighlightEntity) => void): void {
-        this._listenHighlight('addHighlight', onAdd);
+        this._flutterChannelDataSource.registerParsed(
+            'addHighlight',
+            (data) => HighlightDto.parse(data),
+            (highlight) => onAdd(this._buildEntity(highlight)),
+        );
     }
 
     listenRemoveHighlight(onRemove: (id: string) => void): void {
-        this._listenHighlightId('removeHighlight', onRemove);
+        this._flutterChannelDataSource.registerParsed(
+            'removeHighlight',
+            (data) => HighlightIdDto.parse(data),
+            (request) => onRemove(request.id),
+        );
     }
 
     listenUpdateHighlight(onUpdate: (highlight: HighlightEntity) => void): void {
-        this._listenHighlight('updateHighlight', onUpdate);
+        this._flutterChannelDataSource.registerParsed(
+            'updateHighlight',
+            (data) => HighlightDto.parse(data),
+            (highlight) => onUpdate(this._buildEntity(highlight)),
+        );
     }
 
     listenClearSelection(onClear: () => void): void {
@@ -38,18 +49,19 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
     }
 
     listenHighlightEditing(onEditing: (isEditing: boolean) => void): void {
-        this._flutterChannelDataSource.register('setHighlightEditing', (data: unknown) => {
-            const request = HighlightEditingDto.parse(data);
-            if (request === null) {
-                console.warn('setHighlightEditing: malformed payload');
-                return;
-            }
-            onEditing(request.isEditing);
-        });
+        this._flutterChannelDataSource.registerParsed(
+            'setHighlightEditing',
+            (data) => HighlightEditingDto.parse(data),
+            (request) => onEditing(request.isEditing),
+        );
     }
 
     listenPickHighlight(onPick: (id: string) => void): void {
-        this._listenHighlightId('pickHighlight', onPick);
+        this._flutterChannelDataSource.registerParsed(
+            'pickHighlight',
+            (data) => HighlightIdDto.parse(data),
+            (request) => onPick(request.id),
+        );
     }
 
     listenClearPickedHighlight(onClear: () => void): void {
@@ -74,27 +86,6 @@ export class HighlightHostRepositoryImpl implements HighlightHostRepository {
 
     sendTextSelected(startCfi: string, endCfi: string, text: string): void {
         this._flutterChannelDataSource.send('onTextSelected', new HighlightTextSelectedDto(startCfi, endCfi, text));
-    }
-
-    private _listenHighlight(
-        route: string,
-        onHighlight: (highlight: HighlightEntity) => void,
-    ): void {
-        this._flutterChannelDataSource.register(route, (data: unknown) => {
-            const highlight = HighlightDto.parse(data);
-            if (highlight !== null) {
-                onHighlight(this._buildEntity(highlight));
-            }
-        });
-    }
-
-    private _listenHighlightId(route: string, onId: (id: string) => void): void {
-        this._flutterChannelDataSource.register(route, (data: unknown) => {
-            const request = HighlightIdDto.parse(data);
-            if (request !== null) {
-                onId(request.id);
-            }
-        });
     }
 
     private _buildEntity(dto: HighlightDto): HighlightEntity {

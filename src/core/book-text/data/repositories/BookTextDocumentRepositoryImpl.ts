@@ -175,7 +175,7 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
         }
         let doc = documents.get(resolved.index);
         if (doc === undefined) {
-            doc = this._parseSectionAsync(book, resolved.index);
+            doc = this._parseReadablePartAsync(book, resolved.index);
             documents.set(resolved.index, doc);
         }
         const parsed = await doc;
@@ -183,7 +183,15 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
         return target === 0 ? null : target;
     }
 
-    private async _parseSectionAsync(book: FoliateBook, index: number): Promise<Document | null> {
+    /**
+     * Section [index]'s document as far as it parses: a file that isn't valid
+     * XHTML gives the part before the error, whose links still count. Null when
+     * the section has no document; a file that can't be read rejects.
+     */
+    private async _parseReadablePartAsync(
+        book: FoliateBook,
+        index: number,
+    ): Promise<Document | null> {
         // foliate resolves a file the package lists outside the spine to
         // index -1, which names no section.
         const section = book.sections[index];

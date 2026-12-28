@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // `FoliatePreloadDataSource.swapToSectionAsync`: a READY preload slot holding the
 // section asked for becomes the view in viewport and lands on the anchor;
 // anything else leaves every slot as it was.
@@ -84,7 +85,7 @@ describe('FoliatePreloadDataSource.swapToSectionAsync', () => {
         layout = buildUniformLayout(10, 4);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource());
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
         coordinator.setBookOpener(async () => new FoliateBookFake(layout));
     });
 

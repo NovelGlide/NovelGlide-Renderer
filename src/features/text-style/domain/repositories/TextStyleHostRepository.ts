@@ -1,4 +1,4 @@
-/** What Flutter asks of the text style. Each value is handed on as Flutter sent it. */
+/** What Flutter asks of the text style. */
 export interface TextStyleHostRepository {
     /** Hands [onFontColor] each CSS colour `setFontColor` sends. */
     listenFontColor(onFontColor: (color: string) => void): void;

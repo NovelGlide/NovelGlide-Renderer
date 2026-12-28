@@ -95,11 +95,11 @@ describe('ColumnLayoutService', () => {
         expect(listAttributeWrites('max-inline-size')).toEqual([]);
     });
 
-    it.each([['a string pixels', { pixels: '640' }], ['no pixels', {}], ['no data', undefined]])('a pixel size of %s is read as nothing: no slot is told', (_label, payload) => {
+    it.each([['a string pixels', { pixels: '640' }], ['no pixels', {}], ['no data', undefined]])('a pixel size of %s is warned of: no slot is told', (_label, payload) => {
         page.graph.flutter.sendSetMaxInlineSize(payload);
 
         expect(listAttributeWrites('max-inline-size')).toEqual([]);
-        expect(console.warn).not.toHaveBeenCalled();
+        expect(jest.mocked(console.warn).mock.calls).toEqual([['setMaxInlineSize: malformed payload']]);
     });
 
     it.each([['an unknown mode', { mode: 'triple' }], ['no mode', {}]])('%s is a single-column layout: it changes nothing from single and returns spread to one column', (_label, payload) => {
@@ -112,13 +112,14 @@ describe('ColumnLayoutService', () => {
         expect(listAttributeWrites('max-column-count')).toEqual(['2', '2', '2', '1', '1', '1']);
     });
 
-    it.each([['no data', undefined], ['null', null], ['a string', 'spread'], ['a number', 7]])('a spread mode of %s is read as nothing: it does not throw and the layout keeps its mode', (_label, payload) => {
+    it.each([['no data', undefined], ['null', null], ['a string', 'spread'], ['a number', 7]])('a spread mode of %s is warned of: it does not throw and the layout keeps its mode', (_label, payload) => {
         page.graph.flutter.sendSetSpreadMode({ mode: 'spread' });
         page.renderer.setAttribute.mockClear();
 
         expect(() => page.graph.flutter.sendSetSpreadMode(payload)).not.toThrow();
 
         expect(listAttributeWrites('max-column-count')).toEqual([]);
+        expect(jest.mocked(console.warn).mock.calls).toEqual([['setSpreadMode: malformed payload']]);
     });
 
     it('values Flutter sent before main reach the slot the book opens in', async () => {

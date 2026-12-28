@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
 // `FoliatePreloadDataSource` over a fixed-layout (pre-paginated) book: the
 // slots hold whole spreads, keyed by the smallest section index of the spread,
@@ -100,7 +101,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         container = document.createElement('div');
         document.body.appendChild(container);
-        fixedLayout = new FoliateFixedLayoutDataSource();
+        fixedLayout = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
         coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), fixedLayout);
     });
 

@@ -1,5 +1,4 @@
-import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source_impl.dart';
-import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_webview_repository_impl.dart';
@@ -29,10 +28,8 @@ class ReaderBridgeFactory {
   final ReaderServerRepository _serverRepository;
   final WebViewSnapshotDataSourceImpl _snapshotDataSource =
       WebViewSnapshotDataSourceImpl();
-  final IosWebViewScrollLockDataSourceImpl _scrollLockDataSource =
-      IosWebViewScrollLockDataSourceImpl();
-  final IosWebViewSelectionMenuDataSourceImpl _selectionMenuDataSource =
-      IosWebViewSelectionMenuDataSourceImpl();
+  final IosWebViewSettingsDataSourceImpl _webViewSettingsDataSource =
+      IosWebViewSettingsDataSourceImpl();
 
   /// A new bridge for one book open, over a new WebView.
   ReaderBridgeBundle createBundle() {
@@ -43,8 +40,7 @@ class ReaderBridgeFactory {
     final ReaderWebViewDataSourceImpl dataSource = ReaderWebViewDataSourceImpl(
       controller,
       _snapshotDataSource,
-      _scrollLockDataSource,
-      _selectionMenuDataSource,
+      _webViewSettingsDataSource,
     );
     return ReaderBridgeBundle(
       webViewController: controller,

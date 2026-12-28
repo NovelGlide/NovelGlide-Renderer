@@ -57,6 +57,47 @@ describe('FlutterChannelDataSource', () => {
         });
     });
 
+    describe('registerParsed', () => {
+        const readNumber = (data: unknown): number | null => (typeof data === 'number' ? data : null);
+
+        it('hands on what the payload was read as, falsy or not, with no warning', () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const onValue = jest.fn();
+            const onMalformed = jest.fn();
+            flutterChannelDataSource.registerParsed('testRoute', readNumber, onValue, onMalformed);
+
+            flutterChannelDataSource.receive('testRoute', 7);
+            flutterChannelDataSource.receive('testRoute', 0);
+
+            expect(onValue.mock.calls).toEqual([[7], [0]]);
+            expect(onMalformed).not.toHaveBeenCalled();
+            expect(warn).not.toHaveBeenCalled();
+            warn.mockRestore();
+        });
+
+        it('drops a payload read as null: one warning names the route and not the payload, then onMalformed', () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const onValue = jest.fn();
+            const onMalformed = jest.fn();
+            flutterChannelDataSource.registerParsed('testRoute', readNumber, onValue, onMalformed);
+
+            flutterChannelDataSource.receive('testRoute', 'book text');
+
+            expect(onValue).not.toHaveBeenCalled();
+            expect(onMalformed).toHaveBeenCalledTimes(1);
+            expect(warn.mock.calls).toEqual([['testRoute: malformed payload']]);
+            warn.mockRestore();
+        });
+
+        it('a route nobody waits on needs no onMalformed', () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            flutterChannelDataSource.registerParsed('testRoute', readNumber, jest.fn());
+
+            expect(() => flutterChannelDataSource.receive('testRoute', null)).not.toThrow();
+            warn.mockRestore();
+        });
+    });
+
     describe('setChannel', () => {
         it('should announce channelReady the moment the channel is set', () => {
             const appApi = new FakeAppApi();

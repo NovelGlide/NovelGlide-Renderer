@@ -1,4 +1,5 @@
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 
 /**
  * `FoliateFixedLayoutDataSource`: a page that is one `svg` of `width="100%"
@@ -22,7 +23,7 @@ import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_source
  * was drawn at).
  */
 describe('FoliateFixedLayoutDataSource', () => {
-    const repairer = new FoliateFixedLayoutDataSource();
+    const repairer = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
 
     let frame: HTMLIFrameElement;
 

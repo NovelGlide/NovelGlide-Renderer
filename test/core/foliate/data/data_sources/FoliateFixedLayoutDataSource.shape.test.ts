@@ -1,5 +1,6 @@
 import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
 
 /**
@@ -11,7 +12,7 @@ import type { FoliateBook } from '@src/core/foliate/types/FoliateBook';
  * wider, the default limit used while Flutter has set none).
  */
 describe('FoliateFixedLayoutDataSource', () => {
-    const shaper = new FoliateFixedLayoutDataSource();
+    const shaper = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
 
     describe('hasRoomForSpread', () => {
         it.each([

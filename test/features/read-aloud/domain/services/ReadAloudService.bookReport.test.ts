@@ -22,13 +22,17 @@ class TocItemStub {
     ) {}
 }
 
-/** The book of a view: its table of contents (absent or null in a book without one), spine and link resolver. */
+/** The book of a view: its table of contents (absent or null in a book without one) and spine. */
 class TocBookStub {
     constructor(
         readonly toc: TocItemStub[] | null | undefined,
         readonly sections: BookSectionStub[],
-        readonly resolveHref: jest.Mock,
     ) {}
+
+    /** foliate's: the section id an href names, then its fragment. */
+    splitTOCHref(href: string | null): string[] {
+        return href?.split('#') ?? [];
+    }
 }
 
 /** The view of a book; [getProgressOf] places a section under a table-of-contents entry. */
@@ -41,14 +45,13 @@ class TocReaderRepositoryStub {
     constructor(readonly view: TocViewStub) {}
 }
 
-/** A bridge over a book with the given table of contents, spine and link resolver. */
+/** A bridge over a book with the given table of contents and spine. */
 function buildTocReaderRepository(
     toc: TocItemStub[] | null | undefined,
     sections: BookSectionStub[],
-    resolveHref: jest.Mock,
-    getProgressOf?: jest.Mock,
+    getProgressOf: jest.Mock = jest.fn(() => ({ tocItem: null })),
 ): TocReaderRepositoryStub {
-    return new TocReaderRepositoryStub(new TocViewStub(new TocBookStub(toc, sections, resolveHref), getProgressOf));
+    return new TocReaderRepositoryStub(new TocViewStub(new TocBookStub(toc, sections), getProgressOf));
 }
 
 /** The book of the view that is laid out: its spine. */
@@ -137,7 +140,7 @@ describe('ReadAloudService reports the book', () => {
                 'EMPTY sections map — the bug was an unguarded `for...of` over a ' +
                 'null `book.toc` crashing book-open with "is not iterable"',
             () => {
-                foliateReaderRepository = buildTocReaderRepository(null, [], jest.fn());
+                foliateReaderRepository = buildTocReaderRepository(null, []);
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
@@ -152,7 +155,7 @@ describe('ReadAloudService reports the book', () => {
                 'map without throwing, so the null guard does not change behavior ' +
                 'for the pre-existing empty-array case',
             () => {
-                foliateReaderRepository = buildTocReaderRepository([], [], jest.fn());
+                foliateReaderRepository = buildTocReaderRepository([], []);
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
@@ -163,7 +166,7 @@ describe('ReadAloudService reports the book', () => {
 
         it(
             '[Scenario]: a normal non-null TOC still maps each item\'s ' +
-                'href — via resolveHref → the section\'s container-relative id — to ' +
+                'href — the section\'s container-relative id — to ' +
                 'its title, and sends the populated map (guard-only regression must ' +
                 'not break the happy path)',
             () => {
@@ -171,25 +174,15 @@ describe('ReadAloudService reports the book', () => {
                     new BookSectionStub('OEBPS/ch1.xhtml'),
                     new BookSectionStub('OEBPS/ch2.xhtml'),
                 ];
-                const resolveHref = jest.fn((href: string) => {
-                    if (href === 'ch1.xhtml') {
-                        return { index: 0 };
-                    }
-                    if (href.startsWith('ch2.xhtml')) {
-                        return { index: 1 };
-                    }
-                    return undefined;
-                });
                 foliateReaderRepository = buildTocReaderRepository(
                     [
-                        new TocItemStub('Chapter One', 'ch1.xhtml'),
+                        new TocItemStub('Chapter One', 'OEBPS/ch1.xhtml'),
                         // Same-section fragment entry — the section-level
                         // title (the parent) must win, per the doc comment
                         // on `reportToc`.
-                        new TocItemStub('Chapter Two', 'ch2.xhtml', [new TocItemStub('Section 2a', 'ch2.xhtml#frag')]),
+                        new TocItemStub('Chapter Two', 'OEBPS/ch2.xhtml', [new TocItemStub('Section 2a', 'OEBPS/ch2.xhtml#frag')]),
                     ],
                     sections,
-                    resolveHref,
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
@@ -205,17 +198,15 @@ describe('ReadAloudService reports the book', () => {
         );
 
         it(
-            'a TOC entry resolving to an index the spine lacks is left out and the rest are still named',
+            'a TOC entry on a file the spine lacks is left out and the rest are still named',
             () => {
                 const sections = [new BookSectionStub('OEBPS/ch1.xhtml')];
-                const resolveHref = jest.fn((href: string) => (href === 'gone.xhtml' ? { index: 7 } : { index: 0 }));
                 foliateReaderRepository = buildTocReaderRepository(
                     [
-                        new TocItemStub('Gone', 'gone.xhtml'),
-                        new TocItemStub('Chapter One', 'ch1.xhtml'),
+                        new TocItemStub('Gone', 'OEBPS/gone.xhtml'),
+                        new TocItemStub('Chapter One', 'OEBPS/ch1.xhtml'),
                     ],
                     sections,
-                    resolveHref,
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
@@ -233,7 +224,7 @@ describe('ReadAloudService reports the book', () => {
                 'guard missed; reportToc() does not throw and sends an EMPTY ' +
                 'sections map',
             () => {
-                foliateReaderRepository = buildTocReaderRepository(undefined, [], jest.fn());
+                foliateReaderRepository = buildTocReaderRepository(undefined, []);
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
@@ -246,11 +237,10 @@ describe('ReadAloudService reports the book', () => {
             '[EP]: a TOC entry whose label is no string (a language map) names ' +
                 'no section: its chapter is left out of the titles',
             () => {
-                const labelledByLanguage = Object.assign(new TocItemStub('', 'ch1.xhtml'), { label: { en: 'Chapter One' } });
+                const labelledByLanguage = Object.assign(new TocItemStub('', 'OEBPS/ch1.xhtml'), { label: { en: 'Chapter One' } });
                 foliateReaderRepository = buildTocReaderRepository(
                     [labelledByLanguage],
                     [new BookSectionStub('OEBPS/ch1.xhtml')],
-                    jest.fn().mockReturnValue({ index: 0 }),
                     jest.fn().mockReturnValue({ tocItem: null }),
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
@@ -265,7 +255,7 @@ describe('ReadAloudService reports the book', () => {
             '[EP]: a section id foliate keeps escaped (`%26`) is keyed ' +
                 'by its decoded file name, the form the Dart side speaks',
             () => {
-                foliateReaderRepository = buildTocReaderRepository([new TocItemStub('Q & A', 'OEBPS/q%26a.xhtml')], [new BookSectionStub('OEBPS/q%26a.xhtml')], jest.fn().mockReturnValue({ index: 0 }));
+                foliateReaderRepository = buildTocReaderRepository([new TocItemStub('Q & A', 'OEBPS/q%26a.xhtml')], [new BookSectionStub('OEBPS/q%26a.xhtml')]);
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 service.reportToc();
@@ -277,24 +267,20 @@ describe('ReadAloudService reports the book', () => {
         );
 
         it(
-            '[FMEA — undecodable href]: a TOC href foliate cannot decode ' +
-                'once more (a file whose name literally contains `%25`, which ' +
-                'reaches reportToc as `100%.xhtml`) drops only that entry\'s ' +
-                'title — its sibling and its own subitems are still reported, and ' +
-                'reportToc() does not throw out of book open',
+            '[EP — undecodable name]: a TOC entry on a file whose name ' +
+                'literally contains `%25`, which foliate decodes once more than ' +
+                'the section id, is left out and the rest are still named',
             () => {
-                // foliate's resolveHref runs decodeURI over the path, as here.
-                const resolveHref = jest.fn((href: string) => {
-                    decodeURI(href);
-                    return { index: href === 'ch1.xhtml' ? 0 : 1 };
-                });
                 foliateReaderRepository = buildTocReaderRepository(
                     [
-                        new TocItemStub('100%', '100%.xhtml', [new TocItemStub('Part', 'ch2.xhtml')]),
-                        new TocItemStub('Chapter One', 'ch1.xhtml'),
+                        new TocItemStub('100%', 'OEBPS/100%.xhtml', [new TocItemStub('Part', 'OEBPS/ch2.xhtml')]),
+                        new TocItemStub('Chapter One', 'OEBPS/ch1.xhtml'),
                     ],
-                    [new BookSectionStub('OEBPS/ch1.xhtml'), new BookSectionStub('OEBPS/ch2.xhtml')],
-                    resolveHref,
+                    [
+                        new BookSectionStub('OEBPS/100%25.xhtml'),
+                        new BookSectionStub('OEBPS/ch1.xhtml'),
+                        new BookSectionStub('OEBPS/ch2.xhtml'),
+                    ],
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
@@ -310,43 +296,19 @@ describe('ReadAloudService reports the book', () => {
         );
 
         it(
-            '[Error]: an error from resolveHref that is not a URIError ' +
-                'is a bug, not a book quirk, and still propagates',
-            () => {
-                foliateReaderRepository = buildTocReaderRepository(
-                    [new TocItemStub('Chapter One', 'ch1.xhtml')],
-                    [new BookSectionStub('OEBPS/ch1.xhtml')],
-                    jest.fn(() => {
-                        throw new TypeError('boom');
-                    }),
-                );
-                const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
-
-                expect(() => service.reportToc()).toThrow(TypeError);
-                expect(mockSend).not.toHaveBeenCalled();
-            },
-        );
-
-        it(
             '[FMEA — heading entry]: a TOC entry that links nowhere (an ' +
                 'EPUB 3 `<span>` heading, which foliate gives a null href) is left ' +
-                'out without calling resolveHref, and its subitems are still ' +
+                'out, and its subitems are still ' +
                 'reported — the heading used to abort the book open with a TypeError',
             () => {
-                const resolveHref = jest.fn((href: string) => {
-                    href.split('#');
-                    return { index: 0 };
-                });
                 foliateReaderRepository = buildTocReaderRepository(
-                    [new TocItemStub('Part One', null, [new TocItemStub('Chapter One', 'ch1.xhtml')])],
+                    [new TocItemStub('Part One', null, [new TocItemStub('Chapter One', 'OEBPS/ch1.xhtml')])],
                     [new BookSectionStub('OEBPS/ch1.xhtml')],
-                    resolveHref,
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 
                 expect(() => service.reportToc()).not.toThrow();
 
-                expect(resolveHref).toHaveBeenCalledTimes(1);
                 expect(mockSend).toHaveBeenCalledWith('narrationToc', {
                     sections: { 'OEBPS/ch1.xhtml': 'Chapter One' },
                 });
@@ -355,9 +317,8 @@ describe('ReadAloudService reports the book', () => {
 
         it('a TOC entry is named by its label with the blanks around it cut off', () => {
             foliateReaderRepository = buildTocReaderRepository(
-                [new TocItemStub('  Chapter One ', 'ch1.xhtml')],
+                [new TocItemStub('  Chapter One ', 'OEBPS/ch1.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
-                jest.fn(() => ({ index: 0 })),
                 jest.fn(() => ({ tocItem: null })),
             );
 
@@ -368,9 +329,8 @@ describe('ReadAloudService reports the book', () => {
 
         it.each([[''], ['   ']])('a TOC entry whose label is blank (%j) names no section', (label) => {
             foliateReaderRepository = buildTocReaderRepository(
-                [new TocItemStub(label, 'ch1.xhtml')],
+                [new TocItemStub(label, 'OEBPS/ch1.xhtml')],
                 [new BookSectionStub('OEBPS/ch1.xhtml')],
-                jest.fn(() => ({ index: 0 })),
                 jest.fn(() => ({ tocItem: null })),
             );
 
@@ -379,58 +339,24 @@ describe('ReadAloudService reports the book', () => {
             expect(mockSend).toHaveBeenCalledWith('narrationToc', { sections: {} });
         });
 
-        it('an error from resolveHref that is not a URIError reaches the caller as it is', () => {
-            foliateReaderRepository = buildTocReaderRepository(
-                [new TocItemStub('Chapter One', 'ch1.xhtml')],
-                [new BookSectionStub('OEBPS/ch1.xhtml')],
-                jest.fn(() => {
-                    throw new TypeError('boom');
-                }),
-                jest.fn(() => ({ tocItem: null })),
-            );
-            const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
-
-            expect(() => service.reportToc()).toThrow(new TypeError('boom'));
-            expect(mockSend).not.toHaveBeenCalled();
-        });
-
-        it('a TOC href foliate cannot decode is warned about once, without the href', () => {
-            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-            foliateReaderRepository = buildTocReaderRepository(
-                [new TocItemStub('100%', '100%.xhtml')],
-                [new BookSectionStub('OEBPS/ch1.xhtml')],
-                jest.fn((href: string) => {
-                    decodeURI(href);
-                    return { index: 0 };
-                }),
-                jest.fn(() => ({ tocItem: null })),
-            );
-
-            buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never).reportToc();
-
-            expect(warn.mock.calls).toEqual([['[Narration] TOC entry href could not be decoded; title skipped']]);
-            warn.mockRestore();
-        });
-
         it(
             '[EP — split chapter]: a section with no TOC entry of its ' +
                 'own takes the entry foliate places it under, trimmed; a section ' +
                 'with its own entry keeps it and is not asked of foliate',
             () => {
                 const getProgressOf = jest.fn((index: number) => ({
-                    tocItem: index === 1 ? new TocItemStub(' Chapter One ', 'ch1.xhtml') : null,
+                    tocItem: index === 1 ? new TocItemStub(' Chapter One ', 'OEBPS/ch1.xhtml') : null,
                 }));
                 foliateReaderRepository = buildTocReaderRepository(
                     [
-                        new TocItemStub('Chapter One', 'ch1.xhtml'),
-                        new TocItemStub('Chapter Two', 'ch2.xhtml'),
+                        new TocItemStub('Chapter One', 'OEBPS/ch1.xhtml'),
+                        new TocItemStub('Chapter Two', 'OEBPS/ch2.xhtml'),
                     ],
                     [
                         new BookSectionStub('OEBPS/ch1.xhtml'),
                         new BookSectionStub('OEBPS/ch1_split.xhtml'),
                         new BookSectionStub('OEBPS/ch2.xhtml'),
                     ],
-                    jest.fn((href: string) => ({ index: href === 'ch1.xhtml' ? 0 : 2 })),
                     getProgressOf,
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
@@ -453,7 +379,7 @@ describe('ReadAloudService reports the book', () => {
                 '(before the first one: null), in a book it tracks no TOC for ' +
                 '(undefined), or under an entry with a blank label, is left out',
             () => {
-                const tocItems = [null, undefined, new TocItemStub('  ', 'x.xhtml')];
+                const tocItems = [null, undefined, new TocItemStub('  ', 'OEBPS/x.xhtml')];
                 foliateReaderRepository = buildTocReaderRepository(
                     [],
                     [
@@ -461,7 +387,6 @@ describe('ReadAloudService reports the book', () => {
                         new BookSectionStub('OEBPS/a.xhtml'),
                         new BookSectionStub('OEBPS/b.xhtml'),
                     ],
-                    jest.fn(),
                     jest.fn((index: number) => ({ tocItem: tocItems[index] })),
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
@@ -477,10 +402,8 @@ describe('ReadAloudService reports the book', () => {
                 'inside a section (`ch3.xhtml#start`) names that section',
             () => {
                 foliateReaderRepository = buildTocReaderRepository(
-                    [new TocItemStub('Chapter Three', 'ch3.xhtml#start')],
+                    [new TocItemStub('Chapter Three', 'OEBPS/ch3.xhtml#start')],
                     [new BookSectionStub('OEBPS/ch3.xhtml')],
-                    jest.fn((href: string) => (href === 'ch3.xhtml#start' ? { index: 0 } : undefined)),
-                    jest.fn(),
                 );
                 const service = buildReadAloudService(flutterChannelDataSource, foliateReaderRepository as never);
 

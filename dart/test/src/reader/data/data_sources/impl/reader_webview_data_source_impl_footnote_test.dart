@@ -4,8 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:novel_glide_renderer/src/ios_webview_scroll_lock/ios_webview_scroll_lock_data_source.dart';
-import 'package:novel_glide_renderer/src/ios_webview_selection_menu/ios_webview_selection_menu_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
@@ -15,14 +14,12 @@ class _MockWebViewController extends Mock implements WebViewController {}
 
 class _MockWebViewSnapshot extends Mock implements WebViewSnapshotDataSource {}
 
-class _MockScrollLock extends Mock implements IosWebViewScrollLockDataSource {}
-
-class _MockSelectionMenu extends Mock
-    implements IosWebViewSelectionMenuDataSource {}
+class _MockWebViewSettings extends Mock
+    implements IosWebViewSettingsDataSource {}
 
 void main() {
   late _MockWebViewController controller;
-  late _MockScrollLock scrollLockHolder;
+  late _MockWebViewSettings webViewSettingsHolder;
   late void Function(JavaScriptMessage) onMessageReceived;
 
   setUpAll(() {
@@ -34,9 +31,9 @@ void main() {
 
   setUp(() {
     controller = _MockWebViewController();
-    final _MockScrollLock scrollLock = _MockScrollLock();
+    final _MockWebViewSettings webViewSettings = _MockWebViewSettings();
     when(
-      () => scrollLock.disableScroll(
+      () => webViewSettings.disableScroll(
         webViewIdentifier: any(named: 'webViewIdentifier'),
       ),
     ).thenAnswer((_) async {});
@@ -54,15 +51,14 @@ void main() {
       () => controller.removeJavaScriptChannel(any()),
     ).thenAnswer((_) async {});
     when(() => controller.runJavaScript(any())).thenAnswer((_) async {});
-    scrollLockHolder = scrollLock;
+    webViewSettingsHolder = webViewSettings;
   });
 
   ReaderWebViewDataSourceImpl build() {
     final ReaderWebViewDataSourceImpl instance = ReaderWebViewDataSourceImpl(
       controller,
       _MockWebViewSnapshot(),
-      scrollLockHolder,
-      _MockSelectionMenu(),
+      webViewSettingsHolder,
     );
     onMessageReceived =
         verify(
