@@ -113,11 +113,11 @@ describe('WideContentMarkupDataSource', () => {
     });
 
     describe('a picture', () => {
-        /** Reads a cell that holds one picture of [naturalWidth], drawn [drawnWidth] wide. */
+        /** Reads a cell that holds one picture of [naturalWidth], drawn [drawnWidth] wide and half as high. */
         async function readPictureAsync(naturalWidth: number, drawnWidth: number): Promise<string> {
             jest.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(naturalWidth);
             jest.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect')
-                .mockReturnValue({ width: drawnWidth } as DOMRect);
+                .mockReturnValue({ width: drawnWidth, height: drawnWidth / 2 } as DOMRect);
             return readCellAsync('<img src="blob:http://x/one" alt="A cat" class="c">');
         }
 
@@ -127,12 +127,12 @@ describe('WideContentMarkupDataSource', () => {
 
         it('carries its bytes and its text, at the size it has in the unshrunk table', async () => {
             expect(await readPictureAsync(500, 60.2))
-                .toBe('<img alt="A cat" width="120" src="data:image/png;base64,cG5n">');
+                .toBe('<img alt="A cat" width="120" height="60" src="data:image/png;base64,cG5n">');
             expect(blobs.getMock.mock.calls).toEqual([['blob:http://x/one']]);
         });
 
         it('is never wider than it is', async () => {
-            expect(await readPictureAsync(100, 60)).toContain('width="100"');
+            expect(await readPictureAsync(100, 60)).toContain('width="100" height="50"');
         });
 
         it('is read from the file the browser picked, where there were several', async () => {

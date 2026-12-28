@@ -5,7 +5,7 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 /** The elements kept as they are: what a table is made of, and what gives its cells their lines. */
 const KEPT_TAGS = new Set([
     'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
-    'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt', 'rp',
+    'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt',
 ]);
 
 /** Text at least this heavy is bold. */
@@ -30,7 +30,7 @@ export class WideContentMarkupDataSource {
             return null;
         }
         // Made in a document no frame shows, so nothing in it loads or runs.
-        const copyDoc = document.implementation.createHTMLDocument('');
+        const copyDoc = document.implementation.createHTMLDocument();
         const copies = new Map<HTMLImageElement, HTMLImageElement>();
         const copy = this._copyElement(table, copyDoc, ratio, copies);
         await Promise.all(Array.from(copies, ([picture, pictureCopy]) => (
@@ -142,8 +142,11 @@ export class WideContentMarkupDataSource {
     ): HTMLImageElement {
         const copy = copyDoc.createElement('img');
         copy.alt = picture.alt;
-        const drawnWidth = picture.getBoundingClientRect().width;
-        copy.width = Math.round(Math.min(picture.naturalWidth, drawnWidth / ratio));
+        const { width, height } = picture.getBoundingClientRect();
+        const ownWidth = Math.min(picture.naturalWidth, width / ratio);
+        copy.width = Math.round(ownWidth);
+        // With both, the host keeps the picture's place while it reads it.
+        copy.height = Math.round((ownWidth * height) / width);
         return copy;
     }
 

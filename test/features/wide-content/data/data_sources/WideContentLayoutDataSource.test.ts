@@ -77,6 +77,13 @@ describe('WideContentLayoutDataSource', () => {
         expect(dataSource.measureTable(table)).toEqual(new WideContentSizeEntity(250, 75));
     });
 
+    it('where the page itself starts makes no difference', () => {
+        placePage(-113, 0, 125, 600);
+        placeRow(0, buildRect(-103 + 25, 0, 250, 20));
+
+        expect(dataSource.measureTable(table)).toEqual(new WideContentSizeEntity(250, 75));
+    });
+
     it('a table that starts between two pages has a page', () => {
         placeRow(0, buildRect(10 + 99, 0, 250, 20));
         expect(dataSource.measureTable(table)).toEqual(new WideContentSizeEntity(250, 1));
@@ -136,6 +143,13 @@ describe('WideContentLayoutDataSource', () => {
         placeRow(1, buildRect(60, 20, 90, 20));
 
         expect(dataSource.measureTable(table)).toEqual(new WideContentSizeEntity(90, 50));
+    });
+
+    it('of two rows as far over, the first counts', () => {
+        placeRow(0, buildRect(10, 0, 200, 20));
+        placeRow(1, buildRect(60, 20, 100, 20));
+
+        expect(dataSource.measureTable(table)).toEqual(new WideContentSizeEntity(200, 100));
     });
 
     it('a row split over two pages is as long as its first part', () => {

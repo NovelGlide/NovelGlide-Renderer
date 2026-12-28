@@ -105,7 +105,7 @@ export class WideContentShrinkService implements FoliateSectionLaidOutListener {
             return ratio;
         }
         const isTooLong = length > available + OVERFLOW_TOLERANCE_PX;
-        const isLoose = canGrow && ratio < 1 && length < available * LOOSE_FILL;
+        const isLoose = canGrow && length < available * LOOSE_FILL;
         return isTooLong || isLoose
             ? Math.min(1, (ratio * available * TARGET_FILL) / length)
             : ratio;

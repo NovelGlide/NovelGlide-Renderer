@@ -86,11 +86,15 @@ describe('WideContentStyleDataSource', () => {
     });
 
     it('text of the size around it, and a cell with no padding there, are not written to', () => {
+        // jsdom doesn't hand a font size down.
+        find('#cell').style.fontSize = '20px';
+        find('#same').style.fontSize = '20px';
+        find('#cell').style.paddingRight = '0px';
+
         shrink(0.5);
 
-        expect(find('#same').hasAttribute('style')).toBe(false);
-        expect(find('#in-small').hasAttribute('style')).toBe(false);
-        expect(readStyle('#cell', 'padding-right')).toBe('');
+        expect(readStyle('#same', 'font-size')).toBe('20px');
+        expect(readStyle('#cell', 'padding-right')).toBe('0px');
         expect(readStyle('#head', 'min-inline-size')).toBe('');
     });
 

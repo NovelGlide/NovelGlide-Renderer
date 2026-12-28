@@ -103,6 +103,14 @@ describe('WideContentShrinkService', () => {
         expect(given.ratio).toBe(1);
     });
 
+    it('a table exactly a twentieth over the page after four passes stays shrunk', () => {
+        const table = new FakeWideTable(0, 105);
+
+        layOut(table);
+
+        expect(table.ratio).toBeLessThan(1);
+    });
+
     it('a table with no size, or on a page with none, is left alone', () => {
         layOut(new FakeWideTable(0));
         expect(repository.appliedRatios).toEqual([]);
@@ -156,6 +164,18 @@ describe('WideContentShrinkService', () => {
 
             expect(table.ratio).toBeCloseTo(0.74625, 6);
             expect(small.ratio).toBe(1);
+        });
+
+        it('a shrunk table that is hidden for a while keeps its size', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+            const { ratio } = table;
+
+            table.scaled = 0;
+            resize();
+
+            expect(table.ratio).toBe(ratio);
+            expect(relayoutDocument).not.toHaveBeenCalled();
         });
 
         it('a table that fills 98 % of the page is not made larger; one below that is', () => {

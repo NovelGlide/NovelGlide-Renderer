@@ -44,9 +44,10 @@ export class WideContentStyleDataSource {
 
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
-        const ownStates = shrinks.map(({ content }) => (
-            this._shrunkStates.get(content) ?? this._readOwnState(content as HTMLTableElement)
-        ));
+        const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {
+            styles: this._readOwnStyles(content as HTMLTableElement),
+            parentFontSize: this._readFontSize(content.parentElement!),
+        });
         shrinks.forEach((shrink, index) => {
             const { content, ratio } = shrink;
             const { styles, parentFontSize } = ownStates[index];
@@ -64,7 +65,7 @@ export class WideContentStyleDataSource {
     }
 
     /** What the book gives [table], not shrunk now, of everything that shrinking changes. */
-    private _readOwnState(table: HTMLTableElement): WideContentShrunkStateEntity {
+    private _readOwnStyles(table: HTMLTableElement): WideContentStyleEntity[] {
         const fontSizes = [table, ...this._findResizedElements(table)]
             .map((element) => this._readStyle(element, FONT_SIZE, this._readFontSize(element)));
         const cellSizes = Array.from(table.querySelectorAll<HTMLElement>('td, th'))
@@ -76,12 +77,7 @@ export class WideContentStyleDataSource {
             : [MAX_INLINE_SIZE, TABLE_LAYOUT];
         const limits = limitProperties
             .map((property) => this._readStyle(table, property, 0));
-        return new WideContentShrunkStateEntity(
-            1,
-            [...fontSizes, ...cellSizes, ...limits],
-            [],
-            this._readFontSize(table.parentElement!),
-        );
+        return [...fontSizes, ...cellSizes, ...limits];
     }
 
     /** The elements in [table] with another font size than the text around them. */
