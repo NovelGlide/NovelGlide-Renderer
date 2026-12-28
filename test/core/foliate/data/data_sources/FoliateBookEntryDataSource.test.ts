@@ -15,6 +15,8 @@
 
 import { EPUB } from '@foliate/epub.js';
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
+import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FoliateBookEntryLoadError } from '@src/core/foliate/domain/exceptions/FoliateBookEntryLoadError';
 import { FoliateChapterLoadFailureCauseEnum } from '@src/core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 
@@ -235,6 +237,38 @@ describe('loadTextAsync / loadBlobAsync', () => {
         await expect(failure).rejects.toMatchObject({ failureCause: cause });
     });
 
+    describe('an entry request whose connection fails', () => {
+        const STYLE_URL = buildEntryUrl('OEBPS/style.css');
+
+        it('is sent once more at once, and loads when that one is answered', async () => {
+            const loader = await fetchLoaderAsync();
+            routes[STYLE_URL] = respond(200, 'p{}');
+            fetchMock.mockRejectedValueOnce(new TypeError('Load failed'));
+
+            await expect(loader.loadTextAsync('OEBPS/style.css')).resolves.toBe('p{}');
+            expect(listRequestedUrls()).toEqual(['entries', STYLE_URL, STYLE_URL]);
+        });
+
+        it('fails when the second one fails too, and is not sent a third time', async () => {
+            const loader = await fetchLoaderAsync();
+            const second = new TypeError('second');
+            fetchMock.mockRejectedValueOnce(new TypeError('first')).mockRejectedValueOnce(second);
+
+            await expect(loader.loadTextAsync('OEBPS/style.css')).rejects.toBe(second);
+            expect(listRequestedUrls()).toEqual(['entries', STYLE_URL, STYLE_URL]);
+        });
+
+        it('is not sent again when the server refused it, or when it ran out of time', async () => {
+            const loader = await fetchLoaderAsync();
+            routes[STYLE_URL] = respond(422, '{}');
+
+            await expect(loader.loadTextAsync('OEBPS/style.css')).rejects.toBeInstanceOf(FoliateBookEntryLoadError);
+            fetchMock.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'));
+            await expect(loader.loadTextAsync('OEBPS/style.css')).rejects.toMatchObject({ name: 'AbortError' });
+            expect(listRequestedUrls()).toEqual(['entries', STYLE_URL, STYLE_URL]);
+        });
+    });
+
     describe('an entry request the server never answers (gotcha #37)', () => {
         /** A fetch that answers nothing, and rejects only once its signal aborts. */
         function holdAnswerForever(_url: string, init?: RequestInit): Promise<StubResponse> {
@@ -277,7 +311,8 @@ describe('loadTextAsync / loadBlobAsync', () => {
         it('leaves no timer behind when the fetch itself rejects', async () => {
             const loader = await fetchLoaderAsync();
             jest.useFakeTimers();
-            fetchMock.mockRejectedValueOnce(new TypeError('Load failed'));
+            fetchMock.mockRejectedValueOnce(new TypeError('Load failed'))
+                .mockRejectedValueOnce(new TypeError('Load failed'));
 
             await expect(loader.loadTextAsync('OEBPS/style.css')).rejects.toBeInstanceOf(TypeError);
             expect(jest.getTimerCount()).toBe(0);
@@ -512,6 +547,113 @@ describe('openBookAsync', () => {
         const detail = dispatchData(RESOURCE, 'p { color: red }');
 
         await expect(detail.data).resolves.toBe('p { color: red }');
+    });
+
+    describe('a section none of whose load comes through (gotcha #33)', () => {
+        const BLANK_URL = 'blob:blank';
+        const nativeCreateObjectUrl = URL.createObjectURL;
+        const createObjectUrl = jest.fn((_blob: Blob) => BLANK_URL);
+
+        /** The book of two sections that load through [load]. */
+        function useSections(load: () => Promise<string | null>): void {
+            const sections = [SECTION, 'OEBPS/c2.xhtml'].map((id) => Object.assign(new SectionStub(id), { load }));
+            book = new BookStub(sections);
+        }
+
+        beforeEach(() => {
+            URL.createObjectURL = createObjectUrl as never;
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        });
+
+        afterEach(() => {
+            URL.createObjectURL = nativeCreateObjectUrl;
+            jest.mocked(console.warn).mockRestore();
+        });
+
+        it.each(['blob:chapter', null])('hands a section that loaded through as it is: %s', async (url) => {
+            useSections(async () => url);
+            const loader = await fetchLoaderAsync();
+            const opened = await loader.openBookAsync();
+
+            await expect(opened.sections[0].load()).resolves.toBe(url);
+            expect(loader.hasUnreachableSection(opened, SECTION)).toBe(false);
+            expect(loader.findChapterLoadFailure(opened, SECTION)).toBeNull();
+            expect(console.warn).not.toHaveBeenCalled();
+        });
+
+        it('shows it as a blank page, keeps the cause, and says so of that section alone', async () => {
+            useSections(async () => {
+                throw new TypeError('entry?name=secret');
+            });
+            const loader = await fetchLoaderAsync();
+            const opened = await loader.openBookAsync();
+
+            await expect(opened.sections[0].load()).resolves.toBe(BLANK_URL);
+
+            expect(loader.findChapterLoadFailure(opened, SECTION)).toBe(FoliateChapterLoadFailureCauseEnum.Unreadable);
+            expect(loader.hasUnreachableSection(opened, SECTION)).toBe(true);
+            expect(loader.hasUnreachableSection(opened, 'OEBPS/c2.xhtml')).toBe(false);
+            expect(createObjectUrl.mock.calls[0][0].type).toBe('application/xhtml+xml');
+            expect(createObjectUrl.mock.calls[0][0].size).toBeGreaterThan(0);
+        });
+
+        it('says so of the book wrapped to show one page at a time, too', async () => {
+            useSections(async () => {
+                throw new TypeError('network');
+            });
+            const loader = await fetchLoaderAsync();
+            const opened = await loader.openBookAsync();
+            Object.assign(opened, { rendition: { layout: 'pre-paginated' } });
+            const shownAlone = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()).showAlone(opened);
+
+            await shownAlone.sections[0].load();
+
+            expect(shownAlone).not.toBe(opened);
+            expect(loader.hasUnreachableSection(shownAlone, SECTION)).toBe(true);
+        });
+
+        it('warns with the name of the error only, never its message', async () => {
+            const load = jest.fn(async () => 'blob:chapter')
+                .mockRejectedValueOnce(new TypeError('entry?name=secret'))
+                .mockRejectedValueOnce('entry?name=secret');
+            useSections(load);
+            const opened = await (await fetchLoaderAsync()).openBookAsync();
+
+            await opened.sections[0].load();
+            await opened.sections[0].load();
+
+            const warning = '[FoliateBookEntryDataSource] a section could not be loaded and was left blank:';
+            expect(jest.mocked(console.warn).mock.calls).toEqual([[warning, 'TypeError'], [warning, 'string']]);
+        });
+
+        it('makes one blank page for them all', async () => {
+            useSections(async () => {
+                throw new TypeError('network');
+            });
+            const opened = await (await fetchLoaderAsync()).openBookAsync();
+
+            await opened.sections[0].load();
+            await expect(opened.sections[1].load()).resolves.toBe(BLANK_URL);
+
+            expect(createObjectUrl).toHaveBeenCalledTimes(1);
+        });
+
+        it('counts it as reached again once a later load comes through', async () => {
+            useSections(jest.fn(async () => 'blob:chapter').mockRejectedValueOnce(new TypeError('network')));
+            const loader = await fetchLoaderAsync();
+            const opened = await loader.openBookAsync();
+            await opened.sections[0].load();
+
+            await expect(opened.sections[0].load()).resolves.toBe('blob:chapter');
+
+            expect(loader.hasUnreachableSection(opened, SECTION)).toBe(false);
+        });
+
+        it('knows no unreachable section of a book it did not build', async () => {
+            const loader = await fetchLoaderAsync();
+
+            expect(loader.hasUnreachableSection(book as never, SECTION)).toBe(false);
+        });
     });
 
     describe('a section parsed for search or a TOC lookup (createDocument)', () => {

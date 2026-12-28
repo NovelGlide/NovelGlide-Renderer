@@ -15,6 +15,7 @@ import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectio
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
 import { FoliateRegroupError } from '../../domain/exceptions/FoliateRegroupError';
+import { FoliateSectionUnreachableError } from '../../domain/exceptions/FoliateSectionUnreachableError';
 import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
 import type { FoliateCfiTarget } from '../../types/FoliateCfiTarget';
 import type { FoliateBook } from '../../types/FoliateBook';
@@ -445,7 +446,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * `page-progression-direction` when it names one, else the writing
      * direction of the first reflowed file in the reading order, laid out in
      * a temporary view (vertical-rl or right-to-left text reads right to
-     * left). Null for any other book: it keeps the direction it has always
+     * left). A file that cannot be reached tells none, and the book reads left
+     * to right. Null for any other book: it keeps the direction it has always
      * had, file by file.
      */
     private async _decideMixedBookDirectionAsync(book: EpubBook): Promise<boolean | null> {
@@ -462,10 +464,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (index < 0) {
             return false;
         }
-        return this._foliatePreloadDataSource.readInTemporaryViewAsync(
-            index,
-            (doc: Document | null) => this._isReadRightToLeft(doc),
-        );
+        try {
+            return await this._foliatePreloadDataSource.readInTemporaryViewAsync(
+                index,
+                (doc: Document | null) => this._isReadRightToLeft(doc),
+            );
+        } catch (e) {
+            if (e instanceof FoliateSectionUnreachableError) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     /** Whether [doc]'s text runs right to left: vertical-rl, or right-to-left lines. */
@@ -527,9 +536,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * The cause the open book's latest load of section [sectionIndex] was
-     * refused with; null when it loaded, was refused naming no cause, or no
-     * book is open.
+     * Why the open book's latest load of section [sectionIndex] failed; null
+     * when it loaded, was refused naming no cause, or no book is open.
      */
     public findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null {
         const { book } = this.view;
@@ -1228,7 +1236,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private async _reopenViewAsync(target: FoliateNavigationTarget): Promise<boolean> {
         const isReopened = await this._foliatePreloadDataSource
-            .reopenAtAsync(target.index, target.anchor ?? null);
+            .reopenAtAsync(target.index, target.anchor ?? null, true);
         // The view in viewport may be a new one: the lock follows it.
         this._attachSelectionScrollLock();
         return isReopened;
@@ -1821,7 +1829,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
             const oldShape = this._fixedLayoutShape;
             this._applyFixedLayoutShape(book, shape);
-            if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null)) {
+            if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null, false)) {
                 // The page in view keeps the spreads it was opened with.
                 this._applyFixedLayoutShape(book, oldShape);
                 throw new FoliateRegroupError();

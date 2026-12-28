@@ -119,6 +119,7 @@ export class ReaderGraph {
             document.getElementById('app')!,
             foliateStaleColumnizeDataSource,
             this.foliateFixedLayoutDataSource,
+            foliateBookEntryDataSource,
         );
         const foliateReaderRepository = new FoliateReaderRepositoryImpl(
             this.foliatePreloadDataSource,

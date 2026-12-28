@@ -316,6 +316,27 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             expect(readOpening()).toEqual([isRightToLeft, true, []]);
         });
 
+        it('reads left to right when its first reflowed file cannot be reached', async () => {
+            sectionDocs.set(0, createStyledDocument('writing-mode: vertical-rl'));
+            page.hasUnreachableSection.mockImplementation((_book, name) => name === '0');
+
+            await openAsync(LAYOUTS, '');
+
+            expect(readOpening()).toEqual([false, true, []]);
+        });
+
+        it('does not open when that file fails in another way', async () => {
+            sectionDocs.set(0, createStyledDocument('writing-mode: vertical-rl'));
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            page.hasUnreachableSection.mockImplementation(() => {
+                throw new Error('broken');
+            });
+
+            await openAsync(LAYOUTS, '');
+
+            expect(findViewInViewport().init).not.toHaveBeenCalled();
+        });
+
         it('skips a file out of the reading order', async () => {
             sectionDocs.set(0, createStyledDocument('writing-mode: vertical-rl'));
             sectionDocs.set(3, createStyledDocument('writing-mode: horizontal-tb'));
@@ -404,6 +425,25 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             const view = findViewInViewport();
             expect([view === textView, view.isFixedLayout, view.findLayout().index, textView.next.mock.calls.length])
                 .toEqual([false, true, 1, 0]);
+        });
+
+        it.each([
+            ['a turn', () => page.graph.flutter.sendNextPageAsync()],
+            ['a jump', () => page.graph.flutter.sendGotoAsync('1')],
+        ])('onto pages that cannot be reached lands on them blank, and says so: %s', async (_label, moveAsync) => {
+            page.hasUnreachableSection.mockImplementation((_book, name) => name === '1');
+            page.findChapterLoadFailure.mockImplementation((_book, name) => (name === '1' ? 'unreadable' : null));
+            await openAsync();
+            await standOnLastPageAsync(0);
+
+            await moveAsync();
+            await settleRoundsAsync();
+
+            const view = findViewInViewport();
+            expect([view.isFixedLayout, view.isFixedLayout && view.findLayout().index]).toEqual([true, 1]);
+            expect(page.listSentOf('chapterLoadFailed')).toEqual([
+                ['chapterLoadFailed', expect.objectContaining({ cause: 'unreadable' })],
+            ]);
         });
 
         it('from the last page onto text no slot holds opens the text in a new view, on its first page', async () => {

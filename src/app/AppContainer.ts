@@ -18,6 +18,7 @@ import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/Flut
 import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterLogDataSource';
 import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
+import { FoliateTrailingBlankPageDataSource } from '../core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
@@ -87,6 +88,7 @@ export interface AppCradle {
     readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
+    readonly foliateTrailingBlankPageDataSource: FoliateTrailingBlankPageDataSource;
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
@@ -191,10 +193,14 @@ export class AppContainer {
                 () => new FoliateStaleColumnizeDataSource(),
             ).singleton(),
             foliateBlobDataSource: asFunction(() => new FoliateBlobDataSource()).singleton(),
+            foliateTrailingBlankPageDataSource: asFunction(
+                () => new FoliateTrailingBlankPageDataSource(),
+            ).singleton(),
             foliatePreloadDataSource: asFunction((c: AppCradle) => new FoliatePreloadDataSource(
                 document.getElementById('app')!,
                 c.foliateStaleColumnizeDataSource,
                 c.foliateFixedLayoutDataSource,
+                c.foliateBookEntryDataSource,
             )).singleton(),
             foliateBookEntryDataSource: asFunction(
                 () => new FoliateBookEntryDataSource(),
@@ -520,6 +526,7 @@ export class AppContainer {
         const foliateBlobDataSource = container.resolve('foliateBlobDataSource');
         foliateBlobDataSource.install();
         foliateBlobDataSource.installIframeSrcdocPolyfill();
+        container.resolve('foliateTrailingBlankPageDataSource').install();
 
         // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.
