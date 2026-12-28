@@ -8,8 +8,8 @@ import 'package:novel_glide_renderer/src/features/footnote/data/repositories/foo
 import 'package:novel_glide_renderer/src/features/highlight/data/repositories/highlight_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/image_tap/data/repositories/image_tap_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/repositories/lookup_repository_impl.dart';
-import 'package:novel_glide_renderer/src/features/nearby_page/data/repositories/nearby_page_snapshot_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/page_navigation/data/repositories/page_navigation_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/page_preload/data/repositories/page_preload_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/data/repositories/read_aloud_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_core_repository_impl.dart';
@@ -76,7 +76,7 @@ class ReaderBridgeFactory {
       footnoteRepository: FootnoteRepositoryImpl(dataSource),
       imageTapRepository: ImageTapRepositoryImpl(dataSource),
       readAloudRepository: ReadAloudRepositoryImpl(dataSource),
-      snapshotRepository: NearbyPageSnapshotRepositoryImpl(
+      pagePreloadRepository: PagePreloadRepositoryImpl(
         dataSource,
         _snapshotDataSource,
       ),

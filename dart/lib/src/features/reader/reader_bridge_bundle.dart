@@ -3,8 +3,8 @@ import 'package:novel_glide_renderer/src/features/footnote/domain/repositories/f
 import 'package:novel_glide_renderer/src/features/highlight/domain/repositories/highlight_repository.dart';
 import 'package:novel_glide_renderer/src/features/image_tap/domain/repositories/image_tap_repository.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/repositories/lookup_repository.dart';
-import 'package:novel_glide_renderer/src/features/nearby_page/domain/repositories/nearby_page_snapshot_repository.dart';
 import 'package:novel_glide_renderer/src/features/page_navigation/domain/repositories/page_navigation_repository.dart';
+import 'package:novel_glide_renderer/src/features/page_preload/domain/repositories/page_preload_repository.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/repositories/read_aloud_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/repositories/reading_aid_repository.dart';
@@ -37,7 +37,7 @@ class ReaderBridgeBundle {
     required this.footnoteRepository,
     required this.imageTapRepository,
     required this.readAloudRepository,
-    required this.snapshotRepository,
+    required this.pagePreloadRepository,
   });
 
   /// The WebView the renderer runs in.
@@ -83,5 +83,5 @@ class ReaderBridgeBundle {
   final ReadAloudRepository readAloudRepository;
 
   /// Pictures of pages, for the page-turn animation.
-  final NearbyPageSnapshotRepository snapshotRepository;
+  final PagePreloadRepository pagePreloadRepository;
 }

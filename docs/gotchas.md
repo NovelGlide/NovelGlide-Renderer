@@ -373,14 +373,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     to the event.
 48. **A page is photographed only while it is on screen.** The WebView's picture
     is of what the WebView shows, so a page near the one in view has to be
-    raised over it (`NearbyPageService`). The reader's own page never moves for
+    raised over it (`PagePreloadService`). The reader's own page never moves for
     that: moving it would send foliate's events and lose its place. Another page
     of the same section comes from a second layout of it, off-screen, and one
     past the section's edge from the preloaded neighbour. The reader's own view
     is made transparent meanwhile, because the page has no background to hide it
     with, and still takes the taps. Every page move waits until the raised page
-    is put away, so a host must always send `hideNearbyPage` after
-    `showNearbyPage`; the Dart package's `captureNearbyPage` does. The host
+    is put away, so a host must always send `hidePreloadedPage` after
+    `showPreloadedPage`; the Dart package's `preloadPage` does. The host
     covers the page in view meanwhile, so there is no picture while text is
     selected, and the wait for the second layout ends once text is selected or
     the page in view is laid out again. A fixed-layout book has no second

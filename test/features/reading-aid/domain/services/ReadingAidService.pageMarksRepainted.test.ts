@@ -193,23 +193,23 @@ describe('ReadingAidService — pageMarksRepainted', () => {
     it('a page not in view that waited for the dictionary: not sent', async () => {
         reader.isNodeOnCurrentPage.mockImplementation((node: Node) => node.ownerDocument !== shown.doc);
         setAid();
-        const nearby = buildView();
+        const preloadedPage = buildView();
 
-        await service.annotateNearbyViewAsync(nearby as never);
+        await service.annotatePreloadedPageAsync(preloadedPage as never);
 
-        expect(nearby.overlayer.add).toHaveBeenCalled();
+        expect(preloadedPage.overlayer.add).toHaveBeenCalled();
         expect(steps).toEqual([]);
     });
 
     it('a page not in view, while the view in viewport has no renderer: not sent', async () => {
         reader.isNodeOnCurrentPage.mockImplementation((node: Node) => node.ownerDocument !== shown.doc);
         setAid();
-        const nearby = buildView();
+        const preloadedPage = buildView();
         Object.assign(shown, { renderer: undefined });
 
-        await service.annotateNearbyViewAsync(nearby as never);
+        await service.annotatePreloadedPageAsync(preloadedPage as never);
 
-        expect(nearby.overlayer.add).toHaveBeenCalled();
+        expect(preloadedPage.overlayer.add).toHaveBeenCalled();
         expect(steps).toEqual([]);
     });
 });

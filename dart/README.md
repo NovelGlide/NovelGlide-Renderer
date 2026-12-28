@@ -63,7 +63,7 @@ sight; the events of the page (`onNavigationLanded` and the end of a load) don't
 wait for either. On Android it is written in Kotlin, reaches the
 `WebView` through `webview_flutter_android` 4.13 or later and needs API 24.
 
-`captureNearbyPage` takes a picture of a page up to a few pages away before the
+`preloadPage` takes a picture of a page up to a few pages away before the
 reader turns to it. That page shows in the web view for a moment, so cover the
 web view with a picture of the page in view until the call answers.
 
