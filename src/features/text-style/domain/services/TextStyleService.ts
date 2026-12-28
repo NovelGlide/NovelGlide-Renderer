@@ -118,7 +118,9 @@ export class TextStyleService {
      * the `reader-justified` class on every loaded doc. Docs that load
      * later re-read this state in `applyStyleOnLoad`. The rule in
      * `book-content.sass` only matches when the class is present, so
-     * toggling the root class is the entire mechanism.
+     * toggling the root class is the entire mechanism. It moves the characters
+     * along their lines, so the reading aid's overlays are held back until the
+     * layout settles, as for a new font size.
      */
     private _applyJustified(isJustified: boolean): void {
         if (isJustified === this._isJustified) {
@@ -129,6 +131,7 @@ export class TextStyleService {
         this._foliateReaderRepository.broadcastRootClass(JUSTIFIED_ROOT_CLASS, isJustified);
         const { view, isFixedLayout } = this._foliateReaderRepository;
         if (view.renderer && !isFixedLayout) {
+            this._readingAidService.handleBaseStyleChanging();
             this._foliateReaderRepository.startLayoutSettleTimer();
         }
     }

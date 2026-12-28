@@ -120,19 +120,22 @@ describe('ReadingAidService — a page near the one in view', () => {
     });
 
     it.each([
-        { writingMode: 'vertical-rl', reserve: '0.6em' },
-        { writingMode: 'horizontal-tb', reserve: '' },
-    ])('foliate laying the section out again takes the room for the first column; the same page drawn again gives it back ($writingMode)', async ({ writingMode, reserve }) => {
+        { writingMode: 'vertical-rl', reserve: '0.6em', reservesAtRedraw: ['0.6em'] },
+        { writingMode: 'horizontal-tb', reserve: '', reservesAtRedraw: [] },
+    ])('foliate laying the section out again takes the room for the first column; the same page drawn again gives it back, then moves the drawings with the text ($writingMode)', async ({ writingMode, reserve, reservesAtRedraw }) => {
         buildAid(writingMode);
         turnAidOn();
         await service.annotatePreloadedPageAsync(preloadedPage as never);
         expect(readEdgeReserve()).toBe(reserve);
         const drawn = preloadedPage.overlayer.add.mock.calls.length;
         preloadedPage.doc.documentElement.style.removeProperty('padding-block-start');
+        const reserves: string[] = [];
+        preloadedPage.overlayer.redraw.mockImplementation(() => reserves.push(readEdgeReserve()));
 
         await service.annotatePreloadedPageAsync(preloadedPage as never);
 
         expect(readEdgeReserve()).toBe(reserve);
+        expect(reserves).toEqual(reservesAtRedraw);
         expect(preloadedPage.overlayer.add).toHaveBeenCalledTimes(drawn);
     });
 });

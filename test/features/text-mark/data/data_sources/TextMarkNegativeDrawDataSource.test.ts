@@ -1184,6 +1184,22 @@ describe('TextMarkNegativeDrawDataSource', () => {
             )).toEqual(['甲乙丙丁']);
         });
 
+        it.each(['vertical-rl', 'vertical-lr'])('the document draws zhuyin, and the book sets its own letter spacing in %s '
+            + 'text: the box still reaches the column\'s outer edge, as the spacing is down the line', (writingMode) => {
+            const section = layOutFlowing('<p class="upright">甲乙丙丁</p>', {
+                upright: { letterSpacing: `${ZHUYIN_LETTER_SPACING_PX}px`, writingMode },
+            });
+            const node = buildTextNode(section.doc, '甲乙丙丁');
+            const page = new DrawnPage();
+            page.isDrawingZhuyinInDocument = true;
+
+            const [[, , right]] = readBoxEdges(page.register(createTextRange(node, 0, node, 4)));
+
+            // The fake layout flows the four characters across, spacing included.
+            const boxRight = 4 * 10 + 4 * ZHUYIN_LETTER_SPACING_PX;
+            expect(right).toBe(roundEdge(findZhuyinColumnBox(new DOMRect(0, 0, boxRight, 10), 10, 0).right + OUTSET));
+        });
+
         // The book's own rt sits right of its base, where the zhuyin column
         // is drawn: placed from the characters' right edge to the column's
         // outer edge. It meets the characters' own box by nothing, so it is
