@@ -90,6 +90,7 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(style.getPropertyValue('--reader-formula-image'))
             .toBe('url("data:image/svg+xml,%3Csvg%20a%3D%221%22%3E%23%25%3C%2Fsvg%3E")');
         expect(style.getPropertyValue('--reader-formula-width')).toBe('2.5em');
+        expect(style.getPropertyValue('--reader-formula-bleed')).toBe('0.2em');
         expect(style.getPropertyValue('--reader-formula-height')).toBe('1.5em');
         expect(style.getPropertyValue('--reader-formula-depth')).toBe('-0.25em');
         expect(formula.innerHTML).toBe(`<mi xmlns="${MATHML}">x</mi>`);
@@ -160,7 +161,7 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(context.measureText).toHaveBeenCalledWith('a < b');
         expect(context.font).toBe('1000px sans-serif');
         expect(drawing).toEqual(new FormulaDrawingEntity(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -900 7000 1200">'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -900 7400 1200">'
             + '<text font-family="sans-serif" font-size="1000">a &lt; b</text></svg>',
             7, 1.2, 0.3, null,
         ));

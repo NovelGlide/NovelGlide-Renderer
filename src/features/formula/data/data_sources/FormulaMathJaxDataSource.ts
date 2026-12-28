@@ -8,10 +8,17 @@ import { mathjax } from '@mathjax/src/mjs/mathjax.js';
 import * as directionModule from '@mathjax/src/mjs/output/common/Direction.js';
 import { SVG } from '@mathjax/src/mjs/output/svg.js';
 
-import { FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingEntity';
+import { FORMULA_DRAWING_BLEED, FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingEntity';
 
 /** The units of MathJax's SVG in one `em`. */
 const UNITS_PER_EM = 1000;
+
+/**
+ * The room over and under the ink, in `em`: an edge between two pixels would
+ * cut some off, and a wide accent stands higher than MathJax reckons.
+ */
+const ROOM_ABOVE = 0.12;
+const ROOM_BELOW = 0.05;
 
 /** What MathJax notes on its elements for scripts and screen readers. */
 const DATA_ATTRIBUTES = / data-[\w-]+="[^"]*"/g;
@@ -98,7 +105,9 @@ export class FormulaMathJaxDataSource {
                 return null;
             }
             this._adaptor.removeAttribute(svg, 'style');
-            const [, top, width, height] = this._readViewBox(svg);
+            const [, , width] = this._readViewBox(svg);
+            this._addRoom(svg);
+            const [, top, , height] = this._readViewBox(svg);
             const colors = this._buildColors(svg);
             return new FormulaDrawingEntity(
                 this._serialize(svg),
@@ -112,6 +121,18 @@ export class FormulaMathJaxDataSource {
             console.warn('[Formula] MathJax could not read a formula');
             return null;
         }
+    }
+
+    /** Adds the bleed at both sides of [svg], and the room above and below. */
+    private _addRoom(svg: LiteElement): void {
+        const bleed = FORMULA_DRAWING_BLEED * UNITS_PER_EM;
+        const [x, y, width, height] = this._readViewBox(svg);
+        const wholeWidth = width + 2 * bleed;
+        const above = ROOM_ABOVE * UNITS_PER_EM;
+        const wholeHeight = above + height + ROOM_BELOW * UNITS_PER_EM;
+        this._adaptor.setAttribute(svg, 'viewBox', [x - bleed, y - above, wholeWidth, wholeHeight].join(' '));
+        this._adaptor.setAttribute(svg, 'width', `${wholeWidth / UNITS_PER_EM}em`);
+        this._adaptor.setAttribute(svg, 'height', `${wholeHeight / UNITS_PER_EM}em`);
     }
 
     /**

@@ -31,18 +31,25 @@ describe('FormulaMathJaxDataSource', () => {
         return dataSource.drawFormula(`<math xmlns="${MATHML}">${content}</math>`);
     }
 
-    it('draws a formula as one svg of its own, with its box in em', () => {
+    it('draws a formula as one svg of its own, with its box in em and 0.2em more at its sides', () => {
         const drawing = draw('<mfrac><mi>a</mi><mi>b</mi></mfrac>')!;
         const svg = new DOMParser().parseFromString(drawing.svg, 'image/svg+xml').documentElement;
-        const [, top, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+        const [left, top, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
 
         expect(svg.localName).toBe('svg');
         expect(svg.namespaceURI).toBe('http://www.w3.org/2000/svg');
         expect(svg.querySelectorAll('path').length).toBeGreaterThan(1);
         expect(svg.hasAttribute('style')).toBe(false);
         expect(drawing.svg).not.toContain(' data-');
-        expect(drawing.width).toBeCloseTo(width / 1000);
+        expect(drawing.width).toBeCloseTo(width / 1000 - 0.4);
         expect(drawing.height).toBeCloseTo(height / 1000);
+        expect(left).toBe(-200);
+        const [plain, accented] = ['<mi>x</mi>', '<mover><mi>x</mi><mo>^</mo></mover>'].map((content) => draw(content)!);
+        // An x is 0.442em high and reaches 0.011em under the line.
+        expect(plain.height).toBeCloseTo(0.12 + 0.453 + 0.05);
+        expect(plain.depth).toBeCloseTo(0.011 + 0.05);
+        expect(accented.height).toBeGreaterThan(plain.height);
+        expect([svg.getAttribute('width'), svg.getAttribute('height')]).toEqual([`${width / 1000}em`, `${height / 1000}em`]);
         expect(drawing.depth).toBeCloseTo((top + height) / 1000);
         expect(drawing.width).toBeGreaterThan(0.3);
         expect(drawing.depth).toBeGreaterThan(0.1);

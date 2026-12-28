@@ -1,7 +1,7 @@
 import {
     BOOK_TEXT_DRAWN_FORMULA_CLASS, BOOK_TEXT_DRAWN_FORMULA_SELECTOR,
 } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
-import { FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingEntity';
+import { FORMULA_DRAWING_BLEED, FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingEntity';
 import type { FormulaElementaryMathDataSource } from '../data_sources/FormulaElementaryMathDataSource';
 import type { FormulaNotationDataSource } from '../data_sources/FormulaNotationDataSource';
 import type { FormulaDocumentRepository } from '../../domain/repositories/FormulaDocumentRepository';
@@ -86,6 +86,7 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
             `--reader-formula-width: ${drawing.width}em`,
             `--reader-formula-height: ${drawing.height}em`,
             `--reader-formula-depth: ${-drawing.depth}em`,
+            `--reader-formula-bleed: ${FORMULA_DRAWING_BLEED}em`,
         ].join('; '));
     }
 
@@ -97,7 +98,10 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
         const height = TEXT_ASCENT + TEXT_DEPTH;
 
         const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-        svg.setAttribute('viewBox', `0 ${top} ${width} ${height * TEXT_UNITS_PER_EM}`);
+        const bleed = FORMULA_DRAWING_BLEED * TEXT_UNITS_PER_EM;
+        svg.setAttribute('viewBox', [
+            -bleed, top, width + 2 * bleed, height * TEXT_UNITS_PER_EM,
+        ].join(' '));
         const line = document.createElementNS(SVG_NAMESPACE, 'text');
         line.setAttribute('font-family', TEXT_FONT_FAMILY);
         line.setAttribute('font-size', `${TEXT_UNITS_PER_EM}`);

@@ -76,16 +76,19 @@ a
 // parts of it. The book's MathML stays under it,
 // transparent, for screen readers, search and every CFI that leads into it. It
 // lies outside the flow, or its own baseline would move the picture's. A
-// formula can't be selected, and foliate's stylesheet reaches no fixed-layout
-// page, where formulas stay as the book has them.
+// formula can't be selected. The picture reaches a little past the formula's
+// sides, into padding the margin takes back, so that no ink is cut off there and
+// nothing beside the formula moves. Not above and below: WebKit and Chromium put
+// the baseline of a box with such margins at different heights. foliate's stylesheet reaches no
+// fixed-layout page, where formulas stay as the book has them.
 math.reader-formula
   display: inline-block !important
   position: relative !important
   box-sizing: content-box !important
   width: var(--reader-formula-width) !important
   height: var(--reader-formula-height) !important
-  margin: 0 !important
-  padding: 0 !important
+  margin: 0 calc(-1 * var(--reader-formula-bleed)) !important
+  padding: 0 var(--reader-formula-bleed) !important
   border: 0 !important
   overflow: hidden !important
   vertical-align: var(--reader-formula-depth) !important

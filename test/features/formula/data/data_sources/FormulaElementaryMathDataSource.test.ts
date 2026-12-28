@@ -26,7 +26,7 @@ describe('FormulaElementaryMathDataSource', () => {
     it('a sum: a column per digit, lined up on the right, and a line across the table', () => {
         expect(rewriteRows(
             '<mstack><mn>424</mn><msrow><mo>+</mo><mn>33</mn></msrow><msline/><mn> 457 </mn></mstack>',
-        )).toEqual(['4|2|4', '+|3|3', '_|_|_', '4|5|7']);
+        )).toEqual(['~|4|2|4', '+|~|3|3', '_|_|_|_', '~|4|5|7']);
     });
 
     it('numbers with a decimal point line up on it, the character the stack names', () => {
@@ -57,6 +57,40 @@ describe('FormulaElementaryMathDataSource', () => {
         )).toEqual(['~|1|2|3', '2|4|6', '~|~|7', '~|8', '_|_']);
     });
 
+    it('an operator stands one column to the left of the widest number it works on', () => {
+        expect(rewriteRows(
+            '<mstack><mn>123.4</mn><msrow><mo>−</mo><mn>5.67</mn></msrow><msline/><mn>117.73</mn></mstack>',
+        )).toEqual(['~|1|2|3|.|4', '−|~|~|5|.|6|7', '_|_|_|_|~|_|_', '~|1|1|7|.|7|3']);
+        expect(rewriteRows('<mstack><mn>8</mn><msrow><mo>+</mo><mn>11</mn></msrow></mstack>')).toEqual(['~|~|8', '+|1|1']);
+        expect(rewriteRows('<mstack><mn>99</mn><mscarries><mn>1</mn><none/></mscarries><msrow><mo>+</mo><mn>1</mn></msrow>'
+            + '<msrow><mo>+</mo><mn>234</mn></msrow></mstack>'))
+            .toEqual(['~|~|9|9', '~|~|1|~', '+|~|~|1', '+|2|3|4']);
+    });
+
+    it('only the numbers up to the next line count, not the result or a sum above', () => {
+        expect(rewriteRows(
+            '<mstack><mn>12345</mn><msline/><mn>12</mn><msrow><mo>×</mo><mn>9</mn></msrow><msline/><mn>108</mn></mstack>',
+        )).toEqual(['1|2|3|4|5', '_|_|_|_|_', '~|~|~|1|2', '~|~|×|~|9', '_|_|_|_|_', '~|~|1|0|8']);
+    });
+
+    it('a line of a set length that reached the operator still does, and a shorter one keeps its length', () => {
+        const buildSum = (length: number) => '<mstack><mn>424</mn><msrow><mo>+</mo><mn>33</mn></msrow>'
+            + `<msline length="${length}"/><mn>457</mn></mstack>`;
+
+        expect(rewriteRows(buildSum(3))[2]).toBe('_|_|_|_');
+        expect(rewriteRows(buildSum(2))[2]).toBe('~|~|_|_');
+    });
+
+    it('a sign stays next to its number: on the first row, under a line, inside a row and on its own', () => {
+        expect(rewriteRows(
+            '<mstack><msrow><mo>−</mo><mn>5</mn></msrow><msrow><mi>x</mi><mo>−</mo><mn>21</mn></msrow>'
+            + '<msline/><msrow><mo>−</mo><mn>7</mn></msrow></mstack>',
+        )).toEqual(['~|~|−|5', 'x|−|2|1', '_|_|_|_', '~|~|−|7']);
+        expect(rewriteRows('<mstack stackalign="right"><mn>123</mn><mo>+</mo></mstack>')).toEqual(['1|2|3', '~|~|+']);
+        expect(rewriteRows('<mstack stackalign="left"><mn>123</mn><msrow><mo>+</mo><mn>4</mn></msrow></mstack>'))
+            .toEqual(['1|2|3', '+|4']);
+    });
+
     it('what is no plain number takes one cell', () => {
         expect(rewriteRows('<mstack><msrow><mi>ab</mi><mn>1</mn></msrow><mrow><mn>23</mn></mrow></mstack>'))
             .toEqual(['ab|1', '~|23']);
@@ -82,6 +116,16 @@ describe('FormulaElementaryMathDataSource', () => {
         expect(cells.map((cell) => cell.getAttribute('columnalign'))).toEqual(['left', 'left']);
         expect(readAttributes(cells, 'mo', ['stretchy', 'minsize'])).toEqual([['true', '0.67em'], ['true', '0.67em']]);
         expect(readAttributes(cells, 'mpadded', ['voffset'])).toEqual([['-0.32em'], ['-0.32em']]);
+    });
+
+    it('the part of a line over a decimal point is drawn with the one before it', () => {
+        const readSizes = (content: string) => Array.from(rewrite(content).querySelectorAll('mo[stretchy]'))
+            .map((line) => line.getAttribute('minsize'));
+
+        expect(readSizes('<mstack><mn>1.2</mn><msline/></mstack>')).toEqual(['1.07em', '0.67em']);
+        // After a column of another width, or none, it keeps its own part.
+        expect(readSizes('<mstack><msrow><mi>x</mi><mn>.2</mn></msrow><msline/></mstack>')).toEqual(['0.67em', '0.67em', '0.67em']);
+        expect(readSizes('<mstack><mn>.2</mn><msline/></mstack>')).toEqual(['0.67em', '0.67em']);
     });
 
     it('the line of a division lies on the dividend, and starts at the top of the bracket', () => {
@@ -196,6 +240,11 @@ describe('FormulaElementaryMathDataSource', () => {
             expect(readRows(side)).toEqual(['12', '43']);
             expect(side.querySelector('menclose')!.getAttribute('notation')).toBe(notation);
             expect(tables.map((table) => table.getAttribute('align'))).toEqual(['baseline 1', 'baseline 1']);
+        });
+
+        it('an operator in the working stays next to its number', () => {
+            expect(rewriteRows('<mlongdiv><mn>3</mn><mn>4</mn><mn>129</mn><mn>12</mn>'
+                + '<msrow><mo>−</mo><mn>9</mn></msrow></mlongdiv>').slice(3)).toEqual(['~|~|~|1|2', '~|~|~|−|9']);
         });
 
         it('with a part missing stays as it is, for MathJax to refuse', () => {

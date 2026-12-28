@@ -63,7 +63,8 @@ export class FormulaElementaryMathDataSource {
      * place rows are read off [stack] and what is around it.
      */
     private _buildTable(stack: Element, children: readonly Element[]): Element {
-        const rows = this._mergeCarries(this._listRows(children, stack, 0));
+        const merged = this._mergeCarries(this._listRows(children, stack, 0));
+        const rows = stack.localName === 'mstack' ? this._moveOperators(merged) : merged;
         const before = Math.max(0, ...rows.map((row) => row.cellsBefore ?? 0));
         const after = Math.max(0, ...rows
             .map((row) => row.cells.length - (row.cellsBefore ?? 0)));
@@ -83,7 +84,113 @@ export class FormulaElementaryMathDataSource {
         table.setAttribute('rowspacing', this._listRowSpacings(rows).join(' '));
         table.setAttribute('align', stack.getAttribute('align') ?? 'axis');
         this._copyLook(stack, table);
+        this._joinLines(table);
         return table;
+    }
+
+    /**
+     * Draws a line's part over a decimal point together with the part before
+     * it: a part as narrow as the point would overlap the next, and look
+     * darker there. Only after a digit's column, whose width is known.
+     */
+    private _joinLines(table: Element): void {
+        for (const row of Array.from(table.children)) {
+            const cells = Array.from(row.children);
+            cells.slice(1).forEach((cell, index) => {
+                const previous = cells[index];
+                if ([previous, cell].every((part) => part.textContent === LINE_CHARACTER)
+                    && this._isColumnOf(table, index, DIGIT_WIDTH)
+                    && this._isColumnOf(table, index + 1, POINT_WIDTH)) {
+                    previous.querySelector('mo')!.setAttribute('minsize', `${DIGIT_WIDTH + POINT_WIDTH}em`);
+                    cell.replaceChildren();
+                }
+            });
+        }
+    }
+
+    /** Whether all that stands in [table]'s column [index] is [width] em wide, lines aside. */
+    private _isColumnOf(table: Element, index: number, width: number): boolean {
+        const widths = Array.from(table.children)
+            .map((row) => row.children[index])
+            .filter((cell) => cell !== undefined && cell.firstElementChild !== null
+                && cell.textContent !== LINE_CHARACTER)
+            .map((cell) => cell.firstElementChild?.getAttribute('width'));
+        return widths.length > 0 && widths.every((own) => own === `${width}em`);
+    }
+
+    /**
+     * [rows] of a sum or a product, with each operator moved one column to the
+     * left of the widest number it works on: all those down to the next line.
+     * A line that reached the operator still does. A division keeps its signs
+     * by their numbers.
+     */
+    private _moveOperators(rows: readonly FormulaColumnRow[]): FormulaColumnRow[] {
+        const rooms = rows.map((row, index) => (
+            this._startsWithOperator(rows, index) ? this._measureOperatorRoom(rows, index) : 0
+        ));
+        return rows.map((row, index) => {
+            if (row.lineSpacings === null) {
+                return this._widenRow(row, 1, rooms[index], () => this._create('mtd'));
+            }
+            const operator = rooms.findLastIndex((room, above) => above < index && room > 0);
+            const isUnderOperator = operator >= 0 && row.cellsBefore !== null
+                && row.cellsBefore >= rows[operator].cellsBefore!;
+            return isUnderOperator
+                ? this._widenRow(row, 0, rooms[operator], () => this._buildLineCell(LINE_OFFSET))
+                : row;
+        });
+    }
+
+    /** How many columns the operator of the row at [index] has to move to the left. */
+    private _measureOperatorRoom(rows: readonly FormulaColumnRow[], index: number): number {
+        const digitsBefore = this._listNumberRows(rows, index)
+            .map((row) => row.cellsBefore! - (this._isOperatorFirst(row) ? 1 : 0));
+        return Math.max(...digitsBefore) + 1 - rows[index].cellsBefore!;
+    }
+
+    /** [row] with [count] cells more, before the cell at [start]. */
+    private _widenRow(
+        row: FormulaColumnRow,
+        start: number,
+        count: number,
+        createCell: () => Element,
+    ): FormulaColumnRow {
+        return count === 0 ? row : {
+            ...row,
+            cells: [
+                ...row.cells.slice(0, start),
+                ...Array.from({ length: count }, createCell),
+                ...row.cells.slice(start),
+            ],
+            cellsBefore: row.cellsBefore! + count,
+        };
+    }
+
+    /** The rows of numbers between the lines above and below the row at [index]. */
+    private _listNumberRows(rows: readonly FormulaColumnRow[], index: number): FormulaColumnRow[] {
+        const above = rows.slice(0, index).reverse();
+        const below = rows.slice(index);
+        return [above, below].flatMap((side) => {
+            const end = side.findIndex(({ lineSpacings }) => lineSpacings !== null);
+            return side.slice(0, end < 0 ? side.length : end);
+        }).filter(({ carries }) => carries === null);
+    }
+
+    /**
+     * Whether the row at [index] starts with what it does to the number above
+     * it. On the first row, or under a line, a sign is the number's own.
+     */
+    private _startsWithOperator(rows: readonly FormulaColumnRow[], index: number): boolean {
+        const above = rows.slice(0, index).reverse().find(({ carries }) => carries === null);
+        return above?.lineSpacings === null
+            // Lined up on the left, it stands at the edge already.
+            && rows[index].cellsBefore! > 0
+            && this._isOperatorFirst(rows[index]);
+    }
+
+    private _isOperatorFirst({ carries, cells }: FormulaColumnRow): boolean {
+        return carries === null && cells[0]?.firstElementChild?.localName === 'mo'
+            && cells.length > 1;
     }
 
     /** The room between each of [rows] and the next. */
