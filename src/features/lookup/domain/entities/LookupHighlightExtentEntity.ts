@@ -3,7 +3,7 @@
  * looked it up: over [wordsBefore] words before the tapped one and
  * [wordsAfter] words after it (a phrase), and over the whole hyphenated word
  * the tapped part belongs to when [isCompound]. With none of them it covers
- * the tapped part alone.
+ * the word alone.
  */
 export class LookupHighlightExtentEntity {
     constructor(

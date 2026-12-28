@@ -797,6 +797,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
                     ['html.reader-reading-aid-zhuyin body', [
                         buildLineHeightFloorDeclaration(1.8),
                         'letter-spacing: 0.65em !important',

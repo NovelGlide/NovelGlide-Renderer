@@ -534,6 +534,9 @@ export class ReadingAidService {
         if (this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             return;
         }
+        // Even while the aid is off: the read-aloud mark puts back the `style`
+        // attribute it found, so an indent widened later could be undone.
+        this._readingAidDocumentRepository.widenFirstLineIndents(doc);
         this._applySpacingToDocument(doc);
     }
 

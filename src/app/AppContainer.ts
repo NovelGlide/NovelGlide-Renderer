@@ -22,6 +22,7 @@ import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sourc
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateFootnoteDataSource } from '../core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { FootnoteNoteRepositoryImpl } from '../features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
@@ -98,6 +99,7 @@ export interface AppCradle {
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
     readonly foliateSectionHrefDataSource: FoliateSectionHrefDataSource;
+    readonly foliateFootnoteDataSource: FoliateFootnoteDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
     readonly bookTextBlockDataSource: BookTextBlockDataSource;
     readonly bookTextEpubMarkerDataSource: BookTextEpubMarkerDataSource;
@@ -221,6 +223,9 @@ export class AppContainer {
             foliateSectionHrefDataSource: asFunction(
                 () => new FoliateSectionHrefDataSource(),
             ).singleton(),
+            foliateFootnoteDataSource: asFunction((c: AppCradle) => new FoliateFootnoteDataSource(
+                c.footnoteHandler,
+            )).singleton(),
             bookTextDocumentRepository: asFunction(
                 (c: AppCradle) => new BookTextDocumentRepositoryImpl(
                     c.bookTextBlockDataSource,
@@ -380,6 +385,7 @@ export class AppContainer {
             )).singleton(),
             lookupDocumentRepository: asFunction((c: AppCradle) => new LookupDocumentRepositoryImpl(
                 c.bookTextDocumentRepository,
+                c.foliateFootnoteDataSource,
             )).singleton(),
             readingAidService: asFunction((c: AppCradle) => new ReadingAidService(
                 c.readingAidDocumentRepository,

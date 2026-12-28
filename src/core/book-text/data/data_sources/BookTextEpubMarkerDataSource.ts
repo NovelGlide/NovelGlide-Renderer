@@ -1,9 +1,7 @@
+import { SHARED_OPS_NAMESPACE } from '../../../shared/domain/entities/SharedOpsNamespace';
 import { BookTextEpubMarkerAttributeEntity } from '../../domain/entities/BookTextEpubMarkerAttributeEntity';
 import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 import { BookTextEpubMarkerTokensEntity } from '../../domain/entities/BookTextEpubMarkerTokensEntity';
-
-/** The EPUB structural-semantics namespace `epub:type` lives in. */
-const OPS_NAMESPACE = 'http://www.idpf.org/2007/ops';
 
 export const TOKENS_BY_KIND: Readonly<
     Record<BookTextEpubMarkerKindEnum, BookTextEpubMarkerTokensEntity>
@@ -43,7 +41,7 @@ const NOTE_HOLDER_MARKERS: readonly BookTextEpubMarkerKindEnum[] = [
  */
 const ATTRIBUTES: readonly BookTextEpubMarkerAttributeEntity[] = [
     new BookTextEpubMarkerAttributeEntity(
-        (element) => element.getAttributeNS(OPS_NAMESPACE, 'type'),
+        (element) => element.getAttributeNS(SHARED_OPS_NAMESPACE, 'type'),
         (tokens) => tokens.types,
     ),
     new BookTextEpubMarkerAttributeEntity(
@@ -135,8 +133,8 @@ export class BookTextEpubMarkerDataSource {
      */
     copyPlainTypeIntoNamespace(element: Element): void {
         const plain = element.getAttribute('epub:type');
-        if (plain !== null && !element.hasAttributeNS(OPS_NAMESPACE, 'type')) {
-            element.setAttributeNS(OPS_NAMESPACE, 'epub:type', plain);
+        if (plain !== null && !element.hasAttributeNS(SHARED_OPS_NAMESPACE, 'type')) {
+            element.setAttributeNS(SHARED_OPS_NAMESPACE, 'epub:type', plain);
         }
     }
 }
