@@ -10,6 +10,12 @@ export class FakeEmptyBook {
     rendition: { layout?: string; spread?: string } = {};
 
     constructor(readonly sections: FakeBookSection[] = []) {}
+
+    /** The section whose id is [href]'s file; null when none is. */
+    resolveHref(href: string): { index: number; anchor: () => 0 } | null {
+        const index = this.sections.findIndex((section) => section.id === href.split('#')[0]);
+        return index === -1 ? null : { index, anchor: () => 0 };
+    }
 }
 
 /**

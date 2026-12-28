@@ -47,7 +47,7 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import { FootnoteService } from '@src/features/footnote/domain/services/FootnoteService';
 import type { FoliateHrefTarget } from '@src/core/foliate/types/FoliateHrefTarget';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateFixedLayoutDataSource } from '../../../../support/CoreParts';
+import { buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateFixedLayoutDataSource, buildFoliateSectionHrefDataSource } from '../../../../support/CoreParts';
 
 const OPS = 'http://www.idpf.org/2007/ops';
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -57,7 +57,7 @@ const mockSend = flutterChannelDataSource.sendMock;
 function buildFootnoteService(): FootnoteService {
     return new FootnoteService(
         new FootnoteHostRepositoryImpl(flutterChannelDataSource),
-        new FootnoteNoteRepositoryImpl(new FootnoteHandler(), buildFoliateFixedLayoutDataSource(), buildBookTextBlockDataSource()),
+        new FootnoteNoteRepositoryImpl(new FootnoteHandler(), buildFoliateFixedLayoutDataSource(), buildFoliateSectionHrefDataSource(), buildBookTextBlockDataSource()),
         buildBookTextDocumentRepository(),
     );
 }
@@ -238,12 +238,13 @@ async function openNote(
     if (isFixedLayout) {
         book.sections[0].layout = 'pre-paginated';
     }
-    // The fixed-layout check asks foliate where the target is first; the
-    // note's own lookups after it find it in the notes file.
-    book.resolveHref.mockImplementationOnce((href: string) => {
+    // The spine check and the fixed-layout check ask foliate where the target
+    // is first; the note's own lookups after them find it in the notes file.
+    const resolveFirst = (href: string): FakeNotesHrefTarget | null => {
         const index = resolveIndex(href);
         return index === null ? null : Object.assign(new FakeNotesHrefTarget(href), { index });
-    });
+    };
+    book.resolveHref.mockImplementationOnce(resolveFirst).mockImplementationOnce(resolveFirst);
     const view = findViewOf(book, isFixedLayout);
     service.attachToView(view);
     const chapter = buildXhtml('<p>Text<a epub:type="noteref" href="notes.xhtml#fn1">1</a>.</p>');

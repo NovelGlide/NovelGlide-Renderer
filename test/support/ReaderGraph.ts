@@ -134,7 +134,7 @@ export class ReaderGraph {
         const { textMarkService } = this;
         this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository), new LookupEnglishWordFinder(), new LookupSentenceFinder());
         this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(foliateReaderRepository), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
-        this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
+        this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(new FootnoteHandler(), this.foliateFixedLayoutDataSource, this.foliateSectionHrefDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(
             new ImageTapHostRepositoryImpl(flutterChannelDataSource),
             new ImageTapImageRepositoryImpl(foliateBlobDataSource),

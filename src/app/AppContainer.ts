@@ -323,6 +323,7 @@ export class AppContainer {
             footnoteNoteRepository: asFunction((c: AppCradle) => new FootnoteNoteRepositoryImpl(
                 c.footnoteHandler,
                 c.foliateFixedLayoutDataSource,
+                c.foliateSectionHrefDataSource,
                 c.bookTextBlockDataSource,
             )).singleton(),
             footnoteHandler: asFunction(() => new FootnoteHandler()).singleton(),

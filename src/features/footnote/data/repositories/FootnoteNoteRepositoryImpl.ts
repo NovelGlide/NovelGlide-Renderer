@@ -3,9 +3,11 @@ import type { View } from '@foliate/view.js';
 
 import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { FoliateFixedLayoutDataSource } from '../../../../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import type { FoliateSectionHrefDataSource } from '../../../../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
+import type { FoliateLinkDetail } from '../../../../core/foliate/types/FoliateLinkDetail';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { FootnoteTextLineEntity } from '../../domain/entities/FootnoteTextLineEntity';
@@ -20,6 +22,7 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
     constructor(
         private readonly _footnoteHandler: FootnoteHandler,
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
+        private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
         private readonly _bookTextBlockDataSource: BookTextBlockDataSource,
     ) {}
 
@@ -33,8 +36,20 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
     }
 
     openNote(book: FoliateBook, linkEvent: Event): Promise<void> | null {
-        const shownAlone = this._foliateFixedLayoutDataSource.showAlone(book);
-        return this._footnoteHandler.handle(shownAlone, linkEvent) ?? null;
+        // foliate places a file outside the spine at index -1 and opens a
+        // hidden view on it, which never loads. Told that the book has no
+        // such file, it fails at once and opens none.
+        const { href } = (linkEvent as CustomEvent<FoliateLinkDetail>).detail;
+        const askedBook = this._isOutsideSpine(book, href)
+            ? { resolveHref: () => Promise.resolve(null) }
+            : this._foliateFixedLayoutDataSource.showAlone(book);
+        return this._footnoteHandler.handle(askedBook, linkEvent) ?? null;
+    }
+
+    /** Whether [href] names a file of [book] that its spine leaves out. */
+    private _isOutsideSpine(book: FoliateBook, href: string): boolean {
+        return this._foliateSectionHrefDataSource.isDecodable(href)
+            && book.resolveHref(href)?.index === -1;
     }
 
     // The handler creates a temporary <foliate-view> that must be in
