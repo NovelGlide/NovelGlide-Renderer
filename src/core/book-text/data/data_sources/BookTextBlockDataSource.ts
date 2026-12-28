@@ -235,6 +235,18 @@ export class BookTextBlockDataSource {
             && RUBY_READING_TAGS.has((at as Element).localName.toLowerCase()));
     }
 
+    /**
+     * Whether [node] sits in a `ruby` the book gives a reading, as its text or
+     * as the reading. A `ruby` whose readings are all blank shows none.
+     */
+    isInRubyWithReading(node: Node): boolean {
+        return this._isUnder(node, (at) => at.nodeType === Node.ELEMENT_NODE
+            && (at as Element).localName.toLowerCase() === 'ruby'
+            && Array.from((at as Element).querySelectorAll('rt, rtc'))
+                // An element's text content is never null.
+                .some((reading) => reading.textContent!.trim() !== ''));
+    }
+
     /** Whether [node] is an element that draws a picture ({@link PICTURE_TAGS}), not text. */
     isPicture(node: Node): boolean {
         return node.nodeType === Node.ELEMENT_NODE

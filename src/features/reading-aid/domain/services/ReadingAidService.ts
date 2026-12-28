@@ -674,11 +674,14 @@ export class ReadingAidService {
      * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
      * on page turn by `redrawActivePage`. Only text the reader can see on
      * that page is annotated, judged on the layout of this pass: a
-     * reading beside hidden, transparent or clipped text floats alone.
+     * reading beside hidden, transparent or clipped text floats alone. Text
+     * the book gives a reading of its own keeps that one alone: the author's
+     * reading wins, and a second one would be drawn on top of it.
      */
     private _collectVisibleTextNodes(doc: Document): Text[] {
         return this._readingAidDocumentRepository.listTextNodes(doc)
             .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
+                && !this._bookTextDocumentRepository.isInRubyWithReading(node)
                 && this._bookTextDocumentRepository.isVisibleOnPage(node));
     }
 
