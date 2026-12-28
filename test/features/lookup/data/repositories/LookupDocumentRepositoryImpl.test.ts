@@ -304,6 +304,21 @@ describe('LookupDocumentRepositoryImpl: the space where two texts are not one wo
         expect(readParagraph(p)).toBe('Hello 1  world');
     });
 
+    it('[S3] leaves the page as it was after reading and marking beside a plain epub:type="noteref"', () => {
+        const p = buildParagraph('Hello<a href="#n" epub:type="noteref">1</a> world');
+        const link = p.querySelector('a')!;
+        const point = new LookupTextPointEntity(p.firstChild as Text, 0, 'Hello');
+        const repository = buildLookupDocumentRepository();
+
+        repository.readBlockText(point);
+        repository.buildBlockRange(p.ownerDocument, point, new LookupTextSpanEntity(0, 5));
+
+        expect(Array.from(link.attributes, (a) => [a.namespaceURI, a.name, a.value])).toEqual([
+            [null, 'href', '#n'],
+            [null, 'epub:type', 'noteref'],
+        ]);
+    });
+
     it.each([
         ['an ordinary link inside a word', '<a href="#x">O</a>nce', 'Once'],
         ['a link with no href in a <sup>', 'Hello<sup><a>1</a></sup>', 'Hello1'],

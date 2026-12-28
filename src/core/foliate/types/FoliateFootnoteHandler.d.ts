@@ -8,9 +8,7 @@ declare module '@foliate/footnotes.js' {
          * place first, and may answer later.
          */
         handle(
-            book: import('./FoliateBook').FoliateBook | {
-                resolveHref(href: string): Promise<import('./FoliateHrefTarget').FoliateHrefTarget | null>;
-            },
+            book: import('./FoliateBook').FoliateBook | import('./FoliateHrefResolver').FoliateHrefResolver,
             event: Event,
         ): Promise<void> | undefined;
     }

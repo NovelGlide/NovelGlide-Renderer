@@ -169,11 +169,8 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             if (tag !== 'wbr' && !BOOK_TEXT_INLINE_TAGS.has(tag)) {
                 return [null, ...nodes, null];
             }
-            if (!element.matches('a[href]')) {
-                return nodes;
-            }
-            this._bookTextDocumentRepository.copyPlainTypeIntoNamespace(element);
-            return this._foliateFootnoteDataSource.isFootnoteReference(element)
+            return element.matches('a[href]')
+                && this._foliateFootnoteDataSource.isFootnoteReference(element)
                 ? [null, ...nodes, null]
                 : nodes;
         });

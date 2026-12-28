@@ -86,6 +86,21 @@ describe('FoliateFootnoteDataSource.isFootnoteReference', () => {
         expect(listAttributes(link)).toEqual(before);
     });
 
+    it('[S8] takes a plain epub:type="noteref", as an HTML-parsed document has, for a footnote link', () => {
+        const link = buildHtmlLink('<a href="#n" epub:type="noteref">1</a>');
+
+        expect(dataSource.isFootnoteReference(link)).toBe(true);
+    });
+
+    it('[S8] reads the namespaced epub:type of a link that has both, and keeps it', () => {
+        const link = buildHtmlLink('<a href="#n" epub:type="noteref">1</a>');
+        link.setAttributeNS('http://www.idpf.org/2007/ops', 'epub:type', 'backlink');
+        const before = listAttributes(link);
+
+        expect(dataSource.isFootnoteReference(link)).toBe(false);
+        expect(listAttributes(link)).toEqual(before);
+    });
+
     it('[S8] asking about a link with a plain epub:type leaves its attributes alone', () => {
         const link = buildHtmlLink('<a href="#n" epub:type="noteref">1</a>');
         const before = listAttributes(link);
