@@ -16,7 +16,7 @@ export class ReadingAidDrawingRepositoryImpl implements ReadingAidDrawingReposit
         return this._readingAidAboveDrawDataSource.drawReading(rects, options);
     }
 
-    drawZhuyinReading(rects: DOMRectList, options?: Record<string, unknown>): SVGElement {
+    drawZhuyinReading(rects: Iterable<DOMRect>, options?: Record<string, unknown>): SVGElement {
         return this._readingAidZhuyinDrawDataSource.drawReading(rects, options);
     }
 

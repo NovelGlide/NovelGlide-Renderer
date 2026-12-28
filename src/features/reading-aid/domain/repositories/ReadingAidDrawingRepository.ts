@@ -12,7 +12,7 @@ export interface ReadingAidDrawingRepository {
     drawAboveReading(rects: DOMRectList, options?: Record<string, unknown>): SVGElement;
 
     /** Draws a zhuyin reading right of the base character, as the above draw is run. */
-    drawZhuyinReading(rects: DOMRectList, options?: Record<string, unknown>): SVGElement;
+    drawZhuyinReading(rects: Iterable<DOMRect>, options?: Record<string, unknown>): SVGElement;
 
     /**
      * The boxes of the above readings drawn as [groups], in page coordinates;
