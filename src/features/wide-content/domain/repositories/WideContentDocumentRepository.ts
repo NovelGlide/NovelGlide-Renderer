@@ -29,7 +29,7 @@ export interface WideContentDocumentRepository {
 
     /**
      * Whether [content] is shrunk from sizes that no longer hold: the text
-     * around it has another font size now.
+     * around it has another font size or letter spacing now.
      */
     isOutdated(content: Element): boolean;
 

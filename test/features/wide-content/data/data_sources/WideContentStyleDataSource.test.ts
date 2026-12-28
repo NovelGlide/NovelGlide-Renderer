@@ -166,6 +166,12 @@ describe('WideContentStyleDataSource', () => {
 
         find('#around').style.fontSize = '18px';
         expect(dataSource.isOutdated(find('table'))).toBe(true);
+        find('#around').style.fontSize = '16px';
+        expect(dataSource.isOutdated(find('table'))).toBe(false);
+
+        // As zhuyin does.
+        find('#around').style.letterSpacing = '10px';
+        expect(dataSource.isOutdated(find('table'))).toBe(true);
     });
 
     it('the white space of everything in a cell shrinks too, inwards and outwards', () => {
@@ -176,6 +182,22 @@ describe('WideContentStyleDataSource', () => {
         expect(readStyle('ul', 'padding-left')).toBe('20px !important');
         expect(readStyle('ul', 'margin-top')).toBe('6px !important');
         expect(readStyle('ul', 'margin-left')).toBe('-3px !important');
+    });
+
+    it('the space between cells shrinks, in a table inside the table too', () => {
+        find('#cell').innerHTML = '<table id="inner"></table>';
+        ['table', '#inner'].forEach((selector) => {
+            find(selector).style.setProperty('-webkit-border-horizontal-spacing', '12px');
+            find(selector).style.setProperty('-webkit-border-vertical-spacing', '6px');
+        });
+
+        shrink(0.5);
+
+        ['table', '#inner'].forEach((selector) => {
+            expect(readStyle(selector, '-webkit-border-horizontal-spacing')).toBe('6px !important');
+            expect(readStyle(selector, '-webkit-border-vertical-spacing')).toBe('3px !important');
+        });
+        expect(readStyle('#cell', '-webkit-border-horizontal-spacing')).toBe('');
     });
 
     it('white space that follows the table by itself is not written to', () => {

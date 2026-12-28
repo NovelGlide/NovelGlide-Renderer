@@ -13,6 +13,8 @@ const BOX_SIZES = [
     'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
     'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'min-inline-size',
 ];
+/** The two halves of a table's `border-spacing`, which has no other names for them. */
+const TABLE_SIZES = ['-webkit-border-horizontal-spacing', '-webkit-border-vertical-spacing'];
 
 /** Whose insides follow their own font size: a formula and a drawing. */
 const SELF_SCALED_SELECTOR = 'math *, svg *';
@@ -38,18 +40,18 @@ export class WideContentStyleDataSource {
     isOutdated(table: HTMLTableElement): boolean {
         const state = this._shrunkStates.get(table);
         return state !== undefined
-            && state.parentFontSize !== this._readFontSize(table.parentElement!);
+            && state.parentTextStyle !== this._readTextStyle(table.parentElement!);
     }
 
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {
             styles: this._readOwnStyles(content as HTMLTableElement),
-            parentFontSize: this._readFontSize(content.parentElement!),
+            parentTextStyle: this._readTextStyle(content.parentElement!),
         });
         shrinks.forEach((shrink, index) => {
             const { content, ratio } = shrink;
-            const { styles, parentFontSize } = ownStates[index];
+            const { styles, parentTextStyle } = ownStates[index];
             if (ratio === 1) {
                 this._restoreStyles(styles);
                 this._shrunkStates.delete(content);
@@ -58,7 +60,7 @@ export class WideContentStyleDataSource {
             styles.forEach((style) => this._writeStyle(style, shrink));
             this._shrunkStates.set(
                 content,
-                new WideContentShrunkStateEntity(ratio, styles, parentFontSize),
+                new WideContentShrunkStateEntity(ratio, styles, parentTextStyle),
             );
         });
     }
@@ -98,18 +100,28 @@ export class WideContentStyleDataSource {
     ): WideContentStyleEntity[] {
         const display = this._readStyle(table, DISPLAY, 0);
         table.style.setProperty(DISPLAY, 'none', 'important');
-        const sizes = elements.flatMap((element) => {
-            const computed = element.ownerDocument.defaultView!.getComputedStyle(element);
-            return BOX_SIZES.flatMap((property) => {
-                const value = computed.getPropertyValue(property);
-                const pixels = parseFloat(value);
-                return value.endsWith('px') && pixels !== 0
-                    ? [this._readStyle(element, property, pixels)]
-                    : [];
-            });
-        });
+        const tables = [table, ...elements.filter(({ localName }) => localName === 'table')];
+        const sizes = [
+            ...elements.flatMap((element) => this._readSizes(element, BOX_SIZES)),
+            ...tables.flatMap((element) => this._readSizes(element, TABLE_SIZES)),
+        ];
         this._restoreStyles([display]);
         return sizes;
+    }
+
+    /** Those of [properties] that give [element] a length in px. */
+    private _readSizes(
+        element: HTMLElement,
+        properties: readonly string[],
+    ): WideContentStyleEntity[] {
+        const computed = element.ownerDocument.defaultView!.getComputedStyle(element);
+        return properties.flatMap((property) => {
+            const value = computed.getPropertyValue(property);
+            const pixels = parseFloat(value);
+            return value.endsWith('px') && pixels !== 0
+                ? [this._readStyle(element, property, pixels)]
+                : [];
+        });
     }
 
     private _readStyle(
@@ -124,6 +136,13 @@ export class WideContentStyleDataSource {
             element.style.getPropertyPriority(property),
             ownPixels,
         );
+    }
+
+    /** What [element] hands down to its text that makes it longer or shorter. */
+    private _readTextStyle(element: Element): string {
+        const { fontSize, letterSpacing } = element.ownerDocument.defaultView!
+            .getComputedStyle(element);
+        return `${fontSize} ${letterSpacing}`;
     }
 
     private _readFontSize(element: Element): number {
