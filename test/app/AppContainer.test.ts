@@ -84,7 +84,7 @@ const ALL_ROUTES: readonly string[] = [
     'loadHighlights', 'addHighlight', 'removeHighlight', 'updateHighlight', 'clearSelection',
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
-    'showNearbyPage', 'hideNearbyPage',
+    'showPreloadedPage', 'hidePreloadedPage',
 ];
 
 /** The setter the bridge has for each of its eight moments. */

@@ -99,7 +99,7 @@ export class HighlightService implements HighlightAnnotationListener {
      * `ReaderActiveSectionLoadedService.onActiveSectionLoaded` calls this for
      * the active view (after the active-view filter). An off-screen view gets
      * listeners only once a page of it is photographed
-     * ({@link drawOnNearbyViewAsync}).
+     * ({@link drawOnPreloadedPageAsync}).
      *
      * Idempotent: a view that has already been attached skips the
      * listener step. The initial-sync still runs on every call so a
@@ -127,7 +127,7 @@ export class HighlightService implements HighlightAnnotationListener {
      * off-screen view a page of which is about to be photographed, and settles
      * once they are drawn. What is drawn already stays as it is.
      */
-    async drawOnNearbyViewAsync(view: View): Promise<void> {
+    async drawOnPreloadedPageAsync(view: View): Promise<void> {
         this._listenToView(view);
         const drawings = this._eraseOutdatedHighlights(view);
         const drawn = this._findDrawnHighlights(view);
@@ -303,8 +303,8 @@ export class HighlightService implements HighlightAnnotationListener {
             this._tellPageMarksRepainted([]);
         }
         if (this._isSelectionShown) {
-            // Flutter covers the page while it waits for one nearby.
-            this._foliateReaderRepository.stopNearbyPageWait();
+            // Flutter covers the page while it waits for a preloaded one.
+            this._foliateReaderRepository.stopPreloadedPageWait();
         }
         if (this._lookupService.isLookingUp && this._isSelectionShown) {
             this._highlightDocumentRepository.clearSelection(doc);
