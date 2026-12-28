@@ -42,7 +42,7 @@ dev_dependencies:
     git:
       url: https://github.com/kai-tw/kai-packages.git
       path: packages/dart_lints
-      ref: dart_lints-v0.14.0
+      ref: dart_lints-v0.16.0
   dart_mutants:
     git:
       url: https://github.com/kai-tw/kai-packages.git
