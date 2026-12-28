@@ -466,14 +466,25 @@ export class ReadingAidService {
      * and so are those of a page that holds other text than when they were
      * drawn. A table too wide for the page is one case: the aid's own reserve
      * widens it, and it is brought back to the page only after the readings
-     * were drawn.
+     * were drawn. A preloaded page is drawn again when it's next photographed
+     * or turned to, as it may hold other text too.
      */
     handleLayoutSettled(): void {
+        this._forgetPreloadedPages();
         if (this._isSuspended) {
             this._isSuspended = false;
             this.redrawActivePage();
         } else if (this._isEnabled && this._isPageTextChanged) {
             this.redrawReadings();
+        }
+    }
+
+    /** Has every page but the one in view drawn afresh the next time it's asked for. */
+    private _forgetPreloadedPages(): void {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._isInView(doc)) {
+                this._pageKeyByDoc.delete(doc);
+            }
         }
     }
 
