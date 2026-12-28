@@ -38,6 +38,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
     aid can be turned on after `loadDone` and fetches `dict/` from it.
+    iOS may take the listening socket of a suspended app away without telling it
+    (Apple TN2277), so `WebServerRepositoryImpl` binds the server again, on the
+    same port with the same routes, whenever the app comes back to the
+    foreground.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:
     no inline `<script>`, no `eval` / `new Function` / WASM (webpack stays
     `devtool: false`); every fetch same-origin (`connect-src 'self'` — no

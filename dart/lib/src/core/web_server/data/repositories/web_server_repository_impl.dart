@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/core/web_server/data/data_sources/web_server_data_source.dart';
@@ -14,6 +16,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
     );
 
     instance._lifecycleListener = AppLifecycleListener(
+      onShow: () => instance._onShow(),
       onDetach: () => instance._onDetach(),
     );
 
@@ -25,6 +28,10 @@ class WebServerRepositoryImpl implements WebServerRepository {
   final WebServerDataSource _serverDataSource;
   final Set<WebServerAddressEnum> _ports = <WebServerAddressEnum>{};
   late final AppLifecycleListener _lifecycleListener;
+
+  /// Settles once the latest restart is over, so that a server stopped
+  /// meanwhile isn't bound again behind the stop.
+  Future<void> _restart = Future<void>.value();
 
   @override
   Future<void> start(
@@ -47,7 +54,33 @@ class WebServerRepositoryImpl implements WebServerRepository {
   Future<void> stop(WebServerAddressEnum server) async {
     if (_ports.contains(server)) {
       _ports.remove(server);
+      await _restart;
       await _serverDataSource.stop(server);
+    }
+  }
+
+  /// iOS may take a suspended app's listening sockets away without telling
+  /// it (Apple TN2277), and every request to the server then fails until it is
+  /// bound again. The app can't tell whether that happened, so the servers
+  /// are bound again each time it comes back from the background. They aren't
+  /// closed on the way there: read-aloud keeps the page running.
+  void _onShow() {
+    _restart = _restart.then((_) => _restartAll());
+  }
+
+  Future<void> _restartAll() async {
+    for (final WebServerAddressEnum port in _ports.toList()) {
+      try {
+        await _serverDataSource.restart(port);
+      } on SocketException catch (error, stackTrace) {
+        // The port can't be bound right now; the next return to the app tries
+        // again.
+        LogSystem.error(
+          'Web servers: Port $port could not be bound again.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
