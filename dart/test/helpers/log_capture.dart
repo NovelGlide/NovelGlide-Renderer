@@ -48,6 +48,12 @@ class LogCapture {
   List<String> get messages =>
       _events.map((LogEvent e) => '${e.message}').toList();
 
+  /// The messages logged with `LogSystem.warning`, in emission order.
+  List<String> get warnings => <String>[
+    for (final LogEvent e in _events)
+      if (e.level == Level.warning) '${e.message}',
+  ];
+
   /// The object each event passed as `error:`, stringified, for the events
   /// that carried one — the half of a log line [messages] leaves out.
   List<String> get attachedErrors => <String>[
