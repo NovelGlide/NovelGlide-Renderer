@@ -17,7 +17,7 @@ const PAGE_ATTRIBUTES = ['class', 'style', 'mathsize'];
  * The variables a drawing sets in an element's style. No value holds a `;`, and
  * what others wrote after them (a size to fit the page) has to stay.
  */
-const DRAWING_VARIABLES = /;?\s*--reader-formula-[\w-]+:[^;]*/g;
+const DRAWING_VARIABLES = /(?:; )?--reader-formula-[\w-]+:[^;]*/g;
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 

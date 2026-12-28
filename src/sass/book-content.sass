@@ -93,6 +93,13 @@ math.reader-formula
   box-sizing: content-box !important
   width: var(--reader-formula-width) !important
   height: var(--reader-formula-height) !important
+  // A limit of the book's would squash the picture: WideContentShrinkService
+  // makes it smaller, in proportion.
+  min-width: 0 !important
+  max-width: none !important
+  min-height: 0 !important
+  max-height: none !important
+  flex: none !important
   margin: 0 calc(-1 * var(--reader-formula-bleed)) !important
   padding: 0 var(--reader-formula-bleed) !important
   border: 0 !important

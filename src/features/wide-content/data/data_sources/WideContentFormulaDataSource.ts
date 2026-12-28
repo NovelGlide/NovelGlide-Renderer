@@ -1,7 +1,7 @@
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** A picture as a drawn formula's style holds it. */
-const PICTURE_URL = /^url\("data:image\/svg\+xml,([^"]*)"\)$/;
+const PICTURE_URL = /url\("data:image\/svg\+xml,([^"]*)"\)/;
 
 /** What the host lays a drawing out by, in `em` of the text around it. */
 const SIZE_NAMES = ['width', 'height', 'depth', 'bleed'];
@@ -14,15 +14,20 @@ export class WideContentFormulaDataSource {
     /**
      * An element of [copyDoc] that says how to draw [formula]: a `span` with the
      * drawing's sizes and its pictures, `image` to be painted in the text's colour
-     * and, for a formula with colours of its own, `colors` to go over it.
+     * and, for one with parts of other colours, `colors` to go over it, cut off
+     * at its edges. A colour the book gives the whole formula is the `span`'s.
      */
-    buildCopy(formula: MathMLElement, copyDoc: Document): Element {
+    buildCopy(formula: Element, copyDoc: Document): Element {
+        const style = this._readStyle(formula);
         const copy = copyDoc.createElement('span');
+        if (style.color !== this._readStyle(formula.parentElement!).color) {
+            copy.style.color = style.color;
+        }
         SIZE_NAMES.forEach((name) => {
-            copy.setAttribute(`data-formula-${name}`, `${parseFloat(this._readVariable(formula, name))}`);
+            copy.setAttribute(`data-formula-${name}`, `${parseFloat(this._readVariable(style, name))}`);
         });
         ['image', 'colors'].forEach((name) => {
-            const picture = PICTURE_URL.exec(this._readVariable(formula, name));
+            const picture = PICTURE_URL.exec(this._readVariable(style, name));
             if (picture !== null) {
                 copy.setAttribute(
                     `data-formula-${name}`,
@@ -33,8 +38,12 @@ export class WideContentFormulaDataSource {
         return copy;
     }
 
-    private _readVariable(formula: MathMLElement, name: string): string {
-        return formula.style.getPropertyValue(`--reader-formula-${name}`).trim();
+    private _readStyle(element: Element): CSSStyleDeclaration {
+        return element.ownerDocument.defaultView!.getComputedStyle(element);
+    }
+
+    private _readVariable(style: CSSStyleDeclaration, name: string): string {
+        return style.getPropertyValue(`--reader-formula-${name}`);
     }
 
     /**

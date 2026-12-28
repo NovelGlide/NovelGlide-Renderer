@@ -19,3 +19,13 @@ export function buildDrawnFormula(svg: string = '<svg/>', colorsSvg: string | nu
     Object.defineProperty(formula, 'style', { value: style });
     return formula as MathMLElement;
 }
+
+/** Has [formula] drawn in [color] on the page: jsdom works out no style of a MathML element. */
+export function mockFormulaStyle(formula: MathMLElement, color: string): void {
+    const readComputedStyle = window.getComputedStyle.bind(window);
+    jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => (
+        element === formula
+            ? { color, getPropertyValue: (name: string) => formula.style.getPropertyValue(name) } as CSSStyleDeclaration
+            : readComputedStyle(element)
+    ));
+}

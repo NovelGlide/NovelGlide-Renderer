@@ -13,11 +13,9 @@ const KEPT_TAGS = new Set([
 ]);
 
 /** What the host can't draw: a formula not drawn here either, and a picture in a drawing. */
-const UNREADABLE_SELECTOR = [
-    BOOK_TEXT_FAILED_FORMULA_SELECTOR,
-    `math:not(${BOOK_TEXT_DRAWN_FORMULA_SELECTOR}, :empty)`,
-    'svg image',
-].join();
+const UNREADABLE_SELECTOR = `${BOOK_TEXT_FAILED_FORMULA_SELECTOR}, svg image`;
+
+const UNDRAWN_FORMULA_SELECTOR = `math:not(${BOOK_TEXT_DRAWN_FORMULA_SELECTOR})`;
 
 /** Text at least this heavy is bold. */
 const BOLD_WEIGHT = 600;
@@ -42,7 +40,8 @@ export class WideContentMarkupDataSource {
      */
     async readMarkupAsync(content: Element, ratio: number): Promise<string | null> {
         if (content.matches(UNREADABLE_SELECTOR)
-            || content.querySelector(UNREADABLE_SELECTOR) !== null) {
+            || content.querySelector(UNREADABLE_SELECTOR) !== null
+            || this._hasUndrawnFormula(content)) {
             return null;
         }
         // Made in a document no frame shows, so nothing in it loads or runs.
@@ -53,6 +52,12 @@ export class WideContentMarkupDataSource {
             this._embedPictureAsync(picture, pictureCopy)
         )));
         return copy.outerHTML;
+    }
+
+    /** Whether a formula in [content] shows as the book has it; an empty one shows nothing. */
+    private _hasUndrawnFormula(content: Element): boolean {
+        return Array.from(content.querySelectorAll(UNDRAWN_FORMULA_SELECTOR))
+            .some((formula) => formula.textContent!.trim() !== '');
     }
 
     /** Gives [copy] the bytes of [picture], or takes it out where they can't be read. */
@@ -76,7 +81,7 @@ export class WideContentMarkupDataSource {
         copies: Map<HTMLImageElement, HTMLImageElement>,
     ): Element {
         if (element.matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR)) {
-            return this._wideContentFormulaDataSource.buildCopy(element as MathMLElement, copyDoc);
+            return this._wideContentFormulaDataSource.buildCopy(element, copyDoc);
         }
         if (element.namespaceURI === SVG_NAMESPACE) {
             // A drawing means nothing taken apart, but for a page inside it,

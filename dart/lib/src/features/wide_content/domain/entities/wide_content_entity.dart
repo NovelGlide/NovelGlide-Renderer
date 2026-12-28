@@ -18,7 +18,9 @@ class WideContentEntity extends Equatable {
   /// moved from the baseline (negative: down), and `data-formula-bleed` how far
   /// the pictures reach past the box at each side. `data-formula-image` is an SVG
   /// to be painted in the text's colour, and `data-formula-colors`, when the book
-  /// gives the formula colours of its own, one to be laid over it.
+  /// gives parts of the formula other colours, one to be painted over it, but
+  /// only where the image is: it reaches a little further. A colour the book
+  /// gives all of the formula is the `span`'s own.
   final String markup;
 
   @override

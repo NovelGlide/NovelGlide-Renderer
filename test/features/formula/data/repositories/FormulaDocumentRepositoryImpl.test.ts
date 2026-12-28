@@ -137,6 +137,18 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(formula.getAttribute('style')).toBe(`color: red; font-size: 9px !important;${drawn}`);
     });
 
+    it('applyDrawing replaces a drawing that starts the style, as a browser writes it', () => {
+        const [formula] = repository.findFormulas(parse(`<math xmlns="${MATHML}"><mi>x</mi></math>`));
+        const drawing = new FormulaDrawingEntity('<svg/>', 1, 1, 0, null);
+
+        repository.applyDrawing(formula, drawing);
+        const drawn = formula.getAttribute('style')!;
+        formula.setAttribute('style', `${drawn.slice(2)};`);
+        repository.applyDrawing(formula, drawing);
+
+        expect(formula.getAttribute('style')).toBe(`;${drawn}`);
+    });
+
     it('markFailed says so by a class, besides the book\'s own', () => {
         const [formula] = repository.findFormulas(parse(`<math xmlns="${MATHML}" class="book"><mi>x</mi></math>`));
 

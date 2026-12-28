@@ -1,5 +1,5 @@
 import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
-import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
+import { buildDrawnFormula, mockFormulaStyle } from '../../../../support/BuildDrawnFormula';
 
 /**
  * `WideContentFormulaDataSource`: a drawn formula as the host gets it.
@@ -10,15 +10,25 @@ import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
  */
 describe('WideContentFormulaDataSource', () => {
     const SVG = 'http://www.w3.org/2000/svg';
+    const PURPLE = 'rgb(128, 0, 128)';
     const dataSource = new WideContentFormulaDataSource();
 
-    function read(formula: MathMLElement): Element {
+    /** The copy of [formula] in a purple paragraph, drawn in [color] there. */
+    function read(formula: MathMLElement, color: string = PURPLE): Element {
+        document.body.innerHTML = '<p style="color: rgb(128, 0, 128)"></p>';
+        document.querySelector('p')!.append(formula);
+        mockFormulaStyle(formula, color);
         return dataSource.buildCopy(formula, document.implementation.createHTMLDocument());
     }
 
     function parseImage(copy: Element): Element {
         return new DOMParser().parseFromString(copy.getAttribute('data-formula-image')!, 'image/svg+xml').documentElement;
     }
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.body.replaceChildren();
+    });
 
     it('says how large the drawing is and what it looks like', () => {
         const image = `<svg xmlns="${SVG}" viewBox="0 0 1 1"><path d="M(1)"/></svg>`;
@@ -39,6 +49,10 @@ describe('WideContentFormulaDataSource', () => {
         const colors = `<svg xmlns="${SVG}"><g fill="red"/></svg>`;
 
         expect(read(buildDrawnFormula(`<svg xmlns="${SVG}"/>`, colors)).getAttribute('data-formula-colors')).toBe(colors);
+    });
+
+    it('a colour the book gives the whole formula goes with it', () => {
+        expect(read(buildDrawnFormula(), 'rgb(0, 128, 0)').getAttribute('style')).toBe('color: rgb(0, 128, 0);');
     });
 
     it('a variable written with spaces around it is read the same', () => {

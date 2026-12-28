@@ -1,6 +1,6 @@
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
 import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
-import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
+import { buildDrawnFormula, mockFormulaStyle } from '../../../../support/BuildDrawnFormula';
 import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDataSource';
 
 /**
@@ -108,36 +108,43 @@ describe('WideContentMarkupDataSource', () => {
             + '<path></path></svg>')).toBe('<svg><path></path></svg>');
     });
 
-    it('a drawn formula comes out as its drawing, by itself and in a cell', async () => {
-        const formula = buildDrawnFormula();
-        const markup = await dataSource.readMarkupAsync(formula, 0.5);
-        expect(markup).toMatch(/^<span data-formula-width="12.5".*><\/span>$/);
+    describe('a formula', () => {
+        /** The HTML of a table with [formula] in its one cell. */
+        function readTableWithAsync(formula: Element): Promise<string | null> {
+            document.body.innerHTML = '<table><tbody><tr><td>x = </td></tr></tbody></table>';
+            document.querySelector('td')!.append(formula);
+            return dataSource.readMarkupAsync(document.querySelector('table')!, 0.5);
+        }
 
-        document.body.innerHTML = '<table><tbody><tr><td>x = </td></tr></tbody></table>';
-        document.querySelector('td')!.append(formula);
-        // jsdom can't work out a style in a formula.
-        jest.spyOn(window, 'getComputedStyle')
-            .mockReturnValue(window.getComputedStyle(document.body));
-        expect(await dataSource.readMarkupAsync(document.querySelector('table')!, 0.5))
-            .toBe(`<table><tbody><tr><td>x = ${markup}</td></tr></tbody></table>`);
-    });
+        it('comes out as its drawing, by itself and in a cell', async () => {
+            const formula = buildDrawnFormula();
+            mockFormulaStyle(formula, window.getComputedStyle(document.body).color);
 
-    it('a formula that couldn\'t be drawn can\'t be read, and neither can the table it is in', async () => {
-        const formula = buildDrawnFormula();
-        formula.classList.add('reader-formula-failed');
-        expect(await dataSource.readMarkupAsync(formula, 0.5)).toBeNull();
+            const inTable = await readTableWithAsync(formula);
+            const markup = await dataSource.readMarkupAsync(formula, 0.5);
 
-        document.body.innerHTML = '<table><tbody><tr><td></td></tr></tbody></table>';
-        document.querySelector('td')!.append(formula);
-        expect(await dataSource.readMarkupAsync(document.querySelector('table')!, 0.5)).toBeNull();
-    });
+            expect(markup).toMatch(/^<span data-formula-width="12.5".*><\/span>$/);
+            expect(inTable).toBe(`<table><tbody><tr><td>x = ${markup}</td></tr></tbody></table>`);
+        });
 
-    it('an empty `math` draws nothing anywhere, and keeps no table from being read', async () => {
-        // jsdom can't work out a style in a formula.
-        jest.spyOn(window, 'getComputedStyle')
-            .mockReturnValue(window.getComputedStyle(document.body));
+        it('that couldn\'t be drawn can\'t be read, and neither can the table it is in', async () => {
+            const formula = buildDrawnFormula();
+            formula.classList.add('reader-formula-failed');
+            mockFormulaStyle(formula, '');
 
-        expect(await readCellAsync('a<math></math>')).toMatch(/^a<(span|div)><\/\1>$/);
+            expect(await readTableWithAsync(formula)).toBeNull();
+            expect(await dataSource.readMarkupAsync(formula, 0.5)).toBeNull();
+        });
+
+        it.each(['', ' '])('with nothing in it (%j) keeps no table from being read', async (text) => {
+            const formula = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+            formula.append(text);
+            // jsdom can't work out a style in a formula.
+            jest.spyOn(window, 'getComputedStyle')
+                .mockReturnValue(window.getComputedStyle(document.body));
+
+            expect(await readTableWithAsync(formula)).toMatch(/<td>x = <(span|div)>\s?<\/\1><\/td>/);
+        });
     });
 
     it('text the book hides is left out, and so is a comment', async () => {
