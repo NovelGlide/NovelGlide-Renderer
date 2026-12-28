@@ -13,7 +13,7 @@ module.exports = {
         '^.+\\.sass$': '<rootDir>/test/support/SassCssTextTransformer.js',
     },
     // awilix's browser build is an ES module, which jest must transform to run.
-    transformIgnorePatterns: ['/node_modules/(?!awilix/)'],
+    transformIgnorePatterns: ['/node_modules/(?!(?:awilix|foliate-js)/)'],
     // A promise that rejects after its test has ended, with nobody awaiting it,
     // can be reported to Node only after jest-circus has removed its
     // `unhandledRejection` handler, and then the whole worker process crashes.
@@ -23,6 +23,6 @@ module.exports = {
     moduleFileExtensions: ['ts', 'js'],
     moduleNameMapper: {
         '^@src/(.*)$': '<rootDir>/src/$1',
-        '^@foliate/(.*)$': '<rootDir>/foliate-js/$1',
+        '^@foliate/(.*)$': '<rootDir>/node_modules/foliate-js/$1',
     },
 };

@@ -5,8 +5,8 @@ import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/reposito
 // which the page does not show.
 //
 // foliate's `FootnoteHandler` is replaced by a fake: it decides which links
-// open the panel and renders the target in a temporary view, both inside the
-// submodule. The fake records what the tapped link looks like at the moment
+// open the panel and renders the target in a temporary view, both inside
+// foliate. The fake records what the tapped link looks like at the moment
 // `handle()` is called and lets each test fire the `render` foliate fires.
 // The book is a fake shaped like foliate's `EPUB`: `resolveHref` gives the
 // section index and an `anchor` that finds the target in a document, and
