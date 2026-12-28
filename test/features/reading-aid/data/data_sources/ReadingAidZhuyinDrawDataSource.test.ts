@@ -15,8 +15,8 @@ class DrawnZhuyinText {
 }
 
 /** The texts `drawReading` draws for [reading] beside [box], in a font of [baseFontSize]. */
-function readDrawnZhuyin(box: DOMRect, reading: string, baseFontSize: number, letterSpacing: number): DrawnZhuyinText[] {
-    const group = drawer.drawReading(buildRectList([box]), { reading, baseFontSize, letterSpacing });
+function readDrawnZhuyin(box: DOMRect, reading: string, baseFontSize: number): DrawnZhuyinText[] {
+    const group = drawer.drawReading(buildRectList([box]), { reading, baseFontSize });
     return Array.from(group.querySelectorAll('text'), (text) => new DrawnZhuyinText(
         text.textContent ?? '',
         Number(text.getAttribute('x')),
@@ -25,14 +25,14 @@ function readDrawnZhuyin(box: DOMRect, reading: string, baseFontSize: number, le
     ));
 }
 
-/** A character after a Latin run: autospace widens its box past one em, and its letter spacing follows. */
-const AFTER_LATIN_BOX = new DOMRect(100, 0, 40, 20);
+/** A character in vertical text, its box wider than 1.2 em. */
+const VERTICAL_BOX = new DOMRect(100, 0, 29, 20);
 /** A full-width character 20 px high, its box one em wide. */
 const PLAIN_BOX = new DOMRect(100, 0, 20, 20);
 
 describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the reader draws)', () => {
     it('three symbols stack without a gap, their middle on the middle of the box when none is given', () => {
-        const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛ', 20, 0);
+        const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛ', 20);
 
         // 1.2 em right of the character's left; symbols 0.29 em, their middle
         // on the middle of the box, each baseline 0.88 of a symbol
@@ -45,15 +45,15 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
     });
 
     it('two symbols stand 0.3 of a symbol apart, around the same middle; one sits on it', () => {
-        const pair = readDrawnZhuyin(PLAIN_BOX, 'ㄏㄨ', 20, 0);
-        const single = readDrawnZhuyin(PLAIN_BOX, 'ㄕ', 20, 0);
+        const pair = readDrawnZhuyin(PLAIN_BOX, 'ㄏㄨ', 20);
+        const single = readDrawnZhuyin(PLAIN_BOX, 'ㄕ', 20);
 
         expect(pair.map((text) => text.y)).toEqual([expect.closeTo(8.434, 5), expect.closeTo(15.974, 5)]);
         expect(single.map((text) => text.y)).toEqual([expect.closeTo(12.204, 5)]);
     });
 
     it('a tone mark sits at the upper right of the last symbol, ˊ highest and ˋ lowest', () => {
-        const readMark = (reading: string): DrawnZhuyinText => readDrawnZhuyin(PLAIN_BOX, reading, 20, 0).at(-1)!;
+        const readMark = (reading: string): DrawnZhuyinText => readDrawnZhuyin(PLAIN_BOX, reading, 20).at(-1)!;
 
         expect(['ㄅㄨˊ', 'ㄅㄨˇ', 'ㄅㄨˋ'].map(readMark).map((mark) => [mark.content, mark.x, mark.y, mark.size])).toEqual([
             ['ˊ', expect.closeTo(128.64, 5), expect.closeTo(15.974 + 0.058, 5), expect.closeTo(10.44, 5)],
@@ -63,28 +63,28 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
         expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(18.004 + 1.566);
     });
 
-    it('after a Latin run the symbols sit at the inner edge of the spacing, the neutral dot above the top one', () => {
-        const neutral = readDrawnZhuyin(AFTER_LATIN_BOX, '˙ㄌㄜ', 20, 13);
+    it('beside a box wider than 1.2 em the symbols sit on its right edge, the neutral dot above the top one', () => {
+        const neutral = readDrawnZhuyin(VERTICAL_BOX, '˙ㄌㄜ', 20);
 
         expect(neutral.map((text) => [text.content, text.x, text.y])).toEqual([
-            ['ㄌ', 127, expect.closeTo(8.434, 5)],
-            ['ㄜ', 127, expect.closeTo(15.974, 5)],
-            ['˙', 127, expect.closeTo(8.434 - 2.9, 5)],
+            ['ㄌ', 129, expect.closeTo(8.434, 5)],
+            ['ㄜ', 129, expect.closeTo(15.974, 5)],
+            ['˙', 129, expect.closeTo(8.434 - 2.9, 5)],
         ]);
     });
 
     it('findZhuyinColumnBox gives the column beside a character: right of the character, '
         + 'over every symbol and tone mark drawReading draws there', () => {
-        const cases: Array<[DOMRect, string, number]> = [
-            [PLAIN_BOX, 'ㄓㄨㄛˊ', 0],
-            [PLAIN_BOX, '˙ㄌㄜ', 0],
-            [PLAIN_BOX, 'ㄚ', 0],
-            [AFTER_LATIN_BOX, 'ㄕˋ', 13],
+        const cases: Array<[DOMRect, string]> = [
+            [PLAIN_BOX, 'ㄓㄨㄛˊ'],
+            [PLAIN_BOX, '˙ㄌㄜ'],
+            [PLAIN_BOX, 'ㄚ'],
+            [VERTICAL_BOX, 'ㄕˋ'],
         ];
 
-        for (const [box, reading, letterSpacing] of cases) {
-            const column = drawer.findZhuyinColumnBox(box, 20, letterSpacing);
-            const anchors = readDrawnZhuyin(box, reading, 20, letterSpacing).map((text) => text.x);
+        for (const [box, reading] of cases) {
+            const column = drawer.findZhuyinColumnBox(box, 20, 0);
+            const anchors = readDrawnZhuyin(box, reading, 20).map((text) => text.x);
 
             // The column starts past the character's own glyph, one em from its left.
             expect(column.left).toBeGreaterThanOrEqual(box.left + 20);
@@ -93,6 +93,8 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
             expect(column.right).toBeGreaterThan(Math.max(...anchors));
         }
 
+        // The spacing after a character is no part of it.
+        expect(drawer.findZhuyinColumnBox(new DOMRect(100, 0, 42, 20), 20, 13).left).toBeCloseTo(129 - 2.9);
         // Past the tone mark's strokes, 1.06 symbols right of the axis.
         expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 5.8 * 1.06);
     });

@@ -8,6 +8,18 @@ const SAMPLE_GLYPH = '國';
 // round a box's ascent and descent to whole pixels.
 const BOX_HEIGHT_TOLERANCE = 1.5;
 
+// A character a justified line gives no spare space of its own: not white space, and
+// none of the Chinese or Japanese characters and symbols. The space between it and a
+// Chinese character after it then goes to that character. The first ranges are
+// letterlike symbols and Roman numerals, then enclosed numbers and dingbats; the last
+// one is half of a character past U+FFFF, rare Chinese characters among them.
+const OTHER_SCRIPT_PATTERN = /[^\s\u203B\u2100-\u218F\u2460-\u27BF\u2E80-\u9FFF\uF900-\uFFEF\uD800-\uDFFF]/;
+
+const LETTER_PATTERN = /[\p{L}\p{N}]/u;
+
+// A first letter's box this many times as thick as the next character's is enlarged.
+const ENLARGED_BOX_SCALE = 1.2;
+
 const XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
 /** Reads a section document's DOM, computed style and fonts, and sets its edge reserve. */
@@ -63,6 +75,27 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         );
     }
 
+    measureGlyphBox(
+        range: Range,
+        style: ReadingAidTextStyleEntity,
+        isVertical: boolean,
+    ): DOMRect | null {
+        const [box] = range.getClientRects();
+        if (!box) {
+            return null;
+        }
+        const length = (isVertical ? box.height : box.width) - style.letterSpacing;
+        // An enlarged first letter is larger than its style says: its box is taken whole.
+        const glyphLength = this._isEnlargedFirstLetter(range, box, isVertical)
+            ? length
+            : style.fontSize;
+        const spareSpace = Math.max(0, length - glyphLength);
+        const leadingSpace = spareSpace * this._findLeadingShare(range, box, isVertical);
+        return isVertical
+            ? new DOMRect(box.left, box.top + leadingSpace, box.width, glyphLength)
+            : new DOMRect(box.left + leadingSpace, box.top, glyphLength, box.height);
+    }
+
     measureGlyphMiddle(node: Text, style: ReadingAidTextStyleEntity, boxHeight: number): number {
         const sectionContext = this._findSectionContext(node.ownerDocument);
         const languageContext = this._findLanguageContext(style.language);
@@ -105,6 +138,102 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
 
     releaseVerticalEdge(doc: Document): void {
         doc.documentElement.style.removeProperty('padding-block-start');
+    }
+
+    /**
+     * How much of its spare space the character in [range] has before it, from 0 to 1.
+     * None, but after another script on the same line: as much as after it then, or
+     * all of it at the end of the line, where none follows.
+     */
+    private _findLeadingShare(range: Range, box: DOMRect, isVertical: boolean): number {
+        const previous = this._findCharacterBefore(range);
+        if (
+            previous === null
+            || !OTHER_SCRIPT_PATTERN.test(previous.toString())
+            || !this._isOnLineOf(box, previous, isVertical)
+        ) {
+            return 0;
+        }
+        const next = this._findCharacterAfter(range);
+        return next !== null && this._isOnLineOf(box, next, isVertical) ? 0.5 : 1;
+    }
+
+    /** Whether the character in [range] opens its text, in a larger size than the rest. */
+    private _isEnlargedFirstLetter(range: Range, box: DOMRect, isVertical: boolean): boolean {
+        const node = range.startContainer as Text;
+        if (
+            LETTER_PATTERN.test(node.data.slice(0, range.startOffset))
+            || range.endOffset === node.length
+        ) {
+            return false;
+        }
+        const [nextBox] = this._buildCharacterRange(node, range.endOffset).getClientRects();
+        return nextBox !== undefined
+            && this._readThickness(box, isVertical)
+                > this._readThickness(nextBox, isVertical) * ENLARGED_BOX_SCALE;
+    }
+
+    /** The character before [range] in the document, in whichever element; null at its start. */
+    private _findCharacterBefore(range: Range): Range | null {
+        if (range.startOffset > 0) {
+            return this._buildCharacterRange(range.startContainer as Text, range.startOffset - 1);
+        }
+        const node = this._findTextNodeFrom(
+            range.startContainer,
+            (walker) => walker.previousNode(),
+        );
+        return node && this._buildCharacterRange(node, node.length - 1);
+    }
+
+    /** The character after [range] in the document, in whichever element; null at its end. */
+    private _findCharacterAfter(range: Range): Range | null {
+        const container = range.endContainer as Text;
+        if (range.endOffset < container.length) {
+            return this._buildCharacterRange(container, range.endOffset);
+        }
+        const node = this._findTextNodeFrom(container, (walker) => walker.nextNode());
+        return node && this._buildCharacterRange(node, 0);
+    }
+
+    /** The first text node with a character that [step] reaches from [start]; null when none is. */
+    private _findTextNodeFrom(start: Node, step: (walker: TreeWalker) => Node | null): Text | null {
+        const walker = start.ownerDocument!.createTreeWalker(
+            start.ownerDocument!.body,
+            NodeFilter.SHOW_TEXT,
+        );
+        walker.currentNode = start;
+        // SHOW_TEXT hands the walker text nodes only.
+        let node = step(walker) as Text | null;
+        while (node?.length === 0) {
+            node = step(walker) as Text | null;
+        }
+        return node;
+    }
+
+    private _buildCharacterRange(node: Text, offset: number): Range {
+        const range = node.ownerDocument.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        return range;
+    }
+
+    /** Whether the character in [other] is on the line of the one whose box is [box]. */
+    private _isOnLineOf(box: DOMRect, other: Range, isVertical: boolean): boolean {
+        const [otherBox] = other.getClientRects();
+        if (!otherBox) {
+            return false;
+        }
+        const middle = isVertical
+            ? otherBox.left + otherBox.width / 2
+            : otherBox.top + otherBox.height / 2;
+        return isVertical
+            ? middle > box.left && middle < box.right
+            : middle > box.top && middle < box.bottom;
+    }
+
+    /** How far [box] reaches across its line. */
+    private _readThickness(box: DOMRect, isVertical: boolean): number {
+        return isVertical ? box.width : box.height;
     }
 
     /** The language [node], inside an element, is marked with; empty when none is. */

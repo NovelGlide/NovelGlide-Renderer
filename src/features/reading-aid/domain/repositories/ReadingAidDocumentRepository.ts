@@ -22,6 +22,18 @@ export interface ReadingAidDocumentRepository {
     readTextStyle(node: Text): ReadingAidTextStyleEntity;
 
     /**
+     * The box of the one character [range] holds, set in [style], without the letter
+     * spacing after it or its share of a justified line's spare space: that share is
+     * after the character, or before it where it follows another script. As thick as
+     * the line's text. Null when the character has no box.
+     */
+    measureGlyphBox(
+        range: Range,
+        style: ReadingAidTextStyleEntity,
+        isVertical: boolean,
+    ): DOMRect | null;
+
+    /**
      * How far below the top of its box, in px, a character of [node] has the
      * middle of its strokes, for horizontal text set in [style] in a box
      * [boxHeight] px high. The box is as high as the font's ascent and descent,

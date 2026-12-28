@@ -58,7 +58,7 @@ export class ReadingAidZhuyinDrawDataSource {
      *     edge + a 0.2em clearance, wider than half a symbol. Guarantees no overlap
      *     and is the exact position normal chars want.
      *   • `right − letterSpacing` — the box's right edge without the spacing after
-     *     it. In horizontal text `ReadingAidService` draws with a box that ends
+     *     it. In horizontal text {@link drawReading} is given a box that ends
      *     where the character does, so the floor wins. A CJK glyph's box in vertical
      *     text is wider than 1.2em (WebKit about 1.39em, Android's Noto CJK about
      *     1.45em), so there the axis lands on the box's right edge and the column
@@ -119,8 +119,7 @@ export class ReadingAidZhuyinDrawDataSource {
         const pitch = symbolSize * (symbols.length === 2 ? 1 + PAIR_GAP_SCALE : 1);
         const stackHeight = symbolSize + (symbols.length - 1) * pitch;
 
-        const letterSpacing = Number(options.letterSpacing) || 0;
-        const column = this.findZhuyinColumnBox(rect, baseFontSize, letterSpacing);
+        const column = this.findZhuyinColumnBox(rect, baseFontSize, 0);
         const columnX = column.left + symbolSize * HALF_SYMBOL_SCALE;
         // The middle of the symbol stack, whatever the symbol count; the first
         // baseline backs out from there. It is level with the middle of the glyph's

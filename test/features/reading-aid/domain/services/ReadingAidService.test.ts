@@ -49,7 +49,6 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
-import { ReadingAidTextStyleEntity } from '@src/features/reading-aid/domain/entities/ReadingAidTextStyleEntity';
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
@@ -1165,31 +1164,6 @@ describe('ReadingAidService', () => {
             expect((options as Record<string, unknown>).reading).toBe('がっこう');
         });
 
-        it('the reading\'s element has `letter-spacing: 4px` → '
-            + 'the letterSpacing handed to overlayer.add is 4 (the zhuyin column '
-            + 'anchors from the glyph\'s right edge minus it)', async () => {
-            setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-            const surface = '学校';
-            const textNode = appendGlobalTextNode(surface);
-            (textNode.parentElement as HTMLElement).style.letterSpacing = '4px';
-            patchRangeGetClientRects(document);
-
-            dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'ガッコウ'),
-            ]));
-
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
-
-            setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
-            await new Promise<void>((r) => setTimeout(r, 0));
-
-            expect(overlayer.add).toHaveBeenCalledTimes(1);
-            const options = overlayer.add.mock.calls[0][3] as Record<string, unknown>;
-            expect(options.letterSpacing).toBe(4);
-        });
-
         it('a leading 1-char kanji run whose reading is wider '
             + 'than its own envelope share (新しい, reading spans 3 kana '
             + 'over a 1-char run) falls back to the whole-token GROUP draw '
@@ -1424,7 +1398,7 @@ describe('ReadingAidService', () => {
             expect((options as Record<string, unknown>).reading).toBe('りくのてん');
         });
 
-        it('a section document with no window: a reading is still drawn, with a base font size and letter spacing of 0', async () => {
+        it('a section document with no window: a reading is still drawn, with a base font size of 0', async () => {
             // A text node the layout shows sits in a document with a window; this one is taken as shown.
             jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
@@ -1445,7 +1419,6 @@ describe('ReadingAidService', () => {
             const options = overlayer.add.mock.calls[0][3] as Record<string, unknown>;
             expect(options.reading).toBe('がっこう');
             expect(options.baseFontSize).toBe(0);
-            expect(options.letterSpacing).toBe(0);
         });
 
         it.each([
@@ -3056,103 +3029,72 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
     });
 
     describe('where zhuyin stands beside a character', () => {
+        // The character alone, as measured: a symbol's axis is 1.2 em right of its left.
+        const GLYPH_BOX = new DOMRect(100, 40, 20, 30);
+
+        // The baseline of a symbol 5.8 px high is 0.38 of that below its middle.
+        const BASELINE_DROP = 5.8 * 0.38;
+
         afterEach(() => {
             tearDownLayout();
         });
 
-        /** Reads the one Chinese character of [text] in a [writingMode] section, and gives the function that draws its zhuyin in given boxes. */
-        async function findZhuyinDraw(writingMode: string, text = '字', letterSpacing = 0): Promise<(boxes: DOMRect[]) => SVGElement> {
+        /** Reads one character of a [writingMode] section, and gives the function that draws its zhuyin. */
+        async function findZhuyinDraw(writingMode: string): Promise<() => SVGElement> {
             dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
-            const { doc } = layOut(`<p>${text}</p>`, { book: new FakeStyle({ writingMode }) });
+            const { doc } = layOut('<p>字</p>', { book: new FakeStyle({ writingMode }) });
             doc.body.className = 'book';
-            jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'readTextStyle')
-                .mockReturnValue(new ReadingAidTextStyleEntity(20, letterSpacing, undefined, '', ''));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
             buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
-            const [, , drawFn, options] = overlayer.add.mock.calls[0];
-            return (boxes) => drawFn(buildRectList(boxes), { ...options, baseFontSize: 20 });
+            const [, range, drawFn, options] = overlayer.add.mock.calls[0];
+            return () => drawFn(range.getClientRects(), { ...options, baseFontSize: 20 });
         }
 
-        function readBaseline(group: SVGElement): number {
-            return Number(group.querySelector('text')!.getAttribute('y'));
+        function readPosition(group: SVGElement): number[] {
+            const text = group.querySelector('text')!;
+            return ['x', 'y'].map((name) => Number(text.getAttribute(name)));
         }
 
-        function readX(group: SVGElement): number {
-            return Number(group.querySelector('text')!.getAttribute('x'));
+        function spyOnGlyphBox(): jest.SpyInstance {
+            return jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphBox');
         }
 
-        const BOX = new DOMRect(0, 0, 20, 30);
+        it('horizontal text: beside the character alone, on the middle of its strokes, measured again on each draw', async () => {
+            const boxSpy = spyOnGlyphBox();
+            const middleSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle');
+            const drawZhuyin = await findZhuyinDraw('horizontal-tb');
+            boxSpy.mockClear().mockReturnValueOnce(GLYPH_BOX).mockReturnValueOnce(new DOMRect(200, 40, 20, 30));
+            middleSpy.mockClear().mockReturnValueOnce(17).mockReturnValueOnce(19);
 
-        // The baseline of a symbol 5.8 px high is 0.38 of that below its middle.
-        const BASELINE_DROP = 5.8 * 0.38;
-
-        it('horizontal text: on the middle of the strokes, measured again on each draw, as a font may load late',
-            async () => {
-                const measureSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle');
-                const drawZhuyin = await findZhuyinDraw('horizontal-tb');
-
-                measureSpy.mockReturnValueOnce(17).mockReturnValueOnce(19);
-
-                expect([readBaseline(drawZhuyin([BOX])), readBaseline(drawZhuyin([BOX]))])
-                    .toEqual([expect.closeTo(17 + BASELINE_DROP, 5), expect.closeTo(19 + BASELINE_DROP, 5)]);
-                expect(measureSpy.mock.calls[0][2]).toBe(30);
-            });
-
-        // A justified line shares its spare space out between its characters: 7 px each
-        // here, after a character of 20 px and its spacing of 13 px.
-        it.each([
-            { name: 'in a line that is not justified', text: '字', width: 33, x: 24 },
-            { name: 'in a justified line, after a Chinese character or first in the text', text: '字', width: 40, x: 24 },
-            { name: 'after a space, which takes the spare space before it', text: 'a 字', width: 40, x: 24 },
-            { name: 'after Chinese punctuation', text: '「字', width: 40, x: 24 },
-            { name: 'after a letter, with half of the spare space before the character', text: 'a字', width: 40, x: 27.5 },
-            { name: 'after a letter, in a font that sets it closer than its em', text: 'a字', width: 29, x: 24 },
-            { name: 'after a curly quote, with half of the spare space before it too', text: '“字', width: 40, x: 27.5 },
-        ])('horizontal text: 1.2 em from the left of the character, $name', async ({ text, width, x }) => {
-            const drawZhuyin = await findZhuyinDraw('horizontal-tb', text, 13);
-
-            expect(readX(drawZhuyin([new DOMRect(0, 0, width, 30)]))).toBeCloseTo(x, 5);
+            expect([readPosition(drawZhuyin()), readPosition(drawZhuyin())]).toEqual([
+                [124, expect.closeTo(57 + BASELINE_DROP, 5)],
+                [224, expect.closeTo(59 + BASELINE_DROP, 5)],
+            ]);
+            expect(boxSpy.mock.calls[0][0].toString()).toBe('字');
+            expect(boxSpy.mock.calls[0][2]).toBe(false);
+            expect(middleSpy.mock.calls[0][2]).toBe(30);
         });
 
-        it('horizontal text: right after an enlarged first letter, whose box is over twice as high as its style says', async () => {
-            const drawZhuyin = await findZhuyinDraw('horizontal-tb', '字', 13);
+        it.each(['vertical-rl', 'vertical-lr'])('%s text: on the middle of the character alone, at the right edge of its box', async (writingMode) => {
+            const boxSpy = spyOnGlyphBox();
+            const middleSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle');
+            const drawZhuyin = await findZhuyinDraw(writingMode);
+            boxSpy.mockClear().mockReturnValueOnce(new DOMRect(100, 40, 29, 20));
 
-            expect(readX(drawZhuyin([new DOMRect(0, 0, 73, 40)]))).toBeCloseTo(24, 5);
-            expect(readX(drawZhuyin([new DOMRect(0, 0, 73, 41)]))).toBeCloseTo(60, 5);
-        });
-
-        it.each(['vertical-rl', 'vertical-lr'])('%s text: on the middle of the character, whatever space follows it, at the edge of its box', async (writingMode) => {
-            const measureSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle')
-                .mockReturnValue(17);
-            const drawZhuyin = await findZhuyinDraw(writingMode, '字', 2);
-
-            const drawings = [22, 30].map((height) => drawZhuyin([new DOMRect(0, 5, 29, height)]));
-
-            expect(drawings.map(readBaseline)).toEqual(Array(2).fill(expect.closeTo(15 + BASELINE_DROP, 5)));
-            expect(drawings.map(readX)).toEqual([29, 29]);
-            expect(measureSpy).not.toHaveBeenCalled();
-        });
-
-        it('vertical text after a letter: half of the spare space is before the character', async () => {
-            const drawZhuyin = await findZhuyinDraw('vertical-rl', 'a字');
-
-            expect(readBaseline(drawZhuyin([new DOMRect(0, 5, 29, 28)]))).toBeCloseTo(19 + BASELINE_DROP, 5);
-        });
-
-        it('vertical text, an enlarged first letter: on the middle of its box', async () => {
-            const drawZhuyin = await findZhuyinDraw('vertical-rl');
-
-            expect(readBaseline(drawZhuyin([new DOMRect(0, 0, 58, 40)]))).toBeCloseTo(20 + BASELINE_DROP, 5);
+            expect(readPosition(drawZhuyin())).toEqual([129, expect.closeTo(50 + BASELINE_DROP, 5)]);
+            expect(boxSpy.mock.calls[0][2]).toBe(true);
+            expect(middleSpy).not.toHaveBeenCalled();
         });
 
         it('no box left: draws nothing', async () => {
             const drawZhuyin = await findZhuyinDraw('horizontal-tb');
+            spyOnGlyphBox().mockReturnValueOnce(null);
 
-            expect(drawZhuyin([]).childElementCount).toBe(0);
+            expect(drawZhuyin().childElementCount).toBe(0);
         });
     });
 

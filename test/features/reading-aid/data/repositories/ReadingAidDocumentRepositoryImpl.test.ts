@@ -1,6 +1,7 @@
 /**
  * Unit tests for `ReadingAidDocumentRepositoryImpl`: the style and language of a
- * text (`readTextStyle`), and where a character has the middle of its strokes in
+ * text (`readTextStyle`), the box of a character alone in a justified line
+ * (`measureGlyphBox`), and where a character has the middle of its strokes in
  * the font its text is laid out in (`measureGlyphMiddle`).
  *
  * jsdom has no canvas, so each canvas is given a context that knows fonts as a
@@ -181,5 +182,170 @@ describe('ReadingAidDocumentRepositoryImpl.readTextStyle — the language of the
         const style = new ReadingAidDocumentRepositoryImpl().readTextStyle(element.firstChild as Text);
 
         expect(style.language).toBe('zh-Hant');
+    });
+});
+
+describe('measureGlyphBox: the box of a character alone', () => {
+    // 20 px characters, each followed by 13 px of letter spacing.
+    const STYLE = new ReadingAidTextStyleEntity(20, 13, undefined, '', '');
+    const repository = new ReadingAidDocumentRepositoryImpl();
+    let boxes: ReadonlyMap<string, DOMRect>;
+
+    /** Lays [html] out so that each character listed in [boxByCharacter] has that box, and any other has none. */
+    function layCharactersOut(html: string, boxByCharacter: Record<string, DOMRect>): void {
+        document.body.innerHTML = html;
+        boxes = new Map(Object.entries(boxByCharacter));
+    }
+
+    /** The box of the character 國, as [left, top, width, height]. */
+    function measure(isVertical = false, style = STYLE): number[] | null {
+        const node = repository.listTextNodes(document).find((text) => text.data.includes('國'))!;
+        const range = document.createRange();
+        range.setStart(node, node.data.indexOf('國'));
+        range.setEnd(node, node.data.indexOf('國') + 1);
+        const box = repository.measureGlyphBox(range, style, isVertical);
+        return box && [box.left, box.top, box.width, box.height];
+    }
+
+    const BEFORE = new DOMRect(0, 40, 100, 30);
+    const AFTER = new DOMRect(150, 40, 33, 30);
+    const ON_NEXT_LINE = new DOMRect(0, 90, 33, 30);
+    const ON_LINE_ABOVE = new DOMRect(300, 0, 33, 30);
+    // 33 px of its own and 10 px of the line's spare space.
+    const BOX = new DOMRect(100, 40, 43, 30);
+
+    beforeEach(() => {
+        Object.defineProperty(Range.prototype, 'getClientRects', {
+            configurable: true,
+            value: function getClientRects(this: Range): DOMRect[] {
+                const box = boxes.get(this.toString());
+                return box ? [box] : [];
+            },
+        });
+    });
+
+    afterEach(() => {
+        Reflect.deleteProperty(Range.prototype, 'getClientRects');
+        document.body.innerHTML = '';
+    });
+
+    it('no box: null', () => {
+        layCharactersOut('<p>國</p>', {});
+
+        expect(measure()).toBeNull();
+    });
+
+    it.each([
+        ['the first character of the document', '<p>國人</p>'],
+        ['after a Chinese character', '<p>甲國人</p>'],
+        ['after a rare Chinese character past U+FFFF', '<p>\u{20000}國人</p>'],
+        ['after Chinese punctuation', '<p>。國人</p>'],
+        ['after a full-width letter', '<p>Ａ國人</p>'],
+        ['after a space', '<p>a 國人</p>'],
+        ['after a circled number', '<p>①國人</p>'],
+        ['after a reference mark', '<p>※國人</p>'],
+        ['after a degree sign', '<p>℃國人</p>'],
+    ])('%s: the spare space is after it', (_name, html) => {
+        layCharactersOut(html, { 甲: BEFORE, '\uDC00': BEFORE, '。': BEFORE, Ａ: BEFORE, ' ': BEFORE, '①': BEFORE, '※': BEFORE, '℃': BEFORE, 國: BOX, 人: AFTER });
+
+        expect(measure()).toEqual([100, 40, 20, 30]);
+    });
+
+    it.each([
+        ['a letter', '<p>Tom國人</p>'],
+        ['an ellipsis', '<p>…國人</p>'],
+        ['a curly quote', '<p>“國人</p>'],
+        ['a letter in another element', '<p><i>Tom</i>國人</p>'],
+        ['a footnote link, with an empty text node between', '<p><a>[1]</a><b></b>國人</p>'],
+    ])('after %s: half of the spare space is before it', (_name, html) => {
+        layCharactersOut(html, { m: BEFORE, '…': BEFORE, '“': BEFORE, ']': BEFORE, 國: BOX, 人: AFTER });
+        document.querySelector('b')?.append(document.createTextNode(''));
+
+        expect(measure()).toEqual([105, 40, 20, 30]);
+    });
+
+    it.each([
+        ['the next character is on the next line', '<p>Tom國人</p>', { 人: ON_NEXT_LINE }],
+        ['the next character is in another element on the next line', '<p>Tom國<i>人</i></p>', { 人: ON_NEXT_LINE }],
+        ['the next character has no box', '<p>Tom國人</p>', {}],
+        ['nothing follows', '<p>Tom國</p>', {}],
+    ])('after a letter at the end of a line (%s): all of the spare space is before it', (_name, html, next) => {
+        layCharactersOut(html, { m: BEFORE, 國: BOX, ...next });
+
+        expect(measure()).toEqual([110, 40, 20, 30]);
+    });
+
+    it('after a letter, the next character in another element on the same line: half is before it', () => {
+        layCharactersOut('<p>Tom國<i>人</i></p>', { m: BEFORE, 國: BOX, 人: AFTER });
+
+        expect(measure()).toEqual([105, 40, 20, 30]);
+    });
+
+    it.each([
+        ['on the line above', { m: ON_LINE_ABOVE }],
+        ['that has no box', {}],
+    ])('after a letter %s: the spare space is after it', (_name, previous) => {
+        layCharactersOut('<p>Tom國人</p>', { ...previous, 國: BOX, 人: AFTER });
+
+        expect(measure()).toEqual([100, 40, 20, 30]);
+    });
+
+    it('a font that sets the character closer than its em: from the left of its box', () => {
+        layCharactersOut('<p>Tom國人</p>', { m: BEFORE, 國: new DOMRect(100, 40, 28, 30), 人: AFTER });
+
+        expect(measure()).toEqual([100, 40, 20, 30]);
+    });
+
+    it.each([
+        ['after a letter', '<p>Tom國人</p>', { 人: new DOMRect(200, 150, 29, 20) }, 105],
+        ['after a letter at the end of a line', '<p>Tom國人</p>', { 人: new DOMRect(150, 0, 29, 20) }, 110],
+        ['after a letter in the column before', '<p>Tom國人</p>', { m: new DOMRect(250, 300, 29, 20), 人: new DOMRect(200, 150, 29, 20) }, 100],
+    ])('vertical text, %s: the space is down the line', (_name, html, others, top) => {
+        const style = new ReadingAidTextStyleEntity(20, 2, undefined, '', '');
+        layCharactersOut(html, { m: new DOMRect(200, 60, 29, 40), 國: new DOMRect(200, 100, 29, 32), ...others });
+
+        expect(measure(true, style)).toEqual([200, top, 29, 20]);
+    });
+
+    it.each([
+        ['horizontal text, at the top', false, new DOMRect(100, 40, 43, 30), new DOMRect(150, 25, 33, 30), [110, 40, 20, 30]],
+        ['horizontal text, at the bottom', false, new DOMRect(100, 40, 43, 30), new DOMRect(150, 55, 33, 30), [110, 40, 20, 30]],
+        ['vertical text, at the left', true, new DOMRect(200, 100, 30, 43), new DOMRect(185, 150, 30, 33), [200, 110, 30, 20]],
+        ['vertical text, at the right', true, new DOMRect(200, 100, 30, 43), new DOMRect(215, 150, 30, 33), [200, 110, 30, 20]],
+    ])('a next character whose middle is just on the edge of the box is on another line (%s)', (_name, isVertical, box, next, expected) => {
+        const before = isVertical ? new DOMRect(200, 60, 30, 40) : BEFORE;
+        layCharactersOut('<p>Tom國人</p>', { m: before, 國: box, 人: next });
+
+        expect(measure(isVertical)).toEqual(expected);
+    });
+
+    describe('an enlarged first letter', () => {
+        const ENLARGED = new DOMRect(100, 40, 60, 45);
+
+        it.each([
+            ['first in its text', '<p>國人</p>'],
+            ['after an opening quote', '<p>「國人</p>'],
+        ])('%s, in a box over 1.2 times as high as the next character\'s: its whole box but the spacing', (_name, html) => {
+            layCharactersOut(html, { 國: ENLARGED, 人: AFTER });
+
+            expect(measure()).toEqual([100, 40, 47, 45]);
+        });
+
+        it.each([
+            ['1.2 times as high as the next character', '<p>國人</p>', { 國: new DOMRect(100, 40, 60, 36), 人: AFTER }, 36],
+            ['the next character has no box', '<p>國人</p>', { 國: ENLARGED }, 45],
+            ['alone in its text', '<p>國</p><p>人</p>', { 國: ENLARGED, 人: AFTER }, 45],
+            ['after another character', '<p>甲國人</p>', { 國: ENLARGED, 人: AFTER }, 45],
+        ])('%s: one em', (_name, html, characterBoxes, height) => {
+            layCharactersOut(html, characterBoxes);
+
+            expect(measure()).toEqual([100, 40, 20, height]);
+        });
+
+        it('vertical text: its box is wider than the next character\'s', () => {
+            layCharactersOut('<p>國人</p>', { 國: new DOMRect(100, 40, 45, 60), 人: new DOMRect(100, 100, 29, 33) });
+
+            expect(measure(true)).toEqual([100, 40, 45, 47]);
+        });
     });
 });
