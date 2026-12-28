@@ -226,9 +226,8 @@ in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a styl
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
 `src/sass/book-content.sass`, or in `book-link.sass` for a pressed link (#49); no
-code builds a rule. How the mark is drawn, backed,
-ordered with the reading aid and repainted is in `docs/text-marks.md`: read it before
-you change any of them.
+code builds a rule. How the mark is drawn, backed, ordered with the reading aid and
+repainted is in `docs/text-marks.md`: read it before you change any of them.
 
 ## Vertical writing mode
 

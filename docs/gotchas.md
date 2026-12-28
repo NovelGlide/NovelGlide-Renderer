@@ -269,8 +269,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       (`TextStyleService`); the reading aid draws nothing and opens no
       reserve (`ReadingAidService`, so a mark reaches over no zhuyin column);
       the footnote's temporary view shows the note's page alone and takes every
-      note as shown, as `book-content.sass` doesn't reach the page (only the
-      links' stylesheet does, #49). Selection, lookup,
+      note as shown, as no stylesheet of ours reaches the page in it (a page
+      in the reader's own view gets the links' alone, #49). Selection, lookup,
       highlights, search and read-aloud run as on a
       reflowed page: a page is one section, so a sentence never crosses one
       and `readAloudPageTurns` answers no turns.
@@ -399,5 +399,4 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `-webkit-tap-highlight-color` at `transparent`. iOS WebKit shows `:active`
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
-    `LookupDocumentRepositoryImpl`'s pointer listeners. Checked in Chromium,
-    not yet on iOS.
+    pointer listeners. Checked in Chromium, not yet on iOS.
