@@ -33,7 +33,7 @@ describe('PageNavigationService', () => {
     it('registers prevPage, nextPage and goto, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
-        new PageNavigationService(new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository, page.graph.textStyleService);
+        new PageNavigationService(new PageNavigationHostRepositoryImpl(channel), page.graph.foliateReaderRepository);
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
             .toEqual(['goto', 'nextPage', 'prevPage']);

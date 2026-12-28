@@ -127,6 +127,19 @@ describe('TextStyleService', () => {
         expect(doc.documentElement.classList.contains('reader-justified')).toBe(false);
     });
 
+    it('a size set while a fixed-layout page is in view goes to a reflowed neighbour at once', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const neighbour = page.createSectionDocument();
+        page.loadSectionIn(page.views[1], neighbour);
+        page.findActiveView().isFixedLayout = true;
+        reportLoadedDocuments([neighbour]);
+
+        page.graph.flutter.sendSetFontSize(21);
+
+        expect(readRootVariable(neighbour, '--reader-font-size')).toBe('21px');
+        expect(page.listSentOf('layoutSettled')).toHaveLength(0);
+    });
+
     it('starts from 16px, line height 1.5 and the colour "unset"', async () => {
         await page.graph.flutter.sendMainAsync({});
         const doc = page.createSectionDocument();

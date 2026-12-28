@@ -30,9 +30,6 @@ export class TextStyleService {
      */
     private _hasOwnBackground: boolean = false;
 
-    /** Whether a drag left the sections out of view in an older font size or line height. */
-    private _areOthersOutdated: boolean = false;
-
     /** The text colour last written on every loaded document; null before the first time. */
     private _writtenFontColor: string | null = null;
 
@@ -76,7 +73,6 @@ export class TextStyleService {
      * the solid colour behind the marked text is chosen to stand out from it.
      */
     applyStyleToLoadedDocuments(): void {
-        this._areOthersOutdated = false;
         const fontColor = this._chooseFontColor();
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
@@ -90,14 +86,13 @@ export class TextStyleService {
     }
 
     /**
-     * Gives the sections out of view the font size and line height a drag left
-     * on the one in view, if one did: once the layout settles, and before a page
-     * turn, which may land in one of them.
+     * The layout settled: the sections out of view take the font size and line
+     * height a drag left on the one in view. A value written again is no change,
+     * and lays nothing out. A turn into one of them before then has its own load
+     * write them ({@link applyStyleToLoadedDocuments}).
      */
-    updateOutdatedDocuments(): void {
-        if (this._areOthersOutdated) {
-            this.applyStyleToLoadedDocuments();
-        }
+    handleLayoutSettled(): void {
+        this.applyStyleToLoadedDocuments();
     }
 
     private _applyFontColor(color: string): void {
@@ -156,7 +151,7 @@ export class TextStyleService {
      * A new font size or line height reflows the section in view at once, so the
      * text follows the drag. Each tick lays out every document it is written on,
      * so the sections out of view wait for the drag to end
-     * ({@link updateOutdatedDocuments}), and the text colour, which no size changes,
+     * ({@link handleLayoutSettled}), and the text colour, which no size changes,
      * is not judged again: that recalculates the section's styles. The reading
      * aid's overlays are held back until the layout settles too (no-op when the
      * aid is off).
@@ -172,7 +167,6 @@ export class TextStyleService {
         for (const { doc } of view.renderer.getContents()) {
             this._writeVariablesOnDocument(doc, fontColor);
         }
-        this._areOthersOutdated = true;
         this._readingAidService.handleBaseStyleChanging();
         this._foliateReaderRepository.startLayoutSettleTimer();
     }

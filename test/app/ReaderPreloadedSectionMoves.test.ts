@@ -457,7 +457,7 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
 
-        // The previous section waits for the drag to end; a turn doesn't.
+        // The previous section waits for the drag to end, unless a turn shows it first.
         flutter.sendSetFontSize(24);
         expect(view4.renderer!.textPages).toBe(4);
         const from = sendCount();

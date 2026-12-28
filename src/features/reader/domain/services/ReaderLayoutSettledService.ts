@@ -22,7 +22,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
     ) {}
 
     async onLayoutSettledAsync(): Promise<void> {
-        this._textStyleService.updateOutdatedDocuments();
+        this._textStyleService.handleLayoutSettled();
         this._readingAidService.handleLayoutSettled();
         this._bookTextDocumentRepository.forgetJudgements();
         try {

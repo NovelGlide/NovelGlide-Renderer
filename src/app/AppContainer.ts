@@ -237,7 +237,6 @@ export class AppContainer {
             pageNavigationService: asFunction((c: AppCradle) => new PageNavigationService(
                 c.pageNavigationHostRepository,
                 c.foliateReaderRepository,
-                c.textStyleService,
             )).singleton(),
             pageNavigationHostRepository: asFunction(
                 (c: AppCradle) => new PageNavigationHostRepositoryImpl(
