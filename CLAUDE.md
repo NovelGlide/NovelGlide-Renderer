@@ -227,9 +227,9 @@ New drawing over the book's text goes through `TextMarkService` (`textMarkServic
 in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a style
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
-`src/sass/book-content.sass`; no code builds a rule. How the mark is drawn, backed,
-ordered with the reading aid and repainted is in `docs/text-marks.md`: read it before
-you change any of them.
+`src/sass/book-content.sass`, or in `book-link.sass` for a pressed link (#49); no
+code builds a rule. How the mark is drawn, backed, ordered with the reading aid and
+repainted is in `docs/text-marks.md`: read it before you change any of them.
 
 ## Vertical writing mode
 
@@ -279,3 +279,4 @@ the next number here and there, and delete both for code that's gone.
 46. foliate turns the page under a selection
 47. foliate's hit test answers the drawing on top, whoever drew it
 48. A page is photographed only while it is on screen
+49. iOS draws its tap highlight over the WebView, not in the page

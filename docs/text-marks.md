@@ -130,10 +130,11 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   ranges, or a cleared layer, start from an empty record. Painting again
   replaces what was there (one overlayer drawing per key), so a repaint is
   safe.
-- Every rule for the book's own documents lives in `src/sass/book-content.sass`;
+- Every rule for the book's own documents lives in `src/sass/book-content.sass`,
+  but for a pressed link's, which are in `book-link.sass` (gotcha #49);
   no code builds a rule. `main.sass` styles only the outer page and cannot
-  reach the section iframes, so webpack hands this file over as CSS text
-  (`asset/source`, kept out of `main.css`). Its text never changes:
+  reach the section iframes, so webpack hands both files over as CSS text
+  (`asset/source`, kept out of `main.css`). Their text never changes:
   `FoliateReaderRepositoryImpl` hands it to foliate once, through
   `FoliatePreloadDataSource.broadcastStyles`, whose cache gives it to views opened
   later. What changes is a variable on each document's root, as an inline
