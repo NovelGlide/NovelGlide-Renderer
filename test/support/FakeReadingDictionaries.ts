@@ -8,6 +8,9 @@ export const ZHUYIN_TABLE_PATH = 'dict/taiwan_reading_map.txt';
 /** Where the variant characters of the 教育部 table are served from. */
 export const VARIANT_TABLE_PATH = 'dict/taiwan_variant_map.txt';
 
+/** Where the rules that read a word by the text around it are served from: the zhuyin Finder loads them. */
+export const CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
+
 /** Where the CC-CEDICT 漢語拼音 table is served from: the pinyin Finder loads it. */
 export const PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
 

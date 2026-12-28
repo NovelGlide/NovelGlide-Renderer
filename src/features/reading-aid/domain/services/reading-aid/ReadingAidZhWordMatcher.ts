@@ -128,7 +128,8 @@ export class ReadingAidZhWordMatcher {
     /**
      * The stored syllable of each UTF-16 unit of [text], index-aligned 1:1 with
      * it (`''` for a non-Han / astral / unknown character), and the context of
-     * each unit the 一/不 sandhi needs.
+     * each unit the 一/不 sandhi needs, with the text as its standard characters
+     * spell it.
      */
     match(
         table: ReadingAidZhTableEntity,
@@ -137,6 +138,7 @@ export class ReadingAidZhWordMatcher {
     ): ReadingAidZhSyllablesEntity {
         const syllables: string[] = [];
         const metas: ReadingAidToneSandhiEntity[] = [];
+        let standardText = '';
         let i = 0;
 
         while (i < text.length) {
@@ -146,13 +148,15 @@ export class ReadingAidZhWordMatcher {
                 // unit so syllables + metas stay index-aligned 1:1 with the input.
                 syllables.push('');
                 metas.push(new ReadingAidToneSandhiEntity(0, false, false, undefined));
+                standardText += text[i];
                 i += 1;
             } else {
                 this._pushWord(table, spelling, syllables, metas);
+                standardText += spelling;
                 i += spelling.length;
             }
         }
-        return new ReadingAidZhSyllablesEntity(syllables, metas);
+        return new ReadingAidZhSyllablesEntity(syllables, metas, standardText);
     }
 
     /** The citation (single-character) syllable of [char]; `''` when [table] has none. */

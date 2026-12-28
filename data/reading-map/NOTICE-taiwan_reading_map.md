@@ -22,7 +22,9 @@ https://creativecommons.org/licenses/by-nd/3.0/tw/).
 
 Format conversion only, as the Ministry's terms of use allow (使用說明 §一(四)):
 the readings are reproduced verbatim, only laid out one entry per line. The
-content is not modified. The file header records the sources; keep it when you
+content is not modified. Where a dictionary gives a character or a word several
+readings, the map keeps one of them; on 2026-12-28 that choice changed for 20
+entries. The file header records the sources; keep it when you
 copy or redistribute the file.
 
 ## Redistribution

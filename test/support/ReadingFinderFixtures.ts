@@ -1,7 +1,7 @@
 import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
-    FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    CONTEXT_TABLE_PATH, FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from './FakeReadingDictionaries';
 import { buildReadingAidPinyinReadingFinder, buildReadingAidZhuyinReadingFinder } from './ReadingAidParts';
 
@@ -32,9 +32,11 @@ async function loadServedAsync(
     finder: ReadingAidZhReadingFinder,
     path: string,
     mapText: string,
+    contextRulesText = '',
 ): Promise<void> {
     const dictionaries = new FakeReadingDictionaries();
     dictionaries.serveTable(path, mapText);
+    dictionaries.serveTable(CONTEXT_TABLE_PATH, contextRulesText);
     dictionaries.install();
     try {
         await loadFinderAsync(finder);
@@ -43,10 +45,13 @@ async function loadServedAsync(
     }
 }
 
-/** A zhuyin Finder that has loaded [mapText] as the 教育部 table. */
-export async function makeZhuyinFinder(mapText: string): Promise<ReadingAidZhReadingFinder> {
+/** A zhuyin Finder that has loaded [mapText] as the 教育部 table and [contextRulesText] as its rules. */
+export async function makeZhuyinFinder(
+    mapText: string,
+    contextRulesText = '',
+): Promise<ReadingAidZhReadingFinder> {
     const finder = buildReadingAidZhuyinReadingFinder();
-    await loadServedAsync(finder, ZHUYIN_TABLE_PATH, mapText);
+    await loadServedAsync(finder, ZHUYIN_TABLE_PATH, mapText, contextRulesText);
     return finder;
 }
 

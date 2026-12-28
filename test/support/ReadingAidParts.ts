@@ -13,9 +13,10 @@ import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/ser
 import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import {
-    READING_AID_PINYIN_TABLE_PATH, READING_AID_VARIANT_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH,
-    ReadingAidZhReadingFinder,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_VARIANT_TABLE_PATH,
+    READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
 } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidZhContextRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidZhuyinToneReader } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
@@ -47,10 +48,12 @@ export function buildReadingAidZhuyinReadingFinder(
         dictionaryRepository,
         new ReadingAidZhWordMatcher(variantMapper),
         variantMapper,
+        new ReadingAidZhContextRule(),
         new ReadingAidToneSandhiRule(),
         new ReadingAidZhuyinToneReader(),
         READING_AID_ZHUYIN_TABLE_PATH,
         READING_AID_VARIANT_TABLE_PATH,
+        READING_AID_CONTEXT_TABLE_PATH,
     );
 }
 
@@ -63,9 +66,11 @@ export function buildReadingAidPinyinReadingFinder(
         dictionaryRepository,
         new ReadingAidZhWordMatcher(variantMapper),
         variantMapper,
+        new ReadingAidZhContextRule(),
         new ReadingAidToneSandhiRule(),
         new ReadingAidPinyinToneReader(),
         READING_AID_PINYIN_TABLE_PATH,
+        null,
         null,
     );
 }

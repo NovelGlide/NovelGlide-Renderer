@@ -726,6 +726,10 @@ describe('ReadingAidZhReadingFinder: the pinyin Finder', () => {
             expect(out).toHaveLength(2);
             expect(out[0]).toBe('bù');
         });
+
+        it('兩行 stays liǎng xíng: the text around a word changes 注音 only', () => {
+            expect(listReadingsOf(pinyinFinder, '兩行')).toEqual(['liǎng', 'xíng']);
+        });
     });
 
     describe('a Chinese group has no whole-word reading (Japanese only)', () => {

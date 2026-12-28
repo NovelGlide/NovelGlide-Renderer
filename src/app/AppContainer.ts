@@ -59,9 +59,10 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_PINYIN_TABLE_PATH, READING_AID_VARIANT_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH,
-    ReadingAidZhReadingFinder,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_VARIANT_TABLE_PATH,
+    READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
@@ -145,6 +146,7 @@ export interface AppCradle {
     readonly readingAidPinyinReadingFinder: ReadingAidZhReadingFinder;
     readonly readingAidZhVariantMapper: ReadingAidZhVariantMapper;
     readonly readingAidZhWordMatcher: ReadingAidZhWordMatcher;
+    readonly readingAidZhContextRule: ReadingAidZhContextRule;
     readonly readingAidToneSandhiRule: ReadingAidToneSandhiRule;
     readonly readingAidZhuyinToneReader: ReadingAidZhuyinToneReader;
     readonly readingAidPinyinToneReader: ReadingAidPinyinToneReader;
@@ -427,10 +429,12 @@ export class AppContainer {
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
                     c.readingAidZhVariantMapper,
+                    c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidZhuyinToneReader,
                     READING_AID_ZHUYIN_TABLE_PATH,
                     READING_AID_VARIANT_TABLE_PATH,
+                    READING_AID_CONTEXT_TABLE_PATH,
                 ),
             ).singleton(),
             readingAidPinyinReadingFinder: asFunction(
@@ -438,9 +442,11 @@ export class AppContainer {
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
                     c.readingAidZhVariantMapper,
+                    c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
                     READING_AID_PINYIN_TABLE_PATH,
+                    null,
                     null,
                 ),
             ).singleton(),
@@ -450,6 +456,9 @@ export class AppContainer {
             readingAidZhWordMatcher: asFunction((c: AppCradle) => new ReadingAidZhWordMatcher(
                 c.readingAidZhVariantMapper,
             )).singleton(),
+            readingAidZhContextRule: asFunction(
+                () => new ReadingAidZhContextRule(),
+            ).singleton(),
             readingAidToneSandhiRule: asFunction(
                 () => new ReadingAidToneSandhiRule(),
             ).singleton(),

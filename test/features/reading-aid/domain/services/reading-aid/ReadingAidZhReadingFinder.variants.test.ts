@@ -8,7 +8,7 @@ import * as fs from 'fs';
 
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
-    FakeReadingDictionaries, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    CONTEXT_TABLE_PATH, FakeReadingDictionaries, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from '../../../../../support/FakeReadingDictionaries';
 import { listReadingsOf } from '../../../../../support/ReadingFinderFixtures';
 import {
@@ -32,6 +32,7 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         dictionaries.install();
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
         dictionaries.serveTable(VARIANT_TABLE_PATH, readMap('taiwan_variant_map.txt'));
+        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
         dictionaries.serveTable(PINYIN_TABLE_PATH, readMap('zhuyin_reading_map.txt'));
     });
 
@@ -57,6 +58,16 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(listReadingsOf(finder, word)).toEqual(listReadingsOf(finder, standard));
             expect(listReadingsOf(finder, word)).not.toContain('');
             expect(listStandardFormsOf(finder, word)).toEqual([standard]);
+        });
+
+        it.each([
+            ['爲了這件事', '為了這件事', 0, 'ㄨㄟˋ'],
+            ['爲我所用', '為我所用', 0, 'ㄨㄟˊ'],
+            ['，爲了這件事', '，為了這件事', 1, 'ㄨㄟˋ'],
+        ])('reads the polyphone in %s by the text around it, as in %s', (text, standard, index, reading) => {
+            expect(listReadingsOf(finder, text)[index]).toBe(reading);
+            expect(listReadingsOf(finder, text)).toEqual(listReadingsOf(finder, standard));
+            expect(finder.findWordReadings(text, index, 1)).toEqual([reading]);
         });
 
         it('a word spelled in standard characters is looked up as it is', () => {
@@ -126,6 +137,7 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
     it('a variant table that fails to download leaves the standard characters and the built-in variants', async () => {
         dictionaries.clearTables();
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
+        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
         const finder = buildReadingAidZhuyinReadingFinder();

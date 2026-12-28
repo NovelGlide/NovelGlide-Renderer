@@ -35,7 +35,7 @@ import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 import {
-    FakeReadingDictionaries, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    CONTEXT_TABLE_PATH, FakeReadingDictionaries, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
 } from '../../../../support/FakeReadingDictionaries';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -169,7 +169,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
 
         const word = await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, CONTEXT_TABLE_PATH]);
         expect(word?.readingPerChar).toEqual(['xing2']);
     });
 
@@ -197,7 +197,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
 
         await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, CONTEXT_TABLE_PATH]);
     });
 
     it('a bare-zh book whose section has a simplified-only character looks up in the CC-CEDICT table', async () => {
@@ -217,7 +217,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
         await Promise.all([readingAidService.findWordAtAsync('銀行', 1), readingAidService.findWordAtAsync('行', 0)]);
         await readingAidService.findWordAtAsync('銀行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, CONTEXT_TABLE_PATH]);
     });
 
     it('a Chinese book builds no kuromoji dictionary', async () => {
