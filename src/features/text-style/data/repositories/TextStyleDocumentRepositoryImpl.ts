@@ -4,6 +4,9 @@ import { TextStyleBackgroundEntity } from '../../domain/entities/TextStyleBackgr
 import type { TextStyleVariablesEntity } from '../../domain/entities/TextStyleVariablesEntity';
 import type { TextStyleDocumentRepository } from '../../domain/repositories/TextStyleDocumentRepository';
 
+/** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
+const MAX_EXCESS = 0.5;
+
 /**
  * Writes the text style as inline variables on each document's root and
  * reads its body's computed background.
@@ -55,7 +58,8 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
 
     /**
      * How much farther than [offset] past its character [reading] stands, both
-     * taken as one em wide; null when either isn't laid out as one box.
+     * taken as one em wide; null when either isn't laid out as one box, or when it
+     * is farther than a font's box explains (a reading the book puts elsewhere).
      */
     private _measureRubyExcess(reading: Element, offset: number): number | null {
         const base = this._findRubyBase(reading);
@@ -70,7 +74,8 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         }
         const baseSize = parseFloat(view.getComputedStyle(reading.parentElement!).fontSize);
         const readingSize = parseFloat(view.getComputedStyle(reading).fontSize);
-        return readingCenter - baseCenter - (baseSize + readingSize) / 2 - offset;
+        const excess = readingCenter - baseCenter - (baseSize + readingSize) / 2 - offset;
+        return Math.abs(excess) <= baseSize * MAX_EXCESS ? excess : null;
     }
 
     /** What [reading] is written over: the text or element before it, past an `rp`'s bracket. */

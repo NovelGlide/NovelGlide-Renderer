@@ -86,6 +86,18 @@ export class TextStyleService {
         }
     }
 
+    /**
+     * Aligns the readings the book writes in every loaded document again, as a new font
+     * size changes how far they stand. Once the layout settled, not on each tick of a drag.
+     */
+    handleLayoutSettled(): void {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+                this._textStyleDocumentRepository.alignRubyReadings(doc);
+            }
+        }
+    }
+
     private _applyFontColor(color: string): void {
         if (color !== this._fontColor) {
             this._fontColor = color;
@@ -103,11 +115,6 @@ export class TextStyleService {
         }
         this._fontSize = fontSize;
         this._relayoutAfterDrag();
-        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
-            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
-                this._textStyleDocumentRepository.alignRubyReadings(doc);
-            }
-        }
     }
 
     /**

@@ -28,7 +28,7 @@ describe('alignRubyReadings', () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
-        frame.remove();
+        frame?.remove();
     });
 
     /** A vertical document holding [html], each text in its [boxes], right after it loaded. */
@@ -89,6 +89,8 @@ describe('alignRubyReadings', () => {
     it.each([
         ['not laid out', []],
         ['broken over two lines', [READING_BOX, READING_BOX]],
+        ['the book puts under its characters', [new DOMRect(98, 0, 10, 16)]],
+        ['the book puts far out', [new DOMRect(140, 0, 10, 16)]],
         ['with an empty box', [new DOMRect(122, 0, 0, 16)]],
     ])('a first reading %s: the next one is measured', (_, boxes) => {
         const doc = loadVertical(
@@ -111,6 +113,17 @@ describe('alignRubyReadings', () => {
         repository.alignRubyReadings(doc);
 
         expect(readShift(doc)).toBe('5px');
+    });
+
+    it('a document whose frame is gone: left alone, its fonts not waited for', async () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.body.innerHTML = '<ruby>空<rt>そら</rt></ruby>';
+        repository.writeRubyOffset(doc);
+
+        await repository.waitForFontsAsync(doc);
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('0px');
     });
 
     it('horizontal text: nothing is measured, and the readings stay in place', () => {

@@ -19,10 +19,13 @@ export interface ReadingAidDocumentRepository {
     listTextNodes(doc: Document): Text[];
 
     /**
-     * Whether kanji, or text the book gives a reading of its own, stands right
-     * after [node] ([isAfter]) or right before it, beside it in its element.
+     * How far, in em, a reading that ends at [offset] in [node], the last or first
+     * one there, may reach over the text after it ([isAfter]) or before it: to the
+     * text the book gives a reading of its own, or half of the way to the next
+     * kanji, whose reading may reach out too. Infinity when the line's text ends
+     * before either.
      */
-    hasKanjiBeside(node: Text, isAfter: boolean): boolean;
+    findRoomBeside(node: Text, offset: number, isAfter: boolean): number;
 
     /** How [node]'s parent computes its text. */
     readTextStyle(node: Text): ReadingAidTextStyleEntity;

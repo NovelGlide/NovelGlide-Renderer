@@ -195,7 +195,9 @@ describe('drawReading: where it draws a reading', () => {
         const upright = drawReading(drawer, 'かん', UPRIGHT_RUN, 'vertical-rl', overhang).querySelector('text')!;
 
         expect(across.getAttribute('textLength')).toBe(textLength);
-        expect(upright.getAttribute('textLength')).toBe(textLength);
+        // Two kana of 10 px, held to that in a column, where iOS gives each a little more.
+        expect(upright.getAttribute('textLength')).toBe(textLength ?? '20');
+        expect(upright.getAttribute('lengthAdjust')).toBe(textLength === null ? 'spacing' : 'spacingAndGlyphs');
     });
 });
 

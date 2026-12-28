@@ -165,6 +165,7 @@ export class ReadingAidAboveDrawDataSource {
             ? spanExtent + 2 * overhang
             : spanExtent * PINYIN_ENVELOPE;
         this._capReadingExtent(text, reading, readingFontSize, maxExtent);
+        this._pinKanaAdvance(text, reading, readingFontSize);
 
         g.append(text);
         return g;
@@ -240,6 +241,23 @@ export class ReadingAidAboveDrawDataSource {
         if (maxExtent > 0 && naturalExtent > maxExtent) {
             text.setAttribute('textLength', String(maxExtent));
             text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        }
+    }
+
+    /**
+     * Holds upright kana that wasn't squeezed to 1em a character. iOS WebKit advances a
+     * small one by up to 1 px more in vertical SVG text, so that a reading as long as its
+     * characters ran into the next.
+     */
+    private _pinKanaAdvance(
+        text: SVGTextElement,
+        reading: string,
+        readingFontSize: number,
+    ): void {
+        const isUpright = text.hasAttribute('writing-mode') && this._isKana(reading);
+        if (isUpright && !text.hasAttribute('textLength')) {
+            text.setAttribute('textLength', String(reading.length * readingFontSize));
+            text.setAttribute('lengthAdjust', 'spacing');
         }
     }
 

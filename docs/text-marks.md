@@ -144,7 +144,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   and `--reader-font-color` on every loaded
   document when one changes and on a document when it loads, before its
   first layout, `--reader-ruby-offset` once, when the document loads, and
-  `--reader-ruby-shift` once it is laid out, when its fonts are in and on a new font size;
+  `--reader-ruby-shift` once it is laid out, when its fonts are in and when a new
+  layout settles;
   `TextMarkService` writes `--reader-page-color` (below,
   through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
@@ -157,7 +158,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
   widened by as much on both sides (root class `reader-ruby-offset`; while the
   reading aid is on, every line is widened by one offset instead). The aid's kana is
-  0.5em, as the book's `rt` is. An engine sets an `rt` beside the box of its
+  0.5em, as the book's `rt` is. In a column each kana is held to 1em of its own
+  (`textLength`): iOS advances small vertical SVG text by up to 1 px more, and long
+  readings ran into each other. An engine sets an `rt` beside the box of its
   characters, and the boxes are thicker than the characters by an amount that depends
   on the font and its size (on iOS 1.6 px at 16 px, 0.7 px at 28 px), so
   `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and

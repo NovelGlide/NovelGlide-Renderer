@@ -437,23 +437,35 @@ describe('measureGlyphBox: the box of a character alone', () => {
     });
 });
 
-describe('hasKanjiBeside', () => {
+describe('findRoomBeside', () => {
+    // The text node asked about is the one holding 志; the room is after and before that character.
     it.each([
-        ['nothing', '<p>の</p>', false, false],
-        ['kanji in the elements beside it', '<p><b>山川</b>の<b>花鳥</b></p>', true, true],
-        ['kana in the elements beside it', '<p><b>山は</b>の<b>い花</b></p>', false, false],
-        ['kanji only at the far ends', '<p><b>川を</b>の<b>は花</b></p>', false, false],
-        ['a line break', '<p>山<br/>の<br/>川</p>', false, false],
-        ['text the book reads itself', '<p><ruby>す<rt>x</rt></ruby>の<ruby>す<rt>x</rt></ruby></p>', true, true],
-        ['kanji before it only', '<p><b>山</b>の</p>', true, false],
-    ])('beside %s', (_, html, isBefore, isAfter) => {
+        ['alone', '<p>志</p>', Infinity, Infinity],
+        ['kana to the ends of the paragraph', '<p>のは志はの</p>', Infinity, Infinity],
+        ['kanji in the elements beside it', '<p><b>山川</b>志<b>花鳥</b></p>', 0, 0],
+        ['kana before the kanji in the elements beside it', '<p><b>山は</b>志<b>いや花</b></p>', 0.5, 1],
+        ['kana of its own and of the elements beside it', '<p><b>山は</b>の志の<b>いや花</b></p>', 1, 1.5],
+        ['kanji around the element it is in', '<p>山<i><b>の志</b></i>川</p>', 0.5, 0],
+        ['kanji past an empty anchor', '<p>山<a id="x"></a>志<a id="y"></a>川</p>', 0, 0],
+        ['text the book reads itself', '<p><ruby>杜<rt>と</rt></ruby>の志<ruby>す<rt>x</rt></ruby></p>', 1, 0],
+        ['such text in an element', '<p><i><ruby>杜<rt>と</rt></ruby></i>志</p>', 0, Infinity],
+        ['a ruby without a reading', '<p>志<ruby>の杜</ruby></p>', Infinity, 0.5],
+        ['a line break', '<p>山<br/>志<br/>川</p>', Infinity, Infinity],
+        ['other paragraphs', '<p>山</p><p>志</p><p>川</p>', Infinity, Infinity],
+        ['white space and Latin letters, which count for nothing', '<p><b>山 a</b> 志 b<b> の川</b></p>', 0, 0.5],
+        ['a kanji past U+FFFF', '<p><b>𠮟</b>志<b>𠮟</b></p>', 0, 0],
+    ])('%s', (_, html, before, after) => {
         document.body.innerHTML = html;
-        const node = Array.from(document.querySelector('p')!.childNodes)
-            .find((child): child is Text => child instanceof Text && child.data === 'の')!;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode() as Text;
+        while (!node.data.includes('志')) {
+            node = walker.nextNode() as Text;
+        }
+        const offset = node.data.indexOf('志');
         const repository = new ReadingAidDocumentRepositoryImpl();
 
-        expect(repository.hasKanjiBeside(node, false)).toBe(isBefore);
-        expect(repository.hasKanjiBeside(node, true)).toBe(isAfter);
+        expect(repository.findRoomBeside(node, offset, false)).toBe(before);
+        expect(repository.findRoomBeside(node, offset + 1, true)).toBe(after);
         document.body.innerHTML = '';
     });
 });

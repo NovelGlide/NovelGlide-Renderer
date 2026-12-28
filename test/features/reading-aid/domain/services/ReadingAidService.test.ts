@@ -3304,10 +3304,14 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
                     '<p><ruby>杜<rt>と</rt></ruby>志</p>', [KOKORO], [0]],
                 ['right before text the book reads itself: none',
                     '<p>志<ruby>杜<rt>と</rt></ruby></p>', [KOKORO], [0]],
-                ['one kana before text the book reads itself: half of the kana',
-                    '<p>志の<ruby>杜<rt>と</rt></ruby></p>', [KOKORO, NO], [0.5]],
-                ['one kana after text the book reads itself: half of the kana',
-                    '<p><ruby>杜<rt>と</rt></ruby>の志</p>', [NO, KOKORO], [0.5]],
+                ['one kana before text the book reads itself: that kana',
+                    '<p>志の<ruby>杜<rt>と</rt></ruby></p>', [KOKORO, NO], [1]],
+                ['one kana after text the book reads itself: that kana',
+                    '<p><ruby>杜<rt>と</rt></ruby>の志</p>', [NO, KOKORO], [1]],
+                ['one kana from one a little long: what that one leaves of it',
+                    '<p>志の心</p>', [KOKORO, NO, new Word('心', 'ココロ')], [0.75, 0.5]],
+                ['a line break in the source from another long one: none',
+                    '<p>志\n        志</p>', [KOKORO, new Word('\n        ', ''), KOKORO], [0, 0]],
             ])('%s', async (_, bodyHtml, words, overhangs) => {
                 expect(await drawOverhangs(bodyHtml, words)).toEqual(overhangs);
             });

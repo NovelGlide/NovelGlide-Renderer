@@ -856,11 +856,11 @@ export class ReadingAidService {
         const index = nodeReadings.indexOf(reading);
         const end = reading.start + reading.length;
         const roomBefore = index === 0
-            ? this._calculateEdgeRoom(node, reading.start, false)
-            : this._calculateRoomToward(nodeReadings[index - 1], reading.start);
+            ? this._readingAidDocumentRepository.findRoomBeside(node, reading.start, false)
+            : this._calculateRoomToward(node, nodeReadings[index - 1], reading.start);
         const roomAfter = index === nodeReadings.length - 1
-            ? this._calculateEdgeRoom(node, node.data.length - end, true)
-            : this._calculateRoomToward(nodeReadings[index + 1], end);
+            ? this._readingAidDocumentRepository.findRoomBeside(node, end, true)
+            : this._calculateRoomToward(node, nodeReadings[index + 1], end);
         return Math.min(roomBefore, roomAfter, MAX_OVERHANG);
     }
 
@@ -868,23 +868,26 @@ export class ReadingAidService {
      * The room in em from [edge], where a reading's characters end, to
      * [neighbour]: the characters between that carry no reading, and what
      * [neighbour] leaves free of its own characters. Where it reaches past them
-     * itself, the two share the characters between.
+     * itself, what it needs is left to it, up to half of the characters between.
      */
-    private _calculateRoomToward(neighbour: ReadingAidReadingEntity, edge: number): number {
+    private _calculateRoomToward(
+        node: Text,
+        neighbour: ReadingAidReadingEntity,
+        edge: number,
+    ): number {
         const end = neighbour.start + neighbour.length;
-        const gap = Math.max(neighbour.start - edge, edge - end);
-        const free = (neighbour.length - neighbour.reading.length * READING_SCALE) / 2;
-        return free < 0 ? gap / 2 : gap + free;
+        const between = neighbour.start < edge
+            ? node.data.slice(end, edge)
+            : node.data.slice(edge, neighbour.start);
+        const gap = this._countWideCharacters(between);
+        const baseLength = this._countWideCharacters(node.data.slice(neighbour.start, end));
+        const free = (baseLength - neighbour.reading.length * READING_SCALE) / 2;
+        return Math.max(gap / 2, gap + free);
     }
 
-    /**
-     * The room between a reading and the end of [node], [distance] characters
-     * away: shared with the kanji past that end, or free where none is.
-     */
-    private _calculateEdgeRoom(node: Text, distance: number, isAfter: boolean): number {
-        return this._readingAidDocumentRepository.hasKanjiBeside(node, isAfter)
-            ? distance / 2
-            : MAX_OVERHANG;
+    /** How many characters of [text] are 1em wide: white space and ASCII are not. */
+    private _countWideCharacters(text: string): number {
+        return text.match(/[^\s!-~]/gu)?.length ?? 0;
     }
 
     /**
@@ -973,9 +976,8 @@ export class ReadingAidService {
             return false;
         }
 
-        // Extent walk: the envelope is the central 85% of the token — the same
-        // footprint the condensed whole-token reading occupies today, so the
-        // inter-token reading gap is preserved.
+        // Extent walk: the envelope is the central 85% of the token, which keeps
+        // a gap to the readings of the tokens beside it.
         const margin = (tokenWidth * (1 - TOKEN_ENVELOPE)) / 2;
         let cursor = 0;
         let previousEnd = Number.NEGATIVE_INFINITY;

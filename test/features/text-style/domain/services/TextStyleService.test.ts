@@ -104,33 +104,42 @@ describe('TextStyleService', () => {
         expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(isLineWidened);
     });
 
-    it('aligns the book\'s own readings once a loaded document is laid out, again when its fonts are in, '
-        + 'and on a new font size, but not on a new colour', async () => {
-        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings');
-        const fontLoads: (() => void)[] = [];
-        jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'waitForFontsAsync')
-            .mockImplementation(() => new Promise((resolve) => { fontLoads.push(resolve); }));
+    it('aligns the book\'s own readings once a loaded document is laid out, and again when its fonts are in', async () => {
+        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings').mockReturnValue();
         const doc = page.createSectionDocument();
-        const other = page.createSectionDocument();
-        const names = new Map([[doc, 'doc'], [other, 'other']]);
+        const fontLoads: (() => void)[] = [];
+        Object.defineProperty(doc, 'fonts', {
+            configurable: true,
+            get: () => ({ ready: new Promise<void>((resolve) => { fontLoads.push(resolve); }) }),
+        });
 
         page.graph.textStyleService.applyStyleOnLoad(doc);
+        await jest.advanceTimersByTimeAsync(0);
         expect(alignSpy).not.toHaveBeenCalled();
         fontLoads[0]();
-        await Promise.resolve();
-        expect(alignSpy.mock.calls.map(([aligned]) => names.get(aligned))).toEqual(['doc']);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(alignSpy).toHaveBeenCalledTimes(1);
         fontLoads[1]();
-        await Promise.resolve();
-        expect(alignSpy.mock.calls.map(([aligned]) => names.get(aligned))).toEqual(['doc', 'doc']);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(alignSpy).toHaveBeenCalledTimes(2);
+        expect(alignSpy.mock.calls.every(([aligned]) => aligned === doc)).toBe(true);
+        alignSpy.mockRestore();
+    });
 
-        alignSpy.mockClear();
-        reportLoadedDocuments([doc, other]);
-        page.graph.flutter.sendSetFontColor(FONT_COLOR);
-        expect(alignSpy).not.toHaveBeenCalled();
+    it('aligns the book\'s own readings of every reflowed document once a new layout settled, not before', () => {
+        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings').mockReturnValue();
+        const docs = [page.createSectionDocument(), page.createSectionDocument(), page.createSectionDocument()];
+        reportLoadedDocuments(docs);
+        jest.spyOn(page.graph.foliateReaderRepository, 'isFixedLayoutDocument')
+            .mockImplementation((doc) => doc === docs[1]);
+
         page.graph.flutter.sendSetFontSize(21);
-        // Each of the reader's three views reports the same two here.
-        expect(new Set(alignSpy.mock.calls.map(([aligned]) => names.get(aligned)))).toEqual(new Set(['doc', 'other']));
-        jest.restoreAllMocks();
+        expect(alignSpy).not.toHaveBeenCalled();
+        page.graph.textStyleService.handleLayoutSettled();
+
+        const alignedIndexes = new Set(alignSpy.mock.calls.map(([aligned]) => docs.indexOf(aligned)));
+        expect([...alignedIndexes]).toEqual([0, 2]);
+        alignSpy.mockRestore();
     });
 
     it('a document whose frame is already gone keeps the readings in place', () => {
