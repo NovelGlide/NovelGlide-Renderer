@@ -633,6 +633,22 @@ describe('ReadingAidService', () => {
             // No throw.
             expect(true).toBe(true);
         });
+
+        it.each([
+            ['no book is open', new FakeReadingAidView(null, null)],
+            ['no section is loaded', new FakeReadingAidView(null, new FakeReadingAidRenderer([]))],
+            ['no page of the section was drawn', new FakeReadingAidView(null, new FakeReadingAidRenderer([
+                new FakeLoadedContent<unknown>(document.implementation.createHTMLDocument('test'), 0),
+            ]))],
+        ])('a layout that settles while %s redraws nothing', (_, view) => {
+            const service = buildReadingAidServiceOver(new FakeReadingAidReaderRepository(view, []));
+            setReadingAid(new DartReadingAid({ enabled: true }));
+            const redraw = jest.spyOn(service, 'redrawReadings');
+
+            service.handleLayoutSettled();
+
+            expect(redraw).not.toHaveBeenCalled();
+        });
     });
 
     // ── Overlay keys use READING_KEY_PREFIX (mutation pin) ───────────────
@@ -2014,6 +2030,67 @@ describe('ReadingAidService', () => {
                 await settle();
 
                 expect(listDrawnTexts(overlayer)).toEqual(['看字', '變字']);
+            });
+
+            it.each([
+                ['comes onto the page', 'hidden', 'visible', ['看字', '變字']],
+                ['leaves the page', 'visible', 'hidden', ['看字']],
+            ])('text that %s in a re-layout has its page drawn again once it settles', async (
+                _, before, after, expected,
+            ) => {
+                changing.turn = new FakeStyle({ visibility: before });
+                const section = layOut('<p>看字</p><p class="turn">變字</p>', changing);
+                const { service, overlayer } = await drawOn(section);
+
+                changing.turn.visibility = after;
+                overlayer.add.mockClear();
+                service.handleLayoutSettled();
+                await settle();
+
+                expect(listDrawnTexts(overlayer)).toEqual(expected);
+            });
+
+            it('as much text, but other text, has its page drawn again', async () => {
+                changing.turn = new FakeStyle({ visibility: 'hidden' });
+                const swapped: FakeSheet = { ...changing, away: new FakeStyle({ visibility: 'visible' }) };
+                const section = layOut('<p class="away">看字</p><p class="turn">變字</p>', swapped);
+                const { service, overlayer } = await drawOn(section);
+
+                changing.turn.visibility = 'visible';
+                swapped.away.visibility = 'hidden';
+                overlayer.add.mockClear();
+                service.handleLayoutSettled();
+                await settle();
+
+                expect(listDrawnTexts(overlayer)).toEqual(['變字']);
+            });
+
+            it('a page with the text it was drawn for is not drawn again', async () => {
+                const section = layOut('<p>看字</p>');
+                const { service, overlayer } = await drawOn(section);
+                overlayer.add.mockClear();
+
+                service.handleLayoutSettled();
+                await settle();
+
+                expect(overlayer.add).not.toHaveBeenCalled();
+                expect(overlayer.remove).not.toHaveBeenCalled();
+            });
+
+            it('nothing is drawn, or judged, once the aid is off', async () => {
+                changing.turn = new FakeStyle({ visibility: 'hidden' });
+                const section = layOut('<p>看字</p><p class="turn">變字</p>', changing);
+                const { service, overlayer } = await drawOn(section);
+                setReadingAid(new DartReadingAid({ enabled: false, zhReadingMode: 'taiwanZhuyin' }));
+                changing.turn.visibility = 'visible';
+                const redraw = jest.spyOn(service, 'redrawReadings');
+                overlayer.add.mockClear();
+
+                service.handleLayoutSettled();
+                await settle();
+
+                expect(redraw).not.toHaveBeenCalled();
+                expect(overlayer.add).not.toHaveBeenCalled();
             });
 
             it('text hidden by the time the page turns loses its reading', async () => {
