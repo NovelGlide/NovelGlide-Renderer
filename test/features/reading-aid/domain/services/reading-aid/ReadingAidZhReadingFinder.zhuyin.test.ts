@@ -404,10 +404,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
     // ── 破音字 corrections — taiwan_reading_map (acceptance) ──────────────────
     //
-    // Three 破音字 corrections:
-    //   那→ㄋㄚˋ (that), 變調→ㄅㄧㄢˋ ㄉㄧㄠˋ (tone-change compound),
-    //   記得→ㄐㄧˋ ㄉㄜˊ (remember).
-    //
+    // Characters and words whose everyday reading isn't the dictionary's first.
     // These are acceptance tests against the REAL taiwan_reading_map.txt.
 
     describe('破音字 corrections — real taiwan_reading_map.txt (TaiwanZhuyin) '
@@ -442,6 +439,49 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             expect(out).toHaveLength(2);
             expect(out[0]).toBe('ㄐㄧˋ');
             expect(out[1]).toBe('ㄉㄜˊ');
+        });
+
+        // Sentences from 魯迅〈孔乙己〉 and other prose, where the character
+        // stands in no word of the table and so takes its default reading.
+        it.each([
+            ['所以至今還記得', '還', 'ㄏㄞˊ'],
+            ['便都看著他笑', '都', 'ㄉㄡ'],
+            ['都是當街一個曲尺形的大櫃檯', '都', 'ㄉㄡ'],
+            ['遞給老殘', '給', 'ㄍㄟˇ'],
+            ['沒人提及', '沒', 'ㄇㄟˊ'],
+            ['比平常更黑', '更', 'ㄍㄥˋ'],
+            ['我倒覺得', '倒', 'ㄉㄠˋ'],
+            ['他曾見過', '曾', 'ㄘㄥˊ'],
+            ['嚇了一跳', '嚇', 'ㄒㄧㄚˋ'],
+            ['拭乾了淚', '乾', 'ㄍㄢ'],
+            ['聽他彈琴', '彈', 'ㄊㄢˊ'],
+            ['人生苦多樂少', '樂', 'ㄌㄜˋ'],
+            ['看見阿九', '阿', 'ㄚ'],
+            ['這兒', '兒', 'ㄦ'],
+            ['還年青哩', '哩', '˙ㄌㄧ'],
+            ['你去罷', '罷', '˙ㄅㄚ'],
+        ])('%s: %s → %s', async (text, char, reading) => {
+            expect(listReadingsOf(poyinFinder, text)[text.indexOf(char)]).toBe(reading);
+        });
+
+        it.each([
+            ['什麼', ['ㄕㄣˊ', '˙ㄇㄜ']],
+            ['什錦', ['ㄕˊ', 'ㄐㄧㄣˇ']],
+            ['東西', ['ㄉㄨㄥ', '˙ㄒㄧ']],
+            ['那裡', ['ㄋㄚˋ', 'ㄌㄧˇ']],
+            ['那些', ['ㄋㄚˋ', 'ㄒㄧㄝ']],
+            ['那樣', ['ㄋㄚˋ', 'ㄧㄤˋ']],
+            ['那般', ['ㄋㄚˋ', 'ㄅㄢ']],
+            // The other reading of a character above, which its word keeps.
+            ['還錢', ['ㄏㄨㄢˊ', 'ㄑㄧㄢˊ']],
+            ['首都', ['ㄕㄡˇ', 'ㄉㄨ']],
+            ['供給', ['ㄍㄨㄥ', 'ㄐㄧˇ']],
+            ['沒收', ['ㄇㄛˋ', 'ㄕㄡ']],
+            ['音樂', ['ㄧㄣ', 'ㄩㄝˋ']],
+            ['子彈', ['ㄗˇ', 'ㄉㄢˋ']],
+            ['兒童', ['ㄦˊ', 'ㄊㄨㄥˊ']],
+        ])('%s → %j', async (text, readings) => {
+            expect(listReadingsOf(poyinFinder, text)).toEqual(readings);
         });
     });
 
