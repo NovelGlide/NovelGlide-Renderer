@@ -105,6 +105,24 @@ describe('ReadingAidService — reading-aid spacing classes', () => {
         }
     );
 
+    // The book's own indents widen with the characters, only where zhuyin widens them.
+    it.each([
+        ['horizontal, zhuyin', 'horizontal-tb', 'taiwanZhuyin', true],
+        ['vertical, zhuyin', 'vertical-rl', 'taiwanZhuyin', false],
+        ['horizontal, pinyin', 'horizontal-tb', 'hanyuPinyin', false],
+    ])('aid on, %s: the book\'s own first-line indents widen only under the letter spacing',
+        (_name, writingMode, zhReadingMode, isWidened) => {
+            makeDoc(writingMode);
+            doc.body.innerHTML = '<p style="text-indent: 2em">a</p>';
+            const service = buildReadingAidService();
+            sendReadingAid({ enabled: true, zhReadingMode, language: 'chinese' });
+
+            service.applySpacingOnLoad(doc);
+
+            expect(doc.querySelector('p')!.style.getPropertyValue('text-indent').includes('var('))
+                .toBe(isWidened);
+        });
+
     it('aid on: a doc loading later reads its own style and gets its classes', () => {
         const service = buildReadingAidService();
         sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });

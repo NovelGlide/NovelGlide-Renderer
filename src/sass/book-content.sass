@@ -43,6 +43,12 @@ html.reader-reading-aid body,
 html.reader-reading-aid body *
   line-height: max(var(--reader-line-height), 2.0) !important
 
+// A character is 1em wide plus the 0.65em below. ReadingAidDocumentRepositoryImpl
+// multiplies the book's own first-line indents by this, so an indent of two
+// characters is still two characters wide.
+html.reader-reading-aid-zhuyin
+  --reader-zhuyin-character-scale: 1.65
+
 html.reader-reading-aid-zhuyin body
   line-height: max(var(--reader-line-height), 1.8) !important
 

@@ -577,6 +577,9 @@ export class ReadingAidService {
         const isChanged = (this._spacingModeByDoc.get(doc) ?? ReadingAidSpacingModeEnum.Off)
             !== mode;
         this._spacingModeByDoc.set(doc, mode);
+        if (mode === ReadingAidSpacingModeEnum.Right) {
+            this._readingAidDocumentRepository.widenFirstLineIndents(doc);
+        }
         this._foliateReaderRepository.applyRootClass(
             doc, ABOVE_ROOT_CLASS, mode === ReadingAidSpacingModeEnum.Above,
         );
