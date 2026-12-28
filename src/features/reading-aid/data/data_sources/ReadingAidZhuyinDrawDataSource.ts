@@ -94,8 +94,8 @@ export class ReadingAidZhuyinDrawDataSource {
     /**
      * Draw a zhuyin (注音) reading to the RIGHT of the base character — the Taiwan
      * textbook convention. The bopomofo symbols stack vertically beside the glyph
-     * and are VERTICALLY CENTERED on it regardless of count (1/2/3 symbols); the
-     * tone mark is an attachment that does NOT shift that centering:
+     * around ONE middle, a little below the glyph's, whatever their count (1/2/3); the
+     * tone mark is an attachment that does NOT shift them:
      *   • 2nd / 3rd / 4th (ˊ ˇ ˋ) — at the upper right of the bottom symbol,
      *   • neutral (˙) — above the top symbol,
      *   • 1st — unmarked.
@@ -134,12 +134,12 @@ export class ReadingAidZhuyinDrawDataSource {
         const letterSpacing = Number(options.letterSpacing) || 0;
         const column = this.findZhuyinColumnBox(rect, baseFontSize, letterSpacing);
         const columnX = column.left + symbolSize * HALF_SYMBOL_SCALE;
-        // Vertically center the symbol stack on the char's mid-line, independent of
-        // symbol count; first baseline backs out from there.
-        const glyphCenterY = rect.top + rect.height / 2 + baseFontSize * CENTER_OFFSET_SCALE;
-        const firstBaseline = glyphCenterY - stackHeight / 2 + symbolSize * SYMBOL_BASELINE_SCALE;
+        // The middle of the symbol stack, whatever the symbol count; the first
+        // baseline backs out from there.
+        const stackCenterY = rect.top + rect.height / 2 + baseFontSize * CENTER_OFFSET_SCALE;
+        const firstBaseline = stackCenterY - stackHeight / 2 + symbolSize * SYMBOL_BASELINE_SCALE;
 
-        // Base symbols — one centered glyph per row, stacked top-to-bottom.
+        // Base symbols — one glyph per row, stacked top-to-bottom.
         symbols.forEach((symbol, i) => {
             g.append(this._makeText(
                 symbol,

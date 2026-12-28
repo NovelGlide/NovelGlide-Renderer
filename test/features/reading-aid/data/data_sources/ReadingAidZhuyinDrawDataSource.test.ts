@@ -31,7 +31,7 @@ const AFTER_LATIN_BOX = new DOMRect(100, 0, 40, 20);
 const PLAIN_BOX = new DOMRect(100, 0, 20, 20);
 
 describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the reader draws)', () => {
-    it('three symbols stack without a gap, centred on the character', () => {
+    it('three symbols stack without a gap, their middle a little below the character\'s', () => {
         const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛ', 20, 0);
 
         // 1.2 em right of the character's left; symbols 0.29 em, their middle
