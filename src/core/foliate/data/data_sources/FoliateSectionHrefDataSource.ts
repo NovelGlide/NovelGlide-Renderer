@@ -9,8 +9,10 @@ const RESERVED_ESCAPE = /%(?:2[346BCF]|3[ABDF]|40)/gi;
  * The bridge between foliate's hrefs and the file names the Dart side speaks
  * (gotcha #31).
  *
- * Dart names a chapter by its file name with every `%XX` decoded, and that is
- * the only form it sends or expects. foliate keys a section by `decodeURI`
+ * Dart names a chapter by its file name with every `%XX` decoded. The one other
+ * form it sends is a place to go to, which may be a URL as the book writes it
+ * (`OEBPS/ch%201.xhtml#p2`): foliate resolves that one itself, once
+ * `decodeAnchor` has read its anchor. foliate keys a section by `decodeURI`
  * of the href the book wrote, which decodes every escape except the reserved ones — those stay
  * as the book wrote them, and a book may write `&` either raw or as `%26`.
  * Decoding the reserved escapes is therefore the one step from a foliate
@@ -42,12 +44,12 @@ export class FoliateSectionHrefDataSource {
 
     /**
      * Whether foliate can take [href] through the `decodeURI` its resolveHref
-     * runs on every href it resolves. A `%` that does not begin an escape
+     * runs on the file part of every href it resolves. A `%` that does not begin an escape
      * (`100%.xhtml`, a Dart name for a file literally called that) cannot.
      */
     isDecodable(href: string): boolean {
         try {
-            decodeURI(href);
+            decodeURI(href.split('#')[0]);
             return true;
         } catch {
             return false;
@@ -76,5 +78,22 @@ export class FoliateSectionHrefDataSource {
             }
         });
         return found;
+    }
+
+    /**
+     * [href] with the anchor after its `#` decoded: a URL escapes the element
+     * id it names, and foliate looks that id up as it arrives. The file part
+     * stays escaped, for foliate decodes that itself. An anchor that isn't
+     * escaped right comes back as it is, and so does a CFI, which is no URL.
+     */
+    decodeAnchor(href: string): string {
+        if (href.startsWith('epubcfi(')) {
+            return href;
+        }
+        try {
+            return href.replace(/#.*/, (anchor) => decodeURIComponent(anchor));
+        } catch {
+            return href;
+        }
     }
 }
