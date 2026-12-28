@@ -199,10 +199,16 @@ files. Startup order: Flutter injects `window.appApi` → `AppContainer`
 registers every route → `connect()` → `channelReady` → Flutter sends
 `setSpreadMode`, then `main` (#26–#28), ended by `loadDone`.
 
-The Flutter end is `dart/`: `ReaderWebViewDataSourceImpl` sends and receives
-every message, the DTOs and converters under `dart/lib/src/reader/data/` give
-each route its shape, and the local server (`ReaderServerRepositoryImpl`)
-serves the page and the book's entries. An app reaches the page only through
+The Flutter end is `dart/`. `dart/lib/src/` has one folder per feature, named
+as in `src/features/`. `bridge/` only carries messages
+(`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
+`<Feature>RepositoryImpl` reads its own routes off it (`watchSignal`,
+`watchPayload`) and gives them their shape with its own DTOs and converters.
+`reader/` opens the book, serves the page and the book's entries
+(`ReaderServerRepositoryImpl`) and puts the features together in
+`ReaderBridgeBundle`. Imports go one way, `reader` to a feature to `bridge`,
+and no feature imports another (`restrict_import_targets` in
+`dart_lints.yaml`). An app reaches the page only through
 what `dart/lib/novel_glide_renderer.dart` exports and never names a route, so
 a route or a code changes in `src/` and `dart/lib/` in the same commit. The
 enum codes both sides send are listed in

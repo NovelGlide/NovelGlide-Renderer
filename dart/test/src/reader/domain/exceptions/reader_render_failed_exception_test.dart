@@ -13,7 +13,7 @@
 // test.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_exception.dart';
+import 'package:novel_glide_renderer/src/bridge/domain/exceptions/bridge_exception.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_render_failed_exception.dart';
 
 void main() {
@@ -29,7 +29,7 @@ void main() {
         exception.toString(),
         'ReaderRenderFailedException: The book failed to render.',
       );
-      expect(exception, isA<ReaderException>());
+      expect(exception, isA<BridgeException>());
     });
 
     test('TC-RRF-02 [Mutation]: an overridden message replaces the default '

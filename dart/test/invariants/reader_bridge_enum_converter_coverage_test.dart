@@ -3,8 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-scanning invariant test: every enum-typed field of a DTO under
-/// `lib/src/reader/data/data_transfer_objects/` carries a
-/// `@Reader…Converter()`.
+/// `lib/src/*/data/data_transfer_objects/` carries a `@…Converter()`.
 ///
 /// Why this needs a guard: every bridge code equals its member's name today,
 /// so a field that loses its annotation — or a new enum field added without
@@ -24,14 +23,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// - The anchor pins the fields coded today, so a scan that stopped matching
 ///   fails instead of passing on an empty list.
 void main() {
-  test('every enum-typed field of a reader DTO carries a '
-      '@Reader…Converter()', () {
+  test('every enum-typed field of a bridge DTO carries a '
+      '@…Converter()', () {
     final Set<String> enumNames = _listEnumNamesDeclaredInLib();
     final List<String> converted = <String>[];
     final List<String> unconverted = <String>[];
     final List<String> unreadable = <String>[];
 
-    for (final File file in _listReaderDtoFiles()) {
+    for (final File file in _listDtoFiles()) {
       final String fileName = file.uri.pathSegments.last;
       final List<String> parameters = _readFreezedParameters(file);
       if (parameters.isEmpty && !_handWrittenDtos.contains(fileName)) {
@@ -44,7 +43,7 @@ void main() {
           // Skip-flow: not an enum-typed field, nothing to require.
           continue;
         }
-        (_readerConverter.hasMatch(parameter) ? converted : unconverted).add(
+        (_converter.hasMatch(parameter) ? converted : unconverted).add(
           '$fileName:$field',
         );
       }
@@ -56,7 +55,7 @@ void main() {
       reason:
           'these enum fields would cross the bridge as their member names, '
           'so renaming a member would change what the renderer receives. '
-          'Add a @Reader…Converter() to each',
+          'Add a @…Converter() to each',
     );
     expect(
       unreadable,
@@ -70,10 +69,10 @@ void main() {
     expect(
       converted,
       containsAll(<String>[
-        'reader_reading_aid_dto.dart:zhReadingMode',
-        'reader_reading_aid_dto.dart:language',
-        'reader_spread_mode_dto.dart:mode',
-        'reader_highlight_dto.dart:style',
+        'reading_aid_dto.dart:zhReadingMode',
+        'reading_aid_dto.dart:language',
+        'column_layout_spread_mode_dto.dart:mode',
+        'highlight_dto.dart:style',
         'reader_chapter_load_failure_dto.dart:cause',
       ]),
       reason:
@@ -84,17 +83,19 @@ void main() {
   });
 }
 
-/// The reader's DTO source files, generated parts left out.
-List<File> _listReaderDtoFiles() {
-  final Directory root = Directory('lib/src/reader/data/data_transfer_objects');
+/// The features' DTO source files, generated parts left out.
+List<File> _listDtoFiles() {
+  final Directory root = Directory('lib/src');
   expect(
     root.existsSync(),
     isTrue,
     reason: 'expected to run from the package root (flutter test cwd)',
   );
   return <File>[
-    for (final File file in root.listSync().whereType<File>())
-      if (file.path.endsWith('_dto.dart')) file,
+    for (final File file in root.listSync(recursive: true).whereType<File>())
+      if (file.path.contains('/data/data_transfer_objects/') &&
+          file.path.endsWith('_dto.dart'))
+        file,
   ];
 }
 
@@ -175,7 +176,7 @@ List<String> _splitParameters(String parameters) {
 
 /// The envelope every message travels in: a route name and an already
 /// encoded payload, no field of its own typed with an enum.
-const Set<String> _handWrittenDtos = <String>{'reader_web_message_dto.dart'};
+const Set<String> _handWrittenDtos = <String>{'bridge_message_dto.dart'};
 
 final RegExp _comment = RegExp(r'//.*');
 
@@ -190,6 +191,6 @@ final RegExp _freezedFactory = RegExp(
 /// An annotation with its arguments, one level of nested parentheses deep.
 final RegExp _annotation = RegExp(r'@\w+(?:\((?:[^()]|\([^()]*\))*\))?');
 
-final RegExp _readerConverter = RegExp(r'@Reader\w+Converter\(\)');
+final RegExp _converter = RegExp(r'@\w+Converter\(\)');
 
 final RegExp _word = RegExp(r'[A-Za-z_]\w*');

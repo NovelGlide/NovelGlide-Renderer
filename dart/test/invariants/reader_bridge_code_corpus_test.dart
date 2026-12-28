@@ -4,43 +4,43 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_glide_renderer/src/column_layout/data/data_transfer_objects/column_layout_spread_mode_converter.dart';
+import 'package:novel_glide_renderer/src/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
+import 'package:novel_glide_renderer/src/highlight/data/data_transfer_objects/highlight_style_converter.dart';
 import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
+import 'package:novel_glide_renderer/src/lookup/data/data_transfer_objects/lookup_word_language_converter.dart';
+import 'package:novel_glide_renderer/src/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_cause_converter.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_highlight_style_converter.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_reading_aid_language_converter.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_spread_mode_converter.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_language_converter.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_zh_reading_mode_converter.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_spread_mode_enum.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language_enum.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/reading_aid/data/data_transfer_objects/reading_aid_language_converter.dart';
+import 'package:novel_glide_renderer/src/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
 import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_language_enum.dart';
+import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 
 import '../helpers/renderer_corpora.dart';
 
 void main() {
-  const ReaderZhReadingModeConverter zhReadingMode =
-      ReaderZhReadingModeConverter();
-  const ReaderReadingAidLanguageConverter readingAidLanguage =
-      ReaderReadingAidLanguageConverter();
-  const ReaderHighlightStyleConverter highlightStyle =
-      ReaderHighlightStyleConverter();
-  const ReaderSpreadModeConverter spreadMode = ReaderSpreadModeConverter();
+  const ReadingAidZhReadingModeConverter zhReadingMode =
+      ReadingAidZhReadingModeConverter();
+  const ReadingAidLanguageConverter readingAidLanguage =
+      ReadingAidLanguageConverter();
+  const HighlightStyleConverter highlightStyle = HighlightStyleConverter();
+  const ColumnLayoutSpreadModeConverter spreadMode =
+      ColumnLayoutSpreadModeConverter();
   const ReaderChapterLoadFailureCauseConverter failureCause =
       ReaderChapterLoadFailureCauseConverter();
-  const ReaderWordLanguageConverter wordLanguage =
-      ReaderWordLanguageConverter();
+  const LookupWordLanguageConverter wordLanguage =
+      LookupWordLanguageConverter();
 
   // The renderer compares these codes as literals of its own. The corpus is
   // the one list both suites read: this half pins the converters to it, and
   // the renderer's own tests feed the same codes to the branches that handle
   // them. The corpus is the renderer's vocabulary, so it names an enum
-  // without the `Reader` and `Enum` this package puts on it; the keys below are
+  // without the feature prefix and the `Enum` this package puts on it; the keys below are
   // the corpus's.
   group('shared corpus corpora/reader_bridge_codes/codes.json', () {
     final Map<String, List<Object?>> written = <String, List<Object?>>{
-      'ZhReadingMode': ReaderZhReadingModeEnum.values
+      'ZhReadingMode': ReadingAidZhReadingModeEnum.values
           .map(zhReadingMode.toJson)
           .toList(),
       'ReadingAidLanguage': ReadingAidLanguageEnum.values
@@ -49,11 +49,13 @@ void main() {
       'HighlightStyle': HighlightStyleEnum.values
           .map(highlightStyle.toJson)
           .toList(),
-      'SpreadMode': ReaderSpreadModeEnum.values.map(spreadMode.toJson).toList(),
+      'SpreadMode': ColumnLayoutSpreadModeEnum.values
+          .map(spreadMode.toJson)
+          .toList(),
       'ChapterLoadFailureCause': ReaderChapterLoadFailureCauseEnum.values
           .map(failureCause.toJson)
           .toList(),
-      'WordLanguage': ReaderWordLanguageEnum.values
+      'WordLanguage': LookupWordLanguageEnum.values
           .map(wordLanguage.toJson)
           .toList(),
     };
@@ -72,23 +74,26 @@ void main() {
       });
     }
 
-    test('names ReaderZhReadingModeEnum\'s "auto" as the only code Dart owns '
-        'and never sends', () {
-      expect(
-        <String, List<String>>{
-          for (final String enumName in fixture.keys)
-            enumName: _readStringsAt(fixture, enumName, 'neverSent'),
-        },
-        <String, List<String>>{
-          'ZhReadingMode': <String>['auto'],
-          'ReadingAidLanguage': <String>[],
-          'HighlightStyle': <String>[],
-          'SpreadMode': <String>[],
-          'ChapterLoadFailureCause': <String>[],
-          'WordLanguage': <String>[],
-        },
-      );
-    });
+    test(
+      'names ReadingAidZhReadingModeEnum\'s "auto" as the only code Dart owns '
+      'and never sends',
+      () {
+        expect(
+          <String, List<String>>{
+            for (final String enumName in fixture.keys)
+              enumName: _readStringsAt(fixture, enumName, 'neverSent'),
+          },
+          <String, List<String>>{
+            'ZhReadingMode': <String>['auto'],
+            'ReadingAidLanguage': <String>[],
+            'HighlightStyle': <String>[],
+            'SpreadMode': <String>[],
+            'ChapterLoadFailureCause': <String>[],
+            'WordLanguage': <String>[],
+          },
+        );
+      },
+    );
   });
 }
 

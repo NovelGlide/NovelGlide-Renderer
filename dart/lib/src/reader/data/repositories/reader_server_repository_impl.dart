@@ -116,8 +116,9 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   }
 
   /// Send a Chinese reading map as UTF-8 text — a committed build input bundled
-  /// under the renderer bundle's `dict/` (plain text, not gzipped like the kuromoji
-  /// files), fetched lazily per the active reading mode by `ReadingAidZhReadingFinder`.
+  /// under the renderer bundle's `dict/` (plain text, not gzipped like the
+  /// kuromoji files), fetched lazily per the active reading mode by
+  /// `ReadingAidZhReadingFinder`.
   Future<WebServerResponseEntity> _sendReadingMap(String fileName) async {
     return WebServerResponseEntity(
       body: await rootBundle.loadString('$_assetPrefix/dict/$fileName'),

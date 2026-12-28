@@ -1,12 +1,23 @@
+import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/column_layout/data/repositories/column_layout_repository_impl.dart';
+import 'package:novel_glide_renderer/src/footnote/data/repositories/footnote_repository_impl.dart';
+import 'package:novel_glide_renderer/src/highlight/data/repositories/highlight_repository_impl.dart';
+import 'package:novel_glide_renderer/src/image_tap/data/repositories/image_tap_repository_impl.dart';
 import 'package:novel_glide_renderer/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/lookup/data/repositories/lookup_repository_impl.dart';
+import 'package:novel_glide_renderer/src/nearby_page/data/repositories/nearby_page_snapshot_repository_impl.dart';
+import 'package:novel_glide_renderer/src/page_navigation/data/repositories/page_navigation_repository_impl.dart';
+import 'package:novel_glide_renderer/src/read_aloud/data/repositories/read_aloud_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_web_view_data_source_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_web_view_repository_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/repositories/reader_highlight_web_view_repository_impl.dart';
+import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_server_repository_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/repositories/reader_snapshot_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/reader/reader_bridge_bundle.dart';
+import 'package:novel_glide_renderer/src/reading_aid/data/repositories/reading_aid_repository_impl.dart';
+import 'package:novel_glide_renderer/src/reading_position/data/repositories/reading_position_repository_impl.dart';
+import 'package:novel_glide_renderer/src/search/data/repositories/search_repository_impl.dart';
+import 'package:novel_glide_renderer/src/text_mark/data/repositories/text_mark_repository_impl.dart';
+import 'package:novel_glide_renderer/src/text_style/data/repositories/text_style_repository_impl.dart';
 import 'package:novel_glide_renderer/src/web_server/data/data_sources/web_server_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/web_server/data/repositories/web_server_repository_impl.dart';
 import 'package:novel_glide_renderer/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source_impl.dart';
@@ -37,22 +48,38 @@ class ReaderBridgeFactory {
     // media-autoplay policy: the platform default (media needs a user
     // gesture) is the safer choice for untrusted EPUB content.
     final WebViewController controller = WebViewController();
-    final ReaderWebViewDataSourceImpl dataSource = ReaderWebViewDataSourceImpl(
+    final BridgeWebViewDataSourceImpl dataSource = BridgeWebViewDataSourceImpl(
       controller,
-      _snapshotDataSource,
       _webViewSettingsDataSource,
     );
+    final ColumnLayoutRepositoryImpl columnLayoutRepository =
+        ColumnLayoutRepositoryImpl(dataSource);
+    // Every repository wraps the same data source, so they share one WebView
+    // channel.
     return ReaderBridgeBundle(
       webViewController: controller,
-      coreRepository: ReaderCoreWebViewRepositoryImpl(
+      coreRepository: ReaderCoreRepositoryImpl(
         controller,
         dataSource,
         _serverRepository,
+        columnLayoutRepository,
       ),
-      // The highlight and snapshot repositories wrap the same data source, so
-      // they share the core repository's WebView channel.
-      highlightRepository: ReaderHighlightWebViewRepositoryImpl(dataSource),
-      snapshotRepository: ReaderSnapshotRepositoryImpl(dataSource),
+      columnLayoutRepository: columnLayoutRepository,
+      pageNavigationRepository: PageNavigationRepositoryImpl(dataSource),
+      readingPositionRepository: ReadingPositionRepositoryImpl(dataSource),
+      textStyleRepository: TextStyleRepositoryImpl(dataSource),
+      textMarkRepository: TextMarkRepositoryImpl(dataSource),
+      readingAidRepository: ReadingAidRepositoryImpl(dataSource),
+      searchRepository: SearchRepositoryImpl(dataSource),
+      lookupRepository: LookupRepositoryImpl(dataSource),
+      highlightRepository: HighlightRepositoryImpl(dataSource),
+      footnoteRepository: FootnoteRepositoryImpl(dataSource),
+      imageTapRepository: ImageTapRepositoryImpl(dataSource),
+      readAloudRepository: ReadAloudRepositoryImpl(dataSource),
+      snapshotRepository: NearbyPageSnapshotRepositoryImpl(
+        dataSource,
+        _snapshotDataSource,
+      ),
     );
   }
 }

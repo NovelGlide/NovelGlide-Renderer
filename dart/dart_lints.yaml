@@ -74,7 +74,7 @@ options:
   domain_exception_extends_app_exception:
     featureRoots: [lib/src]
     # The package cannot use an app's exception base; this is its own.
-    baseClasses: [ReaderException]
+    baseClasses: [BridgeException]
   domain_pure_dart_imports:
     featureRoots: [lib/src]
 
@@ -113,8 +113,10 @@ options:
       - test/**
   restrict_import_targets:
     capsules: [lib/src/*]
-    # The first entry that matches a file decides. `epub_cfi`, `highlight` and
-    # `reading_aid` hold values any feature may use.
+    # The first entry that matches a file decides. Imports go one way: `reader`
+    # opens the book and may use a feature, a feature may use `bridge`, and no
+    # feature uses another. `epub_cfi` and `ruby` hold values any of them may
+    # use.
     boundaries:
       - from: lib/novel_glide_renderer.dart
         to:
@@ -124,33 +126,48 @@ options:
           - lib/src/reader/data/data_sources/reader_book_entry_data_source.dart
       - from: lib/src/reader/*.dart
         to: ["lib/src/**"]
+      - from: lib/src/bridge/data/data_sources/*.dart
+        to:
+          - "<capsule>/data/**"
+          - lib/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart
+      - from: lib/src/reader/domain/**
+        to:
+          - "<capsule>/domain/**"
+          - lib/src/bridge/domain/**
+          - lib/src/{column_layout,epub_cfi}/domain/entities/**
+      - from: lib/src/reader/data/**
+        to:
+          - "<capsule>/{data,domain}/**"
+          - lib/src/bridge/{data,domain}/**
+          - lib/src/{column_layout,epub_cfi,web_server}/domain/**
+      - from: lib/src/nearby_page/data/repositories/*.dart
+        to:
+          - "<capsule>/{data,domain}/**"
+          - lib/src/bridge/{data,domain}/**
+          - lib/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart
       - from: lib/src/*/domain/{entities,exceptions}/**
         to:
           - "<capsule>/domain/{entities,exceptions}/**"
-          - lib/src/{epub_cfi,highlight,reading_aid}/domain/**
+          - lib/src/bridge/domain/exceptions/**
+          - lib/src/{epub_cfi,ruby}/domain/entities/**
       - from: lib/src/*/domain/**
         to:
           - "<capsule>/domain/**"
-          - lib/src/{epub_cfi,highlight,reading_aid}/domain/**
+          - lib/src/bridge/domain/exceptions/**
+          - lib/src/{epub_cfi,ruby}/domain/entities/**
       - from: lib/src/*/data/data_transfer_objects/**
         to:
           - "<capsule>/data/data_transfer_objects/**"
           - "<capsule>/domain/**"
-          - lib/src/{epub_cfi,highlight,reading_aid}/domain/**
-      - from: lib/src/reader/data/data_sources/*.dart
-        to:
-          - "<capsule>/data/{data_sources,data_transfer_objects}/**"
-          - "<capsule>/domain/**"
-          - lib/src/{epub_cfi,highlight,reading_aid}/domain/**
-          - lib/src/{ios_web_view_settings,web_view_snapshot}/data/data_sources/*_data_source.dart
-      - from: lib/src/reader/data/**
-        to:
-          - "<capsule>/{data,domain}/**"
-          - lib/src/{epub_cfi,highlight,reading_aid,web_server}/domain/**
+          - lib/src/bridge/data/data_transfer_objects/**
+          - lib/src/bridge/domain/exceptions/**
+          - lib/src/ruby/data/data_transfer_objects/**
+          - lib/src/{epub_cfi,ruby}/domain/**
       - from: lib/src/*/data/**
         to:
           - "<capsule>/{data,domain}/**"
-          - lib/src/{epub_cfi,highlight,reading_aid}/domain/**
+          - lib/src/bridge/{data,domain}/**
+          - lib/src/epub_cfi/domain/entities/**
 
   avoid_hardcoded_color:
     # Colour is theme-driven in a widget layer, and this package has none: the

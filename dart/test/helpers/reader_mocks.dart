@@ -1,22 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
+import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_web_view_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_failed_dto.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
-import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_snapshot_repository.dart';
 import 'package:novel_glide_renderer/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart';
 
 // A mock of an interface that exposes a Stream or a Listenable is a class that
@@ -27,196 +16,63 @@ abstract class _StreamlessSurface {}
 
 class _StreamlessMockProxy extends Mock implements _StreamlessSurface {}
 
-class MockReaderWebViewDataSource extends _StreamlessMockProxy
-    implements ReaderWebViewDataSource {
-  /// The renderer's bootstrap-ready signal (replaces the retired
-  /// `onPageFinished` gate) — broadcast, not a completer, because a page
-  /// reload re-fires it and must re-bootstrap.
-  final StreamController<void> onReadyController =
-      StreamController<void>.broadcast();
-  final StreamController<ReaderSetStateEntity> onSetStateController =
-      StreamController<ReaderSetStateEntity>.broadcast();
-
-  /// The renderer's section-in-view push.
-  final StreamController<String> onNarrationCurrentSectionController =
-      StreamController<String>.broadcast();
-
-  /// The renderer's once-per-book-open TOC push (sectionHref → chapter title).
-  final StreamController<Map<String, String>> onChapterTitlesController =
-      StreamController<Map<String, String>>.broadcast();
-
-  final StreamController<String> onNavigationLandedController =
-      StreamController<String>.broadcast();
-  final StreamController<ReaderReadAloudPageTurnsDto>
-  onReadAloudPageTurnsController =
-      StreamController<ReaderReadAloudPageTurnsDto>.broadcast();
-  final StreamController<ReaderReadAloudSentencesDto>
-  onReadAloudSentencesController =
-      StreamController<ReaderReadAloudSentencesDto>.broadcast();
-  final StreamController<ReaderReadAloudSentenceBeforeDto>
-  onReadAloudSentenceBeforeController =
-      StreamController<ReaderReadAloudSentenceBeforeDto>.broadcast();
-  final StreamController<ReaderReadAloudElementRangesDto>
-  onReadAloudElementRangesController =
-      StreamController<ReaderReadAloudElementRangesDto>.broadcast();
-  final StreamController<ReaderReadAloudOffsetInRangeDto>
-  onReadAloudOffsetInRangeController =
-      StreamController<ReaderReadAloudOffsetInRangeDto>.broadcast();
-  final StreamController<ReaderReadAloudSentencesFailedDto>
-  onReadAloudSentencesFailedController =
-      StreamController<ReaderReadAloudSentencesFailedDto>.broadcast();
-  final StreamController<List<ReaderSearchResultEntity>>
-  onSetSearchResultListController =
-      StreamController<List<ReaderSearchResultEntity>>.broadcast();
-  final StreamController<void> onSearchFailedController =
-      StreamController<void>.broadcast();
-  final StreamController<String> onImageClickController =
-      StreamController<String>.broadcast();
-  final StreamController<bool> onSetWritingModeController =
-      StreamController<bool>.broadcast();
-  final StreamController<ReaderTextSelectionEntity> onTextSelectedController =
-      StreamController<ReaderTextSelectionEntity>.broadcast();
-  final StreamController<String> onHighlightTappedController =
-      StreamController<String>.broadcast();
-  final StreamController<void> onTappedOutsideHighlightsController =
-      StreamController<void>.broadcast();
-  final StreamController<void> onSelectionDismissedController =
-      StreamController<void>.broadcast();
-  final StreamController<String> onFootnoteClickController =
-      StreamController<String>.broadcast();
-  final StreamController<ReaderFootnoteEntity> onFootnoteContentController =
-      StreamController<ReaderFootnoteEntity>.broadcast();
-  final StreamController<String> onFootnoteContentFailedController =
-      StreamController<String>.broadcast();
-  final StreamController<void> onReadingAidErrorController =
-      StreamController<void>.broadcast();
-  final StreamController<void> onNavigationFailedController =
-      StreamController<void>.broadcast();
-  final StreamController<void> onJumpStartedController =
-      StreamController<void>.broadcast();
-  final StreamController<void> onJumpEndedController =
-      StreamController<void>.broadcast();
-  final StreamController<ReaderChapterLoadFailureCauseEnum>
-  onChapterLoadFailedController =
-      StreamController<ReaderChapterLoadFailureCauseEnum>.broadcast();
-  final StreamController<ReaderWordTappedEntity> onWordTappedController =
-      StreamController<ReaderWordTappedEntity>.broadcast();
-  final StreamController<void> onLookupDismissRequestedController =
+/// The bridge with the renderer played by the test: [addMessage] is a message
+/// from the page, and `verify(() => dataSource.send(…))` reads what went to it.
+class MockBridgeWebViewDataSource extends _StreamlessMockProxy
+    implements BridgeWebViewDataSource {
+  final StreamController<BridgeMessageDto> _messageController =
+      StreamController<BridgeMessageDto>.broadcast();
+  final StreamController<void> _pageGoneController =
       StreamController<void>.broadcast();
 
-  @override
-  Stream<void> get onReady => onReadyController.stream;
+  /// How many subscriptions to [onMessage] are open.
+  int listenerCount = 0;
 
   @override
-  Stream<ReaderSetStateEntity> get onSetState => onSetStateController.stream;
+  bool isDisposed = false;
 
   @override
-  Stream<String> get onNavigationLanded => onNavigationLandedController.stream;
+  Stream<BridgeMessageDto> get onMessage => Stream<BridgeMessageDto>.multi((
+    MultiStreamController<BridgeMessageDto> listener,
+  ) {
+    listenerCount++;
+    final StreamSubscription<BridgeMessageDto> subscription = _messageController
+        .stream
+        .listen(listener.addSync, onDone: listener.closeSync);
+    listener.onCancel = () {
+      listenerCount--;
+      return subscription.cancel();
+    };
+  }, isBroadcast: true);
 
   @override
-  Stream<ReaderReadAloudPageTurnsDto> get onReadAloudPageTurns =>
-      onReadAloudPageTurnsController.stream;
+  Stream<void> get onPageGone => _pageGoneController.stream;
 
-  @override
-  Stream<ReaderReadAloudSentencesDto> get onReadAloudSentences =>
-      onReadAloudSentencesController.stream;
+  /// Sends a message from the page. [data] goes through JSON, as it does on
+  /// the real channel.
+  void addMessage(String route, [Object? data]) {
+    _messageController.add(
+      BridgeMessageDto(route: route, data: jsonDecode(jsonEncode(data))),
+    );
+  }
 
-  @override
-  Stream<ReaderReadAloudSentenceBeforeDto> get onReadAloudSentenceBefore =>
-      onReadAloudSentenceBeforeController.stream;
+  /// Tells that the page is gone, as a reload does.
+  void addPageGone() => _pageGoneController.add(null);
 
-  @override
-  Stream<ReaderReadAloudElementRangesDto> get onReadAloudElementRanges =>
-      onReadAloudElementRangesController.stream;
-
-  @override
-  Stream<ReaderReadAloudOffsetInRangeDto> get onReadAloudOffsetInRange =>
-      onReadAloudOffsetInRangeController.stream;
-
-  @override
-  Stream<ReaderReadAloudSentencesFailedDto> get onReadAloudSentencesFailed =>
-      onReadAloudSentencesFailedController.stream;
-
-  @override
-  Stream<String> get onNarrationCurrentSection =>
-      onNarrationCurrentSectionController.stream;
-
-  @override
-  Stream<Map<String, String>> get onChapterTitles =>
-      onChapterTitlesController.stream;
-
-  @override
-  Stream<List<ReaderSearchResultEntity>> get onSetSearchResultList =>
-      onSetSearchResultListController.stream;
-
-  @override
-  Stream<void> get onSearchFailed => onSearchFailedController.stream;
-
-  @override
-  Stream<String> get onImageClick => onImageClickController.stream;
-
-  @override
-  Stream<bool> get onSetWritingMode => onSetWritingModeController.stream;
-
-  @override
-  Stream<ReaderTextSelectionEntity> get onTextSelected =>
-      onTextSelectedController.stream;
-
-  @override
-  Stream<String> get onHighlightTapped => onHighlightTappedController.stream;
-
-  @override
-  Stream<void> get onTappedOutsideHighlights =>
-      onTappedOutsideHighlightsController.stream;
-
-  @override
-  Stream<void> get onSelectionDismissed =>
-      onSelectionDismissedController.stream;
-
-  @override
-  Stream<String> get onFootnoteClick => onFootnoteClickController.stream;
-
-  @override
-  Stream<void> get onReadingAidError => onReadingAidErrorController.stream;
-
-  @override
-  Stream<void> get onNavigationFailed => onNavigationFailedController.stream;
-
-  @override
-  Stream<void> get onJumpStarted => onJumpStartedController.stream;
-
-  @override
-  Stream<void> get onJumpEnded => onJumpEndedController.stream;
-
-  @override
-  Stream<ReaderChapterLoadFailureCauseEnum> get onChapterLoadFailed =>
-      onChapterLoadFailedController.stream;
-
-  @override
-  Stream<ReaderWordTappedEntity> get onWordTapped =>
-      onWordTappedController.stream;
-
-  @override
-  Stream<void> get onLookupDismissRequested =>
-      onLookupDismissRequestedController.stream;
-
-  @override
-  Stream<ReaderFootnoteEntity> get onFootnoteContent =>
-      onFootnoteContentController.stream;
-
-  @override
-  Stream<String> get onFootnoteContentFailed =>
-      onFootnoteContentFailedController.stream;
+  /// Ends every stream, as the reader closing does.
+  Future<void> closeReader() async {
+    isDisposed = true;
+    addPageGone();
+    await _pageGoneController.close();
+    await _messageController.close();
+  }
 }
 
-// `ReaderServerRepository`, `ReaderSnapshotRepository` and the iOS data
-// sources are narrow Future-returning interfaces with no Stream or Listenable
-// surface, so a plain `Mock` is enough.
+// `ReaderServerRepository` and the platform data sources are narrow
+// Future-returning interfaces with no Stream or Listenable surface, so a plain
+// `Mock` is enough.
 class MockReaderServerRepository extends Mock
     implements ReaderServerRepository {}
-
-class MockReaderSnapshotRepository extends Mock
-    implements ReaderSnapshotRepository {}
 
 class MockWebViewSnapshotDataSource extends Mock
     implements WebViewSnapshotDataSource {}
