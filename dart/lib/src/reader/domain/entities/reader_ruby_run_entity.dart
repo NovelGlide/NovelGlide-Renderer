@@ -1,10 +1,10 @@
 import 'package:equatable/equatable.dart';
 
-/// One run of a ruby annotation on a tapped word: a segment of the word's
-/// surface and the reading that annotates it.
+/// One run of ruby text, in a tapped word or a footnote: a segment of the
+/// text and the reading that annotates it.
 ///
-/// An empty [reading] means the segment carries no annotation (kana annotates
-/// itself).
+/// An empty [reading] means the segment carries no annotation (a word's kana
+/// annotates itself).
 class ReaderRubyRunEntity extends Equatable {
   const ReaderRubyRunEntity({required this.text, required this.reading});
 

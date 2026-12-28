@@ -1208,7 +1208,7 @@ describe('the reader page moves with preloaded sections', () => {
         expect(listSentSince(from).filter(([route]) => route === 'footnoteClick' || route === 'footnoteContent'))
             .toEqual([
                 ['footnoteClick', { href: noteHref }],
-                ['footnoteContent', { href: noteHref, text: 'Section 6, page 2.', isTargetOnPage: true }],
+                ['footnoteContent', { href: noteHref, runs: [{ text: 'Section 6, page 2.', reading: null }], isTargetOnPage: true }],
             ]);
         expect(navigationLandedSince(from)).toEqual([]);
     });

@@ -198,8 +198,29 @@ function listMessages(route: string): unknown[] {
 /** The data of a `footnoteContent` message. */
 interface FootnoteContentMessage {
     href: string;
-    text: string;
+    runs: FootnoteRunMessage[];
     isTargetOnPage: boolean;
+}
+
+/** One run of a `footnoteContent` message. */
+interface FootnoteRunMessage {
+    text: string;
+    reading: string | null;
+}
+
+/** The runs of a one-line note with no ruby. */
+function buildPlainRuns(text: string): FootnoteRunMessage[] {
+    return [{ text, reading: null }];
+}
+
+/** Runs written as `[text, reading]` pairs. */
+function buildRuns(...pairs: Array<[string, string | null]>): FootnoteRunMessage[] {
+    return pairs.map(([text, reading]) => ({ text, reading }));
+}
+
+/** The text of [runs] without their readings. */
+function joinRunTexts(runs: FootnoteRunMessage[]): string {
+    return runs.map((run) => run.text).join('');
 }
 
 function listFootnoteContents(): unknown[] {
@@ -371,7 +392,7 @@ describe('FootnoteService', () => {
                 '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it('a target marked as a footnote in a fixed-layout book is on the page: no stylesheet hides it there', async () => {
@@ -379,7 +400,7 @@ describe('FootnoteService', () => {
                 '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
             ), true);
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it.each([
@@ -390,7 +411,7 @@ describe('FootnoteService', () => {
                 '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
             ), true, () => index);
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it('a target marked with a plain epub:type="footnote", its section parsed as HTML: not on the page', async () => {
@@ -398,7 +419,7 @@ describe('FootnoteService', () => {
                 '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it('a target marked only role="doc-footnote": not on the page', async () => {
@@ -406,7 +427,7 @@ describe('FootnoteService', () => {
                 '<aside role="doc-footnote" id="fn1"><p>The note.</p></aside>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it('a target whose ancestor is marked as a footnote: not on the page', async () => {
@@ -414,7 +435,7 @@ describe('FootnoteService', () => {
                 '<div epub:type="footnote"><section><p id="fn1">The note.</p></section></div>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });
 
         it.each([
@@ -424,13 +445,13 @@ describe('FootnoteService', () => {
         ])('a target marked %s is on the page', async (_label, notes) => {
             const sent = await openNote(async () => buildXhtml(notes));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('a target with no marker is on the page', async () => {
             const sent = await openNote(async () => buildXhtml('<p id="fn1">The note.</p>'));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('a target in a container marked only epub:type="footnotes" is on the page', async () => {
@@ -438,7 +459,7 @@ describe('FootnoteService', () => {
                 '<section epub:type="footnotes"><p id="fn1">The note.</p></section>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('a target that is itself <a epub:type="noteref footnote"> is on the page', async () => {
@@ -446,13 +467,13 @@ describe('FootnoteService', () => {
                 '<p>Back<a epub:type="noteref footnote" id="fn1" href="ch1.xhtml#r1">1</a></p>',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('the target is not in its section: treated as on the page', async () => {
             const sent = await openNote(async () => buildXhtml('<p id="other">Elsewhere.</p>'));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('the section fails to load, so it parses as the loader\'s blank page: treated as on the page', async () => {
@@ -463,7 +484,7 @@ describe('FootnoteService', () => {
                 'application/xhtml+xml',
             ));
 
-            expect(sent).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
         it('an href with no fragment names no target, and the section start it leads to is on the page', async () => {
@@ -477,7 +498,7 @@ describe('FootnoteService', () => {
             render('notes.xhtml', 'The note.');
             await flush();
 
-            expect(listFootnoteContents()).toEqual([{ text: 'The note.', href: 'notes.xhtml', isTargetOnPage: true }]);
+            expect(listFootnoteContents()).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml', isTargetOnPage: true }]);
         });
 
         it('two notes rendered close together, the first one\'s lookup ending last: both are sent, each with its own href', async () => {
@@ -499,8 +520,8 @@ describe('FootnoteService', () => {
             await flush();
 
             expect(listFootnoteContents()).toEqual([
-                { text: 'Two.', href: 'notes.xhtml#fn2', isTargetOnPage: true },
-                { text: 'One.', href: 'notes.xhtml#fn1', isTargetOnPage: false },
+                { runs: buildPlainRuns('Two.'), href: 'notes.xhtml#fn2', isTargetOnPage: true },
+                { runs: buildPlainRuns('One.'), href: 'notes.xhtml#fn1', isTargetOnPage: false },
             ]);
         });
 
@@ -564,7 +585,7 @@ describe('FootnoteService', () => {
                 await renderSpread(() => ({ index: 5 }));
 
                 expect(listFootnoteContents()).toEqual([
-                    { text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true },
+                    { runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true },
                 ]);
             });
 
@@ -572,7 +593,7 @@ describe('FootnoteService', () => {
                 await renderSpread(() => undefined);
 
                 expect(listFootnoteContents()).toEqual([
-                    { text: 'The neighbour page.', href: 'notes.xhtml#fn1', isTargetOnPage: true },
+                    { runs: buildPlainRuns('The neighbour page.'), href: 'notes.xhtml#fn1', isTargetOnPage: true },
                 ]);
             });
         });
@@ -649,24 +670,27 @@ describe('FootnoteService', () => {
             render('notes.xhtml#fn1', 'The note.');
             await flush();
 
-            expect(listFootnoteContents()).toEqual([{ text: 'The note.', href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
+            expect(listFootnoteContents()).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
     });
 
+    /**
+     * Fires foliate's `render` for `notes.xhtml#fn1` with a temporary view
+     * holding [doc], the note foliate extracted; returns the runs of each
+     * footnoteContent sent.
+     */
+    async function readRenderedRunsOf(doc: Document): Promise<FootnoteRunMessage[][]> {
+        const service = buildFootnoteService();
+        service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
+        fireRender('notes.xhtml#fn1', findTempViewOf(() => [new FakeLoadedContent(doc, 0)]));
+        await flush();
+        return listFootnoteContents().map((sent) => (sent as FootnoteContentMessage).runs);
+    }
+
     describe('footnoteContent: the note\'s text as the page lays it out', () => {
-        /**
-         * Fires foliate's `render` for `notes.xhtml#fn1` with a temporary view
-         * whose body holds [bodyXhtml], the note foliate extracted; returns the
-         * text of each footnoteContent sent.
-         */
         async function readRenderedText(bodyXhtml: string): Promise<string[]> {
-            const service = buildFootnoteService();
-            service.attachToView(findViewOf(buildBookOf(async () => buildXhtml('<p id="fn1">x</p>'))));
-            const doc = buildXhtml(bodyXhtml);
-            fireRender('notes.xhtml#fn1', findTempViewOf(() => [new FakeLoadedContent(doc, 0)]));
-            await flush();
-            return listFootnoteContents().map((sent) => (sent as FootnoteContentMessage).text);
+            return (await readRenderedRunsOf(buildXhtml(bodyXhtml))).map(joinRunTexts);
         }
 
         it('the source\'s line breaks and indentation inside a paragraph read as single spaces', async () => {
@@ -743,6 +767,91 @@ describe('FootnoteService', () => {
             expect(text).toEqual([]);
             expect(listMessages('footnoteContentFailed')).toEqual([{ href: 'notes.xhtml#fn1' }]);
             expect(warn).toHaveBeenCalledWith('[Footnote] render: empty text, not sending');
+        });
+    });
+
+    describe('footnoteContent: the runs and the readings over them', () => {
+        it.each<[string, string, Array<[string, string | null]>]>([
+            ['ruby inside a sentence', '<p>これは<ruby>漢字<rt>かんじ</rt></ruby>です。</p>',
+                [['これは', null], ['漢字', 'かんじ'], ['です。', null]]],
+            ['two readings in one ruby', '<p><ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby></p>',
+                [['漢', 'かん'], ['字', 'じ']]],
+            ['rp is dropped', '<p><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby></p>', [['漢字', 'かんじ']]],
+            ['rtc is a reading', '<p><ruby>漢字<rtc>かんじ</rtc></ruby></p>', [['漢字', 'かんじ']]],
+            ['rt inside rtc', '<p><ruby>漢字<rtc><rt>かんじ</rt></rtc></ruby></p>', [['漢字', 'かんじ']]],
+            ['two bases, then two readings', '<p><ruby><rb>漢</rb><rb>字</rb><rt>かん</rt><rt>じ</rt></ruby></p>',
+                [['漢字', 'かんじ']]],
+            ['an empty rt ends its text with no reading',
+                '<p><ruby>取<rt>と</rt>り<rt></rt>扱<rt>あつか</rt>い<rt></rt></ruby></p>',
+                [['取', 'と'], ['り', null], ['扱', 'あつか'], ['い', null]]],
+            ['an rt before its ruby\'s text is dropped', '<p><ruby><rt>かん</rt>漢</ruby></p>', [['漢', null]]],
+            ['text before the ruby does not take its rt', '<p>前<ruby><rt>まえ</rt>後</ruby></p>', [['前', null], ['後', null]]],
+            ['an earlier ruby does not take a later one\'s rt',
+                '<p><ruby>漢<rt>かん</rt></ruby><ruby><rt>じ</rt></ruby></p>', [['漢', 'かん']]],
+            ['an earlier block does not take the rt', '<p>前</p><p><ruby><rt>まえ</rt>後</ruby></p>',
+                [['前', null], ['\n', null], ['後', null]]],
+            ['a second rt after a space goes over the same text',
+                '<p><ruby>漢字<rt>かんじ</rt> <rt>カンジ</rt></ruby></p>', [['漢字', 'かんじカンジ']]],
+            ['blank text between base and rt, in the source', '<p><ruby>漢字 \n <rt>かんじ</rt></ruby></p>',
+                [['漢字', 'かんじ']]],
+            ['blank text between an rb and its rt', '<p><ruby><rb>漢字</rb> <rt>かんじ</rt></ruby></p>',
+                [['漢字', 'かんじ']]],
+            ['reading whitespace collapses and is trimmed', '<p><ruby>漢字<rt> \n かん \t\n じ </rt></ruby></p>',
+                [['漢字', 'かん じ']]],
+            ['a blank reading is none', '<p><ruby>漢字<rt> \n </rt></ruby></p>', [['漢字', null]]],
+            ['a reading split over elements', '<p><ruby>漢字<rt>か<span>ん</span>じ</rt></ruby></p>',
+                [['漢字', 'かんじ']]],
+            ['spaces at a line\'s ends around a ruby', '<p> <ruby> 漢<rt>かん</rt> </ruby> </p>', [['漢', 'かん']]],
+            ['two paragraphs', '<p>One.</p>\n<p>Two.</p>', [['One.', null], ['\n', null], ['Two.', null]]],
+            ['a br', '<p>One.<br/>Two.</p>', [['One.', null], ['\n', null], ['Two.', null]]],
+            ['a pre\'s line break', '<pre>One.\nTwo.</pre>', [['One.\nTwo.', null]]],
+            ['a reading never starts a line', '<p>前</p><p><ruby>漢<rt>かん</rt></ruby></p>',
+                [['前', null], ['\n', null], ['漢', 'かん']]],
+            ['inline elements stay in one run', '<p>Lead <em>in</em> tail</p>', [['Lead in tail', null]]],
+        ])('%s', async (_label, bodyXhtml, expected) => {
+            const sent = await readRenderedRunsOf(buildXhtml(bodyXhtml));
+
+            expect(sent).toEqual([buildRuns(...expected)]);
+        });
+
+        it('a section parsed as HTML carries the reading too', async () => {
+            const sent = await readRenderedRunsOf(buildHtml('<p><ruby>漢字<rt>かんじ</rt></ruby></p>'));
+
+            expect(sent).toEqual([buildRuns(['漢字', 'かんじ'])]);
+        });
+
+        it.each([
+            ['around a ruby, inside and out', '<p>a <ruby> 漢<rt>かん</rt> </ruby> b</p>', 'a 漢 b'],
+            ['between base and rt, with text after', '<p><ruby>漢 <rt>かん</rt></ruby> b</p>', '漢 b'],
+        ])('whitespace %s collapses across runs, and no run is empty', async (_label, bodyXhtml, text) => {
+            const [runs] = await readRenderedRunsOf(buildXhtml(bodyXhtml));
+
+            expect(joinRunTexts(runs)).toBe(text);
+            expect(runs.filter((run) => run.text === '')).toEqual([]);
+            expect(runs.filter((run) => run.reading !== null).map((run) => [run.text.trim(), run.reading]))
+                .toEqual([['漢', 'かん']]);
+        });
+
+        it('a <br> inside an rt does not break the line', async () => {
+            const [runs] = await readRenderedRunsOf(buildXhtml('<p><ruby>漢字<rt>かん<br/>じ</rt></ruby>です</p>'));
+
+            expect(joinRunTexts(runs)).toBe('漢字です');
+        });
+
+        it.each([
+            ['only a reading', '<p><ruby><rt>かん</rt></ruby></p>'],
+            ['a blank base under a reading', '<p><ruby> <rt>かん</rt></ruby></p>'],
+        ])('a note with %s has no visible text: one footnoteContentFailed, no footnoteContent', async (_label, bodyXhtml) => {
+            const sent = await readRenderedRunsOf(buildXhtml(bodyXhtml));
+
+            expect(sent).toEqual([]);
+            expect(listMessages('footnoteContentFailed')).toEqual([{ href: 'notes.xhtml#fn1' }]);
+        });
+
+        it('the log\'s textLength counts the text and line breaks, not the readings', async () => {
+            await readRenderedRunsOf(buildXhtml('<p>これは<ruby>漢字<rt>かんじ</rt></ruby></p><p>a</p>'));
+
+            expect(log).toHaveBeenCalledWith('[Footnote] render: href=notes.xhtml#fn1, textLength=7');
         });
     });
 

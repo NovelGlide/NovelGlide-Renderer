@@ -7,6 +7,7 @@ import type { FoliateBook } from '../../../../core/foliate/types/FoliateBook';
 import type { FoliateFootnoteBeforeRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteBeforeRenderDetail';
 import type { FoliateFootnoteRenderDetail } from '../../../../core/foliate/types/FoliateFootnoteRenderDetail';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
+import { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { FootnoteTextLineEntity } from '../../domain/entities/FootnoteTextLineEntity';
 import type { FootnoteNoteListener } from '../../domain/repositories/FootnoteNoteListener';
 import type { FootnoteNoteRepository } from '../../domain/repositories/FootnoteNoteRepository';
@@ -48,15 +49,15 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
     private _readRenderedNote(e: Event, listener: FootnoteNoteListener): void {
         // foliate's `render` carries the href of the note it rendered.
         const { href, view } = (e as CustomEvent<FoliateFootnoteRenderDetail>).detail;
-        let text: string;
+        let runs: readonly ReadingAidFuriganaRunEntity[];
         try {
-            text = this._readNote(view, href);
+            runs = this._readNote(view, href);
         } catch (err: unknown) {
             listener.onNoteReadFailed(href, err);
             this._removeLater(view);
             return;
         }
-        listener.onNoteReadAsync(href, text)
+        listener.onNoteReadAsync(href, runs)
             .finally(() => this._removeLater(view))
             .catch((error: unknown) => {
                 console.warn('Handling a read note failed', error);
@@ -72,12 +73,12 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
      * TypeError. The note's section is the one it sits in: a fixed-layout
      * spread holds a second page beside it, which may come first.
      */
-    private _readNote(view: View, href: string): string {
+    private _readNote(view: View, href: string): readonly ReadingAidFuriganaRunEntity[] {
         const sectionIndex = view.resolveNavigation(href)?.index;
         const contents = view.renderer.getContents();
         const content = contents.find((each) => each.index === sectionIndex) ?? contents[0];
         const { doc } = content as FoliateLoadedContent;
-        return this._readLaidOutText(doc.body);
+        return this._readTextRuns(doc.body);
     }
 
     /**
@@ -96,8 +97,12 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
      * lines are dropped. Not `innerText`: the note's view is hidden, so its
      * document is never laid out. Every text node is kept, footnote bodies
      * included, which `BookTextBlockDataSource.collect` leaves out of the read text.
+     *
+     * The book's own ruby stays over its text: each `rt` goes with the text
+     * before it in its `ruby`, as the page draws it, and the `rp` brackets,
+     * meant for a reader that draws no ruby, are dropped.
      */
-    private _readLaidOutText(body: HTMLElement): string {
+    private _readTextRuns(body: HTMLElement): readonly ReadingAidFuriganaRunEntity[] {
         const lines: FootnoteTextLineEntity[] = [];
         // The open line; null before the first text, after a `<br>` and at a
         // new block, so the next text opens a line.
@@ -108,7 +113,13 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
             NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
         );
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if (node.nodeType === Node.TEXT_NODE) {
+            const isReading = this._bookTextBlockDataSource.isUnderRubyReading(node);
+            if (node.nodeType === Node.TEXT_NODE && isReading) {
+                // A reading is no text of the line, so it opens none.
+                if (node.parentElement!.closest('rp') === null) {
+                    line?.appendReading((node as Text).data);
+                }
+            } else if (node.nodeType === Node.TEXT_NODE) {
                 const text = node as Text;
                 const container = this._bookTextBlockDataSource.findContainer(text);
                 if (container !== block) {
@@ -125,10 +136,19 @@ export class FootnoteNoteRepositoryImpl implements FootnoteNoteRepository {
                 } else {
                     line.appendCollapsible(text.data);
                 }
+            } else if (isReading) {
+                line?.endRun();
+            } else if ((node as Element).localName === 'ruby') {
+                line?.startRuby();
             } else if ((node as Element).localName === 'br') {
                 line = null;
             }
         }
-        return lines.map((each) => each.text).filter((each) => each.trim() !== '').join('\n');
+        return lines
+            .map((each) => each.runs)
+            .filter((runs) => runs.some((run) => run.text.trim() !== ''))
+            .flatMap((runs, index) => (index === 0
+                ? runs
+                : [new ReadingAidFuriganaRunEntity('\n', null), ...runs]));
     }
 }
