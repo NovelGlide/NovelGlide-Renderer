@@ -34,6 +34,7 @@ import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
 import { firePointer } from '../support/FirePointer';
+import { FakeReadingDictionaries, PINYIN_FINDER_PATHS } from '../support/FakeReadingDictionaries';
 import { waitUntilAsync } from '../support/WaitUntil';
 
 /**
@@ -406,6 +407,18 @@ describe('AppContainer', () => {
             'foliateBlobDataSource.install',
             'foliateBlobDataSource.installIframeSrcdocPolyfill',
         ]));
+    });
+
+    it('the pinyin Finder loads the two pinyin tables, and no variant characters', async () => {
+        const { container } = startPage();
+        const dictionaries = new FakeReadingDictionaries();
+        dictionaries.install();
+        PINYIN_FINDER_PATHS.forEach((path) => dictionaries.serveTable(path, ''));
+
+        await container.resolve('readingAidPinyinReadingFinder').loadTableAsync();
+        dictionaries.restore();
+
+        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
     });
 
     it('the bridge is built once', () => {

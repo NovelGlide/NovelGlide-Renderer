@@ -70,11 +70,8 @@ export class ReadingAidZhWordMatcher {
     ): ReadingAidZhTableEntity {
         const prefixes = new Set<string>();
         for (const surface of readings.keys()) {
-            // From the longest down: when one is there, so are the shorter ones.
-            let prefix = surface;
-            while (prefix !== '' && !prefixes.has(prefix)) {
-                prefixes.add(prefix);
-                prefix = prefix.slice(0, -1);
+            for (let end = 1; end <= surface.length; end += 1) {
+                prefixes.add(surface.slice(0, end));
             }
         }
         return new ReadingAidZhTableEntity(readings, readAloud, prefixes);
@@ -174,9 +171,9 @@ export class ReadingAidZhWordMatcher {
             return [];
         }
         const standardKeys = this._listStandardKeys(table, variants, word);
-        return standardKeys.length === 0 && word.length === 1
-            ? this._readingAidZhVariantMapper.listCharSpellings(variants, word).slice(1)
-            : standardKeys;
+        return standardKeys.length > 0
+            ? standardKeys
+            : this._readingAidZhVariantMapper.listCharSpellings(variants, word).slice(1);
     }
 
     /** Whether [table] reads [word] in the spelling of the book, before any standard one. */
@@ -231,8 +228,9 @@ export class ReadingAidZhWordMatcher {
         }
         let longest: string | undefined;
         let spellings = this._extendSpellings(table, variants, [''], text[i]);
-        for (let end = i + 1; end < text.length && spellings.length > 0; end += 1) {
-            spellings = this._extendSpellings(table, variants, spellings, text[end]);
+        for (let end = i + 1; spellings.length > 0; end += 1) {
+            // A line break stands for the end of the text: no surface holds one.
+            spellings = this._extendSpellings(table, variants, spellings, text[end] ?? '\n');
             longest = spellings.find((spelling) => table.readings.has(spelling)) ?? longest;
         }
         return longest ?? this._findCharSpelling(table, variants, text[i]);
