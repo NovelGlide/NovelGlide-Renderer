@@ -2,6 +2,7 @@ import type { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSourc
 import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 import { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
 import { BookTextGapEntity } from '../../domain/entities/BookTextGapEntity';
+import { BOOK_TEXT_INLINE_TAGS } from '../../domain/entities/BookTextInlineTags';
 import { BookTextJudgementEntity } from '../../domain/entities/BookTextJudgementEntity';
 import { BookTextOpenBlockEntity } from '../../domain/entities/BookTextOpenBlockEntity';
 import { BookTextPositionEntity } from '../../domain/entities/BookTextPositionEntity';
@@ -74,19 +75,6 @@ const PICTURE_TAGS: ReadonlySet<string> = new Set([
 
 /** Selects every element of {@link PICTURE_TAGS}. */
 const PICTURE_SELECTOR = [...PICTURE_TAGS].join(', ');
-
-/**
- * Elements that flow inside their parent's line. The block a text node
- * belongs to is decided by tag, not by computed `display`, so a chapter that
- * hides nothing is cut, and its sentences cached by their text, the same
- * whatever the device's styles.
- */
-const INLINE_TAGS: ReadonlySet<string> = new Set([
-    'a', 'abbr', 'b', 'bdi', 'bdo', 'big', 'cite', 'code', 'data', 'del', 'dfn',
-    'em', 'font', 'i', 'ins', 'kbd', 'label', 'mark', 'q', 'rb', 's',
-    'samp', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time', 'tt',
-    'u', 'var', 'ruby',
-]);
 
 /**
  * Splits a section document into the blocks a reader would read, in reading
@@ -514,7 +502,7 @@ export class BookTextBlockDataSource {
     private _findContainerFrom(element: Element | null, node: Node): Element {
         let current = element;
         while (current !== null) {
-            const isInline = INLINE_TAGS.has(current.localName.toLowerCase());
+            const isInline = BOOK_TEXT_INLINE_TAGS.has(current.localName.toLowerCase());
             if (!isInline || current.parentElement === null) {
                 return current;
             }
