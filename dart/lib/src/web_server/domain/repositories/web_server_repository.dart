@@ -1,10 +1,10 @@
-import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_address_enum.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
 
 abstract class WebServerRepository {
   Future<void> start(
-    AppLocalWebServer server,
+    WebServerAddressEnum server,
     Map<
       String,
       Future<WebServerResponseEntity> Function(WebServerRequestEntity request)
@@ -12,5 +12,5 @@ abstract class WebServerRepository {
     routes,
   );
 
-  Future<void> stop(AppLocalWebServer server);
+  Future<void> stop(WebServerAddressEnum server);
 }

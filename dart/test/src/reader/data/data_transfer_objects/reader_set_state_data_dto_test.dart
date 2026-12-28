@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_set_state_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 
@@ -395,10 +395,10 @@ void main() {
       expect(domain.atEnd, isFalse);
       expect(domain.actualColumnCount, equals(2));
       expect(domain.canSpread, isTrue);
-      expect(domain.pageCfis.map((EpubCfi cfi) => cfi.cfiString), <String>[
-        'epubcfi(/6/8[p3])',
-        'epubcfi(/6/10[p4])',
-      ]);
+      expect(
+        domain.pageCfis.map((EpubCfiEntity cfi) => cfi.cfiString),
+        <String>['epubcfi(/6/8[p3])', 'epubcfi(/6/10[p4])'],
+      );
       expect(<bool>[domain.isFixedLayout, domain.isRtl], <bool>[true, true]);
     });
 

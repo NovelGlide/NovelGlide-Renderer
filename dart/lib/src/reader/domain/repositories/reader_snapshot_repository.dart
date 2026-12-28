@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_nearby_page_picture_entity.dart';
 
 /// Takes pictures of the reader's pages, for the page-turn animation. The
 /// WebView draws them itself.
@@ -21,5 +21,5 @@ abstract class ReaderSnapshotRepository {
   ///
   /// Null when there is no such page to show: the book ends, the page is past
   /// the chapter beside the one in view, or the reader has moved on.
-  Future<NearbyPagePictureEntity?> captureNearbyPage(int pageOffset);
+  Future<ReaderNearbyPagePictureEntity?> captureNearbyPage(int pageOffset);
 }

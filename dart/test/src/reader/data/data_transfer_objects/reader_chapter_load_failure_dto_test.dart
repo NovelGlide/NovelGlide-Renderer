@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 
 // `{"cause": …}` on both legs: the reader server's refusal body (toJson) and
 // the renderer's `chapterLoadFailed` message (fromJson).
@@ -9,15 +9,15 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_l
 // error guessing for what a renderer out of step could send.
 void main() {
   group('ReaderChapterLoadFailureDto', () {
-    for (final (ReaderChapterLoadFailureCause cause, String code)
-        in <(ReaderChapterLoadFailureCause, String)>[
-          (ReaderChapterLoadFailureCause.tooLarge, 'tooLarge'),
+    for (final (ReaderChapterLoadFailureCauseEnum cause, String code)
+        in <(ReaderChapterLoadFailureCauseEnum, String)>[
+          (ReaderChapterLoadFailureCauseEnum.tooLarge, 'tooLarge'),
           (
-            ReaderChapterLoadFailureCause.unsupportedCompression,
+            ReaderChapterLoadFailureCauseEnum.unsupportedCompression,
             'unsupportedCompression',
           ),
-          (ReaderChapterLoadFailureCause.damaged, 'damaged'),
-          (ReaderChapterLoadFailureCause.unreadable, 'unreadable'),
+          (ReaderChapterLoadFailureCauseEnum.damaged, 'damaged'),
+          (ReaderChapterLoadFailureCauseEnum.unreadable, 'unreadable'),
         ]) {
       test('[DT] toJson writes $cause as {cause: "$code"}', () {
         expect(

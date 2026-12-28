@@ -13,7 +13,7 @@
 //     renderers (or a lang == 'zh' payload, which never emits runs) omit the
 //     key entirely; must default to [], never throw.
 //   - toDomain maps every DTO field to the entity 1:1, including the `lang`
-//     wire-tag -> ReaderWordLanguage mapping ('ja' -> ja, 'en' -> en, anything
+//     wire-tag -> ReaderWordLanguageEnum mapping ('ja' -> ja, 'en' -> en, anything
 //     else on this route -> zh) and the nested runs list via each run's own toDomain.
 //
 // Technique index:
@@ -31,7 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_ruby_run_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_word_tapped_data_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 
@@ -223,9 +223,9 @@ void main() {
   });
 
   group('ReaderWordTappedDataDto.toDomain — full-field mapping', () {
-    // TC-DTO-WT-05 (DT): lang wire-tag two-arm mapping — 'ja' -> ReaderWordLanguage.japanese.
+    // TC-DTO-WT-05 (DT): lang wire-tag two-arm mapping — 'ja' -> ReaderWordLanguageEnum.japanese.
     test(
-      "TC-DTO-WT-05 (DT): lang 'ja' maps to ReaderWordLanguage.japanese",
+      "TC-DTO-WT-05 (DT): lang 'ja' maps to ReaderWordLanguageEnum.japanese",
       () {
         final Map<String, dynamic> payload = <String, dynamic>{
           'surface': '行く',
@@ -236,30 +236,33 @@ void main() {
 
         expect(
           ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
-          ReaderWordLanguage.japanese,
+          ReaderWordLanguageEnum.japanese,
         );
       },
     );
 
     // TC-DTO-WT-06 (DT): every other wire tag on this route (only 'zh' is
-    // documented) maps to ReaderWordLanguage.chinese.
-    test("TC-DTO-WT-06 (DT): lang 'zh' maps to ReaderWordLanguage.chinese", () {
-      final Map<String, dynamic> payload = <String, dynamic>{
-        'surface': '茶',
-        'cfi': _cfiString,
-        'lang': 'zh',
-        'rect': _buildRectJson(),
-      };
+    // documented) maps to ReaderWordLanguageEnum.chinese.
+    test(
+      "TC-DTO-WT-06 (DT): lang 'zh' maps to ReaderWordLanguageEnum.chinese",
+      () {
+        final Map<String, dynamic> payload = <String, dynamic>{
+          'surface': '茶',
+          'cfi': _cfiString,
+          'lang': 'zh',
+          'rect': _buildRectJson(),
+        };
 
-      expect(
-        ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
-        ReaderWordLanguage.chinese,
-      );
-    });
+        expect(
+          ReaderWordTappedDataDto.fromJson(payload).toDomain()!.lang,
+          ReaderWordLanguageEnum.chinese,
+        );
+      },
+    );
 
-    // TC-DTO-WT-08 (DT): 'en' maps to ReaderWordLanguage.english, with the
+    // TC-DTO-WT-08 (DT): 'en' maps to ReaderWordLanguageEnum.english, with the
     // compound and the words of the sentence forwarded as sent.
-    test("TC-DTO-WT-08 (DT): lang 'en' maps to ReaderWordLanguage.english "
+    test("TC-DTO-WT-08 (DT): lang 'en' maps to ReaderWordLanguageEnum.english "
         'with its compound and context words', () {
       final Map<String, dynamic> payload = <String, dynamic>{
         'surface': 'known',
@@ -275,7 +278,7 @@ void main() {
         payload,
       ).toDomain()!;
 
-      expect(domain.lang, ReaderWordLanguage.english);
+      expect(domain.lang, ReaderWordLanguageEnum.english);
       expect(domain.surface, 'known');
       expect(domain.compound, 'well-known');
       expect(domain.wordsBefore, <String>['a']);
@@ -357,7 +360,7 @@ void main() {
       expect(domain.surface, '行く');
       expect(domain.cfi.cfiString, _cfiString);
       expect(domain.cfi.chapterIdRef, 'chapter_03.xhtml');
-      expect(domain.lang, ReaderWordLanguage.japanese);
+      expect(domain.lang, ReaderWordLanguageEnum.japanese);
       expect(domain.rect.x, 10.0);
       expect(domain.rect.y, 20.0);
       expect(domain.rect.width, 30.0);

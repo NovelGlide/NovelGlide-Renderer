@@ -1,6 +1,6 @@
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script_enum.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_aloud_element_range_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_aloud_page_turns_entity.dart';
@@ -9,11 +9,11 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_alou
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_spread_mode_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/spread_mode.dart';
-import 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_language_enum.dart';
 
 abstract class ReaderCoreRepository {
   /// Opens the EPUB file at [bookPath] in the renderer, at [cfi], or else at
@@ -24,12 +24,12 @@ abstract class ReaderCoreRepository {
   /// at the book's. `onNavigationFailed` tells of both.
   Future<void> initialize({
     required String bookPath,
-    required SpreadMode spreadMode,
+    required ReaderSpreadModeEnum spreadMode,
     String? pageIdentifier,
-    EpubCfi? cfi,
+    EpubCfiEntity? cfi,
   });
 
-  Future<void> goTo({String? pageIdentifier, EpubCfi? cfi});
+  Future<void> goTo({String? pageIdentifier, EpubCfiEntity? cfi});
 
   /// Re-attempt the current book's render in place after a render failure:
   /// re-arm the load-done signal and reload the WebView page on the existing
@@ -169,15 +169,15 @@ abstract class ReaderCoreRepository {
   /// resolved Chinese notation mode, and pick the per-book language
   /// override. Coupled values, so a method rather than scalar setters.
   /// [zhReadingMode] is already resolved by the cubit — never
-  /// [ReaderZhReadingMode.auto].
+  /// [ReaderZhReadingModeEnum.auto].
   void setReadingAid({
     required bool enabled,
-    required ReaderZhReadingMode zhReadingMode,
-    required ReadingAidLanguage language,
+    required ReaderZhReadingModeEnum zhReadingMode,
+    required ReadingAidLanguageEnum language,
     required bool toneSandhi,
   });
 
-  set spreadMode(SpreadMode mode);
+  set spreadMode(ReaderSpreadModeEnum mode);
 
   /// Pin the renderer's per-column max inline size (CSS pixels). Locks
   /// the spread-feasibility threshold inside Flutter's contract space
@@ -279,14 +279,14 @@ abstract class ReaderCoreRepository {
   /// shows blank while the rest of the book reads on. Only the chapter
   /// document itself counts: an image or stylesheet that fails is left out
   /// of the page without a notice. Emitted only once the book has loaded.
-  Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed;
+  Stream<ReaderChapterLoadFailureCauseEnum> get onChapterLoadFailed;
 
   /// Emits the Chinese script the renderer detected after a Chinese
   /// section loads (`hant` / `hans` / `unknown`). Dart owns the gate
   /// decision: the cubit re-resolves the reading-aid mode + re-applies
   /// when this arrives. An initial `unknown` may precede the real
   /// script once detection completes.
-  Stream<ReaderBookScript> get onSetBookScript;
+  Stream<ReaderBookScriptEnum> get onSetBookScript;
 
   /// Clears the native text selection in the WebView.
   void clearSelection();
@@ -310,7 +310,7 @@ abstract class ReaderCoreRepository {
   /// Neither covers the tapped part alone, as the tap left it. The page drops
   /// it when that word is no longer the one highlighted.
   void setLookupHighlightExtent({
-    required EpubCfi cfi,
+    required EpubCfiEntity cfi,
     int wordsBefore = 0,
     int wordsAfter = 0,
     bool isCompound = false,

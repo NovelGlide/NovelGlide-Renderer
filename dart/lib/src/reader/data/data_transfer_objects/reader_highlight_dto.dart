@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_highlight_style_converter.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_highlight_entity.dart';
 
@@ -20,7 +20,7 @@ abstract class ReaderHighlightDto with _$ReaderHighlightDto {
     required String cfi,
     required String endCfi,
     required String color,
-    @ReaderHighlightStyleConverter() required HighlightStyle style,
+    @ReaderHighlightStyleConverter() required HighlightStyleEnum style,
   }) = _ReaderHighlightDto;
 
   factory ReaderHighlightDto.fromDomain(ReaderHighlightEntity entity) {

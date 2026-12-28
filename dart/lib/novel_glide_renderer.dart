@@ -6,15 +6,15 @@
 /// bundle's WebView controller in a `WebViewWidget`.
 library;
 
-export 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
-export 'package:novel_glide_renderer/src/epub_cfi/epub_cfi_parser.dart';
-export 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+export 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
+export 'package:novel_glide_renderer/src/epub_cfi/domain/services/epub_cfi_parser.dart';
+export 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 export 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_book_script_enum.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_highlight_entity.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_nearby_page_picture_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_aloud_element_range_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_aloud_page_turn_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_read_aloud_page_turns_entity.dart';
@@ -27,12 +27,12 @@ export 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_re
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_section_entity.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_spread_mode_enum.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language_enum.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 export 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode.dart';
-export 'package:novel_glide_renderer/src/reader/domain/entities/spread_mode.dart';
+export 'package:novel_glide_renderer/src/reader/domain/entities/reader_zh_reading_mode_enum.dart';
 export 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 export 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
 export 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_no_reply_exception.dart';
@@ -47,4 +47,4 @@ export 'package:novel_glide_renderer/src/reader/domain/repositories/reader_highl
 export 'package:novel_glide_renderer/src/reader/domain/repositories/reader_snapshot_repository.dart';
 export 'package:novel_glide_renderer/src/reader/reader_bridge_bundle.dart';
 export 'package:novel_glide_renderer/src/reader/reader_bridge_factory.dart';
-export 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
+export 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_language_enum.dart';

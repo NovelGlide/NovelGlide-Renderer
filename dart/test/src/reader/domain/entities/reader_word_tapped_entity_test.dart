@@ -16,13 +16,16 @@
 // compares them).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 
-const EpubCfi _cfi = EpubCfi(cfiString: 'epubcfi(/6/4!/4)', chapterIdRef: '');
+const EpubCfiEntity _cfi = EpubCfiEntity(
+  cfiString: 'epubcfi(/6/4!/4)',
+  chapterIdRef: '',
+);
 const ReaderRectEntity _rect = ReaderRectEntity(
   x: 0,
   y: 0,
@@ -36,7 +39,7 @@ ReaderWordTappedEntity _buildData({
   return ReaderWordTappedEntity(
     surface: '行く',
     cfi: _cfi,
-    lang: ReaderWordLanguage.japanese,
+    lang: ReaderWordLanguageEnum.japanese,
     rect: _rect,
     runs: runs,
   );
@@ -50,7 +53,7 @@ void main() {
       const ReaderWordTappedEntity data = ReaderWordTappedEntity(
         surface: '茶',
         cfi: _cfi,
-        lang: ReaderWordLanguage.chinese,
+        lang: ReaderWordLanguageEnum.chinese,
         rect: _rect,
       );
 

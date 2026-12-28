@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_chapter_load_failure_cause_converter.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 
 part 'reader_chapter_load_failure_dto.freezed.dart';
 part 'reader_chapter_load_failure_dto.g.dart';
@@ -15,7 +15,7 @@ abstract class ReaderChapterLoadFailureDto with _$ReaderChapterLoadFailureDto {
     /// Null when the message names no cause this app knows — a renderer
     /// built against a different cause set.
     @ReaderChapterLoadFailureCauseConverter()
-    required ReaderChapterLoadFailureCause? cause,
+    required ReaderChapterLoadFailureCauseEnum? cause,
   }) = _ReaderChapterLoadFailureDto;
 
   factory ReaderChapterLoadFailureDto.fromJson(Map<String, dynamic> json) =>

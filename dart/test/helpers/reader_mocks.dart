@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:mocktail/mocktail.dart';
-import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_webview_data_source.dart';
+import 'package:novel_glide_renderer/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_element_ranges_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_offset_in_range_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_page_turns_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentence_before_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_dto.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_read_aloud_sentences_failed_dto.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_footnote_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
@@ -17,7 +17,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_sele
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_tapped_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_snapshot_repository.dart';
-import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source.dart';
+import 'package:novel_glide_renderer/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source.dart';
 
 // A mock of an interface that exposes a Stream or a Listenable is a class that
 // extends this marker's proxy and hand-wires each such getter to a real
@@ -96,9 +96,9 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
       StreamController<void>.broadcast();
   final StreamController<void> onJumpEndedController =
       StreamController<void>.broadcast();
-  final StreamController<ReaderChapterLoadFailureCause>
+  final StreamController<ReaderChapterLoadFailureCauseEnum>
   onChapterLoadFailedController =
-      StreamController<ReaderChapterLoadFailureCause>.broadcast();
+      StreamController<ReaderChapterLoadFailureCauseEnum>.broadcast();
   final StreamController<ReaderWordTappedEntity> onWordTappedController =
       StreamController<ReaderWordTappedEntity>.broadcast();
   final StreamController<void> onLookupDismissRequestedController =
@@ -189,7 +189,7 @@ class MockReaderWebViewDataSource extends _StreamlessMockProxy
   Stream<void> get onJumpEnded => onJumpEndedController.stream;
 
   @override
-  Stream<ReaderChapterLoadFailureCause> get onChapterLoadFailed =>
+  Stream<ReaderChapterLoadFailureCauseEnum> get onChapterLoadFailed =>
       onChapterLoadFailedController.stream;
 
   @override

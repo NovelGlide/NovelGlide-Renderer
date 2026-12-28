@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_server_repository_impl.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
-import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_address_enum.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
 
@@ -43,7 +43,7 @@ void main() {
   });
 
   setUpAll(() {
-    registerFallbackValue(AppLocalWebServer.reader);
+    registerFallbackValue(WebServerAddressEnum.reader);
   });
 
   group('ReaderServerRepositoryImpl', () {
@@ -101,13 +101,15 @@ void main() {
           );
 
           // URI base (scheme + host + port) must match the server's base URI.
-          expect(uri.scheme, equals(AppLocalWebServer.reader.uri.scheme));
-          expect(uri.host, equals(AppLocalWebServer.reader.uri.host));
-          expect(uri.port, equals(AppLocalWebServer.reader.uri.port));
+          expect(uri.scheme, equals(WebServerAddressEnum.reader.uri.scheme));
+          expect(uri.host, equals(WebServerAddressEnum.reader.uri.host));
+          expect(uri.port, equals(WebServerAddressEnum.reader.uri.port));
 
           verify(
-            () =>
-                mockWebServerRepository.start(AppLocalWebServer.reader, any()),
+            () => mockWebServerRepository.start(
+              WebServerAddressEnum.reader,
+              any(),
+            ),
           ).called(1);
 
           // Route keys must be consistent with the captured token.
@@ -129,7 +131,8 @@ void main() {
 
         verifyInOrder(<void Function()>[
           () => mockEntryDataSource.start(_bookPath),
-          () => mockWebServerRepository.start(AppLocalWebServer.reader, any()),
+          () =>
+              mockWebServerRepository.start(WebServerAddressEnum.reader, any()),
         ]);
       });
 
@@ -398,15 +401,15 @@ void main() {
 
       // Decision table: each cause the book can raise → 422 carrying the
       // cause the renderer hands back for a chapter.
-      for (final (ReaderChapterLoadFailureCause cause, String wire)
-          in <(ReaderChapterLoadFailureCause, String)>[
-            (ReaderChapterLoadFailureCause.tooLarge, 'tooLarge'),
+      for (final (ReaderChapterLoadFailureCauseEnum cause, String wire)
+          in <(ReaderChapterLoadFailureCauseEnum, String)>[
+            (ReaderChapterLoadFailureCauseEnum.tooLarge, 'tooLarge'),
             (
-              ReaderChapterLoadFailureCause.unsupportedCompression,
+              ReaderChapterLoadFailureCauseEnum.unsupportedCompression,
               'unsupportedCompression',
             ),
-            (ReaderChapterLoadFailureCause.damaged, 'damaged'),
-            (ReaderChapterLoadFailureCause.unreadable, 'unreadable'),
+            (ReaderChapterLoadFailureCauseEnum.damaged, 'damaged'),
+            (ReaderChapterLoadFailureCauseEnum.unreadable, 'unreadable'),
           ]) {
         test('entry route refuses a $cause read with 422 and '
             'cause "$wire"', () async {
@@ -431,7 +434,7 @@ void main() {
         () async {
           when(() => mockEntryDataSource.readEntrySizes()).thenThrow(
             const ReaderBookEntryReadException(
-              ReaderChapterLoadFailureCause.damaged,
+              ReaderChapterLoadFailureCauseEnum.damaged,
             ),
           );
 
@@ -519,7 +522,7 @@ void main() {
         await repository.stop();
 
         verifyInOrder(<void Function()>[
-          () => mockWebServerRepository.stop(AppLocalWebServer.reader),
+          () => mockWebServerRepository.stop(WebServerAddressEnum.reader),
           () => mockEntryDataSource.stop(),
         ]);
       });

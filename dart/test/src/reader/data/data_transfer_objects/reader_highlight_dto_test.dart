@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reader_highlight_dto.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_highlight_entity.dart';
 
@@ -21,7 +21,7 @@ void main() {
           cfi: testHighlightEntity.cfi.cfiString,
           endCfi: testHighlightEntity.endCfi.cfiString,
           color: '#ffeb3b',
-          style: HighlightStyle.highlight,
+          style: HighlightStyleEnum.highlight,
         ),
       );
     });
@@ -53,12 +53,12 @@ void main() {
   });
 
   group('ReaderHighlightDto.toJson', () {
-    for (final (HighlightStyle style, String code)
-        in <(HighlightStyle, String)>[
-          (HighlightStyle.highlight, 'highlight'),
-          (HighlightStyle.underline, 'underline'),
-          (HighlightStyle.squiggly, 'squiggly'),
-          (HighlightStyle.strikethrough, 'strikethrough'),
+    for (final (HighlightStyleEnum style, String code)
+        in <(HighlightStyleEnum, String)>[
+          (HighlightStyleEnum.highlight, 'highlight'),
+          (HighlightStyleEnum.underline, 'underline'),
+          (HighlightStyleEnum.squiggly, 'squiggly'),
+          (HighlightStyleEnum.strikethrough, 'strikethrough'),
         ]) {
       test('[DT] writes $style as "$code" among exactly five keys', () {
         final ReaderHighlightDto dto = ReaderHighlightDto(

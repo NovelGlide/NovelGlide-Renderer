@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 
 /// Data sent from the WebView when the user completes a text selection.
 class ReaderTextSelectionEntity extends Equatable {
@@ -10,10 +10,10 @@ class ReaderTextSelectionEntity extends Equatable {
   });
 
   /// The EPUB CFI at the start of the selection.
-  final EpubCfi startCfi;
+  final EpubCfiEntity startCfi;
 
   /// The EPUB CFI at the end of the selection.
-  final EpubCfi endCfi;
+  final EpubCfiEntity endCfi;
 
   /// The selected text content.
   final String text;

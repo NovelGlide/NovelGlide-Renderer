@@ -1,7 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 
-/// Bridge codes for [ReaderChapterLoadFailureCause], out in the reader
+/// Bridge codes for [ReaderChapterLoadFailureCauseEnum], out in the reader
 /// server's refusal body and back in on the `chapterLoadFailed` route.
 ///
 /// The renderer hands back only a cause it recognises by these strings, so a
@@ -9,17 +9,17 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_l
 /// `test/fixtures/reader_bridge_codes/codes.json` in this repository is the
 /// list both sides are tested against.
 class ReaderChapterLoadFailureCauseConverter
-    implements JsonConverter<ReaderChapterLoadFailureCause?, Object?> {
+    implements JsonConverter<ReaderChapterLoadFailureCauseEnum?, Object?> {
   const ReaderChapterLoadFailureCauseConverter();
 
   @override
-  String? toJson(ReaderChapterLoadFailureCause? object) => switch (object) {
+  String? toJson(ReaderChapterLoadFailureCauseEnum? object) => switch (object) {
     null => null,
-    ReaderChapterLoadFailureCause.tooLarge => 'tooLarge',
-    ReaderChapterLoadFailureCause.unsupportedCompression =>
+    ReaderChapterLoadFailureCauseEnum.tooLarge => 'tooLarge',
+    ReaderChapterLoadFailureCauseEnum.unsupportedCompression =>
       'unsupportedCompression',
-    ReaderChapterLoadFailureCause.damaged => 'damaged',
-    ReaderChapterLoadFailureCause.unreadable => 'unreadable',
+    ReaderChapterLoadFailureCauseEnum.damaged => 'damaged',
+    ReaderChapterLoadFailureCauseEnum.unreadable => 'unreadable',
   };
 
   /// Null when [json] is absent, not a string, or a string no member owns —
@@ -28,9 +28,9 @@ class ReaderChapterLoadFailureCauseConverter
   /// log here: the `chapterLoadFailed` handler logs the one warning for a
   /// message naming no known cause.
   @override
-  ReaderChapterLoadFailureCause? fromJson(Object? json) {
-    for (final ReaderChapterLoadFailureCause value
-        in ReaderChapterLoadFailureCause.values) {
+  ReaderChapterLoadFailureCauseEnum? fromJson(Object? json) {
+    for (final ReaderChapterLoadFailureCauseEnum value
+        in ReaderChapterLoadFailureCauseEnum.values) {
       if (toJson(value) == json) {
         return value;
       }

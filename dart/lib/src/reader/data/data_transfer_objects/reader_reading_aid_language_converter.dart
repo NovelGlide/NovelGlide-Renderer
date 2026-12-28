@@ -1,8 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_unknown_code_exception.dart';
-import 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
+import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_language_enum.dart';
 
-/// Bridge codes for [ReadingAidLanguage] on the `setReadingAid` route.
+/// Bridge codes for [ReadingAidLanguageEnum] on the `setReadingAid` route.
 ///
 /// The renderer compares these strings literally and reads anything else as
 /// `'auto'`, so a code changes only together with the renderer.
@@ -10,14 +10,14 @@ import 'package:novel_glide_renderer/src/reading_aid/reading_aid_language.dart';
 /// list both sides are tested against. Book metadata files encode this enum
 /// separately; the vocabularies are independent.
 class ReaderReadingAidLanguageConverter
-    implements JsonConverter<ReadingAidLanguage, String> {
+    implements JsonConverter<ReadingAidLanguageEnum, String> {
   const ReaderReadingAidLanguageConverter();
 
   @override
-  String toJson(ReadingAidLanguage object) => switch (object) {
-    ReadingAidLanguage.auto => 'auto',
-    ReadingAidLanguage.japanese => 'japanese',
-    ReadingAidLanguage.chinese => 'chinese',
+  String toJson(ReadingAidLanguageEnum object) => switch (object) {
+    ReadingAidLanguageEnum.auto => 'auto',
+    ReadingAidLanguageEnum.japanese => 'japanese',
+    ReadingAidLanguageEnum.chinese => 'chinese',
   };
 
   /// No DTO decodes through this: the one that carries the enum is
@@ -25,8 +25,8 @@ class ReaderReadingAidLanguageConverter
   /// A [json] no member owns throws [ReaderBridgeUnknownCodeException] rather
   /// than standing in a member.
   @override
-  ReadingAidLanguage fromJson(String json) {
-    for (final ReadingAidLanguage value in ReadingAidLanguage.values) {
+  ReadingAidLanguageEnum fromJson(String json) {
+    for (final ReadingAidLanguageEnum value in ReadingAidLanguageEnum.values) {
       if (toJson(value) == json) {
         return value;
       }

@@ -1,15 +1,15 @@
-import 'package:novel_glide_renderer/src/ios_webview_settings/ios_webview_settings_data_source_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/data_sources/impl/reader_webview_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_book_entry_data_source.dart';
-import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_webview_repository_impl.dart';
-import 'package:novel_glide_renderer/src/reader/data/repositories/reader_highlight_webview_repository_impl.dart';
+import 'package:novel_glide_renderer/src/reader/data/data_sources/reader_web_view_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/reader/data/repositories/reader_core_web_view_repository_impl.dart';
+import 'package:novel_glide_renderer/src/reader/data/repositories/reader_highlight_web_view_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_server_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_snapshot_repository_impl.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/reader/reader_bridge_bundle.dart';
-import 'package:novel_glide_renderer/src/web_server/data/data_sources/shelf_io_server_impl.dart';
+import 'package:novel_glide_renderer/src/web_server/data/data_sources/web_server_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/web_server/data/repositories/web_server_repository_impl.dart';
-import 'package:novel_glide_renderer/src/webview_snapshot/webview_snapshot_data_source_impl.dart';
+import 'package:novel_glide_renderer/src/web_view_snapshot/data/data_sources/web_view_snapshot_data_source_impl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// The one entry point to the package: builds the bridge to the renderer.
@@ -21,7 +21,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 class ReaderBridgeFactory {
   ReaderBridgeFactory(ReaderBookEntryDataSource bookEntryDataSource)
     : _serverRepository = ReaderServerRepositoryImpl(
-        WebServerRepositoryImpl(ShelfIoServerImpl()),
+        WebServerRepositoryImpl(WebServerDataSourceImpl()),
         bookEntryDataSource,
       );
 

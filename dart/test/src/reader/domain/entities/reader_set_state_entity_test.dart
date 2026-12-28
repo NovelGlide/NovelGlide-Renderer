@@ -16,10 +16,10 @@
 // Technique: Mutation sensitivity — one field isolated per case.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_set_state_entity.dart';
 
-EpubCfi _buildCfi(String suffix) => EpubCfi(
+EpubCfiEntity _buildCfi(String suffix) => EpubCfiEntity(
   cfiString: 'epubcfi(/6/4[chapter_01.xhtml]!/4/2/1:$suffix)',
   chapterIdRef: 'chapter_$suffix',
 );
@@ -27,7 +27,7 @@ EpubCfi _buildCfi(String suffix) => EpubCfi(
 ReaderSetStateEntity _build({
   String? breadcrumb = 'Chapter 1 > Section A',
   String? chapterIdentifier = 'chapter_01',
-  EpubCfi? startCfi,
+  EpubCfiEntity? startCfi,
   int? chapterCurrentPage = 3,
   int? chapterTotalPage = 10,
   bool? atStart = false,
@@ -35,7 +35,7 @@ ReaderSetStateEntity _build({
   int? actualColumnCount = 1,
   bool? canSpread = true,
   double? bookFraction = 0.25,
-  List<EpubCfi>? pageCfis,
+  List<EpubCfiEntity>? pageCfis,
   bool isFixedLayout = false,
   bool isRtl = false,
 }) {
@@ -50,7 +50,7 @@ ReaderSetStateEntity _build({
     actualColumnCount: actualColumnCount,
     canSpread: canSpread,
     bookFraction: bookFraction,
-    pageCfis: pageCfis ?? <EpubCfi>[_buildCfi('1')],
+    pageCfis: pageCfis ?? <EpubCfiEntity>[_buildCfi('1')],
     isFixedLayout: isFixedLayout,
     isRtl: isRtl,
   );
@@ -137,9 +137,11 @@ void main() {
     test('TC-RSSD-12b [Mutation]: differing only in pageCfis makes '
         'instances unequal', () {
       expect(
-        _build(pageCfis: <EpubCfi>[_buildCfi('1')]),
+        _build(pageCfis: <EpubCfiEntity>[_buildCfi('1')]),
         isNot(
-          equals(_build(pageCfis: <EpubCfi>[_buildCfi('1'), _buildCfi('2')])),
+          equals(
+            _build(pageCfis: <EpubCfiEntity>[_buildCfi('1'), _buildCfi('2')]),
+          ),
         ),
       );
     });

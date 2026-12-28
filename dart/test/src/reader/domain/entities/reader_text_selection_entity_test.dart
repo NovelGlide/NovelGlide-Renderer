@@ -15,17 +15,17 @@
 // the assertion.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_text_selection_entity.dart';
 
-EpubCfi _buildCfi(String suffix) => EpubCfi(
+EpubCfiEntity _buildCfi(String suffix) => EpubCfiEntity(
   cfiString: 'epubcfi(/6/4[chapter_01.xhtml]!/4/2/1:$suffix)',
   chapterIdRef: 'chapter_$suffix',
 );
 
 ReaderTextSelectionEntity _build({
-  EpubCfi? startCfi,
-  EpubCfi? endCfi,
+  EpubCfiEntity? startCfi,
+  EpubCfiEntity? endCfi,
   String text = 'selected text',
 }) => ReaderTextSelectionEntity(
   startCfi: startCfi ?? _buildCfi('1'),

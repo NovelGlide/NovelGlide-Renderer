@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/reader/data/repositories/reader_snapshot_repository_impl.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/nearby_page_picture_entity.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_nearby_page_picture_entity.dart';
 
 import '../../../../helpers/reader_mocks.dart';
 
@@ -43,7 +43,7 @@ void main() {
     test('a nearby page is the one the WebView took at that offset', () async {
       final ui.Image picture = await createTestImage(cache: false);
       addTearDown(picture.dispose);
-      final NearbyPagePictureEntity page = NearbyPagePictureEntity(
+      final ReaderNearbyPagePictureEntity page = ReaderNearbyPagePictureEntity(
         sectionCfi: 'epubcfi(/6/4)',
         chapterCurrentPage: 3,
         picture: picture,

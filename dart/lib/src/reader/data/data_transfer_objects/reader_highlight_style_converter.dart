@@ -1,8 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_unknown_code_exception.dart';
 
-/// Bridge codes for [HighlightStyle] on the `loadHighlights`, `addHighlight`
+/// Bridge codes for [HighlightStyleEnum] on the `loadHighlights`, `addHighlight`
 /// and `updateHighlight` routes.
 ///
 /// The renderer looks its drawing function up by these strings, so a code
@@ -12,15 +12,15 @@ import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_bridge_
 /// store and the preference store encode this enum separately; the vocabularies
 /// are independent.
 class ReaderHighlightStyleConverter
-    implements JsonConverter<HighlightStyle, String> {
+    implements JsonConverter<HighlightStyleEnum, String> {
   const ReaderHighlightStyleConverter();
 
   @override
-  String toJson(HighlightStyle object) => switch (object) {
-    HighlightStyle.highlight => 'highlight',
-    HighlightStyle.underline => 'underline',
-    HighlightStyle.squiggly => 'squiggly',
-    HighlightStyle.strikethrough => 'strikethrough',
+  String toJson(HighlightStyleEnum object) => switch (object) {
+    HighlightStyleEnum.highlight => 'highlight',
+    HighlightStyleEnum.underline => 'underline',
+    HighlightStyleEnum.squiggly => 'squiggly',
+    HighlightStyleEnum.strikethrough => 'strikethrough',
   };
 
   /// No DTO decodes through this: the one that carries the enum is
@@ -28,8 +28,8 @@ class ReaderHighlightStyleConverter
   /// A [json] no member owns throws [ReaderBridgeUnknownCodeException] rather
   /// than standing in a member.
   @override
-  HighlightStyle fromJson(String json) {
-    for (final HighlightStyle value in HighlightStyle.values) {
+  HighlightStyleEnum fromJson(String json) {
+    for (final HighlightStyleEnum value in HighlightStyleEnum.values) {
       if (toJson(value) == json) {
         return value;
       }

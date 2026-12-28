@@ -9,7 +9,7 @@ import 'package:novel_glide_renderer/src/reader/data/data_transfer_objects/reade
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
 import 'package:novel_glide_renderer/src/reader/domain/repositories/reader_server_repository.dart';
-import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_address_enum.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/repositories/web_server_repository.dart';
@@ -110,9 +110,9 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
           _sendReadingAidDict(fileName);
     }
 
-    await _webServerRepository.start(AppLocalWebServer.reader, routes);
+    await _webServerRepository.start(WebServerAddressEnum.reader, routes);
 
-    return AppLocalWebServer.reader.uri.replace(path: '/$token/index.html');
+    return WebServerAddressEnum.reader.uri.replace(path: '/$token/index.html');
   }
 
   /// Send a Chinese reading map as UTF-8 text — a committed build input bundled
@@ -268,7 +268,7 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
 
   @override
   Future<void> stop() async {
-    await _webServerRepository.stop(AppLocalWebServer.reader);
+    await _webServerRepository.stop(WebServerAddressEnum.reader);
     await _entryDataSource.stop();
   }
 }

@@ -1,4 +1,4 @@
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/exceptions/reader_exception.dart';
 
 /// A file of the open book could not be read.
@@ -10,5 +10,5 @@ class ReaderBookEntryReadException extends ReaderException {
     : super('A book entry could not be read');
 
   /// Why the entry could not be read.
-  final ReaderChapterLoadFailureCause cause;
+  final ReaderChapterLoadFailureCauseEnum cause;
 }

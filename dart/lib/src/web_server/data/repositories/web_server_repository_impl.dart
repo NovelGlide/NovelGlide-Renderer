@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/web_server/data/data_sources/web_server_data_source.dart';
-import 'package:novel_glide_renderer/src/web_server/domain/entities/app_local_web_server.dart';
+import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_address_enum.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/entities/web_server_response_entity.dart';
 import 'package:novel_glide_renderer/src/web_server/domain/repositories/web_server_repository.dart';
@@ -23,12 +23,12 @@ class WebServerRepositoryImpl implements WebServerRepository {
   WebServerRepositoryImpl._(this._serverDataSource);
 
   final WebServerDataSource _serverDataSource;
-  final Set<AppLocalWebServer> _ports = <AppLocalWebServer>{};
+  final Set<WebServerAddressEnum> _ports = <WebServerAddressEnum>{};
   late final AppLifecycleListener _lifecycleListener;
 
   @override
   Future<void> start(
-    AppLocalWebServer server,
+    WebServerAddressEnum server,
     Map<
       String,
       Future<WebServerResponseEntity> Function(WebServerRequestEntity request)
@@ -44,7 +44,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
   }
 
   @override
-  Future<void> stop(AppLocalWebServer server) async {
+  Future<void> stop(WebServerAddressEnum server) async {
     if (_ports.contains(server)) {
       _ports.remove(server);
       await _serverDataSource.stop(server);
@@ -52,7 +52,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
   }
 
   Future<void> _onDetach() async {
-    for (final AppLocalWebServer port in _ports) {
+    for (final WebServerAddressEnum port in _ports) {
       await _serverDataSource.stop(port);
     }
     _lifecycleListener.dispose();

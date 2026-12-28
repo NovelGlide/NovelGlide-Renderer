@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
-import 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
+import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 
 /// One highlight as the renderer needs it: where it sits, how it is drawn.
 ///
@@ -19,16 +19,16 @@ class ReaderHighlightEntity extends Equatable {
   final String id;
 
   /// The start of the highlighted range.
-  final EpubCfi cfi;
+  final EpubCfiEntity cfi;
 
   /// The end of the highlighted range.
-  final EpubCfi endCfi;
+  final EpubCfiEntity endCfi;
 
   /// The highlight colour as a 32-bit ARGB value (`0xAARRGGBB`).
   final int color;
 
   /// How the range is drawn.
-  final HighlightStyle style;
+  final HighlightStyleEnum style;
 
   @override
   List<Object?> get props => <Object?>[id, cfi, endCfi, color, style];

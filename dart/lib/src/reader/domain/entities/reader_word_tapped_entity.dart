@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_rect_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_ruby_run_entity.dart';
-import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language.dart';
+import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sentence_entity.dart';
 
 /// Data sent from the WebView when the user single-taps a CJK or English word.
@@ -21,7 +21,7 @@ import 'package:novel_glide_renderer/src/reader/domain/entities/reader_word_sent
 /// for 簡), [reading] the whole-word ja katakana reading. Either is empty when
 /// the reading can't be resolved.
 ///
-/// For English ([lang] [ReaderWordLanguage.english]), [surface] is the tapped
+/// For English ([lang] [ReaderWordLanguageEnum.english]), [surface] is the tapped
 /// word with plain apostrophes, no punctuation and no possessive `'s`, case
 /// kept; [compound] is the hyphenated word it is part of (`well-known`), empty
 /// when none; [wordsBefore] / [wordsAfter] are up to four words of its
@@ -45,10 +45,10 @@ class ReaderWordTappedEntity extends Equatable {
   final String surface;
 
   /// The EPUB CFI of the tapped token's character span.
-  final EpubCfi cfi;
+  final EpubCfiEntity cfi;
 
   /// The resolved language — selects the `ja` / `zh` / `en` dictionary.
-  final ReaderWordLanguage lang;
+  final ReaderWordLanguageEnum lang;
 
   /// The tapped token's viewport bounding box (CSS px) for anchoring.
   final ReaderRectEntity rect;

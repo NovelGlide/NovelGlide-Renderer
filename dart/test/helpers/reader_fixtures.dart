@@ -1,4 +1,4 @@
-import 'package:novel_glide_renderer/src/highlight/highlight_style.dart';
+import 'package:novel_glide_renderer/src/highlight/domain/entities/highlight_style_enum.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_highlight_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_search_result_entity.dart';
 import 'package:novel_glide_renderer/src/reader/domain/entities/reader_spine_entity.dart';
@@ -20,7 +20,7 @@ const ReaderHighlightEntity testHighlightEntity = ReaderHighlightEntity(
   cfi: testCfi,
   endCfi: testCfi2,
   color: 0xFFFFEB3B,
-  style: HighlightStyle.highlight,
+  style: HighlightStyleEnum.highlight,
 );
 
 const ReaderHighlightEntity testHighlightEntity2 = ReaderHighlightEntity(
@@ -28,7 +28,7 @@ const ReaderHighlightEntity testHighlightEntity2 = ReaderHighlightEntity(
   cfi: testCfi,
   endCfi: testCfi2,
   color: 0xFF64B5F6,
-  style: HighlightStyle.underline,
+  style: HighlightStyleEnum.underline,
 );
 
 // ── Spine ───────────────────────────────────────────────────────────────────

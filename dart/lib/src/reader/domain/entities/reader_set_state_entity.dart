@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:novel_glide_renderer/src/epub_cfi/epub_cfi.dart';
+import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 
 class ReaderSetStateEntity extends Equatable {
   const ReaderSetStateEntity({
@@ -13,14 +13,14 @@ class ReaderSetStateEntity extends Equatable {
     this.actualColumnCount = 1,
     this.canSpread,
     this.bookFraction,
-    this.pageCfis = const <EpubCfi>[],
+    this.pageCfis = const <EpubCfiEntity>[],
     this.isFixedLayout = false,
     this.isRtl = false,
   });
 
   final String? breadcrumb;
   final String? chapterIdentifier;
-  final EpubCfi? startCfi;
+  final EpubCfiEntity? startCfi;
   final int? chapterCurrentPage;
   final int? chapterTotalPage;
   final bool? atStart;
@@ -36,7 +36,7 @@ class ReaderSetStateEntity extends Equatable {
   /// or two for a pair. Empty for a reflowed book, whose page is a range of
   /// [startCfi]. A bookmark on the second page of a pair is in view when its
   /// CFI is one of these.
-  final List<EpubCfi> pageCfis;
+  final List<EpubCfiEntity> pageCfis;
 
   /// Whether the file in view is laid out as pages. A book may mix
   /// fixed-layout and reflowed files, so this can change from page to page.
