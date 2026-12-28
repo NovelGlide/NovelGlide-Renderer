@@ -85,7 +85,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * `isNodeOnCurrentPage`), keyed per (doc, page) so a repeat is a no-op:
  * `ReaderActiveSectionLoadedService` draws the first page, `ReaderPageChangedService`
  * redraws on each page turn, and an off-screen view is drawn only for a
- * photograph of its page (`annotateNearbyViewAsync`).
+ * photograph of its page (`annotatePreloadedPageAsync`).
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
  * is loaded the first time it is needed, same-origin from the reader server;
@@ -125,7 +125,7 @@ export class ReadingAidService {
     // for the same page is a no-op, and a page turn redraws. Absence = not drawn.
     private _pageKeyByDoc: WeakMap<Document, string> = new WeakMap();
 
-    // The last draw started in each document, which a nearby page is not shown
+    // The last draw started in each document, which a preloaded page is not shown
     // before the end of. Weak, as above.
     private readonly _annotationByDoc = new WeakMap<Document, Promise<void>>();
 
@@ -366,7 +366,7 @@ export class ReadingAidService {
      * viewport about to be photographed, and settles once they are drawn. When
      * the reader turns to that page they are there already.
      */
-    async annotateNearbyViewAsync(view: View): Promise<void> {
+    async annotatePreloadedPageAsync(view: View): Promise<void> {
         const [{ doc }] = view.renderer.getContents();
         this.annotateActive(view, doc);
         await this._annotationByDoc.get(doc);

@@ -339,21 +339,21 @@ describe('HighlightService — a selection that ends', () => {
         jest.restoreAllMocks();
     });
 
-    it('text being selected calls off the wait for a nearby page, and the page has a selection until it is dropped', () => {
+    it('text being selected calls off the wait for a preloaded page, and the page has a selection until it is dropped', () => {
         const selection = doc.getSelection() as Selection;
         doc.dispatchEvent(new Event('selectionchange'));
         expect(service.isTextSelected).toBe(false);
-        expect(reader.stopNearbyPageWait).not.toHaveBeenCalled();
+        expect(reader.stopPreloadedPageWait).not.toHaveBeenCalled();
 
         selection.selectAllChildren(doc.body);
         doc.dispatchEvent(new Event('selectionchange'));
         expect(service.isTextSelected).toBe(true);
-        expect(reader.stopNearbyPageWait).toHaveBeenCalledTimes(1);
+        expect(reader.stopPreloadedPageWait).toHaveBeenCalledTimes(1);
 
         selection.removeAllRanges();
         doc.dispatchEvent(new Event('selectionchange'));
         expect(service.isTextSelected).toBe(false);
-        expect(reader.stopNearbyPageWait).toHaveBeenCalledTimes(1);
+        expect(reader.stopPreloadedPageWait).toHaveBeenCalledTimes(1);
     });
 
     it('text selected in one of two documents in view counts', () => {
