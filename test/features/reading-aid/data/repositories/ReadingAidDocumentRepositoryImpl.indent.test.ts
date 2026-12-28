@@ -126,4 +126,16 @@ describe('ReadingAidDocumentRepositoryImpl.widenFirstLineIndents', () => {
         expect((own.cssRules[0] as CSSStyleRule).style.getPropertyValue('text-indent'))
             .toBe(buildWidened('2em'));
     });
+
+    it('does not hide any other error', () => {
+        const doc = buildDocument('');
+        const broken = {
+            get cssRules(): never {
+                throw new TypeError('broken');
+            },
+        };
+        jest.spyOn(doc, 'styleSheets', 'get').mockReturnValue([broken] as never);
+
+        expect(() => repository.widenFirstLineIndents(doc)).toThrow('broken');
+    });
 });

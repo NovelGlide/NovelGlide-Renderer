@@ -86,7 +86,10 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     private _listSheetRules(sheet: CSSStyleSheet): CSSRule[] {
         try {
             return Array.from(sheet.cssRules);
-        } catch {
+        } catch (error) {
+            if ((error as Error).name !== 'SecurityError') {
+                throw error;
+            }
             return [];
         }
     }
@@ -100,12 +103,10 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             if ('cssRules' in rule) {
                 this._widenIndentsInRules(Array.from((rule as CSSGroupingRule).cssRules));
             }
-            if ('styleSheet' in rule) {
-                // Null when the imported sheet didn't load.
-                const { styleSheet } = rule as CSSImportRule;
-                if (styleSheet) {
-                    this._widenIndentsInRules(this._listSheetRules(styleSheet));
-                }
+            // Only an `@import` has one, and none when the imported sheet didn't load.
+            const { styleSheet } = rule as CSSImportRule;
+            if (styleSheet) {
+                this._widenIndentsInRules(this._listSheetRules(styleSheet));
             }
         }
     }
