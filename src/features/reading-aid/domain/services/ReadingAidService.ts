@@ -76,6 +76,14 @@ const RIGHT_ROOT_CLASS = 'reader-reading-aid-zhuyin';
 // ~0.6em covers the reading's footprint past the glyph with a small buffer.
 const VERTICAL_EDGE_RESERVE = '0.6em';
 
+// Letters, digits and marks that are no part of Chinese text. A browser may put a
+// justified line's spare space between one and the Chinese character after it.
+const OTHER_SCRIPT_PATTERN = /[!-\u024F\u2010-\u201F]/;
+
+// The box of a character is up to about 1.5 em thick; one over twice its em belongs
+// to an enlarged first letter.
+const ENLARGED_BOX_SCALE = 2;
+
 /**
  * Draws furigana (Japanese) / pinyin / zhuyin (Chinese) phonetic
  * readings above CJK base text, as a non-DOM-mutating overlay on
@@ -987,7 +995,7 @@ export class ReadingAidService {
 
         const key = `${READING_KEY_PREFIX}${index}`;
         const drawFn = notation === ReadingAidNotationEnum.Zhuyin
-            ? this._buildZhuyinDraw(node, parentStyle, ctx.writingMode)
+            ? this._buildZhuyinDraw(node, reading.start, parentStyle, ctx.writingMode)
             : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
         ctx.overlayer.add(key, range, drawFn, {
             reading: reading.reading,
@@ -1023,22 +1031,46 @@ export class ReadingAidService {
     }
 
     /**
-     * Draws zhuyin centred on the character's strokes. Where they are is measured on
-     * each draw, as a font that loads late changes the box without a new annotate
-     * pass. In vertical text they are in the middle of the box already.
+     * Draws zhuyin beside the character at [start] of [node], centred on its strokes.
+     * Where they are is measured on each draw, as a font that loads late or a new
+     * line break changes the box without a new annotate pass.
+     *
+     * The box of a character is longer than the character: its letter spacing
+     * follows it, and in justified text a share of the line's spare space does too.
+     * After another script that space can be on either side: Chromium puts half of it
+     * before the character, or all of it at the end of a line. Half is taken.
      */
     private _buildZhuyinDraw(
         node: Text,
+        start: number,
         style: ReadingAidTextStyleEntity,
         writingMode: string,
     ): OverlayerDrawFn {
+        const { fontSize } = style;
+        const leadingShare = OTHER_SCRIPT_PATTERN.test(node.data.charAt(start - 1)) ? 0.5 : 0;
+        const isVertical = writingMode.startsWith('vertical');
         return (rects, options) => {
-            const boxHeight = rects[0]?.height ?? 0;
-            const glyphMiddle = writingMode.startsWith('vertical')
-                ? boxHeight / 2
-                : this._readingAidDocumentRepository.measureGlyphMiddle(node, style, boxHeight);
+            const [box] = rects;
+            if (!box) {
+                return this._readingAidDrawingRepository.drawZhuyinReading([], options);
+            }
+            const length = isVertical ? box.height : box.width;
+            const thickness = isVertical ? box.width : box.height;
+            // An enlarged first letter is larger than its style says, and fills its box.
+            const isEnlarged = thickness > fontSize * ENLARGED_BOX_SCALE;
+            const glyphLength = isEnlarged ? length - style.letterSpacing : fontSize;
+            // None when a font sets the character closer than its em.
+            const spareSpace = Math.max(0, length - style.letterSpacing - glyphLength);
+            const leadingSpace = spareSpace * leadingShare;
+            const glyphBox = isVertical
+                ? new DOMRect(box.left, box.top + leadingSpace, box.width, glyphLength)
+                : new DOMRect(box.left + leadingSpace, box.top, glyphLength, box.height);
+            const glyphMiddle = isVertical
+                ? glyphLength / 2
+                : this._readingAidDocumentRepository.measureGlyphMiddle(node, style, box.height);
+            // The spacing is taken out of the box already.
             return this._readingAidDrawingRepository
-                .drawZhuyinReading(rects, { ...options, glyphMiddle });
+                .drawZhuyinReading([glyphBox], { ...options, glyphMiddle, letterSpacing: 0 });
         };
     }
 

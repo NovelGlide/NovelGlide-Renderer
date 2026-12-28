@@ -49,6 +49,7 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import { ReadingAidTextStyleEntity } from '@src/features/reading-aid/domain/entities/ReadingAidTextStyleEntity';
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
@@ -3054,16 +3055,18 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         });
     });
 
-    describe('where zhuyin is centred beside a character', () => {
+    describe('where zhuyin stands beside a character', () => {
         afterEach(() => {
             tearDownLayout();
         });
 
-        /** Reads one character of a [writingMode] section, and gives the function that draws its zhuyin in given boxes. */
-        async function findZhuyinDraw(writingMode: string): Promise<(boxes: DOMRect[]) => SVGElement> {
+        /** Reads the one Chinese character of [text] in a [writingMode] section, and gives the function that draws its zhuyin in given boxes. */
+        async function findZhuyinDraw(writingMode: string, text = '字', letterSpacing = 0): Promise<(boxes: DOMRect[]) => SVGElement> {
             dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
-            const { doc } = layOut('<p>字</p>', { book: new FakeStyle({ writingMode }) });
+            const { doc } = layOut(`<p>${text}</p>`, { book: new FakeStyle({ writingMode }) });
             doc.body.className = 'book';
+            jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'readTextStyle')
+                .mockReturnValue(new ReadingAidTextStyleEntity(20, letterSpacing, undefined, '', ''));
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
             foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
@@ -3076,6 +3079,10 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
         function readBaseline(group: SVGElement): number {
             return Number(group.querySelector('text')!.getAttribute('y'));
+        }
+
+        function readX(group: SVGElement): number {
+            return Number(group.querySelector('text')!.getAttribute('x'));
         }
 
         const BOX = new DOMRect(0, 0, 20, 30);
@@ -3095,13 +3102,51 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
                 expect(measureSpy.mock.calls[0][2]).toBe(30);
             });
 
-        it.each(['vertical-rl', 'vertical-lr'])('%s text: on the middle of the box', async (writingMode) => {
+        // A justified line shares its spare space out between its characters: 7 px each
+        // here, after a character of 20 px and its spacing of 13 px.
+        it.each([
+            { name: 'in a line that is not justified', text: '字', width: 33, x: 24 },
+            { name: 'in a justified line, after a Chinese character or first in the text', text: '字', width: 40, x: 24 },
+            { name: 'after a space, which takes the spare space before it', text: 'a 字', width: 40, x: 24 },
+            { name: 'after Chinese punctuation', text: '「字', width: 40, x: 24 },
+            { name: 'after a letter, with half of the spare space before the character', text: 'a字', width: 40, x: 27.5 },
+            { name: 'after a letter, in a font that sets it closer than its em', text: 'a字', width: 29, x: 24 },
+            { name: 'after a curly quote, with half of the spare space before it too', text: '“字', width: 40, x: 27.5 },
+        ])('horizontal text: 1.2 em from the left of the character, $name', async ({ text, width, x }) => {
+            const drawZhuyin = await findZhuyinDraw('horizontal-tb', text, 13);
+
+            expect(readX(drawZhuyin([new DOMRect(0, 0, width, 30)]))).toBeCloseTo(x, 5);
+        });
+
+        it('horizontal text: right after an enlarged first letter, whose box is over twice as high as its style says', async () => {
+            const drawZhuyin = await findZhuyinDraw('horizontal-tb', '字', 13);
+
+            expect(readX(drawZhuyin([new DOMRect(0, 0, 73, 40)]))).toBeCloseTo(24, 5);
+            expect(readX(drawZhuyin([new DOMRect(0, 0, 73, 41)]))).toBeCloseTo(60, 5);
+        });
+
+        it.each(['vertical-rl', 'vertical-lr'])('%s text: on the middle of the character, whatever space follows it, at the edge of its box', async (writingMode) => {
             const measureSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle')
                 .mockReturnValue(17);
-            const drawZhuyin = await findZhuyinDraw(writingMode);
+            const drawZhuyin = await findZhuyinDraw(writingMode, '字', 2);
 
-            expect(readBaseline(drawZhuyin([BOX]))).toBeCloseTo(15 + BASELINE_DROP, 5);
+            const drawings = [22, 30].map((height) => drawZhuyin([new DOMRect(0, 5, 29, height)]));
+
+            expect(drawings.map(readBaseline)).toEqual(Array(2).fill(expect.closeTo(15 + BASELINE_DROP, 5)));
+            expect(drawings.map(readX)).toEqual([29, 29]);
             expect(measureSpy).not.toHaveBeenCalled();
+        });
+
+        it('vertical text after a letter: half of the spare space is before the character', async () => {
+            const drawZhuyin = await findZhuyinDraw('vertical-rl', 'a字');
+
+            expect(readBaseline(drawZhuyin([new DOMRect(0, 5, 29, 28)]))).toBeCloseTo(19 + BASELINE_DROP, 5);
+        });
+
+        it('vertical text, an enlarged first letter: on the middle of its box', async () => {
+            const drawZhuyin = await findZhuyinDraw('vertical-rl');
+
+            expect(readBaseline(drawZhuyin([new DOMRect(0, 0, 58, 40)]))).toBeCloseTo(20 + BASELINE_DROP, 5);
         });
 
         it('no box left: draws nothing', async () => {

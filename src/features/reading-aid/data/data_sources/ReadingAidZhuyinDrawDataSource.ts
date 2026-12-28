@@ -57,18 +57,12 @@ export class ReadingAidZhuyinDrawDataSource {
      *     full-width CJK glyph advances exactly 1em, so this is the glyph's right
      *     edge + a 0.2em clearance, wider than half a symbol. Guarantees no overlap
      *     and is the exact position normal chars want.
-     *   • `right − letterSpacing` — the inner edge of the letter-spacing reserve
-     *     WE add. For a normal char this equals the glyph right edge (the reserve
-     *     starts at the glyph), so the floor wins. But a CJK glyph after a Latin
-     *     run gets boundary autospace on the TRAILING side of its box, so here it
-     *     sits one autospace further right — and when that exceeds the 0.2em
-     *     floor it wins, seating the column in the wider boundary gap.
-     * Confirmed on-device: normal chars want the floor; 和 after "Peter Abrahams"
-     * wants this second anchor (the floor lands it too far left). Vertical text
-     * has no letter spacing, and a CJK glyph's box there is wider than 1.2em
-     * (WebKit about 1.39em, Android's Noto CJK about 1.45em), so the axis lands
-     * on the box's right edge and the column reaches past it, into the gap
-     * before the next column.
+     *   • `right − letterSpacing` — the box's right edge without the spacing after
+     *     it. In horizontal text `ReadingAidService` draws with a box that ends
+     *     where the character does, so the floor wins. A CJK glyph's box in vertical
+     *     text is wider than 1.2em (WebKit about 1.39em, Android's Noto CJK about
+     *     1.45em), so there the axis lands on the box's right edge and the column
+     *     reaches past it, into the gap before the next column.
      */
     findZhuyinColumnBox(
         glyphBox: DOMRect,
@@ -102,7 +96,7 @@ export class ReadingAidZhuyinDrawDataSource {
      * `reader-reading-aid-zhuyin` root class.
      */
     drawReading(
-        rects: DOMRectList,
+        rects: Iterable<DOMRect>,
         options: Record<string, unknown> = {},
     ): SVGElement {
         const reading = String(options.reading ?? '');
