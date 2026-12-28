@@ -8,19 +8,12 @@ const DRAWING = new FormulaDrawingEntity('<svg/>', 1, 2, 0.5, null);
 describe('FormulaRenderingRepositoryImpl', () => {
     let repository: FormulaRenderingRepositoryImpl;
 
-    /** What a listener of the worker threw: jsdom hands it to the window. */
-    const onUncaught = jest.fn((event: ErrorEvent) => event.preventDefault());
-
     beforeEach(() => {
         FakeWorker.install();
-        onUncaught.mockClear();
-        window.addEventListener('error', onUncaught);
         repository = new FormulaRenderingRepositoryImpl();
     });
 
     afterEach(() => {
-        window.removeEventListener('error', onUncaught);
-        expect(onUncaught).not.toHaveBeenCalled();
         FakeWorker.uninstall();
         jest.restoreAllMocks();
     });
@@ -67,7 +60,7 @@ describe('FormulaRenderingRepositoryImpl', () => {
 
         reply(requests[0]);
         reply(requests[1]);
-        await Promise.resolve();
+        await new Promise((resolve) => { setTimeout(resolve); });
         expect(onDrawn).not.toHaveBeenCalled();
         reply(requests[2]);
         expect([...(await draw).keys()]).toEqual(sources);

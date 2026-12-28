@@ -141,15 +141,8 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
      * piece, up to each formula and on from it.
      */
     private _findHighlightableRects(range: Range): DOMRect[] {
-        const container = range.commonAncestorContainer;
-        // None when the range runs over the whole document.
-        const root = container.nodeType === Node.ELEMENT_NODE
-            ? container as Element
-            : container.parentElement;
-        if (root?.closest(BOOK_TEXT_DRAWN_FORMULA_SELECTOR)) {
-            return [];
-        }
-        const formulas = Array.from(root?.querySelectorAll(BOOK_TEXT_DRAWN_FORMULA_SELECTOR) ?? [])
+        const page = range.commonAncestorContainer.getRootNode() as Document;
+        const formulas = Array.from(page.querySelectorAll(BOOK_TEXT_DRAWN_FORMULA_SELECTOR))
             .filter((formula) => range.intersectsNode(formula));
         const rest = range.cloneRange();
         const rects: DOMRect[] = [];
