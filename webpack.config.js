@@ -4,7 +4,8 @@ const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const webpack = require('webpack');
 const path = require('path');
 
-const bookContentSassPath = path.resolve(__dirname, 'src', 'sass', 'book-content.sass');
+const bookSassPaths = ['book-content.sass', 'book-link.sass']
+    .map((fileName) => path.resolve(__dirname, 'src', 'sass', fileName));
 
 module.exports = (evn, argv) => {
     let config = {
@@ -36,14 +37,14 @@ module.exports = (evn, argv) => {
             rules: [
                 {
                     test: /\.(s[ac])|(c)ss$/i,
-                    exclude: bookContentSassPath,
+                    exclude: bookSassPaths,
                     use: [MiniCssExtractPlugin.loader, "css-loader", "sass-loader"]
                 },
-                // The section documents' stylesheet: main.css styles only the
-                // outer page, so its compiled CSS is imported as text and
-                // broadcast into every section with the reader's styles.
+                // The section documents' stylesheets: main.css styles only the
+                // outer page, so their compiled CSS is imported as text and put
+                // into every section.
                 {
-                    test: bookContentSassPath,
+                    test: bookSassPaths,
                     type: 'asset/source',
                     use: 'sass-loader',
                 },

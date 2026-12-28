@@ -386,6 +386,19 @@ export class FoliateFixedLayoutDataSource {
     }
 
     /**
+     * Puts the stylesheet [css] in [doc], last, as foliate's paginator does for
+     * a reflowed section: at the end of the `head`, or of the root of a page
+     * that is an SVG file, so no CFI into the page changes. Called in the
+     * `load` event.
+     */
+    addStylesheet(doc: Document, css: string): void {
+        const root = doc.documentElement;
+        const style = doc.createElementNS(root.namespaceURI, 'style');
+        style.textContent = css;
+        (doc.head ?? root).append(style);
+    }
+
+    /**
      * Puts right the width of a page's full-size `svg` whenever [doc]'s frame
      * is sized: foliate's `FixedLayout` sets the frame's `style` once the page
      * is loaded and shown, so that is when the page has a layout to read. A

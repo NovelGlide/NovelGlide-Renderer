@@ -269,7 +269,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
       (`TextStyleService`); the reading aid draws nothing and opens no
       reserve (`ReadingAidService`, so a mark reaches over no zhuyin column);
       the footnote's temporary view shows the note's page alone and takes every
-      note as shown, as no stylesheet reaches the page. Selection, lookup,
+      note as shown, as `book-content.sass` doesn't reach the page (only the
+      links' stylesheet does, #49). Selection, lookup,
       highlights, search and read-aloud run as on a
       reflowed page: a page is one section, so a sentence never crosses one
       and `readAloudPageTurns` answers no turns.
@@ -385,3 +386,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     selected, and the wait for the second layout ends once text is selected or
     the page in view is laid out again. A fixed-layout book has no second
     layout, so only the pages one spread away can be shown.
+49. **iOS draws its tap highlight over the WebView, not in the page.** The grey
+    on a tapped link is a native view at a fixed place, which fades out after
+    the tap. A link jump is faster, so the grey stayed over the page jumped to,
+    and `takeSnapshot` put it in the pictures of that page and the one after
+    it. Nothing tells a host when it's gone. Chromium ties its highlight to
+    the link, so there it leaves with the page. `book-link.sass` turns the
+    highlight off and shades a pressed link with `:active`, which belongs to
+    the link's own document. The paginator gets that stylesheet after
+    `book-content.sass`; a fixed-layout page, which has no `setStyles`, gets it
+    from `FoliateFixedLayoutDataSource.addStylesheet`. Don't bring back
+    `-webkit-tap-highlight-color`.
