@@ -163,6 +163,7 @@ report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## Third-party notices
 
 foliate-js (MIT), kuromoji with mecab-ipadic (Apache-2.0 and the NAIST
-licence), and the two Chinese reading maps (CC BY-SA 4.0 and CC BY-ND 3.0 TW)
-keep their own licences and are not under the AGPL. See [NOTICE.md](NOTICE.md);
-a build copies the notices of the data files to `dist/dict/`.
+licence), the two Chinese reading maps (CC BY-SA 4.0 and CC BY-ND 3.0 TW) and
+the zhuyin font (SIL OFL 1.1) keep their own licences and are not under the
+AGPL. See [NOTICE.md](NOTICE.md); a build copies the notices of the data files to
+`dist/dict/`.

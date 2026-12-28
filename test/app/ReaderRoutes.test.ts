@@ -2667,6 +2667,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             it.each<[string, () => void]>([
                 ['setFontSize', () => flutter.sendSetFontSize(23)],
                 ['setLineHeight', () => flutter.sendSetLineHeight(2.2)],
+                ['setJustified', () => flutter.sendSetJustified(true)],
             ])('%s does not pause the reading aid', (_name, change) => {
                 const pause = jest.spyOn(ReadingAidService.prototype, 'handleBaseStyleChanging');
 
@@ -2677,16 +2678,18 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
         });
 
-        it('setFontSize and setLineHeight with the same value do not '
+        it('setFontSize, setLineHeight and setJustified with the same value do not '
             + 'pause the reading aid',
             async () => {
                 flutter.sendSetFontSize(23);
                 flutter.sendSetLineHeight(2.2);
+                flutter.sendSetJustified(true);
                 await waitUntilSettledAsync();
                 const pause = jest.spyOn(ReadingAidService.prototype, 'handleBaseStyleChanging');
 
                 flutter.sendSetFontSize(23);
                 flutter.sendSetLineHeight(2.2);
+                flutter.sendSetJustified(true);
 
                 expect(pause).not.toHaveBeenCalled();
                 pause.mockRestore();
@@ -3209,11 +3212,28 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     const service = graph.readingAidService as any;
                     const draw = jest.spyOn(service, '_drawVisible');
 
-                    flutter.sendSetJustified(true);
+                    // As when late web fonts lay the chapter out again.
+                    graph.foliateReaderRepository.startLayoutSettleTimer();
                     await jest.advanceTimersByTimeAsync(1000);
 
                     expect(layoutSettledCalls()).toHaveLength(1);
                     expect(draw).not.toHaveBeenCalled();
+                }
+            );
+
+            it('setJustified moves the characters: the readings are drawn again '
+                + 'once, when the layout settles',
+                async () => {
+                    await startAid('horizontal-tb', 'hanyuPinyin');
+                    const service = graph.readingAidService as any;
+                    const draw = jest.spyOn(service, '_drawVisible');
+
+                    flutter.sendSetJustified(true);
+                    expect(draw).not.toHaveBeenCalled();
+                    await jest.advanceTimersByTimeAsync(1000);
+
+                    expect(layoutSettledCalls()).toHaveLength(1);
+                    expect(draw).toHaveBeenCalledTimes(1);
                 }
             );
 
