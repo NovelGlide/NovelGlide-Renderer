@@ -414,10 +414,13 @@ export class ReadingAidService {
         const pageKey = `${activeIndex}:${page}`;
         if (this._pageKeyByDoc.get(doc) === pageKey) {
             // foliate may have laid the section out again since, as it does when
-            // a view is swapped into viewport.
-            this._reserveVerticalEdge(
-                doc, this._readingAidDocumentRepository.readWritingMode(doc),
-            );
+            // a view is swapped into viewport. That drops the reserve and moves the
+            // drawings; giving it back moves the text, so they are moved again.
+            const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
+            this._reserveVerticalEdge(doc, writingMode);
+            if (writingMode === 'vertical-rl') {
+                overlayer.redraw();
+            }
             return;
         }
         this._clearDoc(doc, overlayer);
