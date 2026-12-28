@@ -157,7 +157,7 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         writingMode: string,
     ): OverlayerDrawFn {
         const { lang } = range.startContainer.ownerDocument!.documentElement;
-        const isVertical = writingMode === 'vertical-rl';
+        const isVertical = writingMode.startsWith('vertical');
         const isVerticalChinese = isVertical && this._isChinese(view, lang);
         return (_, options) => STYLE_MAP[style](
             this._listTextNodes(range).flatMap((node) => {
@@ -171,10 +171,10 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     }
 
     /**
-     * Where the line [style] goes beside the [boxes] of vertical [text]: on
-     * the left in Chinese, where such lines are set in print (the zhuyin is
-     * on the right), else on the right, in the room the readings leave
-     * (`SHARED_VERTICAL_LINE_ROOM`).
+     * Where the line [style] goes along the [boxes] of vertical [text], on the
+     * edge of its characters: the left one in Chinese, where such lines are
+     * set in print (the zhuyin is on the right), else the right one, in the
+     * room the readings leave (`SHARED_VERTICAL_LINE_ROOM`).
      */
     private _buildSideLineBoxes(
         boxes: readonly DOMRect[],
@@ -183,13 +183,16 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         isChinese: boolean,
     ): DOMRect[] {
         const fontSize = this._readFontSize(text);
+        const lineWidth = SIDE_LINE_WIDTHS[style];
         return boxes.map(({
             left, width, top, height,
         }) => new DOMRect(
             // A character is centred in its box, which is wider in some fonts.
-            isChinese ? left : left + (width + fontSize) / 2,
+            isChinese
+                ? left + (width - fontSize) / 2 - lineWidth
+                : left + (width + fontSize) / 2,
             top,
-            SIDE_LINE_WIDTHS[style],
+            lineWidth,
             height,
         ));
     }
@@ -198,11 +201,14 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     private _listTextNodes(range: Range): Text[] {
         const root = range.commonAncestorContainer;
         const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        // From the start of the range, not of the root, which may be a whole chapter.
+        walker.currentNode = range.startContainer;
         const nodes: Text[] = [];
-        // A walker starts on its root, which is the text itself in a range within one node.
-        let node = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode();
-        while (node !== null) {
-            if (range.intersectsNode(node)
+        let node: Node | null = range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer
+            : walker.nextNode();
+        while (node !== null && range.comparePoint(node, 0) <= 0) {
+            if (range.comparePoint(node, (node as Text).length) >= 0
                 && !this._bookTextBlockDataSource.isUnderRubyReading(node)) {
                 nodes.push(node as Text);
             }

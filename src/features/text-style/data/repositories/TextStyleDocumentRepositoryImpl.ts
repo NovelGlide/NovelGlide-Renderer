@@ -18,8 +18,10 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
 
     writeRubyOffset(doc: Document): void {
         const writingMode = doc.defaultView?.getComputedStyle(doc.body).writingMode;
-        const offset = writingMode?.startsWith('vertical') ? SHARED_VERTICAL_LINE_ROOM : 0;
+        const isVertical = writingMode?.startsWith('vertical') ?? false;
+        const offset = isVertical ? SHARED_VERTICAL_LINE_ROOM : 0;
         doc.documentElement.style.setProperty('--reader-ruby-offset', `${offset}px`);
+        doc.documentElement.classList.toggle('reader-ruby-offset', isVertical);
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

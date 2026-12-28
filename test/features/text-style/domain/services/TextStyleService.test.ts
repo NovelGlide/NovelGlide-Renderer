@@ -85,10 +85,12 @@ describe('TextStyleService', () => {
     });
 
     it.each([
-        ['vertical-rl', '5px'],
-        ['vertical-lr', '5px'],
-        ['horizontal-tb', '0px'],
-    ])('a document in %s as it loads: the book\'s own readings stand %s aside', (writingMode, offset) => {
+        ['vertical-rl', '5px', true],
+        ['vertical-lr', '5px', true],
+        ['horizontal-tb', '0px', false],
+    ])('a document in %s as it loads: the book\'s own readings stand %s aside, their line widened: %s', (
+        writingMode, offset, isLineWidened,
+    ) => {
         const doc = page.createSectionDocument();
         const { defaultView } = doc;
         const readStyle = defaultView!.getComputedStyle.bind(defaultView);
@@ -99,6 +101,7 @@ describe('TextStyleService', () => {
         page.graph.textStyleService.applyStyleOnLoad(doc);
 
         expect(readRootVariable(doc, '--reader-ruby-offset')).toBe(offset);
+        expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(isLineWidened);
     });
 
     it('a document whose frame is already gone keeps the readings in place', () => {
@@ -107,6 +110,7 @@ describe('TextStyleService', () => {
         new TextStyleDocumentRepositoryImpl().writeRubyOffset(doc);
 
         expect(readRootVariable(doc, '--reader-ruby-offset')).toBe('0px');
+        expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(false);
     });
 
     it('a new text colour draws the marks again, once it is on every document; the same one does not', () => {

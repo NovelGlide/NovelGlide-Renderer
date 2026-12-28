@@ -72,7 +72,8 @@ const RIGHT_ROOT_CLASS = 'reader-reading-aid-zhuyin';
 // Vertical-rl only: a block-start (right) padding on the column host (html) that
 // insets the first column so its right-side reading clears foliate's page clip —
 // the column otherwise sits flush to the clip edge and the reading is cut off.
-// ~0.6em covers the reading's footprint past the glyph with a small buffer.
+// With half the space the 2.0 line height leaves, 0.5em, it covers the reading
+// (0.55em) and the room before it (`SHARED_VERTICAL_LINE_ROOM`).
 const VERTICAL_EDGE_RESERVE = '0.6em';
 
 /**

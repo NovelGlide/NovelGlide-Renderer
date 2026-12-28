@@ -803,13 +803,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid-zhuyin body *', ['letter-spacing: 0.65em !important']],
                     ['ruby', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['.reader-ruby-offset ruby', [
+                        'line-height: max(var(--reader-line-height) * 1em, '
+                        + '2em + 2 * var(--reader-ruby-offset)) !important',
+                    ]],
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
                     ['rt', [
                         'font-size: 0.5em',
                         'line-height: 1.2',
                         'user-select: none',
                         'position: relative',
-                        'inset-block-end: var(--reader-ruby-offset)',
+                        'left: var(--reader-ruby-offset)',
                     ]],
                     ['a', ['color: inherit !important']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],

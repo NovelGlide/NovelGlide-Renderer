@@ -137,7 +137,7 @@ describe('HighlightDocumentRepositoryImpl', () => {
 
         describe('a line along the text', () => {
             // Every text node lies in one box, 30 thick with a font of 20: the
-            // characters, centred in it, end at 35 on the right.
+            // characters, centred in it, run from 15 to 35.
             const BOX = new DOMRect(10, 5, 30, 200);
 
             /** The text of each range whose boxes were read. */
@@ -148,12 +148,12 @@ describe('HighlightDocumentRepositoryImpl', () => {
             });
 
             it.each([
-                ['Chinese by the file', 'zh-Hant', 'ja', 10],
-                ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 10],
+                ['Chinese by the file', 'zh-Hant', 'ja', 13],
+                ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 13],
                 ['Japanese by the file', 'ja', 'zh', 35],
                 ['no language at all', '', undefined, 35],
-            ])('an underline runs down vertical text, in Chinese on its left and else on the right '
-                + 'edge of the characters: %s', (_, fileLanguage, bookLanguage, x) => {
+            ])('an underline runs down vertical text, in Chinese left of the characters and else '
+                + 'right of them: %s', (_, fileLanguage, bookLanguage, x) => {
                 const [line] = drawLine('underline', { fileLanguage, bookLanguage }).querySelectorAll('rect');
 
                 expect(line.getAttribute('x')).toBe(String(x));
@@ -163,12 +163,20 @@ describe('HighlightDocumentRepositoryImpl', () => {
             });
 
             it.each([
-                ['zh', 'M13 5l-3 '],
+                ['zh', 'M15 5l-3 '],
                 ['ja', 'M38 5l-3 '],
-            ])('a squiggly line beside vertical text (%s) goes from 3 px out to the same edge', (fileLanguage, start) => {
+            ])('a squiggly line beside vertical text (%s) keeps to the same side', (fileLanguage, start) => {
                 const line = drawLine('squiggly', { fileLanguage });
 
                 expect(line.querySelector('path')!.getAttribute('d')!.startsWith(start)).toBe(true);
+            });
+
+            it('an underline of a book that runs its columns from left to right is beside them too', () => {
+                const line = drawLine('underline', { fileLanguage: 'ja', writingMode: 'vertical-lr' })
+                    .querySelector('rect')!;
+
+                expect(line.getAttribute('x')).toBe('35');
+                expect(line.getAttribute('height')).toBe('200');
             });
 
             it('a strikethrough of vertical text runs down its middle', () => {
@@ -216,6 +224,17 @@ describe('HighlightDocumentRepositoryImpl', () => {
                 drawLineOver(range, new FakeAnnotationView(null), 'underline');
 
                 expect(measured).toEqual(['乙', '丙', '丁']);
+            });
+
+            it('a highlight from one element to another takes the text between them, not after', () => {
+                const doc = buildDocument('<p>甲</p><p>乙</p><p>丙</p><p>丁</p>', 'ja', 'vertical-rl');
+                const range = doc.createRange();
+                range.setStart(doc.body, 1);
+                range.setEnd(doc.body, 3);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙', '丙']);
             });
 
             it('a highlight inside one text node takes a line under that part alone', () => {

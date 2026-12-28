@@ -1334,6 +1334,32 @@ describe('TextMarkNegativeDrawDataSource', () => {
             ]);
         });
 
+        // The book's own readings stand 5 px off their characters in vertical
+        // text, for a highlight's line: next to the column before.
+        it('a vertical book, a reading the book writes in the next column reaching into the box\'s '
+            + 'outset on the left: it is cut out, and one further away is not measured', () => {
+            const section = layOutVerticalBook('<p>中文日本</p><p>己<ruby>戊<rt>ぼ</rt></ruby>'
+                + '<ruby>庚<rt>こう</rt></ruby></p>');
+            placeBox(section, buildTextNode(section.doc, '中文日本'), VERTICAL_COLUMN);
+            // Text between the two, so the reading isn't right beside the sentence.
+            placeBox(section, buildTextNode(section.doc, '己'), [70, 100, 86, 116]);
+            const [near, far] = Array.from(section.doc.querySelectorAll('rt'));
+            placeBox(section, near, [91, 120, 99, 130]);
+            placeBox(section, near.firstChild!, [91, 120, 99, 130]);
+            placeBox(section, far, [61, 120, 69, 130]);
+            // Its text is never measured, or this would be cut out too.
+            placeBox(section, far.firstChild!, [91, 100, 99, 110]);
+            const page = new DrawnPage();
+
+            const group = drawVerticalSentence(section, page);
+
+            expect(readSortedBoxEdges(group)).toEqual([
+                [97, 97, 99, 120],
+                [99, 97, 113, 143],
+                [97, 130, 99, 143],
+            ]);
+        });
+
         // Vertical pinyin: the line after the sentence is the column left of
         // it, and the tone mark of its reading, drawn right of that column,
         // reaches into the 3 px the sentence's box reaches left; it meets the

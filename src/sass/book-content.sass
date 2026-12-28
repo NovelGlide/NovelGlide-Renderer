@@ -50,19 +50,26 @@ html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
   letter-spacing: 0.65em !important
 
+// `--reader-ruby-offset` is how far the book's own readings stand aside in
+// vertical text, where a highlight's line runs between the characters and the
+// readings on their right; 0 in horizontal text. The line of text is widened by
+// as much on both sides, so a reading neither reaches the column before nor is
+// cut off at the edge of the page. Only in vertical text, as the sum is a length:
+// a bigger element in the ruby would no longer make its line higher. While the
+// reading aid is on, its own line height above wins, and leaves room enough:
+// the selector names no `html`, or it would beat that rule by coming later.
 ruby
   line-height: max(var(--reader-line-height), 2.0) !important
+
+.reader-ruby-offset ruby
+  line-height: max(var(--reader-line-height) * 1em, 2em + 2 * var(--reader-ruby-offset)) !important
 
 rt
   font-size: 0.5em
   line-height: 1.2
   user-select: none
-  // In vertical text a highlight's line runs between the characters and the
-  // readings on their right, so a reading of the book's own stands aside for
-  // it, as the reading aid's do; 0 in horizontal text. Moved, not spaced, so
-  // the lines of text stay where they are.
   position: relative
-  inset-block-end: var(--reader-ruby-offset)
+  left: var(--reader-ruby-offset)
 
 a
   color: inherit !important

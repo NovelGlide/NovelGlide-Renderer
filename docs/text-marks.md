@@ -54,7 +54,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `ReadingAidAboveDrawDataSource.findAboveReadingBoxesOf`, one
   `ReadingAidAboveDrawDataSource.findAboveReadingBox` per drawing: the same
   placing, not a second calculation), asked once per draw; a box is compared with
-  each only once it meets their bounds. The zhuyin is not cut out.
+  each only once it meets their bounds. In vertical text every reading the book
+  writes (`rt`) near the text is cut out the same way, as it stands aside for a highlight's
+  line, near the next column (below). The zhuyin is not cut out.
 - Inverted text alone can fall short of contrast on a picture or a mid-tone
   background the book paints under it, so `TextMarkBackingDataSource` paints a
   solid colour behind the marked text, and the negative inverts that. The
@@ -147,11 +149,13 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   background of its own and no image, judged again on each change and each
   load in view.
 - In vertical text a highlight's underline and squiggly line run on the right
-  edge of the characters (on their left in Chinese), where the readings are, so
+  edge of the characters (on the left one in Chinese), where the readings are, so
   every reading above the text stands `SHARED_VERTICAL_LINE_ROOM` further out:
   the pinyin and kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
-  (`--reader-ruby-offset`, 0 in horizontal text). Both count from the
+  (`--reader-ruby-offset`, 0 in horizontal text), whose line of text is
+  widened by as much on both sides (root class `reader-ruby-offset`; while the
+  reading aid is on, its own line height leaves the room). Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in
   others. The line leaves out the book's own readings
