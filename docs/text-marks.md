@@ -149,13 +149,13 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   background of its own and no image, judged again on each change and each
   load in view.
 - In vertical text a highlight's underline and squiggly line run on the right
-  edge of the characters (on the left one in Chinese), where the readings are, so
-  every reading above the text stands `SHARED_VERTICAL_LINE_ROOM` further out:
-  the pinyin and kana the reading aid draws
+  edge of the characters, where the readings are, so the readings stand
+  `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
-  (`--reader-ruby-offset`, 0 in horizontal text), whose line of text is
+  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
   widened by as much on both sides (root class `reader-ruby-offset`; while the
-  reading aid is on, its own line height leaves the room). Both count from the
+  reading aid is on, its own line height leaves the room). In Chinese the line runs on the
+  left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in
   others. The line leaves out the book's own readings

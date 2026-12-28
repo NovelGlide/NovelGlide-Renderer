@@ -64,6 +64,11 @@ ruby
 .reader-ruby-offset ruby
   line-height: max(var(--reader-line-height) * 1em, 2em + 2 * var(--reader-ruby-offset)) !important
 
+// In Chinese a highlight's line runs left of the characters, so the readings on
+// their right need no room for it. `!important` beats the inline variable.
+html:lang(zh)
+  --reader-ruby-offset: 0em !important
+
 rt
   font-size: 0.5em
   line-height: 1.2

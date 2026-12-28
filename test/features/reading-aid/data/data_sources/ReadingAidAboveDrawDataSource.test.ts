@@ -133,13 +133,16 @@ describe('drawReading: where it draws a reading', () => {
             expect(text.hasAttribute('textLength')).toBe(false);
         });
 
-    it('vertical: past the 5 px kept for a highlight\'s line, right of the column, at the column\'s middle', () => {
+    it.each([
+        ['kana, past the 5 px kept for a highlight\'s line', 'かん', '130.5'],
+        ['pinyin, next to the characters, as a line in Chinese runs left of them', 'jiǎ', '125.5'],
+    ])('vertical %s: right of the column, at the column\'s middle', (_, reading, x) => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
-        const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
+        const text = drawReading(drawer, reading, UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('130.5');
+        expect(text.getAttribute('x')).toBe(x);
         expect(text.getAttribute('y')).toBe('70');
         expect(text.getAttribute('writing-mode')).toBe('vertical-rl');
     });
@@ -375,7 +378,7 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
-        const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, mode).querySelector('text')!;
+        const text = drawReading(drawer, 'かん', UPRIGHT_RUN, mode).querySelector('text')!;
 
         expect(text.getAttribute('x')).toBe('130.5');
         expect(text.getAttribute('y')).toBe('70');

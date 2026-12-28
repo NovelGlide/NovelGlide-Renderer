@@ -173,13 +173,18 @@ export class ReadingAidAboveDrawDataSource {
         baseFontSize: number,
     ): number {
         if (writingMode === 'vertical-rl' || writingMode === 'vertical-lr') {
-            // Vertical text: the reading stands RIGHT of its base column, past the
-            // room for a highlight's line, as the book's own ruby does. The glyph's
+            // Vertical text: the reading stands RIGHT of its base column, as the
+            // book's own ruby does. Kana stands past the room for a highlight's line.
+            // Pinyin keeps none: in Chinese the line runs left of the characters, so
+            // the room would only push the pinyin into the next column's line. The glyph's
             // right edge is half an em from the box's middle, NOT the box's own edge:
             // `rect.width` is the font's content box, about 1em in some fonts and
             // 1.45em in Android's Noto CJK.
             const glyphRight = rect.left + (rect.width + baseFontSize) / 2;
-            const readingLeft = glyphRight + SHARED_VERTICAL_LINE_ROOM;
+            const lineRoom = this._isUprightInVerticalText(text.textContent!)
+                ? SHARED_VERTICAL_LINE_ROOM
+                : 0;
+            const readingLeft = glyphRight + lineRoom;
             text.setAttribute('x', String(readingLeft + readingFontSize * 0.5));
             text.setAttribute('y', String(rect.top + rect.height / 2));
             // The reading stands upright or lies on its side by its characters

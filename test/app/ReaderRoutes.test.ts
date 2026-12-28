@@ -807,6 +807,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'line-height: max(var(--reader-line-height) * 1em, '
                         + '2em + 2 * var(--reader-ruby-offset)) !important',
                     ]],
+                    ['html:lang(zh)', ['--reader-ruby-offset: 0em !important']],
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
                     ['rt', [
                         'font-size: 0.5em',
