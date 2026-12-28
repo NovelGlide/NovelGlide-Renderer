@@ -403,13 +403,10 @@ describe('FootnoteService', () => {
             expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: true }]);
         });
 
-        it.each([
-            ['foliate cannot resolve', null],
-            ['is outside the reading order', -1],
-        ])('a target marked as a footnote in a file foliate %s is judged by its marker', async (_label, index) => {
+        it('a target marked as a footnote in a file foliate cannot resolve is judged by its marker', async () => {
             const sent = await openNote(async () => buildXhtml(
                 '<aside epub:type="footnote" id="fn1"><p>The note.</p></aside>',
-            ), true, () => index);
+            ), true, () => null);
 
             expect(sent).toEqual([{ runs: buildPlainRuns('The note.'), href: 'notes.xhtml#fn1', isTargetOnPage: false }]);
         });

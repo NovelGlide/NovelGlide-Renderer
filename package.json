@@ -62,7 +62,7 @@
     "awilix": "14.0.1",
     "construct-style-sheets-polyfill": "3.1.0",
     "core-js": "3.51.0",
-    "foliate-js": "github:NovelGlide/foliate-js#41ace994bff2836a1ebd130e9cf28826fb1c3a89",
+    "foliate-js": "github:NovelGlide/foliate-js#6daed5d932d7ea29036c2e19fa9b2ccbd063d05e",
     "zod": "4.6.7"
   },
   "overrides": {
