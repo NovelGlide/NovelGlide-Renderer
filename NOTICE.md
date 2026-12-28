@@ -13,6 +13,7 @@ next to the data they cover, the licence texts of the bundled packages into
 | mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary in `dist/dict/` | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/dict/NOTICE-kuromoji.md` |
 | `zhuyin_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-SA 4.0 (derived from CC-CEDICT; pinyin-pro, MIT, used at build time) | `data/reading-map/NOTICE-zhuyin_reading_map.md` |
 | `taiwan_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-ND 3.0 TW (three dictionaries of the Ministry of Education, R.O.C.; format conversion only) | `data/reading-map/NOTICE-taiwan_reading_map.md` |
+| Chiron GoRound TC, its zhuyin symbols and tone marks only | `data/zhuyin-font/`, inlined into `dist/main.css` | SIL OFL 1.1 | `data/zhuyin-font/NOTICE.md`; the licence is copied to `dist/licenses/LICENSE-chiron-go-round-tc.txt` |
 | awilix | npm dependency, bundled | MIT | `node_modules/awilix/LICENSE.md` |
 | zod | npm dependency, bundled | MIT | `node_modules/zod/LICENSE` |
 | core-js | npm dependency, bundled (the polyfills the build adds for iOS 15; CLAUDE.md #44) | MIT | `node_modules/core-js/LICENSE` |

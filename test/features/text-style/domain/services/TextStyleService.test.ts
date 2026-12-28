@@ -193,6 +193,22 @@ describe('TextStyleService', () => {
         expect(page.listSentOf('layoutSettled')).toHaveLength(1);
     });
 
+    it.each([
+        ['setFontSize', (): void => page.graph.flutter.sendSetFontSize(23)],
+        ['setLineHeight', (): void => page.graph.flutter.sendSetLineHeight(2.2)],
+        ['setJustified', (): void => page.graph.flutter.sendSetJustified(true)],
+    ])('%s moves the characters: the readings are dropped at once, and drawn again once it settles', async (_name, change) => {
+        const drop = jest.spyOn(page.graph.readingAidService, 'handleBaseStyleChanging');
+        const draw = jest.spyOn(page.graph.readingAidService, 'handleLayoutSettled');
+
+        change();
+        expect(drop).toHaveBeenCalledTimes(1);
+        expect(draw).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(draw).toHaveBeenCalledTimes(1);
+    });
+
     it('a size dragged through many values sends one layoutSettled, after the last', async () => {
         for (const size of [18, 19, 20, 21]) {
             page.graph.flutter.sendSetFontSize(size);

@@ -48,8 +48,11 @@ export class TextMarkTextBoxDataSource {
         // A text node with boxes sits in an element of a document a frame shows.
         const style = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
         const fontSize = parseFloat(style.fontSize);
-        // `normal` parses as NaN: no spacing, as the reading aid reads it.
-        const letterSpacing = parseFloat(style.letterSpacing) || 0;
+        // `normal` parses as NaN: no spacing, as the reading aid reads it. In vertical
+        // text the spacing is down the line, not across it.
+        const letterSpacing = style.writingMode.startsWith('vertical')
+            ? 0
+            : parseFloat(style.letterSpacing) || 0;
         const column = readingAidAreas.findZhuyinColumnBox(box, fontSize, letterSpacing);
         const right = Math.max(box.right, column.right);
         return new DOMRect(box.left, box.top, right - box.left, box.height);
