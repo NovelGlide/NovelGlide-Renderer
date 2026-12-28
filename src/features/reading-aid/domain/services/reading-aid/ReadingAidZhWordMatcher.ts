@@ -31,9 +31,10 @@ import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
  * `match` does forward-maximum-matching (FMM): at each Han position it takes
  * the longest table key that prefixes the remaining text, giving that word's
  * per-character syllables; characters with no word match fall back to their
- * default. At each length it tries the book's own spelling first, then the
+ * default. At each length it takes the book's own spelling first, then the
  * spellings in standard characters (`ReadingAidZhVariantMapper`), so 什麽 is
- * read as 什麼. The matcher knows nothing of the notation: a Finder turns the
+ * read as 什麼. A character of two UTF-16 units (𠮟) is matched like a word: its
+ * syllable stands on the first unit. The matcher knows nothing of the notation: a Finder turns the
  * stored syllables into what is drawn. It keeps no table: a Finder keeps the
  * one parsed for it and hands it to each call.
  */
@@ -61,18 +62,22 @@ export class ReadingAidZhWordMatcher {
 
     /**
      * The table of [readings] (citation syllables by surface) and [readAloud]
-     * (成語典 read-aloud syllables by surface), with the length of its longest
-     * surface.
+     * (成語典 read-aloud syllables by surface), with every start of a surface.
      */
     buildTable(
         readings: ReadonlyMap<string, string>,
         readAloud: ReadonlyMap<string, string> = new Map(),
     ): ReadingAidZhTableEntity {
-        let maxKeyLength = 1;
-        for (const key of readings.keys()) {
-            maxKeyLength = Math.max(maxKeyLength, key.length);
+        const prefixes = new Set<string>();
+        for (const surface of readings.keys()) {
+            // From the longest down: when one is there, so are the shorter ones.
+            let prefix = surface;
+            while (prefix !== '' && !prefixes.has(prefix)) {
+                prefixes.add(prefix);
+                prefix = prefix.slice(0, -1);
+            }
         }
-        return new ReadingAidZhTableEntity(readings, readAloud, maxKeyLength);
+        return new ReadingAidZhTableEntity(readings, readAloud, prefixes);
     }
 
     private _parseMapLine(
@@ -120,7 +125,8 @@ export class ReadingAidZhWordMatcher {
 
     /**
      * The stored syllable of each UTF-16 unit of [text], index-aligned 1:1 with
-     * it (`''` for a non-Han / astral / unknown character), and the context of
+     * it (`''` for a non-Han or unknown character, and for the second unit of one
+     * that has two), and the context of
      * each unit the 一/不 sandhi needs.
      */
     match(
@@ -135,7 +141,7 @@ export class ReadingAidZhWordMatcher {
         while (i < text.length) {
             const spelling = this._findMatchedSpelling(table, variants, text, i);
             if (spelling === '') {
-                // Non-Han, astral half, or unknown char: empty entry, advance one
+                // Non-Han or unknown char: empty entry, advance one
                 // unit so syllables + metas stay index-aligned 1:1 with the input.
                 syllables.push('');
                 metas.push(new ReadingAidToneSandhiEntity(0, false, false, undefined));
@@ -168,8 +174,8 @@ export class ReadingAidZhWordMatcher {
             return [];
         }
         const standardKeys = this._listStandardKeys(table, variants, word);
-        return standardKeys.length === 0
-            ? this._readingAidZhVariantMapper.listStandardSpellings(variants, word)
+        return standardKeys.length === 0 && word.length === 1
+            ? this._readingAidZhVariantMapper.listCharSpellings(variants, word).slice(1)
             : standardKeys;
     }
 
@@ -184,16 +190,35 @@ export class ReadingAidZhWordMatcher {
         variants: ReadingAidZhVariantTableEntity,
         word: string,
     ): string[] {
-        return this._readingAidZhVariantMapper
-            .listStandardSpellings(variants, word)
-            .filter((spelling) => table.readings.has(spelling));
+        let spellings = [''];
+        for (const char of word.split('')) {
+            spellings = this._extendSpellings(table, variants, spellings, char);
+        }
+        return spellings.filter((spelling) => spelling !== word && table.readings.has(spelling));
+    }
+
+    /**
+     * [spellings], each followed by what [char] can be spelled as, those that
+     * start a surface of [table]; the book's own spelling stays first. Dropping
+     * the rest at each character keeps the list short, however many variants a
+     * line has.
+     */
+    private _extendSpellings(
+        table: ReadingAidZhTableEntity,
+        variants: ReadingAidZhVariantTableEntity,
+        spellings: string[],
+        char: string,
+    ): string[] {
+        const chars = this._readingAidZhVariantMapper.listCharSpellings(variants, char);
+        return spellings
+            .flatMap((spelling) => chars.map((each) => spelling + each))
+            .filter((spelling) => table.prefixes.has(spelling));
     }
 
     /**
      * The longest table key that prefixes `text[i:]`, as the table spells it,
      * down to the single-char default; as long as the text it matches. `''` for
-     * a non-Han (and astral surrogate half), which never matches the
-     * BMP-Han-keyed table, or for a Han char with no entry.
+     * a non-Han or for a Han char with no entry.
      */
     private _findMatchedSpelling(
         table: ReadingAidZhTableEntity,
@@ -204,26 +229,18 @@ export class ReadingAidZhWordMatcher {
         if (!READING_AID_HAN_PATTERN.test(text[i])) {
             return '';
         }
-        const span = Math.min(table.maxKeyLength, text.length - i);
-        // Most text has no variant near: one check here spares one per length.
-        const hasVariant = this._readingAidZhVariantMapper.hasVariant(variants, text, i, i + span);
-        for (let len = span; len > 1; len -= 1) {
-            const word = text.slice(i, i + len);
-            if (table.readings.has(word)) {
-                return word;
-            }
-            const standardKeys = hasVariant ? this._listStandardKeys(table, variants, word) : [];
-            if (standardKeys.length > 0) {
-                return standardKeys[0];
-            }
+        let longest: string | undefined;
+        let spellings = this._extendSpellings(table, variants, [''], text[i]);
+        for (let end = i + 1; end < text.length && spellings.length > 0; end += 1) {
+            spellings = this._extendSpellings(table, variants, spellings, text[end]);
+            longest = spellings.find((spelling) => table.readings.has(spelling)) ?? longest;
         }
-        return this._findCharSpelling(table, variants, text[i]);
+        return longest ?? this._findCharSpelling(table, variants, text[i]);
     }
 
     /**
-     * The table key [char] is read by when no word covers it: itself, else its
-     * standard character. `''` when it stands for several that read
-     * differently: nothing tells which one the book means.
+     * The table key [char] is read by when no word covers it: itself, else the
+     * first of its standard characters that has a reading. `''` when none has.
      */
     private _findCharSpelling(
         table: ReadingAidZhTableEntity,
@@ -233,11 +250,7 @@ export class ReadingAidZhWordMatcher {
         const standardKeys = this._isReadAsSpelled(table, char)
             ? []
             : this._listStandardKeys(table, variants, char);
-        if (standardKeys.length === 0) {
-            return table.readings.has(char) ? char : '';
-        }
-        const readings = new Set(standardKeys.map((key) => table.readings.get(key)));
-        return readings.size === 1 ? standardKeys[0] : '';
+        return standardKeys[0] ?? (table.readings.has(char) ? char : '');
     }
 
     /**
@@ -270,7 +283,7 @@ export class ReadingAidZhWordMatcher {
     /**
      * The forward-maximum-matching WORD containing the character at `offset`,
      * for tap-to-lookup word segmentation (whole-word lookup). Read-only: reuses the
-     * table's `readings` + `maxKeyLength` — the same FMM data `match` walks —
+     * table's `readings` + `prefixes` — the same FMM data `match` walks —
      * WITHOUT touching the reading path. Walks tokens from the start of `text`
      * exactly as `match` does (a Han run takes the longest table key;
      * everything else advances one code unit), then returns the token whose span
@@ -278,7 +291,7 @@ export class ReadingAidZhWordMatcher {
      *
      * Returns `null` when `offset` is out of range or not a Han character (the
      * caller resolves kana via kuromoji and ignores other taps). A Han character
-     * with no table entry resolves to itself (a length-1 token) — a single Han char
+     * with no table entry resolves to itself — a single Han char
      * is still a valid dictionary headword.
      */
     findToken(
@@ -298,8 +311,9 @@ export class ReadingAidZhWordMatcher {
         // what the overlay segments.
         let i = 0;
         while (i <= offset) {
-            // A Han char with no table entry (no spelling) is its own one-unit token.
-            const length = Math.max(this._findMatchedSpelling(table, variants, text, i).length, 1);
+            // A Han char with no table entry (no spelling) is a token of its own.
+            const length = this._findMatchedSpelling(table, variants, text, i).length
+                || String.fromCodePoint(text.codePointAt(i) ?? 0).length;
             if (offset < i + length) {
                 return new ReadingAidZhWordMatchEntity(i, length, text.slice(i, i + length));
             }

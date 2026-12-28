@@ -172,15 +172,18 @@ void main() {
           'entry',
         ];
 
-        // The 3 Chinese reading-map files (must match _readingMapFiles).
+        // The 6 Chinese reading-map files (must match _readingMapFiles).
         // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音;
-        // taiwan_variant_map = 異體字 → 正字.
+        // taiwan_variant_map = 異體字 → 正字; the extra ones = what those lack.
         // All are served unconditionally so the renderer can lazy-fetch any
         // depending on the active reading mode (fix for the taiwan-map regression).
         const List<String> readingMapFiles = <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
           'taiwan_variant_map.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
         ];
 
         // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
@@ -468,12 +471,15 @@ void main() {
         expect(response.status, HttpStatus.serviceUnavailable);
       });
 
-      test('the three reading-map routes each serve the real bundled text file '
+      test('the six reading-map routes each serve the real bundled text file '
           'as UTF-8 plain text', () async {
         for (final String fileName in <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
           'taiwan_variant_map.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
         ]) {
           final WebServerResponseEntity response =
               await capturedRoutes['$token/dict/$fileName']!(

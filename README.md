@@ -51,8 +51,8 @@ page with hot reload. Details on the tests and mutation testing are in
 `docs/architecture.md`.
 
 The build output is `dist/index.html`, `dist/index.js`, `dist/main.css` and
-`dist/dict/` (the kuromoji dictionary, the two Chinese reading maps, the
-variant-character map and their notices, fetched lazily for CJK books).
+`dist/dict/` (the kuromoji dictionary, the Chinese reading maps, the
+variant-character maps and their notices, fetched lazily for CJK books).
 
 The Dart package needs Flutter 3.44 or newer (CI runs 3.50.3). Its tests serve
 the real page, so build it into the package first:

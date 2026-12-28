@@ -1,13 +1,12 @@
 import { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
 
 /**
- * Pairs the table file does not hold, because 《重編國語辭典修訂本》 has no
- * 「…的異體字」 entry for them. The first three follow what its definitions say:
- * 于 同「於」, 「抄掠」也作「鈔掠」, 「疏懶」也作「疏嬾」. The dictionary has
- * nothing for 尙, an old print form of 尚, so that pair is ours.
+ * Pairs no table file holds, because each of these is a character of its own
+ * too. They follow what the definitions of 《重編國語辭典修訂本》 say:
+ * 于 同「於」, 「抄掠」也作「鈔掠」.
  */
 const EXTRA_STANDARD_CHARS: ReadonlyArray<readonly [string, string]> = [
-    ['于', '於'], ['鈔', '抄'], ['嬾', '懶'], ['尙', '尚'],
+    ['于', '於'], ['鈔', '抄'],
 ];
 
 /**
@@ -58,32 +57,12 @@ export class ReadingAidZhVariantMapper {
         standardCharsByVariant.set(variant, standards);
     }
 
-    /** Whether [text] has a variant character from [start] up to [end]. */
-    hasVariant(
-        variants: ReadingAidZhVariantTableEntity,
-        text: string,
-        start: number,
-        end: number,
-    ): boolean {
-        for (let i = start; i < end; i += 1) {
-            if (variants.standardCharsByVariant.has(text[i])) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
-     * The other spellings of [word]: each has a variant character or more
-     * replaced by a standard one. None when [word] has no variant.
+     * What [char] can be spelled as: itself first, then the standard characters
+     * it stands for.
      */
-    listStandardSpellings(variants: ReadingAidZhVariantTableEntity, word: string): string[] {
-        let spellings = [''];
-        for (const char of word.split('')) {
-            const chars = [char, ...variants.standardCharsByVariant.get(char) ?? []];
-            spellings = spellings.flatMap((spelling) => chars.map((each) => spelling + each));
-        }
-        return spellings.filter((spelling) => spelling !== word);
+    listCharSpellings(variants: ReadingAidZhVariantTableEntity, char: string): string[] {
+        return [char, ...variants.standardCharsByVariant.get(char) ?? []];
     }
 
     /**
