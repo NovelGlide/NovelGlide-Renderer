@@ -14,7 +14,7 @@ module.exports = (evn, argv) => {
         resolve: {
             alias: {
                 '@src': path.resolve(__dirname, 'src'),
-                '@foliate': path.resolve(__dirname, 'foliate-js'),
+                '@foliate': path.resolve(__dirname, 'node_modules', 'foliate-js'),
             },
             extensions: ['.ts', '.js'],
         },
@@ -55,7 +55,7 @@ module.exports = (evn, argv) => {
                     test: /\.js$/,
                     include: [
                         path.resolve(__dirname, 'src'),
-                        path.resolve(__dirname, 'foliate-js'),
+                        path.resolve(__dirname, 'node_modules', 'foliate-js'),
                     ],
                     use: 'babel-loader',
                 }
@@ -126,7 +126,7 @@ module.exports = (evn, argv) => {
                         to: 'dict/LICENSE-2.0-kuromoji.txt',
                     },
                     {
-                        from: path.resolve(__dirname, 'foliate-js', 'LICENSE'),
+                        from: path.resolve(__dirname, 'node_modules', 'foliate-js', 'LICENSE'),
                         to: 'licenses/LICENSE-foliate-js.txt',
                     },
                     {

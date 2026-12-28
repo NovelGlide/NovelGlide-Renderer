@@ -8,7 +8,7 @@
     "allowJs": true,
     "moduleResolution": "bundler",
     "paths": {
-      "@foliate/*": ["./foliate-js/*"],
+      "@foliate/*": ["./node_modules/foliate-js/*"],
       "@src/*": ["./src/*"]
     },
     "baseUrl": ".",
