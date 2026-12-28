@@ -31,7 +31,7 @@ class FakeLookupView {
 export class FakeLookupReaderRepository {
     readonly view: FakeLookupView;
 
-    readonly stopNearbyPageWait = jest.fn();
+    readonly stopPreloadedPageWait = jest.fn();
 
     private readonly _foliateFixedLayoutDataSource = buildFoliateFixedLayoutDataSource();
 

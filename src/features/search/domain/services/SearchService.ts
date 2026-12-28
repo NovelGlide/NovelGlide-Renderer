@@ -5,7 +5,7 @@ import type { SearchExcerpt, SearchResult, View } from '@foliate/view.js';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import type { FoliateSearchSubitem } from '../../../../core/foliate/types/FoliateSearchSubitem';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
-import { SearchNearbyMarksEntity } from '../entities/SearchNearbyMarksEntity';
+import { SearchPreloadedPageMarksEntity } from '../entities/SearchPreloadedPageMarksEntity';
 import { SearchResultEntity } from '../entities/SearchResultEntity';
 import type { SearchHostRepository } from '../repositories/SearchHostRepository';
 
@@ -28,8 +28,8 @@ export class SearchService {
      */
     private readonly _markedCfis = new WeakMap<View, Set<string>>();
 
-    /** The marks drawn on each off-screen view by {@link drawOnNearbyView}. */
-    private readonly _nearbyMarks = new WeakMap<View, SearchNearbyMarksEntity>();
+    /** The marks drawn on each off-screen view by {@link drawOnPreloadedPage}. */
+    private readonly _preloadedPageMarks = new WeakMap<View, SearchPreloadedPageMarksEntity>();
 
     constructor(
         private readonly _searchHostRepository: SearchHostRepository,
@@ -238,18 +238,18 @@ export class SearchService {
      * viewport takes that section's marks, and any other view none, as foliate
      * gives it none when the reader turns to it.
      */
-    drawOnNearbyView(view: View): void {
+    drawOnPreloadedPage(view: View): void {
         const [content] = view.renderer.getContents();
         const { overlayer } = content;
         const cfis = this._findMarkedInViewport(content.index);
-        const marks = new SearchNearbyMarksEntity(cfis, cfis.size, this._currentCfi);
-        const drawnMarks = this._nearbyMarks.get(view);
+        const marks = new SearchPreloadedPageMarksEntity(cfis, cfis.size, this._currentCfi);
+        const drawnMarks = this._preloadedPageMarks.get(view);
         if (overlayer !== undefined && !marks.isSameAs(drawnMarks)) {
             for (const cfi of drawnMarks?.cfis ?? []) {
                 overlayer.remove(`${SEARCH_PREFIX}${cfi}`);
             }
             this._drawMatches(view, content, overlayer, cfis);
-            this._nearbyMarks.set(view, marks);
+            this._preloadedPageMarks.set(view, marks);
         }
     }
 
