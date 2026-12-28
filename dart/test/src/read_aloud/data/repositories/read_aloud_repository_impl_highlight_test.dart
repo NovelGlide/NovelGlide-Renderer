@@ -215,23 +215,17 @@ void main() {
         'a length written as text': _buildGoodMessage()..['length'] = '4',
         'a numeric startCfi': _buildGoodMessage()..['startCfi'] = 4,
       }.entries) {
-    test(
-      '[D4] a message with ${row.key} is a TypeError, never an event',
-      () async {
-        final List<ReadAloudPageTurnsEntity> received =
-            <ReadAloudPageTurnsEntity>[];
-        final List<Object> errors = <Object>[];
-        repository.onReadAloudPageTurns.listen(
-          received.add,
-          onError: errors.add,
-        );
+    test('[D4] a message with ${row.key} is skipped, never an event', () async {
+      final List<ReadAloudPageTurnsEntity> received =
+          <ReadAloudPageTurnsEntity>[];
+      final List<Object> errors = <Object>[];
+      repository.onReadAloudPageTurns.listen(received.add, onError: errors.add);
 
-        dataSource.addMessage('readAloudPageTurns', row.value);
-        await pumpEventQueue();
+      dataSource.addMessage('readAloudPageTurns', row.value);
+      await pumpEventQueue();
 
-        expect(received, isEmpty);
-        expect(errors, <Matcher>[isA<TypeError>()]);
-      },
-    );
+      expect(received, isEmpty);
+      expect(errors, isEmpty);
+    });
   }
 }

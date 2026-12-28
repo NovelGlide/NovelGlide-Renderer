@@ -1,8 +1,8 @@
 // Unit tests for ReaderRenderFailedException
 // (the reader's render failure exception).
 //
-// Every call site in the codebase (`reader_web_view_data_source_impl.dart`,
-// `reader_core_web_view_repository_impl.dart`, the cubit tests) constructs
+// Every call site in the codebase (`reader_core_repository_impl.dart`, the
+// cubit tests) constructs
 // this with zero arguments, which the compiler folds to a compile-time
 // constant — the constructor declaration never runs at runtime. A
 // constructor tear-off is a plain call expression, so there is nothing to

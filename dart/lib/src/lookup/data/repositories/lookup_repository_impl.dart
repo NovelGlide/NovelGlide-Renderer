@@ -4,6 +4,7 @@ import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_color_css_extension.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/lookup/data/data_transfer_objects/lookup_highlight_extent_dto.dart';
@@ -52,8 +53,10 @@ class LookupRepositoryImpl implements LookupRepository {
   }
 
   @override
-  Stream<LookupWordTappedEntity> get onWordTapped =>
-      _dataSource.watchPayload('onWordTapped').expand(_parseWordTapped);
+  Stream<LookupWordTappedEntity> get onWordTapped => _dataSource
+      .watchPayload('onWordTapped')
+      .expand(_parseWordTapped)
+      .skipMalformed();
 
   @override
   Stream<void> get onLookupDismissRequested =>

@@ -1,5 +1,6 @@
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/search/data/data_transfer_objects/search_result_data_dto.dart';
 import 'package:novel_glide_renderer/src/search/domain/entities/search_result_entity.dart';
@@ -39,7 +40,8 @@ class SearchRepositoryImpl implements SearchRepository {
                   ).toDomain(),
                 )
                 .toList(),
-      );
+      )
+      .skipMalformed();
 
   @override
   Stream<void> get onSearchFailed => _dataSource.watchSignal('searchFailed');

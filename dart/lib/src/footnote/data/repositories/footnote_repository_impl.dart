@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/footnote/data/data_transfer_objects/footnote_data_dto.dart';
 import 'package:novel_glide_renderer/src/footnote/data/data_transfer_objects/footnote_href_dto.dart';
@@ -37,6 +38,7 @@ class FootnoteRepositoryImpl implements FootnoteRepository {
           (Map<String, dynamic> data) =>
               FootnoteDataDto.fromJson(data).toDomain(),
         )
+        .skipMalformed()
         .where((FootnoteEntity footnote) => footnote.href == href)
         .listen((FootnoteEntity footnote) {
           if (!reply.isCompleted) {
@@ -47,6 +49,7 @@ class FootnoteRepositoryImpl implements FootnoteRepository {
         .watchPayload('footnoteContentFailed')
         .map(FootnoteHrefDto.fromJson)
         .map((FootnoteHrefDto failed) => failed.href)
+        .skipMalformed()
         .where((String failedHref) => failedHref == href)
         .listen(
           (String _) => onCompleteWithFailure(),
@@ -66,5 +69,6 @@ class FootnoteRepositoryImpl implements FootnoteRepository {
   @override
   Stream<String> get onFootnoteClick => _dataSource
       .watchPayload('footnoteClick')
-      .map((Map<String, dynamic> data) => FootnoteHrefDto.fromJson(data).href);
+      .map((Map<String, dynamic> data) => FootnoteHrefDto.fromJson(data).href)
+      .skipMalformed();
 }

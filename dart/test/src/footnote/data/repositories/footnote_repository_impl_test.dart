@@ -312,8 +312,8 @@ void main() {
       },
     );
 
-    test('[行為9] a malformed `footnoteContent` (no isTargetOnPage) is a '
-        'TypeError nobody catches, and answers nothing', () async {
+    test('[行為9] a malformed `footnoteContent` (no isTargetOnPage) is '
+        'skipped, and answers nothing', () async {
       final List<Object> errors = <Object>[];
       late Future<FootnoteEntity> result;
       runZonedGuarded(
@@ -326,7 +326,7 @@ void main() {
         'href': 'h',
       });
       await pumpEventQueue();
-      expect(errors, <Matcher>[isA<TypeError>()]);
+      expect(errors, isEmpty);
 
       dataSource.addMessage('footnoteContent', _buildContent('h'));
       expect((await result).href, 'h');

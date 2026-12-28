@@ -200,10 +200,13 @@ registers every route → `connect()` → `channelReady` → Flutter sends
 `setSpreadMode`, then `main` (#26–#28), ended by `loadDone`.
 
 The Flutter end is `dart/`. `dart/lib/src/` has one folder per feature, named
-as in `src/features/`. `bridge/` only carries messages
+as in `src/features/` (`book-open` is part of `reader/`), beside the values
+features share (`epub_cfi/`, `ruby/`) and the platform's side (`web_server/`,
+`web_view_snapshot/`, `ios_web_view_settings/`). `bridge/` only carries messages
 (`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
 `<Feature>RepositoryImpl` reads its own routes off it (`watchSignal`,
-`watchPayload`) and gives them their shape with its own DTOs and converters.
+`watchPayload`) and gives them their shape with its own DTOs and converters,
+ending in `skipMalformed()` so a payload it cannot read reaches no listener.
 `reader/` opens the book, serves the page and the book's entries
 (`ReaderServerRepositoryImpl`) and puts the features together in
 `ReaderBridgeBundle`. Imports go one way, `reader` to a feature to `bridge`,

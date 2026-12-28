@@ -1,5 +1,6 @@
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/reading_aid/data/data_transfer_objects/reading_aid_dto.dart';
 import 'package:novel_glide_renderer/src/reading_aid/domain/entities/reading_aid_book_script_enum.dart';
@@ -40,7 +41,8 @@ class ReadingAidRepositoryImpl implements ReadingAidRepository {
       .map(
         (Map<String, dynamic> data) =>
             _parseBookScript(data['script'] as String?),
-      );
+      )
+      .skipMalformed();
 
   // Payload-less by contract: the renderer never forwards EPUB text on this
   // route (privacy F-1).

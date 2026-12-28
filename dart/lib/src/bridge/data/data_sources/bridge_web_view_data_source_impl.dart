@@ -81,7 +81,7 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
   late final Map<String, void Function(dynamic)> _routeHandlers =
       <String, void Function(dynamic)>{
         // The page connected its channel anew, so the one before is gone.
-        'channelReady': (dynamic _) => _pageGoneStreamController.add(null),
+        'channelReady': (dynamic _) => _notifyPageGone(),
         'infoLog': _handleInfoLog,
         'warningLog': _handleWarningLog,
         'reportError': _handleReportError,
@@ -101,6 +101,14 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
 
       _routeHandlers[message.route]?.call(message.data);
       _messageStreamController.add(message);
+    }
+  }
+
+  // A book closed while its server was still starting loads its page after the
+  // reader is gone.
+  void _notifyPageGone() {
+    if (!_pageGoneStreamController.isClosed) {
+      _pageGoneStreamController.add(null);
     }
   }
 
@@ -194,7 +202,7 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
 
   @override
   void loadPage(Uri uri) {
-    _pageGoneStreamController.add(null);
+    _notifyPageGone();
     _controller.loadRequest(uri);
   }
 
@@ -209,7 +217,7 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
   @override
   Future<void> dispose() async {
     _isDisposed = true;
-    _pageGoneStreamController.add(null);
+    _notifyPageGone();
     // Disconnect the source before closing the sinks: removing the JS channel
     // stops `_receive` from firing, so no late channel message can add to a
     // stream controller after it is closed below. Order is load-bearing.

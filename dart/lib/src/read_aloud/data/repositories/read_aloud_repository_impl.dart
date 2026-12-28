@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/domain/exceptions/bridge_no_reply_exception.dart';
 import 'package:novel_glide_renderer/src/read_aloud/data/data_transfer_objects/read_aloud_element_ranges_dto.dart';
@@ -91,7 +92,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
           .where((ReadAloudSentencesDto reply) {
             return reply.requestId == requestId;
           })
-          .map((ReadAloudSentencesDto reply) => reply.toDomain()),
+          .map((ReadAloudSentencesDto reply) => reply.toDomain())
+          .skipMalformed(),
     );
   }
 
@@ -117,7 +119,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
           .where((ReadAloudSentenceBeforeDto reply) {
             return reply.requestId == requestId;
           })
-          .map((ReadAloudSentenceBeforeDto reply) => reply.toDomain()),
+          .map((ReadAloudSentenceBeforeDto reply) => reply.toDomain())
+          .skipMalformed(),
     );
   }
 
@@ -143,7 +146,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
           .where((ReadAloudElementRangesDto reply) {
             return reply.requestId == requestId;
           })
-          .map((ReadAloudElementRangesDto reply) => reply.toDomain()),
+          .map((ReadAloudElementRangesDto reply) => reply.toDomain())
+          .skipMalformed(),
     );
   }
 
@@ -173,7 +177,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
           .where((ReadAloudOffsetInRangeDto reply) {
             return reply.requestId == requestId;
           })
-          .map((ReadAloudOffsetInRangeDto reply) => reply.offset),
+          .map((ReadAloudOffsetInRangeDto reply) => reply.offset)
+          .skipMalformed(),
     );
   }
 
@@ -247,7 +252,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
       .map(
         (Map<String, dynamic> data) =>
             ReadAloudPageTurnsDto.fromJson(data).toDomain(),
-      );
+      )
+      .skipMalformed();
 
   @override
   Stream<String> get onCurrentSection => _dataSource
@@ -255,7 +261,8 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
       .expand((Map<String, dynamic> data) {
         final String? sectionHref = data['sectionHref'] as String?;
         return <String>[?sectionHref];
-      });
+      })
+      .skipMalformed();
 
   String _createReadAloudSentencesRequestId() {
     _readAloudSentencesRequestCount++;
@@ -304,6 +311,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
         _dataSource
             .watchPayload('readAloudSentencesFailed')
             .map(ReadAloudSentencesFailedDto.fromJson)
+            .skipMalformed()
             .where((ReadAloudSentencesFailedDto failed) {
               return failed.requestId == requestId;
             })
@@ -336,6 +344,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
     final StreamSubscription<ReadAloudSpineDto> subscription = _dataSource
         .watchPayload('readAloudSpine')
         .map(ReadAloudSpineDto.fromJson)
+        .skipMalformed()
         .listen((ReadAloudSpineDto spine) {
           if (!reply.isCompleted) {
             reply.complete(spine.toDomain());

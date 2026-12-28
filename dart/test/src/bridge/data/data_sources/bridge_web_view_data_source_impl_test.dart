@@ -312,6 +312,21 @@ void main() {
     });
   });
 
+  // The reader can be closed while its server is still starting, and the page
+  // is loaded once that is up.
+  test(
+    'loadPage after dispose() still navigates, and does not throw',
+    () async {
+      final BridgeWebViewDataSourceImpl dataSource = buildDataSource();
+      final Uri uri = Uri.parse('http://localhost:8080/a');
+      await dataSource.dispose();
+
+      expect(() => dataSource.loadPage(uri), returnsNormally);
+
+      verify(() => mockController.loadRequest(uri)).called(1);
+    },
+  );
+
   group('BridgeWebViewDataSourceImpl.onPageGone', () {
     test('tells of the page gone when another is loaded, when a new one is '
         'ready, and when the reader closes, and of nothing else', () async {

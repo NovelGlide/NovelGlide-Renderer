@@ -1,5 +1,6 @@
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/highlight/data/data_transfer_objects/highlight_dto.dart';
 import 'package:novel_glide_renderer/src/highlight/data/data_transfer_objects/highlight_text_selection_data_dto.dart';
@@ -85,7 +86,8 @@ class HighlightRepositoryImpl implements HighlightRepository {
       .expand((Map<String, dynamic> data) {
         final String? id = data['id'] as String?;
         return <String>[?id];
-      });
+      })
+      .skipMalformed();
 
   @override
   Stream<void> get onTappedOutsideHighlights =>
@@ -102,7 +104,8 @@ class HighlightRepositoryImpl implements HighlightRepository {
       .map(
         (Map<String, dynamic> data) =>
             HighlightTextSelectionDataDto.fromJson(data).toDomain(),
-      );
+      )
+      .skipMalformed();
 
   @override
   Stream<void> get onSelectionDismissed =>

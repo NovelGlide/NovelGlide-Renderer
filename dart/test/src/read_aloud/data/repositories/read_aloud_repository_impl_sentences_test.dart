@@ -802,7 +802,7 @@ void main() {
   }
 
   group('a reply this build cannot read', () {
-    Future<void> expectTypeError(
+    Future<void> expectSkipped(
       Future<Object> Function() ask,
       String route,
       Map<String, dynamic> data,
@@ -816,13 +816,13 @@ void main() {
       dataSource.addMessage(route, data);
       await pumpEventQueue();
 
-      expect(errors, <Matcher>[isA<TypeError>()]);
+      expect(errors, isEmpty);
       expect(isAnswered, isFalse);
     }
 
-    test('[D4] a range without its length is a TypeError, never an '
+    test('[D4] a range without its length is skipped, never an '
         'answer', () async {
-      await expectTypeError(
+      await expectSkipped(
         () => _questions[2].ask(repository),
         'readAloudElementRanges',
         <String, dynamic>{
@@ -838,9 +838,9 @@ void main() {
       );
     });
 
-    test('[D4] an offset written as text is a TypeError, never an '
+    test('[D4] an offset written as text is skipped, never an '
         'answer', () async {
-      await expectTypeError(
+      await expectSkipped(
         () => _questions[3].ask(repository),
         'readAloudOffsetInRange',
         <String, dynamic>{'requestId': '1', 'offset': '6'},

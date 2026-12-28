@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:log_system/log_system.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/bridge/data/data_transfer_objects/bridge_message_dto.dart';
+import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_payload_extension.dart';
 import 'package:novel_glide_renderer/src/bridge/data/extensions/bridge_route_extension.dart';
 import 'package:novel_glide_renderer/src/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
 import 'package:novel_glide_renderer/src/column_layout/domain/repositories/column_layout_repository.dart';
@@ -210,7 +211,8 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   Stream<ReaderChapterLoadFailureCauseEnum> get onChapterLoadFailed =>
       _dataSource
           .watchPayload('chapterLoadFailed')
-          .expand(_parseChapterLoadFailure);
+          .expand(_parseChapterLoadFailure)
+          .skipMalformed();
 
   /// The cause, or none when this build does not know it.
   Iterable<ReaderChapterLoadFailureCauseEnum> _parseChapterLoadFailure(

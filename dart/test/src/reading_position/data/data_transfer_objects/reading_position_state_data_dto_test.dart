@@ -5,13 +5,7 @@ import 'package:novel_glide_renderer/src/reading_position/domain/entities/readin
 
 /// Seam-contract tests for `ReadingPositionStateDataDto` JSON round-trip and
 /// the DTO -> domain mapping — per QA plan Shared-fixture note SF-1
-/// and BUG-PROC-03. Retargeted from the original
-/// `reader_set_state_data_test.dart` after commit `c36bda33` split the
-/// freezed-in-domain entity into a pure Equatable
-/// [ReadingPositionStateEntity] in `lib/src/reader/domain/entities/` and
-/// a freezed [ReadingPositionStateDataDto] in
-/// `lib/src/reader/data/data_transfer_objects/`. The JSON contract
-/// now belongs to the DTO; the domain entity has no JSON.
+/// and BUG-PROC-03. The JSON contract belongs to the DTO; the domain entity has no JSON.
 ///
 /// The renderer (foliate-js, TypeScript) emits `setState` messages and
 /// the Dart side deserializes via `ReadingPositionStateDataDto.fromJson`, then

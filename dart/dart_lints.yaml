@@ -130,12 +130,12 @@ options:
         to:
           - "<capsule>/data/**"
           - lib/src/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart
-      - from: lib/src/reader/domain/**
+      - from: lib/src/reader/domain/repositories/**
         to:
           - "<capsule>/domain/**"
           - lib/src/bridge/domain/**
           - lib/src/{column_layout,epub_cfi}/domain/entities/**
-      - from: lib/src/reader/data/**
+      - from: lib/src/reader/data/repositories/**
         to:
           - "<capsule>/{data,domain}/**"
           - lib/src/bridge/{data,domain}/**
@@ -163,6 +163,10 @@ options:
           - lib/src/bridge/domain/exceptions/**
           - lib/src/ruby/data/data_transfer_objects/**
           - lib/src/{epub_cfi,ruby}/domain/**
+      - from: lib/src/*/data/data_sources/*.dart
+        to:
+          - "<capsule>/data/{data_sources,data_transfer_objects}/**"
+          - "<capsule>/domain/**"
       - from: lib/src/*/data/**
         to:
           - "<capsule>/{data,domain}/**"
