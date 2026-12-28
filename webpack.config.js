@@ -47,6 +47,11 @@ module.exports = (evn, argv) => {
                     type: 'asset/source',
                     use: 'sass-loader',
                 },
+                // The zhuyin font, about 6 KB, goes into main.css itself.
+                {
+                    test: /\.woff2$/,
+                    type: 'asset/inline',
+                },
                 {
                     test: /\.ts$/,
                     use: 'babel-loader',
@@ -172,6 +177,10 @@ module.exports = (evn, argv) => {
                     {
                         from: path.resolve(__dirname, 'node_modules', 'fflate', 'LICENSE'),
                         to: 'licenses/LICENSE-fflate.txt',
+                    },
+                    {
+                        from: path.resolve(__dirname, 'data', 'zhuyin-font', 'OFL.txt'),
+                        to: 'licenses/LICENSE-chiron-go-round-tc.txt',
                     },
                     {
                         from: path.resolve(__dirname, 'LICENSE'),
