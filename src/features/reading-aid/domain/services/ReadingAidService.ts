@@ -131,11 +131,9 @@ export class ReadingAidService {
     // The readings of each document's page, set as their draw starts and
     // filled by it: a draw whose record is no longer here isn't wanted any
     // more. Eviction targets only this section's readings (and the previous
-    // page's, on a page turn), and the read-aloud mark can be told where they are
-    // (`findAboveReadingBoxes`). Kept once they are taken off, until the
-    // document's next page replaces it: foliate's `remove` of a key it no
-    // longer holds does nothing, and a drawing taken off has no box. Weak:
-    // a document left behind by a chapter change is never cleared here.
+    // page's, on a page turn), and the read-aloud mark can be told where they
+    // are (`findAboveReadingBoxes`). Weak: a document left behind by a chapter
+    // change is never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
 
     // Live base-style drag (font-size / line-height): while suspended the

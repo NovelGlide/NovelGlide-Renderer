@@ -8,6 +8,7 @@ jest.mock('@sglkc/kuromoji', () => ({ builder: jest.fn() }));
 jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
 
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeStyle, layOut, tearDownLayout } from '../../../../support/FakeLayout';
@@ -26,6 +27,7 @@ describe('ReadingAidService — text the book gives a reading of its own', () =>
     beforeEach(() => {
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockReturnValue(NaN);
         dictionaries.install();
+        dictionaries.serveKuromoji((text) => [new ReadingAidKuromojiTokenEntity(text, text, 'カナ')]);
         dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
         dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
     });
@@ -37,10 +39,15 @@ describe('ReadingAidService — text the book gives a reading of its own', () =>
     });
 
     it.each([
-        { writingMode: 'vertical-rl', zhReadingMode: 'hanyuPinyin' },
-        { writingMode: 'horizontal-tb', zhReadingMode: 'hanyuPinyin' },
-        { writingMode: 'vertical-rl', zhReadingMode: 'taiwanZhuyin' },
-    ])('$writingMode, $zhReadingMode: drawn only over the text with none', async ({ writingMode, zhReadingMode }) => {
+        { writingMode: 'vertical-rl', language: 'japanese', zhReadingMode: 'hanyuPinyin' },
+        { writingMode: 'horizontal-tb', language: 'japanese', zhReadingMode: 'hanyuPinyin' },
+        { writingMode: 'vertical-rl', language: 'chinese', zhReadingMode: 'hanyuPinyin' },
+        { writingMode: 'horizontal-tb', language: 'chinese', zhReadingMode: 'hanyuPinyin' },
+        { writingMode: 'vertical-rl', language: 'chinese', zhReadingMode: 'taiwanZhuyin' },
+        { writingMode: 'horizontal-tb', language: 'chinese', zhReadingMode: 'taiwanZhuyin' },
+    ])('$writingMode, $language, $zhReadingMode: drawn only over the text with none', async (
+        { writingMode, language, zhReadingMode },
+    ) => {
         const { doc } = layOut(
             '<p>前<ruby>漢字<rt>母星</rt></ruby>後<ruby>空<rt></rt></ruby></p>',
             { book: new FakeStyle({ writingMode }) },
@@ -62,7 +69,7 @@ describe('ReadingAidService — text the book gives a reading of its own', () =>
         } as never, channel as never);
 
         channel.receive('setReadingAid', {
-            enabled: true, zhReadingMode, language: 'chinese', toneSandhi: true,
+            enabled: true, zhReadingMode, language, toneSandhi: true,
         });
         await settleAsync();
 
