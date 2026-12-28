@@ -304,7 +304,8 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
 
     /** Whether [other] ends on the line of the character whose box is [box]; not when it's null. */
     private _isOnLineOf(box: DOMRect, other: Range | Element | null, isVertical: boolean): boolean {
-        const otherBox = Array.from(other?.getClientRects() ?? []).pop();
+        const boxes = other?.getClientRects();
+        const otherBox = boxes?.[boxes.length - 1];
         if (otherBox === undefined) {
             return false;
         }
