@@ -256,12 +256,12 @@ describe('a fixed-layout book', () => {
         await page.graph.flutter.sendMainAsync({});
         const view = page.findActiveView();
         view.renderer!.getContents.mockReturnValue(indexes.map((index) => ({ index })));
-        jest.spyOn(page.graph.foliatePreloadDataSource, 'raiseNearbyPageAsync').mockResolvedValue(undefined);
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raisePreloadedPageAsync').mockResolvedValue(undefined);
         jest.spyOn(page.graph.foliatePreloadDataSource, 'raisedView', 'get').mockReturnValue(view as never);
 
-        const nearby = await page.graph.foliateReaderRepository.showNearbyPageAsync(-1);
+        const preloadedPage = await page.graph.foliateReaderRepository.showPreloadedPageAsync(-1);
 
-        expect(nearby?.cfi).toBe('epubcfi(/6/8)');
+        expect(preloadedPage?.cfi).toBe('epubcfi(/6/8)');
     });
 
     it('a page near the one in view is told of by its section and its spread\'s place in the chapter', async () => {
@@ -270,12 +270,12 @@ describe('a fixed-layout book', () => {
         await page.graph.flutter.sendMainAsync({});
         const view = page.findActiveView();
         view.renderer!.getContents.mockReturnValue([{ index: 4 }]);
-        jest.spyOn(page.graph.foliatePreloadDataSource, 'raiseNearbyPageAsync').mockResolvedValue(undefined);
+        jest.spyOn(page.graph.foliatePreloadDataSource, 'raisePreloadedPageAsync').mockResolvedValue(undefined);
         jest.spyOn(page.graph.foliatePreloadDataSource, 'raisedView', 'get').mockReturnValue(view as never);
 
-        const nearby = await page.graph.foliateReaderRepository.showNearbyPageAsync(1);
+        const preloadedPage = await page.graph.foliateReaderRepository.showPreloadedPageAsync(1);
 
-        expect(nearby).toEqual({ view, cfi: 'epubcfi(/6/10)', chapterCurrentPage: 2 });
+        expect(preloadedPage).toEqual({ view, cfi: 'epubcfi(/6/10)', chapterCurrentPage: 2 });
     });
 
     describe('what foliate is not asked', () => {

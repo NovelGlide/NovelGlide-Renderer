@@ -30,8 +30,9 @@ It needs Flutter 3.44 or later. Build one `ReaderBridgeFactory` for the life
 of the app, handing it your `ReaderBookEntryDataSource` (the one thing only the
 app can do: read one entry of the open book's archive), and call
 `createBundle()` each time a book opens. The bundle holds the
-`WebViewController` to put in a `WebViewWidget`, and the core, highlight and
-snapshot repositories for that book. The package registers nothing in a
+`WebViewController` to put in a `WebViewWidget`, the core repository that opens
+the book, and one repository per feature (page navigation, search, highlights,
+read-aloud and so on) for that book. The package registers nothing in a
 service locator: you wire it.
 
 A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
@@ -49,7 +50,8 @@ A tap on the text looks the word up, also inside a highlight. To let the
 reader change highlights, call `setHighlightEditing(isEditing: true)` on the
 highlight repository: lookup is then off, and a tap says which highlight it is
 on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
-`pickHighlight` frames one in the colour of `markOutlineColor`.
+`pickHighlight` frames one in the colour of `markOutlineColor`, which is on the
+text mark repository.
 
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
@@ -61,7 +63,7 @@ sight; the events of the page (`onNavigationLanded` and the end of a load) don't
 wait for either. On Android it is written in Kotlin, reaches the
 `WebView` through `webview_flutter_android` 4.13 or later and needs API 24.
 
-`captureNearbyPage` takes a picture of a page up to a few pages away before the
+`preloadPage` takes a picture of a page up to a few pages away before the
 reader turns to it. That page shows in the web view for a moment, so cover the
 web view with a picture of the page in view until the call answers.
 

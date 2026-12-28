@@ -7,7 +7,7 @@ import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEnti
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
-import { FoliateNearbyPageEntity } from '../../domain/entities/FoliateNearbyPageEntity';
+import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreloadedPageEntity';
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
@@ -101,10 +101,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private readonly _voiceMoveMutex: FoliateMutexEntity = new FoliateMutexEntity();
 
     /**
-     * Ends the wait of a nearby page still being laid out, once a page move is
+     * Ends the wait of a preloaded page still being laid out, once a page move is
      * asked for or the page is no longer wanted; null while none waits.
      */
-    private _nearbyPageWaitEnd: SharedSignalEntity | null = null;
+    private _preloadedPageWaitEnd: SharedSignalEntity | null = null;
 
     private _currentContentDoc: Document | null = null;
     private _chapterCurrentPage: number = 0;
@@ -750,11 +750,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /**
      * Starts the window a re-layout settles in, or restarts it while one runs:
      * a slider or divider drag re-lays out every frame, and the listener is
-     * told once, after the last. A nearby page still being laid out is called
+     * told once, after the last. A preloaded page still being laid out is called
      * off: the page in view must not stay covered while it changes.
      */
     public startLayoutSettleTimer(): void {
-        this.stopNearbyPageWait();
+        this.stopPreloadedPageWait();
         clearTimeout(this._layoutSettleTimer ?? undefined);
         this._layoutSettleTimer = setTimeout(
             this._onLayoutSettleTimerEnded.bind(this),
@@ -1354,7 +1354,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (isPending) {
             this._pendingTurnCount++;
         }
-        this.stopNearbyPageWait();
+        this.stopPreloadedPageWait();
         await this._pageMoveMutex.lockAsync();
         let isTold = !isOpening;
         try {
@@ -1379,37 +1379,37 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
     }
 
-    async showNearbyPageAsync(pageOffset: number): Promise<FoliateNearbyPageEntity | null> {
+    async showPreloadedPageAsync(pageOffset: number): Promise<FoliatePreloadedPageEntity | null> {
         const waitEnd = new SharedSignalEntity();
-        this._nearbyPageWaitEnd = waitEnd;
+        this._preloadedPageWaitEnd = waitEnd;
         // Outside the lock: laying a section out takes far longer than a page
         // turn may wait.
         await Promise.race([
-            this._foliatePreloadDataSource.waitForNearbySlotAsync(pageOffset),
+            this._foliatePreloadDataSource.waitForPreloadedPageSlotAsync(pageOffset),
             waitEnd.promise,
         ]);
-        if (this._nearbyPageWaitEnd !== waitEnd || this._pageMoveMutex.isLocked) {
+        if (this._preloadedPageWaitEnd !== waitEnd || this._pageMoveMutex.isLocked) {
             return null;
         }
-        this._nearbyPageWaitEnd = null;
+        this._preloadedPageWaitEnd = null;
         await this._pageMoveMutex.lockAsync();
         try {
-            await this._foliatePreloadDataSource.raiseNearbyPageAsync(pageOffset);
+            await this._foliatePreloadDataSource.raisePreloadedPageAsync(pageOffset);
         } finally {
             if (this._foliatePreloadDataSource.raisedView === null) {
                 this._pageMoveMutex.release();
             }
         }
         const view = this._foliatePreloadDataSource.raisedView;
-        return view === null ? null : this._buildNearbyPage(view);
+        return view === null ? null : this._buildPreloadedPage(view);
     }
 
-    async hideNearbyPageAsync(): Promise<void> {
-        this.stopNearbyPageWait();
+    async hidePreloadedPageAsync(): Promise<void> {
+        this.stopPreloadedPageWait();
         if (this._foliatePreloadDataSource.raisedView === null) {
             return;
         }
-        const hidden = this._foliatePreloadDataSource.hideNearbyPageAsync();
+        const hidden = this._foliatePreloadDataSource.hidePreloadedPageAsync();
         // The page is put away by now. Page moves don't wait for the frames
         // after it: none comes while the app is in the background, where a
         // voice still turns the pages.
@@ -1417,9 +1417,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         await hidden;
     }
 
-    stopNearbyPageWait(): void {
-        this._nearbyPageWaitEnd?.resolve();
-        this._nearbyPageWaitEnd = null;
+    stopPreloadedPageWait(): void {
+        this._preloadedPageWaitEnd?.resolve();
+        this._preloadedPageWaitEnd = null;
     }
 
     /**
@@ -1428,14 +1428,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * first one (gotcha #43). foliate lists the left one first, which is the
      * second in a book read right to left.
      */
-    private _buildNearbyPage(view: View): FoliateNearbyPageEntity {
+    private _buildPreloadedPage(view: View): FoliatePreloadedPageEntity {
         const index = Math.min(...view.renderer.getContents().map((content) => content.index));
         const place = view.isFixedLayout
             ? this._foliateFixedLayoutDataSource.findPlace(
                 view.book, index, this._fixedLayoutChapterStarts, null,
             )
             : null;
-        return new FoliateNearbyPageEntity(
+        return new FoliatePreloadedPageEntity(
             view,
             view.getCFI(index),
             place?.chapterCurrentPage ?? view.renderer.page,

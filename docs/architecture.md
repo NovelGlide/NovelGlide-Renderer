@@ -1,7 +1,7 @@
 # Architecture
 
 This file covers the page, `src/`. The Dart package in `dart/` keeps its own
-layout (`lib/src/<area>/data/` and `domain/`, one export file
+layout (`lib/src/{core,features}/<area>/data/` and `domain/`, one export file
 `lib/novel_glide_renderer.dart`) and is held by the shared `dart_lints` rules,
 not by the rules below.
 
@@ -19,7 +19,7 @@ waives them. The folders are written down here and nowhere else.
 |---|---|---|
 | `app/` | — | `AppContainer`, `index.js`, `index.html`, the global types (`types/`). Wires every module; nobody imports it |
 | `core/` | `flutter/`, `foliate/`, `book-text/`, `shared/` | What every feature shares: the channel to the host, foliate and its view, the book's readable text, helpers. Never imports a feature |
-| `features/` | `book-open/`, `column-layout/`, `footnote/`, `highlight/`, `image-tap/`, `lookup/`, `nearby-page/`, `page-navigation/`, `read-aloud/`, `reader/`, `reading-aid/`, `reading-position/`, `search/`, `text-mark/`, `text-style/` | One feature each. `reader/` holds the Services that take foliate's moments and run them in order (one listener per moment) |
+| `features/` | `book-open/`, `column-layout/`, `footnote/`, `highlight/`, `image-tap/`, `lookup/`, `page-navigation/`, `page-preload/`, `read-aloud/`, `reader/`, `reading-aid/`, `reading-position/`, `search/`, `text-mark/`, `text-style/` | One feature each. `reader/` holds the Services that take foliate's moments and run them in order (one listener per moment) |
 
 `sass/` holds the stylesheets and is not checked. Inside a module:
 
