@@ -468,4 +468,16 @@ describe('findRoomBeside', () => {
         expect(repository.findRoomBeside(node, offset + 1, true)).toBe(after);
         document.body.innerHTML = '';
     });
+
+    it('no block around the text, not even the root: the whole document is its line', () => {
+        document.body.innerHTML = '<b>山は</b><i>志</i>';
+        document.documentElement.style.display = 'inline';
+        document.body.style.display = 'inline';
+        const node = document.querySelector('i')!.firstChild as Text;
+
+        expect(new ReadingAidDocumentRepositoryImpl().findRoomBeside(node, 0, false)).toBe(0.5);
+        document.documentElement.style.display = '';
+        document.body.style.display = '';
+        document.body.innerHTML = '';
+    });
 });
