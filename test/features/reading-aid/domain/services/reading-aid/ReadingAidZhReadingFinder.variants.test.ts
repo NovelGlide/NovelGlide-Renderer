@@ -94,9 +94,23 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(finder.listInterchangeForms('鈔')).toEqual(['抄']);
         });
 
+        it.each([
+            // 《鏡花緣》「道路窵遠」, and 偸寒送暖 with a variant character beside the tapped one.
+            ['道路窵遠', 2, ['道路', '窵', '遠']],
+            ['道路窵遠', 3, ['道路', '窵', '遠']],
+            ['偸寒送暖', 1, ['偸=偷', '寒', '送', '暖']],
+            ['他搬了机器', 2, ['他', '搬', '了', '机器=機器']],
+        ])('a tap in %s at %i finds the words beside it, each with its standard spellings', (text, offset, expected) => {
+            const word = buildReadingAidWordFinder().findChineseWord(finder, text, offset);
+
+            expect(word.words.map((each) => [each.text, ...each.forms].join('='))).toEqual(expected);
+            expect(word.words.map((each) => each.text).join('')).toBe(text);
+        });
+
         it('a tapped word keeps the spelling of the book beside its standard one', () => {
             const word = buildReadingAidWordFinder().findChineseWord(finder, '說什麽', 2);
-            expect(word.start).toBe(1);
+            expect(word.words.map((each) => [each.start, each.text, each.forms])).toEqual([[0, '說', []], [1, '什麽', ['什麼']]]);
+            expect(word.tappedIndex).toBe(1);
             expect(word.surface).toBe('什麽');
             expect(word.readingPerChar).toEqual(listReadingsOf(finder, '什麼'));
             expect(word.standardForms).toEqual(['什麼']);
@@ -126,6 +140,18 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
 
     it('a Finder with no table names no standard form', () => {
         expect(buildReadingAidZhuyinReadingFinder().listStandardForms('什麽')).toEqual([]);
+    });
+
+    it('考试, a word the pinyin table leaves out, is found as 考 and 试 side by side from either', async () => {
+        const finder = buildReadingAidPinyinReadingFinder();
+        await finder.loadTableAsync();
+
+        for (const offset of [0, 1]) {
+            const word = buildReadingAidWordFinder().findChineseWord(finder, '考试', offset);
+
+            expect(word.words.map((each) => each.text)).toEqual(['考', '试']);
+            expect(word.tappedIndex).toBe(offset);
+        }
     });
 
     it('the pinyin Finder loads no variants and names no other form', async () => {

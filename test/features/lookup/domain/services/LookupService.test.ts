@@ -57,9 +57,11 @@ import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReader
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
+import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
+import { buildLoneZhWord } from '../../../../support/ReadingAidWords';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 import { firePointer } from '../../../../support/FirePointer';
@@ -81,7 +83,7 @@ function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository)
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
 function buildZhWord(start: number, surface: string, readingPerChar: string[] = []): ReadingAidWordEntity {
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, start, surface.length, surface, '', readingPerChar, [], [], []);
+    return buildLoneZhWord(start, surface, { readingPerChar });
 }
 
 /** A Japanese word of [surface] the reading aid finds at [start]: its whole-word [reading] and display [runs]. */
@@ -92,7 +94,8 @@ function buildJaWord(
     reading: string,
     runs: ReadingAidWordEntity['runs'] = [],
 ): ReadingAidWordEntity {
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, start, length, surface, reading, [], runs, [], []);
+    const word = new ReadingAidBookWordEntity(start, surface.slice(0, length), []);
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, [word], 0, surface, reading, [], runs, [], []);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -527,15 +530,13 @@ describe('LookupService', () => {
                 surface: '漢字',
                 lang: 'zh',
                 compound: '',
-                wordsBefore: [],
-                wordsAfter: [],
+                words: [{ text: '漢字', forms: [] }],
+                tappedIndex: 0,
             }));
         });
 
         it('a Chinese word with variant characters: the book\'s spelling, and the forms the reading aid gives', async () => {
-            findWord.mockResolvedValue(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, 0, 2, '什麽', '', [], [], ['什麼'], ['甚麼'],
-            ));
+            findWord.mockResolvedValue(buildLoneZhWord(0, '什麽', { standardForms: ['什麼'], interchangeForms: ['甚麼'] }));
 
             await tapFirstCharacterOf('什麽');
 
@@ -1284,7 +1285,7 @@ describe('LookupService: an English word', () => {
     interface ParagraphTap {
         overlayer: SpyOverlayer;
         repository: FakeLookupReaderRepository;
-        tapAgain: () => void;
+        tapAgain: () => Promise<void>;
     }
 
     /** The CFI the fake view gives every word. */
@@ -1312,12 +1313,12 @@ describe('LookupService: an English word', () => {
      * Taps [offset] of the text node [tapped] of a paragraph built from
      * [html], and returns the overlayer of its section and a way to tap there again.
      */
-    function tapInParagraph(
+    async function tapInParagraph(
         html: string,
         findTapped: (p: HTMLElement) => Text,
         offset: number,
         options: ParagraphTapOptions = {},
-    ): ParagraphTap {
+    ): Promise<ParagraphTap> {
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const doc = document.implementation.createHTMLDocument('test');
         const p = doc.createElement('p');
@@ -1337,11 +1338,15 @@ describe('LookupService: an English word', () => {
             new LookupSentenceFinder(),
         );
         invokeHandlers(service, doc);
+        await settleLookupAsync();
         return {
             doc,
             overlayer: content.overlayer as SpyOverlayer,
             repository: foliateReaderRepository,
-            tapAgain: () => invokeHandlers(service, doc),
+            tapAgain: async () => {
+                invokeHandlers(service, doc);
+                await settleLookupAsync();
+            },
         };
     }
 
@@ -1360,8 +1365,8 @@ describe('LookupService: an English word', () => {
         };
     }
 
-    it('[S1] a tap on the enlarged first letter looks up the whole word', () => {
-        const { overlayer, repository } = tapInParagraph(
+    it('[S1] a tap on the enlarged first letter looks up the whole word', async () => {
+        const { overlayer, repository } = await tapInParagraph(
             '<big>O</big>nce upon a time.',
             (p) => p.querySelector('big')!.firstChild as Text,
             0,
@@ -1377,8 +1382,8 @@ describe('LookupService: an English word', () => {
         expect(readCfiText(repository)).toBe('O');
     });
 
-    it('[S2] a tap after the enlarged first letter looks up the whole word', () => {
-        const { overlayer, repository } = tapInParagraph(
+    it('[S2] a tap after the enlarged first letter looks up the whole word', async () => {
+        const { overlayer, repository } = await tapInParagraph(
             '<big>O</big>nce upon a time.',
             (p) => p.lastChild as Text,
             1,
@@ -1394,8 +1399,8 @@ describe('LookupService: an English word', () => {
         expect(readCfiText(repository)).toBe('nce');
     });
 
-    it('[S3] a tap inside a <strike> in the middle of a word looks up the whole word and sentence', () => {
-        tapInParagraph('a <strike>litt</strike>le girl.', (p) => p.querySelector('strike')!.firstChild as Text, 1);
+    it('[S3] a tap inside a <strike> in the middle of a word looks up the whole word and sentence', async () => {
+        await tapInParagraph('a <strike>litt</strike>le girl.', (p) => p.querySelector('strike')!.firstChild as Text, 1);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'little',
@@ -1404,8 +1409,8 @@ describe('LookupService: an English word', () => {
     });
 
     // A tap inside a <label> is the label's own, so the word is tapped past it.
-    it.each(['strike', 'label'])('[S3] a tap past a <%s> in the middle of a word looks up the whole word and sentence', (tag) => {
-        tapInParagraph(`a <${tag}>litt</${tag}>le girl.`, (p) => p.lastChild as Text, 1);
+    it.each(['strike', 'label'])('[S3] a tap past a <%s> in the middle of a word looks up the whole word and sentence', async (tag) => {
+        await tapInParagraph(`a <${tag}>litt</${tag}>le girl.`, (p) => p.lastChild as Text, 1);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'little',
@@ -1413,8 +1418,8 @@ describe('LookupService: an English word', () => {
         }));
     });
 
-    it.each(['strike', 'label'])('[S3] the sentence of another word is not cut at a <%s>', (tag) => {
-        tapInParagraph(`a <${tag}>litt</${tag}>le girl.`, (p) => p.lastChild as Text, 4);
+    it.each(['strike', 'label'])('[S3] the sentence of another word is not cut at a <%s>', async (tag) => {
+        await tapInParagraph(`a <${tag}>litt</${tag}>le girl.`, (p) => p.lastChild as Text, 4);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'girl',
@@ -1425,16 +1430,16 @@ describe('LookupService: an English word', () => {
     it.each([
         ['un', (p: HTMLElement): Text => p.firstChild as Text],
         ['able', (p: HTMLElement): Text => p.lastChild as Text],
-    ])('[S4] a tap on "%s" of a word over three nodes marks the whole word', (part, findTapped) => {
-        const { overlayer, repository } = tapInParagraph('un<b>believ</b>able', findTapped, 1);
+    ])('[S4] a tap on "%s" of a word over three nodes marks the whole word', async (part, findTapped) => {
+        const { overlayer, repository } = await tapInParagraph('un<b>believ</b>able', findTapped, 1);
 
         expect(readMarkedText(overlayer)).toBe('unbelievable');
         expect(readCfiText(repository)).toBe(part);
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'unbelievable' }));
     });
 
-    it('[S5] a word an inline element splits stays marked whole with no phrase, and grows with one', () => {
-        const { overlayer } = tapInParagraph('<b>W</b>hat have you', (p) => p.querySelector('b')!.firstChild as Text, 0);
+    it('[S5] a word an inline element splits stays marked whole with no phrase, and grows with one', async () => {
+        const { overlayer } = await tapInParagraph('<b>W</b>hat have you', (p) => p.querySelector('b')!.firstChild as Text, 0);
 
         sendExtent({});
         expect(readMarkedText(overlayer)).toBe('What');
@@ -1450,16 +1455,16 @@ describe('LookupService: an English word', () => {
         }
     }
 
-    it('sends the word with lang en and the words of its sentence across inline elements', () => {
-        tapInParagraph('Then she <em>finally gave</em> it up for good. Next.', (p) => p.querySelector('em')!.firstChild as Text, 8);
+    it('sends the word with lang en and the words of its sentence across inline elements', async () => {
+        await tapInParagraph('Then she <em>finally gave</em> it up for good. Next.', (p) => p.querySelector('em')!.firstChild as Text, 8);
 
         expect(readingAid.findWord).not.toHaveBeenCalled();
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'gave',
             lang: 'en',
             compound: '',
-            wordsBefore: ['Then', 'she', 'finally'],
-            wordsAfter: ['it', 'up', 'for', 'good'],
+            words: ['Then', 'she', 'finally', 'gave', 'it', 'up', 'for', 'good'].map((text) => ({ text, forms: [] })),
+            tappedIndex: 3,
             reading: '',
             readingPerChar: [],
             runs: [],
@@ -1468,16 +1473,16 @@ describe('LookupService: an English word', () => {
         }));
     });
 
-    it('sends the sentence across inline elements, with where the word is in it', () => {
-        tapInParagraph('No. Then she un<b>believ</b>ably gave up.', (p) => p.querySelector('b')!.firstChild as Text, 2);
+    it('sends the sentence across inline elements, with where the word is in it', async () => {
+        await tapInParagraph('No. Then she un<b>believ</b>ably gave up.', (p) => p.querySelector('b')!.firstChild as Text, 2);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             sentence: { text: 'Then she unbelievably gave up.', wordStart: 9, wordLength: 12 },
         }));
     });
 
-    it('marks the tapped word over its own characters', () => {
-        const { overlayer } = tapInParagraph('a well-known man', (p) => p.firstChild as Text, 8);
+    it('marks the tapped word over its own characters', async () => {
+        const { overlayer } = await tapInParagraph('a well-known man', (p) => p.firstChild as Text, 8);
 
         const range = overlayer.add.mock.calls[0][1] as Range;
         expect(range.toString()).toBe('known');
@@ -1487,33 +1492,33 @@ describe('LookupService: an English word', () => {
         }));
     });
 
-    it('[S4] marks the whole word an inline element splits, from a tap inside that element', () => {
-        const { overlayer } = tapInParagraph('un<b>believ</b>able', (p) => p.querySelector('b')!.firstChild as Text, 2);
+    it('[S4] marks the whole word an inline element splits, from a tap inside that element', async () => {
+        const { overlayer } = await tapInParagraph('un<b>believ</b>able', (p) => p.querySelector('b')!.firstChild as Text, 2);
 
         expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('unbelievable');
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: 'unbelievable' }));
     });
 
-    it('a Latin letter in no word sends nothing', () => {
-        tapInParagraph('x', (p) => p.firstChild as Text, 1);
+    it('a Latin letter in no word sends nothing', async () => {
+        await tapInParagraph('x', (p) => p.firstChild as Text, 1);
 
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
     });
 
-    it('a Han character in a line with Latin letters is looked up by the reading aid', () => {
-        tapInParagraph('漢 abc', (p) => p.firstChild as Text, 0);
+    it('a Han character in a line with Latin letters is looked up by the reading aid', async () => {
+        await tapInParagraph('漢 abc', (p) => p.firstChild as Text, 0);
 
         expect(readingAid.findWord).toHaveBeenCalled();
     });
 
-    it('marks the word in a text node that starts after the start of its block', () => {
-        const { overlayer } = tapInParagraph('<em>The</em> brown fox', (p) => p.childNodes[1] as Text, 1);
+    it('marks the word in a text node that starts after the start of its block', async () => {
+        const { overlayer } = await tapInParagraph('<em>The</em> brown fox', (p) => p.childNodes[1] as Text, 1);
 
         expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('brown');
     });
 
     it('no word found under the tap marks and sends nothing', async () => {
-        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2, { finder: new NoWordFinder() });
+        const { overlayer } = await tapInParagraph('a cat', (p) => p.firstChild as Text, 2, { finder: new NoWordFinder() });
         await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(overlayer.add).not.toHaveBeenCalled();
@@ -1524,7 +1529,7 @@ describe('LookupService: an English word', () => {
     it('a word with no place on the page marks and sends nothing', async () => {
         jest.spyOn(LookupDocumentRepositoryImpl.prototype, 'findWordPlace').mockReturnValueOnce(null);
 
-        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+        const { overlayer } = await tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
         await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(overlayer.add).not.toHaveBeenCalled();
@@ -1533,7 +1538,7 @@ describe('LookupService: an English word', () => {
     });
 
     it('a document no section of the view holds sends nothing', async () => {
-        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+        await tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             prepare: (repository) => repository.view.renderer.getContents.mockReturnValue([]),
         });
         await new Promise<void>((r) => setTimeout(r, 0));
@@ -1542,8 +1547,8 @@ describe('LookupService: an English word', () => {
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
     });
 
-    it('a word with no CFI marks and sends nothing', () => {
-        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+    it('a word with no CFI marks and sends nothing', async () => {
+        const { overlayer } = await tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             prepare: (repository) => repository.view.getCFI.mockReturnValue(null),
         });
 
@@ -1553,7 +1558,7 @@ describe('LookupService: an English word', () => {
 
     it('[S8] a failure while finding the word sends the content-free error and no word', async () => {
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+        await tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             prepare: (repository) => repository.view.getCFI.mockImplementation(() => {
                 throw new Error('no CFI');
             }),
@@ -1569,7 +1574,7 @@ describe('LookupService: an English word', () => {
         jest.spyOn(LookupSentenceFinder.prototype, 'findSentenceAround').mockImplementationOnce(() => {
             throw new Error('no sentence');
         });
-        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+        const { overlayer } = await tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
         await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(overlayer.add).not.toHaveBeenCalled();
@@ -1577,8 +1582,8 @@ describe('LookupService: an English word', () => {
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
     });
 
-    it('a section with no overlayer yet still sends the word', () => {
-        tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
+    it('a section with no overlayer yet still sends the word', async () => {
+        await tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             content: (doc) => new FakeLoadedContent(doc, 0),
         });
 
@@ -1586,8 +1591,8 @@ describe('LookupService: an English word', () => {
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
     });
 
-    it('covers the whole phrase the host found after the tapped word', () => {
-        const { overlayer } = tapInParagraph('“What have you at your end?”', (p) => p.firstChild as Text, 2);
+    it('covers the whole phrase the host found after the tapped word', async () => {
+        const { overlayer } = await tapInParagraph('“What have you at your end?”', (p) => p.firstChild as Text, 2);
         expect(readMarkedText(overlayer)).toBe('What');
 
         sendExtent({ wordsAfter: 2 });
@@ -1595,8 +1600,8 @@ describe('LookupService: an English word', () => {
         expect(readMarkedText(overlayer)).toBe('What have you');
     });
 
-    it('covers a phrase across inline elements, from a tap on its last word', () => {
-        const { overlayer, doc } = tapInParagraph(
+    it('covers a phrase across inline elements, from a tap on its last word', async () => {
+        const { overlayer, doc } = await tapInParagraph(
             'She <em>gave</em> <a href="#">it</a> up, then.',
             (p) => p.lastChild as Text,
             1,
@@ -1610,24 +1615,24 @@ describe('LookupService: an English word', () => {
         expect(marked.startContainer).toBe(doc.querySelector('em')!.firstChild);
     });
 
-    it('covers the hyphen between the words of a phrase', () => {
-        const { overlayer } = tapInParagraph('cake-crumbs fell', (p) => p.firstChild as Text, 6);
+    it('covers the hyphen between the words of a phrase', async () => {
+        const { overlayer } = await tapInParagraph('cake-crumbs fell', (p) => p.firstChild as Text, 6);
 
         sendExtent({ wordsBefore: 1 });
 
         expect(readMarkedText(overlayer)).toBe('cake-crumbs');
     });
 
-    it('covers the whole hyphenated word the host found, from a tap on any part', () => {
-        const { overlayer } = tapInParagraph('his mother-<i>in</i>-law came', (p) => p.querySelector('i')!.firstChild as Text, 0);
+    it('covers the whole hyphenated word the host found, from a tap on any part', async () => {
+        const { overlayer } = await tapInParagraph('his mother-<i>in</i>-law came', (p) => p.querySelector('i')!.firstChild as Text, 0);
 
         sendExtent({ isCompound: true });
 
         expect(readMarkedText(overlayer)).toBe('mother-in-law');
     });
 
-    it('goes back to the word alone when a later lookup finds the word alone', () => {
-        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+    it('goes back to the word alone when a later lookup finds the word alone', async () => {
+        const { overlayer } = await tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
         sendExtent({ wordsAfter: 2 });
 
         sendExtent({});
@@ -1635,8 +1640,8 @@ describe('LookupService: an English word', () => {
         expect(readMarkedText(overlayer)).toBe('What');
     });
 
-    it('[S5] goes back to the whole word an inline element splits when an extent has no phrase', () => {
-        const { overlayer } = tapInParagraph('<b>W</b>hat have you', (p) => p.lastChild as Text, 1);
+    it('[S5] goes back to the whole word an inline element splits when an extent has no phrase', async () => {
+        const { overlayer } = await tapInParagraph('<b>W</b>hat have you', (p) => p.lastChild as Text, 1);
         sendExtent({ wordsAfter: 2 });
         expect(readMarkedText(overlayer)).toBe('What have you');
 
@@ -1645,13 +1650,13 @@ describe('LookupService: an English word', () => {
         expect(readMarkedText(overlayer)).toBe('What');
     });
 
-    it('drops an extent for another word and one that comes after the popover closed', () => {
-        const { overlayer, tapAgain } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+    it('drops an extent for another word and one that comes after the popover closed', async () => {
+        const { overlayer, tapAgain } = await tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
 
         sendExtent({ cfi: 'epubcfi(/6/8!/4/2/1:0)', wordsAfter: 2 });
         expect(overlayer.add).toHaveBeenCalledTimes(1);
 
-        tapAgain();
+        await tapAgain();
         sendExtent({ wordsAfter: 2 });
         expect(overlayer.add).toHaveBeenCalledTimes(1);
     });
@@ -1661,9 +1666,9 @@ describe('LookupService: an English word', () => {
         [{ wordsAfter: '2' }],
         [{ wordsBefore: null }],
         [{ isCompound: undefined }],
-    ])('drops a malformed extent %p with a warning', (fields) => {
+    ])('drops a malformed extent %p with a warning', async (fields) => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
+        const { overlayer } = await tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
 
         sendExtent(fields);
 
@@ -1671,9 +1676,9 @@ describe('LookupService: an English word', () => {
         expect(warn).toHaveBeenCalledWith('setLookupHighlightExtent: malformed payload');
     });
 
-    it('draws nothing more once the section is no longer in the view', () => {
+    it('draws nothing more once the section is no longer in the view', async () => {
         const contents: FakeLoadedContent[] = [];
-        const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1, {
+        const { overlayer } = await tapInParagraph('What have you', (p) => p.firstChild as Text, 1, {
             prepare: (repository, content) => {
                 contents.push(content);
                 repository.view.renderer.getContents.mockReturnValue(contents);
@@ -1687,21 +1692,21 @@ describe('LookupService: an English word', () => {
     });
 
     it.each([
-        ['roses', 'Some roses<br>are red.', 5, ['Some'], ['are', 'red']],
-        ['Hello', 'Hello<sup><a href="#n">1</a></sup> there', 0, [], expect.arrayContaining(['there'])],
-    ])('[S7] a tap on "%s" looks up that word alone', (word, html, start, wordsBefore, wordsAfter) => {
-        const { overlayer } = tapInParagraph(html, (p) => p.firstChild as Text, start + 1);
+        ['roses', 'Some roses<br>are red.', 5, ['Some', 'roses', 'are', 'red'], 1],
+        ['Hello', 'Hello<sup><a href="#n">1</a></sup> there', 0, ['Hello', '1', 'there'], 0],
+    ])('[S7] a tap on "%s" looks up that word alone', async (word, html, start, words, tappedIndex) => {
+        const { overlayer } = await tapInParagraph(html, (p) => p.firstChild as Text, start + 1);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: word,
-            wordsBefore,
-            wordsAfter,
+            words: words.map((text) => ({ text, forms: [] })),
+            tappedIndex,
         }));
         expect(readMarkedText(overlayer)).toBe(word);
     });
 
-    it('[S7] a tap on the enlarged first letter of a word before a <br> looks up that word', () => {
-        const { overlayer } = tapInParagraph(
+    it('[S7] a tap on the enlarged first letter of a word before a <br> looks up that word', async () => {
+        const { overlayer } = await tapInParagraph(
             '<big>O</big>nce<br>upon a time.',
             (p) => p.querySelector('big')!.firstChild as Text,
             0,
@@ -1709,13 +1714,13 @@ describe('LookupService: an English word', () => {
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'Once',
-            wordsAfter: ['upon', 'a', 'time'],
+            words: ['Once', 'upon', 'a', 'time'].map((text) => ({ text, forms: [] })),
         }));
         expect(readMarkedText(overlayer)).toBe('Once');
     });
 
-    it('[S7] a phrase the host found across a <br> is marked from word to word', () => {
-        const { overlayer } = tapInParagraph('roses<br>are red', (p) => p.firstChild as Text, 1);
+    it('[S7] a phrase the host found across a <br> is marked from word to word', async () => {
+        const { overlayer } = await tapInParagraph('roses<br>are red', (p) => p.firstChild as Text, 1);
 
         sendExtent({ wordsAfter: 1 });
 
@@ -1724,8 +1729,8 @@ describe('LookupService: an English word', () => {
         expect([marked.endContainer.textContent, marked.endOffset]).toEqual(['are red', 3]);
     });
 
-    it('[S7] "well-" and "known" on two lines are not the compound "well-known"', () => {
-        const { overlayer } = tapInParagraph('well-<br>known', (p) => p.firstChild as Text, 1);
+    it('[S7] "well-" and "known" on two lines are not the compound "well-known"', async () => {
+        const { overlayer } = await tapInParagraph('well-<br>known', (p) => p.firstChild as Text, 1);
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
             surface: 'well',
@@ -1738,7 +1743,7 @@ describe('LookupService: an English word', () => {
         ['before', '漢字テスト<br>次', (p: HTMLElement): Text => p.firstChild as Text],
         ['after', '前<br>漢字テスト', (p: HTMLElement): Text => p.lastChild as Text],
     ])('[S7] a Chinese character tapped on the line %s a <br> is sent and marked alone', async (_side, html, findTapped) => {
-        const { overlayer } = tapInParagraph(html, findTapped, 1);
+        const { overlayer } = await tapInParagraph(html, findTapped, 1);
         await settleLookupAsync();
 
         expect(findWord).toHaveBeenCalledWith('漢字テスト', 1);
@@ -1749,17 +1754,17 @@ describe('LookupService: an English word', () => {
     it('[S7] a Japanese word tapped on the line after a <br> is sent and marked as found', async () => {
         findWord.mockResolvedValueOnce(buildJaWord(0, 2, '食べる', 'タベ'));
 
-        const { overlayer } = tapInParagraph('また<br>食べた', (p) => p.lastChild as Text, 0);
+        const { overlayer } = await tapInParagraph('また<br>食べた', (p) => p.lastChild as Text, 0);
         await settleLookupAsync();
 
         expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({ surface: '食べる', lang: 'ja' }));
         expect(readMarkedText(overlayer)).toBe('食べ');
     });
 
-    it('a tap after an English word opened the popover closes it', () => {
-        const { tapAgain } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+    it('a tap after an English word opened the popover closes it', async () => {
+        const { tapAgain } = await tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
 
-        tapAgain();
+        await tapAgain();
 
         expect(mockSend).toHaveBeenCalledWith('onLookupDismissRequested');
         expect(mockSend.mock.calls.filter(([route]) => route === 'onWordTapped')).toHaveLength(1);
@@ -2177,6 +2182,72 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
         expect(listBoundaries(highlight)).toEqual(listBoundaries(cfiRange));
     });
 
+    /**
+     * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
+     * words of the tapped text node, and returns what draws the highlight.
+     */
+    async function tapInsideLongerWordAsync(): Promise<jest.Mock> {
+        findWord.mockResolvedValueOnce(new ReadingAidWordEntity(
+            ReadingAidLookupLanguageEnum.Zh,
+            [
+                new ReadingAidBookWordEntity(0, '偸', ['偷']),
+                new ReadingAidBookWordEntity(1, '寒', []),
+                new ReadingAidBookWordEntity(2, '送', []),
+                new ReadingAidBookWordEntity(3, '暖', []),
+            ],
+            1,
+            '寒',
+            '',
+            ['ㄏㄢˊ'],
+            [],
+            [],
+            [],
+        ));
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = '<b>他</b>偸寒送暖，';
+        doc.body.appendChild(p);
+        stubCaretRangeFromPoint(doc, p.lastChild as Text, 1);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        await settleAsync();
+        return add;
+    }
+
+    it('sends the words beside it, each with its other forms and nothing of its place', async () => {
+        await tapInsideLongerWordAsync();
+
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: '寒',
+            words: [
+                { text: '偸', forms: ['偷'] },
+                { text: '寒', forms: [] },
+                { text: '送', forms: [] },
+                { text: '暖', forms: [] },
+            ],
+            tappedIndex: 1,
+        }));
+    });
+
+    it.each([
+        [{ wordsBefore: 1, wordsAfter: 2 }, '偸寒送暖'],
+        [{ wordsBefore: 0, wordsAfter: 1 }, '寒送'],
+        [{ wordsBefore: 0, wordsAfter: 0 }, '寒'],
+        [{ wordsBefore: 9, wordsAfter: 9 }, '偸寒送暖'],
+    ])('grows to the longer word the host found: %p covers %s', async (extent, marked) => {
+        const add = await tapInsideLongerWordAsync();
+        expect((add.mock.lastCall![1] as Range).toString()).toBe('寒');
+
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: 'epubcfi(/6/4!/4/2/1:0)', isCompound: false, ...extent,
+        });
+
+        expect(add).toHaveBeenCalledTimes(2);
+        expect((add.mock.lastCall![1] as Range).toString()).toBe(marked);
+    });
+
     it('[S7] a selection made while the word is being found is cleared once it is found', async () => {
         let finishLookup: (word: ReadingAidWordEntity) => void = () => undefined;
         findWord.mockImplementationOnce(() => new Promise<ReadingAidWordEntity>((resolve) => {
@@ -2476,10 +2547,12 @@ describe('LookupService: isLookingUp', () => {
         expect(page.service.isLookingUp).toBe(true);
     });
 
-    it('an English tap: true once the word is sent', () => {
+    it('an English tap: true from the pointerup and once the word is sent', async () => {
         const page = new PressableText('word');
 
         page.tap();
+        expect(page.service.isLookingUp).toBe(true);
+        await settleLookupAsync();
 
         expect(listRoutesSentByLookup()).toEqual(['onWordTapped']);
         expect(page.service.isLookingUp).toBe(true);
@@ -2516,10 +2589,11 @@ describe('LookupService: isLookingUp', () => {
         expect(page.service.isLookingUp).toBe(false);
     });
 
-    it('false when no English word is found', () => {
+    it('false when no English word is found', async () => {
         const page = new PressableText('word', new AbsentEnglishWordFinder());
 
         page.tap();
+        await settleLookupAsync();
 
         expect(listRoutesSentByLookup()).toEqual([]);
         expect(page.service.isLookingUp).toBe(false);

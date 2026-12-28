@@ -127,7 +127,8 @@ export class ReadingAidZhReadingFinder {
 
     /**
      * The word of the table containing the character at [offset], for
-     * tap-to-lookup; null when there is none or no table was loaded.
+     * tap-to-lookup, with its neighbours; null when there is none or no table
+     * was loaded.
      */
     findToken(text: string, offset: number): ReadingAidZhWordMatchEntity | null {
         if (this._table === null) {

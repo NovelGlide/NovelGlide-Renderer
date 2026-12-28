@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/core/ruby/domain/entities/ruby_run_entity.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_rect_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';
@@ -24,8 +25,10 @@ import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_
 /// For English ([lang] [LookupWordLanguageEnum.english]), [surface] is the
 /// tapped word with plain apostrophes, no punctuation and no possessive `'s`,
 /// case kept; [compound] is the hyphenated word it is part of (`well-known`),
-/// empty when none; [wordsBefore] / [wordsAfter] are up to four words of its
-/// sentence on each side, normalized the same way, for phrase matching.
+/// empty when none.
+///
+/// [words] are the tapped word, at [tappedIndex], among those beside it in the
+/// book, in every language, for finding a phrase or a longer word.
 class LookupWordTappedEntity extends Equatable {
   const LookupWordTappedEntity({
     required this.surface,
@@ -36,8 +39,8 @@ class LookupWordTappedEntity extends Equatable {
     this.reading = '',
     this.runs = const <RubyRunEntity>[],
     this.compound = '',
-    this.wordsBefore = const <String>[],
-    this.wordsAfter = const <String>[],
+    this.words = const <LookupBookWordEntity>[],
+    this.tappedIndex = 0,
     this.sentence,
     this.standardForms = const <String>[],
     this.interchangeForms = const <String>[],
@@ -69,13 +72,14 @@ class LookupWordTappedEntity extends Equatable {
   /// none, and for Chinese and Japanese.
   final String compound;
 
-  /// Up to four words of the English sentence before the tapped one, nearest
-  /// last; empty for Chinese and Japanese.
-  final List<String> wordsBefore;
+  /// The tapped word and those beside it, in the order of the book. English has
+  /// up to four on each side, from the same sentence, normalized as [surface]
+  /// is; Chinese and Japanese up to seven, none past punctuation, as the book
+  /// writes them: joined, they are the text there.
+  final List<LookupBookWordEntity> words;
 
-  /// Up to four words of the English sentence after the tapped one, nearest
-  /// first; empty for Chinese and Japanese.
-  final List<String> wordsAfter;
+  /// Where the tapped word is in [words].
+  final int tappedIndex;
 
   /// The sentence the word is in, without the readings beside its characters;
   /// null when it can't be told, such as for a tap on a reading.
@@ -100,8 +104,8 @@ class LookupWordTappedEntity extends Equatable {
     reading,
     runs,
     compound,
-    wordsBefore,
-    wordsAfter,
+    words,
+    tappedIndex,
     sentence,
     standardForms,
     interchangeForms,

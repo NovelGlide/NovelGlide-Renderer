@@ -1,4 +1,5 @@
 import type { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
+import type { LookupBookWordEntity } from './LookupBookWordEntity';
 import type { LookupSentenceEntity } from './LookupSentenceEntity';
 import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
 
@@ -9,10 +10,12 @@ import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
  * Chinese the [readingPerChar] of its characters, the [standardForms] to look
  * a word spelled with variant characters up by (什麽: 什麼), and the
  * [interchangeForms] it also stands for (鈔: 抄). English carries
- * [compound], the hyphenated word the tapped part belongs to, and
- * [wordsBefore] / [wordsAfter], up to four words of its sentence on each
- * side, for phrases. A field a language doesn't use is empty. [sentence] is
- * the one the word is in, null when it can't be told.
+ * [compound], the hyphenated word the tapped part belongs to. A field a
+ * language doesn't use is empty. Every language carries [words], the tapped
+ * word (at [tappedIndex]) among its neighbours, for the host to find a longer
+ * word or a phrase in: up to four on each side in English, from the same
+ * sentence, and up to seven in Chinese and Japanese, none past punctuation.
+ * [sentence] is the one the word is in, null when it can't be told.
  */
 export class LookupTappedWordEntity {
     constructor(
@@ -22,8 +25,8 @@ export class LookupTappedWordEntity {
         readonly readingPerChar: readonly string[],
         readonly runs: readonly ReadingAidFuriganaRunEntity[],
         readonly compound: string,
-        readonly wordsBefore: readonly string[],
-        readonly wordsAfter: readonly string[],
+        readonly words: readonly LookupBookWordEntity[],
+        readonly tappedIndex: number,
         readonly sentence: LookupSentenceEntity | null,
         readonly standardForms: readonly string[],
         readonly interchangeForms: readonly string[],

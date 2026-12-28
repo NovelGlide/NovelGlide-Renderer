@@ -1,7 +1,7 @@
 /**
  * How far the highlight of the word tapped at [cfi] reaches once the host has
  * looked it up: over [wordsBefore] words before the tapped one and
- * [wordsAfter] words after it (a phrase), and over the whole hyphenated word
+ * [wordsAfter] words after it (a phrase or a longer word), and over the whole hyphenated word
  * the tapped part belongs to when [isCompound]. With none of them it covers
  * the word alone.
  */

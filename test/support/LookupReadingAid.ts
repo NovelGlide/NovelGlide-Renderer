@@ -1,9 +1,9 @@
-import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
-import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
+import type { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 
 import type { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from './PlainReadingAidService';
+import { buildLoneZhWord } from './ReadingAidWords';
 
 /**
  * The `ReadingAidService` a `LookupService` test hands over: a real one, so
@@ -26,16 +26,6 @@ export class LookupReadingAid {
 
     /** Every tap finds the single character under the finger, as a Chinese word. */
     findLoneCharacter(): void {
-        this.findWord.mockImplementation(async (text: string, offset: number) => new ReadingAidWordEntity(
-            ReadingAidLookupLanguageEnum.Zh,
-            offset,
-            1,
-            text[offset],
-            '',
-            [],
-            [],
-            [],
-            [],
-        ));
+        this.findWord.mockImplementation(async (text: string, offset: number) => buildLoneZhWord(offset, text[offset]));
     }
 }

@@ -1,5 +1,7 @@
-import { LookupEnglishWordEntity } from '../../entities/LookupEnglishWordEntity';
+import { LookupBookWordEntity } from '../../entities/LookupBookWordEntity';
+import { LookupFoundWordEntity } from '../../entities/LookupFoundWordEntity';
 import { LookupTextSpanEntity } from '../../entities/LookupTextSpanEntity';
+import { LookupWordLanguageEnum } from '../../entities/LookupWordLanguageEnum';
 
 /** A letter of the Latin script: a tap on one looks an English word up, in any book. */
 const LATIN_LETTER_PATTERN = /\p{Script=Latin}/u;
@@ -45,10 +47,10 @@ export class LookupEnglishWordFinder {
 
     /**
      * The word the character at [offset] of [text] falls in, with the words
-     * around it in its sentence; null when that character is in no word or
-     * the word has no Latin letter.
+     * around it in its sentence, up to four on each side; null when that
+     * character is in no word or the word has no Latin letter.
      */
-    findWordAt(text: string, offset: number): LookupEnglishWordEntity | null {
+    findWordAt(text: string, offset: number): LookupFoundWordEntity | null {
         const sentence = this._sentenceSegmenter.segment(text).containing(offset);
         if (!sentence) {
             return null;
@@ -62,8 +64,6 @@ export class LookupEnglishWordFinder {
         if (!tapped.isWordLike || !LATIN_LETTER_PATTERN.test(tapped.segment)) {
             return null;
         }
-        // A Latin letter is never trimmed, so the surface is never empty.
-        const surface = this.normalizeWord(tapped.segment);
         const words = segments.filter((s) => s.isWordLike);
         const wordIndex = words.indexOf(tapped);
         const before = this._dropPunctuationOnlyWords(
@@ -73,16 +73,23 @@ export class LookupEnglishWordFinder {
             words.slice(wordIndex + 1, wordIndex + 1 + CONTEXT_WORD_COUNT),
         );
         const compound = this._listCompoundSegments(segments, tappedIndex);
-        return new LookupEnglishWordEntity(
-            sentence.index + tapped.index,
-            tapped.segment.length,
-            surface,
+        return new LookupFoundWordEntity(
+            LookupWordLanguageEnum.En,
+            // A Latin letter is never trimmed, so the surface is never empty.
+            this.normalizeWord(tapped.segment),
+            '',
+            [],
+            [],
             this._readCompound(compound),
-            before.map((s) => this.normalizeWord(s.segment)),
-            after.map((s) => this.normalizeWord(s.segment)),
             this._buildSpan(sentence.index, compound),
-            before.map((s) => this._buildSpan(sentence.index, [s])),
-            after.map((s) => this._buildSpan(sentence.index, [s])),
+            [...before, tapped, ...after].map((s) => new LookupBookWordEntity(
+                this.normalizeWord(s.segment),
+                [],
+                this._buildSpan(sentence.index, [s]),
+            )),
+            before.length,
+            [],
+            [],
         );
     }
 

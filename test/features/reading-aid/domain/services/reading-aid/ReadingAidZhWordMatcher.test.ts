@@ -23,6 +23,7 @@ import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/serv
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidToneSandhiEntity } from '@src/features/reading-aid/domain/entities/ReadingAidToneSandhiEntity';
 import { ReadingAidZhVariantTableEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhVariantTableEntity';
+import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
 import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 
 const NO_VARIANTS = new ReadingAidZhVariantTableEntity(new Map());
@@ -307,9 +308,9 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'and sends the wrong single-char headword to the popover)', () => {
             const result = wordMatcher.findToken(table, NO_VARIANTS, '銀行', 0);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(0);
-            expect(result!.length).toBe(2);
-            expect(result!.surface).toBe('銀行');
+            expect(result!.tappedWord.start).toBe(0);
+            expect(result!.tappedWord.text.length).toBe(2);
+            expect(result!.tappedWord.text).toBe('銀行');
         });
 
         // ── In-map word: offset mid-word (second char) ────────────────────────
@@ -320,9 +321,9 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'give start:1 instead of the word boundary start:0)', () => {
             const result = wordMatcher.findToken(table, NO_VARIANTS, '銀行', 1);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(0);
-            expect(result!.length).toBe(2);
-            expect(result!.surface).toBe('銀行');
+            expect(result!.tappedWord.start).toBe(0);
+            expect(result!.tappedWord.text.length).toBe(2);
+            expect(result!.tappedWord.text).toBe('銀行');
         });
 
         // ── Lone Han char: in map but no longer word covers offset ────────────
@@ -334,9 +335,9 @@ describe('ReadingAidZhWordMatcher', () => {
             // '音A' has no 2-char map key → matchLen=1.
             const result = wordMatcher.findToken(table, NO_VARIANTS, '音A', 0);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(0);
-            expect(result!.length).toBe(1);
-            expect(result!.surface).toBe('音');
+            expect(result!.tappedWord.start).toBe(0);
+            expect(result!.tappedWord.text.length).toBe(1);
+            expect(result!.tappedWord.text).toBe('音');
         });
 
         // ── Han char not in the map at all ───────────────────────────────────
@@ -348,9 +349,9 @@ describe('ReadingAidZhWordMatcher', () => {
             // '龰' is not in makePolyMap().
             const result = wordMatcher.findToken(table, NO_VARIANTS, '龰', 0);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(0);
-            expect(result!.length).toBe(1);
-            expect(result!.surface).toBe('龰');
+            expect(result!.tappedWord.start).toBe(0);
+            expect(result!.tappedWord.text.length).toBe(1);
+            expect(result!.tappedWord.text).toBe('龰');
         });
 
         // ── Non-Han prefix + Han word: correct start (FMM skips non-Han) ──────
@@ -361,9 +362,9 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'not 0)', () => {
             const result = wordMatcher.findToken(table, NO_VARIANTS, 'A銀行', 1);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(1);
-            expect(result!.length).toBe(2);
-            expect(result!.surface).toBe('銀行');
+            expect(result!.tappedWord.start).toBe(1);
+            expect(result!.tappedWord.text.length).toBe(2);
+            expect(result!.tappedWord.text).toBe('銀行');
         });
 
         // ── Multi-word text: offset in second word ────────────────────────────
@@ -373,9 +374,9 @@ describe('ReadingAidZhWordMatcher', () => {
             + '(equivalence: FMM walk correctly advances past the first word)', () => {
             const result = wordMatcher.findToken(table, NO_VARIANTS, '音樂銀行', 2);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(2);
-            expect(result!.length).toBe(2);
-            expect(result!.surface).toBe('銀行');
+            expect(result!.tappedWord.start).toBe(2);
+            expect(result!.tappedWord.text.length).toBe(2);
+            expect(result!.tappedWord.text).toBe('銀行');
         });
 
         // ── Offset at last index of the string ───────────────────────────────
@@ -387,9 +388,9 @@ describe('ReadingAidZhWordMatcher', () => {
             + 'give OOB array access)', () => {
             const result = wordMatcher.findToken(table, NO_VARIANTS, '音樂銀行', 3);
             expect(result).not.toBeNull();
-            expect(result!.start).toBe(2);
-            expect(result!.length).toBe(2);
-            expect(result!.surface).toBe('銀行');
+            expect(result!.tappedWord.start).toBe(2);
+            expect(result!.tappedWord.text.length).toBe(2);
+            expect(result!.tappedWord.text).toBe('銀行');
         });
 
         // ── surface === text.slice(start, start + length) ─────────────────────
@@ -401,7 +402,7 @@ describe('ReadingAidZhWordMatcher', () => {
             // '因為' is in makePolyMap() — FMM picks it at offset 0.
             const result = wordMatcher.findToken(table, NO_VARIANTS, text, 0);
             expect(result).not.toBeNull();
-            expect(result!.surface).toBe(text.slice(result!.start, result!.start + result!.length));
+            expect(result!.tappedWord.text).toBe(text.slice(result!.tappedWord.start, result!.tappedWord.start + result!.tappedWord.text.length));
         });
     });
 
@@ -506,6 +507,36 @@ describe('ReadingAidZhWordMatcher', () => {
         });
     });
 
+    describe('findToken — the words beside the tapped one', () => {
+        const table = wordMatcher.buildTable(new Map([['甲乙', 'a b']]));
+
+        /** The texts of the words found at [offset] of [text], the tapped one in brackets. */
+        function listWordsAt(text: string, offset: number): string[] {
+            const match = wordMatcher.findToken(table, NO_VARIANTS, text, offset)!;
+            return match.words.map((word, i) => (i === match.tappedIndex ? `[${word.text}]` : word.text));
+        }
+
+        it('are seven on each side at most, the nearest', () => {
+            const text = '一二三四五六七八丙九十百千萬億兆京';
+
+            expect(listWordsAt(text, 8)).toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
+            expect(listWordsAt(text, 7)).toEqual([...'一二三四五六七', '[八]', ...'丙九十百千萬億']);
+        });
+
+        it.each(['，', '。', '「', 'a', '1', ' ', 'の', '々'])('stop at %p, on both sides', (mark) => {
+            expect(listWordsAt(`丁${mark}丙甲乙戊${mark}己`, 3)).toEqual(['丙', '[甲乙]', '戊']);
+        });
+
+        it('are split as the text is read from its start, and know where they start', () => {
+            const match = wordMatcher.findToken(table, NO_VARIANTS, '，丙甲乙', 1)!;
+
+            expect(match.words).toEqual([
+                new ReadingAidBookWordEntity(1, '丙', []),
+                new ReadingAidBookWordEntity(2, '甲乙', []),
+            ]);
+        });
+    });
+
     describe('findToken — the walk to the tapped offset', () => {
         it('a tap on a character that is not Han finds no word, in the middle of Han text too', () => {
             const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
@@ -525,7 +556,10 @@ describe('ReadingAidZhWordMatcher', () => {
         it('the last character after an unknown one is the one-character word, not a longer one cut short by the end', () => {
             const table = wordMatcher.buildTable(new Map([['乙', 'b'], ['甲乙', 'ab']]));
 
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity(1, 1, '乙'));
+            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity([
+                new ReadingAidBookWordEntity(0, '丙', []),
+                new ReadingAidBookWordEntity(1, '乙', []),
+            ], 1));
         });
     });
 });

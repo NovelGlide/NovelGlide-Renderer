@@ -1,3 +1,4 @@
+import type { LookupFoundWordEntity } from '@src/features/lookup/domain/entities/LookupFoundWordEntity';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 
 /**
@@ -10,6 +11,16 @@ const finder = new LookupEnglishWordFinder();
 /** The word the finder finds at the first [marker] in [text]. */
 function findAt(text: string, marker: string) {
     return finder.findWordAt(text, text.indexOf(marker));
+}
+
+/** The words beside [word], before it in its sentence. */
+function listWordsBefore(word: LookupFoundWordEntity | null): string[] | undefined {
+    return word?.words.slice(0, word.tappedIndex).map((each) => each.text);
+}
+
+/** The words beside [word], after it in its sentence. */
+function listWordsAfter(word: LookupFoundWordEntity | null): string[] | undefined {
+    return word?.words.slice(word.tappedIndex + 1).map((each) => each.text);
 }
 
 describe('LookupEnglishWordFinder.isWordCharacter', () => {
@@ -51,16 +62,16 @@ describe('LookupEnglishWordFinder.findWordAt', () => {
         const text = 'It rained. Then one day she finally gave up smoking for good, they said. The end.';
         const word = findAt(text, 'gave')!;
         expect(word.surface).toBe('gave');
-        expect(text.substr(word.start, word.length)).toBe('gave');
+        expect(text.substr(word.span.start, word.span.length)).toBe('gave');
         expect(word.compound).toBe('');
-        expect(word.wordsBefore).toEqual(['one', 'day', 'she', 'finally']);
-        expect(word.wordsAfter).toEqual(['up', 'smoking', 'for', 'good']);
+        expect(listWordsBefore(word)).toEqual(['one', 'day', 'she', 'finally']);
+        expect(listWordsAfter(word)).toEqual(['up', 'smoking', 'for', 'good']);
     });
 
     it('never reaches across a sentence', () => {
         const word = findAt('Stop. Look up! Go.', 'Look')!;
-        expect(word.wordsBefore).toEqual([]);
-        expect(word.wordsAfter).toEqual(['up']);
+        expect(listWordsBefore(word)).toEqual([]);
+        expect(listWordsAfter(word)).toEqual(['up']);
     });
 
     it('finds the word from a tap on any of its letters', () => {
@@ -76,7 +87,7 @@ describe('LookupEnglishWordFinder.findWordAt', () => {
         const text = 'She took “Alice’s” hat.';
         const word = findAt(text, 'Alice')!;
         expect(word.surface).toBe('Alice');
-        expect(word.wordsAfter).toEqual(['hat']);
+        expect(listWordsAfter(word)).toEqual(['hat']);
     });
 
     it('keeps a contraction whole', () => {
@@ -110,7 +121,7 @@ describe('LookupEnglishWordFinder.findWordAt', () => {
         const text = '他說 hello 就走了。';
         const word = findAt(text, 'hello')!;
         expect(word.surface).toBe('hello');
-        expect(text.substr(word.start, word.length)).toBe('hello');
+        expect(text.substr(word.span.start, word.span.length)).toBe('hello');
     });
 });
 
@@ -145,23 +156,23 @@ describe('LookupEnglishWordFinder: apostrophes and hyphens a book may print', ()
 
     it('keeps a word at the start and the end of the text whole', () => {
         const text = 'Go home';
-        expect(findAt(text, 'Go')!.wordsAfter).toEqual(['home']);
-        expect(findAt(text, 'home')!.wordsBefore).toEqual(['Go']);
+        expect(listWordsAfter(findAt(text, 'Go'))).toEqual(['home']);
+        expect(listWordsBefore(findAt(text, 'home'))).toEqual(['Go']);
         expect(findAt(text, 'home')!.compound).toBe('');
     });
 
     it('sends at most four words each side, the nearest ones', () => {
         const text = 'one two three four five six seven eight nine';
         const word = findAt(text, 'five')!;
-        expect(word.wordsBefore).toEqual(['one', 'two', 'three', 'four']);
-        expect(word.wordsAfter).toEqual(['six', 'seven', 'eight', 'nine']);
+        expect(listWordsBefore(word)).toEqual(['one', 'two', 'three', 'four']);
+        expect(listWordsAfter(word)).toEqual(['six', 'seven', 'eight', 'nine']);
         const late = findAt(text, 'six')!;
-        expect(late.wordsBefore).toEqual(['two', 'three', 'four', 'five']);
-        expect(late.wordsAfter).toEqual(['seven', 'eight', 'nine']);
+        expect(listWordsBefore(late)).toEqual(['two', 'three', 'four', 'five']);
+        expect(listWordsAfter(late)).toEqual(['seven', 'eight', 'nine']);
     });
 
     it('drops a context word that is only punctuation once normalized', () => {
-        expect(findAt('go ’n come', 'come')!.wordsBefore).toEqual(['go', 'n']);
+        expect(listWordsBefore(findAt('go ’n come', 'come'))).toEqual(['go', 'n']);
     });
 
     it('a tap past the end of the text finds nothing', () => {
@@ -183,7 +194,7 @@ describe('LookupEnglishWordFinder: words at the edges of a sentence', () => {
     });
 
     it('leaves out a context word that is only punctuation', () => {
-        expect(finder.findWordAt('the ___ cat', 9)?.wordsBefore).toEqual(['the']);
+        expect(listWordsBefore(finder.findWordAt('the ___ cat', 9))).toEqual(['the']);
     });
 
     it('joins a compound that starts the sentence', () => {
@@ -212,10 +223,10 @@ describe('LookupEnglishWordFinder: where the words around the tapped one are', (
     it('gives each context word its place in the whole text, in line with the words sent', () => {
         const text = 'It rained. She ___ gave “it” up at last.';
         const word = findAt(text, 'gave')!;
-        expect(word.wordsBefore).toEqual(['She']);
-        expect(readSpans(text, word.spansBefore)).toEqual(['She']);
-        expect(word.wordsAfter).toEqual(['it', 'up', 'at', 'last']);
-        expect(readSpans(text, word.spansAfter)).toEqual(['it', 'up', 'at', 'last']);
+        expect(listWordsBefore(word)).toEqual(['She']);
+        expect(readSpans(text, word.words.slice(0, word.tappedIndex).map((w) => w.span))).toEqual(['She']);
+        expect(listWordsAfter(word)).toEqual(['it', 'up', 'at', 'last']);
+        expect(readSpans(text, word.words.slice(word.tappedIndex + 1).map((w) => w.span))).toEqual(['it', 'up', 'at', 'last']);
     });
 
     it('gives the place of the whole hyphenated word, or of the tapped word alone', () => {
