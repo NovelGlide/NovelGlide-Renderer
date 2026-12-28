@@ -90,6 +90,8 @@ describe('ReadingAidWordFinder', () => {
             expect(word?.start).toBe(0);
             expect(word?.length).toBe(2);
             expect(word?.surface).toBe('漢字');
+            expect(word?.standardForms).toEqual([]);
+            expect(word?.interchangeForms).toEqual([]);
         });
 
         it('a tap finds the token it falls in: the end of one token is the start of the next', async () => {

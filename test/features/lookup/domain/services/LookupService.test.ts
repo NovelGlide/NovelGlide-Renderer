@@ -1359,6 +1359,8 @@ describe('LookupService: an English word', () => {
             reading: '',
             readingPerChar: [],
             runs: [],
+            standardForms: [],
+            interchangeForms: [],
         }));
     });
 

@@ -10,9 +10,11 @@ describe('ReadingAidZhVariantMapper', () => {
 
     describe('parseVariants', () => {
         it('reads one variant per line, with every standard character, and skips the header', () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
             const table = mapper.parseVariants('# header\n麽\t麼\n机\t几\t機\n');
             expect(table.standardCharsByVariant.get('麽')).toEqual(['麼']);
             expect(table.standardCharsByVariant.get('机')).toEqual(['几', '機']);
+            expect(warn).not.toHaveBeenCalled();
         });
 
         it.each([['于', '於'], ['鈔', '抄'], ['嬾', '懶'], ['尙', '尚']])(
@@ -39,6 +41,14 @@ describe('ReadingAidZhVariantMapper', () => {
         },
     );
 
+    it('warns with the start of a malformed line only', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        mapper.parseVariants(`${'麽'.repeat(30)}\n`);
+        expect(warn).toHaveBeenCalledWith(
+            `[ReadingAidZhVariantMapper] malformed variant-map line skipped: ${'麽'.repeat(20)}`,
+        );
+    });
+
     describe('listStandardSpellings', () => {
         const variants = new ReadingAidZhVariantTableEntity(new Map([['麽', ['麼']], ['机', ['几', '機']]]));
 
@@ -61,7 +71,7 @@ describe('ReadingAidZhVariantMapper', () => {
 
     it('only 鈔 alone also stands for another character', () => {
         expect(mapper.listInterchangeForms('鈔')).toEqual(['抄']);
-        expect(mapper.listInterchangeForms('鈔票')).toEqual([]);
-        expect(mapper.listInterchangeForms('于')).toEqual([]);
+        expect(mapper.listInterchangeForms('鈔票')).toStrictEqual([]);
+        expect(mapper.listInterchangeForms('于')).toStrictEqual([]);
     });
 });

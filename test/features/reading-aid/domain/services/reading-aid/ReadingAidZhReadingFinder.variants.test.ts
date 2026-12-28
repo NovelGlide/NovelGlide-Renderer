@@ -106,6 +106,13 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         expect(listReadingsOf(finder, '傻')).toEqual(['ㄕㄚˇ']);
         expect(listReadingsOf(finder, '儍')).toEqual(['']);
         expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledWith(
+            '[ReadingAidZhReadingFinder] variant table load failed; variant characters have no reading',
+        );
+    });
+
+    it('a Finder with no table names no standard form', () => {
+        expect(buildReadingAidZhuyinReadingFinder().listStandardForms('什麽')).toEqual([]);
     });
 
     it('the pinyin Finder loads no variants and names no other form', async () => {
