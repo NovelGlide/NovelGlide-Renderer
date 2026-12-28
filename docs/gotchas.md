@@ -399,4 +399,4 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `-webkit-tap-highlight-color` at `transparent`. iOS WebKit shows `:active`
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
-    pointer listeners. Checked in Chromium, not yet on iOS.
+    pointer listeners. Checked on an iPhone: no grey is left after a jump.
