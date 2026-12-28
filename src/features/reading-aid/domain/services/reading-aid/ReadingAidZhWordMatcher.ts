@@ -138,6 +138,41 @@ export class ReadingAidZhWordMatcher {
         return new ReadingAidZhSyllablesEntity(syllables, metas);
     }
 
+    /**
+     * Rewrites [syllables] in place, one per UTF-16 unit of [text], with [metas]
+     * the per-unit context of the match, where neighbouring matched words
+     * together make a word of [wordTable], the longest one first: 嘮｜嘮｜叨｜叨 is
+     * read as 嘮嘮叨叨. How the text is cut stays as it is, so a word of
+     * [wordTable] is never found across a cut.
+     */
+    applyWordReadings(
+        wordTable: ReadingAidZhTableEntity,
+        text: string,
+        syllables: string[],
+        metas: ReadingAidToneSandhiEntity[],
+    ): void {
+        let start = 0;
+        while (start < text.length) {
+            // The end of the first matched word, then of the longest word found from its start.
+            let end = this._findWordEnd(metas, start);
+            let next = end;
+            while (next < text.length && next - start < wordTable.maxKeyLength) {
+                next = this._findWordEnd(metas, next);
+                const reading = wordTable.readings.get(text.slice(start, next));
+                if (reading !== undefined) {
+                    end = next;
+                    syllables.splice(start, end - start, ...reading.split(' '));
+                }
+            }
+            start = end;
+        }
+    }
+
+    /** The end of the matched word that starts at [start]; an unmatched unit is one by itself. */
+    private _findWordEnd(metas: ReadingAidToneSandhiEntity[], start: number): number {
+        return start + Math.max(metas[start].matchLen, 1);
+    }
+
     /** The citation (single-character) syllable of [char]; `''` when [table] has none. */
     findCitationSyllable(table: ReadingAidZhTableEntity, char: string): string {
         return table.readings.get(char) ?? '';

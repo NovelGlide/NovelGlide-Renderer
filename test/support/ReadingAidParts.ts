@@ -13,7 +13,8 @@ import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/ser
 import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_WORD_TABLE_PATH,
+    READING_AID_ZHUYIN_TABLE_PATH,
     ReadingAidZhReadingFinder,
 } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
@@ -50,6 +51,7 @@ export function buildReadingAidZhuyinReadingFinder(
         new ReadingAidZhuyinToneReader(),
         READING_AID_ZHUYIN_TABLE_PATH,
         READING_AID_CONTEXT_TABLE_PATH,
+        READING_AID_WORD_TABLE_PATH,
     );
 }
 
@@ -64,6 +66,7 @@ export function buildReadingAidPinyinReadingFinder(
         new ReadingAidToneSandhiRule(),
         new ReadingAidPinyinToneReader(),
         READING_AID_PINYIN_TABLE_PATH,
+        null,
         null,
     );
 }

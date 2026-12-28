@@ -59,7 +59,8 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_WORD_TABLE_PATH,
+    READING_AID_ZHUYIN_TABLE_PATH,
     ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
@@ -431,6 +432,7 @@ export class AppContainer {
                     c.readingAidZhuyinToneReader,
                     READING_AID_ZHUYIN_TABLE_PATH,
                     READING_AID_CONTEXT_TABLE_PATH,
+                    READING_AID_WORD_TABLE_PATH,
                 ),
             ).singleton(),
             readingAidPinyinReadingFinder: asFunction(
@@ -441,6 +443,7 @@ export class AppContainer {
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
                     READING_AID_PINYIN_TABLE_PATH,
+                    null,
                     null,
                 ),
             ).singleton(),

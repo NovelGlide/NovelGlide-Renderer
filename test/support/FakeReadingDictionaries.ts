@@ -8,6 +8,9 @@ export const ZHUYIN_TABLE_PATH = 'dict/taiwan_reading_map.txt';
 /** Where the rules that read a word by the text around it are served from: the zhuyin Finder loads them. */
 export const CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
 
+/** Where the longer words the 教育部 table would read another way are served from: the zhuyin Finder loads them. */
+export const WORD_TABLE_PATH = 'dict/taiwan_word_readings.txt';
+
 /** Where the CC-CEDICT 漢語拼音 table is served from: the pinyin Finder loads it. */
 export const PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
 

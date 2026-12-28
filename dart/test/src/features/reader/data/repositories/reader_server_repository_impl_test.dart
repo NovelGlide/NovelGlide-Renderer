@@ -172,15 +172,17 @@ void main() {
           'entry',
         ];
 
-        // The 3 Chinese reading-data files (must match _readingMapFiles).
+        // The 4 Chinese reading-data files (must match _readingMapFiles).
         // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音.
         // taiwan_context_rules = the 注音 of polyphones by the text around them.
+        // taiwan_word_readings = the words the 台灣 map would read another way.
         // All are served unconditionally so the renderer can lazy-fetch any
         // depending on the active reading mode (fix for the taiwan-map regression).
         const List<String> readingMapFiles = <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
           'taiwan_context_rules.txt',
+          'taiwan_word_readings.txt',
         ];
 
         // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
@@ -206,15 +208,15 @@ void main() {
           for (final String f in dictFiles) '$token/dict/$f',
         };
 
-        // Total: 5 core + 3 reading-map + 12 dict = 20 routes.
+        // Total: 5 core + 4 reading-map + 12 dict = 21 routes.
         // Mutation pin: removing any reading-map entry from _readingMapFiles
-        // makes capturedRoutes.keys.length == 19 → this test goes red.
+        // makes capturedRoutes.keys.length == 20 → this test goes red.
         expect(
           capturedRoutes.keys.toSet(),
           equals(expectedKeys),
           reason:
-              'routes must be exactly 20 token-prefixed keys '
-              '(5 core + 3 reading-map + 12 dict)',
+              'routes must be exactly 21 token-prefixed keys '
+              '(5 core + 4 reading-map + 12 dict)',
         );
 
         // Security property: no bare / un-prefixed key may exist.
@@ -468,12 +470,13 @@ void main() {
         expect(response.status, HttpStatus.serviceUnavailable);
       });
 
-      test('the three reading-map routes each serve the real bundled text file '
+      test('the four reading-map routes each serve the real bundled text file '
           'as UTF-8 plain text', () async {
         for (final String fileName in <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
           'taiwan_context_rules.txt',
+          'taiwan_word_readings.txt',
         ]) {
           final WebServerResponseEntity response =
               await capturedRoutes['$token/dict/$fileName']!(

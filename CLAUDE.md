@@ -68,7 +68,12 @@ code cannot tell you. Other docs:
   written by hand here, its header explains the columns, and no code names a
   character: a wrong reading in context is a line there, not a branch in
   `ReadingAidZhContextRule`.
-- The two Chinese reading maps under `data/reading-map/` are committed inputs.
+- The two Chinese reading maps and `taiwan_word_readings.txt` under
+  `data/reading-map/` are committed inputs. The last holds the words the zhuyin
+  map lacks and would read another way than the dictionary (嘮嘮叨叨); it is
+  generated from the map and the context rules, so generate it again
+  (NovelGlide-CDN, `tool/dictionary/reading-map/`) when either changes. The
+  words change readings only, never how the text is cut into words.
   They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
   fetched lazily only for CJK books. Each keeps its own licence (see

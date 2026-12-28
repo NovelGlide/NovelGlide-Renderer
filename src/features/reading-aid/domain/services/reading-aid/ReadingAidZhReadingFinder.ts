@@ -5,7 +5,7 @@ import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern'
 import { ReadingAidZhContextTableEntity } from '../../entities/ReadingAidZhContextTableEntity';
 import type { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiEntity';
 import type { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
-import type { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
+import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 import type { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import type { ReadingAidPinyinToneReader } from './ReadingAidPinyinToneReader';
 import type { ReadingAidToneSandhiRule } from './ReadingAidToneSandhiRule';
@@ -32,14 +32,23 @@ export const READING_AID_PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
 export const READING_AID_CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
 
 /**
+ * The words the 教育部 table does not list and would read another way than the
+ * dictionary, each made of words the table cuts the text into: the zhuyin
+ * Finder loads them.
+ */
+export const READING_AID_WORD_TABLE_PATH = 'dict/taiwan_word_readings.txt';
+
+/**
  * The readings of Chinese text in one notation: load one reading table
  * through the dictionary repository, match text against it, pick the readings
- * the text around a word decides, apply the 一/不 tone sandhi and give one
- * group of one reading per Han character that has a reading. The container
- * builds two, the zhuyin Finder and the pinyin Finder, which differ in which
- * table they load ([_tablePath]), in how it writes tone and how a stored
- * syllable is shown ([_toneReader]), and in whether the text around a word
- * changes its reading ([_contextTablePath], null for the pinyin Finder).
+ * the text around a word decides, then those of the longer words the matched
+ * ones make, apply the 一/不 tone sandhi and give one group of one reading per
+ * Han character that has a reading. The container builds two, the zhuyin
+ * Finder and the pinyin Finder, which differ in which table they load
+ * ([_tablePath]), in how it writes tone and how a stored syllable is shown
+ * ([_toneReader]), and in whether the text around a word and the longer word
+ * it is part of change its reading ([_contextTablePath] and [_wordTablePath],
+ * null for the pinyin Finder).
  *
  * It keeps the table it loaded; a load that fails rejects, and
  * `ReadingAidService` keeps the outcome of each Finder's one load.
@@ -49,6 +58,8 @@ export class ReadingAidZhReadingFinder {
 
     private _contextTable = new ReadingAidZhContextTableEntity(new Map());
 
+    private _wordTable = new ReadingAidZhTableEntity(new Map(), new Map(), 1);
+
     constructor(
         private readonly _readingAidDictionaryRepository: ReadingAidDictionaryRepository,
         private readonly _readingAidZhWordMatcher: ReadingAidZhWordMatcher,
@@ -57,13 +68,18 @@ export class ReadingAidZhReadingFinder {
         private readonly _toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         private readonly _tablePath: string,
         private readonly _contextTablePath: string | null,
+        private readonly _wordTablePath: string | null,
     ) {}
 
-    /** Downloads the table and the context rules and keeps them; rejects when the table fails. */
+    /**
+     * Downloads the table, the context rules and the longer words and keeps them;
+     * rejects when the table fails.
+     */
     async loadTableAsync(): Promise<void> {
         const [text] = await Promise.all([
             this._readingAidDictionaryRepository.loadZhTableTextAsync(this._tablePath),
             this._loadContextTableAsync(),
+            this._loadWordTableAsync(),
         ]);
         this._table = this._readingAidZhWordMatcher.parseTable(text);
     }
@@ -79,6 +95,20 @@ export class ReadingAidZhReadingFinder {
             this._contextTable = this._readingAidZhContextRule.parseRules(text);
         } catch {
             console.error('[ReadingAidZhReadingFinder] context rule load failed; polyphones keep the reading of the table');
+        }
+    }
+
+    /** Downloads the longer words; without them each is read by the words of the table. */
+    private async _loadWordTableAsync(): Promise<void> {
+        if (this._wordTablePath === null) {
+            return;
+        }
+        try {
+            const text = await this._readingAidDictionaryRepository
+                .loadZhTableTextAsync(this._wordTablePath);
+            this._wordTable = this._readingAidZhWordMatcher.parseTable(text);
+        } catch {
+            console.error('[ReadingAidZhReadingFinder] word reading load failed; longer words keep the readings of the table');
         }
     }
 
@@ -137,7 +167,11 @@ export class ReadingAidZhReadingFinder {
         return syllables.map((syllable) => this._toneReader.convertToDisplay(syllable));
     }
 
-    /** The syllables of [text], those the text around a word decides picked. */
+    /**
+     * The syllables of [text], those the text around a word decides picked, and
+     * over them those of the longer words: a word the dictionary lists is read
+     * as the dictionary reads it, whatever a rule says of its parts.
+     */
     private _matchInContext(
         table: ReadingAidZhTableEntity,
         text: string,
@@ -145,6 +179,8 @@ export class ReadingAidZhReadingFinder {
         const matched = this._readingAidZhWordMatcher.match(table, text);
         this._readingAidZhContextRule
             .applyContextReadings(this._contextTable, text, matched.syllables, matched.metas);
+        this._readingAidZhWordMatcher
+            .applyWordReadings(this._wordTable, text, matched.syllables, matched.metas);
         return matched;
     }
 
