@@ -145,7 +145,9 @@ export class ReaderGraph {
         this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
-        this.pageNavigationService = new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
+        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService);
+        const { textStyleService } = this;
+        this.pageNavigationService = new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, textStyleService);
         const { pageNavigationService } = this;
         this.bookOpenService = new BookOpenService(
             new BookOpenHostRepositoryImpl(flutterChannelDataSource),
@@ -156,8 +158,6 @@ export class ReaderGraph {
         const { bookOpenService } = this;
         this.readingPositionService = new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { readingPositionService } = this;
-        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService);
-        const { textStyleService } = this;
         this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
 
         this.readerDocumentLoadedService = new ReaderDocumentLoadedService(
@@ -177,6 +177,7 @@ export class ReaderGraph {
         );
         this.readerPageChangedService = new ReaderPageChangedService(readAloudService, textMarkService, readingAidService);
         this.readerLayoutSettledService = new ReaderLayoutSettledService(
+            textStyleService,
             readingAidService,
             bookTextDocumentRepository,
             readAloudService,
@@ -195,10 +196,10 @@ export class ReaderGraph {
 
     /** The five services Flutter's routes were once one class, built again over [flutterChannelDataSource], so a test reads the routes they alone register. */
     buildRouteServices(flutterChannelDataSource: FakeFlutterChannelDataSource): object[] {
-        const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService, textMarkService } = this;
+        const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService, textMarkService, textStyleService } = this;
         return [
             new BookOpenService(new BookOpenHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readAloudService, pageNavigationService),
-            new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
+            new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, textStyleService),
             new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
             new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService),
             new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),

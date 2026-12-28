@@ -237,6 +237,7 @@ export class AppContainer {
             pageNavigationService: asFunction((c: AppCradle) => new PageNavigationService(
                 c.pageNavigationHostRepository,
                 c.foliateReaderRepository,
+                c.textStyleService,
             )).singleton(),
             pageNavigationHostRepository: asFunction(
                 (c: AppCradle) => new PageNavigationHostRepositoryImpl(
@@ -312,6 +313,7 @@ export class AppContainer {
                 c.readingAidService,
             )).singleton(),
             readerLayoutSettledService: asFunction((c: AppCradle) => new ReaderLayoutSettledService(
+                c.textStyleService,
                 c.readingAidService,
                 c.bookTextDocumentRepository,
                 c.readAloudService,

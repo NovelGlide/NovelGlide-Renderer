@@ -457,17 +457,43 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
 
+        // The previous section waits for the drag to end; a turn doesn't.
         flutter.sendSetFontSize(24);
-        expect(findPlaceOf(view4)).toEqual({ section: 4, page: 4 });
-        expect(view4.renderer!.textPages).toBe(6);
+        expect(view4.renderer!.textPages).toBe(4);
         const from = sendCount();
 
-        await bridge.turnPageBackwardAsync();
+        await flutter.sendPrevPageAsync();
 
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 6 });
         expect(view4.renderer!.loads).toEqual([4]);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 6)]);
+    });
+
+    it.each<[string, string, string[], (value: number) => void]>([
+        ['font size', '--reader-font-size', ['20px', '24px'], (size) => flutter.sendSetFontSize(size)],
+        ['line height', '--reader-line-height', ['2', '2.4'], (size) => flutter.sendSetLineHeight(size / 10)],
+    ])('a dragged %s is on the section in view at each step, and on its neighbours once the layout settles', async (
+        _name, variable, [first, last], drag,
+    ) => {
+        await openAtAsync(4, 4);
+        const inView = findShownView();
+        const others = [FoliateSlotRoleEnum.Prev, FoliateSlotRoleEnum.Next].map((role) => findSlotView(role)!);
+        const read = (view: FoliateViewFake): string => view.renderer!.getContents()[0]
+            .doc.documentElement.style.getPropertyValue(variable);
+        const [before] = others.map(read);
+
+        drag(20);
+        expect(read(inView)).toBe(first);
+        drag(24);
+        expect(read(inView)).toBe(last);
+        expect(others.map(read)).toEqual([before, before]);
+        const from = sendCount();
+        while (!listSentSince(from).some(([route]) => route === 'layoutSettled')) {
+            await settleAsync();
+        }
+
+        expect(others.map(read)).toEqual([last, last]);
     });
 
     it('after going from two pages side by side to one, turning back into the previous '

@@ -1,6 +1,7 @@
 import { FoliatePageMoveKindEnum } from '../../../../core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateLinkJumpListener } from '../../../../core/foliate/domain/repositories/FoliateLinkJumpListener';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 import type { PageNavigationHostListener } from '../repositories/PageNavigationHostListener';
 import type { PageNavigationHostRepository } from '../repositories/PageNavigationHostRepository';
 
@@ -15,15 +16,18 @@ export class PageNavigationService implements FoliateLinkJumpListener, PageNavig
     constructor(
         private readonly _pageNavigationHostRepository: PageNavigationHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _textStyleService: TextStyleService,
     ) {
         this._pageNavigationHostRepository.listenPageNavigation(this);
     }
 
     async onPrevPageAsync(): Promise<void> {
+        this._textStyleService.updateOutdatedDocuments();
         await this._foliateReaderRepository.turnPageBackwardAsync();
     }
 
     async onNextPageAsync(): Promise<void> {
+        this._textStyleService.updateOutdatedDocuments();
         await this._foliateReaderRepository.turnPageForwardAsync();
     }
 
