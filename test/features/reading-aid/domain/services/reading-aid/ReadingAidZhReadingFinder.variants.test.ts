@@ -184,14 +184,25 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         ));
     });
 
-    it('the main table wins over the one that adds to it', async () => {
+    it('a lone variant names only the standard characters with a reading, or all when none has one', async () => {
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, '甲\tㄐㄧㄚˇ\n');
-        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, '甲\tㄧ\n乙\tㄧˇ\n');
-        dictionaries.serveTable(VARIANT_TABLE_PATH, '丙\t甲\n');
-        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, '丙\t乙\n');
+        dictionaries.serveTable(VARIANT_TABLE_PATH, '丙\t甲\t乙\n丁\t乙\n');
+        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, '');
+        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, '');
         const finder = buildReadingAidZhuyinReadingFinder();
         await finder.loadTableAsync();
-        expect(listReadingsOf(finder, '甲乙丙')).toEqual(['ㄐㄧㄚˇ', 'ㄧˇ', 'ㄐㄧㄚˇ']);
+        expect(listStandardFormsOf(finder, '丙')).toEqual(['甲']);
+        expect(listStandardFormsOf(finder, '丁')).toEqual(['乙']);
+    });
+
+    it('the main table wins over the one that adds to it', async () => {
+        dictionaries.serveTable(ZHUYIN_TABLE_PATH, '甲\tㄐㄧㄚˇ\n');
+        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, '甲\tㄧ\n乙\tㄧˇ');
+        dictionaries.serveTable(VARIANT_TABLE_PATH, '丙\t甲\n');
+        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, '丙\t乙\n戊\t乙');
+        const finder = buildReadingAidZhuyinReadingFinder();
+        await finder.loadTableAsync();
+        expect(listReadingsOf(finder, '甲乙丙戊')).toEqual(['ㄐㄧㄚˇ', 'ㄧˇ', 'ㄐㄧㄚˇ', 'ㄧˇ']);
     });
 
     it('考试, a word the pinyin table leaves out, is found as 考 and 试 side by side from either', async () => {
@@ -214,5 +225,14 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         expect(listReadingsOf(finder, '㐖')).toEqual(['xié']);
         expect(listStandardFormsOf(finder, '台')).toEqual([]);
         expect(finder.listInterchangeForms('鈔')).toEqual([]);
+    });
+
+    it('the pinyin Finder leaves 鈔 as it is also when its table has only 抄', async () => {
+        dictionaries.serveTable(PINYIN_TABLE_PATH, '抄\tchao1\n');
+        dictionaries.serveTable(EXTRA_PINYIN_TABLE_PATH, '');
+        const finder = buildReadingAidPinyinReadingFinder();
+        await finder.loadTableAsync();
+        expect(listReadingsOf(finder, '鈔')).toEqual(['']);
+        expect(listStandardFormsOf(finder, '鈔')).toEqual([]);
     });
 });
