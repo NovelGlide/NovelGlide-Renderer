@@ -770,6 +770,8 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             ['一行字', 0, 1, ['ㄧ']],
             ['一定要去', 0, 2, ['ㄧˊ', 'ㄉㄧㄥˋ']],
             ['a行', 0, 1, ['']],
+            // The read-aloud reading of the idiom before the word stays with the idiom.
+            ['獨一無二的人', 5, 1, ['ㄖㄣˊ']],
         ])('a tapped word has the reading it has in the text: %s at %d, %d long → %j', (text, start, length, readings) => {
             expect(realFinder.findWordReadings(text, start, length)).toEqual(readings);
         });
@@ -832,6 +834,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
             expect(listReadingsOf(finder, '換行')).toEqual(['ㄏㄨㄢˋ', 'ㄒㄧㄥˊ']);
             expect(errorSpy).toHaveBeenCalledTimes(1);
+            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('context rule load failed'));
             errorSpy.mockRestore();
         });
     });

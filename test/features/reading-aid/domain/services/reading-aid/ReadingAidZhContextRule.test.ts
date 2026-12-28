@@ -87,10 +87,19 @@ describe('ReadingAidZhContextRule', () => {
             ['no reading', '天\t甲\t\t'],
             ['more readings than the word has characters', '天\t甲\t\tX Y'],
             ['a broken pattern', '天\t[甲\t\tX'],
+            ['too few columns for a word of three characters', '為什麼\t甲'],
+            ['no word and a kept reading', '\t甲\t\t-'],
         ])('skips a line with %s, warns and keeps the others', (_, line) => {
             expect(applyRules(`# header\n\n${line}\n天\t乙\t\tY\n`, '乙天')[1]).toBe('Y');
             expect(warnSpy).toHaveBeenCalledWith(
                 `[ReadingAidZhContextRule] malformed rule skipped: ${line}`,
+            );
+        });
+
+        it('names only the first 20 characters of a skipped line', () => {
+            contextRule.parseRules(`天\t${'甲'.repeat(30)}`);
+            expect(warnSpy).toHaveBeenCalledWith(
+                `[ReadingAidZhContextRule] malformed rule skipped: 天\t${'甲'.repeat(18)}`,
             );
         });
     });
