@@ -1,4 +1,7 @@
+import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
+import { BOOK_TEXT_FAILED_FORMULA_SELECTOR } from '../../../../core/book-text/domain/entities/BookTextFailedFormulaClass';
 import type { FoliateBlobDataSource } from '../../../../core/foliate/data/data_sources/FoliateBlobDataSource';
+import type { WideContentFormulaDataSource } from './WideContentFormulaDataSource';
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -9,31 +12,43 @@ const KEPT_TAGS = new Set([
     'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt', 'sup', 'sub',
 ]);
 
+/** What the host can't draw: a formula not drawn here either, and a picture in a drawing. */
+const UNREADABLE_SELECTOR = [
+    BOOK_TEXT_FAILED_FORMULA_SELECTOR,
+    `math:not(${BOOK_TEXT_DRAWN_FORMULA_SELECTOR}, :empty)`,
+    'svg image',
+].join();
+
 /** Text at least this heavy is bold. */
 const BOLD_WEIGHT = 600;
 
 /**
- * Reads a table as HTML that stands on its own. The book's styles stay behind
+ * Reads a table or a formula as HTML that stands on its own. The book's styles stay behind
  * with the section, so an element comes out as what it looks like, not as what
  * it's called: a `<span class="b">` the book draws bold is bold in the HTML
  * too, a link is plain text, and what the page hides isn't there.
  */
 export class WideContentMarkupDataSource {
-    constructor(private readonly _foliateBlobDataSource: FoliateBlobDataSource) {}
+    constructor(
+        private readonly _foliateBlobDataSource: FoliateBlobDataSource,
+        private readonly _wideContentFormulaDataSource: WideContentFormulaDataSource,
+    ) {}
 
     /**
-     * [table], drawn at [ratio] of its own size, as HTML; null when it holds a
-     * formula or a drawing around a picture, which the host can't draw. A picture
-     * whose bytes are gone is left out, as the page shows none either.
+     * [content], drawn at [ratio] of its own size, as HTML; null when it is or
+     * holds a formula that couldn't be drawn, or holds a drawing around a picture,
+     * which the host can't draw. A picture whose bytes are gone is left out, as
+     * the page shows none either.
      */
-    async readMarkupAsync(table: HTMLTableElement, ratio: number): Promise<string | null> {
-        if (table.querySelector('math, svg image') !== null) {
+    async readMarkupAsync(content: Element, ratio: number): Promise<string | null> {
+        if (content.matches(UNREADABLE_SELECTOR)
+            || content.querySelector(UNREADABLE_SELECTOR) !== null) {
             return null;
         }
         // Made in a document no frame shows, so nothing in it loads or runs.
         const copyDoc = document.implementation.createHTMLDocument();
         const copies = new Map<HTMLImageElement, HTMLImageElement>();
-        const copy = this._copyElement(table, copyDoc, ratio, copies);
+        const copy = this._copyElement(content, copyDoc, ratio, copies);
         await Promise.all(Array.from(copies, ([picture, pictureCopy]) => (
             this._embedPictureAsync(picture, pictureCopy)
         )));
@@ -60,6 +75,9 @@ export class WideContentMarkupDataSource {
         ratio: number,
         copies: Map<HTMLImageElement, HTMLImageElement>,
     ): Element {
+        if (element.matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR)) {
+            return this._wideContentFormulaDataSource.buildCopy(element as MathMLElement, copyDoc);
+        }
         if (element.namespaceURI === SVG_NAMESPACE) {
             // A drawing means nothing taken apart, but for a page inside it,
             // which could load anything.

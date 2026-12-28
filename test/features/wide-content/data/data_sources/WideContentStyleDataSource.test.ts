@@ -1,6 +1,7 @@
 import type { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
 import { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
+import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
 
 /**
  * `WideContentStyleDataSource`: how a table is drawn smaller, and given its own
@@ -19,7 +20,7 @@ describe('WideContentStyleDataSource', () => {
         return document.querySelector<E>(selector)!;
     }
 
-    function shrink(ratio: number, available: number = 300, table: HTMLTableElement = find('table')): void {
+    function shrink(ratio: number, available: number = 300, table: Element = find('table')): void {
         dataSource.applyRatios([new WideContentShrinkEntity(table, ratio, available)]);
     }
 
@@ -136,6 +137,32 @@ describe('WideContentStyleDataSource', () => {
         expect(readStyle('mi', 'font-size')).toBe('');
         expect(readStyle('svg', 'font-size')).toBe('15px !important');
         expect(readStyle('text', 'font-size')).toBe('12px');
+    });
+
+    it('a formula in an engine that gives it no `style` is left alone', () => {
+        find('#cell').innerHTML = '<math></math>';
+
+        expect(() => shrink(0.5)).not.toThrow();
+        expect(document.querySelector('math')!.hasAttribute('style')).toBe(false);
+    });
+
+    it('a drawn formula has nothing but its font size changed', () => {
+        const formula = buildDrawnFormula();
+        find('#around').append(formula);
+        const own = formula.style.cssText;
+        const readComputedStyle = window.getComputedStyle.bind(window);
+        jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => (
+            element === formula ? { fontSize: '20px' } as CSSStyleDeclaration : readComputedStyle(element)
+        ));
+
+        shrink(0.5, 300, formula);
+        expect(dataSource.readRatio(formula)).toBe(0.5);
+        expect(formula.style.getPropertyValue('font-size')).toBe('10px');
+        expect(formula.style.getPropertyPriority('font-size')).toBe('important');
+        expect(formula.style.cssText.replace(/\s*font-size:[^;]*;/, '')).toBe(own);
+
+        dataSource.restore([formula]);
+        expect(formula.style.cssText).toBe(own);
     });
 
     it('shrinking again starts from the book\'s sizes, not from the shrunk ones', () => {

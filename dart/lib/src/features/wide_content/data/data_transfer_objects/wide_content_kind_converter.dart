@@ -14,6 +14,7 @@ class WideContentKindConverter
   String? toJson(WideContentKindEnum? object) => switch (object) {
     null => null,
     WideContentKindEnum.table => 'table',
+    WideContentKindEnum.formula => 'formula',
   };
 
   /// Null when [json] is no code of a member: what a renderer that knows

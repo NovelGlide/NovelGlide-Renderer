@@ -20,12 +20,15 @@ const TABLE_SIZES = ['-webkit-border-horizontal-spacing', '-webkit-border-vertic
 /** Whose insides follow their own font size: a formula and a drawing. */
 const SELF_SCALED_SELECTOR = 'math *, svg *';
 
+const TABLE_SELECTOR = 'table';
+
 /**
- * Holds a table to the page and draws it smaller by the `style` attribute of its
+ * Holds a table or a formula to the page and draws it smaller by the `style` attribute of its
  * elements: the widths the book asked for give way, so the table is no wider
  * than the page unless its text is, and every font size and white space in it
  * goes by one ratio, so it keeps its proportions. At a ratio of 1 only the
- * widths change. No node is added (it would shift foliate's CFIs), and no `zoom`
+ * widths change. A drawn formula has nothing but its font size: its whole box
+ * is measured in it. No node is added (it would shift foliate's CFIs), and no `zoom`
  * or `transform` is used: the rectangles read from inside one don't match the
  * page, and every mark over the text is drawn from those.
  */
@@ -35,24 +38,24 @@ export class WideContentStyleDataSource {
 
     constructor(private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource) {}
 
-    readRatio(table: HTMLTableElement): number {
-        return this._shrunkStates.get(table)?.ratio ?? 1;
+    readRatio(content: Element): number {
+        return this._shrunkStates.get(content)?.ratio ?? 1;
     }
 
-    isLimited(table: HTMLTableElement): boolean {
-        return this._shrunkStates.has(table);
+    isLimited(content: Element): boolean {
+        return this._shrunkStates.has(content);
     }
 
-    isOutdated(table: HTMLTableElement): boolean {
-        const state = this._shrunkStates.get(table);
+    isOutdated(content: Element): boolean {
+        const state = this._shrunkStates.get(content);
         return state !== undefined
-            && state.parentTextStyle !== this._readTextStyle(table.parentElement!);
+            && state.parentTextStyle !== this._readTextStyle(content.parentElement!);
     }
 
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {
-            styles: this._readOwnStyles(content as HTMLTableElement),
+            styles: this._readOwnStyles(content as HTMLElement | MathMLElement),
             parentTextStyle: this._readTextStyle(content.parentElement!),
         });
         shrinks.forEach((shrink, index) => {
@@ -66,18 +69,25 @@ export class WideContentStyleDataSource {
         });
     }
 
-    /** Gives [tables], all held to the page now, the book's own styles back. */
-    restore(tables: readonly HTMLTableElement[]): void {
-        tables.forEach((table) => {
-            this._restoreStyles(this._shrunkStates.get(table)!.styles);
-            this._shrunkStates.delete(table);
+    /** Gives [contents], all held to the page now, the book's own styles back. */
+    restore(contents: readonly Element[]): void {
+        contents.forEach((content) => {
+            this._restoreStyles(this._shrunkStates.get(content)!.styles);
+            this._shrunkStates.delete(content);
         });
     }
 
-    /** What the book gives [table], not held to the page now, of everything that changes. */
-    private _readOwnStyles(table: HTMLTableElement): WideContentStyleEntity[] {
+    /** What the book gives [content], not held to the page now, of everything that changes. */
+    private _readOwnStyles(content: HTMLElement | MathMLElement): WideContentStyleEntity[] {
+        return content.matches(TABLE_SELECTOR)
+            ? this._readTableStyles(content as HTMLTableElement)
+            : [this._readStyle(content, FONT_SIZE, this._readFontSize(content))];
+    }
+
+    private _readTableStyles(table: HTMLTableElement): WideContentStyleEntity[] {
         const elements = Array.from(table.querySelectorAll<HTMLElement>('*'))
-            .filter((element) => !element.matches(SELF_SCALED_SELECTOR));
+            // An old Android WebView has no `style` object on a formula.
+            .filter((element) => !element.matches(SELF_SCALED_SELECTOR) && 'style' in element);
         const fontSizes = [table, ...this._findResizedElements(elements)]
             .map((element) => this._readStyle(element, FONT_SIZE, this._readFontSize(element)));
         const boxSizes = this._readBoxSizes(table, elements);
@@ -134,7 +144,7 @@ export class WideContentStyleDataSource {
     }
 
     private _readStyle(
-        element: HTMLElement,
+        element: HTMLElement | MathMLElement,
         property: string,
         ownPixels: number,
     ): WideContentStyleEntity {

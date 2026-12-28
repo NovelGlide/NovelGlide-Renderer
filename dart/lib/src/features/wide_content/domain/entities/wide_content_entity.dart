@@ -11,6 +11,14 @@ class WideContentEntity extends Equatable {
   /// rows its cells span, bold, italic, raised and lowered text, and its
   /// pictures as `data:` URLs. None of the book's other styles are in it, nor
   /// its links.
+  ///
+  /// A formula, by itself or in a table, is an empty `span` that says how to draw
+  /// it, in `em` of the text around it: `data-formula-width` and
+  /// `data-formula-height` are its box, `data-formula-depth` how far that is
+  /// moved from the baseline (negative: down), and `data-formula-bleed` how far
+  /// the pictures reach past the box at each side. `data-formula-image` is an SVG
+  /// to be painted in the text's colour, and `data-formula-colors`, when the book
+  /// gives the formula colours of its own, one to be laid over it.
   final String markup;
 
   @override

@@ -40,3 +40,7 @@ How a book's MathML becomes a picture. `CLAUDE.md` holds the short rule.
 - **Not selectable.** A selection across a formula works, and the copied text has only
   the words around it. A highlight across one isn't drawn over it, and one saved inside it
   keeps its data without being drawn.
+- **Wider than the page**: `features/wide-content/` gives it a smaller `font-size`, and a
+  tap hands its pictures to the host (gotcha #51). It reads them from the variables in the
+  element's `style`, so drawing it again must leave everything else there alone. A formula
+  that shows the host's text has the class `reader-formula-failed`, and is not handed over.

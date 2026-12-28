@@ -22,10 +22,10 @@ const MAX_PASSES = 5;
 const HOPELESS_OVERFLOW = 1.05;
 
 /**
- * Brings the tables too wide for the page to the page's width: a page is a
- * CSS column, and a table wider than its column would be drawn over the next
- * page. One that fits is left as the book has it. One that the book makes wider
- * than its text needs is only held to the page; what is still too wide then is
+ * Brings the tables and formulas too wide for the page to the page's width: a
+ * page is a CSS column, and what is wider than its column would be drawn over
+ * the next page. One that fits is left as the book has it. A table that the book
+ * makes wider than its text needs is only held to the page; what is still too wide then is
  * drawn smaller.
  *
  * A section is shrunk as soon as it's laid out, before the page the reader
@@ -63,7 +63,7 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         }
     }
 
-    /** Brings every table of [doc] to the size the page has room for; whether any changed. */
+    /** Brings each piece of content of [doc] to the size it has room for; whether any changed. */
     private _shrinkContents(doc: Document): boolean {
         const repository = this._wideContentDocumentRepository;
         const contents = repository.findContents(doc);

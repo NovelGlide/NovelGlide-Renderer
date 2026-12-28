@@ -1,6 +1,6 @@
 import { WideContentSizeEntity } from '../../domain/entities/WideContentSizeEntity';
 
-/** Measures a table and the page it's on. */
+/** Measures a table or a formula, and the page it's on. */
 export class WideContentLayoutDataSource {
     /**
      * The row of [table] that is furthest over the page, or fills the most of
@@ -25,6 +25,35 @@ export class WideContentLayoutDataSource {
             }
         }
         return widest;
+    }
+
+    /**
+     * The drawing in [formula], a picture that always runs across the screen. Its
+     * box also has room at the sides for ink that leans over them. That room may
+     * reach into a page's margin, but not over the edge of the page itself, where
+     * WebKit would cut the picture in two.
+     */
+    measureFormula(formula: Element): WideContentSizeEntity {
+        const doc = formula.ownerDocument;
+        const view = doc.defaultView!;
+        const rects = Array.from(formula.getClientRects());
+        if (rects.length === 0) {
+            return new WideContentSizeEntity(0, 1);
+        }
+        if (this._isVertical(doc.body)) {
+            return this._measureAcross(doc, rects, false);
+        }
+        const style = view.getComputedStyle(formula);
+        const paddingLeft = parseFloat(style.paddingLeft);
+        const [box] = rects;
+        const drawing = new DOMRect(
+            box.left + paddingLeft,
+            box.top,
+            box.width - paddingLeft - parseFloat(style.paddingRight),
+            box.height,
+        );
+        const { direction } = view.getComputedStyle(formula.parentElement!);
+        return this._measureAlong(doc, drawing, false, direction === 'rtl');
     }
 
     /** Whether one of [table] and the page's text is written across and the other down. */

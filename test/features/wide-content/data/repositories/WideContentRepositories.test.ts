@@ -1,6 +1,7 @@
 import { WideContentHostRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentHostRepositoryImpl';
 import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
 import { WideContentDocumentRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
 import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
 import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
@@ -8,6 +9,7 @@ import { WideContentPointerEntity } from '@src/features/wide-content/domain/enti
 import { WideContentReleaseEntity } from '@src/features/wide-content/domain/entities/WideContentReleaseEntity';
 import { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
 import { WideContentSizeEntity } from '@src/features/wide-content/domain/entities/WideContentSizeEntity';
+import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDataSource';
@@ -51,7 +53,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
         repository = new WideContentDocumentRepositoryImpl(
             layout,
             new WideContentStyleDataSource(layout),
-            new WideContentMarkupDataSource(new FakeFoliateBlobDataSource()),
+            new WideContentMarkupDataSource(new FakeFoliateBlobDataSource(), new WideContentFormulaDataSource()),
         );
         document.body.innerHTML = '<table id="outer" style="font-size: 20px"><tr><td>text<a href="#x">link</a>'
             + '<table id="inner"></table></td></tr></table><p>text</p><table id="second"></table>';
@@ -65,6 +67,29 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
     it('finds every table but the ones inside another', () => {
         expect(repository.findContents(document)).toEqual([find('#outer'), find('#second')]);
+    });
+
+    it('finds the drawn formulas too, but for those a table holds or that can\'t be given a size', () => {
+        const formula = buildDrawnFormula();
+        const unstyled = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+        unstyled.setAttribute('class', 'reader-formula');
+        const undrawn = buildDrawnFormula();
+        undrawn.removeAttribute('class');
+        find('p').append(formula, unstyled, undrawn);
+        find('#inner').before(buildDrawnFormula());
+
+        expect(repository.findContents(document)).toEqual([find('#outer'), formula, find('#second')]);
+        expect(repository.findContents(document).map((content) => repository.readKind(content)))
+            .toEqual(['table', 'formula', 'table']);
+    });
+
+    it('measures a formula as one', () => {
+        const size = new WideContentSizeEntity(200, 100);
+        const measureFormula = jest.spyOn(layout, 'measureFormula').mockReturnValue(size);
+        const formula = buildDrawnFormula();
+
+        expect(repository.measure(formula)).toBe(size);
+        expect(measureFormula.mock.calls).toEqual([[formula]]);
     });
 
     it('measures, shrinks and reads a table', async () => {

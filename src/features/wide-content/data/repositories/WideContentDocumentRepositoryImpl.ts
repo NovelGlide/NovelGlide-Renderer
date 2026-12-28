@@ -1,4 +1,6 @@
+import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
+import { WideContentKindEnum } from '../../domain/entities/WideContentKindEnum';
 import { WideContentPointerEntity } from '../../domain/entities/WideContentPointerEntity';
 import { WideContentReleaseEntity } from '../../domain/entities/WideContentReleaseEntity';
 import type { WideContentShrinkEntity } from '../../domain/entities/WideContentShrinkEntity';
@@ -10,7 +12,7 @@ import type { WideContentLayoutDataSource } from '../data_sources/WideContentLay
 import type { WideContentMarkupDataSource } from '../data_sources/WideContentMarkupDataSource';
 import type { WideContentStyleDataSource } from '../data_sources/WideContentStyleDataSource';
 
-/** Finds, measures, shrinks and reads the tables of a section document. */
+/** Finds, measures, shrinks and reads the tables and drawn formulas of a section document. */
 export class WideContentDocumentRepositoryImpl implements WideContentDocumentRepository {
     constructor(
         private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource,
@@ -19,12 +21,20 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     ) {}
 
     findContents(doc: Document): Element[] {
-        return Array.from(doc.querySelectorAll('table'))
-            .filter((table) => table.parentElement!.closest('table') === null);
+        return Array.from(doc.querySelectorAll(`table, ${BOOK_TEXT_DRAWN_FORMULA_SELECTOR}`))
+            .filter((content) => content.parentElement!.closest('table') === null
+                // An old Android WebView has no `style` object on a formula.
+                && 'style' in content);
+    }
+
+    readKind(content: Element): WideContentKindEnum {
+        return content.localName === 'table'
+            ? WideContentKindEnum.Table
+            : WideContentKindEnum.Formula;
     }
 
     listenLayout(doc: Document, listener: WideContentLayoutListener): void {
-        // A shrunk table has a font size of its own, so a section with nothing
+        // Shrunk content has a font size of its own, so a section with nothing
         // else in it stays as large when the reader's text style changes. That
         // style is on the root.
         const styleObserver = new MutationObserver(() => listener.onDocumentLayoutChanged(doc));
@@ -62,19 +72,21 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     }
 
     measure(content: Element): WideContentSizeEntity {
-        return this._wideContentLayoutDataSource.measureTable(content as HTMLTableElement);
+        return this._isTable(content)
+            ? this._wideContentLayoutDataSource.measureTable(content)
+            : this._wideContentLayoutDataSource.measureFormula(content);
     }
 
     readRatio(content: Element): number {
-        return this._wideContentStyleDataSource.readRatio(content as HTMLTableElement);
+        return this._wideContentStyleDataSource.readRatio(content);
     }
 
     isLimited(content: Element): boolean {
-        return this._wideContentStyleDataSource.isLimited(content as HTMLTableElement);
+        return this._wideContentStyleDataSource.isLimited(content);
     }
 
     isOutdated(content: Element): boolean {
-        return this._wideContentStyleDataSource.isOutdated(content as HTMLTableElement);
+        return this._wideContentStyleDataSource.isOutdated(content);
     }
 
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
@@ -82,12 +94,16 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     }
 
     restore(contents: readonly Element[]): void {
-        this._wideContentStyleDataSource.restore(contents as readonly HTMLTableElement[]);
+        this._wideContentStyleDataSource.restore(contents);
     }
 
     readMarkupAsync(content: Element): Promise<string | null> {
         return this._wideContentMarkupDataSource
-            .readMarkupAsync(content as HTMLTableElement, this.readRatio(content));
+            .readMarkupAsync(content, this.readRatio(content));
+    }
+
+    private _isTable(content: Element): content is HTMLTableElement {
+        return this.readKind(content) === WideContentKindEnum.Table;
     }
 
     private _readRelease(event: Event, content: Element): WideContentReleaseEntity {

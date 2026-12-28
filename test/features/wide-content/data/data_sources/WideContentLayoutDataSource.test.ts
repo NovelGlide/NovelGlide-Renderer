@@ -186,6 +186,47 @@ describe('WideContentLayoutDataSource', () => {
         });
     });
 
+    describe('a drawn formula', () => {
+        let formula: Element;
+
+        function placeFormula(...rects: DOMRect[]): void {
+            formula.getClientRects = () => rects as never;
+        }
+
+        beforeEach(() => {
+            document.body.innerHTML = '<p><math></math></p>';
+            formula = document.querySelector('math')!;
+            setStyle(formula, { paddingLeft: '4px', paddingRight: '6px', direction: 'ltr' });
+            setStyle(document.querySelector('p')!, { direction: 'ltr' });
+        });
+
+        it('is as long as its drawing, which starts after the room at its side', () => {
+            placeFormula(buildRect(10 + 20, 0, 250, 20));
+
+            expect(dataSource.measureFormula(formula)).toEqual(new WideContentSizeEntity(240, 76));
+        });
+
+        it('in text that runs to the left has the room to its left', () => {
+            setStyle(document.querySelector('p')!, { direction: 'rtl' });
+            placeFormula(buildRect(110 - 20 - 250, 0, 250, 20));
+
+            expect(dataSource.measureFormula(formula)).toEqual(new WideContentSizeEntity(240, 74));
+        });
+
+        it('that is hidden has no length', () => {
+            placeFormula();
+
+            expect(dataSource.measureFormula(formula)).toEqual(new WideContentSizeEntity(0, 1));
+        });
+
+        it('in a vertical book has the whole page for its whole box', () => {
+            setStyle(document.body, { writingMode: 'vertical-rl' });
+            placeFormula(buildRect(0, 0, 90, 20), buildRect(0, 0, 60, 20));
+
+            expect(dataSource.measureFormula(formula)).toEqual(new WideContentSizeEntity(150, 125 - 3 - 4));
+        });
+    });
+
     it('a table written down a page written across has the page\'s height, and its parts add up', () => {
         setStyle(table, { writingMode: 'vertical-lr' });
         placeRow(0, buildRect(0, 0, 20, 500), buildRect(0, 0, 20, 300));

@@ -1,4 +1,3 @@
-import { WideContentKindEnum } from '../entities/WideContentKindEnum';
 import type { WideContentPointerEntity } from '../entities/WideContentPointerEntity';
 import type { WideContentReleaseEntity } from '../entities/WideContentReleaseEntity';
 import type { WideContentDocumentRepository } from '../repositories/WideContentDocumentRepository';
@@ -13,7 +12,7 @@ const TAP_SLOP_PX = 10;
 const TAP_MAX_HOLD_MS = 500;
 
 /**
- * Hands a tapped table to Flutter, which shows it on a page of its own at a
+ * Hands a tapped table or formula to Flutter, which shows it on a page of its own at a
  * size that can be read. Only one the page had to shrink is handed over, and
  * only for a tap: a swipe turns the page, a long press selects text, a tap on a
  * link follows it and one that ends a selection does just that. A tap taken
@@ -55,8 +54,8 @@ export class WideContentTapService implements WideContentTapListener {
             return false;
         }
         this._sendToHostAsync(content).catch((error: unknown) => {
-            // A table that can't be read opens nothing; reading goes on.
-            console.warn(`[WideContent] the tapped table could not be read: ${error}`);
+            // What can't be read opens nothing; reading goes on.
+            console.warn(`[WideContent] the tapped content could not be read: ${error}`);
         });
         return true;
     }
@@ -72,11 +71,12 @@ export class WideContentTapService implements WideContentTapListener {
     }
 
     private async _sendToHostAsync(content: Element): Promise<void> {
-        const markup = await this._wideContentDocumentRepository.readMarkupAsync(content);
+        const repository = this._wideContentDocumentRepository;
+        const markup = await repository.readMarkupAsync(content);
         // Nothing opens rather than something with a part missing.
         if (markup !== null) {
             this._wideContentHostRepository
-                .sendWideContentClick(WideContentKindEnum.Table, markup);
+                .sendWideContentClick(repository.readKind(content), markup);
         }
     }
 }

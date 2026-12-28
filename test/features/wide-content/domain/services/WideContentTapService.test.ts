@@ -63,6 +63,16 @@ describe('WideContentTapService', () => {
         expect(sendWideContentClick.mock.calls).toEqual([['table', '<table></table>']]);
     });
 
+    it('says which kind of content it sends', async () => {
+        table.kind = WideContentKindEnum.Formula;
+        service.onContentPointerDown(buildPointer(10, 10, 1000));
+
+        release(buildPointer(10, 10, 1050));
+        await settleAsync();
+
+        expect(sendWideContentClick.mock.calls).toEqual([['formula', '<table></table>']]);
+    });
+
     it('a table that can not be written as HTML opens nothing, silently', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         repository.readMarkupAsync.mockResolvedValue(null);
@@ -84,7 +94,7 @@ describe('WideContentTapService', () => {
         await settleAsync();
 
         expect(sendWideContentClick).not.toHaveBeenCalled();
-        expect(warn.mock.calls).toEqual([['[WideContent] the tapped table could not be read: Error: gone']]);
+        expect(warn.mock.calls).toEqual([['[WideContent] the tapped content could not be read: Error: gone']]);
     });
 
     it('a table at its own size opens nothing: it reads well where it is', () => {

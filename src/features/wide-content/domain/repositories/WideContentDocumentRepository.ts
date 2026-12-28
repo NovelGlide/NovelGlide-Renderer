@@ -1,15 +1,18 @@
+import type { WideContentKindEnum } from '../entities/WideContentKindEnum';
 import type { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
 import type { WideContentLayoutListener } from './WideContentLayoutListener';
 import type { WideContentTapListener } from './WideContentTapListener';
 
 /**
- * The tables of a section document: how long they are, how small they are
- * drawn, the pointers on them and what they hold.
+ * The tables and the drawn formulas of a section document: how long they are,
+ * how small they are drawn, the pointers on them and what they hold.
  */
 export interface WideContentDocumentRepository {
-    /** The tables of [doc], but for one inside another: it shrinks with that one. */
+    /** The tables and drawn formulas of [doc], but for one inside a table: it shrinks with that. */
     findContents(doc: Document): Element[];
+
+    readKind(content: Element): WideContentKindEnum;
 
     /**
      * Tells [listener] each time [doc] is laid out at another size or the
@@ -18,7 +21,7 @@ export interface WideContentDocumentRepository {
      */
     listenLayout(doc: Document, listener: WideContentLayoutListener): void;
 
-    /** Tells [listener] of the pointers on every table of [doc]. */
+    /** Tells [listener] of the pointers on every table and drawn formula of [doc]. */
     listenTaps(doc: Document, listener: WideContentTapListener): void;
 
     /** How long [content] is now and how much of the page there is for it. */
@@ -48,8 +51,9 @@ export interface WideContentDocumentRepository {
     /**
      * [content] as HTML with nothing of the page's layout in it: the elements,
      * what they span, the text's bold, italic, raised and lowered parts, and
-     * the pictures as `data:` URLs. Null when it holds something HTML can't
-     * carry to the host.
+     * the pictures as `data:` URLs, and each formula as its drawing. Null when it
+     * holds something HTML can't carry to the host, or a formula that couldn't
+     * be drawn.
      */
     readMarkupAsync(content: Element): Promise<string | null>;
 }

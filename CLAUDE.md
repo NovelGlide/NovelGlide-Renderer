@@ -293,4 +293,4 @@ the next number here and there, and delete both for code that's gone.
 48. A page is photographed only while it is on screen
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
-51. A table wider than the page is shrunk by its styles, right after the first layout
+51. A table or a formula wider than the page is shrunk by its styles, right after the first layout

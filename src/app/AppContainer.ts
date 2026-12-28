@@ -89,6 +89,7 @@ import { TextStyleHostRepositoryImpl } from '../features/text-style/data/reposit
 import { WideContentShrinkService } from '../features/wide-content/domain/services/WideContentShrinkService';
 import { WideContentTapService } from '../features/wide-content/domain/services/WideContentTapService';
 import { WideContentDocumentRepositoryImpl } from '../features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentFormulaDataSource } from '../features/wide-content/data/data_sources/WideContentFormulaDataSource';
 import { WideContentHostRepositoryImpl } from '../features/wide-content/data/repositories/WideContentHostRepositoryImpl';
 import { WideContentLayoutDataSource } from '../features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentMarkupDataSource } from '../features/wide-content/data/data_sources/WideContentMarkupDataSource';
@@ -176,6 +177,7 @@ export interface AppCradle {
     readonly wideContentShrinkService: WideContentShrinkService;
     readonly wideContentTapService: WideContentTapService;
     readonly wideContentDocumentRepository: WideContentDocumentRepositoryImpl;
+    readonly wideContentFormulaDataSource: WideContentFormulaDataSource;
     readonly wideContentHostRepository: WideContentHostRepositoryImpl;
     readonly wideContentLayoutDataSource: WideContentLayoutDataSource;
     readonly wideContentMarkupDataSource: WideContentMarkupDataSource;
@@ -556,11 +558,17 @@ export class AppContainer {
             wideContentHostRepository: asFunction(
                 (c: AppCradle) => new WideContentHostRepositoryImpl(c.flutterChannelDataSource),
             ).singleton(),
+            wideContentFormulaDataSource: asFunction(
+                () => new WideContentFormulaDataSource(),
+            ).singleton(),
             wideContentLayoutDataSource: asFunction(
                 () => new WideContentLayoutDataSource(),
             ).singleton(),
             wideContentMarkupDataSource: asFunction(
-                (c: AppCradle) => new WideContentMarkupDataSource(c.foliateBlobDataSource),
+                (c: AppCradle) => new WideContentMarkupDataSource(
+                    c.foliateBlobDataSource,
+                    c.wideContentFormulaDataSource,
+                ),
             ).singleton(),
             wideContentStyleDataSource: asFunction(
                 (c: AppCradle) => new WideContentStyleDataSource(c.wideContentLayoutDataSource),

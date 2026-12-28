@@ -406,9 +406,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     and HTML knows no namespace prefixes: the formula would show as plain text.
     `FormulaDocumentRepositoryImpl` renames the elements before foliate loads
     the section. Every node keeps its place, so no CFI changes.
-51. **A table wider than the page is shrunk by its styles, right after the first
-    layout.** A page is a CSS column, so a wider table is painted over the next
-    page. `WideContentShrinkService` first lifts the widths the book set and
+51. **A table or a formula wider than the page is shrunk by its styles, right
+    after the first layout.** A page is a CSS column, so what is wider is painted
+    over the next page. `WideContentShrinkService` first lifts the widths the book set and
     holds the table to the page, at the size of its own text. Only when that is
     not enough does it write a smaller `font-size` and smaller white space for
     everything in the table, all in `style` attributes. `zoom` and `transform` are
@@ -428,4 +428,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     first part has the first rect; hence the sum of a row's rects and
     `break-inside: avoid`. An Android WebView draws no text under 8 px unless
     told to, so the Dart package lifts that limit (`removeMinimumFontSize`);
-    in a plain Chromium window the limit doesn't exist.
+    in a plain Chromium window the limit doesn't exist. A drawn formula
+    (`docs/formulas.md`) is all in `em`, so it needs only the `font-size`, and
+    only what is inside its side padding has to fit, but for a vertical book,
+    where the whole box must stay on one page. An engine with no `style` object
+    on MathML (an Android WebView before 109) leaves a wide formula as it is.

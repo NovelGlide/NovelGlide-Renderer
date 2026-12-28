@@ -1,4 +1,6 @@
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
+import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
+import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
 import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDataSource';
 
 /**
@@ -26,7 +28,7 @@ describe('WideContentMarkupDataSource', () => {
 
     beforeEach(() => {
         blobs = new FakeFoliateBlobDataSource();
-        dataSource = new WideContentMarkupDataSource(blobs);
+        dataSource = new WideContentMarkupDataSource(blobs, new WideContentFormulaDataSource());
     });
 
     afterEach(() => {
@@ -104,6 +106,38 @@ describe('WideContentMarkupDataSource', () => {
     it('a drawing comes out without a page inside it', async () => {
         expect(await readCellAsync('<svg><foreignObject><iframe src="https://example.org"></iframe></foreignObject>'
             + '<path></path></svg>')).toBe('<svg><path></path></svg>');
+    });
+
+    it('a drawn formula comes out as its drawing, by itself and in a cell', async () => {
+        const formula = buildDrawnFormula();
+        const markup = await dataSource.readMarkupAsync(formula, 0.5);
+        expect(markup).toMatch(/^<span data-formula-width="12.5".*><\/span>$/);
+
+        document.body.innerHTML = '<table><tbody><tr><td>x = </td></tr></tbody></table>';
+        document.querySelector('td')!.append(formula);
+        // jsdom can't work out a style in a formula.
+        jest.spyOn(window, 'getComputedStyle')
+            .mockReturnValue(window.getComputedStyle(document.body));
+        expect(await dataSource.readMarkupAsync(document.querySelector('table')!, 0.5))
+            .toBe(`<table><tbody><tr><td>x = ${markup}</td></tr></tbody></table>`);
+    });
+
+    it('a formula that couldn\'t be drawn can\'t be read, and neither can the table it is in', async () => {
+        const formula = buildDrawnFormula();
+        formula.classList.add('reader-formula-failed');
+        expect(await dataSource.readMarkupAsync(formula, 0.5)).toBeNull();
+
+        document.body.innerHTML = '<table><tbody><tr><td></td></tr></tbody></table>';
+        document.querySelector('td')!.append(formula);
+        expect(await dataSource.readMarkupAsync(document.querySelector('table')!, 0.5)).toBeNull();
+    });
+
+    it('an empty `math` draws nothing anywhere, and keeps no table from being read', async () => {
+        // jsdom can't work out a style in a formula.
+        jest.spyOn(window, 'getComputedStyle')
+            .mockReturnValue(window.getComputedStyle(document.body));
+
+        expect(await readCellAsync('a<math></math>')).toMatch(/^a<(span|div)><\/\1>$/);
     });
 
     it('text the book hides is left out, and so is a comment', async () => {

@@ -124,6 +124,27 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(formula.getAttribute('style')).toMatch(/^; --reader-formula-image: /);
     });
 
+    it('applyDrawing over a drawing keeps what others wrote in the style since', () => {
+        const doc = parse(`<math xmlns="${MATHML}" style="color: red"><mi>x</mi></math>`);
+        const [formula] = repository.findFormulas(doc);
+        const drawing = new FormulaDrawingEntity('<svg/>', 1, 1, 0, '<svg/>');
+
+        repository.applyDrawing(formula, drawing);
+        const drawn = formula.getAttribute('style')!.slice('color: red'.length);
+        formula.setAttribute('style', `color: red${drawn}; font-size: 9px !important;`);
+        repository.applyDrawing(formula, drawing);
+
+        expect(formula.getAttribute('style')).toBe(`color: red; font-size: 9px !important;${drawn}`);
+    });
+
+    it('markFailed says so by a class, besides the book\'s own', () => {
+        const [formula] = repository.findFormulas(parse(`<math xmlns="${MATHML}" class="book"><mi>x</mi></math>`));
+
+        repository.markFailed(formula);
+
+        expect(formula.getAttribute('class')).toBe('book reader-formula-failed');
+    });
+
     it('applyDrawing on a formula with a drawing replaces it, colours and all', () => {
         const doc = parse(`<math xmlns="${MATHML}" style="color: red"><mi>x</mi></math>`);
         const [formula] = repository.findFormulas(doc);

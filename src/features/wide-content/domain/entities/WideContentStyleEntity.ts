@@ -6,7 +6,7 @@
  */
 export class WideContentStyleEntity {
     constructor(
-        readonly element: HTMLElement,
+        readonly element: HTMLElement | MathMLElement,
         readonly property: string,
         readonly ownValue: string,
         readonly ownPriority: string,

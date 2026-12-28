@@ -1,3 +1,4 @@
+import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
 import type { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
 import { WideContentSizeEntity } from '@src/features/wide-content/domain/entities/WideContentSizeEntity';
 import type { WideContentDocumentRepository } from '@src/features/wide-content/domain/repositories/WideContentDocumentRepository';
@@ -9,6 +10,8 @@ import type { WideContentLayoutListener } from '@src/features/wide-content/domai
  */
 export class FakeWideTable {
     readonly element = document.createElement('table');
+
+    kind = WideContentKindEnum.Table;
 
     ratio = 1;
 
@@ -45,6 +48,10 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
 
     findContents(): Element[] {
         return this.tables.map(({ element }) => element);
+    }
+
+    readKind(content: Element): WideContentKindEnum {
+        return this._find(content).kind;
     }
 
     listenLayout(_doc: Document, listener: WideContentLayoutListener): void {
