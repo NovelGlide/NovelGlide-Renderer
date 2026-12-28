@@ -1,9 +1,7 @@
 /**
  * Unit tests for the zhuyin column `ReadingAidZhuyinDrawDataSource.drawReading` draws
- * beside a character and `findZhuyinColumnBox` gives the read-aloud mark
- * (`src/features/reading-aid/domain/services/ReadingAidZhuyinDrawDataSource.ts`). The split of
- * a reading into symbols and tone mark is `ReadingAidZhuyinSyllableEntity.fromReading`'s now,
- * tested in its own file.
+ * beside a character and `findZhuyinColumnBox` gives the read-aloud mark. The split of a
+ * reading into symbols and tone mark is tested with `ReadingAidZhuyinSyllableEntity`.
  */
 
 import { ReadingAidZhuyinDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidZhuyinDrawDataSource';
