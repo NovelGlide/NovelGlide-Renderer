@@ -1215,7 +1215,7 @@ describe('ReadingAidService', () => {
                 new ReadingAidKuromojiTokenEntity(
                     surface,
                     surface,
-                    'サノカキカキカキカキカトミ',
+                    'サクノカキカキカキカキカキカトミ',
                 ),
             ]));
 
@@ -1230,7 +1230,7 @@ describe('ReadingAidService', () => {
             const [, range, , options] = overlayer.add.mock.calls[0];
             expect((range as Range).startOffset).toBe(0);
             expect((range as Range).endOffset).toBe(surface.length);
-            expect((options as Record<string, unknown>).reading).toBe('さのかきかきかきかきかとみ');
+            expect((options as Record<string, unknown>).reading).toBe('さくのかきかきかきかきかきかとみ');
         });
 
         // Per-token atomic cap: a page that already holds 1999 / 1998 readings
@@ -3193,7 +3193,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
     describe('a Japanese word the runs of which are measured', () => {
         // The width model of the canvas stand-in: every character is as wide as the font size it is
-        // measured at, so a reading, measured at 0.55 of it, is 0.55 of a character wide.
+        // measured at, so a reading, measured at half of it, is half a character wide.
         function measureByCharacterCount(text: string, fontSizePx: number): number {
             return Array.from(text).length * fontSizePx;
         }
@@ -3267,6 +3267,50 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
             expect(listReadingsOf(overlayer)).toEqual(['がっこう']);
             expect(mockMeasureReadingWidth).not.toHaveBeenCalled();
+        });
+
+        describe('how far a reading may reach past its characters', () => {
+            class Word {
+                constructor(readonly surface: string, readonly reading: string) {}
+            }
+
+            /** The overhang each reading is drawn with, on a page holding [bodyHtml], read as [words]. */
+            async function drawOverhangs(bodyHtml: string, words: Word[]): Promise<number[]> {
+                setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
+                dictionaries.serveKuromoji(jest.fn().mockReturnValue(
+                    words.map((word) => new ReadingAidKuromojiTokenEntity(word.surface, word.surface, word.reading)),
+                ));
+                const overlayer = makeMockOverlayer();
+                buildReadingAidServiceOver(buildReaderRepositoryOver([buildContent(bodyHtml, overlayer)]));
+
+                setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
+                await settle();
+                return overlayer.add.mock.calls.map((call) => call[3].overhang as number);
+            }
+
+            const KOKORO = new Word('志', 'ココロザシ');
+            const NO = new Word('の', 'ノ');
+
+            it.each([
+                ['alone in its paragraph: one character at most', '<p>志</p>', [KOKORO], [1]],
+                ['one kana from another long one: half of it each, the free side not counting',
+                    '<p>志の志</p>', [KOKORO, NO, KOKORO], [0.5, 0.5]],
+                ['next to another long one: none', '<p>志志</p>', [KOKORO, KOKORO], [0, 0]],
+                ['next to a short one: the part of its characters that one leaves free',
+                    '<p>志火</p>', [KOKORO, new Word('火', 'ヒ')], [0.25, 0]],
+                ['one kana from a short one: the kana and what the short one leaves free, one character at most',
+                    '<p>志の火</p>', [KOKORO, NO, new Word('火', 'ヒ')], [1, 0.5]],
+                ['right after text the book reads itself: none',
+                    '<p><ruby>杜<rt>と</rt></ruby>志</p>', [KOKORO], [0]],
+                ['right before text the book reads itself: none',
+                    '<p>志<ruby>杜<rt>と</rt></ruby></p>', [KOKORO], [0]],
+                ['one kana before text the book reads itself: half of the kana',
+                    '<p>志の<ruby>杜<rt>と</rt></ruby></p>', [KOKORO, NO], [0.5]],
+                ['one kana after text the book reads itself: half of the kana',
+                    '<p><ruby>杜<rt>と</rt></ruby>の志</p>', [NO, KOKORO], [0.5]],
+            ])('%s', async (_, bodyHtml, words, overhangs) => {
+                expect(await drawOverhangs(bodyHtml, words)).toEqual(overhangs);
+            });
         });
 
         describe('against the envelope of the word', () => {

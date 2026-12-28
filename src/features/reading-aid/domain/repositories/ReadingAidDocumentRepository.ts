@@ -18,6 +18,12 @@ export interface ReadingAidDocumentRepository {
     /** Every text node of [doc]'s body, in document order. */
     listTextNodes(doc: Document): Text[];
 
+    /**
+     * Whether kanji, or text the book gives a reading of its own, stands right
+     * after [node] ([isAfter]) or right before it, beside it in its element.
+     */
+    hasKanjiBeside(node: Text, isAfter: boolean): boolean;
+
     /** How [node]'s parent computes its text. */
     readTextStyle(node: Text): ReadingAidTextStyleEntity;
 

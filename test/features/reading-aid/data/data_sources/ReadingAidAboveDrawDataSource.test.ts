@@ -72,11 +72,13 @@ function drawReading(
     reading: string,
     rect: DOMRect,
     writingMode: string = 'horizontal-tb',
+    overhang?: number,
 ): SVGElement {
     return drawer.drawReading(buildRectList([rect]), {
         reading,
         writingMode,
         baseFontSize: BASE_FONT_SIZE,
+        overhang,
     });
 }
 
@@ -133,13 +135,13 @@ describe('drawReading: where it draws a reading', () => {
             expect(text.hasAttribute('textLength')).toBe(false);
         });
 
-    it('kana across: 0.55 of the characters, as pinyin is', () => {
+    it('kana across: half the size of the characters, as the book\'s own readings are', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
         const text = drawReading(drawer, 'かん', ACROSS_RUN).querySelector('text')!;
 
-        expect(text.getAttribute('font-size')).toBe('11px');
+        expect(text.getAttribute('font-size')).toBe('10px');
     });
 
     it.each([
@@ -177,6 +179,23 @@ describe('drawReading: where it draws a reading', () => {
 
         expect(text.getAttribute('textLength')).toBe('34');
         expect(text.getAttribute('lengthAdjust')).toBe('spacingAndGlyphs');
+    });
+
+    // The run is 40 px long and its characters 20 px, so half an em past each end makes room for 60.
+    it.each([
+        ['as long as its characters: its own size', 40, undefined, null],
+        ['longer than its characters, with no room past them: squeezed onto them', 50, undefined, '40'],
+        ['that just fits the room past its characters: its own size', 60, 0.5, null],
+        ['longer than the room past its characters: squeezed into it', 61, 0.5, '60'],
+    ])('kana %s, across and in a column', (_, width, overhang, textLength) => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(width, 0, width)));
+        const drawer = new ReadingAidAboveDrawDataSource();
+
+        const across = drawReading(drawer, 'かん', ACROSS_RUN, 'horizontal-tb', overhang).querySelector('text')!;
+        const upright = drawReading(drawer, 'かん', UPRIGHT_RUN, 'vertical-rl', overhang).querySelector('text')!;
+
+        expect(across.getAttribute('textLength')).toBe(textLength);
+        expect(upright.getAttribute('textLength')).toBe(textLength);
     });
 });
 

@@ -104,6 +104,35 @@ describe('TextStyleService', () => {
         expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(isLineWidened);
     });
 
+    it('aligns the book\'s own readings once a loaded document is laid out, again when its fonts are in, '
+        + 'and on a new font size, but not on a new colour', async () => {
+        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings');
+        const fontLoads: (() => void)[] = [];
+        jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'waitForFontsAsync')
+            .mockImplementation(() => new Promise((resolve) => { fontLoads.push(resolve); }));
+        const doc = page.createSectionDocument();
+        const other = page.createSectionDocument();
+        const names = new Map([[doc, 'doc'], [other, 'other']]);
+
+        page.graph.textStyleService.applyStyleOnLoad(doc);
+        expect(alignSpy).not.toHaveBeenCalled();
+        fontLoads[0]();
+        await Promise.resolve();
+        expect(alignSpy.mock.calls.map(([aligned]) => names.get(aligned))).toEqual(['doc']);
+        fontLoads[1]();
+        await Promise.resolve();
+        expect(alignSpy.mock.calls.map(([aligned]) => names.get(aligned))).toEqual(['doc', 'doc']);
+
+        alignSpy.mockClear();
+        reportLoadedDocuments([doc, other]);
+        page.graph.flutter.sendSetFontColor(FONT_COLOR);
+        expect(alignSpy).not.toHaveBeenCalled();
+        page.graph.flutter.sendSetFontSize(21);
+        // Each of the reader's three views reports the same two here.
+        expect(new Set(alignSpy.mock.calls.map(([aligned]) => names.get(aligned)))).toEqual(new Set(['doc', 'other']));
+        jest.restoreAllMocks();
+    });
+
     it('a document whose frame is already gone keeps the readings in place', () => {
         const doc = document.implementation.createHTMLDocument();
 

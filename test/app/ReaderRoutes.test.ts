@@ -821,17 +821,20 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'line-height: max(var(--reader-line-height) * 1em, '
                         + '2em + 2 * var(--reader-ruby-offset)) !important',
                     ]],
-                    ['html:lang(zh)', ['--reader-ruby-offset: 0em !important']],
+                    ['html:lang(zh)', [
+                        '--reader-ruby-offset: 0em !important',
+                        '--reader-ruby-shift: 0em !important',
+                    ]],
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
                     ['rt', [
                         'font-size: 0.5em',
                         'line-height: 1.2',
                         'user-select: none',
                         'position: relative',
-                        'left: var(--reader-ruby-offset)',
+                        'left: var(--reader-ruby-shift)',
                         // On iOS alone, below.
                         'position: static',
-                        'transform: translateX(var(--reader-ruby-offset))',
+                        'transform: translateX(var(--reader-ruby-shift))',
                     ]],
                     ['a', ['color: inherit !important']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
@@ -852,7 +855,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         .exec(loadBookContentCss())?.[1] ?? '';
 
                     expect(parseCssRules(iosRules).map((rule) => [rule.selector, rule.declarations])).toEqual([
-                        ['rt', 'position: static; transform: translateX(var(--reader-ruby-offset));'],
+                        ['rt', 'position: static; transform: translateX(var(--reader-ruby-shift));'],
                         [
                             '.reader-ruby-offset body',
                             'position: relative; left: calc(var(--reader-ruby-offset) * -0.2);',

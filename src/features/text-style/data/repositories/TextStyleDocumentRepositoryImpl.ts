@@ -21,7 +21,76 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         const isVertical = writingMode?.startsWith('vertical') ?? false;
         const offset = isVertical ? SHARED_VERTICAL_LINE_ROOM : 0;
         doc.documentElement.style.setProperty('--reader-ruby-offset', `${offset}px`);
+        doc.documentElement.style.setProperty('--reader-ruby-shift', `${offset}px`);
         doc.documentElement.classList.toggle('reader-ruby-offset', isVertical);
+    }
+
+    alignRubyReadings(doc: Document): void {
+        const readings = doc.querySelectorAll('ruby > rt');
+        if (readings.length === 0) {
+            return;
+        }
+        const rootStyle = doc.documentElement.style;
+        // Measured where the offset alone puts them, not where the last call did.
+        rootStyle.setProperty('--reader-ruby-shift', rootStyle.getPropertyValue('--reader-ruby-offset'));
+        const computedStyle = doc.defaultView?.getComputedStyle(doc.documentElement);
+        // Read computed: the sheet sets it to 0 in Chinese.
+        const offset = parseFloat(computedStyle?.getPropertyValue('--reader-ruby-offset') ?? '');
+        if (!(offset > 0)) {
+            return;
+        }
+        for (const reading of readings) {
+            const excess = this._measureRubyExcess(reading, offset);
+            if (excess !== null) {
+                rootStyle.setProperty('--reader-ruby-shift', `${offset - excess}px`);
+                return;
+            }
+        }
+    }
+
+    async waitForFontsAsync(doc: Document): Promise<void> {
+        // A frame already gone has none.
+        await doc.fonts?.ready;
+    }
+
+    /**
+     * How much farther than [offset] past its character [reading] stands, both
+     * taken as one em wide; null when either isn't laid out as one box.
+     */
+    private _measureRubyExcess(reading: Element, offset: number): number | null {
+        const base = this._findRubyBase(reading);
+        const view = reading.ownerDocument.defaultView;
+        if (base === null || view === null) {
+            return null;
+        }
+        const baseCenter = this._measureCenterX(base);
+        const readingCenter = this._measureCenterX(reading);
+        if (baseCenter === null || readingCenter === null) {
+            return null;
+        }
+        const baseSize = parseFloat(view.getComputedStyle(reading.parentElement!).fontSize);
+        const readingSize = parseFloat(view.getComputedStyle(reading).fontSize);
+        return readingCenter - baseCenter - (baseSize + readingSize) / 2 - offset;
+    }
+
+    /** What [reading] is written over: the text or element before it, past an `rp`'s bracket. */
+    private _findRubyBase(reading: Element): Node | null {
+        let base = reading.previousSibling;
+        while (base !== null && (base.nodeName.toLowerCase() === 'rp' || !base.textContent?.trim())) {
+            base = base.previousSibling;
+        }
+        return base;
+    }
+
+    /** The middle of [node]'s text across a vertical line; null unless it is one box. */
+    private _measureCenterX(node: Node): number | null {
+        const range = node.ownerDocument!.createRange();
+        range.selectNodeContents(node);
+        const rects = range.getClientRects();
+        if (rects.length !== 1 || rects[0].width === 0) {
+            return null;
+        }
+        return (rects[0].left + rects[0].right) / 2;
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

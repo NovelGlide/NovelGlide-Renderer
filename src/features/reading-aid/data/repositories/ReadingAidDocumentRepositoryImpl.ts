@@ -67,6 +67,18 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return nodes;
     }
 
+    hasKanjiBeside(node: Text, isAfter: boolean): boolean {
+        const sibling = isAfter ? node.nextSibling : node.previousSibling;
+        if (sibling === null) {
+            return false;
+        }
+        if (sibling.nodeName.toLowerCase() === 'ruby') {
+            return true;
+        }
+        const text = sibling.textContent ?? '';
+        return isAfter ? /^\p{Script=Han}/u.test(text) : /\p{Script=Han}$/u.test(text);
+    }
+
     readTextStyle(node: Text): ReadingAidTextStyleEntity {
         const parent = node.parentElement;
         const style = parent

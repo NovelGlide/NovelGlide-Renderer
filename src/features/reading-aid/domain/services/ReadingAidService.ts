@@ -53,14 +53,16 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
 // highlight op — the overlay is shared with highlights.
 const MAX_READINGS_PER_PAGE = 2000;
 
-// Reading scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
+// Kana's scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
 // scale so the extent budget below measures what the draw will actually paint.
-const READING_SCALE = 0.55;
+const READING_SCALE = 0.5;
 
-// The horizontal envelope (fraction of the token's width) that per-run reading
-// extents must stay inside — the same footprint today's whole-token reading
-// occupies after its 85% cap, so neighbouring tokens keep the same gap.
+// The envelope (fraction of the token's width) that per-run reading extents must
+// stay inside, so that they keep a gap to the readings of neighbouring tokens.
 const TOKEN_ENVELOPE = 0.85;
+
+// How far a kana reading may reach past its characters at each end, in em.
+const MAX_OVERHANG = 1;
 
 // Per-document overlay key prefix so reading entries never collide with
 // highlight / search keys in the shared overlayer `#map`.
@@ -799,40 +801,90 @@ export class ReadingAidService {
             return drawnSoFar;
         }
         const groups = this._findReadingGroups(notation, node.data);
+        const readingsByGroup = groups.map((group) => this._chooseReadings(node, group));
+        const nodeReadings = readingsByGroup.flat();
         let drawn = drawnSoFar;
-        for (const group of groups) {
-            drawn += this._drawGroup(node, group, notation, drawn, ctx);
+        for (const readings of readingsByGroup) {
+            drawn += this._drawGroup(node, readings, nodeReadings, notation, drawn, ctx);
         }
         return drawn;
     }
 
     /**
-     * Draw one group. The page-cap BUDGET is per group, atomic: when its
-     * readings don't all fit under the cap the group draws nothing — a word
-     * annotated on its leading kanji only would read as a (wrong) furigana
-     * split. (A mid-group rect-less draw failure could theoretically still
-     * split a word, but a page-visible non-empty Han sub-span always yields a
-     * rect under foliate's laid-out columns — no realistic trigger.)
+     * Draw one group's [readings]; [nodeReadings] are all of [node]'s. The
+     * page-cap BUDGET is per group, atomic: when its readings don't all fit
+     * under the cap the group draws nothing — a word annotated on its
+     * leading kanji only would read as a (wrong) furigana split. (A mid-group
+     * rect-less draw failure could theoretically still split a word, but a
+     * page-visible non-empty Han sub-span always yields a rect under foliate's
+     * laid-out columns — no realistic trigger.)
      * Returns how many readings were drawn.
      */
     private _drawGroup(
         node: Text,
-        group: ReadingAidReadingGroupEntity,
+        readings: ReadingAidReadingEntity[],
+        nodeReadings: ReadingAidReadingEntity[],
         notation: ReadingAidNotationEnum,
         drawnSoFar: number,
         ctx: ReadingAidDrawContextEntity,
     ): number {
-        const readings = this._chooseReadings(node, group);
         if (drawnSoFar + readings.length > MAX_READINGS_PER_PAGE) {
             return 0;
         }
         let drawn = 0;
         for (const reading of readings) {
-            if (this._drawToken(node, reading, notation, drawnSoFar + drawn, ctx)) {
+            const overhang = notation === ReadingAidNotationEnum.Furigana
+                ? this._calculateOverhang(node, reading, nodeReadings)
+                : 0;
+            if (this._drawToken(node, reading, notation, overhang, drawnSoFar + drawn, ctx)) {
                 drawn += 1;
             }
         }
         return drawn;
+    }
+
+    /**
+     * How far [reading] may reach past its characters at each end, in em,
+     * without running into the reading beside it (`_calculateRoomToward`). The
+     * shorter end counts for both, as the reading stays centred on its characters.
+     */
+    private _calculateOverhang(
+        node: Text,
+        reading: ReadingAidReadingEntity,
+        nodeReadings: ReadingAidReadingEntity[],
+    ): number {
+        const index = nodeReadings.indexOf(reading);
+        const end = reading.start + reading.length;
+        const roomBefore = index === 0
+            ? this._calculateEdgeRoom(node, reading.start, false)
+            : this._calculateRoomToward(nodeReadings[index - 1], reading.start);
+        const roomAfter = index === nodeReadings.length - 1
+            ? this._calculateEdgeRoom(node, node.data.length - end, true)
+            : this._calculateRoomToward(nodeReadings[index + 1], end);
+        return Math.min(roomBefore, roomAfter, MAX_OVERHANG);
+    }
+
+    /**
+     * The room in em from [edge], where a reading's characters end, to
+     * [neighbour]: the characters between that carry no reading, and what
+     * [neighbour] leaves free of its own characters. Where it reaches past them
+     * itself, the two share the characters between.
+     */
+    private _calculateRoomToward(neighbour: ReadingAidReadingEntity, edge: number): number {
+        const end = neighbour.start + neighbour.length;
+        const gap = Math.max(neighbour.start - edge, edge - end);
+        const free = (neighbour.length - neighbour.reading.length * READING_SCALE) / 2;
+        return free < 0 ? gap / 2 : gap + free;
+    }
+
+    /**
+     * The room between a reading and the end of [node], [distance] characters
+     * away: shared with the kanji past that end, or free where none is.
+     */
+    private _calculateEdgeRoom(node: Text, distance: number, isAfter: boolean): number {
+        return this._readingAidDocumentRepository.hasKanjiBeside(node, isAfter)
+            ? distance / 2
+            : MAX_OVERHANG;
     }
 
     /**
@@ -971,12 +1023,13 @@ export class ReadingAidService {
      * Returns true when an overlay was added. The `Range` is read-only
      * (it selects characters; it never edits them) so CFIs are untouched.
      * The draw module is chosen by [notation]: zhuyin renders to the right,
-     * pinyin and furigana above.
+     * pinyin and furigana above, furigana up to [overhang] em past the span.
      */
     private _drawToken(
         node: Text,
         reading: ReadingAidReadingEntity,
         notation: ReadingAidNotationEnum,
+        overhang: number,
         index: number,
         ctx: ReadingAidDrawContextEntity,
     ): boolean {
@@ -1014,6 +1067,7 @@ export class ReadingAidService {
             color: parentStyle.color,
             writingMode: ctx.writingMode,
             baseFontSize: fontSizePx,
+            overhang,
         });
         ctx.record.keys.push(key);
         return true;

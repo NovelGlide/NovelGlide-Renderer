@@ -436,3 +436,24 @@ describe('measureGlyphBox: the box of a character alone', () => {
         });
     });
 });
+
+describe('hasKanjiBeside', () => {
+    it.each([
+        ['nothing', '<p>の</p>', false, false],
+        ['kanji in the elements beside it', '<p><b>山川</b>の<b>花鳥</b></p>', true, true],
+        ['kana in the elements beside it', '<p><b>山は</b>の<b>い花</b></p>', false, false],
+        ['kanji only at the far ends', '<p><b>川を</b>の<b>は花</b></p>', false, false],
+        ['a line break', '<p>山<br/>の<br/>川</p>', false, false],
+        ['text the book reads itself', '<p><ruby>す<rt>x</rt></ruby>の<ruby>す<rt>x</rt></ruby></p>', true, true],
+        ['kanji before it only', '<p><b>山</b>の</p>', true, false],
+    ])('beside %s', (_, html, isBefore, isAfter) => {
+        document.body.innerHTML = html;
+        const node = Array.from(document.querySelector('p')!.childNodes)
+            .find((child): child is Text => child instanceof Text && child.data === 'の')!;
+        const repository = new ReadingAidDocumentRepositoryImpl();
+
+        expect(repository.hasKanjiBeside(node, false)).toBe(isBefore);
+        expect(repository.hasKanjiBeside(node, true)).toBe(isAfter);
+        document.body.innerHTML = '';
+    });
+});

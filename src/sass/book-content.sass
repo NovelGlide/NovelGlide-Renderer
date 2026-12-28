@@ -71,16 +71,19 @@ ruby
   line-height: max(var(--reader-line-height) * 1em, 2em + 2 * var(--reader-ruby-offset)) !important
 
 // In Chinese a highlight's line runs left of the characters, so the readings on
-// their right need no room for it. `!important` beats the inline variable.
+// their right need no room for it. `!important` beats the inline variables.
 html:lang(zh)
   --reader-ruby-offset: 0em !important
+  --reader-ruby-shift: 0em !important
 
+// `--reader-ruby-shift` is the same distance less what the font's own box already
+// adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out.
 rt
   font-size: 0.5em
   line-height: 1.2
   user-select: none
   position: relative
-  left: var(--reader-ruby-offset)
+  left: var(--reader-ruby-shift)
 
 // iOS WebKit keeps an `rt` at `position: static` whatever a sheet says, so there
 // a transform moves it. Chromium is the other way round: it moves an `rt` by its
@@ -88,7 +91,7 @@ rt
 @supports (-webkit-touch-callout: none)
   rt
     position: static
-    transform: translateX(var(--reader-ruby-offset))
+    transform: translateX(var(--reader-ruby-shift))
 
   // WebKit also paints a transformed `rt` on the page before when it reaches past the
   // edge of a page's first line. Moving the text the other way keeps it inside: by a

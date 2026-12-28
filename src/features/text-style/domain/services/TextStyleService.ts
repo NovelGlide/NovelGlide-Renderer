@@ -60,6 +60,8 @@ export class TextStyleService {
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
+        this._alignRubyReadingsOnLoadAsync(doc)
+            .catch((error: unknown) => console.error(error));
     }
 
     /**
@@ -101,6 +103,22 @@ export class TextStyleService {
         }
         this._fontSize = fontSize;
         this._relayoutAfterDrag();
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+                this._textStyleDocumentRepository.alignRubyReadings(doc);
+            }
+        }
+    }
+
+    /**
+     * Aligns the readings once [doc] is laid out, which foliate does right after it tells
+     * of the load, and again once the book's own fonts are in: that layout asks for them.
+     */
+    private async _alignRubyReadingsOnLoadAsync(doc: Document): Promise<void> {
+        await this._textStyleDocumentRepository.waitForFontsAsync(doc);
+        this._textStyleDocumentRepository.alignRubyReadings(doc);
+        await this._textStyleDocumentRepository.waitForFontsAsync(doc);
+        this._textStyleDocumentRepository.alignRubyReadings(doc);
     }
 
     private _applyLineHeight(lineHeight: number): void {

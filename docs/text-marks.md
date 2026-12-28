@@ -142,7 +142,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
   and `--reader-font-color` on every loaded
   document when one changes and on a document when it loads, before its
-  first layout, and `--reader-ruby-offset` once, when the document loads;
+  first layout, `--reader-ruby-offset` once, when the document loads, and
+  `--reader-ruby-shift` once it is laid out, when its fonts are in and on a new font size;
   `TextMarkService` writes `--reader-page-color` (below,
   through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
@@ -154,11 +155,16 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
   widened by as much on both sides (root class `reader-ruby-offset`; while the
-  reading aid is on, every line is widened by one offset instead). Vertical kana is
-  0.5em, as the book's `rt` is, so both stand on one line. The `rt` is moved by its
+  reading aid is on, every line is widened by one offset instead). The aid's kana is
+  0.5em, as the book's `rt` is. An engine sets an `rt` beside the box of its
+  characters, and the boxes are thicker than the characters by an amount that depends
+  on the font and its size (on iOS 1.6 px at 16 px, 0.7 px at 28 px), so
+  `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and
+  moves them all by the offset less that (`--reader-ruby-shift`). One amount serves the
+  whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
   position in Chromium and by a transform on iOS: WebKit keeps every `rt` at
   `position: static`, and Chromium leaves a transform on one out, so measure both
-  engines, in a font whose box is 1em thick, as iOS's Japanese font is. WebKit
+  engines, and iOS itself, by the ink on a screenshot. WebKit
   also paints a transformed `rt` a second time on the page before when it reaches past
   a page's first line, so on iOS the text moves a little the other way. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
