@@ -69,7 +69,7 @@ import { FoliateVoiceMoveEntity } from '@src/core/foliate/domain/entities/Foliat
 import { FakeFlutterChannelDataSource } from '../support/FakeFlutterChannelDataSource';
 import { FlutterRouteCaller } from '../support/FlutterRouteCaller';
 import { ReaderGraph } from '../support/ReaderGraph';
-import { loadBookContentCss, removeCssComments } from '../support/BookContentCss';
+import { loadBookContentCss, loadBookLinkCss, removeCssComments } from '../support/BookContentCss';
 import { readBridgeCodesOf } from '../support/BridgeCodes';
 import { FakeOverlayer } from '../support/FakeOverlayer';
 import { FakeLoadedContent } from '../support/FakeLoadedContent';
@@ -797,6 +797,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
                     ['html.reader-reading-aid-zhuyin body', [
                         buildLineHeightFloorDeclaration(1.8),
                         'letter-spacing: 0.65em !important',
@@ -852,8 +853,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     }
                 });
 
-                it('the sections are handed the stylesheet file\'s text and nothing else', async () => {
-                    expect(await openBookAndReadHandedCss()).toBe(loadBookContentCss());
+                it('the sections are handed the two stylesheet files\' texts and nothing else', async () => {
+                    const css = await openBookAndReadHandedCss();
+
+                    expect(css.startsWith(loadBookContentCss())).toBe(true);
+                    expect(css.slice(loadBookContentCss().length).trim()).toBe(loadBookLinkCss().trim());
                 });
 
                 it('a font size, line height or colour change hands the sections nothing, '
@@ -869,6 +873,41 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     loadSectionInView(createSectionDocument());
                     expect(readLastHandedCss()).toBe(handedCss);
                 });
+            });
+        });
+
+        describe('a pressed link', () => {
+            /** The declarations of every rule the pressed link's stylesheet has for [selector]. */
+            function findLinkDeclarations(selector: string): string {
+                return parseCssRules(loadBookLinkCss())
+                    .filter((rule) => rule.selector === selector)
+                    .map((rule) => rule.declarations)
+                    .join(' ');
+            }
+
+            it('the sections are handed the book content\'s rules first, so its @namespace precedes '
+                + 'every rule, and the link\'s rules with them', async () => {
+                const css = await openBookAndReadHandedCss();
+
+                expect(css.startsWith(loadBookContentCss())).toBe(true);
+                expect(removeCssComments(css).trimStart().startsWith('@namespace')).toBe(true);
+                expect(css).toContain(loadBookLinkCss());
+            });
+
+            it.each(['a[href]', 'a[href] *'])('turns the system\'s tap highlight off on %s', (selector) => {
+                expect(findLinkDeclarations(selector)).toMatch(/-webkit-tap-highlight-color: transparent !important/);
+            });
+
+            it('shades the background of a pressed link', () => {
+                expect(findLinkDeclarations('a[href]:active')).toMatch(/(^|[ ;])background(-color)?:/);
+            });
+
+            it.each([
+                'a[href]:active img',
+                'a[href]:active svg',
+                'svg a[href]:active',
+            ])('changes the opacity of %s, where a background cannot be seen', (selector) => {
+                expect(findLinkDeclarations(selector)).toMatch(/(^|[ ;])opacity:/);
             });
         });
 

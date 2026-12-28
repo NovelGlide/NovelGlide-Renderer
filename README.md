@@ -38,8 +38,7 @@ changes on both sides in one commit. The codes both sides send are listed in
 Requires Node.js 22.3 or newer.
 
 ```bash
-git clone --recurse-submodules <this repository>
-# or, in an existing clone: git submodule update --init foliate-js
+git clone <this repository>
 npm ci
 npm run lint     # project lint rules, then ESLint
 npm run build    # production bundle in dist/
@@ -73,6 +72,29 @@ The generated `*.freezed.dart` and `*.g.dart` files are not committed: run
 them and puts them in the Dart tag, because pub does not run `build_runner` for
 a git dependency.
 `dart/README.md` says how an app uses the package.
+
+### Changing foliate-js
+
+foliate-js is installed from our fork at the commit `package.json` pins. To try
+a change before it is in the fork, copy a local checkout of the fork over the
+installed one, and run this again after each edit:
+
+```bash
+rm -rf node_modules/foliate-js
+npm install --no-save --install-links ../foliate-js
+```
+
+Without the `rm`, npm sees the same version and copies nothing. Restart
+`npm run dev` afterwards, because webpack doesn't notice a change inside
+`node_modules/`.
+
+Don't use `npm link`: Babel then skips foliate's files, and the bundle keeps
+syntax iOS 15.0 can't parse. `npm ci` puts the pinned version back. Once the
+change is in the fork, move the pin to its full commit hash:
+
+```bash
+npm install --save-exact "foliate-js@github:NovelGlide/foliate-js#<commit>"
+```
 
 ## Browser support
 
