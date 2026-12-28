@@ -87,12 +87,11 @@ export class FoliateSectionHrefDataSource {
      * escaped right comes back as it is, and so does a CFI, which is no URL.
      */
     decodeAnchor(href: string): string {
-        const hash = href.indexOf('#');
-        if (hash === -1 || href.startsWith('epubcfi(')) {
+        if (href.startsWith('epubcfi(')) {
             return href;
         }
         try {
-            return href.slice(0, hash) + decodeURIComponent(href.slice(hash));
+            return href.replace(/#.*/, (anchor) => decodeURIComponent(anchor));
         } catch {
             return href;
         }
