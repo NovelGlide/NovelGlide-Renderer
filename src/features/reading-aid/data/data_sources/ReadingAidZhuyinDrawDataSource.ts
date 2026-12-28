@@ -8,17 +8,18 @@ const FONT_FAMILY = 'NovelGlide Zhuyin';
 const SYMBOL_WEIGHT = 700;
 const TONE_WEIGHT = 400;
 
-// Bopomofo symbol size relative to the base glyph: three of them take the height
-// of a glyph's strokes.
-const SYMBOL_SCALE = 0.33;
+// Bopomofo symbol size relative to the base glyph: three of them are a little
+// shorter than a glyph's strokes.
+const SYMBOL_SCALE = 0.29;
 
 // Where the symbols' axis sits, in ems from the glyph's left edge.
 const AXIS_SCALE = 1.2;
 
-// How far below the middle of the glyph's box the middle of the symbols is, in ems.
-// The box is as high as the font's ascent and descent, so where the glyph sits in
-// it differs a little by font: Noto Sans CJK wants 0.06, PingFang 0.
-const CENTER_OFFSET_SCALE = 0.03;
+// How far below the middle of the glyph's box the middle of the symbols is, in ems,
+// so that three symbols end level with the glyph's strokes. The box is as high as the
+// font's ascent and descent, so where the glyph sits in it differs a little by font:
+// Noto Sans CJK wants 0.11, PingFang 0.04.
+const CENTER_OFFSET_SCALE = 0.08;
 
 // From the top of a symbol's em box to its baseline, in symbols.
 const SYMBOL_BASELINE_SCALE = 0.88;

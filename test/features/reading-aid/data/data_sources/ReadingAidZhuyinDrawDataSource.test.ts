@@ -34,13 +34,13 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
     it('three symbols stack without a gap, centred on the character', () => {
         const stacked = readDrawnZhuyin(PLAIN_BOX, 'ㄓㄨㄛ', 20, 0);
 
-        // 1.2 em right of the character's left; symbols 0.33 em, their middle
-        // 0.03 em below the middle of the box, each baseline 0.88 of a symbol
+        // 1.2 em right of the character's left; symbols 0.29 em, their middle
+        // 0.08 em below the middle of the box, each baseline 0.88 of a symbol
         // below its top.
         expect(stacked.map((text) => [text.content, text.x, text.y, text.size])).toEqual([
-            ['ㄓ', 124, expect.closeTo(6.508, 5), expect.closeTo(6.6, 5)],
-            ['ㄨ', 124, expect.closeTo(13.108, 5), expect.closeTo(6.6, 5)],
-            ['ㄛ', 124, expect.closeTo(19.708, 5), expect.closeTo(6.6, 5)],
+            ['ㄓ', 124, expect.closeTo(8.004, 5), expect.closeTo(5.8, 5)],
+            ['ㄨ', 124, expect.closeTo(13.804, 5), expect.closeTo(5.8, 5)],
+            ['ㄛ', 124, expect.closeTo(19.604, 5), expect.closeTo(5.8, 5)],
         ]);
     });
 
@@ -48,28 +48,28 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
         const pair = readDrawnZhuyin(PLAIN_BOX, 'ㄏㄨ', 20, 0);
         const single = readDrawnZhuyin(PLAIN_BOX, 'ㄕ', 20, 0);
 
-        expect(pair.map((text) => text.y)).toEqual([expect.closeTo(8.818, 5), expect.closeTo(17.398, 5)]);
-        expect(single.map((text) => text.y)).toEqual([expect.closeTo(13.108, 5)]);
+        expect(pair.map((text) => text.y)).toEqual([expect.closeTo(10.034, 5), expect.closeTo(17.574, 5)]);
+        expect(single.map((text) => text.y)).toEqual([expect.closeTo(13.804, 5)]);
     });
 
     it('a tone mark sits at the upper right of the last symbol, ˊ highest and ˋ lowest', () => {
         const readMark = (reading: string): DrawnZhuyinText => readDrawnZhuyin(PLAIN_BOX, reading, 20, 0).at(-1)!;
 
         expect(['ㄅㄨˊ', 'ㄅㄨˇ', 'ㄅㄨˋ'].map(readMark).map((mark) => [mark.content, mark.x, mark.y, mark.size])).toEqual([
-            ['ˊ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 0.066, 5), expect.closeTo(11.88, 5)],
-            ['ˇ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 0.792, 5), expect.closeTo(11.88, 5)],
-            ['ˋ', expect.closeTo(129.28, 5), expect.closeTo(17.398 + 1.782, 5), expect.closeTo(11.88, 5)],
+            ['ˊ', expect.closeTo(128.64, 5), expect.closeTo(17.574 + 0.058, 5), expect.closeTo(10.44, 5)],
+            ['ˇ', expect.closeTo(128.64, 5), expect.closeTo(17.574 + 0.696, 5), expect.closeTo(10.44, 5)],
+            ['ˋ', expect.closeTo(128.64, 5), expect.closeTo(17.574 + 1.566, 5), expect.closeTo(10.44, 5)],
         ]);
-        expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(19.708 + 1.782);
+        expect(readMark('ㄗㄨㄛˋ').y).toBeCloseTo(19.604 + 1.566);
     });
 
     it('after a Latin run the symbols sit at the inner edge of the spacing, the neutral dot above the top one', () => {
         const neutral = readDrawnZhuyin(AFTER_LATIN_BOX, '˙ㄌㄜ', 20, 13);
 
         expect(neutral.map((text) => [text.content, text.x, text.y])).toEqual([
-            ['ㄌ', 127, expect.closeTo(8.818, 5)],
-            ['ㄜ', 127, expect.closeTo(17.398, 5)],
-            ['˙', 127, expect.closeTo(8.818 - 3.3, 5)],
+            ['ㄌ', 127, expect.closeTo(10.034, 5)],
+            ['ㄜ', 127, expect.closeTo(17.574, 5)],
+            ['˙', 127, expect.closeTo(10.034 - 2.9, 5)],
         ]);
     });
 
@@ -94,7 +94,7 @@ describe('the zhuyin column (the read-aloud mark reaches over the zhuyin the rea
         }
 
         // Past the tone mark's strokes, 1.06 symbols right of the axis.
-        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 6.6 * 1.06);
+        expect(drawer.findZhuyinColumnBox(PLAIN_BOX, 20, 0).right).toBeCloseTo(124 + 5.8 * 1.06);
     });
 });
 
@@ -102,13 +102,13 @@ describe('drawReading: the base font size the symbols scale from', () => {
     it('the captured base font size wins over the rect height', () => {
         const group = drawer.drawReading(buildRectList([PLAIN_BOX]), { reading: 'ㄚ', baseFontSize: 30 });
 
-        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(9.9);
+        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(8.7);
     });
 
     it('with no captured size, the rect height is the size', () => {
         const group = drawer.drawReading(buildRectList([PLAIN_BOX]), { reading: 'ㄚ' });
 
-        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(6.6);
+        expect(parseFloat(group.querySelector('text')!.getAttribute('font-size')!)).toBeCloseTo(5.8);
     });
 });
 
