@@ -22,6 +22,7 @@ import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEnt
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
+import type { ReadingAidTextStyleEntity } from '../entities/ReadingAidTextStyleEntity';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
 
 /**
@@ -983,7 +984,7 @@ export class ReadingAidService {
 
         const key = `${READING_KEY_PREFIX}${index}`;
         const drawFn = notation === ReadingAidNotationEnum.Zhuyin
-            ? this._buildZhuyinDraw()
+            ? this._buildZhuyinDraw(node, parentStyle, ctx.writingMode)
             : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
         ctx.overlayer.add(key, range, drawFn, {
             reading: reading.reading,
@@ -1018,9 +1019,24 @@ export class ReadingAidService {
         this._readingAidHostRepository.sendReadingAidError();
     }
 
-    private _buildZhuyinDraw(): OverlayerDrawFn {
-        return (rects, options) => this._readingAidDrawingRepository
-            .drawZhuyinReading(rects, options);
+    /**
+     * Draws zhuyin centred on the character's strokes. Where they are is measured on
+     * each draw, as a font that loads late changes the box without a new annotate
+     * pass. In vertical text they are in the middle of the box already.
+     */
+    private _buildZhuyinDraw(
+        node: Text,
+        style: ReadingAidTextStyleEntity,
+        writingMode: string,
+    ): OverlayerDrawFn {
+        return (rects, options) => {
+            const boxHeight = rects[0]?.height ?? 0;
+            const glyphMiddle = writingMode.startsWith('vertical')
+                ? boxHeight / 2
+                : this._readingAidDocumentRepository.measureGlyphMiddle(node, style, boxHeight);
+            return this._readingAidDrawingRepository
+                .drawZhuyinReading(rects, { ...options, glyphMiddle });
+        };
     }
 
     /**

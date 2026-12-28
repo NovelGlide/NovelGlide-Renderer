@@ -22,6 +22,15 @@ export interface ReadingAidDocumentRepository {
     readTextStyle(node: Text): ReadingAidTextStyleEntity;
 
     /**
+     * How far below the top of its box, in px, a character of [node] has the
+     * middle of its strokes, for horizontal text set in [style] in a box
+     * [boxHeight] px high. The box is as high as the font's ascent and descent,
+     * so this differs from font to font. The middle of the box when no font
+     * measured is as high as it (an enlarged first letter's box, say).
+     */
+    measureGlyphMiddle(node: Text, style: ReadingAidTextStyleEntity, boxHeight: number): number;
+
+    /**
      * A read-only range over [length] characters of [node] from [start],
      * for the overlayer to anchor a reading to; null when they have no box.
      * The overlayer keeps it and reads its boxes again on every redraw.

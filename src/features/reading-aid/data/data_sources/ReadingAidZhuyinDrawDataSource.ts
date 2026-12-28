@@ -15,12 +15,6 @@ const SYMBOL_SCALE = 0.29;
 // Where the symbols' axis sits, in ems from the glyph's left edge.
 const AXIS_SCALE = 1.2;
 
-// How far below the middle of the glyph's box the middle of the symbols is, in ems,
-// so that three symbols end level with the glyph's strokes. The box is as high as the
-// font's ascent and descent, so where the glyph sits in it differs a little by font:
-// Noto Sans CJK wants 0.11, PingFang 0.04.
-const CENTER_OFFSET_SCALE = 0.08;
-
 // From the top of a symbol's em box to its baseline, in symbols.
 const SYMBOL_BASELINE_SCALE = 0.88;
 
@@ -94,7 +88,7 @@ export class ReadingAidZhuyinDrawDataSource {
     /**
      * Draw a zhuyin (注音) reading to the RIGHT of the base character — the Taiwan
      * textbook convention. The bopomofo symbols stack vertically beside the glyph
-     * around ONE middle, a little below the glyph's, whatever their count (1/2/3); the
+     * around ONE middle, level with the glyph's, whatever their count (1/2/3); the
      * tone mark is an attachment that does NOT shift them:
      *   • 2nd / 3rd / 4th (ˊ ˇ ˋ) — at the upper right of the bottom symbol,
      *   • neutral (˙) — above the top symbol,
@@ -135,8 +129,11 @@ export class ReadingAidZhuyinDrawDataSource {
         const column = this.findZhuyinColumnBox(rect, baseFontSize, letterSpacing);
         const columnX = column.left + symbolSize * HALF_SYMBOL_SCALE;
         // The middle of the symbol stack, whatever the symbol count; the first
-        // baseline backs out from there.
-        const stackCenterY = rect.top + rect.height / 2 + baseFontSize * CENTER_OFFSET_SCALE;
+        // baseline backs out from there. It is level with the middle of the glyph's
+        // strokes: `options.glyphMiddle`, counted from the top of its box, or the middle
+        // of the box when absent.
+        const glyphMiddle = Number(options.glyphMiddle) || rect.height / 2;
+        const stackCenterY = rect.top + glyphMiddle;
         const firstBaseline = stackCenterY - stackHeight / 2 + symbolSize * SYMBOL_BASELINE_SCALE;
 
         // Base symbols — one glyph per row, stacked top-to-bottom.

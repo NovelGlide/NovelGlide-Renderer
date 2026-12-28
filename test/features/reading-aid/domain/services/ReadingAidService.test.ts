@@ -49,6 +49,7 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
+import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
@@ -3050,6 +3051,63 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             setReadingAid(new DartReadingAid({ enabled: false, toneSandhi: true }));
 
             expect(foliateReaderRepository.getAllLoadedContents).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('where zhuyin is centred beside a character', () => {
+        afterEach(() => {
+            tearDownLayout();
+        });
+
+        /** Reads one character of a [writingMode] section, and gives the function that draws its zhuyin in given boxes. */
+        async function findZhuyinDraw(writingMode: string): Promise<(boxes: DOMRect[]) => SVGElement> {
+            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
+            const { doc } = layOut('<p>字</p>', { book: new FakeStyle({ writingMode }) });
+            doc.body.className = 'book';
+            const overlayer = makeMockOverlayer();
+            const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
+            foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+            buildReadingAidServiceOver(foliateReaderRepository);
+            setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
+            await new Promise<void>((r) => setTimeout(r, 0));
+            const [, , drawFn, options] = overlayer.add.mock.calls[0];
+            return (boxes) => drawFn(buildRectList(boxes), { ...options, baseFontSize: 20 });
+        }
+
+        function readBaseline(group: SVGElement): number {
+            return Number(group.querySelector('text')!.getAttribute('y'));
+        }
+
+        const BOX = new DOMRect(0, 0, 20, 30);
+
+        // The baseline of a symbol 5.8 px high is 0.38 of that below its middle.
+        const BASELINE_DROP = 5.8 * 0.38;
+
+        it('horizontal text: on the middle of the strokes, measured again on each draw, as a font may load late',
+            async () => {
+                const measureSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle');
+                const drawZhuyin = await findZhuyinDraw('horizontal-tb');
+
+                measureSpy.mockReturnValueOnce(17).mockReturnValueOnce(19);
+
+                expect([readBaseline(drawZhuyin([BOX])), readBaseline(drawZhuyin([BOX]))])
+                    .toEqual([expect.closeTo(17 + BASELINE_DROP, 5), expect.closeTo(19 + BASELINE_DROP, 5)]);
+                expect(measureSpy.mock.calls[0][2]).toBe(30);
+            });
+
+        it.each(['vertical-rl', 'vertical-lr'])('%s text: on the middle of the box', async (writingMode) => {
+            const measureSpy = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'measureGlyphMiddle')
+                .mockReturnValue(17);
+            const drawZhuyin = await findZhuyinDraw(writingMode);
+
+            expect(readBaseline(drawZhuyin([BOX]))).toBeCloseTo(15 + BASELINE_DROP, 5);
+            expect(measureSpy).not.toHaveBeenCalled();
+        });
+
+        it('no box left: draws nothing', async () => {
+            const drawZhuyin = await findZhuyinDraw('horizontal-tb');
+
+            expect(drawZhuyin([]).childElementCount).toBe(0);
         });
     });
 
