@@ -861,6 +861,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it.each([
         ['an id its file lacks', (): string => `${buildSectionIdOf(4)}#gone`],
+        ['an id its file lacks, with a `%` in it', (): string => `${buildSectionIdOf(4)}#50%`],
         ['a stale CFI', (): string => {
             resolveToStaleCfi(4);
             // The start of the file resolves as foliate resolves it.
@@ -877,6 +878,22 @@ describe('the reader page moves with preloaded sections', () => {
 
         expect(findPlace()).toEqual({ section: 4, page: 1 });
         expect(listOutcomesSince(from)).toEqual(['navigationLanded', 'loadDone', 'navigationFailed']);
+    });
+
+    it('a book opened at a URL with an escaped anchor starts at the element it names', async () => {
+        await flutter.sendMainAsync({ destination: `${buildSectionIdOf(4)}#p%32` });
+        await settleAsync();
+
+        expect(findPlace()).toEqual({ section: 4, page: 2 });
+    });
+
+    it('a link jump hands foliate its href as it is, for foliate made it', async () => {
+        await openAtAsync(4, 3);
+
+        await expect(bridge.gotoAsync(`${buildSectionIdOf(8)}#p%32`, FoliatePageMoveKindEnum.LinkJump))
+            .resolves.toBe(false);
+
+        expect(findPlace()).toEqual({ section: 4, page: 3 });
     });
 
     it('a book opened at a file it does not hold starts at its text, and tells Flutter so once it is open', async () => {

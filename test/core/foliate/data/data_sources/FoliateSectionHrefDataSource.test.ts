@@ -10,6 +10,7 @@ interface CorpusCase {
     id: string;
     manifestHref: string;
     fileName: string;
+    contentUrl: string;
     note: string;
 }
 
@@ -58,6 +59,15 @@ describe('FoliateSectionHrefDataSource', () => {
                 expect(sectionHrefResolver.findSectionIndex(sections, corpusCase.fileName)).toBe(index);
                 expect(sectionHrefResolver.findSectionIndex(sections, `OEBPS/${corpusCase.fileName}`))
                     .toBe(index);
+            },
+        );
+
+        it.each(corpus.cases.map((c, index) => [c.id, c, index] as const))(
+            '[Round trip] %s: Dart → foliate, the content URL decodes to the section id',
+            (_id, corpusCase, index) => {
+                expect(sectionHrefResolver.isDecodable(corpusCase.contentUrl)).toBe(true);
+                // What foliate's `resolveHref` looks the file up by.
+                expect(decodeURI(corpusCase.contentUrl)).toBe(sections[index].id);
             },
         );
 
@@ -127,6 +137,27 @@ describe('FoliateSectionHrefDataSource', () => {
         });
     });
 
+    describe('decodeAnchor', () => {
+        it.each([
+            ['an escaped reserved character', 'OEBPS/ch1.xhtml#a%3Ab', 'OEBPS/ch1.xhtml#a:b'],
+            ['an escaped non-ASCII id', 'OEBPS/ch1.xhtml#%E7%AC%AC', 'OEBPS/ch1.xhtml#第'],
+            ['escapes in the file name too, which stay', 'OEBPS/a%23b%201.xhtml#p%32', 'OEBPS/a%23b%201.xhtml#p2'],
+        ])('%s is decoded', (_, href, decoded) => {
+            expect(sectionHrefResolver.decodeAnchor(href)).toBe(decoded);
+        });
+
+        it.each([
+            ['an anchor with no escape', 'OEBPS/ch1.xhtml#p2'],
+            ['an empty anchor', 'OEBPS/ch1.xhtml#'],
+            ['an anchor with a `%` that begins no escape', 'OEBPS/ch1.xhtml#50%'],
+            ['a file with no anchor', 'OEBPS/ch%201.xhtml'],
+            ['a CFI', 'epubcfi(/6/2!/4/2[a#b%41])'],
+            ['a fraction', '0.5'],
+        ])('%s comes back as it is', (_, href) => {
+            expect(sectionHrefResolver.decodeAnchor(href)).toBe(href);
+        });
+    });
+
     describe('isDecodable', () => {
         it('[EP]: a name with escapes, or none, can be decoded', () => {
             expect(sectionHrefResolver.isDecodable('第一章.xhtml')).toBe(true);
@@ -137,6 +168,11 @@ describe('FoliateSectionHrefDataSource', () => {
         it('[Boundary]: a `%` that does not begin an escape cannot', () => {
             expect(sectionHrefResolver.isDecodable('100%.xhtml')).toBe(false);
             expect(sectionHrefResolver.isDecodable('100%4.xhtml')).toBe(false);
+            expect(sectionHrefResolver.isDecodable('100%.xhtml#p2')).toBe(false);
+        });
+
+        it('a `%` in the anchor does not matter: foliate never decodes it', () => {
+            expect(sectionHrefResolver.isDecodable('ch1.xhtml#50%')).toBe(true);
         });
     });
 });

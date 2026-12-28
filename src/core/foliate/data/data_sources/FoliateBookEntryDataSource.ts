@@ -131,6 +131,11 @@ export class FoliateBookEntryDataSource {
             loadBlob: this.loadBlobAsync.bind(this),
             getSize: this.getSize.bind(this),
         }).init();
+        // foliate builds no section for a spine item whose file the manifest
+        // lacks, but finds a section by its place in the spine: left in, such
+        // an item sends every jump past it one file off.
+        const { resources } = book;
+        resources.spine = resources.spine.filter(({ idref }) => resources.getItemByID(idref));
         for (const section of book.sections) {
             section.createDocument = this._createDocumentOrBlankAsync.bind(
                 this,
