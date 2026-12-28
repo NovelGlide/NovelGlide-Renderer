@@ -31,7 +31,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
 
   /// Settles once the latest restart is over, so that a server stopped
   /// meanwhile isn't bound again behind the stop.
-  Future<void> _restart = Future<void>.value();
+  Future<void> _latestRestart = Future<void>.value();
 
   @override
   Future<void> start(
@@ -54,7 +54,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
   Future<void> stop(WebServerAddressEnum server) async {
     if (_ports.contains(server)) {
       _ports.remove(server);
-      await _restart;
+      await _latestRestart;
       await _serverDataSource.stop(server);
     }
   }
@@ -65,7 +65,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
   /// are bound again each time it comes back from the background. They aren't
   /// closed on the way there: read-aloud keeps the page running.
   void _onShow() {
-    _restart = _restart.then((_) => _restartAll());
+    _latestRestart = _latestRestart.then((_) => _restartAll());
   }
 
   Future<void> _restartAll() async {
@@ -85,6 +85,7 @@ class WebServerRepositoryImpl implements WebServerRepository {
   }
 
   Future<void> _onDetach() async {
+    await _latestRestart;
     for (final WebServerAddressEnum port in _ports) {
       await _serverDataSource.stop(port);
     }

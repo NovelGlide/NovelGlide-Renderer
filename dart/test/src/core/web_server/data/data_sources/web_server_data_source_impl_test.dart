@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -289,6 +290,28 @@ void main() {
 
       expect(binds, hasLength(2));
       expect(await get(port), 'hello');
+    });
+
+    test('lets a request already being answered finish', () async {
+      final Completer<void> asked = Completer<void>();
+      final Completer<WebServerResponseEntity> answer =
+          Completer<WebServerResponseEntity>();
+      await source.start(server, <
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/a': (WebServerRequestEntity _) {
+          asked.complete();
+          return answer.future;
+        },
+      });
+      final Future<String> body = get(binds.single.port);
+      await asked.future;
+
+      await source.restart(server);
+      answer.complete(const WebServerResponseEntity(body: 'late'));
+
+      expect(await body, 'late');
     });
 
     test('binds nothing for a server that never started or has '
