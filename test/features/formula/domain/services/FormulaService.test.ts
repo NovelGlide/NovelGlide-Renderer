@@ -24,6 +24,13 @@ function readName(source: string): string {
 
 describe('FormulaService', () => {
     const drawAsync = jest.fn();
+    function buildDrawings(sources: readonly string[]): Map<string, FormulaDrawingEntity | null> {
+        return new Map(sources.map((source) => [
+            source,
+            readName(source) === 'bad' ? null : new FormulaDrawingEntity(readName(source), 1, 1, 0, null),
+        ]));
+    }
+
     let sendErrorText: (text: string) => void;
     let service: FormulaService;
 
@@ -37,8 +44,7 @@ describe('FormulaService', () => {
 
     beforeEach(() => {
         drawAsync.mockReset();
-        drawAsync.mockImplementation(async (sources: string[]) => sources
-            .map((source) => (readName(source) === 'bad' ? null : new FormulaDrawingEntity(readName(source), 1, 1, 0, null))));
+        drawAsync.mockImplementation(async (sources: string[]) => buildDrawings(sources));
         const documentRepository = new FormulaDocumentRepositoryImpl(
             new FormulaNotationDataSource(), new FormulaElementaryMathDataSource(),
         );
@@ -111,6 +117,16 @@ describe('FormulaService', () => {
         expect(listShown(await service.onSectionTextLoadedAsync(section, XHTML))).toEqual(['a']);
     });
 
+    it('a formula not reached in time shows the text, and is asked for again at the next load', async () => {
+        drawAsync.mockImplementationOnce(async (sources: string[]) => buildDrawings(sources.slice(0, 1)));
+        sendErrorText('no');
+        const section = buildSection(buildFormula('a') + buildFormula('b'));
+
+        expect(listShown(await service.onSectionTextLoadedAsync(section, XHTML))).toEqual(['a', 'text:no']);
+        expect(listShown(await service.onSectionTextLoadedAsync(section, XHTML))).toEqual(['a', 'b']);
+        expect(drawAsync.mock.calls[1][0].map(readName)).toEqual(['b']);
+    });
+
     it('keeps the 1000 drawings used last', async () => {
         const names = Array.from({ length: 1000 }, (_, i) => `n${i}`);
         await service.onSectionTextLoadedAsync(buildSection(names.map((name) => buildFormula(name)).join('')), XHTML);
@@ -134,7 +150,10 @@ describe('FormulaService', () => {
         beforeEach(() => {
             // jsdom has no computed style for MathML.
             jest.spyOn(window, 'getComputedStyle')
-                .mockReturnValue({ color: 'red', backgroundColor: 'rgba(0, 0, 0, 0)' } as CSSStyleDeclaration);
+                .mockImplementation((element) => ({
+                    color: element.getAttribute('class') === 'r' ? 'red' : 'black',
+                    backgroundColor: 'rgba(0, 0, 0, 0)',
+                }) as CSSStyleDeclaration);
             document.body.innerHTML = '<math class="reader-formula"><mi class="r">a</mi></math>'
                 + '<math class="reader-formula"><mi class="r">bad</mi></math>'
                 + '<math class="reader-formula"><mi>c</mi></math>';

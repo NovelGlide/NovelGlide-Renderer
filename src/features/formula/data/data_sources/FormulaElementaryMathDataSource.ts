@@ -1,5 +1,5 @@
 import { FormulaColumnAlignEnum } from '../../domain/entities/FormulaColumnAlignEnum';
-import type { FormulaColumnRow } from '../../types/FormulaColumnRow';
+import { FormulaColumnRowEntity } from '../../domain/entities/FormulaColumnRowEntity';
 
 const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
 
@@ -16,8 +16,11 @@ const ALIGN_FIRST_ROW = 'baseline 1';
 const LINE_OFFSET = '-0.32em';
 const TOP_LINE_OFFSET = '-0.71em';
 
-/** What a line of the second kind is marked with, until its row is built. */
-const TOP_LINE_ATTRIBUTE = 'voffset';
+/** Marks a line of the second kind: how many of the dividend row's first cells it leaves free. */
+const TOP_LINE_ATTRIBUTE = 'data-free-cells';
+
+/** The most columns a number in a book can ask for: it may be any number. */
+const MAX_COLUMNS = 200;
 
 /**
  * The room above and under a row. MathJax gives every row a letter's height,
@@ -50,6 +53,7 @@ const LINE_CHARACTER = '\u203e';
 export class FormulaElementaryMathDataSource {
     /** Rewrites every column calculation under [root], a copy of a formula. */
     writeAsTables(root: Element): void {
+        this._passLookOn(root);
         // From the inside out: a stack may stand in a cell of another.
         for (const element of Array.from(root.querySelectorAll('mstack, mlongdiv')).reverse()) {
             element.replaceWith(element.localName === 'mlongdiv'
@@ -64,16 +68,24 @@ export class FormulaElementaryMathDataSource {
      */
     private _buildTable(stack: Element, children: readonly Element[]): Element {
         const merged = this._mergeCarries(this._listRows(children, stack, 0));
-        const rows = stack.localName === 'mstack' ? this._moveOperators(merged) : merged;
-        const before = Math.max(0, ...rows.map((row) => row.cellsBefore ?? 0));
-        const after = Math.max(0, ...rows
+        const rows = stack.localName === 'mstack'
+            ? this._moveOperators(merged)
+            : this._placeTopLine(merged);
+        const columnsBefore = Math.max(0, ...rows.map((row) => row.cellsBefore ?? 0));
+        const columnsAfter = Math.max(0, ...rows
             .map((row) => row.cells.length - (row.cellsBefore ?? 0)));
 
         const table = this._create('mtable', rows.map((row) => {
             const cells = row.cellsBefore === null
-                ? Array.from({ length: before + after }, () => this._buildLineCell(LINE_OFFSET))
+                ? Array.from(
+                    { length: columnsBefore + columnsAfter },
+                    () => this._buildLineCell(LINE_OFFSET),
+                )
                 : [
-                    ...Array.from({ length: before - row.cellsBefore }, () => this._create('mtd')),
+                    ...Array.from(
+                        { length: columnsBefore - row.cellsBefore },
+                        () => this._create('mtd'),
+                    ),
                     ...row.cells,
                 ];
             const tr = this._create('mtr', cells);
@@ -86,6 +98,26 @@ export class FormulaElementaryMathDataSource {
         this._copyLook(stack, table);
         this._joinLines(table);
         return table;
+    }
+
+    /** Gives the children of a group its colours and sizes, as the group gets no row. */
+    private _passLookOn(root: Element): void {
+        // From the outside in: a group may stand in another.
+        for (const group of Array.from(root.querySelectorAll('msgroup'))) {
+            Array.from(group.children).forEach((child) => LOOK_ATTRIBUTES
+                .filter((name) => group.hasAttribute(name) && !child.hasAttribute(name))
+                .forEach((name) => child.setAttribute(name, group.getAttribute(name) ?? '')));
+        }
+    }
+
+    /** [rows] of a division, with the line on top of the dividend over the dividend's cells. */
+    private _placeTopLine(rows: readonly FormulaColumnRowEntity[]): FormulaColumnRowEntity[] {
+        return rows.map((row, index) => {
+            const freeCells = row.source?.getAttribute(TOP_LINE_ATTRIBUTE);
+            return freeCells === null || freeCells === undefined
+                ? row
+                : row.replaceCells(row.cells, rows[index + 1].cellsBefore! - Number(freeCells));
+        });
     }
 
     /**
@@ -124,25 +156,49 @@ export class FormulaElementaryMathDataSource {
      * A line that reached the operator still does. A division keeps its signs
      * by their numbers.
      */
-    private _moveOperators(rows: readonly FormulaColumnRow[]): FormulaColumnRow[] {
-        const rooms = rows.map((row, index) => (
-            this._startsWithOperator(rows, index) ? this._measureOperatorRoom(rows, index) : 0
+    private _moveOperators(
+        unmovedRows: readonly FormulaColumnRowEntity[],
+    ): FormulaColumnRowEntity[] {
+        const operatorIndexes = [...unmovedRows.keys()]
+            .filter((index) => this._startsWithOperator(unmovedRows, index));
+        const rows = unmovedRows.map((row, index) => (
+            operatorIndexes.includes(index) ? this._removeRoomAfterOperator(row) : row
+        ));
+        const rooms = rows.map((_, index) => (
+            operatorIndexes.includes(index) ? this._measureOperatorRoom(rows, index) : 0
         ));
         return rows.map((row, index) => {
             if (row.lineSpacings === null) {
                 return this._widenRow(row, 1, rooms[index], () => this._create('mtd'));
             }
-            const operator = rooms.findLastIndex((room, above) => above < index && room > 0);
-            const isUnderOperator = operator >= 0 && row.cellsBefore !== null
-                && row.cellsBefore >= rows[operator].cellsBefore!;
-            return isUnderOperator
-                ? this._widenRow(row, 0, rooms[operator], () => this._buildLineCell(LINE_OFFSET))
-                : row;
+            const operatorIndex = operatorIndexes.filter((above) => above < index).pop();
+            if (operatorIndex === undefined || row.cellsBefore === null
+                || row.cellsBefore < unmovedRows[operatorIndex].cellsBefore!) {
+                return row;
+            }
+            const operatorColumn = rows[operatorIndex].cellsBefore! + rooms[operatorIndex];
+            return this._widenRow(
+                row,
+                0,
+                Math.max(0, operatorColumn - row.cellsBefore),
+                () => this._buildLineCell(LINE_OFFSET),
+            );
         });
     }
 
+    /** [row] without the empty cells a book puts between its operator and its number. */
+    private _removeRoomAfterOperator(row: FormulaColumnRowEntity): FormulaColumnRowEntity {
+        const room = row.cells.slice(1).findIndex((cell) => cell.firstChild !== null);
+        return room > 0
+            ? row.replaceCells(
+                [row.cells[0], ...row.cells.slice(room + 1)],
+                row.cellsBefore! - room,
+            )
+            : row;
+    }
+
     /** How many columns the operator of the row at [index] has to move to the left. */
-    private _measureOperatorRoom(rows: readonly FormulaColumnRow[], index: number): number {
+    private _measureOperatorRoom(rows: readonly FormulaColumnRowEntity[], index: number): number {
         const digitsBefore = this._listNumberRows(rows, index)
             .map((row) => row.cellsBefore! - (this._isOperatorFirst(row) ? 1 : 0));
         return Math.max(...digitsBefore) + 1 - rows[index].cellsBefore!;
@@ -150,27 +206,26 @@ export class FormulaElementaryMathDataSource {
 
     /** [row] with [count] cells more, before the cell at [start]. */
     private _widenRow(
-        row: FormulaColumnRow,
+        row: FormulaColumnRowEntity,
         start: number,
         count: number,
         createCell: () => Element,
-    ): FormulaColumnRow {
-        return count === 0 ? row : {
-            ...row,
-            cells: [
-                ...row.cells.slice(0, start),
-                ...Array.from({ length: count }, createCell),
-                ...row.cells.slice(start),
-            ],
-            cellsBefore: row.cellsBefore! + count,
-        };
+    ): FormulaColumnRowEntity {
+        return count === 0 ? row : row.replaceCells([
+            ...row.cells.slice(0, start),
+            ...Array.from({ length: count }, createCell),
+            ...row.cells.slice(start),
+        ], row.cellsBefore! + count);
     }
 
     /** The rows of numbers between the lines above and below the row at [index]. */
-    private _listNumberRows(rows: readonly FormulaColumnRow[], index: number): FormulaColumnRow[] {
-        const above = rows.slice(0, index).reverse();
-        const below = rows.slice(index);
-        return [above, below].flatMap((side) => {
+    private _listNumberRows(
+        rows: readonly FormulaColumnRowEntity[],
+        index: number,
+    ): FormulaColumnRowEntity[] {
+        const rowsAbove = rows.slice(0, index).reverse();
+        const rowsBelow = rows.slice(index);
+        return [rowsAbove, rowsBelow].flatMap((side) => {
             const end = side.findIndex(({ lineSpacings }) => lineSpacings !== null);
             return side.slice(0, end < 0 ? side.length : end);
         }).filter(({ carries }) => carries === null);
@@ -180,21 +235,21 @@ export class FormulaElementaryMathDataSource {
      * Whether the row at [index] starts with what it does to the number above
      * it. On the first row, or under a line, a sign is the number's own.
      */
-    private _startsWithOperator(rows: readonly FormulaColumnRow[], index: number): boolean {
-        const above = rows.slice(0, index).reverse().find(({ carries }) => carries === null);
-        return above?.lineSpacings === null
+    private _startsWithOperator(rows: readonly FormulaColumnRowEntity[], index: number): boolean {
+        const previousRow = rows.slice(0, index).reverse().find(({ carries }) => carries === null);
+        return previousRow?.lineSpacings === null
             // Lined up on the left, it stands at the edge already.
             && rows[index].cellsBefore! > 0
             && this._isOperatorFirst(rows[index]);
     }
 
-    private _isOperatorFirst({ carries, cells }: FormulaColumnRow): boolean {
+    private _isOperatorFirst({ carries, cells }: FormulaColumnRowEntity): boolean {
         return carries === null && cells[0]?.firstElementChild?.localName === 'mo'
             && cells.length > 1;
     }
 
     /** The room between each of [rows] and the next. */
-    private _listRowSpacings(rows: readonly FormulaColumnRow[]): string[] {
+    private _listRowSpacings(rows: readonly FormulaColumnRowEntity[]): string[] {
         return rows.slice(0, -1).map((row, index) => (
             rows[index + 1].lineSpacings?.[0] ?? row.lineSpacings?.[1] ?? ROW_SPACING
         ));
@@ -205,23 +260,23 @@ export class FormulaElementaryMathDataSource {
         elements: readonly Element[],
         stack: Element,
         position: number,
-    ): FormulaColumnRow[] {
+    ): FormulaColumnRowEntity[] {
         return elements.flatMap((element) => {
-            const own = position + this._readInteger(element, 'position');
+            const ownPosition = this._limit(position + this._readInteger(element, 'position'));
             switch (element.localName) {
             case 'msgroup': {
                 const shift = this._readInteger(element, 'shift');
                 return Array.from(element.children)
                     .flatMap((child, index) => (
-                        this._listRows([child], stack, own + index * shift)
+                        this._listRows([child], stack, this._limit(ownPosition + index * shift))
                     ));
             }
             case 'msline':
-                return [this._buildLine(element, stack, own)];
+                return [this._buildLine(element, stack, ownPosition)];
             case 'mscarries':
-                return [this._buildCarries(element, stack, own)];
+                return [this._buildCarries(element, stack, ownPosition)];
             case 'msrow':
-                return [this._buildRow(element, Array.from(element.children), stack, own)];
+                return [this._buildRow(element, Array.from(element.children), stack, ownPosition)];
             default:
                 return [this._buildRow(element, [element], stack, position)];
             }
@@ -233,7 +288,7 @@ export class FormulaElementaryMathDataSource {
         items: readonly Element[],
         stack: Element,
         position: number,
-    ): FormulaColumnRow {
+    ): FormulaColumnRowEntity {
         const decimalPoint = stack.closest('[decimalpoint]')?.getAttribute('decimalpoint') ?? '.';
         const cells: Element[] = [];
         // Where the first number has its decimal point, or ends without one.
@@ -247,33 +302,36 @@ export class FormulaElementaryMathDataSource {
                     this._buildDigitCell(item, digit, index === point)
                 )));
             } else {
-                cells.push(this._create('mtd', [item.cloneNode(true)]));
+                // `none` is an empty column.
+                cells.push(this._create(
+                    'mtd', item.localName === 'none' ? [] : [item.cloneNode(true)],
+                ));
             }
         }
-        return {
-            source: source === items[0] ? null : source,
+        return new FormulaColumnRowEntity(
+            source === items[0] ? null : source,
             cells,
-            carries: null,
-            lineSpacings: null,
-            cellsBefore: position + this._countCellsBefore(
+            position + this._countCellsBefore(
                 this._readAlign(stack), cells.length, pointAt ?? cells.length,
             ),
-        };
+        );
     }
 
     /** A line of `length` columns; one as wide as the table when it names none. */
-    private _buildLine(line: Element, stack: Element, position: number): FormulaColumnRow {
+    private _buildLine(line: Element, stack: Element, position: number): FormulaColumnRowEntity {
         const length = this._readInteger(line, 'length');
-        const topOffset = line.getAttribute(TOP_LINE_ATTRIBUTE);
-        return {
-            source: line,
-            cells: Array.from({ length }, () => this._buildLineCell(topOffset ?? LINE_OFFSET)),
-            lineSpacings: topOffset === null ? LINE_SPACINGS : TOP_LINE_SPACINGS,
-            carries: null,
-            cellsBefore: length === 0
+        const isOnTop = line.hasAttribute(TOP_LINE_ATTRIBUTE);
+        return new FormulaColumnRowEntity(
+            line,
+            Array.from({ length }, () => (
+                this._buildLineCell(isOnTop ? TOP_LINE_OFFSET : LINE_OFFSET)
+            )),
+            length === 0
                 ? null
                 : position + this._countCellsBefore(this._readAlign(stack), length, length),
-        };
+            null,
+            isOnTop ? TOP_LINE_SPACINGS : LINE_SPACINGS,
+        );
     }
 
     /** The carries over (or beside) the digits of the next row, one per column. */
@@ -281,12 +339,12 @@ export class FormulaElementaryMathDataSource {
         carries: Element,
         stack: Element,
         position: number,
-    ): FormulaColumnRow {
+    ): FormulaColumnRowEntity {
         const items = Array.from(carries.children);
         const size = Number(carries.getAttribute('scriptsizemultiplier') ?? DEFAULT_CARRY_SIZE);
-        return {
-            source: carries,
-            cells: items.map((item) => {
+        return new FormulaColumnRowEntity(
+            carries,
+            items.map((item) => {
                 const content = item.localName === 'mscarry' ? Array.from(item.childNodes) : [item];
                 const isEmpty = item.localName === 'none'
                     || (item.localName === 'mscarry'
@@ -299,12 +357,11 @@ export class FormulaElementaryMathDataSource {
                 }
                 return cell;
             }),
-            carries: items,
-            lineSpacings: null,
-            cellsBefore: position + this._countCellsBefore(
+            position + this._countCellsBefore(
                 this._readAlign(stack), items.length, items.length,
             ),
-        };
+            items,
+        );
     }
 
     /**
@@ -312,18 +369,20 @@ export class FormulaElementaryMathDataSource {
      * done: a digit crossed out, a carry in one of its corners or beside it.
      * A carry above keeps its row, and one below gets a row under the digits.
      */
-    private _mergeCarries(rows: readonly FormulaColumnRow[]): FormulaColumnRow[] {
-        const merged: FormulaColumnRow[] = [];
-        let below: FormulaColumnRow | null = null;
+    private _mergeCarries(rows: readonly FormulaColumnRowEntity[]): FormulaColumnRowEntity[] {
+        const merged: FormulaColumnRowEntity[] = [];
+        let carriesBelow: FormulaColumnRowEntity | null = null;
         for (const [index, row] of rows.entries()) {
             const target = rows.slice(index + 1).find(({ carries }) => carries === null);
             if (row.carries === null || target === undefined) {
-                merged.push(row, ...(below === null ? [] : [below]));
-                below = null;
+                merged.push(row, ...(carriesBelow === null ? [] : [carriesBelow]));
+                carriesBelow = null;
             } else {
-                const under = { ...row, cells: this._placeCarries(row, target) };
+                const movedCarries = row.replaceCells(
+                    this._placeCarries(row, target), row.cellsBefore,
+                );
                 merged.push(...[row].filter((kept) => this._hasContent(kept)));
-                below = this._hasContent(under) ? under : below;
+                carriesBelow = this._hasContent(movedCarries) ? movedCarries : carriesBelow;
             }
         }
         return merged;
@@ -334,23 +393,26 @@ export class FormulaElementaryMathDataSource {
      * moves the carries that don't stand above their digit: to the side of it,
      * or to the cells returned, one per carry, for the row below.
      */
-    private _placeCarries(row: FormulaColumnRow, target: FormulaColumnRow): Element[] {
+    private _placeCarries(
+        row: FormulaColumnRowEntity,
+        target: FormulaColumnRowEntity,
+    ): Element[] {
         return row.cells.map((cell, column) => {
             const carry = row.carries![column];
             const digit = target.cells[column - row.cellsBefore! + (target.cellsBefore ?? 0)];
-            const under = this._create('mtd');
+            const cellBelow = this._create('mtd');
             this._crossOut(digit, this._readCarryAttribute(carry, 'crossout'));
             const location = this._readCarryAttribute(carry, 'location') ?? 'n';
             if (location === 's') {
-                under.append(...Array.from(cell.childNodes));
+                cellBelow.append(...Array.from(cell.childNodes));
             } else if (location !== 'n' && digit !== undefined && cell.firstChild !== null) {
                 this._placeBeside(digit, cell, location);
             }
-            return under;
+            return cellBelow;
         });
     }
 
-    private _hasContent(row: FormulaColumnRow): boolean {
+    private _hasContent(row: FormulaColumnRowEntity): boolean {
         return row.cells.some((cell) => cell.firstChild !== null);
     }
 
@@ -463,7 +525,7 @@ export class FormulaElementaryMathDataSource {
         case 'righttop':
             return [
                 quotient,
-                this._createTopLine(length),
+                this._createTopLine(length, 0),
                 this._createRow([
                     dividend,
                     // It stands where the quotient above has its point and decimals.
@@ -474,13 +536,13 @@ export class FormulaElementaryMathDataSource {
         case 'stackedleftlinetop':
             return [
                 quotient,
-                this._createTopLine(length),
+                this._createTopLine(length, 1),
                 this._createRow([this._enclose(oneCell, 'bottom right'), dividend]),
             ];
         default:
             return [
                 quotient,
-                this._createTopLine(length + 1),
+                this._createTopLine(length + 1, 1),
                 this._createRow([
                     oneCell,
                     // Its top at the start of the line.
@@ -537,11 +599,11 @@ export class FormulaElementaryMathDataSource {
         });
     }
 
-    /** The line on top of a dividend: [length] columns. */
-    private _createTopLine(length: number): Element {
+    /** The line on top of a dividend: [length] columns, past [freeCells] of its row. */
+    private _createTopLine(length: number, freeCells: number): Element {
         const line = this._create('msline');
         line.setAttribute('length', `${length}`);
-        line.setAttribute(TOP_LINE_ATTRIBUTE, TOP_LINE_OFFSET);
+        line.setAttribute(TOP_LINE_ATTRIBUTE, `${freeCells}`);
         return line;
     }
 
@@ -607,7 +669,11 @@ export class FormulaElementaryMathDataSource {
     }
 
     private _readInteger(element: Element, name: string): number {
-        return Number.parseInt(element.getAttribute(name) ?? '', 10) || 0;
+        return this._limit(Number.parseInt(element.getAttribute(name) ?? '', 10) || 0);
+    }
+
+    private _limit(columns: number): number {
+        return Math.max(-MAX_COLUMNS, Math.min(MAX_COLUMNS, columns));
     }
 
     private _copyLook(from: Element | null, to: Element): void {

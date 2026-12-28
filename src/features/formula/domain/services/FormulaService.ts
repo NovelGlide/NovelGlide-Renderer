@@ -81,7 +81,10 @@ export class FormulaService implements FoliateSectionTextListener {
         });
     }
 
-    /** The drawing of each of [sources], drawing those not kept; none for one it can't draw. */
+    /**
+     * The drawing of each of [sources], drawing those not kept; null for one
+     * that can't be drawn. One missing here is asked for again at the next load.
+     */
     private async _findDrawingsAsync(
         sources: ReadonlySet<string>,
     ): Promise<Map<string, FormulaDrawingEntity | null>> {
@@ -98,9 +101,8 @@ export class FormulaService implements FoliateSectionTextListener {
         if (missing.length > 0) {
             try {
                 const drawings = await this._formulaRenderingRepository.drawAsync(missing);
-                missing.forEach((source, index) => found.set(source, drawings[index]));
+                drawings.forEach((drawing, source) => found.set(source, drawing));
             } catch (error: unknown) {
-                // Not kept, so the next load of the section tries again.
                 console.error('[Formula] no formula could be drawn', error);
             }
         }

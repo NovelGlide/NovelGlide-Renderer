@@ -22,13 +22,13 @@ describe('FormulaDocumentRepositoryImpl', () => {
         expect(repository.parseDocument('<p>a<br>b', XHTML)).toBeNull();
     });
 
-    it('findFormulas: every math that holds an element, and none of another namespace', () => {
+    it('findFormulas: every math that holds something, and none of another namespace', () => {
         const doc = parse(
             `<math xmlns="${MATHML}" id="a"><mi>x</mi></math><math xmlns="${MATHML}"/>`
-            + `<math xmlns="${MATHML}"> </math><math id="html"><i>x</i></math><m:math id="b"><m:mi>y</m:mi></m:math>`,
+            + `<math xmlns="${MATHML}"> </math><math xmlns="${MATHML}" id="text">1/2</math><math id="html"><i>x</i></math><m:math id="b"><m:mi>y</m:mi></m:math>`,
         );
 
-        expect(repository.findFormulas(doc).map((formula) => formula.id)).toEqual(['a', 'b']);
+        expect(repository.findFormulas(doc).map((formula) => formula.id)).toEqual(['a', 'text', 'b']);
     });
 
     // A WebKit section is read as HTML, which knows no prefixes (CLAUDE.md #17).
@@ -128,14 +128,27 @@ describe('FormulaDocumentRepositoryImpl', () => {
             jest.restoreAllMocks();
         });
 
-        it('findStyledFormulas: the drawn ones with a class, id or style on a part', () => {
-            const formulas = load('<math class="reader-formula" id="a"><mi>x</mi></math>'
-                + '<math class="reader-formula" id="b"><mi class="r">x</mi></math>'
-                + '<math class="reader-formula" id="c"><mi id="r">x</mi></math>'
-                + '<math class="reader-formula" id="d"><mi style="color: red">x</mi></math>'
-                + '<math id="e"><mi class="r">x</mi></math>');
+        it('findStyledFormulas: the drawn ones with a background, or a part of another colour', () => {
+            const formulas = load('<math class="reader-formula" id="a"><mrow><mi class="x">x</mi></mrow></math>'
+                + '<math class="reader-formula" id="b"><mrow><mi class="r">x</mi></mrow></math>'
+                + '<math class="reader-formula" id="c"><mi id="bg">x</mi></math>'
+                + '<math class="reader-formula" id="d"><mi>x</mi></math>'
+                + '<math id="e"><mi class="r">x</mi></math>', { r: 'red', bg: 'yellow', d: 'yellow' });
 
             expect(formulas.map((formula) => formula.id)).toEqual(['b', 'c', 'd']);
+        });
+
+        it('findStyledFormulas: none in a document that is in no frame', () => {
+            const doc = new DOMParser().parseFromString('<math class="reader-formula"><mi>x</mi></math>', 'text/html');
+
+            expect(repository.findStyledFormulas(doc)).toEqual([]);
+        });
+
+        it('readSource writes the background of the formula itself', () => {
+            const [formula] = load('<math class="reader-formula" id="bg"><mi>x</mi></math>', { bg: 'rgb(255, 255, 0)' });
+
+            expect(repository.readSource(formula))
+                .toBe(`<math xmlns="${MATHML}" mathbackground="rgb(255, 255, 0)"><mi>x</mi></math>`);
         });
 
         it('readSource writes the colours of its parts, where one differs from what is around it', () => {

@@ -24,6 +24,26 @@ describe('FormulaNotationDataSource', () => {
             .toBe('<mi>b</mi>');
     });
 
+    it.each(['MathML-Presentation', 'application/mathml-presentation+xml'])('semantics that leads with the meaning shows the form noted as %s', (encoding) => {
+        const presentation = `<annotation-xml encoding="${encoding}"><mi>x</mi><mn>2</mn></annotation-xml>`;
+
+        expect(rewrite(`<semantics><apply><ci>x</ci></apply>${presentation}</semantics>`))
+            .toBe('<semantics><mrow><mi>x</mi><mn>2</mn></mrow></semantics>');
+        expect(rewrite(`<semantics><mi>y</mi>${presentation}</semantics>`)).toBe('<semantics><mi>y</mi></semantics>');
+    });
+
+    it('semantics with the meaning alone, or empty, stays for MathJax to refuse', () => {
+        expect(rewrite('<semantics><ci>x</ci></semantics><semantics/>')).toBe('<semantics><ci>x</ci></semantics><semantics/>');
+    });
+
+    it('a table takes no share of the page\'s width', () => {
+        expect(rewrite('<mtable width="100%"/><mtable width="5em"/>')).toBe('<mtable/><mtable width="5em"/>');
+    });
+
+    it('CDATA is plain text', () => {
+        expect(rewrite('<![CDATA[a]]><mtext>b<![CDATA[<c>]]></mtext>')).toBe('a<mtext>b&lt;c&gt;</mtext>');
+    });
+
     it('mglyph is its text', () => {
         expect(rewrite('<mi><mglyph src="a.png" alt="G"/></mi><mo><mglyph src="a.png"/></mo>')).toBe('<mi>G</mi><mo></mo>');
     });

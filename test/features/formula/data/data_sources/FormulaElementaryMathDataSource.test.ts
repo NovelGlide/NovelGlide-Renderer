@@ -81,6 +81,29 @@ describe('FormulaElementaryMathDataSource', () => {
         expect(rewriteRows(buildSum(2))[2]).toBe('~|~|_|_');
     });
 
+    it('a line already past the operator is not made longer', () => {
+        expect(rewriteRows(
+            '<mstack><mn>99</mn><msrow><mo>+</mo><mn>234</mn></msrow><msrow><mo>+</mo><mn>1</mn></msrow>'
+            + '<msline length="4"/><mn>334</mn></mstack>',
+        )).toEqual(['~|~|9|9', '+|2|3|4', '+|~|~|1', '_|_|_|_', '~|3|3|4']);
+    });
+
+    it('none is an empty column, which counts for no number after an operator', () => {
+        expect(rewriteRows('<mstack><msrow><mn>1</mn><none/><mn>2</mn></msrow><msline/></mstack>')[0]).toBe('1|~|2');
+        expect(rewriteRows(
+            '<mstack><mn>35</mn><msrow><mo>+</mo><none/><none/><mn>7</mn></msrow><msline length="4"/><mn>42</mn></mstack>',
+        )).toEqual(['~|~|3|5', '~|+|~|7', '_|_|_|_', '~|~|4|2']);
+        // The first row's sign is where the book puts it.
+        expect(rewriteRows('<mstack><msrow><mo>−</mo><none/><mn>7</mn></msrow></mstack>')).toEqual(['−|~|7']);
+    });
+
+    it('a number of columns past any a page can show is cut', () => {
+        expect(rewrite('<mstack><msline length="99999999"/></mstack>').querySelectorAll('mtd')).toHaveLength(200);
+        expect(rewriteRows(
+            '<mstack><msgroup position="150" shift="-900000"><mn>1</mn><mn>2</mn></msgroup><mn>3</mn></mstack>',
+        ).map((row) => row.split('|').length)).toEqual([1, 201, 151]);
+    });
+
     it('a sign stays next to its number: on the first row, under a line, inside a row and on its own', () => {
         expect(rewriteRows(
             '<mstack><msrow><mo>−</mo><mn>5</mn></msrow><msrow><mi>x</mi><mo>−</mo><mn>21</mn></msrow>'
@@ -126,6 +149,17 @@ describe('FormulaElementaryMathDataSource', () => {
         // After a column of another width, or none, it keeps its own part.
         expect(readSizes('<mstack><msrow><mi>x</mi><mn>.2</mn></msrow><msline/></mstack>')).toEqual(['0.67em', '0.67em', '0.67em']);
         expect(readSizes('<mstack><mn>.2</mn><msline/></mstack>')).toEqual(['0.67em', '0.67em']);
+    });
+
+    it('the line of a division covers a dividend with a decimal point, and no more', () => {
+        const buildRows = (style: string) => rewriteRows(
+            `<mlongdiv longdivstyle="${style}"><mn>3</mn><mn>1.4</mn><mn>4.25</mn></mlongdiv>`,
+        );
+
+        // The part over the point is drawn with the one before it.
+        expect(buildRows('lefttop')).toEqual(['~|~|1|.|4', '~|_|_|~|_|_', '3|)|4|.|2|5']);
+        expect(buildRows('stackedleftlinetop')).toEqual(['~|1|.|4', '~|_|~|_|_', '3|4|.|2|5']);
+        expect(buildRows('righttop')).toEqual(['1|.|4', '_|~|_|_', '4|.|2|5|3|~|~']);
     });
 
     it('the line of a division lies on the dividend, and starts at the top of the bracket', () => {
@@ -258,6 +292,14 @@ describe('FormulaElementaryMathDataSource', () => {
 
         expect(root.querySelector('mstack')).toBeNull();
         expect(readRows(root.querySelector('mtable mtable')!)).toEqual(['1|2']);
+    });
+
+    it('a group hands its colours and sizes to what it holds, where that has none', () => {
+        const root = rewrite('<mstack><msgroup mathcolor="red" class="g"><mn>1</mn><msgroup mathsize="big"><mn mathcolor="blue">2</mn></msgroup></msgroup></mstack>');
+
+        expect(Array.from(root.querySelectorAll('mn'))
+            .map((digit) => ['mathcolor', 'mathsize', 'class'].map((name) => digit.getAttribute(name))))
+            .toEqual([['red', null, null], ['blue', 'big', null]]);
     });
 
     it('colours and sizes stay on the digits, the rows and the table they were on', () => {

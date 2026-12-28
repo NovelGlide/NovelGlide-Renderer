@@ -25,6 +25,7 @@ export class AppFormulaWorker {
             const { id, sources } = event.data;
             this._scope.postMessage(new FormulaDrawReplyDto(
                 id,
+                sources,
                 sources.map((source) => formulaMathJaxDataSource.drawFormula(source)),
             ));
         });

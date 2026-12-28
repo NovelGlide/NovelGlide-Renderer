@@ -13,7 +13,10 @@ describe('FormulaRenderingRepositoryImpl', () => {
         repository = new FormulaRenderingRepositoryImpl();
     });
 
-    afterEach(() => FakeWorker.uninstall());
+    afterEach(() => {
+        FakeWorker.uninstall();
+        jest.restoreAllMocks();
+    });
 
     it('starts the worker with the first formula, and keeps it for the next', () => {
         expect(FakeWorker.started).toHaveLength(0);
@@ -28,34 +31,79 @@ describe('FormulaRenderingRepositoryImpl', () => {
         ]);
     });
 
-    it('gives each request the reply with its id, whichever comes first', async () => {
+    it('gives each draw the replies to its requests, whichever comes first', async () => {
         const first = repository.drawAsync(['a']);
         const second = repository.drawAsync(['b', 'c']);
         const [worker] = FakeWorker.started;
 
-        worker.reply({ id: 2, drawings: [null, DRAWING] });
-        worker.reply({ id: 9, drawings: [] });
-        worker.reply({ id: 1, drawings: [DRAWING] });
+        worker.reply({ id: 2, sources: ['b', 'c'], drawings: [null, DRAWING] });
+        worker.reply({ id: 9, sources: ['x'], drawings: [null] });
+        worker.reply({ id: 1, sources: ['a'], drawings: [DRAWING] });
 
-        expect(await first).toEqual([DRAWING]);
-        expect(await second).toEqual([null, DRAWING]);
+        expect([...await first]).toEqual([['a', DRAWING]]);
+        expect([...await second]).toEqual([['b', null], ['c', DRAWING]]);
     });
 
-    it('a worker that fails rejects all it was asked, and the next request starts a new one', async () => {
-        const first = repository.drawAsync(['a']);
+    it('asks for 25 at a time, and gives them back together', async () => {
+        const sources = Array.from({ length: 51 }, (_, index) => `${index}`);
+        const draw = repository.drawAsync(sources);
+        const [worker] = FakeWorker.started;
+        const requests = worker.postMessage.mock.calls.map(([request]) => request);
+
+        expect(requests.map((request) => request.sources))
+            .toEqual([sources.slice(0, 25), sources.slice(25, 50), sources.slice(50)]);
+        requests.forEach((request) => worker.reply({ ...request, drawings: request.sources.map(() => DRAWING) }));
+        expect([...(await draw).keys()]).toEqual(sources);
+    });
+
+    it('a worker that fails ends every draw with what it has, and the next one starts a new worker', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const sources = Array.from({ length: 26 }, (_, index) => `${index}`);
+        const first = repository.drawAsync(sources);
         const second = repository.drawAsync(['b']);
         const [failed] = FakeWorker.started;
 
+        failed.reply({ id: 2, sources: ['25'], drawings: [DRAWING] });
         failed.fail('no such file');
 
-        await expect(first).rejects.toThrow('The formula worker failed: no such file');
-        await expect(second).rejects.toThrow('The formula worker failed: no such file');
+        expect([...await first]).toEqual([['25', DRAWING]]);
+        expect([...await second]).toEqual([]);
         expect(failed.terminate).toHaveBeenCalledTimes(1);
+        expect(error.mock.calls).toEqual([['[Formula] the worker stopped: no such file']]);
 
         const third = repository.drawAsync(['c']);
         expect(FakeWorker.started).toHaveLength(2);
-        FakeWorker.started[1].reply({ id: 3, drawings: [DRAWING] });
-        expect(await third).toEqual([DRAWING]);
+        FakeWorker.started[1].reply({ id: 4, sources: ['c'], drawings: [DRAWING] });
+        expect([...await third]).toEqual([['c', DRAWING]]);
+    });
+
+    describe('the time a chapter waits', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        it('is 10 seconds: then it has what is drawn, and the worker is stopped', async () => {
+            const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const draw = repository.drawAsync(['a']);
+            const onDrawn = jest.fn();
+            draw.then(onDrawn, onDrawn);
+
+            await jest.advanceTimersByTimeAsync(9999);
+            expect(onDrawn).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+
+            expect(onDrawn).toHaveBeenCalledWith(new Map());
+            expect(FakeWorker.started[0].terminate).toHaveBeenCalledTimes(1);
+            expect(error.mock.calls).toEqual([['[Formula] the worker stopped: it took too long']]);
+        });
+
+        it('ends with the last reply: the worker goes on', async () => {
+            const draw = repository.drawAsync(['a']);
+            FakeWorker.started[0].reply({ id: 1, sources: ['a'], drawings: [null] });
+            await draw;
+            await jest.advanceTimersByTimeAsync(20000);
+
+            expect(FakeWorker.started[0].terminate).not.toHaveBeenCalled();
+        });
     });
 
     it('a worker that can\'t be started rejects', async () => {

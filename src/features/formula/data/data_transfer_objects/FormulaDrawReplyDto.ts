@@ -7,6 +7,8 @@ import type { FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingE
 export class FormulaDrawReplyDto {
     constructor(
         readonly id: number,
+        /** What the request named, in the order of [drawings]. */
+        readonly sources: readonly string[],
         readonly drawings: readonly (FormulaDrawingEntity | null)[],
     ) {}
 }

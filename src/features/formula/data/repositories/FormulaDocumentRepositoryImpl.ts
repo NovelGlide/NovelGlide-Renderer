@@ -15,9 +15,6 @@ const PAGE_ATTRIBUTES = ['class', 'style', 'mathsize'];
 /** The variables a drawing sets, at the end of an element's style. */
 const DRAWING_VARIABLES = /(?:; )?--reader-formula-image:[^]*$/;
 
-/** An element inside a formula that a stylesheet, or a style of its own, may colour. */
-const STYLED_SELECTOR = '[class], [id], [style]';
-
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
 /** The units of a drawn text's `svg` in one `em`. */
@@ -51,12 +48,13 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
 
     findStyledFormulas(doc: Document): Element[] {
         return Array.from(doc.querySelectorAll(BOOK_TEXT_DRAWN_FORMULA_SELECTOR))
-            .filter((formula) => formula.querySelector(STYLED_SELECTOR) !== null);
+            .filter((formula) => this._isColored(formula));
     }
 
     findFormulas(doc: Document): Element[] {
         return Array.from(doc.getElementsByTagNameNS(MATHML_NAMESPACE, 'math'))
-            .filter((formula) => formula.childElementCount > 0);
+            .filter((formula) => formula.childElementCount > 0
+                || (formula.textContent ?? '').trim() !== '');
     }
 
     readSource(formula: Element): string {
@@ -120,6 +118,20 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
         return new XMLSerializer().serializeToString(doc);
     }
 
+    /** Whether [formula], in the reader, has a part of another colour than what is around it. */
+    private _isColored(formula: Element): boolean {
+        const view = formula.ownerDocument.defaultView;
+        if (view === null) {
+            return false;
+        }
+        const { color, backgroundColor } = view.getComputedStyle(formula);
+        return backgroundColor !== TRANSPARENT
+            || Array.from(formula.querySelectorAll('*')).some((element) => {
+                const style = view.getComputedStyle(element);
+                return style.color !== color || style.backgroundColor !== TRANSPARENT;
+            });
+    }
+
     private _buildUrl(svg: string | null): string {
         return svg === null ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     }
@@ -133,8 +145,12 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
         if (view === null) {
             return;
         }
-        const copies = Array.from(copy.querySelectorAll(STYLED_SELECTOR));
-        Array.from(formula.querySelectorAll(STYLED_SELECTOR)).forEach((element, index) => {
+        const { backgroundColor: ownBackground } = view.getComputedStyle(formula);
+        if (ownBackground !== TRANSPARENT) {
+            copy.setAttribute('mathbackground', ownBackground);
+        }
+        const copies = Array.from(copy.querySelectorAll('*'));
+        Array.from(formula.querySelectorAll('*')).forEach((element, index) => {
             const { color, backgroundColor } = view.getComputedStyle(element);
             if (color !== view.getComputedStyle(element.parentElement!).color) {
                 copies[index].setAttribute('mathcolor', color);

@@ -9,8 +9,8 @@ export interface FormulaDocumentRepository {
     findFormulas(doc: Document): Element[];
 
     /**
-     * The drawn formulas of [doc], a document in the reader, with a part that
-     * the book's stylesheets may give a colour.
+     * The drawn formulas of [doc], a document in the reader, with a
+     * background, or a part of another colour than the rest.
      */
     findStyledFormulas(doc: Document): Element[];
 
