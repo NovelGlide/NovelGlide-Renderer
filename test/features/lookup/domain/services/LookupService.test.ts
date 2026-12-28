@@ -104,7 +104,7 @@ function makeMinimalFoliateReaderRepository(): FakeLookupReaderRepository {
 /**
  * Patch a Range instance so `getBoundingClientRect` returns a non-zero rect.
  * jsdom has no layout engine so all ranges return a zero rect by default;
- * this makes the production null-rect bail guard in `_paintHighlightAndSendWordTappedAsync` pass.
+ * this makes the production null-rect bail guard in `_lookUpWordAsync` pass.
  * `getClientRects`, which jsdom lacks, answers with no boxes, so the
  * hit-test keeps the character after the caret.
  */
@@ -152,7 +152,7 @@ function stubGlyphLayout(
 /**
  * Stub `caretRangeFromPoint` on a document so the tap handler can resolve
  * a caret. Returns a minimal collapsed Range pointing at `offset` in `textNode`.
- * Also patches `doc.createRange` so any Range built inside `_paintHighlightAndSendWordTappedAsync`
+ * Also patches `doc.createRange` so any Range built inside `_lookUpWordAsync`
  * has a non-zero `getBoundingClientRect` (jsdom has no layout engine).
  */
 function stubCaretRangeFromPoint(doc: Document, textNode: Text, offset: number): void {
@@ -1545,6 +1545,19 @@ describe('LookupService: an English word', () => {
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
     });
 
+    it('[S8] a failure while finding the sentence leaves no highlight and sends no word', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        jest.spyOn(LookupSentenceFinder.prototype, 'findSentenceAround').mockImplementationOnce(() => {
+            throw new Error('no sentence');
+        });
+        const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+        await new Promise<void>((r) => setTimeout(r, 0));
+
+        expect(overlayer.add).not.toHaveBeenCalled();
+        expect(mockSend).toHaveBeenCalledWith('onReadingAidError');
+        expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+    });
+
     it('a section with no overlayer yet still sends the word', () => {
         tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             content: (doc) => new FakeLoadedContent(doc, 0),
@@ -1594,7 +1607,7 @@ describe('LookupService: an English word', () => {
         expect(readMarkedText(overlayer)).toBe('mother-in-law');
     });
 
-    it('goes back to the tapped part when a later lookup finds the word alone', () => {
+    it('goes back to the word alone when a later lookup finds the word alone', () => {
         const { overlayer } = tapInParagraph('What have you', (p) => p.firstChild as Text, 1);
         sendExtent({ wordsAfter: 2 });
 
