@@ -22,6 +22,7 @@ import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEnt
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
+import type { ReadingAidTextStyleEntity } from '../entities/ReadingAidTextStyleEntity';
 import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum';
 
 /**
@@ -137,7 +138,7 @@ export class ReadingAidService {
     // a document left behind by a chapter change is never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
 
-    // Live base-style drag (font-size / line-height): while suspended the
+    // A live restyle (font size, line height, justification): while suspended the
     // readings are dropped so each per-tick reflow stays cheap; they are drawn
     // again when the layout settles (`handleLayoutSettled`).
     private _isSuspended: boolean = false;
@@ -413,10 +414,13 @@ export class ReadingAidService {
         const pageKey = `${activeIndex}:${page}`;
         if (this._pageKeyByDoc.get(doc) === pageKey) {
             // foliate may have laid the section out again since, as it does when
-            // a view is swapped into viewport.
-            this._reserveVerticalEdge(
-                doc, this._readingAidDocumentRepository.readWritingMode(doc),
-            );
+            // a view is swapped into viewport. That drops the reserve and moves the
+            // drawings; giving it back moves the text, so they are moved again.
+            const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
+            this._reserveVerticalEdge(doc, writingMode);
+            if (writingMode === 'vertical-rl') {
+                overlayer.redraw();
+            }
             return;
         }
         this._clearDoc(doc, overlayer);
@@ -438,10 +442,10 @@ export class ReadingAidService {
     }
 
     /**
-     * Called when the base font-size / line-height is changing live (a slider
-     * drag). Drops the readings so each per-tick reflow stays cheap (no large
-     * per-section redraw) until {@link handleLayoutSettled}. No-op while the aid
-     * is off.
+     * Called when the base font size or line height is changing live (a slider
+     * drag), or justification is turned on or off. Drops the readings so each
+     * per-tick reflow stays cheap (no large per-section redraw) until
+     * {@link handleLayoutSettled}. No-op while the aid is off.
      */
     handleBaseStyleChanging(): void {
         if (!this._isEnabled || this._isSuspended) {
@@ -986,7 +990,7 @@ export class ReadingAidService {
 
         const key = `${READING_KEY_PREFIX}${index}`;
         const drawFn = notation === ReadingAidNotationEnum.Zhuyin
-            ? this._buildZhuyinDraw()
+            ? this._buildZhuyinDraw(range, node, parentStyle, ctx.writingMode)
             : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
         ctx.overlayer.add(key, range, drawFn, {
             reading: reading.reading,
@@ -994,11 +998,6 @@ export class ReadingAidService {
             // text color (light in dark mode) and any EPUB-custom color — the SVG
             // overlay otherwise defaults to black, invisible on a dark background.
             color: parentStyle.color,
-            // Trailing letter-spacing width — lets the zhuyin column anchor from
-            // the glyph's RIGHT edge (rect.right − this), which the first CJK glyph
-            // after an English run needs (it carries leading space, so rect.left no
-            // longer marks the glyph's left edge).
-            letterSpacing: parentStyle.letterSpacing,
             writingMode: ctx.writingMode,
             baseFontSize: fontSizePx,
         });
@@ -1021,9 +1020,32 @@ export class ReadingAidService {
         this._readingAidHostRepository.sendReadingAidError();
     }
 
-    private _buildZhuyinDraw(): OverlayerDrawFn {
-        return (rects, options) => this._readingAidDrawingRepository
-            .drawZhuyinReading(rects, options);
+    /**
+     * Draws zhuyin beside the character of [node] that [range] holds, centred on its
+     * strokes. Where they are is measured on each draw, as a font that loads late or a
+     * new line break moves them without a new annotate pass. In vertical text they are
+     * in the middle of the character's box.
+     */
+    private _buildZhuyinDraw(
+        range: Range,
+        node: Text,
+        style: ReadingAidTextStyleEntity,
+        writingMode: string,
+    ): OverlayerDrawFn {
+        const isVertical = writingMode.startsWith('vertical');
+        return (_rects, options) => {
+            const glyphBox = this._readingAidDocumentRepository
+                .measureGlyphBox(range, style, isVertical);
+            if (glyphBox === null) {
+                return this._readingAidDrawingRepository.drawZhuyinReading([], options);
+            }
+            const glyphMiddle = isVertical
+                ? glyphBox.height / 2
+                : this._readingAidDocumentRepository
+                    .measureGlyphMiddle(node, style, glyphBox.height);
+            return this._readingAidDrawingRepository
+                .drawZhuyinReading([glyphBox], { ...options, glyphMiddle });
+        };
     }
 
     /**
