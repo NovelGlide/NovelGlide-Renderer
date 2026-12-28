@@ -212,7 +212,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
                 if ((previous as Element).matches('img, svg')) {
                     return previous as Element;
                 }
-            } else if (previous.length > 0 && !this._isInReading(previous)) {
+            } else if (previous.length > 0) {
                 return this._buildCharacterRange(previous, previous.length - 1);
             }
             previous = walker.previousNode();
@@ -229,8 +229,8 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     }
 
     /**
-     * The first character after [range] in whichever element, leaving out white space and
-     * the book's own readings; null when there is none.
+     * The first character after [range] in whichever element, leaving out white space; null
+     * when there is none.
      */
     private _findCharacterAfter(range: Range): Range | null {
         const walker = this._createWalker(range.endContainer, NodeFilter.SHOW_TEXT);
@@ -238,7 +238,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         let start = range.endOffset;
         while (node !== null) {
             const spaceLength = node.data.slice(start).search(/\S/);
-            if (spaceLength !== -1 && !this._isInReading(node)) {
+            if (spaceLength !== -1) {
                 return this._buildCharacterRange(node, start + spaceLength);
             }
             // SHOW_TEXT hands the walker text nodes only.
@@ -263,11 +263,6 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
     /** The book's own ruby [node] is in; null when it's in none. */
     private _findRuby(node: Node): Element | null {
         return node.parentElement!.closest('ruby');
-    }
-
-    /** Whether [node] is in a reading of the book's own. */
-    private _isInReading(node: Text): boolean {
-        return node.parentElement!.closest('rt, rp') !== null;
     }
 
     private _buildCharacterRange(node: Text, offset: number): Range {
