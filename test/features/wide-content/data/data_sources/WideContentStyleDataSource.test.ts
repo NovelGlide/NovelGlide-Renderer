@@ -54,9 +54,10 @@ describe('WideContentStyleDataSource', () => {
     it('a table nothing was done to is at its own size and up to date', () => {
         expect(dataSource.readRatio(find('table'))).toBe(1);
         expect(dataSource.isOutdated(find('table'))).toBe(false);
+        expect(dataSource.isLimited(find('table'))).toBe(false);
     });
 
-    it('text, padding and least widths shrink by one ratio, over the book\'s own styles', () => {
+    it('text and padding shrink by one ratio, over the book\'s own styles', () => {
         shrink(0.5);
 
         expect(dataSource.readRatio(find('table'))).toBe(0.5);
@@ -64,7 +65,6 @@ describe('WideContentStyleDataSource', () => {
         expect(readStyle('#small', 'font-size')).toBe('5px !important');
         expect(readStyle('#cell', 'padding-left')).toBe('4px !important');
         expect(readStyle('#cell', 'padding-top')).toBe('2px !important');
-        expect(readStyle('#cell', 'min-inline-size')).toBe('25px !important');
         expect(readStyle('#head', 'padding-right')).toBe('3px !important');
         expect(readStyle('#head', 'padding-bottom')).toBe('1px !important');
     });
@@ -72,9 +72,25 @@ describe('WideContentStyleDataSource', () => {
     it('the table is held to the page and lays its columns out by what is in them', () => {
         shrink(0.5, 321);
 
+        expect(dataSource.isLimited(find('table'))).toBe(true);
+        expect(readStyle('table', 'min-inline-size')).toBe('0px !important');
+        expect(readStyle('#cell', 'min-inline-size')).toBe('0px !important');
         expect(readStyle('table', 'max-inline-size')).toBe('321px !important');
         expect(readStyle('table', 'table-layout')).toBe('auto !important');
         expect(readStyle('table', 'break-inside')).toBe('');
+    });
+
+    it('a table that is only narrowed keeps the size of its text and white space', () => {
+        find('table').style.setProperty('min-inline-size', '900px');
+
+        shrink(1, 321);
+
+        expect(dataSource.isLimited(find('table'))).toBe(true);
+        expect(dataSource.readRatio(find('table'))).toBe(1);
+        expect(readStyle('table', 'font-size')).toBe('20px !important');
+        expect(readStyle('#cell', 'padding-left')).toBe('8px !important');
+        expect(readStyle('table', 'min-inline-size')).toBe('0px !important');
+        expect(readStyle('table', 'max-inline-size')).toBe('321px !important');
     });
 
     it('a table written across the page is kept on one page', () => {
@@ -140,7 +156,7 @@ describe('WideContentStyleDataSource', () => {
         const own = document.body.innerHTML;
 
         shrink(0.5);
-        shrink(1);
+        dataSource.restore([find('table')]);
 
         expect(document.body.innerHTML).toBe(own);
         expect(dataSource.readRatio(find('table'))).toBe(1);

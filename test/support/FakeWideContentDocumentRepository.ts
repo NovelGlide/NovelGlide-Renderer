@@ -3,15 +3,24 @@ import { WideContentSizeEntity } from '@src/features/wide-content/domain/entitie
 import type { WideContentDocumentRepository } from '@src/features/wide-content/domain/repositories/WideContentDocumentRepository';
 import type { WideContentLayoutListener } from '@src/features/wide-content/domain/repositories/WideContentLayoutListener';
 
-/** A table of a page that is a number: [scaled] px of it shrink with the ratio, [fixed] px don't. */
+/**
+ * A table of a page that is a number: [scaled] px of it shrink with the ratio,
+ * [fixed] px don't. The book makes it [declared] px wide, which narrowing undoes.
+ */
 export class FakeWideTable {
     readonly element = document.createElement('table');
 
     ratio = 1;
 
+    isLimited = false;
+
     isOutdated = false;
 
-    constructor(public scaled: number, public fixed: number = 0) {}
+    constructor(
+        public scaled: number,
+        public fixed: number = 0,
+        public declared: number = 0,
+    ) {}
 }
 
 /** Tables laid out by arithmetic, on a page [available] px long. */
@@ -23,6 +32,8 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
 
     /** The room each shrink was told of. */
     readonly appliedAvailable: number[] = [];
+
+    readonly restoredTables: FakeWideTable[] = [];
 
     readonly layoutListeners: WideContentLayoutListener[] = [];
 
@@ -41,12 +52,22 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
     }
 
     measure(content: Element): WideContentSizeEntity {
-        const { scaled, fixed, ratio } = this._find(content);
-        return new WideContentSizeEntity(scaled * ratio + fixed, this.available);
+        const {
+            scaled, fixed, ratio, declared, isLimited,
+        } = this._find(content);
+        const width = isLimited ? Math.min(declared, this.available) : declared;
+        return new WideContentSizeEntity(
+            Math.max(width, scaled * ratio + fixed),
+            this.available,
+        );
     }
 
     readRatio(content: Element): number {
         return this._find(content).ratio;
+    }
+
+    isLimited(content: Element): boolean {
+        return this._find(content).isLimited;
     }
 
     isOutdated(content: Element): boolean {
@@ -61,8 +82,19 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
         for (const { content, ratio, available } of shrinks) {
             const table = this._find(content);
             table.ratio = ratio;
+            table.isLimited = true;
             table.isOutdated = false;
             this.appliedAvailable.push(available);
+        }
+    }
+
+    restore(contents: readonly Element[]): void {
+        for (const content of contents) {
+            const table = this._find(content);
+            table.ratio = 1;
+            table.isLimited = false;
+            table.isOutdated = false;
+            this.restoredTables.push(table);
         }
     }
 

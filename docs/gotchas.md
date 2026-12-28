@@ -402,8 +402,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
 50. **A table wider than the page is shrunk by its styles, right after the first
     layout.** A page is a CSS column, so a wider table is painted over the next
-    page. `WideContentShrinkService` writes `font-size` and the white space of
-    everything in the table into `style` attributes. `zoom` and `transform` are
+    page. `WideContentShrinkService` first lifts the widths the book set and
+    holds the table to the page, at the size of its own text. Only when that is
+    not enough does it write a smaller `font-size` and smaller white space for
+    everything in the table, all in `style` attributes. `zoom` and `transform` are
     no way out: the rects read inside such an element don't match the page, and
     every mark over the text is drawn from those. The white space is read while
     the table is `display: none`, as a laid-out page answers `auto` and

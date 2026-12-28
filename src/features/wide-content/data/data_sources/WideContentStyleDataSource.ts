@@ -5,13 +5,14 @@ import type { WideContentLayoutDataSource } from './WideContentLayoutDataSource'
 
 const FONT_SIZE = 'font-size';
 const MAX_INLINE_SIZE = 'max-inline-size';
+const MIN_INLINE_SIZE = 'min-inline-size';
 const TABLE_LAYOUT = 'table-layout';
 const BREAK_INSIDE = 'break-inside';
 const DISPLAY = 'display';
 /** What an element's own size is made of, but for its text. */
 const BOX_SIZES = [
     'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-    'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'min-inline-size',
+    'margin-top', 'margin-right', 'margin-bottom', 'margin-left', MIN_INLINE_SIZE,
 ];
 /** The two halves of a table's `border-spacing`, which has no other names for them. */
 const TABLE_SIZES = ['-webkit-border-horizontal-spacing', '-webkit-border-vertical-spacing'];
@@ -20,21 +21,26 @@ const TABLE_SIZES = ['-webkit-border-horizontal-spacing', '-webkit-border-vertic
 const SELF_SCALED_SELECTOR = 'math *, svg *';
 
 /**
- * Draws a table smaller by the `style` attribute of its elements: every font
- * size, white space and least width in it by one ratio, so it keeps its
- * proportions, and the width the book asked for at most the page's. No node is
- * added (it would shift foliate's CFIs), and no `zoom` or `transform` is used:
- * the rectangles read from inside one don't match the page, and every mark over
- * the text is drawn from those.
+ * Holds a table to the page and draws it smaller by the `style` attribute of its
+ * elements: the widths the book asked for give way, so the table is no wider
+ * than the page unless its text is, and every font size and white space in it
+ * goes by one ratio, so it keeps its proportions. At a ratio of 1 only the
+ * widths change. No node is added (it would shift foliate's CFIs), and no `zoom`
+ * or `transform` is used: the rectangles read from inside one don't match the
+ * page, and every mark over the text is drawn from those.
  */
 export class WideContentStyleDataSource {
-    /** What is shrunk now, and how. */
+    /** What is held to the page now, and how. */
     private readonly _shrunkStates = new WeakMap<Element, WideContentShrunkStateEntity>();
 
     constructor(private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource) {}
 
     readRatio(table: HTMLTableElement): number {
         return this._shrunkStates.get(table)?.ratio ?? 1;
+    }
+
+    isLimited(table: HTMLTableElement): boolean {
+        return this._shrunkStates.has(table);
     }
 
     isOutdated(table: HTMLTableElement): boolean {
@@ -52,11 +58,6 @@ export class WideContentStyleDataSource {
         shrinks.forEach((shrink, index) => {
             const { content, ratio } = shrink;
             const { styles, parentTextStyle } = ownStates[index];
-            if (ratio === 1) {
-                this._restoreStyles(styles);
-                this._shrunkStates.delete(content);
-                return;
-            }
             styles.forEach((style) => this._writeStyle(style, shrink));
             this._shrunkStates.set(
                 content,
@@ -65,7 +66,15 @@ export class WideContentStyleDataSource {
         });
     }
 
-    /** What the book gives [table], not shrunk now, of everything that shrinking changes. */
+    /** Gives [tables], all held to the page now, the book's own styles back. */
+    restore(tables: readonly HTMLTableElement[]): void {
+        tables.forEach((table) => {
+            this._restoreStyles(this._shrunkStates.get(table)!.styles);
+            this._shrunkStates.delete(table);
+        });
+    }
+
+    /** What the book gives [table], not held to the page now, of everything that changes. */
     private _readOwnStyles(table: HTMLTableElement): WideContentStyleEntity[] {
         const elements = Array.from(table.querySelectorAll<HTMLElement>('*'))
             .filter((element) => !element.matches(SELF_SCALED_SELECTOR));
@@ -75,8 +84,8 @@ export class WideContentStyleDataSource {
         // WebKit would split a table written across the page between two pages,
         // even one that fits on the second.
         const limitProperties = this._wideContentLayoutDataSource.isAcrossPage(table)
-            ? [MAX_INLINE_SIZE, TABLE_LAYOUT, BREAK_INSIDE]
-            : [MAX_INLINE_SIZE, TABLE_LAYOUT];
+            ? [MIN_INLINE_SIZE, MAX_INLINE_SIZE, TABLE_LAYOUT, BREAK_INSIDE]
+            : [MIN_INLINE_SIZE, MAX_INLINE_SIZE, TABLE_LAYOUT];
         const limits = limitProperties
             .map((property) => this._readStyle(table, property, 0));
         return [...fontSizes, ...boxSizes, ...limits];
@@ -163,6 +172,8 @@ export class WideContentStyleDataSource {
 
     private _buildValue(property: string, pixels: number, available: number): string {
         switch (property) {
+        case MIN_INLINE_SIZE:
+            return '0px';
         case MAX_INLINE_SIZE:
             return `${available}px`;
         case TABLE_LAYOUT:

@@ -34,14 +34,33 @@ describe('WideContentShrinkService', () => {
         relayoutDocument.mockClear();
     });
 
+    it('a table the book makes wider than its text needs is narrowed to the page, at its own size', () => {
+        const table = new FakeWideTable(60, 0, 300);
+
+        layOut(table);
+
+        expect(table.isLimited).toBe(true);
+        expect(repository.appliedRatios).toEqual([[1]]);
+        expect(repository.appliedAvailable).toEqual([100]);
+        expect(relayoutDocument.mock.calls).toEqual([[document]]);
+    });
+
+    it('a table with more text than fits is narrowed first, then shrunk only as far as its text needs', () => {
+        const table = new FakeWideTable(200, 0, 900);
+
+        layOut(table);
+
+        expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(0.4975, 6)]]);
+    });
+
     it('a table twice as wide as the page is shrunk to just inside it, and the pages are counted again', () => {
         const table = new FakeWideTable(200);
 
         layOut(table);
 
         expect(table.ratio).toBeCloseTo(0.4975, 6);
-        expect(repository.appliedRatios).toHaveLength(1);
-        expect(repository.appliedAvailable).toEqual([100]);
+        expect(repository.appliedRatios).toHaveLength(2);
+        expect(repository.appliedAvailable).toEqual([100, 100]);
         expect(relayoutDocument.mock.calls).toEqual([[document]]);
     });
 
@@ -88,8 +107,9 @@ describe('WideContentShrinkService', () => {
         layOut(table);
 
         expect(repository.appliedRatios).toHaveLength(5);
-        expect(repository.appliedRatios[4]).toEqual([1]);
+        expect(repository.restoredTables).toEqual([table]);
         expect(table.ratio).toBe(1);
+        expect(table.isLimited).toBe(false);
     });
 
     it('the pages are not counted again for a table that got its own size back', () => {
@@ -157,8 +177,65 @@ describe('WideContentShrinkService', () => {
             resize();
 
             expect(table.ratio).toBeCloseTo(0.24875, 6);
-            expect(repository.appliedRatios).toHaveLength(1);
             expect(relayoutDocument.mock.calls).toEqual([[document]]);
+        });
+
+        it('a table shrunk after its text got longer goes on from the size it has', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            table.scaled = 400;
+            resize();
+
+            expect(repository.restoredTables).toEqual([]);
+            expect(repository.appliedRatios).toEqual([[expect.closeTo(0.24875, 6)]]);
+        });
+
+        it('a narrowed table is as wide as the book has it again once the page has room', () => {
+            const table = new FakeWideTable(60, 0, 300);
+            layOut(table);
+
+            repository.available = 400;
+            resize();
+
+            expect(table.isLimited).toBe(false);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
+        });
+
+        it('a narrowed table on a page of another width is narrowed to that one', () => {
+            const table = new FakeWideTable(60, 0, 300);
+            layOut(table);
+
+            repository.available = 200;
+            resize();
+
+            expect(table.isLimited).toBe(true);
+            expect(repository.appliedAvailable).toEqual([100, 200]);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
+        });
+
+        it('a table with half a pixel more room is left alone; one with a little more starts over', () => {
+            const table = new FakeWideTable(60, 0, 300);
+            layOut(table);
+
+            repository.available = 100.5;
+            resize();
+            expect(repository.restoredTables).toEqual([]);
+
+            repository.available = 101;
+            resize();
+            expect(repository.restoredTables).toEqual([table]);
+        });
+
+        it('a table hidden for a while, on a page with other room, is not touched', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            table.scaled = 0;
+            repository.available = 1;
+            resize();
+
+            expect(repository.restoredTables).toEqual([]);
         });
 
         it('a wider page lets a table grow, to its own size at most', () => {
@@ -170,6 +247,7 @@ describe('WideContentShrinkService', () => {
 
             expect(table.ratio).toBeCloseTo(0.74625, 6);
             expect(small.ratio).toBe(1);
+            expect(small.isLimited).toBe(false);
         });
 
         it('a shrunk table that is hidden for a while keeps its size', () => {
@@ -203,7 +281,7 @@ describe('WideContentShrinkService', () => {
             table.ratio = 0.1;
             resize();
 
-            expect(repository.appliedRatios).toHaveLength(3);
+            expect(repository.appliedRatios).toHaveLength(4);
             expect(table.scaled * table.ratio + table.fixed).toBeGreaterThan(96);
         });
 
@@ -214,8 +292,8 @@ describe('WideContentShrinkService', () => {
             table.ratio = 0.01;
             resize();
 
-            // A fourth one would still have more than a fiftieth of the page to fill.
-            expect(repository.appliedRatios).toHaveLength(3);
+            // A fifth one would still have more than a fiftieth of the page to fill.
+            expect(repository.appliedRatios).toHaveLength(4);
         });
 
         it.each([
@@ -251,6 +329,7 @@ describe('WideContentShrinkService', () => {
             table.scaled = 400;
             resize();
 
+            expect(repository.restoredTables).toEqual([table]);
             expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(0.24875, 6)]]);
             expect(relayoutDocument).toHaveBeenCalledTimes(1);
         });
@@ -263,7 +342,9 @@ describe('WideContentShrinkService', () => {
             table.scaled = 80;
             resize();
 
-            expect(repository.appliedRatios).toEqual([[1]]);
+            expect(repository.restoredTables).toEqual([table]);
+            expect(repository.appliedRatios).toEqual([]);
+            expect(table.isLimited).toBe(false);
             expect(relayoutDocument).toHaveBeenCalledTimes(1);
         });
     });

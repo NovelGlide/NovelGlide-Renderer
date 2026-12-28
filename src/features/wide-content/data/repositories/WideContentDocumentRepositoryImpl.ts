@@ -69,12 +69,20 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         return this._wideContentStyleDataSource.readRatio(content as HTMLTableElement);
     }
 
+    isLimited(content: Element): boolean {
+        return this._wideContentStyleDataSource.isLimited(content as HTMLTableElement);
+    }
+
     isOutdated(content: Element): boolean {
         return this._wideContentStyleDataSource.isOutdated(content as HTMLTableElement);
     }
 
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         this._wideContentStyleDataSource.applyRatios(shrinks);
+    }
+
+    restore(contents: readonly Element[]): void {
+        this._wideContentStyleDataSource.restore(contents as readonly HTMLTableElement[]);
     }
 
     readMarkupAsync(content: Element): Promise<string | null> {

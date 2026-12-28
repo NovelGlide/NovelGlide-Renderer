@@ -27,14 +27,23 @@ export interface WideContentDocumentRepository {
     /** The part of its own size [content] is drawn at; 1 when it isn't shrunk. */
     readRatio(content: Element): number;
 
+    /** Whether [content] is held to the page's width now, shrunk or not. */
+    isLimited(content: Element): boolean;
+
     /**
-     * Whether [content] is shrunk from sizes that no longer hold: the text
+     * Whether [content] is held to the page from sizes that no longer hold: the text
      * around it has another font size or letter spacing now.
      */
     isOutdated(content: Element): boolean;
 
-    /** Draws each piece of content at its ratio of the book's own size; at 1 as the book has it. */
+    /**
+     * Holds each piece of content to the room it has and draws it at its ratio
+     * of the book's own size; at 1 it is only held to the page.
+     */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void;
+
+    /** Gives [contents] back the width and size the book has them at. */
+    restore(contents: readonly Element[]): void;
 
     /**
      * [content] as HTML with nothing of the page's layout in it: the elements,
