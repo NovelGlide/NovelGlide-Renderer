@@ -143,7 +143,7 @@ export class ReadingAidAboveDrawDataSource {
         // live font-size change. Falls back to the rect height when absent. The same
         // expression is in `ReadingAidZhuyinDrawDataSource.drawReading`.
         const baseFontSize = Number(options.baseFontSize) || rect.height;
-        const readingFontSize = baseFontSize * 0.55;
+        const readingFontSize = baseFontSize * this._readScale(reading, writingMode);
 
         const text = document.createElementNS(SHARED_SVG_NAMESPACE, 'text');
         text.textContent = reading;
@@ -156,6 +156,15 @@ export class ReadingAidAboveDrawDataSource {
 
         g.append(text);
         return g;
+    }
+
+    /**
+     * The size of [reading] against its characters. Kana in vertical text is as big as
+     * the book's own ruby (`rt` in `book-content.sass`), since both stand on one line there.
+     */
+    private _readScale(reading: string, writingMode: unknown): number {
+        const isVertical = writingMode === 'vertical-rl' || writingMode === 'vertical-lr';
+        return isVertical && this._isUprightInVerticalText(reading) ? 0.5 : 0.55;
     }
 
     /**

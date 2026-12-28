@@ -783,6 +783,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     return `line-height: max(var(--reader-line-height), ${floor}) !important`;
                 }
 
+                const OFFSET_LINE_HEIGHT_DECLARATION = 'line-height: max(var(--reader-line-height) * 1em, '
+                    + '2em + var(--reader-ruby-offset)) !important';
+
                 const JUSTIFIED_DECLARATIONS = [
                     'text-align: justify !important',
                     'hyphens: auto !important',
@@ -797,6 +800,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-reading-aid.reader-ruby-offset body', [
+                        OFFSET_LINE_HEIGHT_DECLARATION,
+                        // On iOS alone, below.
+                        'left: calc(var(--reader-ruby-offset) * -1)',
+                    ]],
+                    ['.reader-ruby-offset body', [
+                        // On iOS alone, below.
+                        'position: relative',
+                        'left: calc(var(--reader-ruby-offset) * -0.2)',
+                    ]],
+                    ['html.reader-reading-aid.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid-zhuyin body', [
                         buildLineHeightFloorDeclaration(1.8),
                         'letter-spacing: 0.65em !important',
@@ -831,12 +845,22 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                 // WebKit never positions an `rt`, and Chromium never transforms one:
                 // both at once would move it twice in an engine that did both.
+                // The text moves the other way, or WebKit paints the first line's readings
+                // on the page before too.
                 it('moves the book\'s readings aside on iOS by a transform alone', () => {
-                    const iosRules = /@supports \(-webkit-touch-callout: none\)\s*\{([^{}]*\{[^{}]*\})\s*\}/
+                    const iosRules = /@supports \(-webkit-touch-callout: none\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/
                         .exec(loadBookContentCss())?.[1] ?? '';
 
                     expect(parseCssRules(iosRules).map((rule) => [rule.selector, rule.declarations])).toEqual([
                         ['rt', 'position: static; transform: translateX(var(--reader-ruby-offset));'],
+                        [
+                            '.reader-ruby-offset body',
+                            'position: relative; left: calc(var(--reader-ruby-offset) * -0.2);',
+                        ],
+                        [
+                            'html.reader-reading-aid.reader-ruby-offset body',
+                            'left: calc(var(--reader-ruby-offset) * -1);',
+                        ],
                     ]);
                 });
 

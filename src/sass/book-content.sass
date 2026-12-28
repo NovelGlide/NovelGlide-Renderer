@@ -43,6 +43,12 @@ html.reader-reading-aid body,
 html.reader-reading-aid body *
   line-height: max(var(--reader-line-height), 2.0) !important
 
+// In vertical text the readings also stand aside by `--reader-ruby-offset`
+// (below), so the lines stand as much farther apart.
+html.reader-reading-aid.reader-ruby-offset body,
+html.reader-reading-aid.reader-ruby-offset body *
+  line-height: max(var(--reader-line-height) * 1em, 2em + var(--reader-ruby-offset)) !important
+
 html.reader-reading-aid-zhuyin body
   line-height: max(var(--reader-line-height), 1.8) !important
 
@@ -83,6 +89,17 @@ rt
   rt
     position: static
     transform: translateX(var(--reader-ruby-offset))
+
+  // WebKit also paints a transformed `rt` on the page before when it reaches past the
+  // edge of a page's first line. Moving the text the other way keeps it inside: by a
+  // hair for the ink where `ruby` widens the line above, and by the whole offset while
+  // the reading aid sets the line height.
+  .reader-ruby-offset body
+    position: relative
+    left: calc(var(--reader-ruby-offset) * -0.2)
+
+  html.reader-reading-aid.reader-ruby-offset body
+    left: calc(var(--reader-ruby-offset) * -1)
 
 a
   color: inherit !important

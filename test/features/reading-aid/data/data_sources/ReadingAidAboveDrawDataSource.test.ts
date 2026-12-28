@@ -134,9 +134,10 @@ describe('drawReading: where it draws a reading', () => {
         });
 
     it.each([
-        ['kana, past the 5 px kept for a highlight\'s line', 'かん', '130.5'],
-        ['pinyin, next to the characters, as a line in Chinese runs left of them', 'jiǎ', '125.5'],
-    ])('vertical %s: right of the column, at the column\'s middle', (_, reading, x) => {
+        ['kana, past the 5 px kept for a highlight\'s line, half the size of the characters as the '
+            + 'book\'s own readings are', 'かん', '130', '10px'],
+        ['pinyin, next to the characters, as a line in Chinese runs left of them', 'jiǎ', '125.5', '11px'],
+    ])('vertical %s: right of the column, at the column\'s middle', (_, reading, x, fontSize) => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
@@ -144,6 +145,7 @@ describe('drawReading: where it draws a reading', () => {
 
         expect(text.getAttribute('x')).toBe(x);
         expect(text.getAttribute('y')).toBe('70');
+        expect(text.getAttribute('font-size')).toBe(fontSize);
         expect(text.getAttribute('writing-mode')).toBe('vertical-rl');
     });
 
@@ -155,7 +157,7 @@ describe('drawReading: where it draws a reading', () => {
 
         const text = drawReading(drawer, 'かん', thickRun, 'vertical-rl').querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('130.5');
+        expect(text.getAttribute('x')).toBe('130');
     });
 
     it('a reading wider than 85% of its run: squeezed to that length', () => {
@@ -282,9 +284,9 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 
         const box = drawer.findAboveReadingBox(group, READING_FONT_FAMILY);
 
-        // x 120.85 down to 120.5, 131.85 up to 132; along the column the ink past
+        // x 121.35 down to 121, 131.35 up to 131.5; along the column the ink past
         // the advance is added too: y 59.2 − 1.5 down to 57.5, 80.9 + 2 up to 83.
-        expect(readRectValues(box!)).toEqual([120.5, 57.5, 11.5, 25.5]);
+        expect(readRectValues(box!)).toEqual([121, 57.5, 10.5, 25.5]);
     });
 
     it('no 2D context from the canvas: nothing is added for ink, the bounding box pushed out '
@@ -380,7 +382,7 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
 
         const text = drawReading(drawer, 'かん', UPRIGHT_RUN, mode).querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('130.5');
+        expect(text.getAttribute('x')).toBe('130');
         expect(text.getAttribute('y')).toBe('70');
         expect(text.getAttribute('dominant-baseline')).toBe('central');
         expect(text.getAttribute('text-anchor')).toBe('middle');
