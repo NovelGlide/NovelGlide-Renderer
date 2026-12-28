@@ -1496,28 +1496,31 @@ describe('LookupService: an English word', () => {
         expect((overlayer.add.mock.calls[0][1] as Range).toString()).toBe('brown');
     });
 
-    it('no word found under the tap marks and sends nothing', () => {
+    it('no word found under the tap marks and sends nothing', async () => {
         const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2, { finder: new NoWordFinder() });
+        await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(overlayer.add).not.toHaveBeenCalled();
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
     });
 
-    it('a word with no place on the page marks and sends nothing', () => {
+    it('a word with no place on the page marks and sends nothing', async () => {
         jest.spyOn(LookupDocumentRepositoryImpl.prototype, 'findWordPlace').mockReturnValueOnce(null);
 
         const { overlayer } = tapInParagraph('a cat', (p) => p.firstChild as Text, 2);
+        await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(overlayer.add).not.toHaveBeenCalled();
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
     });
 
-    it('a document no section of the view holds sends nothing', () => {
+    it('a document no section of the view holds sends nothing', async () => {
         tapInParagraph('a cat', (p) => p.firstChild as Text, 2, {
             prepare: (repository) => repository.view.renderer.getContents.mockReturnValue([]),
         });
+        await new Promise<void>((r) => setTimeout(r, 0));
 
         expect(mockSend).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
         expect(mockSend).not.toHaveBeenCalledWith('onReadingAidError');
