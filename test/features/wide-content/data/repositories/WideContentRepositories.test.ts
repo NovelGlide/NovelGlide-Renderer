@@ -74,15 +74,20 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
         expect(repository.measure(table)).toBe(size);
         expect(repository.readRatio(table)).toBe(1);
+        expect(repository.isLimited(table)).toBe(false);
         expect(repository.isOutdated(table)).toBe(false);
 
         repository.applyRatios([new WideContentShrinkEntity(table, 0.5, 100)]);
         expect(repository.readRatio(table)).toBe(0.5);
+        expect(repository.isLimited(table)).toBe(true);
 
         document.body.style.fontSize = '99px';
         expect(repository.isOutdated(table)).toBe(true);
         document.body.removeAttribute('style');
         expect(await repository.readMarkupAsync(table)).toBe('<table></table>');
+
+        repository.restore([table]);
+        expect(repository.isLimited(table)).toBe(false);
     });
 
     describe('listenLayout', () => {

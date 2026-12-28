@@ -191,12 +191,14 @@ describe('WideContentStyleDataSource', () => {
     });
 
     it('the white space of everything in a cell shrinks too, inwards and outwards', () => {
-        find('#cell').innerHTML = '<ul style="padding-left: 40px; margin-top: 12px; margin-left: -6px"></ul>';
+        find('#cell').innerHTML = '<ul style="padding-left: 40px; margin-top: 12px; margin-right: 10px; margin-bottom: 8px; margin-left: -6px"></ul>';
 
         shrink(0.5);
 
         expect(readStyle('ul', 'padding-left')).toBe('20px !important');
         expect(readStyle('ul', 'margin-top')).toBe('6px !important');
+        expect(readStyle('ul', 'margin-right')).toBe('5px !important');
+        expect(readStyle('ul', 'margin-bottom')).toBe('4px !important');
         expect(readStyle('ul', 'margin-left')).toBe('-3px !important');
     });
 
@@ -207,13 +209,16 @@ describe('WideContentStyleDataSource', () => {
             find(selector).style.setProperty('-webkit-border-vertical-spacing', '6px');
         });
 
+        // A browser hands the table's down to every cell, where it does nothing.
+        find('#cell').style.setProperty('-webkit-border-horizontal-spacing', '12px');
+
         shrink(0.5);
 
         ['table', '#inner'].forEach((selector) => {
             expect(readStyle(selector, '-webkit-border-horizontal-spacing')).toBe('6px !important');
             expect(readStyle(selector, '-webkit-border-vertical-spacing')).toBe('3px !important');
         });
-        expect(readStyle('#cell', '-webkit-border-horizontal-spacing')).toBe('');
+        expect(readStyle('#cell', '-webkit-border-horizontal-spacing')).toBe('12px');
     });
 
     it('white space that follows the table by itself is not written to', () => {

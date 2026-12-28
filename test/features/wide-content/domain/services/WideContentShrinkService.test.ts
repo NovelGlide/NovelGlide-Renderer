@@ -189,6 +189,7 @@ describe('WideContentShrinkService', () => {
 
             expect(repository.restoredTables).toEqual([]);
             expect(repository.appliedRatios).toEqual([[expect.closeTo(0.24875, 6)]]);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
         });
 
         it('a narrowed table is as wide as the book has it again once the page has room', () => {

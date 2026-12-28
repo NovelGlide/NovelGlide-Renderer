@@ -23,14 +23,17 @@ const EDGE_GAP_PX = 1;
  */
 const BLOCK_EDGE_GAP_PX = 0.5;
 
-/**
- * What of a `style` attribute the layers write over. The shorthand comes first:
- * one written with a variable has no longhands to read.
- */
-const BACKGROUND_PROPERTIES = [
-    'background', 'background-image', 'background-position', 'background-size',
+/** What of a `style` attribute the layers write over. */
+const LAYER_PROPERTIES = [
+    'background-image', 'background-position', 'background-size',
     'background-repeat', 'background-origin', 'background-clip',
 ];
+
+/**
+ * Where a `style` attribute can say them. The shorthand comes first: one written
+ * with a variable has no longhands to read.
+ */
+const OWN_PROPERTIES = ['background', ...LAYER_PROPERTIES];
 
 /** The variable on a section document's root that holds the page colour. */
 const PAGE_COLOR_VARIABLE = '--reader-page-color';
@@ -172,7 +175,7 @@ export class TextMarkBackingDataSource {
     }
 
     private _readOwnStyles({ style }: HTMLElement): TextMarkInlineStyleEntity[] {
-        return BACKGROUND_PROPERTIES
+        return OWN_PROPERTIES
             .map((property) => new TextMarkInlineStyleEntity(
                 property,
                 style.getPropertyValue(property),
@@ -186,7 +189,7 @@ export class TextMarkBackingDataSource {
         ownStyles: readonly TextMarkInlineStyleEntity[],
     ): void {
         // Not the shorthand: it would take the block's background colour along.
-        BACKGROUND_PROPERTIES.slice(1).forEach((property) => block.style.removeProperty(property));
+        LAYER_PROPERTIES.forEach((property) => block.style.removeProperty(property));
         ownStyles.forEach(({ property, value, priority }) => {
             block.style.setProperty(property, value, priority);
         });

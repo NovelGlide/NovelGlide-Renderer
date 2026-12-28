@@ -78,6 +78,14 @@ describe('WideContentMarkupDataSource', () => {
             .toBe('<div style="white-space: pre;">a\n  <div>b</div></div>');
     });
 
+    it('a table whose text all keeps its line breaks says so itself', async () => {
+        document.body.innerHTML = '<table style="white-space: pre"><tbody><tr><td>a\n b</td></tr></tbody></table>';
+
+        const markup = await dataSource.readMarkupAsync(document.querySelector('table')!, 1);
+
+        expect(markup).toContain('<table style="white-space: pre;">');
+    });
+
     it('an element of another kind is only its text and pictures: nothing it could load comes along', async () => {
         document.body.innerHTML = '<table><tbody><tr><td></td></tr></tbody></table>';
         const foreign = document.createElementNS('urn:x', 'img');
