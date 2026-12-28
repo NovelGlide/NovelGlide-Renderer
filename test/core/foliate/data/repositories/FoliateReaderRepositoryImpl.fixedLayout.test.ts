@@ -17,6 +17,7 @@ import { TextStyleService } from '@src/features/text-style/domain/services/TextS
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { SearchService } from '@src/features/search/domain/services/SearchService';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
+import { loadBookLinkCss } from '../../../../support/BookContentCss';
 
 /**
  * A fixed-layout (pre-paginated) book through the reader (gotcha #43). foliate
@@ -564,6 +565,28 @@ describe('a fixed-layout book', () => {
             page.loadSectionInView(page.createSectionDocument(), 0);
 
             expect(watch).not.toHaveBeenCalled();
+        });
+
+        it('has the pressed link\'s stylesheet added once, though its load is replayed', async () => {
+            openAsFixedLayout();
+            await page.graph.flutter.sendMainAsync({});
+            const doc = page.createSectionDocument();
+
+            page.loadSectionInView(doc, 0);
+            page.loadSectionInView(doc, 0);
+
+            expect(Array.from(doc.querySelectorAll('style'), (style) => style.textContent))
+                .toEqual([loadBookLinkCss()]);
+        });
+
+        it('adds no style element to a reflowed page, loaded once or replayed', async () => {
+            await page.graph.flutter.sendMainAsync({});
+            const doc = page.createSectionDocument();
+
+            page.loadSectionInView(doc, 0);
+            page.loadSectionInView(doc, 0);
+
+            expect(doc.querySelector('style')).toBeNull();
         });
 
         it('still reports a section whose load was refused', async () => {

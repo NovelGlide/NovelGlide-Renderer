@@ -22,12 +22,13 @@ hostile:
 
 ## Upstream advisories
 
-`foliate-js` (the git submodule at `foliate-js/`, our fork of the upstream
+`foliate-js` (an npm dependency installed from our fork of the upstream
 project) is third-party code that parses and lays out untrusted books, so its
 upstream advisories are tracked like this repository's own code. A fix lands
 here by merging upstream into the fork, or by a commit to the fork, and then
-moving the submodule to it. The same
-holds for runtime npm dependencies: `npm run audit` checks them.
+moving the commit pinned in `package.json` to it. Don't rely on
+`npm run audit` for it: it is installed from GitHub, and its version is always
+0.0.0. The other runtime npm dependencies are checked by `npm run audit`.
 
 ## What never reaches a log
 

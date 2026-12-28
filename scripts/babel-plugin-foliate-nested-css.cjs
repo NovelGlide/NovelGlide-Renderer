@@ -15,7 +15,7 @@
 // handles and leaves a block with no nesting as it was, byte for byte. A
 // `<style>` block postcss cannot parse, or that has a backslash in it (the
 // template's cooked and raw text would differ), fails the build with its
-// position. Packages under node_modules are not run through Babel;
+// position. Other packages under node_modules are not run through Babel;
 // `scripts/check-bundle-floor.cjs` looks for nested style rules in the built
 // bundle, CLAUDE.md #44.
 
