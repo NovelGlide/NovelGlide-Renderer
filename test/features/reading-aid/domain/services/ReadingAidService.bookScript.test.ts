@@ -66,7 +66,8 @@ describe('ReadingAidService: the book script sent to Flutter', () => {
         ['zh-TW', '故事', 'hant'],
         ['zh-Hans', '故事', 'hans'],
         ['zh-CN', '故事', 'hans'],
-        ['zh', '这么好', 'hans'],
+        ['zh', '说得好', 'hans'],
+        ['zh', '他还沒有說話，個个都是老么', 'hant'],
         ['zh', '故事', 'hant'],
         ['zh', 'Hello World 123', 'unknown'],
     ])('dc:language %s and a section of %s: setBookScript is %s', (language, text, script) => {

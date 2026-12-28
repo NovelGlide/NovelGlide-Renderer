@@ -2862,7 +2862,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
 
         setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
         await settle();
-        service.reportBookScript(layOut('<p>这么好</p>').doc);
+        service.reportBookScript(layOut('<p>说得好</p>').doc);
         const word = await service.findWordAtAsync('漢字', 0);
 
         expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);

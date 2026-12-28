@@ -199,7 +199,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     it('a bare-zh book whose section has a simplified-only character looks up in the CC-CEDICT table', async () => {
         dictionaries.serveTable(PINYIN_TABLE_PATH, '行\txing2\n');
         const readingAidService = makeReadingAidService('zh');
-        readingAidService.reportBookScript(makeSection('这么好'));
+        readingAidService.reportBookScript(makeSection('说得好'));
 
         await readingAidService.findWordAtAsync('行', 0);
 
