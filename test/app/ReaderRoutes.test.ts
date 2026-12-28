@@ -815,6 +815,12 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
+                it('wraps a code listing at the page\'s edge and keeps its own line breaks and spaces', () => {
+                    for (const selector of ['pre', 'pre code']) {
+                        expect(findCssDeclarations(selector)).toEqual(['white-space: pre-wrap !important']);
+                    }
+                });
+
                 it('writes no font size, line height or colour of its own outside rt and a, no length in px '
                     + 'or pt, and no fallback', () => {
                     const propertyVariablesMap = new Map<string, string[]>([

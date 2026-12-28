@@ -12,6 +12,7 @@ import 'package:novel_glide_renderer/src/features/reading_position/domain/reposi
 import 'package:novel_glide_renderer/src/features/search/domain/repositories/search_repository.dart';
 import 'package:novel_glide_renderer/src/features/text_mark/domain/repositories/text_mark_repository.dart';
 import 'package:novel_glide_renderer/src/features/text_style/domain/repositories/text_style_repository.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/domain/repositories/wide_content_repository.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// Everything one open book needs to talk to its renderer: the WebView and the
@@ -36,6 +37,7 @@ class ReaderBridgeBundle {
     required this.highlightRepository,
     required this.footnoteRepository,
     required this.imageTapRepository,
+    required this.wideContentRepository,
     required this.readAloudRepository,
     required this.pagePreloadRepository,
   });
@@ -78,6 +80,9 @@ class ReaderBridgeBundle {
 
   /// Tapped pictures.
   final ImageTapRepository imageTapRepository;
+
+  /// Tapped tables that the page had to shrink.
+  final WideContentRepository wideContentRepository;
 
   /// The text a voice reads, and its mark on the page.
   final ReadAloudRepository readAloudRepository;

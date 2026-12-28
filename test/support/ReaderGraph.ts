@@ -39,6 +39,13 @@ import type { ReadingAidService } from '@src/features/reading-aid/domain/service
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
+import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
+import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
+import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
+import { WideContentDocumentRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentHostRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentHostRepositoryImpl';
+import { WideContentShrinkService } from '@src/features/wide-content/domain/services/WideContentShrinkService';
+import { WideContentTapService } from '@src/features/wide-content/domain/services/WideContentTapService';
 import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { FakeFoliateBlobDataSource } from './FakeFoliateBlobDataSource';
 import { FlutterRouteCaller } from './FlutterRouteCaller';
@@ -50,7 +57,7 @@ import { buildReadingAidService } from './ReadingAidParts';
  * The reader's parts built by hand, each given positionally the collaborators
  * the container hands it, over a `FakeFlutterChannelDataSource` and a
  * `FakeFoliateBlobDataSource`: the five reader services, the four
- * `reader/` runners, and the services they call, one of each, with no Awilix in between. The seven foliate listeners are set the way `AppContainer.start()`
+ * `reader/` runners, and the services they call, one of each, with no Awilix in between. The nine foliate listeners are set the way `AppContainer.start()`
  * sets them, before anything connects. Build it in `beforeEach`, after the
  * test's `jest.mock` calls and a `document.getElementById('app')` exist: the
  * bridge reads `#app` when built.
@@ -86,6 +93,10 @@ export class ReaderGraph {
     readonly footnoteService: FootnoteService;
 
     readonly imageTapService: ImageTapService;
+
+    readonly wideContentShrinkService: WideContentShrinkService;
+
+    readonly wideContentTapService: WideContentTapService;
 
     readonly readAloudService: ReadAloudService;
 
@@ -140,6 +151,14 @@ export class ReaderGraph {
             new ImageTapImageRepositoryImpl(foliateBlobDataSource),
             foliateReaderRepository,
         );
+        const wideContentLayoutDataSource = new WideContentLayoutDataSource();
+        const wideContentDocumentRepository = new WideContentDocumentRepositoryImpl(
+            wideContentLayoutDataSource,
+            new WideContentStyleDataSource(wideContentLayoutDataSource),
+            new WideContentMarkupDataSource(foliateBlobDataSource),
+        );
+        this.wideContentShrinkService = new WideContentShrinkService(wideContentDocumentRepository, foliateReaderRepository);
+        this.wideContentTapService = new WideContentTapService(wideContentDocumentRepository, new WideContentHostRepositoryImpl(flutterChannelDataSource));
         this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
@@ -160,6 +179,7 @@ export class ReaderGraph {
 
         this.readerDocumentLoadedService = new ReaderDocumentLoadedService(
             imageTapService,
+            this.wideContentTapService,
             highlightService,
             lookupService,
             textStyleService,
@@ -189,6 +209,7 @@ export class ReaderGraph {
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);
         foliateReaderRepository.setLinkJumpListener(pageNavigationService);
         foliateReaderRepository.setLayoutSettledListener(this.readerLayoutSettledService);
+        foliateReaderRepository.setSectionLaidOutListener(this.wideContentShrinkService);
     }
 
     /** The five services Flutter's routes were once one class, built again over [flutterChannelDataSource], so a test reads the routes they alone register. */

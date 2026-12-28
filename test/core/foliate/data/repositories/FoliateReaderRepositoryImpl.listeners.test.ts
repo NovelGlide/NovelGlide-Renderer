@@ -14,6 +14,10 @@ class RecordingDocumentLoadedListener extends RecordingListener {
     onDocumentLoaded(...told: unknown[]): void { this.heard.push(told); }
 }
 
+class RecordingSectionLaidOutListener extends RecordingListener {
+    onSectionLaidOut(...told: unknown[]): void { this.heard.push(told); }
+}
+
 class RecordingActiveSectionLoadedListener extends RecordingListener {
     onActiveSectionLoaded(...told: unknown[]): void { this.heard.push(told); }
 }
@@ -96,6 +100,15 @@ const MOMENTS: readonly MomentCase[] = [
         async (page) => {
             page.graph.foliateReaderRepository.startLayoutSettleTimer();
             await jest.advanceTimersByTimeAsync(1000);
+        },
+    ),
+    new MomentCase(
+        'a section laid out',
+        (bridge, listener) => bridge.setSectionLaidOutListener(listener),
+        () => new RecordingSectionLaidOutListener(),
+        async (page) => {
+            page.renderer.getContents.mockReturnValue([{ index: 0, doc: page.createSectionDocument() }]);
+            page.findActiveView().dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
         },
     ),
 ];
@@ -181,6 +194,28 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
         expect(documentLoaded.heard).toHaveLength(1);
         expect(activeSectionLoaded.heard).toEqual([]);
+    });
+
+    it('a section laid out tells the section-laid-out listener of its own document only', () => {
+        const laidOut = new RecordingSectionLaidOutListener();
+        const [first, second] = [page.createSectionDocument(), page.createSectionDocument()];
+        page.graph.foliateReaderRepository.setSectionLaidOutListener(laidOut);
+        page.renderer.getContents.mockReturnValue([{ index: 0, doc: first }, { index: 1, doc: second }]);
+
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 1 } }));
+
+        expect(laidOut.heard).toEqual([[second]]);
+        expect(laidOut.heard[0][0]).toBe(second);
+    });
+
+    it('relayoutDocument lays out the view the document is in', () => {
+        const doc = page.createSectionDocument();
+        page.loadSectionIn(page.views[1], doc, 1);
+        page.renderer.render!.mockClear();
+
+        page.graph.foliateReaderRepository.relayoutDocument(doc);
+
+        expect(page.renderer.render).toHaveBeenCalledTimes(1);
     });
 
     it('the bridge keeps no list of listeners to add to', () => {

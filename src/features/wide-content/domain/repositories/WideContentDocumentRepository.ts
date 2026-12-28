@@ -1,0 +1,45 @@
+import type { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
+import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
+import type { WideContentTapListener } from './WideContentTapListener';
+
+/**
+ * The tables of a section document: how long they are, how small they are
+ * drawn, the pointers on them and what they hold.
+ */
+export interface WideContentDocumentRepository {
+    /** The tables of [doc], but for one inside another: it shrinks with that one. */
+    findContents(doc: Document): Element[];
+
+    /**
+     * Calls [onResize] each time [doc] is laid out at another size, and once to
+     * start with, for as long as a frame shows it.
+     */
+    listenBodyResize(doc: Document, onResize: () => void): void;
+
+    /** Tells [listener] of the pointers on every table of [doc]. */
+    listenTaps(doc: Document, listener: WideContentTapListener): void;
+
+    /** How long [content] is now and how much of the page there is for it. */
+    measure(content: Element): WideContentSizeEntity;
+
+    /** The part of its own size [content] is drawn at; 1 when it isn't shrunk. */
+    readRatio(content: Element): number;
+
+    /**
+     * Whether [content] is shrunk from sizes that no longer hold: the text
+     * around it has another font size now, or something else has written over
+     * what it was given.
+     */
+    isOutdated(content: Element): boolean;
+
+    /** Draws each piece of content at its ratio of the book's own size; at 1 as the book has it. */
+    applyRatios(shrinks: readonly WideContentShrinkEntity[]): void;
+
+    /**
+     * [content] as HTML with nothing of the page's layout in it: the elements,
+     * what they span, the text's bold, italic, raised and lowered parts, and
+     * the pictures as `data:` URLs. Null when it holds something HTML can't
+     * carry to the host.
+     */
+    readMarkupAsync(content: Element): Promise<string | null>;
+}

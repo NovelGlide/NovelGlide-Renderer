@@ -1,0 +1,153 @@
+import type { FoliateBlobDataSource } from '../../../../core/foliate/data/data_sources/FoliateBlobDataSource';
+
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/** The elements kept as they are: what a table is made of, and what gives its cells their lines. */
+const KEPT_TAGS = new Set([
+    'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
+    'p', 'br', 'hr', 'ul', 'ol', 'li', 'ruby', 'rt', 'rp',
+]);
+
+/** Text at least this heavy is bold. */
+const BOLD_WEIGHT = 600;
+
+/**
+ * Reads a table as HTML that stands on its own. The book's styles stay behind
+ * with the section, so an element comes out as what it looks like, not as what
+ * it's called: a `<span class="b">` the book draws bold is bold in the HTML
+ * too, a link is plain text, and what the page hides isn't there.
+ */
+export class WideContentMarkupDataSource {
+    constructor(private readonly _foliateBlobDataSource: FoliateBlobDataSource) {}
+
+    /**
+     * [table], drawn at [ratio] of its own size, as HTML; null when it holds a
+     * formula or a drawing around a picture, which the host can't draw: a table is
+     * never shown with a part missing.
+     */
+    async readMarkupAsync(table: HTMLTableElement, ratio: number): Promise<string | null> {
+        if (table.querySelector('math, svg image') !== null) {
+            return null;
+        }
+        // Made in a document no frame shows, so nothing in it loads or runs.
+        const copyDoc = document.implementation.createHTMLDocument('');
+        const copies = new Map<HTMLImageElement, HTMLImageElement>();
+        const copy = this._copyElement(table, copyDoc, ratio, copies);
+        await Promise.all(Array.from(copies, ([picture, pictureCopy]) => (
+            this._embedPictureAsync(picture, pictureCopy)
+        )));
+        return copy.outerHTML;
+    }
+
+    /** Gives [copy] the bytes of [picture], or takes it out where they can't be read. */
+    private async _embedPictureAsync(
+        picture: HTMLImageElement,
+        copy: HTMLImageElement,
+    ): Promise<void> {
+        const dataUrl = await this._foliateBlobDataSource
+            .readDataUrlAsync(picture.currentSrc || picture.src);
+        if (dataUrl === null) {
+            copy.remove();
+            return;
+        }
+        copy.setAttribute('src', dataUrl);
+    }
+
+    private _copyElement(
+        element: Element,
+        copyDoc: Document,
+        ratio: number,
+        copies: Map<HTMLImageElement, HTMLImageElement>,
+    ): Element {
+        if (element.namespaceURI !== HTML_NAMESPACE) {
+            // A drawing means nothing taken apart.
+            const copy = copyDoc.importNode(element, true);
+            copy.removeAttribute('style');
+            return copy;
+        }
+        if (element.localName === 'img') {
+            const copy = this._copyPicture(element as HTMLImageElement, copyDoc, ratio);
+            copies.set(element as HTMLImageElement, copy);
+            return copy;
+        }
+        const style = this._readStyle(element);
+        const copy = copyDoc.createElement(this._chooseTag(element, style));
+        this._copySpans(element, copy);
+        this._copyEmphasis(element, copy);
+        for (const child of Array.from(element.childNodes)) {
+            if (child.nodeType === Node.TEXT_NODE) {
+                copy.append(child.textContent!);
+            } else if (child.nodeType === Node.ELEMENT_NODE
+                && this._readStyle(child as Element).display !== 'none') {
+                copy.append(this._copyElement(child as Element, copyDoc, ratio, copies));
+            }
+        }
+        return copy;
+    }
+
+    private _chooseTag(element: Element, { display, verticalAlign }: CSSStyleDeclaration): string {
+        if (KEPT_TAGS.has(element.localName)) {
+            return element.localName;
+        }
+        if (verticalAlign === 'super') {
+            return 'sup';
+        }
+        if (verticalAlign === 'sub') {
+            return 'sub';
+        }
+        return display.startsWith('inline') ? 'span' : 'div';
+    }
+
+    /** Says whether [copy] is bold or italic, where HTML alone would have it otherwise. */
+    private _copyEmphasis(element: Element, copy: HTMLElement): void {
+        const parent = element.localName === 'table' ? null : element.parentElement;
+        const isBold = this._isBold(element);
+        const isBoldInHtml = element.localName === 'th' || (parent !== null && this._isBold(parent));
+        if (isBold !== isBoldInHtml) {
+            copy.style.fontWeight = isBold ? 'bold' : 'normal';
+        }
+        const isItalic = this._isItalic(element);
+        if (isItalic !== (parent !== null && this._isItalic(parent))) {
+            copy.style.fontStyle = isItalic ? 'italic' : 'normal';
+        }
+    }
+
+    private _isBold(element: Element): boolean {
+        return parseFloat(this._readStyle(element).fontWeight) >= BOLD_WEIGHT;
+    }
+
+    private _isItalic(element: Element): boolean {
+        return /italic|oblique/.test(this._readStyle(element).fontStyle);
+    }
+
+    /** How many columns and rows a cell covers. */
+    private _copySpans(element: Element, copy: Element): void {
+        for (const name of ['colspan', 'rowspan']) {
+            const value = element.getAttribute(name);
+            if (value !== null) {
+                copy.setAttribute(name, value);
+            }
+        }
+    }
+
+    /**
+     * The copy of [picture], at the size the unshrunk table has it: one sized
+     * by the text shrank with it, one the cell squeezed did too, and neither is
+     * ever larger than the picture itself.
+     */
+    private _copyPicture(
+        picture: HTMLImageElement,
+        copyDoc: Document,
+        ratio: number,
+    ): HTMLImageElement {
+        const copy = copyDoc.createElement('img');
+        copy.alt = picture.alt;
+        const drawnWidth = picture.getBoundingClientRect().width;
+        copy.width = Math.round(Math.min(picture.naturalWidth, drawnWidth / ratio));
+        return copy;
+    }
+
+    private _readStyle(element: Element): CSSStyleDeclaration {
+        return element.ownerDocument.defaultView!.getComputedStyle(element);
+    }
+}

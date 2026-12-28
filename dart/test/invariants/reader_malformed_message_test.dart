@@ -11,6 +11,7 @@ import 'package:novel_glide_renderer/src/features/read_aloud/data/repositories/r
 import 'package:novel_glide_renderer/src/features/reading_aid/data/repositories/reading_aid_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/data/repositories/reading_position_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/search/data/repositories/search_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 
 import '../helpers/reader_mocks.dart';
 
@@ -38,6 +39,8 @@ void main() {
         'footnoteClick': () =>
             FootnoteRepositoryImpl(dataSource).onFootnoteClick,
         'imageClick': () => ImageTapRepositoryImpl(dataSource).onImageClick,
+        'wideContentClick': () =>
+            WideContentRepositoryImpl(dataSource).onWideContentClick,
         'readAloudPageTurns': () =>
             ReadAloudRepositoryImpl(dataSource).onReadAloudPageTurns,
         'narrationCurrentSection': () =>

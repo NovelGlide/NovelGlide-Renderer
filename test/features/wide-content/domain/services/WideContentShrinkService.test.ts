@@ -1,0 +1,209 @@
+import { WideContentShrinkService } from '@src/features/wide-content/domain/services/WideContentShrinkService';
+import { FakeWideContentDocumentRepository, FakeWideTable } from '../../../../support/FakeWideContentDocumentRepository';
+
+/**
+ * `WideContentShrinkService`: how small a table wider than the page is made.
+ * The page is 100 px long unless a test says otherwise.
+ *
+ * Techniques: boundary value (what counts as fitting, as loose, as hopeless),
+ * state transition (a section laid out, then resized), equivalence partitioning
+ * (fits, too wide, can't be helped).
+ */
+describe('WideContentShrinkService', () => {
+    const relayoutDocument = jest.fn<void, [Document]>();
+    let isFixedLayout: boolean;
+    let repository: FakeWideContentDocumentRepository;
+
+    /** Lays out a section that holds [tables]. */
+    function layOut(...tables: FakeWideTable[]): void {
+        repository = new FakeWideContentDocumentRepository(tables);
+        new WideContentShrinkService(repository, {
+            isFixedLayoutDocument: () => isFixedLayout,
+            relayoutDocument,
+        } as never).onSectionLaidOut(document);
+    }
+
+    function resize(): void {
+        relayoutDocument.mockClear();
+        repository.appliedRatios.length = 0;
+        repository.resizeCallbacks.forEach((onResize) => onResize());
+    }
+
+    beforeEach(() => {
+        isFixedLayout = false;
+        relayoutDocument.mockClear();
+    });
+
+    it('a table twice as wide as the page is shrunk to just inside it, and the pages are counted again', () => {
+        const table = new FakeWideTable(200);
+
+        layOut(table);
+
+        expect(table.ratio).toBeCloseTo(0.4975, 6);
+        expect(repository.appliedRatios).toHaveLength(1);
+        expect(repository.appliedAvailable).toEqual([100]);
+        expect(relayoutDocument.mock.calls).toEqual([[document]]);
+    });
+
+    it('a table that fits is left alone, up to half a pixel over', () => {
+        const [narrow, over] = [new FakeWideTable(40), new FakeWideTable(100.5)];
+
+        layOut(narrow, over);
+
+        expect(repository.appliedRatios).toEqual([]);
+        expect(relayoutDocument).not.toHaveBeenCalled();
+    });
+
+    it('a table more than half a pixel over is shrunk', () => {
+        const table = new FakeWideTable(100.6);
+
+        layOut(table);
+
+        expect(table.ratio).toBeLessThan(1);
+    });
+
+    it('only the tables that are too wide are shrunk, each by its own ratio', () => {
+        const tables = [new FakeWideTable(200), new FakeWideTable(50), new FakeWideTable(400)];
+
+        layOut(...tables);
+
+        expect(tables.map(({ ratio }) => ratio)).toEqual([
+            expect.closeTo(0.4975, 6), 1, expect.closeTo(0.24875, 6),
+        ]);
+    });
+
+    it('a table with parts that do not shrink is brought in over several passes', () => {
+        const table = new FakeWideTable(200, 20);
+
+        layOut(table);
+
+        expect(repository.appliedRatios.length).toBeGreaterThan(1);
+        expect(table.scaled * table.ratio + table.fixed).toBeLessThanOrEqual(100.5);
+        expect(relayoutDocument).toHaveBeenCalledTimes(1);
+    });
+
+    it('a table still far too wide after four passes gets its own size back', () => {
+        const table = new FakeWideTable(100, 200);
+
+        layOut(table);
+
+        expect(repository.appliedRatios).toHaveLength(5);
+        expect(repository.appliedRatios[4]).toEqual([1]);
+        expect(table.ratio).toBe(1);
+    });
+
+    it('a table within a twentieth of the page after four passes stays shrunk', () => {
+        // Four passes leave the one at 104.7 px and the other at 105.03.
+        const [kept, given] = [new FakeWideTable(100, 67), new FakeWideTable(100, 68)];
+
+        layOut(kept, given);
+
+        expect(kept.scaled * kept.ratio + kept.fixed).toBeLessThanOrEqual(105);
+        expect(kept.ratio).toBeLessThan(1);
+        expect(given.ratio).toBe(1);
+    });
+
+    it('a table with no size, or on a page with none, is left alone', () => {
+        layOut(new FakeWideTable(0));
+        expect(repository.appliedRatios).toEqual([]);
+
+        repository = new FakeWideContentDocumentRepository([new FakeWideTable(200)]);
+        repository.available = 0;
+        new WideContentShrinkService(repository, {
+            isFixedLayoutDocument: () => false,
+            relayoutDocument,
+        } as never).onSectionLaidOut(document);
+        expect(repository.appliedRatios).toEqual([]);
+    });
+
+    it('a fixed-layout page is never touched', () => {
+        isFixedLayout = true;
+
+        layOut(new FakeWideTable(200));
+
+        expect(repository.appliedRatios).toEqual([]);
+        expect(repository.resizeCallbacks).toEqual([]);
+    });
+
+    describe('when the section changes size', () => {
+        it('nothing happens while every table still fits', () => {
+            layOut(new FakeWideTable(200));
+
+            resize();
+
+            expect(repository.appliedRatios).toEqual([]);
+            expect(relayoutDocument).not.toHaveBeenCalled();
+        });
+
+        it('a narrower page shrinks a table further, from the size it has', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            repository.available = 50;
+            resize();
+
+            expect(table.ratio).toBeCloseTo(0.24875, 6);
+            expect(repository.appliedRatios).toHaveLength(1);
+            expect(relayoutDocument.mock.calls).toEqual([[document]]);
+        });
+
+        it('a wider page lets a table grow, to its own size at most', () => {
+            const [table, small] = [new FakeWideTable(200), new FakeWideTable(110)];
+            layOut(table, small);
+
+            repository.available = 150;
+            resize();
+
+            expect(table.ratio).toBeCloseTo(0.74625, 6);
+            expect(small.ratio).toBe(1);
+        });
+
+        it('a table that fills 98 % of the page is not made larger; one below that is', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            table.ratio = 0.49;
+            resize();
+            expect(table.ratio).toBe(0.49);
+
+            table.ratio = 0.489;
+            resize();
+            expect(table.ratio).toBeCloseTo(0.4975, 6);
+        });
+
+        it('only the first pass makes anything larger', () => {
+            const table = new FakeWideTable(200, 20);
+            layOut(table);
+
+            table.ratio = 0.1;
+            resize();
+
+            // The first pass lands at 70 px; the next would have room for more.
+            expect(repository.appliedRatios).toEqual([[expect.closeTo(0.24875, 6)]]);
+        });
+
+        it('a table measured at another font size gets its own size back first, and is shrunk from there', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            table.isOutdated = true;
+            table.scaled = 400;
+            resize();
+
+            expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(0.24875, 6)]]);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
+        });
+
+        it('a table that fits at its new font size has its pages counted again too', () => {
+            const table = new FakeWideTable(200);
+            layOut(table);
+
+            table.isOutdated = true;
+            table.scaled = 80;
+            resize();
+
+            expect(repository.appliedRatios).toEqual([[1]]);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
+        });
+    });
+});

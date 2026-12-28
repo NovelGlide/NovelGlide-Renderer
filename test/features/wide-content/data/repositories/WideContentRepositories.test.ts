@@ -1,0 +1,184 @@
+import { WideContentHostRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentHostRepositoryImpl';
+import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
+import { WideContentDocumentRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
+import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
+import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
+import { WideContentPointerEntity } from '@src/features/wide-content/domain/entities/WideContentPointerEntity';
+import { WideContentReleaseEntity } from '@src/features/wide-content/domain/entities/WideContentReleaseEntity';
+import { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
+import { WideContentSizeEntity } from '@src/features/wide-content/domain/entities/WideContentSizeEntity';
+import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
+import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { FakeFoliateBlobDataSource } from '../../../../support/FakeFoliateBlobDataSource';
+import { FakeLaidOutSize, FakeResizeObserverRegistry } from '../../../../support/FakeResizeObserver';
+import { firePointer } from '../../../../support/FirePointer';
+
+/**
+ * The two repositories of `wide-content`: the tables of a section document and
+ * the gestures on them, and the message to the host.
+ *
+ * Techniques: equivalence partitioning, decision table (what a release says of
+ * the tap), and the code list both ends share.
+ */
+describe('WideContentHostRepositoryImpl', () => {
+    it('sends every kind of content under the code the host knows it by', () => {
+        const channel = new FakeFlutterChannelDataSource();
+        const repository = new WideContentHostRepositoryImpl(channel);
+        const kinds = Object.values(WideContentKindEnum);
+
+        kinds.forEach((kind) => repository.sendWideContentClick(kind, '<table></table>'));
+
+        expect(kinds).toEqual(readBridgeCodesOf('WideContentKind').sent);
+        expect(channel.sendMock.mock.calls).toEqual(
+            kinds.map((kind) => ['wideContentClick', { kind, markup: '<table></table>' }]),
+        );
+    });
+});
+
+describe('WideContentDocumentRepositoryImpl', () => {
+    const POINTER_FIELDS = { pointerId: 7, isPrimary: true, timeStamp: 123 };
+    const POINTER = new WideContentPointerEntity(7, true, 10, 20, 123);
+    let repository: WideContentDocumentRepositoryImpl;
+    let layout: WideContentLayoutDataSource;
+
+    function find(selector: string): Element {
+        return document.querySelector(selector)!;
+    }
+
+    beforeEach(() => {
+        layout = new WideContentLayoutDataSource();
+        repository = new WideContentDocumentRepositoryImpl(
+            layout,
+            new WideContentStyleDataSource(layout),
+            new WideContentMarkupDataSource(new FakeFoliateBlobDataSource()),
+        );
+        document.body.innerHTML = '<table id="outer" style="font-size: 20px"><tr><td>text<a href="#x">link</a>'
+            + '<table id="inner"></table></td></tr></table><p>text</p><table id="second"></table>';
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.getSelection()!.removeAllRanges();
+        document.body.replaceChildren();
+    });
+
+    it('finds every table but the ones inside another', () => {
+        expect(repository.findContents(document)).toEqual([find('#outer'), find('#second')]);
+    });
+
+    it('measures, shrinks and reads a table', async () => {
+        const table = find('#second');
+        const size = new WideContentSizeEntity(200, 100);
+        jest.spyOn(layout, 'measureTable').mockReturnValue(size);
+
+        expect(repository.measure(table)).toBe(size);
+        expect(repository.readRatio(table)).toBe(1);
+        expect(repository.isOutdated(table)).toBe(false);
+
+        repository.applyRatios([new WideContentShrinkEntity(table, 0.5, 100)]);
+        expect(repository.readRatio(table)).toBe(0.5);
+
+        document.body.style.fontSize = '99px';
+        expect(repository.isOutdated(table)).toBe(true);
+        document.body.removeAttribute('style');
+        expect(await repository.readMarkupAsync(table)).toBe('<table></table>');
+    });
+
+    describe('listenBodyResize', () => {
+        const registry = new FakeResizeObserverRegistry();
+
+        beforeEach(() => registry.install());
+
+        afterEach(() => registry.uninstall());
+
+        it('tells of every change of the size of the text', () => {
+            const onResize = jest.fn();
+
+            repository.listenBodyResize(document, onResize);
+            registry.reportSizeIn(document, new FakeLaidOutSize(100, 200));
+            registry.reportSizeIn(document, new FakeLaidOutSize(100, 300));
+
+            expect(onResize).toHaveBeenCalledTimes(2);
+        });
+
+        it('lets go of a document that left its frame, and tells of nothing more', () => {
+            const onResize = jest.fn();
+            const doc = document.implementation.createHTMLDocument('');
+
+            repository.listenBodyResize(doc, onResize);
+            registry.reportSizeIn(doc, new FakeLaidOutSize(0, 0));
+
+            expect(onResize).not.toHaveBeenCalled();
+            expect(registry.observers[0].disconnectCount).toBe(1);
+        });
+    });
+
+    describe('listenTaps', () => {
+        const listener = {
+            onContentPointerDown: jest.fn(),
+            onContentPointerUp: jest.fn<boolean, [WideContentReleaseEntity]>(),
+            onContentPointerCancel: jest.fn(),
+        };
+
+        beforeEach(() => {
+            Object.values(listener).forEach((mock) => mock.mockReset());
+            listener.onContentPointerUp.mockReturnValue(false);
+            repository.listenTaps(document, listener);
+        });
+
+        it('tells where a finger went down, up and off, on the outermost table', () => {
+            firePointer(find('#inner'), 'pointerdown', 10, 20, POINTER_FIELDS);
+            firePointer(find('#inner'), 'pointerup', 10, 20, POINTER_FIELDS);
+            firePointer(find('#inner'), 'pointercancel', 10, 20, POINTER_FIELDS);
+
+            expect(listener.onContentPointerDown.mock.calls).toEqual([[POINTER]]);
+            expect(listener.onContentPointerUp.mock.calls)
+                .toEqual([[new WideContentReleaseEntity(POINTER, find('#outer'), false, false)]]);
+            expect(listener.onContentPointerCancel.mock.calls).toEqual([[POINTER]]);
+        });
+
+        it('hears nothing of a touch beside a table', () => {
+            firePointer(find('p'), 'pointerdown', 10, 20, POINTER_FIELDS);
+
+            expect(listener.onContentPointerDown).not.toHaveBeenCalled();
+        });
+
+        it('says when the finger was on a link', () => {
+            firePointer(find('a'), 'pointerup', 10, 20, POINTER_FIELDS);
+
+            expect(listener.onContentPointerUp.mock.calls[0][0].isTakenByElement).toBe(true);
+        });
+
+        it('says when text is selected, and not when only a caret is there', () => {
+            const selection = document.getSelection()!;
+            selection.collapse(find('p'), 0);
+            firePointer(find('td'), 'pointerup', 10, 20, POINTER_FIELDS);
+            selection.selectAllChildren(find('p'));
+            firePointer(find('td'), 'pointerup', 10, 20, POINTER_FIELDS);
+
+            expect(listener.onContentPointerUp.mock.calls.map(([{ isTextSelected }]) => isTextSelected))
+                .toEqual([false, true]);
+        });
+
+        it('reads a document with no selection object as one with nothing selected', () => {
+            jest.spyOn(document, 'getSelection').mockReturnValue(null);
+            firePointer(find('td'), 'pointerup', 10, 20, POINTER_FIELDS);
+            jest.restoreAllMocks();
+
+            expect(listener.onContentPointerUp.mock.calls[0][0].isTextSelected).toBe(false);
+        });
+
+        it.each([true, false])('a tap taken (%s) goes no further, and one that is not does', (isTaken) => {
+            const onBodyPointerUp = jest.fn();
+            document.body.addEventListener('pointerup', onBodyPointerUp, { once: true });
+            listener.onContentPointerUp.mockReturnValue(isTaken);
+
+            const up = firePointer(find('td'), 'pointerup', 10, 20, POINTER_FIELDS);
+
+            expect(up.defaultPrevented).toBe(isTaken);
+            expect(onBodyPointerUp).toHaveBeenCalledTimes(isTaken ? 0 : 1);
+            document.body.removeEventListener('pointerup', onBodyPointerUp);
+        });
+    });
+});

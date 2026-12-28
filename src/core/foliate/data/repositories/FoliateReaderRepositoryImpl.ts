@@ -23,6 +23,7 @@ import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignal
 import bookContentCss from '../../../../sass/book-content.sass';
 import bookLinkCss from '../../../../sass/book-link.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
+import type { FoliateOverlayDetail } from '../../types/FoliateOverlayDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
@@ -32,6 +33,7 @@ import type { FoliatePageChangedListener } from '../../domain/repositories/Folia
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
+import type { FoliateSectionLaidOutListener } from '../../domain/repositories/FoliateSectionLaidOutListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
 import type { FoliateReaderRepository } from '../../domain/repositories/FoliateReaderRepository';
@@ -61,12 +63,13 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of eight moments, in the order foliate gives them. Each
+ * listener for each of nine moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
 export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _documentLoadedListener: FoliateDocumentLoadedListener | null = null;
+    private _sectionLaidOutListener: FoliateSectionLaidOutListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
@@ -242,6 +245,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that a section document loaded in any slot. */
     public setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void {
         this._documentLoadedListener = listener;
+    }
+
+    /** Sets who is told that a section was laid out for the first time in any slot. */
+    public setSectionLaidOutListener(listener: FoliateSectionLaidOutListener): void {
+        this._sectionLaidOutListener = listener;
     }
 
     /** Sets who is told that the view in viewport loaded a section. */
@@ -546,6 +554,19 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _onSlotCreated(view: View): void {
         view.addEventListener('relocate', this._onRelocate.bind(this));
         view.addEventListener('load', this._onLoad.bind(this));
+        // foliate sends this between a section's first layout and its move to
+        // the place it was asked for.
+        view.addEventListener('create-overlay', this._onSectionLaidOut.bind(this));
+    }
+
+    private _onSectionLaidOut(e: Event): void {
+        const { index } = (e as CustomEvent<FoliateOverlayDetail>).detail;
+        const { renderer } = e.currentTarget as View;
+        for (const content of renderer.getContents()) {
+            if (content.index === index) {
+                this._sectionLaidOutListener?.onSectionLaidOut(content.doc);
+            }
+        }
     }
 
     private _onRelocate(e: Event): void {
@@ -745,6 +766,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
+    }
+
+    public relayoutDocument(doc: Document): void {
+        this._documentViews.get(doc)!.renderer.render();
     }
 
     /**

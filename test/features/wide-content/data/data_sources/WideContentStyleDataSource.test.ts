@@ -1,0 +1,174 @@
+import type { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
+import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
+import { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
+
+/**
+ * `WideContentStyleDataSource`: how a table is drawn smaller, and given its own
+ * size back. jsdom works font sizes and paddings out from the `style`
+ * attributes, which is all this reads.
+ *
+ * Techniques: state transition (own size, shrunk, shrunk again, given back),
+ * equivalence partitioning (what shrinks and what doesn't), error guessing (the
+ * book's own `!important`, a style put back by someone else).
+ */
+describe('WideContentStyleDataSource', () => {
+    let isAcrossPage: boolean;
+    let dataSource: WideContentStyleDataSource;
+
+    function find<E extends HTMLElement>(selector: string): E {
+        return document.querySelector<E>(selector)!;
+    }
+
+    function shrink(ratio: number, available: number = 300, table: HTMLTableElement = find('table')): void {
+        dataSource.applyRatios([new WideContentShrinkEntity(table, ratio, available)]);
+    }
+
+    function readStyle(selector: string, property: string): string {
+        const { style } = find(selector);
+        const priority = style.getPropertyPriority(property);
+        return `${style.getPropertyValue(property)}${priority && ` !${priority}`}`;
+    }
+
+    beforeEach(() => {
+        isAcrossPage = false;
+        dataSource = new WideContentStyleDataSource(
+            { isAcrossPage: () => isAcrossPage } as unknown as WideContentLayoutDataSource,
+        );
+        document.body.innerHTML = `
+            <div id="around" style="font-size: 16px">
+                <table style="font-size: 20px"><tr>
+                    <td id="cell" style="padding-left: 8px; padding-top: 4px; min-inline-size: 50px">
+                        <b id="same">bold</b>
+                        <i id="small" style="font-size: 10px">small<u id="in-small">same as small</u></i>
+                    </td>
+                    <th id="head" style="padding-right: 6px; padding-bottom: 2px">head</th>
+                </tr></table>
+            </div>`;
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.body.replaceChildren();
+    });
+
+    it('a table nothing was done to is at its own size and up to date', () => {
+        expect(dataSource.readRatio(find('table'))).toBe(1);
+        expect(dataSource.isOutdated(find('table'))).toBe(false);
+    });
+
+    it('text, padding and least widths shrink by one ratio, over the book\'s own styles', () => {
+        shrink(0.5);
+
+        expect(dataSource.readRatio(find('table'))).toBe(0.5);
+        expect(readStyle('table', 'font-size')).toBe('10px !important');
+        expect(readStyle('#small', 'font-size')).toBe('5px !important');
+        expect(readStyle('#cell', 'padding-left')).toBe('4px !important');
+        expect(readStyle('#cell', 'padding-top')).toBe('2px !important');
+        expect(readStyle('#cell', 'min-inline-size')).toBe('25px !important');
+        expect(readStyle('#head', 'padding-right')).toBe('3px !important');
+        expect(readStyle('#head', 'padding-bottom')).toBe('1px !important');
+    });
+
+    it('the table is held to the page and lays its columns out by what is in them', () => {
+        shrink(0.5, 321);
+
+        expect(readStyle('table', 'max-inline-size')).toBe('321px !important');
+        expect(readStyle('table', 'table-layout')).toBe('auto !important');
+        expect(readStyle('table', 'break-inside')).toBe('');
+    });
+
+    it('a table written across the page is kept on one page', () => {
+        isAcrossPage = true;
+
+        shrink(0.5);
+
+        expect(readStyle('table', 'break-inside')).toBe('avoid !important');
+    });
+
+    it('text of the size around it, and a cell with no padding there, are not written to', () => {
+        shrink(0.5);
+
+        expect(find('#same').hasAttribute('style')).toBe(false);
+        expect(find('#in-small').hasAttribute('style')).toBe(false);
+        expect(readStyle('#cell', 'padding-right')).toBe('');
+        expect(readStyle('#head', 'min-inline-size')).toBe('');
+    });
+
+    it('the insides of a formula and of a drawing are left to follow them', () => {
+        find('#cell').innerHTML = '<math><mi>x</mi></math>'
+            + '<svg style="font-size: 30px"><text style="font-size: 12px">x</text></svg>';
+        // jsdom gives a formula's elements no style of any kind.
+        const readComputedStyle = window.getComputedStyle.bind(window);
+        const formulaSizes = new Map([[find('math'), '30px'], [find('mi'), '12px']]);
+        formulaSizes.forEach((_fontSize, element) => {
+            Object.defineProperty(element, 'style', { value: document.createElement('i').style });
+        });
+        jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+            const fontSize = formulaSizes.get(element as HTMLElement);
+            return fontSize === undefined
+                ? readComputedStyle(element)
+                : { fontSize } as CSSStyleDeclaration;
+        });
+
+        shrink(0.5);
+
+        expect(readStyle('math', 'font-size')).toBe('15px !important');
+        expect(readStyle('mi', 'font-size')).toBe('');
+        expect(readStyle('svg', 'font-size')).toBe('15px !important');
+        expect(readStyle('text', 'font-size')).toBe('12px');
+    });
+
+    it('shrinking again starts from the book\'s sizes, not from the shrunk ones', () => {
+        shrink(0.5);
+        shrink(0.25);
+
+        expect(dataSource.readRatio(find('table'))).toBe(0.25);
+        expect(readStyle('table', 'font-size')).toBe('5px !important');
+        expect(readStyle('#cell', 'padding-left')).toBe('2px !important');
+    });
+
+    it('its own size back leaves every style as the book wrote it', () => {
+        find('table').setAttribute('style', 'font-size: 21px !important;');
+        // Any write has jsdom end the attribute with a semicolon.
+        document.querySelectorAll<HTMLElement>('td, th, i, #around').forEach(({ style }) => {
+            style.setProperty('color', 'red');
+        });
+        const own = document.body.innerHTML;
+
+        shrink(0.5);
+        shrink(1);
+
+        expect(document.body.innerHTML).toBe(own);
+        expect(dataSource.readRatio(find('table'))).toBe(1);
+        expect(dataSource.isOutdated(find('table'))).toBe(false);
+    });
+
+    it('several tables are shrunk in one go, each by its own ratio', () => {
+        document.body.insertAdjacentHTML('beforeend', '<table id="other" style="font-size: 40px"></table>');
+
+        dataSource.applyRatios([
+            new WideContentShrinkEntity(find('table'), 0.5, 300),
+            new WideContentShrinkEntity(find('#other'), 0.25, 200),
+        ]);
+
+        expect(readStyle('table', 'font-size')).toBe('10px !important');
+        expect(readStyle('#other', 'font-size')).toBe('10px !important');
+        expect(readStyle('#other', 'max-inline-size')).toBe('200px !important');
+    });
+
+    it('a shrunk table is up to date until the text around it changes size', () => {
+        shrink(0.5);
+        expect(dataSource.isOutdated(find('table'))).toBe(false);
+
+        find('#around').style.fontSize = '18px';
+        expect(dataSource.isOutdated(find('table'))).toBe(true);
+    });
+
+    it('a shrunk table is out of date once one of its styles is no longer the one written', () => {
+        shrink(0.5);
+
+        find('#small').style.fontSize = '10px';
+
+        expect(dataSource.isOutdated(find('table'))).toBe(true);
+    });
+});

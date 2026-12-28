@@ -131,6 +131,7 @@ options:
         to:
           - "<capsule>/data/**"
           - lib/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart
+          - lib/src/core/android_web_view_settings/data/data_sources/android_web_view_settings_data_source.dart
       - from: lib/src/features/reader/domain/repositories/**
         to:
           - "<capsule>/domain/**"

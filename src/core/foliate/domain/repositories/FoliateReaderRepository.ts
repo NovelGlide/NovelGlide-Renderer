@@ -14,6 +14,7 @@ import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
 import type { FoliateLinkJumpListener } from './FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from './FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from './FoliatePositionListener';
+import type { FoliateSectionLaidOutListener } from './FoliateSectionLaidOutListener';
 import type { FoliateWritingModeListener } from './FoliateWritingModeListener';
 
 /** A page of one column. */
@@ -26,13 +27,16 @@ export const SPREAD_COLUMN_COUNT = 2;
  * Everything the reader asks of foliate and hears from it: the view and its
  * preload slots, opening a book, page turns and jumps, position, geometry and
  * the time a re-layout takes to settle. It knows no Flutter message and no
- * feature; what foliate does is told to one listener for each of eight
+ * feature; what foliate does is told to one listener for each of nine
  * moments, in the order foliate gives them. `FoliateReaderRepositoryImpl` is
  * the one implementation; every layer above the data layer holds this.
  */
 export interface FoliateReaderRepository {
     /** Sets who is told that a section document loaded in any slot. */
     setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void;
+
+    /** Sets who is told that a section was laid out for the first time in any slot. */
+    setSectionLaidOutListener(listener: FoliateSectionLaidOutListener): void;
 
     /** Sets who is told that the view in viewport loaded a section. */
     setActiveSectionLoadedListener(listener: FoliateActiveSectionLoadedListener): void;
@@ -135,6 +139,12 @@ export interface FoliateReaderRepository {
      * refused naming no cause.
      */
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
+
+    /**
+     * Lays the section of [doc] out again, in whichever slot holds it, so its
+     * pages are counted for the size its content has now.
+     */
+    relayoutDocument(doc: Document): void;
 
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;

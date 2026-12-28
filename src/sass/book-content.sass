@@ -51,6 +51,12 @@ html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
   letter-spacing: 0.65em !important
 
+// A page doesn't scroll sideways, so a code listing's long lines wrap; its own
+// line breaks and spaces stay.
+pre,
+pre code
+  white-space: pre-wrap !important
+
 ruby
   line-height: max(var(--reader-line-height), 2.0) !important
 

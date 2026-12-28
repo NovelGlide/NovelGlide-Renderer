@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:log_system/log_system.dart';
+import 'package:novel_glide_renderer/src/core/android_web_view_settings/data/data_sources/android_web_view_settings_data_source.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
@@ -14,7 +15,8 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
   factory BridgeWebViewDataSourceImpl(
     WebViewController controller,
-    IosWebViewSettingsDataSource iosWebViewSettingsDataSource, {
+    IosWebViewSettingsDataSource iosWebViewSettingsDataSource,
+    AndroidWebViewSettingsDataSource androidWebViewSettingsDataSource, {
     bool isInspectable = kProfileMode,
   }) {
     final BridgeWebViewDataSourceImpl instance = BridgeWebViewDataSourceImpl._(
@@ -30,7 +32,7 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
       onMessageReceived: instance._receive,
     );
 
-    // WKWebView-only setup. Fire-and-forget like the setup calls above:
+    // Setup of one platform's WebView only. Fire-and-forget like the setup calls above:
     // nothing waits on it.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       final Object platform = controller.platform;
@@ -56,6 +58,16 @@ class BridgeWebViewDataSourceImpl implements BridgeWebViewDataSource {
         if (isInspectable) {
           unawaited(platform.setInspectable(true));
         }
+      }
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      final Object platform = controller.platform;
+      if (platform is AndroidWebViewController) {
+        // A table shrunk to the page's width may need text under 8 px.
+        unawaited(
+          androidWebViewSettingsDataSource.removeMinimumFontSize(
+            webViewIdentifier: platform.webViewIdentifier,
+          ),
+        );
       }
     }
 

@@ -87,7 +87,7 @@ const ALL_ROUTES: readonly string[] = [
     'showPreloadedPage', 'hidePreloadedPage',
 ];
 
-/** The setter the bridge has for each of its eight moments. */
+/** The setter the bridge has for each of its nine moments. */
 const LISTENER_SETTERS: readonly string[] = [
     'setDocumentLoadedListener',
     'setActiveSectionLoadedListener',
@@ -97,6 +97,7 @@ const LISTENER_SETTERS: readonly string[] = [
     'setNavigationLandedListener',
     'setLinkJumpListener',
     'setLayoutSettledListener',
+    'setSectionLaidOutListener',
 ];
 
 const BUNDLE_PATH = 'dist/index.js';

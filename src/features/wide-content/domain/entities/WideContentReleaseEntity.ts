@@ -1,0 +1,15 @@
+import type { WideContentPointerEntity } from './WideContentPointerEntity';
+
+/**
+ * A [pointer] let go of [content]. [isTakenByElement] is whether it was on
+ * something in it that takes a tap itself, such as a link; [isTextSelected]
+ * whether the document shows a selection.
+ */
+export class WideContentReleaseEntity {
+    constructor(
+        readonly pointer: WideContentPointerEntity,
+        readonly content: Element,
+        readonly isTakenByElement: boolean,
+        readonly isTextSelected: boolean,
+    ) {}
+}

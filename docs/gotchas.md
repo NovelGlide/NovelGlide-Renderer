@@ -400,3 +400,19 @@ entry, give a new one the next number, and delete entries for code that's gone.
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
+50. **A table wider than the page is shrunk by its styles, right after the first
+    layout.** A page is a CSS column, so a wider table is painted over the next
+    page. `WideContentShrinkService` writes `font-size` and the cells' padding
+    into the table's `style` attributes. `zoom` and `transform` are no way out:
+    the rects read inside such an element don't match the page, and every mark
+    over the text is drawn from those. It runs on foliate's `create-overlay`,
+    which comes after a section's first layout and before foliate works out the
+    page to go to, so a jump lands on the right page; a `ResizeObserver` on
+    `body` covers every later change of size. Other code may put an older
+    `style` attribute back (`TextMarkBackingDataSource` does), so
+    `isOutdated` checks what was written before trusting it. WebKit splits a
+    table written across a vertical page between two pages, and only its
+    first part has the first rect; hence the sum of a row's rects and
+    `break-inside: avoid`. An Android WebView draws no text under 8 px unless
+    told to, so the Dart package lifts that limit (`removeMinimumFontSize`);
+    in a plain Chromium window the limit doesn't exist.
