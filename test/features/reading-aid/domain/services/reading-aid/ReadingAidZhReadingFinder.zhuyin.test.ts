@@ -16,6 +16,8 @@
 import * as fs from 'fs';
 
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../../support/FakeReadingDictionaries';
+import { buildReadingAidZhuyinReadingFinder } from '../../../../../support/ReadingAidParts';
 import {
     makeZhuyinFinder, makeZhuyinPolyMap, listReadingsOf, writeMapText,
 } from '../../../../../support/ReadingFinderFixtures';
@@ -657,7 +659,10 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
         let realFinder: ReadingAidZhReadingFinder;
         beforeAll(async () => {
-            realFinder = await makeZhuyinFinder(realMapText);
+            realFinder = await makeZhuyinFinder(
+                realMapText,
+                fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_context_rules.txt'), 'utf-8'),
+            );
         });
 
         // ── 成語典 col2 / read-aloud (Branch A) ────────────────────────────
@@ -736,6 +741,47 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             expect(out[2]).toBe('ㄧˊ');  // 一致's 一 → sandhi before 致(4th)
         });
 
+        // ── readings picked from the text around a word ────────────────────
+
+        it.each([
+            // The sandhi reads the picked reading: 一 before ㄏㄤˊ (2nd tone) and ㄏㄨㄟˇ (3rd).
+            ['一行字', ['ㄧˋ', 'ㄏㄤˊ', 'ㄗˋ']],
+            ['一會兒', ['ㄧˋ', 'ㄏㄨㄟˇ', 'ㄦ']],
+            ['換行', ['ㄏㄨㄢˋ', 'ㄏㄤˊ']],
+            ['兩行', ['ㄌㄧㄤˇ', 'ㄏㄤˊ']],
+        ])('%s → %j', (text, readings) => {
+            expect(listReadingsOf(realFinder, text)).toEqual(readings);
+        });
+
+        it('picks them with the sandhi off too', () => {
+            expect(listReadingsOf(realFinder, '一行字', false)).toEqual(['ㄧ', 'ㄏㄤˊ', 'ㄗˋ']);
+        });
+
+        it('a word that is the whole text keeps the reading of the table', () => {
+            expect(listReadingsOf(realFinder, '還')).toEqual(['ㄏㄞˊ']);
+            expect(listReadingsOf(realFinder, '同行')).toEqual(['ㄊㄨㄥˊ', 'ㄏㄤˊ']);
+        });
+
+        it.each([
+            // The reading over the word in the book, not the one the table gives it.
+            ['換行', 1, 1, ['ㄏㄤˊ']],
+            ['把書還給他', 2, 1, ['ㄏㄨㄢˊ']],
+            // The sandhi stays inside the word: no 一 or 不 changes by what follows it.
+            ['一行字', 0, 1, ['ㄧ']],
+            ['一定要去', 0, 2, ['ㄧˊ', 'ㄉㄧㄥˋ']],
+            ['a行', 0, 1, ['']],
+        ])('a tapped word has the reading it has in the text: %s at %d, %d long → %j', (text, start, length, readings) => {
+            expect(realFinder.findWordReadings(text, start, length)).toEqual(readings);
+        });
+
+        it('a tapped word has no reading before a table was loaded', () => {
+            expect(buildReadingAidZhuyinReadingFinder().findWordReadings('換行', 1, 1)).toEqual([]);
+        });
+
+        it('a tap still finds the words the table cuts: 換行 is 換 and 行', () => {
+            expect(realFinder.findToken('換行', 1)?.surface).toBe('行');
+        });
+
         // ── 成語典-gap idiom overrides ─────────────────────────────────────
 
         it('獨一無二 ON → ㄉㄨˊ ㄧ ㄨˊ ㄦˋ '
@@ -770,6 +816,23 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             const out = listReadingsOf(realFinder, '殺一儆百', true);
             expect(out).toHaveLength(4);
             expect(out[1]).toBe('ㄧ');  // 一 stays 本調
+        });
+    });
+
+    describe('the context rules fail to load', () => {
+        it('the readings of the table are still given, and the failure is logged', async () => {
+            const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const finder = buildReadingAidZhuyinReadingFinder();
+            const dictionaries = new FakeReadingDictionaries();
+            dictionaries.serveTable(ZHUYIN_TABLE_PATH, '換\tㄏㄨㄢˋ\n行\tㄒㄧㄥˊ\n');
+            dictionaries.install();
+
+            await finder.loadTableAsync();
+            dictionaries.restore();
+
+            expect(listReadingsOf(finder, '換行')).toEqual(['ㄏㄨㄢˋ', 'ㄒㄧㄥˊ']);
+            expect(errorSpy).toHaveBeenCalledTimes(1);
+            errorSpy.mockRestore();
         });
     });
 

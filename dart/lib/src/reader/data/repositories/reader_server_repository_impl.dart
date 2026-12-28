@@ -51,13 +51,15 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     'unk_invoke.dat.gz',
   ];
 
-  /// Chinese reading maps (committed build inputs, plain text — not gzipped
+  /// Chinese reading data (committed build inputs, plain text — not gzipped
   /// like the kuromoji files) bundled under `renderer/dict/`. Fetched
   /// lazily per the active reading mode by `ReadingAidZhReadingFinder`:
-  /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音.
+  /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音,
+  /// `taiwan_context_rules` = the 注音 of polyphones by the text around them.
   static const List<String> _readingMapFiles = <String>[
     'zhuyin_reading_map.txt',
     'taiwan_reading_map.txt',
+    'taiwan_context_rules.txt',
   ];
 
   @override

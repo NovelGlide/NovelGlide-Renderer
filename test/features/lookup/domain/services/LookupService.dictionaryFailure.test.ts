@@ -18,7 +18,7 @@ import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lo
 import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import { CONTEXT_TABLE_PATH, FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
@@ -115,7 +115,7 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
             readingPerChar: [],
         }));
         expect(countErrors()).toBe(1);
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH, CONTEXT_TABLE_PATH]);
     });
 
     it('the kuromoji build fails for a kana: one error is sent, and no onWordTapped follows; '

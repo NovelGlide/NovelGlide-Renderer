@@ -72,7 +72,9 @@ module.exports = (evn, argv) => {
             //     (CC-CEDICT numbered-pinyin), a committed build INPUT.
             //   • taiwan_reading_map.txt — the 台灣 注音 reading map (教育部簡編本),
             //     a committed build INPUT.
-            //   • the notices of the three, so every copy of the data carries them.
+            //   • taiwan_context_rules.txt — when a word of the 注音 map is read another
+            //     way because of the text around it, written by hand in this repo.
+            //   • the notices of the first three, so every copy of the data carries them.
             new CopyWebpackPlugin({
                 patterns: [
                     {
@@ -94,6 +96,13 @@ module.exports = (evn, argv) => {
                             'taiwan_reading_map.txt',
                         ),
                         to: 'dict/taiwan_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_context_rules.txt',
+                        ),
+                        to: 'dict/taiwan_context_rules.txt',
                     },
                     // Notices travel with the data they cover, in the same dict/
                     // folder, under names that cannot collide.

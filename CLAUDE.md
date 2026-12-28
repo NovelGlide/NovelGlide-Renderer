@@ -63,6 +63,11 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
+- `data/reading-map/taiwan_context_rules.txt` says when a word of the zhuyin map
+  is read another way because of the text around it (換行 is ㄏㄤˊ). It is
+  written by hand here, its header explains the columns, and no code names a
+  character: a wrong reading in context is a line there, not a branch in
+  `ReadingAidZhContextRule`.
 - The two Chinese reading maps under `data/reading-map/` are committed inputs.
   They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
