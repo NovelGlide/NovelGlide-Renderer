@@ -78,6 +78,11 @@ code cannot tell you. Other docs:
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
   fetched lazily only for CJK books. Each keeps its own licence (see
   `NOTICE.md`).
+- `taiwan_word_readings.txt` holds the words the zhuyin map lacks and can read
+  another way than the dictionary (嘮嘮叨叨). The dictionary's reading wins over
+  the map and the context rules. It changes readings only, never how the text is
+  cut into words. It is generated from the map and the rules, so generate it
+  again (NovelGlide-CDN, `build_taiwan_word_readings.mjs`) when either changes.
 
 ## Hard constraints
 

@@ -82,6 +82,8 @@ module.exports = (evn, argv) => {
             //     (教育部重編本), a committed build INPUT.
             //   • taiwan_context_rules.txt — when a word of the 注音 map is read another
             //     way because of the text around it, written by hand in this repo.
+            //   • taiwan_word_readings.txt — words the 注音 map does not list and would
+            //     read another way (教育部重編本), a committed build INPUT.
             //   • *_extra_*.txt — the variant and rare characters the reading and
             //     variant maps lack, committed build INPUTs.
             //   • the notices of them all, so every copy of the data carries them.
@@ -141,6 +143,13 @@ module.exports = (evn, argv) => {
                             'pinyin_extra_reading_map.txt',
                         ),
                         to: 'dict/pinyin_extra_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_word_readings.txt',
+                        ),
+                        to: 'dict/taiwan_word_readings.txt',
                     },
                     // Notices travel with the data they cover, in the same dict/
                     // folder, under names that cannot collide.

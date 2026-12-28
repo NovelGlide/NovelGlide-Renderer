@@ -5,7 +5,7 @@ import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern'
 import { ReadingAidZhContextTableEntity } from '../../entities/ReadingAidZhContextTableEntity';
 import type { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiEntity';
 import type { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
-import type { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
+import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 import { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
 import type { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import type { ReadingAidPinyinToneReader } from './ReadingAidPinyinToneReader';
@@ -49,17 +49,25 @@ export const READING_AID_VARIANT_TABLE_PATHS: readonly string[] = [
 export const READING_AID_CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
 
 /**
+ * The words the 教育部 table does not list and would read another way than the
+ * dictionary, each made of words the table cuts the text into: the zhuyin
+ * Finder loads them.
+ */
+export const READING_AID_WORD_TABLE_PATH = 'dict/taiwan_word_readings.txt';
+
+/**
  * The readings of Chinese text in one notation: load a reading table and the
  * one that adds to it through the dictionary repository, match text against
- * them, pick the readings the text around a word decides, apply the 一/不 tone
- * sandhi and give one group of one reading per Han character that has a
- * reading. The container builds two, the zhuyin Finder and the pinyin Finder,
- * which differ in which tables they load ([_tablePaths], the main one first),
- * in how it writes tone and how a stored syllable is shown ([_toneReader]), and
- * in whether the text around a word changes its reading ([_contextTablePath],
- * null for the pinyin Finder). The zhuyin Finder also loads the variant
- * characters ([_variantTablePaths]); the pinyin Finder has none, so a
- * simplified book reads its characters as they are.
+ * them, pick the readings the text around a word decides, then those of the
+ * longer words the matched ones make, apply the 一/不 tone sandhi and give one
+ * group of one reading per Han character that has a reading. The container
+ * builds two, the zhuyin Finder and the pinyin Finder, which differ in which
+ * tables they load ([_tablePaths], the main one first), in how it writes tone
+ * and how a stored syllable is shown ([_toneReader]), and in whether the text
+ * around a word and the longer word it is part of change its reading
+ * ([_contextTablePath] and [_wordTablePath], null for the pinyin Finder). The
+ * zhuyin Finder also loads the variant characters ([_variantTablePaths]); the
+ * pinyin Finder has none, so a simplified book reads its characters as they are.
  *
  * It keeps the table it loaded; a load that fails rejects, and
  * `ReadingAidService` keeps the outcome of each Finder's one load.
@@ -71,6 +79,8 @@ export class ReadingAidZhReadingFinder {
 
     private _contextTable = new ReadingAidZhContextTableEntity(new Map());
 
+    private _wordTable = new ReadingAidZhTableEntity(new Map(), new Map(), new Set());
+
     constructor(
         private readonly _readingAidDictionaryRepository: ReadingAidDictionaryRepository,
         private readonly _readingAidZhWordMatcher: ReadingAidZhWordMatcher,
@@ -81,11 +91,12 @@ export class ReadingAidZhReadingFinder {
         private readonly _tablePaths: readonly string[],
         private readonly _variantTablePaths: readonly string[],
         private readonly _contextTablePath: string | null,
+        private readonly _wordTablePath: string | null,
     ) {}
 
     /**
-     * Downloads the tables and the context rules and keeps them; rejects when
-     * the main reading table fails.
+     * Downloads the tables, the context rules and the longer words and keeps
+     * them; rejects when the main reading table fails.
      */
     async loadTableAsync(): Promise<void> {
         const [mainPath, ...extraPaths] = this._tablePaths;
@@ -94,6 +105,7 @@ export class ReadingAidZhReadingFinder {
             this._loadOptionalTextsAsync(extraPaths),
             this._loadOptionalTextsAsync(this._variantTablePaths),
             this._loadContextTableAsync(),
+            this._loadWordTableAsync(),
         ]);
         // The last line of a surface counts, so the main table comes last.
         this._table = this._readingAidZhWordMatcher.parseTable([...extraTexts, mainText].join('\n'));
@@ -130,6 +142,20 @@ export class ReadingAidZhReadingFinder {
             this._contextTable = this._readingAidZhContextRule.parseRules(text);
         } catch {
             console.error('[ReadingAidZhReadingFinder] context rule load failed; polyphones keep the reading of the table');
+        }
+    }
+
+    /** Downloads the longer words; without them each is read by the words of the table. */
+    private async _loadWordTableAsync(): Promise<void> {
+        if (this._wordTablePath === null) {
+            return;
+        }
+        try {
+            const text = await this._readingAidDictionaryRepository
+                .loadZhTableTextAsync(this._wordTablePath);
+            this._wordTable = this._readingAidZhWordMatcher.parseTable(text);
+        } catch {
+            console.error('[ReadingAidZhReadingFinder] word reading load failed; longer words keep the readings of the table');
         }
     }
 
@@ -192,8 +218,10 @@ export class ReadingAidZhReadingFinder {
     }
 
     /**
-     * The syllables of [text], those the text around a word decides picked. The
-     * rules see standard characters only, so 爲了 is read as 為了 is.
+     * The syllables of [text], those the text around a word decides picked, and
+     * over them those of the longer words: a word the dictionary lists is read
+     * as the dictionary reads it, whatever a rule says of its parts. Both see
+     * standard characters only, so 爲了 is read as 為了 is.
      */
     private _matchInContext(
         table: ReadingAidZhTableEntity,
@@ -202,6 +230,9 @@ export class ReadingAidZhReadingFinder {
         const matched = this._readingAidZhWordMatcher.match(table, this._variants, text);
         this._readingAidZhContextRule.applyContextReadings(
             this._contextTable, matched.standardText, matched.syllables, matched.metas,
+        );
+        this._readingAidZhWordMatcher.applyWordReadings(
+            this._wordTable, matched.standardText, matched.syllables, matched.metas,
         );
         return matched;
     }

@@ -14,7 +14,7 @@ import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/servi
 import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import {
     READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
-    READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
+    READING_AID_WORD_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
 } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
@@ -54,6 +54,7 @@ export function buildReadingAidZhuyinReadingFinder(
         READING_AID_ZHUYIN_TABLE_PATHS,
         READING_AID_VARIANT_TABLE_PATHS,
         READING_AID_CONTEXT_TABLE_PATH,
+        READING_AID_WORD_TABLE_PATH,
     );
 }
 
@@ -71,6 +72,7 @@ export function buildReadingAidPinyinReadingFinder(
         new ReadingAidPinyinToneReader(),
         READING_AID_PINYIN_TABLE_PATHS,
         [],
+        null,
         null,
     );
 }
