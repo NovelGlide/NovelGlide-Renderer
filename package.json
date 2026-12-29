@@ -1,6 +1,6 @@
 {
   "name": "novel-glide-renderer",
-  "version": "2.3.0-dev.7",
+  "version": "2.3.0-dev.8",
   "main": "index.js",
   "engines": {
     "node": ">=22.3.0"
