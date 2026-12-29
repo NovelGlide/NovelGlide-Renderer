@@ -80,6 +80,18 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(finder.findWordReadings(text, index, 1)).toEqual([reading]);
         });
 
+        it.each([
+            ['爲了這件事', '為了這件事', 0, 'ㄨㄟˋ'],
+            ['爲我所用', '為我所用', 0, 'ㄨㄟˊ'],
+            ['，爲了這件事', '，為了這件事', 1, 'ㄨㄟˋ'],
+            // A longer word of the dictionary: 作麼生.
+            ['作麽生', '作麼生', 1, 'ㄇㄛˊ'],
+        ])('reads the polyphone in %s by the text around it, as in %s', (text, standard, index, reading) => {
+            expect(listReadingsOf(finder, text)[index]).toBe(reading);
+            expect(listReadingsOf(finder, text)).toEqual(listReadingsOf(finder, standard));
+            expect(finder.findWordReadings(text, index, 1)).toEqual([reading]);
+        });
+
         it('a word spelled in standard characters is looked up as it is', () => {
             expect(listStandardFormsOf(finder, '什麼')).toEqual([]);
         });
