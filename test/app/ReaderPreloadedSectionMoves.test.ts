@@ -470,6 +470,100 @@ describe('the reader page moves with preloaded sections', () => {
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 6)]);
     });
 
+    it('a larger font after turning back into the previous section keeps the text in view', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        expect(findPlace()).toEqual({ section: 3, page: 4 });
+        view.renderer!.scrollToAnchor.mockClear();
+
+        for (const size of [20, 24]) {
+            flutter.sendSetFontSize(size);
+            await settleAsync();
+            view.renderer!.render();
+        }
+
+        expect(view.renderer!.textPages).toBe(6);
+        expect(findPlace()).toEqual({ section: 3, page: 4 });
+        // A second step of the drag goes back to the same text, not to the page's start.
+        expect(view.renderer!.scrollToAnchor).toHaveBeenCalledTimes(1);
+    });
+
+    it('a new line height after turning back into the previous section goes back to the text in view', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        const { range } = view.lastLocation as { range: Range };
+        view.renderer!.scrollToAnchor.mockClear();
+
+        flutter.sendSetLineHeight(2.4);
+
+        expect(view.renderer!.scrollToAnchor.mock.calls).toEqual([[range]]);
+    });
+
+    it('a larger font after turning back onto a page with no text stays on the last page', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        view.renderer!.hideEveryPlace();
+
+        flutter.sendSetFontSize(24);
+        await settleAsync();
+        view.renderer!.render();
+
+        expect(findPlace()).toEqual({ section: 3, page: 6 });
+    });
+
+    it.each<[string, number, () => Promise<unknown>]>([
+        ['turning back within a section', 3, () => flutter.sendPrevPageAsync()],
+        ['turning on into the next section', 4, () => flutter.sendNextPageAsync()],
+        ['turning back, then on again', 1, async () => {
+            await flutter.sendPrevPageAsync();
+            await settleAsync();
+            await flutter.sendNextPageAsync();
+        }],
+        ['turning back, then jumping', 1, async () => {
+            await flutter.sendPrevPageAsync();
+            await settleAsync();
+            await bridge.gotoAsync(`${buildSectionIdOf(3)}#p2`, FoliatePageMoveKindEnum.Jump);
+        }],
+    ])('a larger font after %s leaves the place foliate goes back to alone', async (_name, page, moveAsync) => {
+        await openAtAsync(4, page);
+        await moveAsync();
+        await settleAsync();
+        const view = findShownView();
+        view.renderer!.scrollToAnchor.mockClear();
+
+        flutter.sendSetFontSize(24);
+
+        expect(view.renderer!.scrollToAnchor).not.toHaveBeenCalled();
+    });
+
+    it('a larger font still applies when going back to the text in view fails', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        const cause = new Error('renderer torn down');
+        view.renderer!.scrollToAnchor.mockRejectedValueOnce(cause);
+
+        flutter.sendSetFontSize(24);
+        await settleAsync();
+
+        expect(view.renderer!.textPages).toBe(6);
+        expect(consoleSpies[1]).toHaveBeenCalledWith('[TextInView] scrollToAnchor failed', cause);
+    });
+
+    it('a larger font after turning back still applies when foliate reports no place', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        view.lastLocation = null;
+
+        flutter.sendSetFontSize(24);
+
+        expect(view.renderer!.textPages).toBe(6);
+    });
+
     it.each<[string, string, string[], (value: number) => void]>([
         ['font size', '--reader-font-size', ['20px', '24px'], (size) => flutter.sendSetFontSize(size)],
         ['line height', '--reader-line-height', ['2', '2.4'], (size) => flutter.sendSetLineHeight(size / 10)],

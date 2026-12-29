@@ -136,6 +136,13 @@ export interface FoliateReaderRepository {
      */
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
 
+    /**
+     * Has the next re-layouts keep the text in view, where a turn back into the
+     * section before would have them go to its last page. Call it before the
+     * change that lays the section out again.
+     */
+    anchorToTextInView(): void;
+
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;
 

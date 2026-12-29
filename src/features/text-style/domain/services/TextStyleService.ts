@@ -149,12 +149,12 @@ export class TextStyleService {
 
     /**
      * A new font size or line height reflows the section in view at once, so the
-     * text follows the drag. Each tick lays out every document it is written on,
-     * so the sections out of view wait for the drag to end
-     * ({@link handleLayoutSettled}), and the text colour, which no size changes,
-     * is not judged again: that recalculates the section's styles. The reading
-     * aid's overlays are held back until the layout settles too (no-op when the
-     * aid is off).
+     * text follows the drag, and the page keeps the text in view. Each tick lays
+     * out every document it is written on, so the sections out of view wait for
+     * the drag to end ({@link handleLayoutSettled}), and the text colour, which
+     * no size changes, is not judged again: that recalculates the section's
+     * styles. The reading aid's overlays are held back until the layout settles
+     * too (no-op when the aid is off).
      */
     private _relayoutAfterDrag(): void {
         const { view, isFixedLayout } = this._foliateReaderRepository;
@@ -163,6 +163,7 @@ export class TextStyleService {
             this.applyStyleToLoadedDocuments();
             return;
         }
+        this._foliateReaderRepository.anchorToTextInView();
         const fontColor = this._writtenFontColor ?? this._chooseFontColor();
         for (const { doc } of view.renderer.getContents()) {
             this._writeVariablesOnDocument(doc, fontColor);
