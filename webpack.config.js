@@ -7,10 +7,19 @@ const path = require('path');
 const bookSassPaths = ['book-content.sass', 'book-link.sass']
     .map((fileName) => path.resolve(__dirname, 'src', 'sass', fileName));
 
+// The font files a formula may need. The rest of the font (Braille, Cherokee,
+// Devanagari, phonetic letters, …) is no part of a formula and stays out.
+// `dart/` serves the same files: reader_server_repository_impl.dart.
+const formulaFontFiles = require('./src/app/formula-font-files.json');
+
 module.exports = (evn, argv) => {
     let config = {
         context: path.resolve(__dirname, 'src', 'app'),
-        entry: './index.js',
+        entry: {
+            index: './index.js',
+            // MathJax, in a worker of its own: loaded only for a book with formulas.
+            'formula/worker': './formula-worker.js',
+        },
         devtool: false,
         resolve: {
             alias: {
@@ -21,7 +30,7 @@ module.exports = (evn, argv) => {
         },
         output: {
             path: path.resolve(__dirname, 'dist'),
-            filename: 'index.js',
+            filename: '[name].js',
             clean: {
                 keep: /\.gitkeep$/,
             },
@@ -101,6 +110,18 @@ module.exports = (evn, argv) => {
                         ),
                         to: 'dict/taiwan_reading_map.txt',
                     },
+                    // The glyphs MathJax draws formulas with, one file per script
+                    // and style. The formula worker loads a file the first time a
+                    // formula needs it; one left out here is drawn in the system's font.
+                    ...formulaFontFiles.map((name) => ({
+                        from: path.resolve(
+                            __dirname, 'node_modules', '@mathjax', 'mathjax-newcm-font',
+                            'svg', 'dynamic', `${name}.js`,
+                        ),
+                        to: `formula/fonts/${name}.js`,
+                        // Built files: nothing is left to shorten.
+                        info: { minimized: true },
+                    })),
                     // Notices travel with the data they cover, in the same dict/
                     // folder, under names that cannot collide.
                     {
@@ -138,6 +159,11 @@ module.exports = (evn, argv) => {
                     {
                         from: path.resolve(__dirname, 'node_modules', 'awilix', 'LICENSE.md'),
                         to: 'licenses/LICENSE-awilix.txt',
+                    },
+                    // MathJax and its font have one licence, and the font package holds no copy.
+                    {
+                        from: path.resolve(__dirname, 'node_modules', '@mathjax', 'src', 'LICENSE'),
+                        to: 'licenses/LICENSE-mathjax.txt',
                     },
                     {
                         from: path.resolve(__dirname, 'node_modules', 'zod', 'LICENSE'),
@@ -198,6 +224,7 @@ module.exports = (evn, argv) => {
                 template: 'index.html',
                 viewport: 'width=device-width, initial-scale=1.0',
                 minify: true,
+                chunks: ['index'],
             }),
             new MiniCssExtractPlugin({ filename: 'main.css' }),
         ],
@@ -210,7 +237,7 @@ module.exports = (evn, argv) => {
             // The copied kuromoji `.dat.gz` dictionary files are large by
             // nature and fetched lazily, not part of the entrypoint — keep
             // the budget hint focused on the JS bundle.
-            assetFilter: (assetFilename) => !assetFilename.startsWith('dict/'),
+            assetFilter: (assetFilename) => !/^(?:dict|formula)\//.test(assetFilename),
         },
     };
 
