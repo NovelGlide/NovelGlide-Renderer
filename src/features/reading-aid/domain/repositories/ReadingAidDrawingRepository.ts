@@ -25,10 +25,4 @@ export interface ReadingAidDrawingRepository {
      * [glyphBox], where {@link drawZhuyinReading} draws it.
      */
     findZhuyinColumnBox(glyphBox: DOMRect, baseFontSize: number, letterSpacing: number): DOMRect;
-
-    /**
-     * How wide [reading] is at [fontSizePx] in the generic sans-serif font;
-     * 0 when no canvas measures.
-     */
-    measureReadingWidth(reading: string, fontSizePx: number): number;
 }

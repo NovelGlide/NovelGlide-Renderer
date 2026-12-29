@@ -217,7 +217,7 @@
         { "text": "危", "reading": "あぶ" },
         { "text": "ない" }
       ],
-      "note": "Synthetic-but-valid 21-char compound chain (all 9 godan-verb okurigana endings + one adjective 'ない' tail) — validates the linear single-forward-pointer scan across 20 segments (10 kanji + 10 kana). Includes ONE near-miss: at the 'ぶ' anchor (遊ぶ), a later 'ぶ' occurs (あぶない's ぶ), but hand-traced feasibility (alternativeIndex + anchorLen + minimalNeedAfter = 23+1+7 = 31 > 26 = readingLen) proves it is NOT feasible, so the guard correctly does not fire and the scan continues to a full mono split. Every anchor read left-to-right is otherwise unique."
+      "note": "Synthetic-but-valid 21-char compound chain (all 9 godan-verb okurigana endings + one adjective 'ない' tail) — validates the split across 20 segments (10 kanji + 10 kana). Includes ONE near-miss: at the 'ぶ' anchor (遊ぶ), a later 'ぶ' occurs (あぶない's ぶ), but taking it leaves too little reading for the segments after it, so only one split exists. Every anchor read left-to-right is otherwise unique."
     },
     {
       "id": "c1",
@@ -345,15 +345,21 @@
         { "text": "生", "reading": "い" },
         { "text": "き" }
       ],
-      "note": "Error guessing: repeated kanji+kana pair. The first 'き' anchor has a later occurrence at index 3, but hand-traced feasibility (alternativeIndex 3 + anchorLen 1 + minimalNeedAfter 2 = 6 > 4 = readingLen) proves it INFEASIBLE — so the guard does not fire and the scan correctly mono-splits both repetitions."
+      "note": "Error guessing: repeated kanji+kana pair. The first 'き' has a later occurrence, but taking it leaves nothing for the second pair, so only one split exists."
     },
     {
       "id": "e6",
       "bucket": "e",
       "surface": "見る見る明日",
       "reading": "みるみるあした",
-      "expected": [{ "text": "見る見る明日", "reading": "みるみるあした" }],
-      "note": "Boundary + error guessing: a repeated 'る' anchor whose later occurrence IS feasible per the guard's bound (alternativeIndex 3 + anchorLen 1 + minimalNeedAfter 3 = 7, exactly equal to readingLen 7 — the guard's <= boundary hit exactly) → whole-group fallback, never guess between the two placements. Mutation pin: flipping the guard's <= to < would wrongly mono-split this case."
+      "expected": [
+        { "text": "見", "reading": "み" },
+        { "text": "る" },
+        { "text": "見", "reading": "み" },
+        { "text": "る" },
+        { "text": "明日", "reading": "あした" }
+      ],
+      "note": "Boundary + error guessing: a repeated 'る' anchor. Taking the later 'る' for the first one leaves none for the second, so only one split exists and it is the answer."
     },
     {
       "id": "e7",
@@ -405,6 +411,49 @@
         { "text": "る" }
       ],
       "note": "Error guessing: 𠮟 (U+20B9F) is a non-BMP kanji (surrogate pair in UTF-16) — verifies codepoint-correct (not UTF-16-code-unit) segmentation keeps the glyph intact as one kanji segment."
+    },
+    {
+      "id": "e13",
+      "bucket": "e",
+      "surface": "聞き",
+      "reading": "きき",
+      "expected": [
+        { "text": "聞", "reading": "き" },
+        { "text": "き" }
+      ],
+      "note": "Error guessing: the kanji is read with the same kana as its okurigana. The anchor 'き' at the start would leave '聞' an empty slice, so the second one is the okurigana; the only split."
+    },
+    {
+      "id": "e14",
+      "bucket": "e",
+      "surface": "歌う",
+      "reading": "うたう",
+      "expected": [
+        { "text": "歌", "reading": "うた" },
+        { "text": "う" }
+      ],
+      "note": "Error guessing: the reading starts with the okurigana's kana. Only the last 'う' can be the okurigana."
+    },
+    {
+      "id": "e15",
+      "bucket": "e",
+      "surface": "聞き覚え",
+      "reading": "ききおぼえ",
+      "expected": [
+        { "text": "聞", "reading": "き" },
+        { "text": "き" },
+        { "text": "覚", "reading": "おぼ" },
+        { "text": "え" }
+      ],
+      "note": "Error guessing: as e13, inside a compound of two kanji segments."
+    },
+    {
+      "id": "e16",
+      "bucket": "e",
+      "surface": "物の数",
+      "reading": "もののかず",
+      "expected": [{ "text": "物の数", "reading": "もののかず" }],
+      "note": "Two splits exist (も+のかず and もの+かず), so the reading stays over the whole word: never guess between them."
     }
   ]
 }

@@ -732,15 +732,4 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             expect(out[1]).toBe('ㄧ');  // 一 stays 本調
         });
     });
-
-    describe('a Chinese group has no whole-word reading (Japanese only)', () => {
-        it('every group of a Han text has wholeReading null', async () => {
-            const finder = await makeZhuyinFinder(writeMapText(makeZhuyinPolyMap()));
-
-            const groups = finder.findReadingGroups('銀行音樂', true);
-
-            expect(groups.length).toBeGreaterThan(0);
-            expect(groups.map((group) => group.wholeReading)).toEqual(groups.map(() => null));
-        });
-    });
 });

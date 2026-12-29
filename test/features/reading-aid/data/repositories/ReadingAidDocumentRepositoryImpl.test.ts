@@ -92,7 +92,7 @@ function buildTextNode(body = '<p id="text">字</p>'): Text {
 }
 
 function buildStyle(fontFamily: string, language: string, fontSize = 20): ReadingAidTextStyleEntity {
-    return new ReadingAidTextStyleEntity(fontSize, 0, undefined, fontFamily, language);
+    return new ReadingAidTextStyleEntity(fontSize, 0, undefined, fontFamily, language, false);
 }
 
 /** Where the strokes of a 20 px character in [font] have their middle: 0.35 em above the baseline. */
@@ -158,7 +158,33 @@ describe('ReadingAidDocumentRepositoryImpl.readTextStyle', () => {
         const node = buildTextNode('<p id="text" lang="zh-Hant">字</p>');
 
         expect(new ReadingAidDocumentRepositoryImpl().readTextStyle(node))
-            .toEqual(new ReadingAidTextStyleEntity(0, 0, undefined, '', ''));
+            .toEqual(new ReadingAidTextStyleEntity(0, 0, undefined, '', '', false));
+    });
+});
+
+describe('ReadingAidDocumentRepositoryImpl.readTextStyle — emphasis marks where the readings stand', () => {
+    it.each([
+        ['none', 'none', 'over right', 'vertical-rl', false],
+        ['an engine that doesn\'t know them', '', '', 'vertical-rl', false],
+        ['right of a column', 'sesame', 'over right', 'vertical-rl', true],
+        ['left of a column', 'sesame', 'over left', 'vertical-rl', false],
+        ['right of a column, under horizontal text', 'sesame', 'under right', 'vertical-rl', true],
+        ['above horizontal text', 'filled dot', 'over', 'horizontal-tb', true],
+        ['above horizontal text, left of a column', 'sesame', 'over left', 'horizontal-tb', true],
+        ['under horizontal text', 'filled dot', 'under right', 'horizontal-tb', false],
+    ])('%s', (_name, marks, position, writingMode, isEmphasized) => {
+        document.body.innerHTML = '<p id="text">字</p>';
+        const element = document.getElementById('text')!;
+        // jsdom knows neither property.
+        const { style } = document.createElement('p');
+        Object.defineProperty(style, 'writingMode', { value: writingMode });
+        jest.spyOn(style, 'getPropertyValue').mockImplementation((name) => (
+            new Map([['text-emphasis-style', marks], ['text-emphasis-position', position]]).get(name) ?? ''
+        ));
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue(style);
+
+        expect(new ReadingAidDocumentRepositoryImpl().readTextStyle(element.firstChild as Text).isEmphasized)
+            .toBe(isEmphasized);
     });
 });
 
@@ -187,7 +213,7 @@ describe('ReadingAidDocumentRepositoryImpl.readTextStyle — the language of the
 
 describe('measureGlyphBox: the box of a character alone', () => {
     // 20 px characters, each followed by 13 px of letter spacing.
-    const STYLE = new ReadingAidTextStyleEntity(20, 13, undefined, '', '');
+    const STYLE = new ReadingAidTextStyleEntity(20, 13, undefined, '', '', false);
     const repository = new ReadingAidDocumentRepositoryImpl();
     let boxes: ReadonlyMap<string, DOMRect>;
 
@@ -311,7 +337,7 @@ describe('measureGlyphBox: the box of a character alone', () => {
         ['after a letter at the end of a line', '<p>Tom國人</p>', { 人: new DOMRect(150, 0, 29, 20) }, 110],
         ['after a letter in the column before', '<p>Tom國人</p>', { m: new DOMRect(250, 300, 29, 20), 人: new DOMRect(200, 150, 29, 20) }, 100],
     ])('vertical text, %s: the space is down the line', (_name, html, others, top) => {
-        const style = new ReadingAidTextStyleEntity(20, 2, undefined, '', '');
+        const style = new ReadingAidTextStyleEntity(20, 2, undefined, '', '', false);
         layCharactersOut(html, { m: new DOMRect(200, 60, 29, 40), 國: new DOMRect(200, 100, 29, 32), ...others });
 
         expect(measure(true, style)).toEqual([200, top, 29, 20]);

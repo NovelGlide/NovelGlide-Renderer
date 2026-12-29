@@ -12,7 +12,6 @@ import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
 import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
 import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
-import { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
 import type { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
@@ -54,14 +53,10 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
 const MAX_READINGS_PER_PAGE = 2000;
 
 // Kana's scale relative to the base glyph, in horizontal and in vertical text — mirrors
-// ReadingAidAboveDrawDataSource's draw scale so the extent budget below measures what the
+// ReadingAidAboveDrawDataSource's draw scale so the room counted below is for what the
 // draw will actually paint.
 const READING_SCALE = 0.55;
 const VERTICAL_READING_SCALE = 0.5;
-
-// The envelope (fraction of the token's width) that per-run reading extents must
-// stay inside, so that they keep a gap to the readings of neighbouring tokens.
-const TOKEN_ENVELOPE = 0.85;
 
 // How far a kana reading may reach past its characters at each end, in em.
 const MAX_OVERHANG = 1;
@@ -806,10 +801,9 @@ export class ReadingAidService {
             return drawnSoFar;
         }
         const groups = this._findReadingGroups(notation, node.data);
-        const readingsByGroup = groups.map((group) => this._chooseReadings(node, group, ctx));
-        const nodeReadings = readingsByGroup.flat();
+        const nodeReadings = groups.flatMap((group) => group.readings);
         let drawn = drawnSoFar;
-        for (const readings of readingsByGroup) {
+        for (const { readings } of groups) {
             drawn += this._drawGroup(node, readings, nodeReadings, notation, drawn, ctx);
         }
         return drawn;
@@ -903,143 +897,6 @@ export class ReadingAidService {
     }
 
     /**
-     * What a group draws: its readings, or its whole reading. A Japanese word
-     * that splits (its readings do not cover the whole word's span) draws
-     * per-run mono-ruby when every run's reading extent fits the word's
-     * envelope, else the whole-word reading (incl. its over-wide condensation).
-     * Anything else draws its readings. The font-size probe only pays when a
-     * split actually exists to be budgeted.
-     */
-    private _chooseReadings(
-        node: Text,
-        group: ReadingAidReadingGroupEntity,
-        ctx: ReadingAidDrawContextEntity,
-    ): ReadingAidReadingEntity[] {
-        const whole = group.wholeReading;
-        if (whole === null || !this._isSplit(group.readings, whole)) {
-            return group.readings;
-        }
-        const runs = this._buildRuns(node.data, group.readings, whole);
-        const surface = node.data.slice(whole.start, whole.start + whole.length);
-        const baseFontSize = this._readingAidDocumentRepository.readTextStyle(node).fontSize;
-        const isFit = this._isEachRunWithinBudget(
-            runs,
-            surface,
-            baseFontSize,
-            this._readKanaScale(ctx),
-        );
-        return isFit ? group.readings : [whole];
-    }
-
-    /**
-     * Whether [readings] are not the one reading that covers all of [whole]'s span.
-     * A group has at least one reading, all inside [whole]: a first reading as long
-     * as [whole] starts with it and leaves room for no other.
-     */
-    private _isSplit(
-        readings: ReadingAidReadingEntity[],
-        whole: ReadingAidReadingEntity,
-    ): boolean {
-        return readings[0].length !== whole.length;
-    }
-
-    /**
-     * The runs of a word in text order: each reading's characters, cut from
-     * [text], carry the reading; the characters of [whole]'s span that no
-     * reading covers, before a reading, are kana runs, which carry none; what
-     * follows the last reading is no run (nothing after it needs its place).
-     */
-    private _buildRuns(
-        text: string,
-        readings: ReadingAidReadingEntity[],
-        whole: ReadingAidReadingEntity,
-    ): ReadingAidFuriganaRunEntity[] {
-        const runs: ReadingAidFuriganaRunEntity[] = [];
-        let cursor = whole.start;
-        for (const reading of readings) {
-            if (reading.start > cursor) {
-                runs.push(new ReadingAidFuriganaRunEntity(text.slice(cursor, reading.start), null));
-            }
-            runs.push(new ReadingAidFuriganaRunEntity(
-                text.slice(reading.start, reading.start + reading.length),
-                reading.reading,
-            ));
-            cursor = reading.start + reading.length;
-        }
-        return runs;
-    }
-
-    /**
-     * Whether every reading extent — centered on its own run, kana overhang
-     * allowed — stays inside the token envelope without touching a sibling
-     * extent (else the group falls back). Widths come from the shared canvas
-     * proxy (the same ratio
-     * proxy the over-wide condensation uses); a failed measurement is treated
-     * as over-budget — conservative, never a guessed layout. The model is
-     * flow-axis-agnostic on purpose: CJK glyphs and kana advance ~1em on
-     * either axis, so the horizontal proxy's RATIOS bound vertical-rl
-     * extents too (the draw module owns the axis geometry).
-     */
-    private _isEachRunWithinBudget(
-        runs: ReadingAidFuriganaRunEntity[],
-        surface: string,
-        fontSizePx: number,
-        scale: number,
-    ): boolean {
-        if (fontSizePx <= 0) {
-            return false;
-        }
-        const tokenWidth = this._readingAidDrawingRepository
-            .measureReadingWidth(surface, fontSizePx);
-        if (tokenWidth <= 0) {
-            return false;
-        }
-
-        // Extent walk: the envelope is the central 85% of the token, which keeps
-        // a gap to the readings of the tokens beside it.
-        const margin = (tokenWidth * (1 - TOKEN_ENVELOPE)) / 2;
-        let cursor = 0;
-        let previousEnd = Number.NEGATIVE_INFINITY;
-        for (const run of runs) {
-            const runWidth = this._readingAidDrawingRepository
-                .measureReadingWidth(run.text, fontSizePx);
-            if (run.reading) {
-                const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
-                    run.reading,
-                    fontSizePx * scale,
-                );
-                const center = cursor + runWidth / 2;
-                const extentStart = center - readingWidth / 2;
-                const extentEnd = center + readingWidth / 2;
-                if (this._isExtentOutside(
-                    extentStart,
-                    extentEnd,
-                    margin,
-                    tokenWidth,
-                    previousEnd,
-                )) {
-                    return false;
-                }
-                previousEnd = extentEnd;
-            }
-            cursor += runWidth;
-        }
-        return true;
-    }
-
-    private _isExtentOutside(
-        extentStart: number,
-        extentEnd: number,
-        margin: number,
-        tokenWidth: number,
-        previousEnd: number,
-    ): boolean {
-        return extentStart < margin
-            || extentEnd > tokenWidth - margin
-            || extentStart < previousEnd;
-    }
-
-    /**
      * Anchor a reading to a character span and hand it to the overlayer.
      * Returns true when an overlay was added. The `Range` is read-only
      * (it selects characters; it never edits them) so CFIs are untouched.
@@ -1089,6 +946,7 @@ export class ReadingAidService {
             writingMode: ctx.writingMode,
             baseFontSize: fontSizePx,
             overhang,
+            isEmphasized: parentStyle.isEmphasized,
         });
         ctx.record.keys.push(key);
         return true;

@@ -19,9 +19,9 @@ const KANA_SHIFT = 0x60;
  * Per-kanji furigana alignment: splits a Japanese surface + whole-word kana
  * reading into ruby runs — kanji segments carrying their aligned reading
  * slice (mono-ruby), kana segments carrying none — using the surface's own
- * kana as anchors. Total function, never throws, and NEVER guesses: any
- * anchor mismatch, empty slice, or ambiguous split falls back to one
- * whole-word group run. This is the TS twin of the Dart-side aligner — the
+ * kana as anchors. Total function, never throws, and NEVER guesses: a reading
+ * that fits the surface in no way, or in more than one, stays over the whole
+ * word as one group run. This is the TS twin of the Dart-side aligner — the
  * two follow the same alignment rules and are kept in lockstep by the shared corpus
  * fixture (owned by the consumer, never bundled here); change the corpus first, then
  * both implementations together.
@@ -63,23 +63,6 @@ export class ReadingAidFuriganaAligner {
         return segments;
     }
 
-    // The minimal reading length the segments AFTER index i still require: a
-    // kana segment needs its own length, a kanji segment at least one rune.
-    private _calculateMinimalReadingLengthAfter(
-        segments: ReadingAidFuriganaSegmentEntity[],
-        i: number,
-    ): number {
-        let need = 0;
-        for (let j = i + 1; j < segments.length; j += 1) {
-            need += segments[j].isKana ? Array.from(segments[j].text).length : 1;
-        }
-        return need;
-    }
-
-    private _buildWholeGroup(surface: string, reading: string): ReadingAidFuriganaRunEntity[] {
-        return [new ReadingAidFuriganaRunEntity(surface, reading)];
-    }
-
     /**
      * Aligns readingKana (any kana script) over surface. Output readings are
      * display-ready hiragana. Empty readingKana yields bare segment runs (no
@@ -93,108 +76,38 @@ export class ReadingAidFuriganaAligner {
         const reading = this.convertKatakanaToHiragana(readingKana);
         const segments = this._splitIntoSegments(surface);
 
-        // Degenerate shapes resolve before any anchor work: no reading → bare
-        // runs; no kanji → kana annotates itself.
-        if (reading.length === 0) {
-            return segments.map((s) => new ReadingAidFuriganaRunEntity(s.text, null));
-        }
-        const hasKanji = segments.some((s) => !s.isKana);
-        if (!hasKanji) {
-            return segments.map((s) => new ReadingAidFuriganaRunEntity(s.text, null));
+        // No reading, or no kanji to read: kana annotates itself.
+        if (reading.length === 0 || segments.every((segment) => segment.isKana)) {
+            return segments.map((segment) => new ReadingAidFuriganaRunEntity(segment.text, null));
         }
 
-        // Anchor walk: kana segments must appear in the reading in order; each
-        // kanji segment receives the slice between the surrounding anchors.
-        // Single forward pointer — no restart (linear-scan invariant). A
-        // segment that contradicts the reading ends the walk with a null
-        // pointer: group fallback.
-        const runs: ReadingAidFuriganaRunEntity[] = [];
-        let pointer: number | null = 0;
-        for (let i = 0; i < segments.length && pointer !== null; i += 1) {
-            pointer = segments[i].isKana
-                ? this._alignKanaSegment(segments, i, reading, pointer, runs)
-                : this._alignKanjiSegment(segments, i, reading, pointer, runs);
+        // The first kanji takes as little of the reading as it can, then as much
+        // as it can, and so on: where both ways split it alike, no other way does.
+        const shortest = this._splitReading(segments, reading, '(.+?)');
+        const longest = this._splitReading(segments, reading, '(.+)');
+        if (shortest.length === 0 || shortest.some((slice, i) => slice !== longest[i])) {
+            return [new ReadingAidFuriganaRunEntity(surface, reading)];
         }
-
-        // The reading must be fully consumed — leftover means the reading and
-        // surface disagree; group fallback.
-        if (pointer !== reading.length) {
-            return this._buildWholeGroup(surface, reading);
-        }
-
-        return runs;
+        const slices = shortest.values();
+        return segments.map((segment) => new ReadingAidFuriganaRunEntity(
+            segment.text,
+            segment.isKana ? null : slices.next().value!,
+        ));
     }
 
     /**
-     * Kanji segment: its slice is bounded by the NEXT anchor (or the
-     * reading's end when it is the final segment). Returns the pointer after
-     * it; null when the segment contradicts the reading.
+     * The part of [reading] each kanji segment takes, matched by [kanjiPattern],
+     * with every kana segment read as itself; empty when the reading doesn't fit.
      */
-    private _alignKanjiSegment(
+    private _splitReading(
         segments: ReadingAidFuriganaSegmentEntity[],
-        i: number,
         reading: string,
-        pointer: number,
-        runs: ReadingAidFuriganaRunEntity[],
-    ): number | null {
-        if (i !== segments.length - 1) {
-            return pointer;
-        }
-        const slice = reading.slice(pointer);
-        if (slice.length === 0) {
-            // Trailing kanji got no reading — contradiction, group.
-            return null;
-        }
-        runs.push(new ReadingAidFuriganaRunEntity(segments[i].text, slice));
-        return reading.length;
-    }
-
-    /**
-     * Kana segment: locate the anchor from the current pointer. Returns the
-     * pointer after it; null when the reading cannot be this surface's.
-     */
-    private _alignKanaSegment(
-        segments: ReadingAidFuriganaSegmentEntity[],
-        i: number,
-        reading: string,
-        pointer: number,
-        runs: ReadingAidFuriganaRunEntity[],
-    ): number | null {
-        const current = segments[i];
-        const anchor = this.convertKatakanaToHiragana(current.text);
-        const index = reading.indexOf(anchor, pointer);
-        if (index < 0) {
-            // Anchor absent — the reading cannot be this surface's; group.
-            return null;
-        }
-
-        // A preceding kanji segment must receive a NON-empty slice; a
-        // leading kana segment must sit flush at the pointer.
-        const isAfterKanji = i > 0 && !segments[i - 1].isKana;
-        if (isAfterKanji ? index === pointer : index !== pointer) {
-            // Empty slice for the kanji segment, or extra material before a
-            // leading anchor that no segment owns — contradiction, group.
-            return null;
-        }
-
-        // Ambiguity guard: a later occurrence of this anchor that could
-        // still complete a full parse means more than one split exists —
-        // never guess between them (uncertain → whole group).
-        const alternative = reading.indexOf(anchor, index + 1);
-        if (alternative !== -1
-            && alternative + anchor.length + this._calculateMinimalReadingLengthAfter(segments, i)
-                <= reading.length) {
-            return null;
-        }
-
-        // Commit: the pending kanji slice (when any), then the kana run.
-        if (isAfterKanji) {
-            runs.push(new ReadingAidFuriganaRunEntity(
-                segments[i - 1].text,
-                reading.slice(pointer, index),
-            ));
-        }
-        runs.push(new ReadingAidFuriganaRunEntity(current.text, null));
-        return index + anchor.length;
+        kanjiPattern: string,
+    ): string[] {
+        // Kana holds no character a pattern reads as anything but itself.
+        const pattern = segments.map((segment) => (
+            segment.isKana ? this.convertKatakanaToHiragana(segment.text) : kanjiPattern
+        )).join('');
+        return new RegExp(`^${pattern}$`, 'u').exec(reading)?.slice(1) ?? [];
     }
 }

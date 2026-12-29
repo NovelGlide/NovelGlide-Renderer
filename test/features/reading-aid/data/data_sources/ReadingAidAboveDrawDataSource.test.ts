@@ -428,11 +428,35 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
         expect(text.getAttribute('y')).toBe('49');
     });
 
-    it('a run with no width: the reading is not squeezed to a zero length', () => {
-        const text = drawWith({ reading: 'jiǎ', baseFontSize: BASE_FONT_SIZE }, new DOMRect(100, 50, 0, 20))
+    it.each([
+        ['across', 'horizontal-tb', new DOMRect(300, 20, 0, 20), ACROSS_RUN, '120', '47'],
+        ['in a column', 'vertical-rl', new DOMRect(140, 200, 20, 0), UPRIGHT_RUN, '130', '70'],
+    ])('%s, a character that starts a line, which WebKit also gives an empty box at the end of the '
+        + 'line before: drawn at its own box', (_, writingMode, emptyBox, box, x, y) => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
+
+        const text = new ReadingAidAboveDrawDataSource()
+            .drawReading(buildRectList([emptyBox, box]), { reading: 'かん', writingMode, baseFontSize: BASE_FONT_SIZE })
             .querySelector('text')!;
 
-        expect(text.hasAttribute('textLength')).toBe(false);
+        expect([text.getAttribute('x'), text.getAttribute('y')]).toEqual([x, y]);
+    });
+
+    it('a run of empty boxes alone: an empty group, nothing drawn', () => {
+        expect(drawWith({ reading: 'jiǎ' }, new DOMRect(100, 50, 0, 20)).querySelector('text')).toBeNull();
+    });
+
+    // The marks take half a character, 10 px here.
+    it.each([
+        ['kana across', 'かん', 'horizontal-tb', ACROSS_RUN, '120', '40'],
+        ['kana in a column', 'かん', 'vertical-rl', UPRIGHT_RUN, '135', '70'],
+        ['pinyin, which keeps its place', 'jiǎ', 'vertical-rl', UPRIGHT_RUN, '125.5', '70'],
+    ])('over characters with emphasis marks: %s, outside the marks', (_, reading, writingMode, run, x, y) => {
+        const text = drawWith({
+            reading, writingMode, baseFontSize: BASE_FONT_SIZE, isEmphasized: true,
+        }, run).querySelector('text')!;
+
+        expect([text.getAttribute('x'), text.getAttribute('y')]).toEqual([x, y]);
     });
 
     it('a reading exactly as wide as 85% of its run is not squeezed', () => {

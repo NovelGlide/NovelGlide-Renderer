@@ -727,15 +727,4 @@ describe('ReadingAidZhReadingFinder: the pinyin Finder', () => {
             expect(out[0]).toBe('bù');
         });
     });
-
-    describe('a Chinese group has no whole-word reading (Japanese only)', () => {
-        it('every group of a Han text has wholeReading null', async () => {
-            const finder = await makePinyinFinder(writeMapText(makePolyMap()));
-
-            const groups = finder.findReadingGroups('銀行音樂', true);
-
-            expect(groups.length).toBeGreaterThan(0);
-            expect(groups.map((group) => group.wholeReading)).toEqual(groups.map(() => null));
-        });
-    });
 });

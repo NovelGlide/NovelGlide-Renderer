@@ -155,9 +155,12 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
-  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose line of text is
-  widened by as much on both sides (root class `reader-ruby-offset`; while the
-  reading aid is on, every line is widened by one offset instead). The aid's kana is
+  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), which gets as
+  much room on both sides (root class `reader-ruby-offset`; while the reading aid is
+  on, every line is widened by one offset instead, and an `rt` takes no room of its
+  own). Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the
+  aid's kana stands outside them, 0.5em off the characters, as it does over
+  horizontal text. The aid's kana is
   0.5em in vertical text, as the book's `rt` is, and 0.55em in horizontal text. In a column each kana is held to 1em of its own
   (`textLength`): iOS advances small vertical SVG text by up to 1 px more, and long
   readings ran into each other. An engine sets an `rt` beside the box of its
@@ -166,11 +169,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and
   moves them all by the offset less that (`--reader-ruby-shift`). One amount serves the
   whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
-  position in Chromium and by a transform on iOS: WebKit keeps every `rt` at
-  `position: static`, and Chromium leaves a transform on one out, so measure both
-  engines, and iOS itself, by the ink on a screenshot. WebKit
-  also paints a transformed `rt` a second time on the page before when it reaches past
-  a page's first line, so on iOS the text moves a little the other way. In Chinese the line runs on the
+  padding: both engines move its text by it and widen the line on that side. WebKit
+  keeps every `rt` at `position: static`, and Chromium leaves a transform on one out,
+  so neither of those moves it in both. Measure both engines, and iOS itself, by the
+  ink on a screenshot. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in

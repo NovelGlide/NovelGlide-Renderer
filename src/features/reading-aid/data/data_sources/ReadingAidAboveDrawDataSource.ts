@@ -18,6 +18,12 @@ const LATIN_LETTER_RE = /[A-Za-zÀ-ɏ]/;
  */
 const PINYIN_ENVELOPE = 0.85;
 
+/** The room the book's emphasis marks (傍点) take beside their characters, in em of these. */
+const EMPHASIS_ROOM = 0.5;
+
+/** How far above its characters a reading of horizontal text stands, in em. */
+const HORIZONTAL_GAP = 0.15;
+
 /**
  * Draws, locates and measures the pinyin / Japanese-furigana readings ABOVE
  * the base run (to its right in vertical text). Measures text in one
@@ -32,9 +38,9 @@ export class ReadingAidAboveDrawDataSource {
 
     /**
      * How wide [reading] is at [fontSizePx] in the generic sans-serif font;
-     * 0 when the canvas gives no 2D context. The over-long / extent budget
-     * decisions only need the width-vs-base RATIO, so the generic font family
-     * is an adequate proxy for both the reading and the base glyphs.
+     * 0 when the canvas gives no 2D context. How far an over-long
+     * reading is narrowed only needs the width-vs-base RATIO, so the generic font
+     * family is an adequate proxy for both the reading and the base glyphs.
      */
     measureReadingWidth(
         reading: string,
@@ -126,7 +132,8 @@ export class ReadingAidAboveDrawDataSource {
      * redraw so it repositions automatically. Emits a single SVG `<text>` via
      * `createElementNS` + `textContent` — never `innerHTML` / `<foreignObject>`.
      * `options.overhang` is how far kana may reach past its characters at each
-     * end, in em of theirs; 0 when absent.
+     * end, in em of theirs; 0 when absent. `options.isEmphasized` puts kana outside
+     * the emphasis marks of the characters.
      */
     drawReading(
         rects: DOMRectList,
@@ -136,7 +143,9 @@ export class ReadingAidAboveDrawDataSource {
         const color = String(options.color ?? 'currentColor');
         const { writingMode } = options;
         const g = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
-        const [rect] = Array.from(rects);
+        // WebKit gives a character that starts a line an empty box at the end of the line
+        // before too.
+        const rect = Array.from(rects).find((box) => box.width > 0 && box.height > 0);
         if (!rect || !reading) {
             return g;
         }
@@ -159,7 +168,17 @@ export class ReadingAidAboveDrawDataSource {
         text.setAttribute('font-size', `${readingFontSize}px`);
         text.setAttribute('text-anchor', 'middle');
 
-        const spanExtent = this._placeText(text, rect, writingMode, readingFontSize, baseFontSize);
+        const emphasisRoom = options.isEmphasized && this._isKana(reading)
+            ? EMPHASIS_ROOM * baseFontSize
+            : 0;
+        const spanExtent = this._placeText(
+            text,
+            rect,
+            writingMode,
+            readingFontSize,
+            baseFontSize,
+            emphasisRoom,
+        );
         const overhang = Number(options.overhang ?? 0) * baseFontSize;
         const maxExtent = this._isKana(reading)
             ? spanExtent + 2 * overhang
@@ -185,7 +204,8 @@ export class ReadingAidAboveDrawDataSource {
      * reading's own flow axis — the extent the reading must fit inside.
      * Horizontal: the run's width; vertical: its height (the stacked-glyph
      * column). `rect.width` in vertical mode is the cross-axis font content
-     * box, NOT the advance, so it must not feed the cap.
+     * box, NOT the advance, so it must not feed the cap. The reading stands at least
+     * [emphasisRoom] px off its characters.
      */
     private _placeText(
         text: SVGTextElement,
@@ -193,6 +213,7 @@ export class ReadingAidAboveDrawDataSource {
         writingMode: unknown,
         readingFontSize: number,
         baseFontSize: number,
+        emphasisRoom: number,
     ): number {
         if (writingMode === 'vertical-rl' || writingMode === 'vertical-lr') {
             // Vertical text: the reading stands RIGHT of its base column, as the
@@ -206,7 +227,7 @@ export class ReadingAidAboveDrawDataSource {
             const lineRoom = this._isKana(text.textContent!)
                 ? SHARED_VERTICAL_LINE_ROOM
                 : 0;
-            const readingLeft = glyphRight + lineRoom;
+            const readingLeft = glyphRight + Math.max(lineRoom, emphasisRoom);
             text.setAttribute('x', String(readingLeft + readingFontSize * 0.5));
             text.setAttribute('y', String(rect.top + rect.height / 2));
             // The reading stands upright or lies on its side by its characters
@@ -221,7 +242,8 @@ export class ReadingAidAboveDrawDataSource {
         // the characters.
         const glyphTop = rect.top + (rect.height - baseFontSize) / 2;
         text.setAttribute('x', String(rect.left + rect.width / 2));
-        text.setAttribute('y', String(glyphTop - baseFontSize * 0.15));
+        const gap = Math.max(HORIZONTAL_GAP * baseFontSize, emphasisRoom);
+        text.setAttribute('y', String(glyphTop - gap));
         text.setAttribute('dominant-baseline', 'alphabetic');
         return rect.width;
     }
@@ -239,7 +261,7 @@ export class ReadingAidAboveDrawDataSource {
         maxExtent: number,
     ): void {
         const naturalExtent = this.measureReadingWidth(reading, readingFontSize);
-        if (maxExtent > 0 && naturalExtent > maxExtent) {
+        if (naturalExtent > maxExtent) {
             text.setAttribute('textLength', String(maxExtent));
             text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
         }

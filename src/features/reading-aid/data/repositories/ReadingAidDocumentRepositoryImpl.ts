@@ -110,7 +110,7 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             ? node.ownerDocument.defaultView?.getComputedStyle(parent)
             : undefined;
         if (!style) {
-            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '');
+            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '', false);
         }
         return new ReadingAidTextStyleEntity(
             this._parsePx(style.fontSize),
@@ -118,7 +118,20 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             style.color,
             style.fontFamily,
             this._readLanguage(node),
+            this._isEmphasized(style),
         );
+    }
+
+    /**
+     * Whether [style] sets emphasis marks above the text (right of it in vertical
+     * text), where the readings stand too.
+     */
+    private _isEmphasized(style: CSSStyleDeclaration): boolean {
+        const marks = style.getPropertyValue('text-emphasis-style');
+        const otherSide = style.writingMode.startsWith('vertical') ? 'left' : 'under';
+        // Empty where the engine doesn't know the property.
+        return marks !== '' && marks !== 'none'
+            && !style.getPropertyValue('text-emphasis-position').includes(otherSide);
     }
 
     measureGlyphBox(
