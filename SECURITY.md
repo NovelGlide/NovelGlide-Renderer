@@ -17,6 +17,8 @@ hostile:
 - The page runs under a strict Content-Security-Policy (`src/app/index.html`):
   no inline script, no `eval` or `new Function`, no WASM, and every fetch is
   same-origin.
+- A formula is drawn by MathJax in a worker and comes back as an SVG that is only
+  ever used as a CSS image, where no script runs and nothing is fetched.
 - A book is read one archive entry at a time, never unzipped in the page, and a
   file name that crosses the bridge goes through `FoliateSectionHrefDataSource`.
 

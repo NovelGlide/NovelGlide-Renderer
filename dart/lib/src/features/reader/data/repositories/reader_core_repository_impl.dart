@@ -8,6 +8,7 @@ import 'package:novel_glide_renderer/src/core/bridge/data/extensions/bridge_rout
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/domain/repositories/column_layout_repository.dart';
+import 'package:novel_glide_renderer/src/features/formula/domain/repositories/formula_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
@@ -21,6 +22,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     this._dataSource,
     this._serverRepository,
     this._columnLayoutRepository,
+    this._formulaRepository,
   );
 
   /// Upper bound on a render attempt. The renderer's explicit `loadFailed`
@@ -34,6 +36,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   final BridgeWebViewDataSource _dataSource;
   final ReaderServerRepository _serverRepository;
   final ColumnLayoutRepository _columnLayoutRepository;
+  final FormulaRepository _formulaRepository;
 
   /// Message Subscriptions
   final Set<StreamSubscription<dynamic>> _subscriptionSet =
@@ -58,6 +61,11 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   /// and races an immediate page turn.
   ColumnLayoutSpreadModeEnum? _spreadMode;
 
+  /// The text for a formula that can't be drawn, captured at [initialize] and
+  /// sent before `main` on every `channelReady`: the first chapter's formulas
+  /// are drawn as the book opens.
+  String? _formulaErrorText;
+
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [_loadPage]
   /// so a retry (page reload) can await a fresh render.
@@ -67,6 +75,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   Future<void> initialize({
     required String bookPath,
     required ColumnLayoutSpreadModeEnum spreadMode,
+    required String formulaErrorText,
     String? pageIdentifier,
     EpubCfiEntity? cfi,
   }) async {
@@ -78,6 +87,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     // `channelReady`.
     _destination = cfi?.cfiString ?? pageIdentifier;
     _spreadMode = spreadMode;
+    _formulaErrorText = formulaErrorText;
 
     // Navigation delegate: origin allow-list only. The renderer bootstrap is
     // driven by the `channelReady` signal below (subscribed before the load),
@@ -140,6 +150,10 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     final ColumnLayoutSpreadModeEnum? initialSpreadMode = _spreadMode;
     if (initialSpreadMode != null) {
       _columnLayoutRepository.spreadMode = initialSpreadMode;
+    }
+    final String? formulaErrorText = _formulaErrorText;
+    if (formulaErrorText != null) {
+      _formulaRepository.errorText = formulaErrorText;
     }
 
     // Renderer's `communicationService` is up and connected → deliver the

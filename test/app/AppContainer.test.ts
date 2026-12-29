@@ -66,6 +66,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'readingPositionService',
     'textStyleService',
     'columnLayoutService',
+    'formulaService',
     'readerDocumentLoadedService',
     'readerActiveSectionLoadedService',
     'readerPageChangedService',
@@ -86,10 +87,12 @@ const ALL_ROUTES: readonly string[] = [
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
     'showPreloadedPage', 'hidePreloadedPage',
+    'setFormulaErrorText',
 ];
 
-/** The setter the bridge has for each of its eight moments. */
+/** The setter the bridge has for each of its nine moments. */
 const LISTENER_SETTERS: readonly string[] = [
+    'setSectionTextListener',
     'setDocumentLoadedListener',
     'setActiveSectionLoadedListener',
     'setWritingModeListener',
@@ -302,7 +305,7 @@ describe('AppContainer', () => {
         }
     });
 
-    it('every one of the bridge\'s 7 moments has a listener before channelReady goes out', () => {
+    it('every one of the bridge\'s 9 moments has a listener before channelReady goes out', () => {
         startPage();
 
         const readyAt = mockStartupOrder.indexOf('channelReady');
