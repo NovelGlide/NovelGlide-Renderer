@@ -22,12 +22,15 @@
  *   removing either branch misclassifies the respective inputs.
  */
 
+import * as fs from 'fs';
+
 import { ReadingAidLanguageResolver } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidLanguageResolver';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLanguageEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
 import { FakeLanguageReaderRepository } from '../../../../../support/FakeLanguageReaderRepository';
+import { resolveRepoPath } from '../../../../../support/RepoPath';
 
 // A factory for a minimal foliate bridge that exposes just the fields
 // ReadingAidLanguageResolver consumes: `view.book?.metadata?.language`.
@@ -283,7 +286,7 @@ describe('ReadingAidLanguageResolver', () => {
             (tag) => {
                 const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage(tag) as never);
 
-                expect(resolver.detectBookScript('这')).toBe(ReadingAidBookScriptEnum.Hant);
+                expect(resolver.detectBookScript('说')).toBe(ReadingAidBookScriptEnum.Hant);
             },
         );
 
@@ -295,5 +298,19 @@ describe('ReadingAidLanguageResolver', () => {
                 expect(resolver.detectBookScript('漢字')).toBe(ReadingAidBookScriptEnum.Hans);
             },
         );
+
+        it('no variant character a traditional book may print makes a book that is only "zh" simplified', () => {
+            const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage('zh') as never);
+            const variants = fs
+                .readFileSync(resolveRepoPath('data/reading-map/taiwan_variant_map.txt'), 'utf8')
+                .split('\n')
+                .filter((line) => line !== '' && !line.startsWith('#'))
+                .map((line) => line[0]);
+
+            expect(variants).toContain('还');
+            expect(variants.filter((char) => (
+                resolver.detectBookScript(char) !== ReadingAidBookScriptEnum.Hant
+            ))).toEqual([]);
+        });
     });
 });

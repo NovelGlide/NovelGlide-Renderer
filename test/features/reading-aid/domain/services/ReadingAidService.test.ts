@@ -59,7 +59,9 @@ import { ReadingAidSpacingModeEnum } from '@src/features/reading-aid/domain/enti
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import {
+    FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, ZHUYIN_FINDER_PATHS, ZHUYIN_TABLE_PATH,
+} from '../../../../support/FakeReadingDictionaries';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { buildComputedStyle, buildRect, buildRectList, layOut, tearDownLayout, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
@@ -1777,7 +1779,7 @@ describe('ReadingAidService', () => {
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(kuromoji.builder).not.toHaveBeenCalled();
-            expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
+            expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
             expect(overlayer.add.mock.calls.map((call) => call[3].reading))
                 .toEqual(['hàn', 'zì']);
         });
@@ -2536,7 +2538,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder('taiwanZhuyin');
 
         expect(readings).toEqual(['ㄗˋ']);
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
         expect(service.isDrawingZhuyinInDocument).toBe(true);
     });
 
@@ -2544,7 +2546,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder('hanyuPinyin');
 
         expect(readings).toEqual(['zì']);
-        expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
         expect(service.isDrawingZhuyinInDocument).toBe(false);
     });
 
@@ -2553,7 +2555,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder(zhReadingMode);
 
         expect(readings).toEqual(['zì']);
-        expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
         expect(flutterChannelDataSource.sendMock).not.toHaveBeenCalledWith('onReadingAidError');
         expect(service.isDrawingZhuyinInDocument).toBe(false);
     });
@@ -2780,7 +2782,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         await settle();
         await redrawThreeTimes(service);
 
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
     });
 
     it('after the failed pinyin table, each of the two tables was fetched once', async () => {
@@ -2793,7 +2795,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         await redrawThreeTimes(service);
         await service.findWordAtAsync('甲乙', 0);
 
-        expect(dictionaries.fetchedPaths.slice().sort()).toEqual([PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH].sort());
+        expect(dictionaries.fetchedPaths.slice().sort()).toEqual([...PINYIN_FINDER_PATHS, ...ZHUYIN_FINDER_PATHS].sort());
     });
 
     it('after the failed kuromoji build, the tokenizer build was called once', async () => {
@@ -2825,7 +2827,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         }
         await settle();
 
-        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
         expect(countErrors()).toBe(0);
         expect(overlayer.add).toHaveBeenCalled();
     });
@@ -2837,10 +2839,10 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
 
         setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
         await settle();
-        service.reportBookScript(layOut('<p>这么好</p>').doc);
+        service.reportBookScript(layOut('<p>说得好</p>').doc);
         const word = await service.findWordAtAsync('漢字', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual([PINYIN_TABLE_PATH]);
+        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
         expect(word?.readingPerChar).toEqual(['hàn', 'zì']);
     });
 });

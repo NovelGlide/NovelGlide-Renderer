@@ -1,7 +1,9 @@
+import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../domain/entities/BookTextDrawnFormulaClass';
 import type { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
 import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 import { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
 import { BookTextGapEntity } from '../../domain/entities/BookTextGapEntity';
+import { BOOK_TEXT_INLINE_TAGS } from '../../domain/entities/BookTextInlineTags';
 import { BookTextJudgementEntity } from '../../domain/entities/BookTextJudgementEntity';
 import { BookTextOpenBlockEntity } from '../../domain/entities/BookTextOpenBlockEntity';
 import { BookTextPositionEntity } from '../../domain/entities/BookTextPositionEntity';
@@ -66,27 +68,15 @@ const UNREAD_TAGS: ReadonlySet<string> = new Set([...RUBY_READING_TAGS, SVG_TAG,
 /**
  * Elements that draw a picture, a video, a player or another document, not
  * text: `audio` with controls draws a player. `picture` is none, as what it
- * draws is the `img` inside it; `math` is none, as it draws text.
+ * draws is the `img` inside it; `math` is none here, as it draws text unless
+ * it is drawn as a picture ({@link BOOK_TEXT_DRAWN_FORMULA_SELECTOR}).
  */
 const PICTURE_TAGS: ReadonlySet<string> = new Set([
     'img', SVG_TAG, 'video', 'audio', 'canvas', 'object', 'embed', 'iframe',
 ]);
 
-/** Selects every element of {@link PICTURE_TAGS}. */
-const PICTURE_SELECTOR = [...PICTURE_TAGS].join(', ');
-
-/**
- * Elements that flow inside their parent's line. The block a text node
- * belongs to is decided by tag, not by computed `display`, so a chapter that
- * hides nothing is cut, and its sentences cached by their text, the same
- * whatever the device's styles.
- */
-const INLINE_TAGS: ReadonlySet<string> = new Set([
-    'a', 'abbr', 'b', 'bdi', 'bdo', 'big', 'cite', 'code', 'data', 'del', 'dfn',
-    'em', 'font', 'i', 'ins', 'kbd', 'label', 'mark', 'q', 'rb', 's',
-    'samp', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time', 'tt',
-    'u', 'var', 'ruby',
-]);
+/** Selects every element of {@link PICTURE_TAGS}, and every formula drawn as a picture. */
+const PICTURE_SELECTOR = [...PICTURE_TAGS, BOOK_TEXT_DRAWN_FORMULA_SELECTOR].join(', ');
 
 /**
  * Splits a section document into the blocks a reader would read, in reading
@@ -235,10 +225,20 @@ export class BookTextBlockDataSource {
             && RUBY_READING_TAGS.has((at as Element).localName.toLowerCase()));
     }
 
-    /** Whether [node] is an element that draws a picture ({@link PICTURE_TAGS}), not text. */
+    /**
+     * Whether [node] is an element that draws a picture, not text: one of
+     * {@link PICTURE_TAGS}, or a formula drawn as one.
+     */
     isPicture(node: Node): boolean {
         return node.nodeType === Node.ELEMENT_NODE
-            && PICTURE_TAGS.has((node as Element).localName.toLowerCase());
+            && (PICTURE_TAGS.has((node as Element).localName.toLowerCase())
+                || (node as Element).matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR));
+    }
+
+    /** Whether [node] is, or sits under, a formula drawn as a picture. */
+    isUnderDrawnFormula(node: Node): boolean {
+        return this._isUnder(node, (at) => at.nodeType === Node.ELEMENT_NODE
+            && (at as Element).matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR));
     }
 
     /**
@@ -502,7 +502,7 @@ export class BookTextBlockDataSource {
     private _findContainerFrom(element: Element | null, node: Node): Element {
         let current = element;
         while (current !== null) {
-            const isInline = INLINE_TAGS.has(current.localName.toLowerCase());
+            const isInline = BOOK_TEXT_INLINE_TAGS.has(current.localName.toLowerCase());
             if (!isInline || current.parentElement === null) {
                 return current;
             }

@@ -44,12 +44,21 @@ html.reader-reading-aid body,
 html.reader-reading-aid body *
   line-height: max(var(--reader-line-height), 2.0) !important
 
+// The room zhuyin takes beside a character, in em.
+$zhuyin-spacing: 0.65
+
+// A character is 1em wide plus that room. ReadingAidDocumentRepositoryImpl
+// multiplies the book's own first-line indents by this, so an indent of two
+// characters is still two characters wide.
+html.reader-reading-aid-zhuyin
+  --reader-zhuyin-character-scale: #{1 + $zhuyin-spacing}
+
 html.reader-reading-aid-zhuyin body
   line-height: max(var(--reader-line-height), 1.8) !important
 
 html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
-  letter-spacing: 0.65em !important
+  letter-spacing: $zhuyin-spacing * 1em !important
 
 ruby
   line-height: max(var(--reader-line-height), 2.0) !important
@@ -61,6 +70,47 @@ rt
 
 a
   color: inherit !important
+
+// A formula FormulaService drew as a picture: the text colour painted through
+// the drawing, so it follows the theme, and over it the colours the book gives
+// parts of it. The book's MathML stays under it,
+// transparent, for screen readers, search and every CFI that leads into it. It
+// lies outside the flow, or its own baseline would move the picture's. A
+// formula can't be selected. The picture reaches a little past the formula's
+// sides, into padding the margin takes back, so that no ink is cut off there and
+// nothing beside the formula moves. Not above and below: WebKit and Chromium put
+// the baseline of a box with such margins at different heights. foliate's stylesheet reaches no
+// fixed-layout page, where formulas stay as the book has them.
+math.reader-formula
+  display: inline-block !important
+  position: relative !important
+  box-sizing: content-box !important
+  width: var(--reader-formula-width) !important
+  height: var(--reader-formula-height) !important
+  margin: 0 calc(-1 * var(--reader-formula-bleed)) !important
+  padding: 0 var(--reader-formula-bleed) !important
+  border: 0 !important
+  overflow: hidden !important
+  vertical-align: var(--reader-formula-depth) !important
+  // The background colour is left as the book has it, under the text colour: it
+  // is read from there and drawn with the formula.
+  background-image: var(--reader-formula-colors), linear-gradient(currentColor, currentColor) !important
+  background-position: 0 0 !important
+  background-size: 100% 100% !important
+  background-repeat: no-repeat !important
+  -webkit-mask-image: var(--reader-formula-image)
+  -webkit-mask-size: 100% 100%
+  -webkit-mask-repeat: no-repeat
+  -webkit-user-select: none
+  user-select: none
+
+math.reader-formula[display="block"]
+  display: block !important
+  margin: 1em auto !important
+
+math.reader-formula > *
+  position: absolute !important
+  opacity: 0 !important
 
 html.reader-justified p,
 html.reader-justified li,

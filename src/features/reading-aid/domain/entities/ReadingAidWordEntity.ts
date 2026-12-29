@@ -8,7 +8,10 @@ import type { ReadingAidLookupLanguageEnum } from './ReadingAidLookupLanguageEnu
  * is the whole-word reading of Japanese, `''` for Chinese and when there is
  * none; [readingPerChar] is the reading of each character of the Chinese
  * [surface], `[]` for Japanese and when there is none; [runs] pair the
- * Japanese [surface] with its own reading.
+ * Japanese [surface] with its own reading. For Chinese, [standardForms] are the
+ * spellings in standard characters to look a [surface] with variant ones up by
+ * (什麽: 什麼), and [interchangeForms] the characters it also stands for (鈔:
+ * 抄); `[]` for Japanese and when there is none.
  */
 export class ReadingAidWordEntity {
     constructor(
@@ -19,5 +22,7 @@ export class ReadingAidWordEntity {
         readonly reading: string,
         readonly readingPerChar: string[],
         readonly runs: ReadingAidFuriganaRunEntity[],
+        readonly standardForms: string[],
+        readonly interchangeForms: string[],
     ) {}
 }

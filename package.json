@@ -11,7 +11,7 @@
     "test:lint-rules": "node --test 'eslint-rules/test/*.test.js'",
     "lint": "npm run test:lint-rules && eslint --max-warnings 0 src/",
     "audit": "npm audit --omit=dev --audit-level=high",
-    "check:floor": "node scripts/check-bundle-floor.cjs",
+    "check:floor": "node scripts/check-bundle-floor.cjs && node scripts/check-bundle-floor.cjs dist/formula/worker.js",
     "build": "webpack --config webpack.config.js --mode=production",
     "build:dart": "npm run build && rm -rf dart/renderer && cp -R dist dart/renderer",
     "build:debug": "webpack --config webpack.config.js --mode=development",
@@ -58,6 +58,8 @@
     "webpack-dev-server": "^5.0.4"
   },
   "dependencies": {
+    "@mathjax/mathjax-newcm-font": "4.1.3",
+    "@mathjax/src": "4.1.3",
     "@sglkc/kuromoji": "1.1.0",
     "awilix": "14.0.1",
     "construct-style-sheets-polyfill": "3.1.0",

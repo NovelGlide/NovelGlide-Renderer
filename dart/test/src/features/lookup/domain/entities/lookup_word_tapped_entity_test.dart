@@ -35,6 +35,8 @@ const LookupRectEntity _rect = LookupRectEntity(
 
 LookupWordTappedEntity _buildData({
   List<RubyRunEntity> runs = const <RubyRunEntity>[],
+  List<String> standardForms = const <String>[],
+  List<String> interchangeForms = const <String>[],
 }) {
   return LookupWordTappedEntity(
     surface: '行く',
@@ -42,6 +44,8 @@ LookupWordTappedEntity _buildData({
     lang: LookupWordLanguageEnum.japanese,
     rect: _rect,
     runs: runs,
+    standardForms: standardForms,
+    interchangeForms: interchangeForms,
   );
 }
 
@@ -95,6 +99,20 @@ void main() {
 
         expect(withRuns, isNot(equals(withoutRuns)));
       },
+    );
+  });
+
+  test('instances differing only in standardForms or interchangeForms are not '
+      'equal', () {
+    final LookupWordTappedEntity plain = _buildData();
+
+    expect(
+      _buildData(standardForms: const <String>['什麼']),
+      isNot(equals(plain)),
+    );
+    expect(
+      _buildData(interchangeForms: const <String>['抄']),
+      isNot(equals(plain)),
     );
   });
 }

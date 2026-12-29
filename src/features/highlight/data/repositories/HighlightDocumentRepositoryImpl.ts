@@ -2,6 +2,9 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View } from '@foliate/view.js';
 
+import {
+    BOOK_TEXT_DRAWN_FORMULA_SELECTOR,
+} from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
 import type { FoliateCfiRangeEntity } from '../../../../core/foliate/domain/entities/FoliateCfiRangeEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
@@ -98,7 +101,7 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     isOnRange(tap: HighlightTapEntity, range: TextMarkRangeEntity): boolean {
         const highlighted = range.resolveStartInDocument(tap.doc);
         this._extendRange(highlighted, range.resolveEndInDocument(tap.doc));
-        return Array.from(highlighted.getClientRects()).some((rect) => (
+        return this._findHighlightableRects(highlighted).some((rect) => (
             tap.x >= rect.left && tap.x < rect.right && tap.y >= rect.top && tap.y < rect.bottom
         ));
     }
@@ -122,7 +125,36 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         const isVerticalChinese = this._isChinese(view, doc?.documentElement.lang)
             && writingMode === 'vertical-rl';
         const drawFn = this._findDrawFn(data.style, isVerticalChinese);
-        draw(drawFn, { color: data.color, writingMode });
+        // Not the boxes foliate hands over: those cover the formulas too. It
+        // draws again after a re-layout, and the range still leads there.
+        draw(
+            (_rects: unknown, options: Record<string, unknown>) => (
+                drawFn(this._findHighlightableRects(range), options)
+            ),
+            { color: data.color, writingMode },
+        );
+    }
+
+    /**
+     * The boxes of [range] a highlight covers: all but those of the formulas
+     * drawn as pictures, which take no highlight. The range is read piece by
+     * piece, up to each formula and on from it.
+     */
+    private _findHighlightableRects(range: Range): DOMRect[] {
+        const page = range.commonAncestorContainer.getRootNode() as Document;
+        const formulas = Array.from(page.querySelectorAll(BOOK_TEXT_DRAWN_FORMULA_SELECTOR))
+            .filter((formula) => range.intersectsNode(formula));
+        const rest = range.cloneRange();
+        const rects: DOMRect[] = [];
+        for (const formula of formulas) {
+            const piece = rest.cloneRange();
+            // A range that starts inside the formula has no piece before it:
+            // moving its end back takes its start along, and leaves it empty.
+            piece.setEndBefore(formula);
+            rects.push(...piece.getClientRects());
+            rest.setStartAfter(formula);
+        }
+        return [...rects, ...rest.getClientRects()];
     }
 
     /** Where [highlight]'s two CFIs lead; one that can't be resolved is reported. */

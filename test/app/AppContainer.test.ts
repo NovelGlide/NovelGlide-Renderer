@@ -34,6 +34,7 @@ import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
 import { firePointer } from '../support/FirePointer';
+import { FakeReadingDictionaries, PINYIN_FINDER_PATHS } from '../support/FakeReadingDictionaries';
 import { waitUntilAsync } from '../support/WaitUntil';
 
 /**
@@ -66,6 +67,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'readingPositionService',
     'textStyleService',
     'columnLayoutService',
+    'formulaService',
     'readerDocumentLoadedService',
     'readerActiveSectionLoadedService',
     'readerPageChangedService',
@@ -86,10 +88,12 @@ const ALL_ROUTES: readonly string[] = [
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
     'showPreloadedPage', 'hidePreloadedPage',
+    'setFormulaErrorText',
 ];
 
-/** The setter the bridge has for each of its eight moments. */
+/** The setter the bridge has for each of its nine moments. */
 const LISTENER_SETTERS: readonly string[] = [
+    'setSectionTextListener',
     'setDocumentLoadedListener',
     'setActiveSectionLoadedListener',
     'setWritingModeListener',
@@ -302,7 +306,7 @@ describe('AppContainer', () => {
         }
     });
 
-    it('every one of the bridge\'s 7 moments has a listener before channelReady goes out', () => {
+    it('every one of the bridge\'s 9 moments has a listener before channelReady goes out', () => {
         startPage();
 
         const readyAt = mockStartupOrder.indexOf('channelReady');
@@ -407,6 +411,18 @@ describe('AppContainer', () => {
             'foliateBlobDataSource.install',
             'foliateBlobDataSource.installIframeSrcdocPolyfill',
         ]));
+    });
+
+    it('the pinyin Finder loads the two pinyin tables, and no variant characters', async () => {
+        const { container } = startPage();
+        const dictionaries = new FakeReadingDictionaries();
+        dictionaries.install();
+        PINYIN_FINDER_PATHS.forEach((path) => dictionaries.serveTable(path, ''));
+
+        await container.resolve('readingAidPinyinReadingFinder').loadTableAsync();
+        dictionaries.restore();
+
+        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
     });
 
     it('the bridge is built once', () => {

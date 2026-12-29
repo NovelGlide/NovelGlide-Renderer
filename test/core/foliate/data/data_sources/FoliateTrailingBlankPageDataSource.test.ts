@@ -2,7 +2,7 @@ import { Paginator } from '@foliate/paginator.js';
 import { FoliateTrailingBlankPageDataSource } from '@src/core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
 
 /**
- * The page count without the blank pages at a section's end (gotcha #50).
+ * The page count without the blank pages at a section's end (gotcha #51).
  *
  * jsdom lays nothing out, so each test places the boxes by hand on pages
  * 100 px wide and long, side by side, and gives each element its computed

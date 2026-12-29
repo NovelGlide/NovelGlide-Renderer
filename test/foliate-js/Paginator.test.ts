@@ -13,7 +13,7 @@ import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
  * `no-selection-turn`, which keeps the page still under a selection dragged past
  * its end or start (gotcha #46), and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
  * (gotcha #25). Also that foliate's own moves go by the page count and the
- * anchors we wrap from our side (gotcha #50).
+ * anchors we wrap from our side (gotcha #51).
  *
  * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
  * gives each frame a blank page, `Range` measures as an empty box, and the
@@ -340,7 +340,7 @@ describe('the foliate fork\'s Paginator', () => {
         });
     });
 
-    describe('[#50] a section that ends in a blank page', () => {
+    describe('[#51] a section that ends in a blank page', () => {
         const pageSize = 100;
         let nativePages: PropertyDescriptor;
         let nativeScrollToAnchor: typeof Paginator.prototype.scrollToAnchor;
