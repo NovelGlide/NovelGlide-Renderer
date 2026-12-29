@@ -1,0 +1,32 @@
+# Notice: taiwan_reading_map.txt
+
+`taiwan_reading_map.txt` is a reading map for Chinese text (zhuyin per
+character and per word, with a read-aloud form for idioms). It is **not**
+covered by this repository's AGPL-3.0 licence. It keeps the licence of the
+data it comes from.
+
+## Sources and licences
+
+The readings come from three dictionaries of the Ministry of Education,
+R.O.C. (中華民國教育部):
+
+- 《成語典》 https://dict.idioms.moe.edu.tw/
+- 《國語辭典簡編本》 https://dict.concised.moe.edu.tw/
+- 《重編國語辭典修訂本》 https://dict.revised.moe.edu.tw/
+
+They are published under the Creative Commons Attribution-NoDerivatives 3.0
+Taiwan licence (創用CC 姓名標示-禁止改作 3.0 臺灣, CC BY-ND 3.0 TW,
+https://creativecommons.org/licenses/by-nd/3.0/tw/).
+
+## Changes
+
+Format conversion only, as the Ministry's terms of use allow (使用說明 §一(四)):
+the readings are reproduced verbatim, only laid out one entry per line. The
+content is not modified. The file header records the sources; keep it when you
+copy or redistribute the file.
+
+## Redistribution
+
+Because of the no-derivatives term, do not edit the readings. Any copy of this
+file, in a bundle or on its own, must keep its header, be accompanied by this
+notice, and credit the Ministry of Education.
