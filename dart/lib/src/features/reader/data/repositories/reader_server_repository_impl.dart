@@ -51,13 +51,19 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     'unk_invoke.dat.gz',
   ];
 
-  /// Chinese reading maps (committed build inputs, plain text — not gzipped
+  /// Chinese character maps (committed build inputs, plain text — not gzipped
   /// like the kuromoji files) bundled under `renderer/dict/`. Fetched
   /// lazily per the active reading mode by `ReadingAidZhReadingFinder`:
-  /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音.
+  /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音,
+  /// `taiwan_variant_map` = the 異體字 and the 正字 they stand for, and the
+  /// `extra` ones = the variant and rare characters those lack.
   static const List<String> _readingMapFiles = <String>[
     'zhuyin_reading_map.txt',
     'taiwan_reading_map.txt',
+    'taiwan_variant_map.txt',
+    'taiwan_extra_reading_map.txt',
+    'taiwan_extra_variant_map.txt',
+    'pinyin_extra_reading_map.txt',
   ];
 
   /// MathJax's font files under `renderer/formula/fonts/`, for the symbols the

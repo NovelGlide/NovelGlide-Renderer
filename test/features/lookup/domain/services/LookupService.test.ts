@@ -81,7 +81,7 @@ function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository)
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
 function buildZhWord(start: number, surface: string, readingPerChar: string[] = []): ReadingAidWordEntity {
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, start, surface.length, surface, '', readingPerChar, []);
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Zh, start, surface.length, surface, '', readingPerChar, [], [], []);
 }
 
 /** A Japanese word of [surface] the reading aid finds at [start]: its whole-word [reading] and display [runs]. */
@@ -92,7 +92,7 @@ function buildJaWord(
     reading: string,
     runs: ReadingAidWordEntity['runs'] = [],
 ): ReadingAidWordEntity {
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, start, length, surface, reading, [], runs);
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, start, length, surface, reading, [], runs, [], []);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -529,6 +529,20 @@ describe('LookupService', () => {
                 compound: '',
                 wordsBefore: [],
                 wordsAfter: [],
+            }));
+        });
+
+        it('a Chinese word with variant characters: the book\'s spelling, and the forms the reading aid gives', async () => {
+            findWord.mockResolvedValue(new ReadingAidWordEntity(
+                ReadingAidLookupLanguageEnum.Zh, 0, 2, '什麽', '', [], [], ['什麼'], ['甚麼'],
+            ));
+
+            await tapFirstCharacterOf('什麽');
+
+            expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+                surface: '什麽',
+                standardForms: ['什麼'],
+                interchangeForms: ['甚麼'],
             }));
         });
 
@@ -1449,6 +1463,8 @@ describe('LookupService: an English word', () => {
             reading: '',
             readingPerChar: [],
             runs: [],
+            standardForms: [],
+            interchangeForms: [],
         }));
     });
 

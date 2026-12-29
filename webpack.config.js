@@ -87,7 +87,11 @@ module.exports = (evn, argv) => {
             //     (CC-CEDICT numbered-pinyin), a committed build INPUT.
             //   • taiwan_reading_map.txt — the 台灣 注音 reading map (教育部簡編本),
             //     a committed build INPUT.
-            //   • the notices of the three, so every copy of the data carries them.
+            //   • taiwan_variant_map.txt — the 異體字 and the 正字 they stand for
+            //     (教育部重編本), a committed build INPUT.
+            //   • *_extra_*.txt — the variant and rare characters the three maps
+            //     above lack, committed build INPUTs.
+            //   • the notices of them all, so every copy of the data carries them.
             new CopyWebpackPlugin({
                 patterns: [
                     {
@@ -109,6 +113,34 @@ module.exports = (evn, argv) => {
                             'taiwan_reading_map.txt',
                         ),
                         to: 'dict/taiwan_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_variant_map.txt',
+                        ),
+                        to: 'dict/taiwan_variant_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_extra_reading_map.txt',
+                        ),
+                        to: 'dict/taiwan_extra_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_extra_variant_map.txt',
+                        ),
+                        to: 'dict/taiwan_extra_variant_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'pinyin_extra_reading_map.txt',
+                        ),
+                        to: 'dict/pinyin_extra_reading_map.txt',
                     },
                     // The glyphs MathJax draws formulas with, one file per script
                     // and style. The formula worker loads a file the first time a
@@ -137,6 +169,20 @@ module.exports = (evn, argv) => {
                             'NOTICE-taiwan_reading_map.md',
                         ),
                         to: 'dict/NOTICE-taiwan_reading_map.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'NOTICE-taiwan_variant_map.md',
+                        ),
+                        to: 'dict/NOTICE-taiwan_variant_map.md',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'NOTICE-extra_maps.md',
+                        ),
+                        to: 'dict/NOTICE-extra_maps.md',
                     },
                     {
                         from: path.resolve(
