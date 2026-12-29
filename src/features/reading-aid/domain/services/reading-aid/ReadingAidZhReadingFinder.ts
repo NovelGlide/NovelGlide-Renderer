@@ -2,11 +2,15 @@ import { ReadingAidReadingEntity } from '../../entities/ReadingAidReadingEntity'
 import type { ReadingAidDictionaryRepository } from '../../repositories/ReadingAidDictionaryRepository';
 import { ReadingAidReadingGroupEntity } from '../../entities/ReadingAidReadingGroupEntity';
 import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern';
-import type { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
+import { ReadingAidZhContextTableEntity } from '../../entities/ReadingAidZhContextTableEntity';
+import type { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiEntity';
+import type { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
+import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 import { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
 import type { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import type { ReadingAidPinyinToneReader } from './ReadingAidPinyinToneReader';
 import type { ReadingAidToneSandhiRule } from './ReadingAidToneSandhiRule';
+import type { ReadingAidZhContextRule } from './ReadingAidZhContextRule';
 import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
 import type { ReadingAidZhWordMatcher } from './ReadingAidZhWordMatcher';
 import type { ReadingAidZhuyinToneReader } from './ReadingAidZhuyinToneReader';
@@ -39,15 +43,31 @@ export const READING_AID_VARIANT_TABLE_PATHS: readonly string[] = [
 ];
 
 /**
+ * The rules that pick a reading from the text around a word, written for the
+ * readings and the words of the 教育部 table: the zhuyin Finder loads them.
+ */
+export const READING_AID_CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
+
+/**
+ * The words the 教育部 table does not list and would read another way than the
+ * dictionary, each made of words the table cuts the text into: the zhuyin
+ * Finder loads them.
+ */
+export const READING_AID_WORD_TABLE_PATH = 'dict/taiwan_word_readings.txt';
+
+/**
  * The readings of Chinese text in one notation: load a reading table and the
  * one that adds to it through the dictionary repository, match text against
- * them, apply the 一/不 tone sandhi and give one group of one reading per Han
- * character that has a reading. The container builds two, the zhuyin Finder and
- * the pinyin Finder, which differ in which tables they load ([_tablePaths], the
- * main one first) and in how it writes tone and how a stored syllable is shown
- * ([_toneReader]). The zhuyin Finder also loads the variant characters
- * ([_variantTablePaths]); the pinyin Finder has none, so a simplified book
- * reads its characters as they are.
+ * them, pick the readings the text around a word decides, then those of the
+ * longer words the matched ones make, apply the 一/不 tone sandhi and give one
+ * group of one reading per Han character that has a reading. The container
+ * builds two, the zhuyin Finder and the pinyin Finder, which differ in which
+ * tables they load ([_tablePaths], the main one first), in how it writes tone
+ * and how a stored syllable is shown ([_toneReader]), and in whether the text
+ * around a word and the longer word it is part of change its reading
+ * ([_contextTablePath] and [_wordTablePath], null for the pinyin Finder). The
+ * zhuyin Finder also loads the variant characters ([_variantTablePaths]); the
+ * pinyin Finder has none, so a simplified book reads its characters as they are.
  *
  * It keeps the table it loaded; a load that fails rejects, and
  * `ReadingAidService` keeps the outcome of each Finder's one load.
@@ -57,23 +77,35 @@ export class ReadingAidZhReadingFinder {
 
     private _variants = new ReadingAidZhVariantTableEntity(new Map());
 
+    private _contextTable = new ReadingAidZhContextTableEntity(new Map());
+
+    private _wordTable = new ReadingAidZhTableEntity(new Map(), new Map(), new Set());
+
     constructor(
         private readonly _readingAidDictionaryRepository: ReadingAidDictionaryRepository,
         private readonly _readingAidZhWordMatcher: ReadingAidZhWordMatcher,
         private readonly _readingAidZhVariantMapper: ReadingAidZhVariantMapper,
+        private readonly _readingAidZhContextRule: ReadingAidZhContextRule,
         private readonly _readingAidToneSandhiRule: ReadingAidToneSandhiRule,
         private readonly _toneReader: ReadingAidPinyinToneReader | ReadingAidZhuyinToneReader,
         private readonly _tablePaths: readonly string[],
         private readonly _variantTablePaths: readonly string[],
+        private readonly _contextTablePath: string | null,
+        private readonly _wordTablePath: string | null,
     ) {}
 
-    /** Downloads the tables and keeps them; rejects when the main reading table fails. */
+    /**
+     * Downloads the tables, the context rules and the longer words and keeps
+     * them; rejects when the main reading table fails.
+     */
     async loadTableAsync(): Promise<void> {
         const [mainPath, ...extraPaths] = this._tablePaths;
         const [mainText, extraTexts, variantTexts] = await Promise.all([
             this._readingAidDictionaryRepository.loadZhTableTextAsync(mainPath),
             this._loadOptionalTextsAsync(extraPaths),
             this._loadOptionalTextsAsync(this._variantTablePaths),
+            this._loadContextTableAsync(),
+            this._loadWordTableAsync(),
         ]);
         // The last line of a surface counts, so the main table comes last.
         this._table = this._readingAidZhWordMatcher.parseTable([...extraTexts, mainText].join('\n'));
@@ -99,6 +131,34 @@ export class ReadingAidZhReadingFinder {
         }));
     }
 
+    /** Downloads the context rules; without them each word keeps the reading of the table. */
+    private async _loadContextTableAsync(): Promise<void> {
+        if (this._contextTablePath === null) {
+            return;
+        }
+        try {
+            const text = await this._readingAidDictionaryRepository
+                .loadZhTableTextAsync(this._contextTablePath);
+            this._contextTable = this._readingAidZhContextRule.parseRules(text);
+        } catch {
+            console.error('[ReadingAidZhReadingFinder] context rule load failed; polyphones keep the reading of the table');
+        }
+    }
+
+    /** Downloads the longer words; without them each is read by the words of the table. */
+    private async _loadWordTableAsync(): Promise<void> {
+        if (this._wordTablePath === null) {
+            return;
+        }
+        try {
+            const text = await this._readingAidDictionaryRepository
+                .loadZhTableTextAsync(this._wordTablePath);
+            this._wordTable = this._readingAidZhWordMatcher.parseTable(text);
+        } catch {
+            console.error('[ReadingAidZhReadingFinder] word reading load failed; longer words keep the readings of the table');
+        }
+    }
+
     /** Whether a table was loaded, so the Finder knows words and readings. */
     get hasTable(): boolean {
         return this._table !== null;
@@ -115,18 +175,11 @@ export class ReadingAidZhReadingFinder {
         if (table === null) {
             return [];
         }
-        const { syllables, metas } = this._readingAidZhWordMatcher
-            .match(table, this._variants, text);
+        const { syllables, metas } = this._matchInContext(table, text);
         // Runs only while the sandhi is on, so a reader who turns it off sees the
         // citation (本調) readings the table stores.
         if (isToneSandhiOn) {
-            this._readingAidToneSandhiRule.applyToneSandhi(
-                this._toneReader,
-                text,
-                syllables,
-                metas,
-                (char) => this._readingAidZhWordMatcher.findCitationSyllable(table, char),
-            );
+            this._applyToneSandhi(table, text, syllables, metas);
         }
         const groups: ReadingAidReadingGroupEntity[] = [];
         for (let i = 0; i < text.length; i += 1) {
@@ -141,6 +194,62 @@ export class ReadingAidZhReadingFinder {
             }
         }
         return groups;
+    }
+
+    /**
+     * The display-ready reading of each UTF-16 unit of the word that starts at
+     * [start] of [text] and is [length] units long, `''` where a unit has none:
+     * the reading the text around the word gives it, with the tone sandhi the
+     * word has by itself (a tapped 不 is ㄅㄨˋ, whatever follows it). None
+     * before a table was loaded.
+     */
+    findWordReadings(text: string, start: number, length: number): string[] {
+        const table = this._table;
+        if (table === null) {
+            return [];
+        }
+        const end = start + length;
+        const matched = this._matchInContext(table, text);
+        const syllables = matched.syllables.slice(start, end);
+        this._applyToneSandhi(
+            table, text.slice(start, end), syllables, matched.metas.slice(start, end),
+        );
+        return syllables.map((syllable) => this._toneReader.convertToDisplay(syllable));
+    }
+
+    /**
+     * The syllables of [text], those the text around a word decides picked, and
+     * over them those of the longer words: a word the dictionary lists is read
+     * as the dictionary reads it, whatever a rule says of its parts. Both see
+     * standard characters only, so 爲了 is read as 為了 is.
+     */
+    private _matchInContext(
+        table: ReadingAidZhTableEntity,
+        text: string,
+    ): ReadingAidZhSyllablesEntity {
+        const matched = this._readingAidZhWordMatcher.match(table, this._variants, text);
+        this._readingAidZhContextRule.applyContextReadings(
+            this._contextTable, matched.standardText, matched.syllables, matched.metas,
+        );
+        this._readingAidZhWordMatcher.applyWordReadings(
+            this._wordTable, matched.standardText, matched.syllables, matched.metas,
+        );
+        return matched;
+    }
+
+    private _applyToneSandhi(
+        table: ReadingAidZhTableEntity,
+        text: string,
+        syllables: string[],
+        metas: ReadingAidToneSandhiEntity[],
+    ): void {
+        this._readingAidToneSandhiRule.applyToneSandhi(
+            this._toneReader,
+            text,
+            syllables,
+            metas,
+            (char) => this._readingAidZhWordMatcher.findCitationSyllable(table, char),
+        );
     }
 
     /**

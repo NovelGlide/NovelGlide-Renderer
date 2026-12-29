@@ -64,6 +64,11 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
+- `data/reading-map/taiwan_context_rules.txt` says when a word of the zhuyin map
+  is read another way because of the text around it (換行 is ㄏㄤˊ). It is
+  written by hand here, its header explains the columns, and no code names a
+  character: a wrong reading in context is a line there, not a branch in
+  `ReadingAidZhContextRule`.
 - The two Chinese reading maps and the variant-character map (異體字 → 正字, for
   zhuyin and lookup in Traditional books) under `data/reading-map/` are
   committed inputs. 教育部's two allow no edits, so what the three lack is in
@@ -74,6 +79,11 @@ code cannot tell you. Other docs:
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
   fetched lazily only for CJK books. Each keeps its own licence (see
   `NOTICE.md`).
+- `taiwan_word_readings.txt` holds the words the zhuyin map lacks and can read
+  another way than the dictionary (嘮嘮叨叨). The dictionary's reading wins over
+  the map and the context rules. It changes readings only, never how the text is
+  cut into words. It is generated from the map and the rules, so generate it
+  again (NovelGlide-CDN, `build_taiwan_word_readings.mjs`) when either changes.
 
 ## Hard constraints
 

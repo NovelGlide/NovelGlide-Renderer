@@ -52,7 +52,8 @@ page with hot reload. Details on the tests and mutation testing are in
 
 The build output is `dist/index.html`, `dist/index.js`, `dist/main.css` and
 `dist/dict/` (the kuromoji dictionary, the Chinese reading maps, the
-variant-character maps and their notices, fetched lazily for CJK books).
+variant-character maps, the longer words and the context rules of the zhuyin
+map, and the notices of the data, fetched lazily for CJK books).
 
 The Dart package needs Flutter 3.44 or newer (CI runs 3.50.3). Its tests serve
 the real page, so build it into the package first:
@@ -185,7 +186,8 @@ report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## Third-party notices
 
 foliate-js (MIT), kuromoji with mecab-ipadic (Apache-2.0 and the NAIST
-licence), the Chinese reading and variant maps (CC BY-SA 4.0, CC BY-ND 3.0
-TW, the Unicode License, Taiwan's Open Government Data License and Apache-2.0) and the zhuyin font (SIL OFL 1.1) keep their own licences and are not under
-the AGPL. See [NOTICE.md](NOTICE.md); a build copies the notices of the data files to
+licence), the Chinese reading and variant maps and the word readings (CC BY-SA 4.0,
+CC BY-ND 3.0 TW, the Unicode License, Taiwan's Open Government Data License and
+Apache-2.0) and the zhuyin font (SIL OFL 1.1) keep their own licences and are not
+under the AGPL. See [NOTICE.md](NOTICE.md); a build copies the notices of the data files to
 `dist/dict/`.

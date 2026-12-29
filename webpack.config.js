@@ -89,8 +89,12 @@ module.exports = (evn, argv) => {
             //     a committed build INPUT.
             //   • taiwan_variant_map.txt — the 異體字 and the 正字 they stand for
             //     (教育部重編本), a committed build INPUT.
-            //   • *_extra_*.txt — the variant and rare characters the three maps
-            //     above lack, committed build INPUTs.
+            //   • taiwan_context_rules.txt — when a word of the 注音 map is read another
+            //     way because of the text around it, written by hand in this repo.
+            //   • taiwan_word_readings.txt — words the 注音 map does not list and would
+            //     read another way (教育部重編本), a committed build INPUT.
+            //   • *_extra_*.txt — the variant and rare characters the reading and
+            //     variant maps lack, committed build INPUTs.
             //   • the notices of them all, so every copy of the data carries them.
             new CopyWebpackPlugin({
                 patterns: [
@@ -124,6 +128,13 @@ module.exports = (evn, argv) => {
                     {
                         from: path.resolve(
                             __dirname, 'data', 'reading-map',
+                            'taiwan_context_rules.txt',
+                        ),
+                        to: 'dict/taiwan_context_rules.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
                             'taiwan_extra_reading_map.txt',
                         ),
                         to: 'dict/taiwan_extra_reading_map.txt',
@@ -141,6 +152,13 @@ module.exports = (evn, argv) => {
                             'pinyin_extra_reading_map.txt',
                         ),
                         to: 'dict/pinyin_extra_reading_map.txt',
+                    },
+                    {
+                        from: path.resolve(
+                            __dirname, 'data', 'reading-map',
+                            'taiwan_word_readings.txt',
+                        ),
+                        to: 'dict/taiwan_word_readings.txt',
                     },
                     // The glyphs MathJax draws formulas with, one file per script
                     // and style. The formula worker loads a file the first time a
