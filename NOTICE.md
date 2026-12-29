@@ -17,6 +17,8 @@ next to the data they cover, the licence texts of the bundled packages into
 | `taiwan_extra_reading_map.txt`, `taiwan_extra_variant_map.txt`, `pinyin_extra_reading_map.txt` | `data/reading-map/`, copied to `dist/dict/` | Unicode License v3, Open Government Data License 1.0 (Taiwan) and Apache-2.0 (derived from Unihan, CNS11643 and OpenCC) | `data/reading-map/NOTICE-extra_maps.md` |
 | `taiwan_word_readings.txt` | `data/reading-map/`, copied to `dist/dict/` | CC BY-ND 3.0 TW (《重編國語辭典修訂本》 of the Ministry of Education, R.O.C.; format conversion only) | `data/reading-map/NOTICE-taiwan_reading_map.md` |
 | Chiron GoRound TC, its zhuyin symbols and tone marks only | `data/zhuyin-font/`, inlined into `dist/main.css` | SIL OFL 1.1 | `data/zhuyin-font/NOTICE.md`; the licence is copied to `dist/licenses/LICENSE-chiron-go-round-tc.txt` |
+| MathJax, as `@mathjax/src` | npm dependency, bundled into `dist/formula/worker.js` | Apache-2.0 | `node_modules/@mathjax/src/LICENSE`; copied to `dist/licenses/LICENSE-mathjax.txt` |
+| New Computer Modern in MathJax's form, as `@mathjax/mathjax-newcm-font` | npm dependency, bundled into `dist/formula/worker.js`; more symbols are copied to `dist/formula/fonts/` | Apache-2.0 (as its package states) | the same licence text as MathJax |
 | awilix | npm dependency, bundled | MIT | `node_modules/awilix/LICENSE.md` |
 | zod | npm dependency, bundled | MIT | `node_modules/zod/LICENSE` |
 | core-js | npm dependency, bundled (the polyfills the build adds for iOS 15; CLAUDE.md #44) | MIT | `node_modules/core-js/LICENSE` |

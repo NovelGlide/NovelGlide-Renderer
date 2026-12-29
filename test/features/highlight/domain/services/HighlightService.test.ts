@@ -21,6 +21,7 @@ import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/re
 
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
+import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 
 import { HighlightService } from '@src/features/highlight/domain/services/HighlightService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
@@ -61,11 +62,26 @@ function makeView(): FakeAnnotationView {
     return new FakeAnnotationView();
 }
 
+const RECTS = [new DOMRect(10, 20, 100, 16)];
+
+/** A range over text laid out at [RECTS]. */
+function buildRange(): Range {
+    const range = document.createRange();
+    range.selectNodeContents(document.body);
+    range.cloneRange = () => Object.assign(document.createRange(), { getClientRects: () => RECTS });
+    return range;
+}
+
+/** What [draw] draws over [RECTS]. */
+function readDrawing(draw: OverlayerDrawFn): string {
+    return (draw(RECTS, { color: COLOR }) as Element).outerHTML;
+}
+
 /**
  * Adds one highlight with [style] over the bridge, has foliate ask how to
- * draw it, and returns the function the service answers with.
+ * draw it over [RECTS], and returns the function the service answers with.
  */
-function drawFunctionOf(style: string): unknown {
+function drawFunctionOf(style: string): OverlayerDrawFn {
     const view = makeView();
     const service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never), new HighlightHostRepositoryImpl(flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
     receive('addHighlight', {
@@ -76,7 +92,7 @@ function drawFunctionOf(style: string): unknown {
     const draw = jest.fn();
     view.dispatchEvent(new CustomEvent('draw-annotation', {
         detail: {
-            draw, annotation: { value: CFI }, doc: null, range: null,
+            draw, annotation: { value: CFI }, doc: null, range: buildRange(),
         },
     }));
 
@@ -87,7 +103,7 @@ function drawFunctionOf(style: string): unknown {
 
 describe('HighlightService — the styles Dart sends (shared fixture)', () => {
     const { sent, neverSent } = readBridgeCodesOf('HighlightStyle');
-    const drawFunctionOfStyle: Record<string, unknown> = {
+    const drawFunctionOfStyle: Record<string, OverlayerDrawFn> = {
         highlight: Overlayer.highlight,
         underline: Overlayer.underline,
         squiggly: Overlayer.squiggly,
@@ -113,18 +129,18 @@ describe('HighlightService — the styles Dart sends (shared fixture)', () => {
         for (const drawFunction of functions) {
             expect(typeof drawFunction).toBe('function');
         }
-        expect(new Set(functions).size).toBe(functions.length);
+        expect(new Set(functions.map(readDrawing)).size).toBe(functions.length);
     });
 
     it.each(sent)('style "%s" is drawn with its own function', (code) => {
-        expect(drawFunctionOf(code)).toBe(drawFunctionOfStyle[code]);
+        expect(readDrawing(drawFunctionOf(code))).toBe(readDrawing(drawFunctionOfStyle[code]));
     });
 
     // `highlight` is also the fallback, so its row above cannot tell the
     // style being recognised from it being fallen back to; this is the
     // fallback's own case.
     it('a style it does not know is drawn as a plain highlight', () => {
-        expect(drawFunctionOf('wavy')).toBe(Overlayer.highlight);
+        expect(readDrawing(drawFunctionOf('wavy'))).toBe(readDrawing(Overlayer.highlight));
     });
 });
 
