@@ -19,6 +19,14 @@ function buildFrameDocument(html: string): Document {
     return doc;
 }
 
+/** Gives every range of [doc] the boxes [measure] answers; jsdom lays nothing out. */
+function layOutRanges(doc: Document, measure: (range: Range) => DOMRect[]): void {
+    const view = doc.defaultView as Window & typeof globalThis;
+    view.Range.prototype.getClientRects = function getClientRects(this: Range) {
+        return measure(this) as never;
+    };
+}
+
 /** A listener that draws [highlight] for every annotation. */
 function buildListener(highlight: HighlightEntity | null): HighlightAnnotationListener {
     return {
@@ -214,6 +222,14 @@ describe('HighlightDocumentRepositoryImpl', () => {
                 },
             );
 
+            it('a formula drawn as a picture takes no line', () => {
+                const formula = '<math class="reader-formula"><mi>x</mi></math>';
+
+                drawLine('underline', { html: `<p>甲${formula}乙</p>` });
+
+                expect(measured).toEqual(['甲', '乙']);
+            });
+
             it('only the part of the text inside the highlight takes a line', () => {
                 const doc = buildDocument('<p>甲乙<b>丙</b>丁戊</p><p>己</p>', 'ja', 'vertical-rl');
                 const [first, , last] = listTexts(doc);
@@ -361,6 +377,127 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledTimes(1);
             expect(error.mock.calls).toEqual([['[Highlight] a CFI could not be resolved']]);
             error.mockRestore();
+        });
+    });
+
+    describe('a formula drawn as a picture takes no highlight', () => {
+        const FORMULA = '<math xmlns="http://www.w3.org/1998/Math/MathML" class="reader-formula"><mi>x</mi></math>';
+        const highlight = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', 'highlight');
+
+        /** The text each piece of a range covers, one box per piece that covers any, as wide as the text is long. */
+        function layOutText(doc: Document): string[] {
+            const texts: string[] = [];
+            layOutRanges(doc, (range) => {
+                const text = range.toString();
+                if (text === '') {
+                    return [];
+                }
+                texts.push(text);
+                return [new DOMRect(texts.length * 100, 0, text.length, 10)];
+            });
+            return texts;
+        }
+
+        /** Draws a highlight over [range] of [doc]: the text of each piece it covers. */
+        function drawPieces(doc: Document, range: Range): string[] {
+            const texts = layOutText(doc);
+            const view = new FakeAnnotationView(null);
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+            const draw = jest.fn();
+            view.dispatchEvent(new CustomEvent('draw-annotation', {
+                detail: { draw, annotation: { value: CFI }, doc, range },
+            }));
+
+            const [drawFn, options] = draw.mock.calls[0];
+            // foliate's own boxes cover the formula too, so they are not used.
+            const drawing = drawFn([new DOMRect(0, 0, 999, 999)], options) as SVGElement;
+
+            expect(drawing.querySelectorAll('rect')).toHaveLength(texts.length);
+            expect(drawing.querySelector('rect[width="999"]')).toBeNull();
+            return texts;
+        }
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('a formula before or after the range changes nothing', () => {
+            const doc = buildFrameDocument(`<p>${FORMULA}前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.setStart(doc.querySelector('p')!.childNodes[1], 1);
+            range.setEnd(doc.querySelector('p')!.childNodes[1], 2);
+            // Its container is the paragraph, so both formulas are looked at.
+            range.setEndBefore(doc.querySelector('p')!.lastChild!);
+
+            expect(drawPieces(doc, range)).toEqual(['面']);
+        });
+
+        it('the children of a formula: nothing', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.selectNodeContents(doc.querySelector('math')!);
+
+            expect(drawPieces(doc, range)).toEqual([]);
+        });
+
+        it('across formulas: the text before, between and after them', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}中間<b>${FORMULA}</b>後面</p><p>${FORMULA}別段</p>`);
+            const range = doc.createRange();
+            range.setStart(doc.querySelector('p')!.firstChild!, 1);
+            range.setEnd(doc.querySelector('p')!.lastChild!, 1);
+
+            expect(drawPieces(doc, range)).toEqual(['面', '中間', '後']);
+        });
+
+        it('starting or ending inside a formula: only the text outside it', () => {
+            const doc = buildFrameDocument(`<p>前${FORMULA}中${FORMULA}後</p>`);
+            const [first, second] = Array.from(doc.querySelectorAll('mi'));
+            const range = doc.createRange();
+            range.setStart(first.firstChild!, 0);
+            range.setEnd(second.firstChild!, 1);
+
+            expect(drawPieces(doc, range)).toEqual(['中']);
+        });
+
+        it('wholly inside a formula, in one text or over the formula: nothing', () => {
+            const doc = buildFrameDocument(`<p>前${FORMULA}後</p>`);
+            const inText = doc.createRange();
+            inText.selectNodeContents(doc.querySelector('mi')!.firstChild!);
+            const inFormula = doc.createRange();
+            inFormula.selectNodeContents(doc.querySelector('math')!);
+
+            expect(drawPieces(doc, inText)).toEqual([]);
+            expect(drawPieces(doc, inFormula)).toEqual([]);
+        });
+
+        it('in one text, with a formula beside it: that text', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.selectNodeContents(doc.querySelector('p')!.firstChild!);
+
+            expect(drawPieces(doc, range)).toEqual(['前面']);
+        });
+
+        it('a tap on a formula inside a highlight is not on the highlight; one on its text is', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}後面</p>`);
+            layOutText(doc);
+            const at = (node: Node, offset: number): Range => {
+                const range = doc.createRange();
+                range.setStart(node, offset);
+                return range;
+            };
+            const marked = {
+                resolveStartInDocument: () => at(doc.querySelector('p')!.firstChild!, 0),
+                resolveEndInDocument: () => at(doc.querySelector('p')!.lastChild!, 2),
+            } as never;
+            const isTappedAt = (x: number): boolean => {
+                layOutText(doc);
+                return repository.isOnRange({ doc, x, y: 5 } as never, marked);
+            };
+
+            // The pieces lie at 100 to 102 and 200 to 202; the formula is between them.
+            expect([100, 101, 150, 200, 202].map(isTappedAt)).toEqual([true, true, false, true, false]);
         });
     });
 });

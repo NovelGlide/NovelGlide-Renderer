@@ -13,8 +13,10 @@ import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/ser
 import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import {
-    READING_AID_PINYIN_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
+    READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS, READING_AID_ZHUYIN_TABLE_PATHS,
+    ReadingAidZhReadingFinder,
 } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidZhuyinToneReader } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
 import type { FoliateReaderRepository } from '@src/core/foliate/domain/repositories/FoliateReaderRepository';
@@ -40,12 +42,15 @@ export function buildReadingAidDrawingRepository(): ReadingAidDrawingRepositoryI
 export function buildReadingAidZhuyinReadingFinder(
     dictionaryRepository: ReadingAidDictionaryRepository = new ReadingAidDictionaryRepositoryImpl(),
 ): ReadingAidZhReadingFinder {
+    const variantMapper = new ReadingAidZhVariantMapper();
     return new ReadingAidZhReadingFinder(
         dictionaryRepository,
-        new ReadingAidZhWordMatcher(),
+        new ReadingAidZhWordMatcher(variantMapper),
+        variantMapper,
         new ReadingAidToneSandhiRule(),
         new ReadingAidZhuyinToneReader(),
-        READING_AID_ZHUYIN_TABLE_PATH,
+        READING_AID_ZHUYIN_TABLE_PATHS,
+        READING_AID_VARIANT_TABLE_PATHS,
     );
 }
 
@@ -53,12 +58,15 @@ export function buildReadingAidZhuyinReadingFinder(
 export function buildReadingAidPinyinReadingFinder(
     dictionaryRepository: ReadingAidDictionaryRepository = new ReadingAidDictionaryRepositoryImpl(),
 ): ReadingAidZhReadingFinder {
+    const variantMapper = new ReadingAidZhVariantMapper();
     return new ReadingAidZhReadingFinder(
         dictionaryRepository,
-        new ReadingAidZhWordMatcher(),
+        new ReadingAidZhWordMatcher(variantMapper),
+        variantMapper,
         new ReadingAidToneSandhiRule(),
         new ReadingAidPinyinToneReader(),
-        READING_AID_PINYIN_TABLE_PATH,
+        READING_AID_PINYIN_TABLE_PATHS,
+        [],
     );
 }
 

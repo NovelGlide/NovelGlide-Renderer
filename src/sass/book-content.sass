@@ -50,26 +50,49 @@ html.reader-reading-aid.reader-ruby-offset body,
 html.reader-reading-aid.reader-ruby-offset body *
   line-height: max(var(--reader-line-height) * 1em, 2em + var(--reader-ruby-offset)) !important
 
+// The room zhuyin takes beside a character, in em.
+$zhuyin-spacing: 0.65
+
+// A character is 1em wide plus that room. ReadingAidDocumentRepositoryImpl
+// multiplies the book's own first-line indents by this, so an indent of two
+// characters is still two characters wide.
+html.reader-reading-aid-zhuyin
+  --reader-zhuyin-character-scale: #{1 + $zhuyin-spacing}
+
 html.reader-reading-aid-zhuyin body
   line-height: max(var(--reader-line-height), 1.8) !important
 
 html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
-  letter-spacing: 0.65em !important
+  letter-spacing: $zhuyin-spacing * 1em !important
 
-// `--reader-ruby-offset` is how far the book's own readings stand aside in
-// vertical text, where a highlight's line runs between the characters and the
-// readings on their right; 0 in horizontal text. The line of text is widened by
-// as much on both sides, so a reading neither reaches the column before nor is
-// cut off at the edge of the page. Only in vertical text, as the sum is a length:
-// a bigger element in the ruby would no longer make its line higher. While the
-// reading aid is on, its own line height above wins, and leaves room enough:
-// the selector names no `html`, or it would beat that rule by coming later.
 ruby
   line-height: max(var(--reader-line-height), 2.0) !important
 
-.reader-ruby-offset ruby
-  line-height: max(var(--reader-line-height) * 1em, 2em + 2 * var(--reader-ruby-offset)) !important
+rt
+  font-size: 0.5em
+  line-height: 1.2
+  user-select: none
+
+// `--reader-ruby-offset` is how far the book's own readings stand aside in
+// vertical text, where a highlight's line runs between the characters and the
+// readings on their right; the root has the class only in vertical text. The
+// room is the `rt`'s own padding: both engines move the text of an `rt` by it and
+// widen its line on that side alone. As much is kept past the reading, so that it
+// never stands nearer to the line before than to its own characters.
+// `--reader-ruby-shift` is the same distance less what the font's own box already
+// adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. It
+// is below 0 where the box adds more than the whole distance.
+.reader-ruby-offset rt
+  padding-left: max(0em, var(--reader-ruby-shift))
+  margin-left: min(0em, var(--reader-ruby-shift))
+  padding-right: var(--reader-ruby-offset)
+
+// While the reading aid is on, every line is high enough for the readings (above),
+// so an `rt` takes no room of its own and the lines keep the same distance.
+html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt
+  padding-right: 0
+  margin-right: -2em
 
 // In Chinese a highlight's line runs left of the characters, so the readings on
 // their right need no room for it. `!important` beats the inline variables.
@@ -77,36 +100,49 @@ html:lang(zh)
   --reader-ruby-offset: 0em !important
   --reader-ruby-shift: 0em !important
 
-// `--reader-ruby-shift` is the same distance less what the font's own box already
-// adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out.
-rt
-  font-size: 0.5em
-  line-height: 1.2
-  user-select: none
-  position: relative
-  left: var(--reader-ruby-shift)
-
-// iOS WebKit keeps an `rt` at `position: static` whatever a sheet says, so there
-// a transform moves it. Chromium is the other way round: it moves an `rt` by its
-// position and leaves a transform on it out. The condition holds on iOS only.
-@supports (-webkit-touch-callout: none)
-  rt
-    position: static
-    transform: translateX(var(--reader-ruby-shift))
-
-  // WebKit also paints a transformed `rt` on the page before when it reaches past the
-  // edge of a page's first line. Moving the text the other way keeps it inside: by a
-  // hair for the ink where `ruby` widens the line above, and by the whole offset while
-  // the reading aid sets the line height.
-  .reader-ruby-offset body
-    position: relative
-    left: calc(var(--reader-ruby-offset) * -0.2)
-
-  html.reader-reading-aid.reader-ruby-offset body
-    left: calc(var(--reader-ruby-offset) * -1)
-
 a
   color: inherit !important
+
+// A formula FormulaService drew as a picture: the text colour painted through
+// the drawing, so it follows the theme, and over it the colours the book gives
+// parts of it. The book's MathML stays under it,
+// transparent, for screen readers, search and every CFI that leads into it. It
+// lies outside the flow, or its own baseline would move the picture's. A
+// formula can't be selected. The picture reaches a little past the formula's
+// sides, into padding the margin takes back, so that no ink is cut off there and
+// nothing beside the formula moves. Not above and below: WebKit and Chromium put
+// the baseline of a box with such margins at different heights. foliate's stylesheet reaches no
+// fixed-layout page, where formulas stay as the book has them.
+math.reader-formula
+  display: inline-block !important
+  position: relative !important
+  box-sizing: content-box !important
+  width: var(--reader-formula-width) !important
+  height: var(--reader-formula-height) !important
+  margin: 0 calc(-1 * var(--reader-formula-bleed)) !important
+  padding: 0 var(--reader-formula-bleed) !important
+  border: 0 !important
+  overflow: hidden !important
+  vertical-align: var(--reader-formula-depth) !important
+  // The background colour is left as the book has it, under the text colour: it
+  // is read from there and drawn with the formula.
+  background-image: var(--reader-formula-colors), linear-gradient(currentColor, currentColor) !important
+  background-position: 0 0 !important
+  background-size: 100% 100% !important
+  background-repeat: no-repeat !important
+  -webkit-mask-image: var(--reader-formula-image)
+  -webkit-mask-size: 100% 100%
+  -webkit-mask-repeat: no-repeat
+  -webkit-user-select: none
+  user-select: none
+
+math.reader-formula[display="block"]
+  display: block !important
+  margin: 1em auto !important
+
+math.reader-formula > *
+  position: absolute !important
+  opacity: 0 !important
 
 html.reader-justified p,
 html.reader-justified li,

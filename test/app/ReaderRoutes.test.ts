@@ -800,16 +800,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
-                    ['html.reader-reading-aid.reader-ruby-offset body', [
-                        OFFSET_LINE_HEIGHT_DECLARATION,
-                        // On iOS alone, below.
-                        'left: calc(var(--reader-ruby-offset) * -1)',
-                    ]],
-                    ['.reader-ruby-offset body', [
-                        // On iOS alone, below.
-                        'position: relative',
-                        'left: calc(var(--reader-ruby-offset) * -0.2)',
-                    ]],
+                    ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
+                    ['html.reader-reading-aid.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid-zhuyin body', [
                         buildLineHeightFloorDeclaration(1.8),
@@ -817,9 +809,14 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ]],
                     ['html.reader-reading-aid-zhuyin body *', ['letter-spacing: 0.65em !important']],
                     ['ruby', [buildLineHeightFloorDeclaration(2.0)]],
-                    ['.reader-ruby-offset ruby', [
-                        'line-height: max(var(--reader-line-height) * 1em, '
-                        + '2em + 2 * var(--reader-ruby-offset)) !important',
+                    ['.reader-ruby-offset rt', [
+                        'padding-left: max(0em, var(--reader-ruby-shift))',
+                        'margin-left: min(0em, var(--reader-ruby-shift))',
+                        'padding-right: var(--reader-ruby-offset)',
+                    ]],
+                    ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
+                        'padding-right: 0',
+                        'margin-right: -2em',
                     ]],
                     ['html:lang(zh)', [
                         '--reader-ruby-offset: 0em !important',
@@ -830,11 +827,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'font-size: 0.5em',
                         'line-height: 1.2',
                         'user-select: none',
-                        'position: relative',
-                        'left: var(--reader-ruby-shift)',
-                        // On iOS alone, below.
-                        'position: static',
-                        'transform: translateX(var(--reader-ruby-shift))',
                     ]],
                     ['a', ['color: inherit !important']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
@@ -845,27 +837,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     (selector, declarations) => {
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
-
-                // WebKit never positions an `rt`, and Chromium never transforms one:
-                // both at once would move it twice in an engine that did both.
-                // The text moves the other way, or WebKit paints the first line's readings
-                // on the page before too.
-                it('moves the book\'s readings aside on iOS by a transform alone', () => {
-                    const iosRules = /@supports \(-webkit-touch-callout: none\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/
-                        .exec(loadBookContentCss())?.[1] ?? '';
-
-                    expect(parseCssRules(iosRules).map((rule) => [rule.selector, rule.declarations])).toEqual([
-                        ['rt', 'position: static; transform: translateX(var(--reader-ruby-shift));'],
-                        [
-                            '.reader-ruby-offset body',
-                            'position: relative; left: calc(var(--reader-ruby-offset) * -0.2);',
-                        ],
-                        [
-                            'html.reader-reading-aid.reader-ruby-offset body',
-                            'left: calc(var(--reader-ruby-offset) * -1);',
-                        ],
-                    ]);
-                });
 
                 it('writes no font size, line height or colour of its own outside rt and a, no length in px '
                     + 'or pt, and no fallback', () => {

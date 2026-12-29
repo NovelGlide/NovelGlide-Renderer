@@ -306,6 +306,30 @@ void main() {
       expect(domain.wordsBefore, isEmpty);
       expect(domain.wordsAfter, isEmpty);
       expect(domain.sentence, isNull);
+      expect(domain.standardForms, isEmpty);
+      expect(domain.interchangeForms, isEmpty);
+    });
+
+    // TC-DTO-WT-11 (EP): a word the book prints with variant characters
+    // carries the forms to look it up by, in the order sent.
+    test('TC-DTO-WT-11 (EP): standardForms and interchangeForms are forwarded '
+        'as sent', () {
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'surface': '机',
+        'cfi': _cfiString,
+        'lang': 'zh',
+        'rect': _buildRectJson(),
+        'standardForms': <String>['几', '機'],
+        'interchangeForms': <String>['抄'],
+      };
+
+      final LookupWordTappedEntity domain = LookupWordTappedDataDto.fromJson(
+        payload,
+      ).toDomain()!;
+
+      expect(domain.surface, '机');
+      expect(domain.standardForms, <String>['几', '機']);
+      expect(domain.interchangeForms, <String>['抄']);
     });
 
     // TC-DTO-WT-07: every renderer-supplied field is forwarded to the domain

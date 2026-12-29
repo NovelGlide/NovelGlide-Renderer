@@ -1397,6 +1397,19 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
         expect(nodes.map((node) => bookTextBlockDataSource.isPicture(node))).toEqual([false, false, false, false]);
     });
 
+    it('a formula drawn as a picture is one, and it and its text are under a drawn formula', () => {
+        const doc = parse(
+            `<p>前<math xmlns="${MATHML_NS}" class="reader-formula"><mi>x</mi></math>`
+            + `<math xmlns="${MATHML_NS}"><mi>y</mi></math><i class="reader-formula">後</i></p>`,
+        );
+        const [drawn, plain, other] = Array.from(doc.querySelector('p')!.children);
+
+        expect([drawn, plain, other].map((node) => bookTextBlockDataSource.isPicture(node))).toEqual([true, false, false]);
+        expect(bookTextBlockDataSource.findPicturesUnder(doc.body)).toEqual([drawn]);
+        expect([drawn, findTextNode(doc, 'x'), plain, findTextNode(doc, 'y'), findTextNode(doc, '前'), findTextNode(doc, '後')]
+            .map((node) => bookTextBlockDataSource.isUnderDrawnFormula(node))).toEqual([true, true, false, false, false, false]);
+    });
+
     it('an svg and the text of its <text> are under an svg', () => {
         const doc = parse(`<p>前<svg xmlns="${SVG_NS}"><g><text>圖</text></g></svg>後</p>`);
 

@@ -1,3 +1,4 @@
+import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../domain/entities/BookTextDrawnFormulaClass';
 import type { BookTextEpubMarkerDataSource } from './BookTextEpubMarkerDataSource';
 import { BookTextEpubMarkerKindEnum } from '../../domain/entities/BookTextEpubMarkerKindEnum';
 import { BookTextBlockEntity } from '../../domain/entities/BookTextBlockEntity';
@@ -67,14 +68,15 @@ const UNREAD_TAGS: ReadonlySet<string> = new Set([...RUBY_READING_TAGS, SVG_TAG,
 /**
  * Elements that draw a picture, a video, a player or another document, not
  * text: `audio` with controls draws a player. `picture` is none, as what it
- * draws is the `img` inside it; `math` is none, as it draws text.
+ * draws is the `img` inside it; `math` is none here, as it draws text unless
+ * it is drawn as a picture ({@link BOOK_TEXT_DRAWN_FORMULA_SELECTOR}).
  */
 const PICTURE_TAGS: ReadonlySet<string> = new Set([
     'img', SVG_TAG, 'video', 'audio', 'canvas', 'object', 'embed', 'iframe',
 ]);
 
-/** Selects every element of {@link PICTURE_TAGS}. */
-const PICTURE_SELECTOR = [...PICTURE_TAGS].join(', ');
+/** Selects every element of {@link PICTURE_TAGS}, and every formula drawn as a picture. */
+const PICTURE_SELECTOR = [...PICTURE_TAGS, BOOK_TEXT_DRAWN_FORMULA_SELECTOR].join(', ');
 
 /**
  * Splits a section document into the blocks a reader would read, in reading
@@ -235,10 +237,20 @@ export class BookTextBlockDataSource {
                 .some((reading) => reading.textContent!.trim() !== ''));
     }
 
-    /** Whether [node] is an element that draws a picture ({@link PICTURE_TAGS}), not text. */
+    /**
+     * Whether [node] is an element that draws a picture, not text: one of
+     * {@link PICTURE_TAGS}, or a formula drawn as one.
+     */
     isPicture(node: Node): boolean {
         return node.nodeType === Node.ELEMENT_NODE
-            && PICTURE_TAGS.has((node as Element).localName.toLowerCase());
+            && (PICTURE_TAGS.has((node as Element).localName.toLowerCase())
+                || (node as Element).matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR));
+    }
+
+    /** Whether [node] is, or sits under, a formula drawn as a picture. */
+    isUnderDrawnFormula(node: Node): boolean {
+        return this._isUnder(node, (at) => at.nodeType === Node.ELEMENT_NODE
+            && (at as Element).matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR));
     }
 
     /**

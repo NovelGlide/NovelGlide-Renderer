@@ -59,6 +59,15 @@ export interface ReadingAidDocumentRepository {
     buildReadingRange(node: Text, start: number, length: number): Range | null;
 
     /**
+     * Makes the first-line indents (`text-indent`) in [doc]'s own styles widen
+     * with the characters under zhuyin, so an indent of two characters is still
+     * two characters wide. They have the book's own width while the zhuyin class
+     * is off the root. A hanging (negative) indent keeps its width.
+     * Calling it again on the same document changes nothing.
+     */
+    widenFirstLineIndents(doc: Document): void;
+
+    /**
      * Insets [doc]'s column host by [reserve] at the block start, so the
      * first column's reading clears foliate's page clip.
      */
