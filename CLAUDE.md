@@ -17,6 +17,7 @@ code cannot tell you. Other docs:
 - `docs/testing.md`: how the tests, the lint-rule tests and mutation testing run.
 - `docs/gotchas.md`: the numbered gotchas indexed at the end of this file.
 - `docs/text-marks.md`: how marks over the text are drawn.
+- `docs/formulas.md`: how a formula becomes a picture.
 - `SECURITY.md`: untrusted input, upstream advisories, what never reaches a log.
 - `NOTICE.md`: third-party components and their licences.
 
@@ -68,11 +69,16 @@ code cannot tell you. Other docs:
   written by hand here, its header explains the columns, and no code names a
   character: a wrong reading in context is a line there, not a branch in
   `ReadingAidZhContextRule`.
-- The two Chinese reading maps and `taiwan_word_readings.txt` under
-  `data/reading-map/` are committed inputs. They are generated outside this repo
-  and never by `npm run build`. Webpack copies them, their notices and the
-  kuromoji dictionary to `dist/dict/`, fetched lazily only for CJK books. Each
-  keeps its own licence (see `NOTICE.md`).
+- The two Chinese reading maps and the variant-character map (異體字 → 正字, for
+  zhuyin and lookup in Traditional books) under `data/reading-map/` are
+  committed inputs. 教育部's two allow no edits, so what the three lack is in
+  three files beside them (`*_extra_*.txt`: rare characters, more variants),
+  read after them. A missing pair goes in the generator of those; only one of a
+  character that is a word of its own too (于, 鈔) goes in
+  `ReadingAidZhVariantMapper`. They are generated outside this repo and never by `npm run build`. Webpack
+  copies them, their notices and the kuromoji dictionary to `dist/dict/`,
+  fetched lazily only for CJK books. Each keeps its own licence (see
+  `NOTICE.md`).
 - `taiwan_word_readings.txt` holds the words the zhuyin map lacks and can read
   another way than the dictionary (嘮嘮叨叨). The dictionary's reading wins over
   the map and the context rules. It changes readings only, never how the text is
@@ -134,7 +140,7 @@ container wires the page.
   bundle shortens. The names are string literals, never `Class.name`: the
   production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
-  register the routes, then the eight foliate listeners, then
+  register the routes, then the nine foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
 - A class takes its collaborators as constructor parameters, listed, each kept
   in a `private readonly _<name>` field named after its class; there is no
@@ -183,15 +189,17 @@ container wires the page.
   out only one kind, so a move across them opens a view afresh (#43): a
   Service asks `isFixedLayoutDocument(doc)` what a document is;
   `isFixedLayout` says only what the view in viewport shows.
-- The repository tells one listener per moment, eight setters
-  (`setDocumentLoadedListener`, `setActiveSectionLoadedListener`,
+- The repository tells one listener per moment, nine setters
+  (`setSectionTextListener`, `setDocumentLoadedListener`,
+  `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
   `setNavigationLandedListener`, `setLinkJumpListener`,
   `setLayoutSettledListener`); each moment has
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
-  writing mode, position and landing, and `PageNavigationService` for a link's
-  jump). A moment never gains a second listener.
+  writing mode, position and landing, `PageNavigationService` for a link's
+  jump, and `FormulaService` for a section's text before foliate loads it). A
+  moment never gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
   fixed-layout page does without, #43) belong to that feature's Service. A
@@ -230,6 +238,14 @@ a route or a code changes in `src/` and `dart/lib/` in the same commit. The
 enum codes both sides send are listed in
 `test/fixtures/reader_bridge_codes/codes.json`, which the jest suites and the
 Dart suite (`RendererCorpora`, reading `../test/fixtures`) both check.
+
+## Formulas
+
+`features/formula/` shows a book's MathML as MathJax draws it, as a picture
+over the `math` element, which keeps its content. A formula takes no selection,
+highlight or lookup. MathJax runs in a worker (`dist/formula/worker.js`, entry
+`src/app/formula-worker.js`) started by the first section with a formula, so a book
+without one never loads it. Read `docs/formulas.md` before you change any of it.
 
 ## Marks over the text
 
@@ -290,3 +306,4 @@ the next number here and there, and delete both for code that's gone.
 47. foliate's hit test answers the drawing on top, whoever drew it
 48. A page is photographed only while it is on screen
 49. iOS draws its tap highlight over the WebView, not in the page
+50. On WebKit a prefixed MathML element (`m:math`) is an unknown element

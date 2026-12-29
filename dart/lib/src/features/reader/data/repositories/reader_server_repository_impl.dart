@@ -55,13 +55,53 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   /// like the kuromoji files) bundled under `renderer/dict/`. Fetched
   /// lazily per the active reading mode by `ReadingAidZhReadingFinder`:
   /// `zhuyin_reading_map` = 大陸 numbered-pinyin, `taiwan_reading_map` = 台灣 注音,
+  /// `taiwan_variant_map` = the 異體字 and the 正字 they stand for,
   /// `taiwan_context_rules` = the 注音 of polyphones by the text around them,
-  /// `taiwan_word_readings` = the 注音 of longer words the map does not list.
+  /// `taiwan_word_readings` = the 注音 of longer words the map does not list,
+  /// and the `extra` ones = the variant and rare characters the maps lack.
   static const List<String> _readingMapFiles = <String>[
     'zhuyin_reading_map.txt',
     'taiwan_reading_map.txt',
+    'taiwan_variant_map.txt',
     'taiwan_context_rules.txt',
+    'taiwan_extra_reading_map.txt',
+    'taiwan_extra_variant_map.txt',
+    'pinyin_extra_reading_map.txt',
     'taiwan_word_readings.txt',
+  ];
+
+  /// MathJax's font files under `renderer/formula/fonts/`, for the symbols the
+  /// formula worker holds no glyphs of. It loads each the first time a formula
+  /// needs it. The names `src/app/formula-font-files.json` lists.
+  static const List<String> _formulaFontFiles = <String>[
+    'accents-b-i.js',
+    'accents.js',
+    'arrows.js',
+    'calligraphic.js',
+    'cyrillic.js',
+    'double-struck.js',
+    'fraktur.js',
+    'greek-ss.js',
+    'greek.js',
+    'latin-b.js',
+    'latin-bi.js',
+    'latin-i.js',
+    'latin.js',
+    'marrows.js',
+    'math.js',
+    'monospace-l.js',
+    'monospace.js',
+    'mshapes.js',
+    'sans-serif-b.js',
+    'sans-serif-bi.js',
+    'sans-serif-i.js',
+    'sans-serif-r.js',
+    'sans-serif.js',
+    'script.js',
+    'shapes.js',
+    'symbols-b-i.js',
+    'symbols.js',
+    'variants.js',
   ];
 
   @override
@@ -83,8 +123,8 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     ).map((int b) => b.toRadixString(16).padLeft(2, '0')).join();
 
     // Every route lives under the token prefix. The renderer's relative
-    // fetches (index.js / main.css / entries / entry / dict/*) inherit the
-    // prefix from the page URL automatically, so the renderer stays
+    // fetches (index.js / main.css / entries / entry / dict/* / formula/*)
+    // inherit the prefix from the page URL automatically, so the renderer stays
     // token-unaware.
     final Map<
       String,
@@ -96,7 +136,8 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
           Future<WebServerResponseEntity> Function(WebServerRequestEntity)
         >{
           '$token/index.html': _sendIndexHtml,
-          '$token/index.js': _sendIndexJs,
+          '$token/index.js': (_) => _sendScript('index.js'),
+          '$token/formula/worker.js': (_) => _sendScript('formula/worker.js'),
           '$token/main.css': _sendMainCss,
           '$token/entries': _sendEntrySizes,
           '$token/entry': _sendEntry,
@@ -112,6 +153,12 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     for (final String fileName in _readingAidDictFiles) {
       routes['$token/dict/$fileName'] = (WebServerRequestEntity _) =>
           _sendReadingAidDict(fileName);
+    }
+
+    // The formula worker's font files (`<token>/formula/fonts/<name>.js`).
+    for (final String fileName in _formulaFontFiles) {
+      routes['$token/formula/fonts/$fileName'] = (WebServerRequestEntity _) =>
+          _sendScript('formula/fonts/$fileName');
     }
 
     await _webServerRepository.start(WebServerAddressEnum.reader, routes);
@@ -155,12 +202,10 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     );
   }
 
-  /// Send the content of the index.js file.
-  Future<WebServerResponseEntity> _sendIndexJs(
-    WebServerRequestEntity request,
-  ) async {
+  /// Send the script at [path] in the renderer bundle.
+  Future<WebServerResponseEntity> _sendScript(String path) async {
     return WebServerResponseEntity(
-      body: await rootBundle.loadString('$_assetPrefix/index.js'),
+      body: await rootBundle.loadString('$_assetPrefix/$path'),
       headers: const <String, Object>{
         HttpHeaders.contentTypeHeader: 'text/javascript; charset=utf-8',
       },

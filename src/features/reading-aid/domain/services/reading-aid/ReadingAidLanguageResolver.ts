@@ -7,11 +7,12 @@ import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../../entitie
 
 // A small set of common SIMPLIFIED-ONLY Han characters used to disambiguate a
 // bare/absent `dc:language` (`zh` without a script subtag): if any appears in
-// the loaded section, the book is treated as simplified. None of these is a
-// valid traditional character, so a hit is conclusive; absence defaults to
-// traditional (the safe bucket — traditional readings cover both scripts here).
+// the loaded section, the book is treated as simplified; absence defaults to
+// traditional. A traditional book must never print one of these, so the
+// simplified characters it uses as variants (体 还 个, all in
+// `dict/taiwan_variant_map.txt`) or as its own (老么) are left out.
 const SIMPLIFIED_ONLY_CHARS = new Set(Array.from(
-    '体这见对国会来时长东车马门问间话语说点儿们个么没还过经现实样书买卖学觉应该让认识',
+    '见国来长东车马门问间话语说儿们经现样书买卖学觉该让认识',
 ));
 
 // Substrings of a lower-cased `dc:language` that name the script or the region.

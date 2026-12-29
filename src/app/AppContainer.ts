@@ -24,6 +24,12 @@ import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/Fo
 import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliateFootnoteDataSource } from '../core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
+import { FormulaService } from '../features/formula/domain/services/FormulaService';
+import { FormulaDocumentRepositoryImpl } from '../features/formula/data/repositories/FormulaDocumentRepositoryImpl';
+import { FormulaElementaryMathDataSource } from '../features/formula/data/data_sources/FormulaElementaryMathDataSource';
+import { FormulaNotationDataSource } from '../features/formula/data/data_sources/FormulaNotationDataSource';
+import { FormulaHostRepositoryImpl } from '../features/formula/data/repositories/FormulaHostRepositoryImpl';
+import { FormulaRenderingRepositoryImpl } from '../features/formula/data/repositories/FormulaRenderingRepositoryImpl';
 import { FootnoteService } from '../features/footnote/domain/services/FootnoteService';
 import { FootnoteNoteRepositoryImpl } from '../features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { FootnoteHostRepositoryImpl } from '../features/footnote/data/repositories/FootnoteHostRepositoryImpl';
@@ -59,11 +65,11 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATH, READING_AID_WORD_TABLE_PATH,
-    READING_AID_ZHUYIN_TABLE_PATH,
-    ReadingAidZhReadingFinder,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
+    READING_AID_WORD_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
+import { ReadingAidZhVariantMapper } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidZhuyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
@@ -120,6 +126,12 @@ export interface AppCradle {
     readonly footnoteHostRepository: FootnoteHostRepositoryImpl;
     readonly footnoteNoteRepository: FootnoteNoteRepositoryImpl;
     readonly footnoteHandler: FootnoteHandler;
+    readonly formulaService: FormulaService;
+    readonly formulaHostRepository: FormulaHostRepositoryImpl;
+    readonly formulaDocumentRepository: FormulaDocumentRepositoryImpl;
+    readonly formulaNotationDataSource: FormulaNotationDataSource;
+    readonly formulaElementaryMathDataSource: FormulaElementaryMathDataSource;
+    readonly formulaRenderingRepository: FormulaRenderingRepositoryImpl;
     readonly highlightService: HighlightService;
     readonly highlightHostRepository: HighlightHostRepositoryImpl;
     readonly highlightDocumentRepository: HighlightDocumentRepositoryImpl;
@@ -144,6 +156,7 @@ export interface AppCradle {
     readonly readingAidFuriganaAligner: ReadingAidFuriganaAligner;
     readonly readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder;
     readonly readingAidPinyinReadingFinder: ReadingAidZhReadingFinder;
+    readonly readingAidZhVariantMapper: ReadingAidZhVariantMapper;
     readonly readingAidZhWordMatcher: ReadingAidZhWordMatcher;
     readonly readingAidZhContextRule: ReadingAidZhContextRule;
     readonly readingAidToneSandhiRule: ReadingAidToneSandhiRule;
@@ -298,6 +311,7 @@ export class AppContainer {
                     c.lookupService,
                     c.textStyleService,
                     c.readingAidService,
+                    c.formulaService,
                 ),
             ).singleton(),
             readerActiveSectionLoadedService: asFunction(
@@ -335,6 +349,29 @@ export class AppContainer {
                 c.bookTextBlockDataSource,
             )).singleton(),
             footnoteHandler: asFunction(() => new FootnoteHandler()).singleton(),
+            formulaService: asFunction((c: AppCradle) => new FormulaService(
+                c.formulaHostRepository,
+                c.formulaDocumentRepository,
+                c.formulaRenderingRepository,
+            )).singleton(),
+            formulaHostRepository: asFunction((c: AppCradle) => new FormulaHostRepositoryImpl(
+                c.flutterChannelDataSource,
+            )).singleton(),
+            formulaDocumentRepository: asFunction(
+                (c: AppCradle) => new FormulaDocumentRepositoryImpl(
+                    c.formulaNotationDataSource,
+                    c.formulaElementaryMathDataSource,
+                ),
+            ).singleton(),
+            formulaNotationDataSource: asFunction(
+                () => new FormulaNotationDataSource(),
+            ).singleton(),
+            formulaElementaryMathDataSource: asFunction(
+                () => new FormulaElementaryMathDataSource(),
+            ).singleton(),
+            formulaRenderingRepository: asFunction(
+                () => new FormulaRenderingRepositoryImpl(),
+            ).singleton(),
             highlightService: asFunction((c: AppCradle) => new HighlightService(
                 c.highlightDocumentRepository,
                 c.highlightHostRepository,
@@ -427,10 +464,12 @@ export class AppContainer {
                 (c: AppCradle) => new ReadingAidZhReadingFinder(
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
+                    c.readingAidZhVariantMapper,
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidZhuyinToneReader,
-                    READING_AID_ZHUYIN_TABLE_PATH,
+                    READING_AID_ZHUYIN_TABLE_PATHS,
+                    READING_AID_VARIANT_TABLE_PATHS,
                     READING_AID_CONTEXT_TABLE_PATH,
                     READING_AID_WORD_TABLE_PATH,
                 ),
@@ -439,17 +478,22 @@ export class AppContainer {
                 (c: AppCradle) => new ReadingAidZhReadingFinder(
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
+                    c.readingAidZhVariantMapper,
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
-                    READING_AID_PINYIN_TABLE_PATH,
+                    READING_AID_PINYIN_TABLE_PATHS,
+                    [],
                     null,
                     null,
                 ),
             ).singleton(),
-            readingAidZhWordMatcher: asFunction(
-                () => new ReadingAidZhWordMatcher(),
+            readingAidZhVariantMapper: asFunction(
+                () => new ReadingAidZhVariantMapper(),
             ).singleton(),
+            readingAidZhWordMatcher: asFunction((c: AppCradle) => new ReadingAidZhWordMatcher(
+                c.readingAidZhVariantMapper,
+            )).singleton(),
             readingAidZhContextRule: asFunction(
                 () => new ReadingAidZhContextRule(),
             ).singleton(),
@@ -562,6 +606,7 @@ export class AppContainer {
 
         // One listener for each moment of foliate, all set before Flutter is told
         // the page is ready.
+        foliateReaderRepository.setSectionTextListener(container.resolve('formulaService'));
         foliateReaderRepository.setDocumentLoadedListener(container.resolve('readerDocumentLoadedService'));
         foliateReaderRepository.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
         foliateReaderRepository.setWritingModeListener(readingPositionService);

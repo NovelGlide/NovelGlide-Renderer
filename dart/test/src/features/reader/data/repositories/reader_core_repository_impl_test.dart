@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/data/repositories/column_layout_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/formula/data/repositories/formula_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_core_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
@@ -77,6 +78,7 @@ void main() {
       mockServerRepository,
       // The real one, so the message it sends can be put in order with `main`.
       ColumnLayoutRepositoryImpl(mockDataSource),
+      FormulaRepositoryImpl(mockDataSource),
     );
   }
 
@@ -112,6 +114,7 @@ void main() {
         await repo.initialize(
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         verify(() => mockServerRepository.start('book-1')).called(1);
@@ -136,6 +139,7 @@ void main() {
         await repo.initialize(
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         final List<dynamic> captured = verify(
@@ -204,6 +208,7 @@ void main() {
         await repo.initialize(
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         await repo.reload();
@@ -253,6 +258,7 @@ void main() {
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -279,6 +285,7 @@ void main() {
             pageIdentifier: 'p1',
             cfi: testCfi,
             spreadMode: ColumnLayoutSpreadModeEnum.single,
+            formulaErrorText: 'no formula',
           );
 
           mockDataSource.addMessage('channelReady');
@@ -305,6 +312,7 @@ void main() {
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
+            formulaErrorText: 'no formula',
           );
 
           verifyNever(() => mockDataSource.send(any()));
@@ -330,6 +338,7 @@ void main() {
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
+            formulaErrorText: 'no formula',
           );
 
           verify(
@@ -352,6 +361,7 @@ void main() {
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -399,6 +409,7 @@ void main() {
             bookPath: 'book-1',
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.spread,
+            formulaErrorText: 'no formula',
           );
 
           mockDataSource.addMessage('channelReady');
@@ -421,6 +432,38 @@ void main() {
         },
       );
 
+      test('the text for a formula that can\'t be drawn arrives before `main`, '
+          'on the first load and again on a reload', () async {
+        stubLoadedPage();
+        final ReaderCoreRepositoryImpl repo = buildRepo();
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: '無法顯示方程式',
+        );
+
+        for (int load = 0; load < 2; load++) {
+          mockDataSource.addMessage('channelReady');
+          await pumpEventQueue();
+
+          verifyInOrder(<void Function()>[
+            () => mockDataSource.send(
+              const BridgeMessageDto(
+                route: 'setFormulaErrorText',
+                data: '無法顯示方程式',
+              ),
+            ),
+            () => mockDataSource.send(
+              const BridgeMessageDto(
+                route: 'main',
+                data: <String, String?>{'destination': null},
+              ),
+            ),
+          ]);
+          await repo.reload();
+        }
+      });
+
       test('TC-RCWV-14 [State transition]: a reload() re-fires `ready` and '
           're-delivers BOTH `setSpreadMode` (with the ORIGINAL captured spread '
           'mode) and `main`, in the SAME setSpreadMode-before-main order as '
@@ -432,6 +475,7 @@ void main() {
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -515,6 +559,7 @@ void main() {
           await repo.initialize(
             bookPath: 'book-1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
+            formulaErrorText: 'no formula',
           );
           expect(mockDataSource.listenerCount, isPositive);
 
@@ -547,6 +592,7 @@ void main() {
           bookPath: 'book-1',
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
         await repo.dispose();
 
@@ -584,6 +630,7 @@ void main() {
         await repo.initialize(
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: 'no formula',
         );
 
         final List<dynamic> captured = verify(
@@ -704,6 +751,7 @@ void main() {
       Future<void> open(ReaderCoreRepositoryImpl repo) => repo.initialize(
         bookPath: 'book-1',
         spreadMode: ColumnLayoutSpreadModeEnum.single,
+        formulaErrorText: 'no formula',
       );
 
       test('TC-WVDS-1 [Scenario]: the opening is over at loadDone, not '

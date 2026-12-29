@@ -2,6 +2,7 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
+import { FormulaService } from '@src/features/formula/domain/services/FormulaService';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReaderPage } from '../../../../support/ReaderPage';
@@ -130,5 +131,15 @@ describe('ReaderDocumentLoadedService', () => {
         page.loadSectionIn(page.views[1], doc);
 
         expect(doc.documentElement.classList.contains('reader-justified')).toBe(true);
+    });
+
+    it('the document\'s formulas take the colours of the book\'s stylesheets', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const redraw = jest.spyOn(FormulaService.prototype, 'redrawStyledFormulas');
+        const doc = page.createSectionDocument();
+
+        page.loadSectionIn(page.views[1], doc);
+
+        expect(redraw.mock.calls).toEqual([[doc]]);
     });
 });

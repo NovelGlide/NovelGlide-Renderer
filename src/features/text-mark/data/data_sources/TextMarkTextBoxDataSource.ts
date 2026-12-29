@@ -101,10 +101,11 @@ export class TextMarkTextBoxDataSource {
     /**
      * Whether [node] is text a mark may cover: not a reading a book
      * writes (ruby's rt, rp and rtc), and not text an `svg` draws as a part of
-     * its picture.
+     * its picture, nor the text of a formula drawn as one.
      */
     private _isMarkableText(node: Text): boolean {
         return !this._bookTextBlockDataSource.isUnderRubyReading(node)
-            && !this._bookTextBlockDataSource.isUnderSvg(node);
+            && !this._bookTextBlockDataSource.isUnderSvg(node)
+            && !this._bookTextBlockDataSource.isUnderDrawnFormula(node);
     }
 }

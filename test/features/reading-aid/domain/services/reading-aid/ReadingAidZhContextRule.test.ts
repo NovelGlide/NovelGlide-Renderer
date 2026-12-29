@@ -11,6 +11,7 @@
 import * as fs from 'fs';
 
 import { ReadingAidZhContextRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
+import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { resolveRepoPath } from '../../../../../support/RepoPath';
 
@@ -22,15 +23,19 @@ const MARKED_SENTENCES = fs
 const RULE_LINES = RULES_TEXT.split('\n').filter((line) => line !== '' && !line.startsWith('#'));
 
 describe('ReadingAidZhContextRule', () => {
-    const wordMatcher = new ReadingAidZhWordMatcher();
+    const variantMapper = new ReadingAidZhVariantMapper();
+    const wordMatcher = new ReadingAidZhWordMatcher(variantMapper);
     const contextRule = new ReadingAidZhContextRule();
     const table = wordMatcher.parseTable(
         fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_reading_map.txt'), 'utf-8'),
     );
+    const variants = variantMapper.parseVariants(
+        fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_variant_map.txt'), 'utf-8'),
+    );
 
     /** The syllables of [text] after the rules of [rulesText]. */
     function applyRules(rulesText: string, text: string): string[] {
-        const { syllables, metas } = wordMatcher.match(table, text);
+        const { syllables, metas } = wordMatcher.match(table, variants, text);
         contextRule.applyContextReadings(contextRule.parseRules(rulesText), text, syllables, metas);
         return syllables;
     }
