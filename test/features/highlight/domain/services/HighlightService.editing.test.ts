@@ -1,3 +1,4 @@
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
@@ -54,7 +55,7 @@ describe('HighlightService: editing highlights', () => {
         lookup = new FakeLookupState();
         textMarkService = new FakeTextMarkService();
         service = new HighlightService(
-            new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never),
+            new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource()),
             new HighlightHostRepositoryImpl(channel),
             new FakeAnnotationReaderRepository(view) as never,
             lookup as never,

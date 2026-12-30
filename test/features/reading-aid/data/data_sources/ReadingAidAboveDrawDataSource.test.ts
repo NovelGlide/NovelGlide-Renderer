@@ -72,11 +72,13 @@ function drawReading(
     reading: string,
     rect: DOMRect,
     writingMode: string = 'horizontal-tb',
+    overhang?: number,
 ): SVGElement {
     return drawer.drawReading(buildRectList([rect]), {
         reading,
         writingMode,
         baseFontSize: BASE_FONT_SIZE,
+        overhang,
     });
 }
 
@@ -133,15 +135,40 @@ describe('drawReading: where it draws a reading', () => {
             expect(text.hasAttribute('textLength')).toBe(false);
         });
 
-    it('vertical: right of the column, half its font size off the edge, at the column\'s middle', () => {
+    it('kana across: 0.55 of the characters, as pinyin is', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
-        const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
+        const text = drawReading(drawer, 'かん', ACROSS_RUN).querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('125.5');
+        expect(text.getAttribute('font-size')).toBe('11px');
+    });
+
+    it.each([
+        ['kana, past the 5 px kept for a highlight\'s line, half the size of the characters as the '
+            + 'book\'s own readings are', 'かん', '130', '10px'],
+        ['pinyin, next to the characters, as a line in Chinese runs left of them', 'jiǎ', '125.5', '11px'],
+    ])('vertical %s: right of the column, at the column\'s middle', (_, reading, x, fontSize) => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
+        const drawer = new ReadingAidAboveDrawDataSource();
+
+        const text = drawReading(drawer, reading, UPRIGHT_RUN, 'vertical-rl').querySelector('text')!;
+
+        expect(text.getAttribute('x')).toBe(x);
         expect(text.getAttribute('y')).toBe('70');
+        expect(text.getAttribute('font-size')).toBe(fontSize);
         expect(text.getAttribute('writing-mode')).toBe('vertical-rl');
+    });
+
+    it('vertical, in a font whose box is thicker than its characters: in the same place', () => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
+        const drawer = new ReadingAidAboveDrawDataSource();
+        // The 20 px characters stay at 100 to 120, in the middle of a box of 28.
+        const thickRun = new DOMRect(96, 50, 28, 40);
+
+        const text = drawReading(drawer, 'かん', thickRun, 'vertical-rl').querySelector('text')!;
+
+        expect(text.getAttribute('x')).toBe('130');
     });
 
     it('a reading wider than 85% of its run: squeezed to that length', () => {
@@ -152,6 +179,25 @@ describe('drawReading: where it draws a reading', () => {
 
         expect(text.getAttribute('textLength')).toBe('34');
         expect(text.getAttribute('lengthAdjust')).toBe('spacingAndGlyphs');
+    });
+
+    // The run is 40 px long and its characters 20 px, so half an em past each end makes room for 60.
+    it.each([
+        ['as long as its characters: its own size', 40, undefined, null],
+        ['longer than its characters, with no room past them: squeezed onto them', 50, undefined, '40'],
+        ['that just fits the room past its characters: its own size', 60, 0.5, null],
+        ['longer than the room past its characters: squeezed into it', 61, 0.5, '60'],
+    ])('kana %s, across and in a column', (_, width, overhang, textLength) => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(width, 0, width)));
+        const drawer = new ReadingAidAboveDrawDataSource();
+
+        const across = drawReading(drawer, 'かん', ACROSS_RUN, 'horizontal-tb', overhang).querySelector('text')!;
+        const upright = drawReading(drawer, 'かん', UPRIGHT_RUN, 'vertical-rl', overhang).querySelector('text')!;
+
+        expect(across.getAttribute('textLength')).toBe(textLength);
+        // Two kana of 10 px, held to that in a column, where iOS gives each a little more.
+        expect(upright.getAttribute('textLength')).toBe(textLength ?? '20');
+        expect(upright.getAttribute('lengthAdjust')).toBe(textLength === null ? 'spacing' : 'spacingAndGlyphs');
     });
 });
 
@@ -268,9 +314,9 @@ describe('findAboveReadingBox: the box of a reading on the page', () => {
 
         const box = drawer.findAboveReadingBox(group, READING_FONT_FAMILY);
 
-        // x 120.85 down to 120.5, 131.85 up to 132; along the column the ink past
+        // x 121.35 down to 121, 131.35 up to 131.5; along the column the ink past
         // the advance is added too: y 59.2 − 1.5 down to 57.5, 80.9 + 2 up to 83.
-        expect(readRectValues(box!)).toEqual([120.5, 57.5, 11.5, 25.5]);
+        expect(readRectValues(box!)).toEqual([121, 57.5, 10.5, 25.5]);
     });
 
     it('no 2D context from the canvas: nothing is added for ink, the bounding box pushed out '
@@ -364,9 +410,9 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
         installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
         const drawer = new ReadingAidAboveDrawDataSource();
 
-        const text = drawReading(drawer, 'jiǎ', UPRIGHT_RUN, mode).querySelector('text')!;
+        const text = drawReading(drawer, 'かん', UPRIGHT_RUN, mode).querySelector('text')!;
 
-        expect(text.getAttribute('x')).toBe('125.5');
+        expect(text.getAttribute('x')).toBe('130');
         expect(text.getAttribute('y')).toBe('70');
         expect(text.getAttribute('dominant-baseline')).toBe('central');
         expect(text.getAttribute('text-anchor')).toBe('middle');
@@ -382,11 +428,35 @@ describe('drawReading: attributes and edge cases the reader sees', () => {
         expect(text.getAttribute('y')).toBe('49');
     });
 
-    it('a run with no width: the reading is not squeezed to a zero length', () => {
-        const text = drawWith({ reading: 'jiǎ', baseFontSize: BASE_FONT_SIZE }, new DOMRect(100, 50, 0, 20))
+    it.each([
+        ['across', 'horizontal-tb', new DOMRect(300, 20, 0, 20), ACROSS_RUN, '120', '47'],
+        ['in a column', 'vertical-rl', new DOMRect(140, 200, 20, 0), UPRIGHT_RUN, '130', '70'],
+    ])('%s, a character that starts a line, which WebKit also gives an empty box at the end of the '
+        + 'line before: drawn at its own box', (_, writingMode, emptyBox, box, x, y) => {
+        installCanvasContext(new FakeInkMeasureContext(new FakeTextMetrics(20, 0, 20)));
+
+        const text = new ReadingAidAboveDrawDataSource()
+            .drawReading(buildRectList([emptyBox, box]), { reading: 'かん', writingMode, baseFontSize: BASE_FONT_SIZE })
             .querySelector('text')!;
 
-        expect(text.hasAttribute('textLength')).toBe(false);
+        expect([text.getAttribute('x'), text.getAttribute('y')]).toEqual([x, y]);
+    });
+
+    it('a run of empty boxes alone: an empty group, nothing drawn', () => {
+        expect(drawWith({ reading: 'jiǎ' }, new DOMRect(100, 50, 0, 20)).querySelector('text')).toBeNull();
+    });
+
+    // The marks take half a character, 10 px here.
+    it.each([
+        ['kana across', 'かん', 'horizontal-tb', ACROSS_RUN, '120', '40'],
+        ['kana in a column', 'かん', 'vertical-rl', UPRIGHT_RUN, '135', '70'],
+        ['pinyin, which keeps its place', 'jiǎ', 'vertical-rl', UPRIGHT_RUN, '125.5', '70'],
+    ])('over characters with emphasis marks: %s, outside the marks', (_, reading, writingMode, run, x, y) => {
+        const text = drawWith({
+            reading, writingMode, baseFontSize: BASE_FONT_SIZE, isEmphasized: true,
+        }, run).querySelector('text')!;
+
+        expect([text.getAttribute('x'), text.getAttribute('y')]).toEqual([x, y]);
     });
 
     it('a reading exactly as wide as 85% of its run is not squeezed', () => {

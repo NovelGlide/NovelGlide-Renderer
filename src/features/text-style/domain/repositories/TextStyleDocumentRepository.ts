@@ -6,6 +6,24 @@ export interface TextStyleDocumentRepository {
     /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
+    /**
+     * Has the readings the book writes in [doc] stand aside for a highlight's
+     * line where [doc]'s text is vertical, and stay in place where it is not.
+     */
+    writeRubyOffset(doc: Document): void;
+
+    /**
+     * Puts the readings the book writes in [doc] as far from their characters as
+     * the reading aid's own stand. An engine sets a reading beside its
+     * character's box, and how wide that is depends on the font and its size, so
+     * this measures the first usual one laid out and corrects them all by it. Lays
+     * [doc] out; call it once a new font size is laid out.
+     */
+    alignRubyReadings(doc: Document): void;
+
+    /** Completes once the fonts [doc]'s text is laid out in have loaded. */
+    waitForFontsAsync(doc: Document): Promise<void>;
+
     /** [doc]'s background as its body computes it; null once its frame is gone (no window). */
     readBackground(doc: Document): TextStyleBackgroundEntity | null;
 }

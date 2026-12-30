@@ -50,7 +50,8 @@ Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be
 selected, highlighted or looked up. `initialize` takes the text shown in place
 of a formula that can't be drawn (`formulaErrorText`), in your app's language.
 
-A tap on the text looks the word up, also inside a highlight. To let the
+A tap on the text looks the word up, also inside a highlight; a tap on a reading,
+the book's or one the reading aid drew, looks nothing up. To let the
 reader change highlights, call `setHighlightEditing(isEditing: true)` on the
 highlight repository: lookup is then off, and a tap says which highlight it is
 on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
