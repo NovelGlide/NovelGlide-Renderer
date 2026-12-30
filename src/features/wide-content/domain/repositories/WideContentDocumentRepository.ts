@@ -15,9 +15,9 @@ export interface WideContentDocumentRepository {
     readKind(content: Element): WideContentKindEnum;
 
     /**
-     * Tells [listener] each time [doc] is laid out at another size or the
-     * reader's text style changes, once a frame at most, and once to start with,
-     * for as long as a frame shows it.
+     * Tells [listener] each time [doc] is laid out at another size, and once a
+     * frame at most that the reader's text style changed, for as long as a frame
+     * shows [doc]. It tells once to start with.
      */
     listenLayout(doc: Document, listener: WideContentLayoutListener): void;
 

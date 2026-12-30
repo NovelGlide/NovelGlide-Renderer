@@ -154,6 +154,23 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
         expect(second.heard.length).toBeGreaterThan(0);
     });
 
+    it('the layout is settling from the change on, and no longer once the listener is told', async () => {
+        const repository = page.graph.foliateReaderRepository;
+        const heard: boolean[] = [];
+        repository.setLayoutSettledListener({
+            onLayoutSettledAsync: async () => { heard.push(repository.isLayoutSettling); },
+        });
+        await jest.advanceTimersByTimeAsync(1000);
+        heard.length = 0;
+        expect(repository.isLayoutSettling).toBe(false);
+
+        repository.startLayoutSettleTimer();
+        expect(repository.isLayoutSettling).toBe(true);
+        await jest.advanceTimersByTimeAsync(1000);
+
+        expect(heard).toEqual([false]);
+    });
+
     it('a writing-mode listener is told whether the section is vertical-rl', async () => {
         const listener = new RecordingWritingModeListener();
         page.graph.foliateReaderRepository.setWritingModeListener(listener);
