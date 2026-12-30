@@ -1,8 +1,9 @@
 /**
  * Unit tests for `TextStyleDocumentRepositoryImpl`: `writeVariables` marks a document
  * whose lines stand close, and `alignRubyReadings` aligns the readings: those
- * a book writes stand 5 px off their characters, whatever box the font gives
- * either. jsdom lays nothing out, so a text's box is told by its content.
+ * a book writes stand 5 px off their characters in vertical text, or right beside
+ * them where the offset is 0, whatever box the font gives either. jsdom lays nothing
+ * out, so a text's box is told by its content.
  */
 import { TextStyleVariablesEntity } from '@src/features/text-style/domain/entities/TextStyleVariablesEntity';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
@@ -18,6 +19,9 @@ const READING_BOX = new DOMRect(122, 0, 10, 16);
 
 // From middle to middle it is 18.5 px, where characters of 16 and 8 px, 5 apart, make 17.
 const ALIGNED_SHIFT = '3.5px';
+
+/** The shift before anything is measured: the whole offset, whatever the sheet makes of it. */
+const UNMEASURED_SHIFT = 'var(--reader-ruby-offset)';
 
 describe('writeVariables', () => {
     it.each([
@@ -110,7 +114,7 @@ describe('alignRubyReadings', () => {
 
         repository.alignRubyReadings(doc);
 
-        expect(shiftsWhenMeasured).toEqual(['5px', '5px']);
+        expect(shiftsWhenMeasured).toEqual([UNMEASURED_SHIFT, UNMEASURED_SHIFT]);
     });
 
     it.each([
@@ -139,7 +143,7 @@ describe('alignRubyReadings', () => {
 
         repository.alignRubyReadings(doc);
 
-        expect(readShift(doc)).toBe('5px');
+        expect(readShift(doc)).toBe(UNMEASURED_SHIFT);
     });
 
     it('a document whose frame is gone: left alone, its fonts not waited for', async () => {
@@ -150,31 +154,37 @@ describe('alignRubyReadings', () => {
         await repository.waitForFontsAsync(doc);
         repository.alignRubyReadings(doc);
 
-        expect(readShift(doc)).toBe('0px');
+        expect(readShift(doc)).toBe(UNMEASURED_SHIFT);
     });
 
-    it('horizontal text: nothing is measured, and the readings stay in place', () => {
-        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]));
+    it('horizontal text: a reading is brought down to its characters, by all the boxes add', () => {
+        // 17 px thick for 16 px, its middle at 208.5; the reading's box right on top of it.
+        const boxes = new Map([['空', [new DOMRect(0, 200, 16, 17)]], ['そら', [new DOMRect(0, 190, 16, 10)]]]);
+        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', boxes);
         repository.writeRubyOffset(doc);
 
         repository.alignRubyReadings(doc);
 
-        expect(readShift(doc)).toBe('0px');
+        // From middle to middle it is 13.5 px, where characters of 16 and 8 px, touching, make 12.
+        expect(readShift(doc)).toBe('-1.5px');
     });
 
-    it('a sheet that sets the offset to 0, as in Chinese: nothing is measured', () => {
-        const doc = loadVertical(
-            '<ruby>空<rt>そら</rt></ruby>',
-            new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]),
-        );
+    it('a sheet that sets the offset to 0, as in Chinese: the readings are brought to their characters', () => {
+        const touchingBox = new DOMRect(117, 0, 10, 16);
+        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', new Map([['空', [BASE_BOX]], ['そら', [touchingBox]]]));
         const view = doc.defaultView!;
         const readStyle = view.getComputedStyle.bind(view);
         // jsdom has the inline variable win over an `!important` one.
-        jest.spyOn(view, 'getComputedStyle')
-            .mockImplementation((element) => Object.assign(readStyle(element), { getPropertyValue: () => '0em' }));
+        jest.spyOn(view, 'getComputedStyle').mockImplementation((element) => {
+            const style = readStyle(element);
+            const readProperty = style.getPropertyValue.bind(style);
+            return Object.assign(style, {
+                getPropertyValue: (name: string) => name === '--reader-ruby-offset' ? '0em' : readProperty(name),
+            });
+        });
 
         repository.alignRubyReadings(doc);
 
-        expect(shiftsWhenMeasured).toEqual([]);
+        expect(readShift(doc)).toBe('-1.5px');
     });
 });

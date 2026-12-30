@@ -7,6 +7,15 @@ import type { TextStyleDocumentRepository } from '../../domain/repositories/Text
 /** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
 const MAX_EXCESS = 0.5;
 
+/** The class of a root whose text is vertical, where the readings stand aside. */
+const VERTICAL_ROOT_CLASS = 'reader-ruby-offset';
+
+/**
+ * The readings stand the whole offset aside until they are measured. The sheet
+ * makes it 0 in Chinese.
+ */
+const UNMEASURED_SHIFT = 'var(--reader-ruby-offset)';
+
 /** The readings a book writes. */
 const RUBY_READING_SELECTOR = 'ruby > rt';
 
@@ -41,8 +50,8 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         const isVertical = writingMode?.startsWith('vertical') ?? false;
         const offset = isVertical ? SHARED_VERTICAL_LINE_ROOM : 0;
         doc.documentElement.style.setProperty('--reader-ruby-offset', `${offset}px`);
-        doc.documentElement.style.setProperty('--reader-ruby-shift', `${offset}px`);
-        doc.documentElement.classList.toggle('reader-ruby-offset', isVertical);
+        doc.documentElement.style.setProperty('--reader-ruby-shift', UNMEASURED_SHIFT);
+        doc.documentElement.classList.toggle(VERTICAL_ROOT_CLASS, isVertical);
     }
 
     alignRubyReadings(doc: Document): void {
@@ -53,15 +62,13 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         }
         const rootStyle = doc.documentElement.style;
         // Measured where the offset alone puts them, not where the last call did.
-        rootStyle.setProperty('--reader-ruby-shift', rootStyle.getPropertyValue('--reader-ruby-offset'));
+        rootStyle.setProperty('--reader-ruby-shift', UNMEASURED_SHIFT);
         // Read computed: the sheet sets it to 0 in Chinese.
         const offset = parseFloat(view.getComputedStyle(doc.documentElement)
             .getPropertyValue('--reader-ruby-offset'));
-        if (offset === 0) {
-            return;
-        }
+        const isVertical = doc.documentElement.classList.contains(VERTICAL_ROOT_CLASS);
         for (const reading of readings) {
-            const excess = this._measureRubyExcess(view, reading, offset);
+            const excess = this._measureRubyExcess(view, reading, offset, isVertical);
             if (excess !== null) {
                 rootStyle.setProperty('--reader-ruby-shift', `${offset - excess}px`);
                 return;
@@ -79,9 +86,11 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
      * taken as one em wide; null when either isn't laid out as one box, or when it
      * is farther than a font's box explains (a reading the book puts elsewhere).
      */
-    private _measureRubyExcess(view: Window, reading: Element, offset: number): number | null {
-        const baseCenter = this._measureCenterX(this._findRubyBase(reading));
-        const readingCenter = this._measureCenterX(reading);
+    private _measureRubyExcess(
+        view: Window, reading: Element, offset: number, isVertical: boolean,
+    ): number | null {
+        const baseCenter = this._measureLineSide(this._findRubyBase(reading), isVertical);
+        const readingCenter = this._measureLineSide(reading, isVertical);
         const baseSize = parseFloat(view.getComputedStyle(reading.parentElement!).fontSize);
         const readingSize = parseFloat(view.getComputedStyle(reading).fontSize);
         const excess = readingCenter - baseCenter - (baseSize + readingSize) / 2 - offset;
@@ -98,8 +107,12 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         return base;
     }
 
-    /** The middle of [node]'s text across a vertical line; NaN unless it is one box. */
-    private _measureCenterX(node: Node | null): number {
+    /**
+     * How far the middle of [node]'s text is towards the side of its line the
+     * readings are on: right in vertical text, up in horizontal text. NaN unless
+     * it is one box.
+     */
+    private _measureLineSide(node: Node | null, isVertical: boolean): number {
         if (node === null) {
             return NaN;
         }
@@ -109,7 +122,9 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         if (rects.length !== 1 || rects[0].width === 0) {
             return NaN;
         }
-        return (rects[0].left + rects[0].right) / 2;
+        return isVertical
+            ? (rects[0].left + rects[0].right) / 2
+            : -(rects[0].top + rects[0].bottom) / 2;
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

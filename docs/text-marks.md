@@ -179,7 +179,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   of 1, and its `rt` a negative margin that keeps it from widening the line: WebKit takes the space a larger one leaves beside the characters off the
   `rt`'s room, and the reading ran into the line before. Measure both engines, and iOS itself, by the
   ink on a screenshot. In Chinese the line runs on the
-  left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
+  left edge, so pinyin and the book's `rt` keep to the characters, as they do in
+  horizontal text. The `rt` is moved there too, with an offset of 0: in iOS's Chinese
+  font the boxes add 5 px at 18 px, and the readings of a page's first line were cut off. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in
   others. The line leaves out the book's own readings

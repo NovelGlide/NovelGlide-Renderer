@@ -94,17 +94,14 @@ html.reader-ruby.reader-ruby body rt
 // the room of its `rt`, and the readings ran into the line before, so the `ruby` has no
 // such space. Then the `rt` widens its line, unless a negative margin takes back more
 // than it is thick. Only WebKit knows the property. In Chromium the space is enough, and
-// the margin would move the readings out.
+// the margin would move the readings out. In vertical text the rule for the offset
+// (below) has that margin in both engines.
 @supports (-webkit-line-box-contain: inline)
   html.reader-ruby.reader-ruby body ruby
     line-height: 1 !important
 
-  html.reader-ruby body rt
+  html.reader-ruby:not(.reader-ruby-offset) body rt
     margin-top: -2em
-
-  html.reader-ruby.reader-ruby-offset body rt
-    margin-top: 0
-    margin-right: -2em
 
 // `--reader-ruby-offset` is how far the book's own readings stand aside in
 // vertical text, where a highlight's line runs between the characters and the
@@ -112,8 +109,14 @@ html.reader-ruby.reader-ruby body rt
 // room is the `rt`'s own padding: both engines move the text of an `rt` by it.
 // `--reader-ruby-shift` is the same distance less what the font's own box already
 // adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. It
-// is below 0 where the box adds more than the whole distance.
-html.reader-ruby.reader-ruby-offset:not(:lang(zh)) body rt
+// is below 0 where the box adds more than the whole distance, as any box does where
+// that distance is 0. Without it a thick box puts the readings of a page's first line
+// past the page's edge.
+html.reader-ruby:not(.reader-ruby-offset) body rt
+  padding-bottom: max(0em, var(--reader-ruby-shift))
+  margin-bottom: min(0em, var(--reader-ruby-shift))
+
+html.reader-ruby.reader-ruby-offset body rt
   margin-right: -2em
   padding-left: max(0em, var(--reader-ruby-shift))
   margin-left: min(0em, var(--reader-ruby-shift))
@@ -128,10 +131,9 @@ html.reader-ruby.reader-ruby-offset:not(.reader-reading-aid) body
   right: calc(var(--reader-ruby-offset) / 2)
 
 // In Chinese a highlight's line runs left of the characters, so the readings on
-// their right need no room for it. `!important` beats the inline variables.
+// their right need no room for it. `!important` beats the inline variable.
 html:lang(zh)
   --reader-ruby-offset: 0em !important
-  --reader-ruby-shift: 0em !important
 
 a
   color: inherit !important

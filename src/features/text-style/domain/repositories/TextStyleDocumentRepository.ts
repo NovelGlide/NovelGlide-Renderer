@@ -17,7 +17,8 @@ export interface TextStyleDocumentRepository {
 
     /**
      * Puts the readings the book writes in [doc] as far from their characters as
-     * the reading aid's own stand. An engine sets a reading beside its
+     * the reading aid's own stand: 5 px in vertical Japanese, right beside them in
+     * Chinese and horizontal text. An engine sets a reading beside its
      * character's box, and how wide that is depends on the font and its size, so
      * this measures the first usual one laid out and corrects them all by it. Lays
      * [doc] out; call it once a new font size is laid out.
