@@ -559,18 +559,21 @@ describe('WideContentShrinkService', () => {
         });
 
         it('a table left a little too wide once it settled is not adjusted, or it would never settle', () => {
-            const table = new FakeWideTable(2, 101);
+            // Each pass gains less than the last two lengths promise, so one more would still gain something.
+            const table = new FakeWideTable(0);
+            Object.defineProperty(table, 'contentLength', { get: () => 100.6 + 100 * table.ratio ** 4 });
             layOut(table);
-            table.setTextSize(2);
-            drag();
-            settle();
             expect(repository.measure(table.element).length).toBeGreaterThan(100.5);
             expect(table.isLimited).toBe(true);
 
             drag();
-
             expect(repository.appliedRatios).toEqual([]);
             expect(relayoutDocument).not.toHaveBeenCalled();
+
+            // It is adjusted once the text size changes.
+            table.setTextSize(1.5);
+            drag();
+            expect(repository.appliedRatios).toHaveLength(1);
         });
 
         it('a table left a little too wide is adjusted at another text size', () => {
