@@ -454,8 +454,6 @@ export class ReadingAidService {
             for (const key of record.keys) {
                 overlayer.remove(key);
             }
-            // A box, unlike a drawing, doesn't tell that its reading was taken off.
-            record.zhuyinColumnBoxMap.clear();
         }
     }
 
