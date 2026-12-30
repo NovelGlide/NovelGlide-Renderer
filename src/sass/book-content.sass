@@ -97,6 +97,12 @@ rt
 html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby
   line-height: 1 !important
 
+// WebKit does the same in every other text, now that `body` counts inline line
+// heights. Only WebKit knows the property, so Chromium keeps the height above.
+@supports (-webkit-line-box-contain: inline)
+  html:not(.reader-reading-aid) ruby
+    line-height: 1 !important
+
 // While the reading aid is on, every line is high enough for the readings (above),
 // so an `rt` takes no room of its own and the lines keep the same distance.
 html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt
