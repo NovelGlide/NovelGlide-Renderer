@@ -24,7 +24,7 @@ import { resolveRepoPath } from '../../../../../support/RepoPath';
 // The committed build inputs webpack copies verbatim into
 // dict/ of the build output; read from here, the acceptance cases run on every
 // checkout rather than only after `npm run build`.
-const ZHUYIN_READING_MAP_PATH = 'data/reading-map/zhuyin_reading_map.txt';
+const ZHUYIN_READING_MAP_PATH = 'test/fixtures/reading_map/zhuyin_reading_map.txt';
 
 describe('ReadingAidZhReadingFinder: the pinyin Finder', () => {
 

@@ -123,6 +123,7 @@ export class LookupService implements LookupTapListener {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
         this._lookupHostRepository.listenLookupHighlightExtent(this._setHighlightExtent.bind(this));
+        this._lookupHostRepository.listenLookUpAgain(this._lookUpMarkedWordAgain.bind(this));
     }
 
     /**
@@ -206,6 +207,17 @@ export class LookupService implements LookupTapListener {
             return;
         }
         this._startLookupAt(tap.doc, point);
+    }
+
+    /**
+     * The `lookUpAgain` route: the reading file landed while the popover of the
+     * marked word waited for it, so the tapped character is looked up again, now
+     * as the word it is in. Nothing once the popover closed.
+     */
+    private _lookUpMarkedWordAgain(): void {
+        if (this._markedWord !== null) {
+            this._startLookupAt(this._markedWord.doc, this._markedWord.point);
+        }
     }
 
     private _startLookupAt(doc: Document, point: LookupTextPointEntity): void {

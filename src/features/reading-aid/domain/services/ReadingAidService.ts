@@ -88,8 +88,10 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * photograph of its page (`annotatePreloadedPageAsync`).
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
- * is loaded the first time it is needed, same-origin from the reader server;
- * a failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
+ * is loaded the first time it is needed, same-origin from the reader server.
+ * The host downloads the Chinese ones: until it says one is there
+ * (`setReadingData`), that notation draws nothing and a tap finds one character.
+ * A failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
  *
  * Per-reading drawing is delegated to the draw module of the notation: the
  * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
@@ -106,6 +108,9 @@ export class ReadingAidService {
     // table is needed and kept whatever its outcome. A failed load is reported
     // once and never tried again.
     private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
+
+    // The Chinese notations whose reading file the host has.
+    private readonly _servedNotations = new Set<ReadingAidNotationEnum>();
 
     // The notations whose table is still loading.
     private readonly _loadingNotations = new Set<ReadingAidNotationEnum>();
@@ -168,6 +173,7 @@ export class ReadingAidService {
         private readonly _readingAidFuriganaFinder: ReadingAidFuriganaFinder,
     ) {
         _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
+        _readingAidHostRepository.listenReadingData(this._setReadingData.bind(this));
     }
 
     /**
@@ -513,6 +519,21 @@ export class ReadingAidService {
     }
 
     /**
+     * The host has the reading file of [notation] now: the first download
+     * landed, or the book opened with it. The readings the page lacked are
+     * drawn at once.
+     */
+    private _setReadingData(notation: ReadingAidNotationEnum): void {
+        if (this._servedNotations.has(notation)) {
+            return;
+        }
+        this._servedNotations.add(notation);
+        if (this._isEnabled && notation === this._zhReadingMode) {
+            this.redrawReadings();
+        }
+    }
+
+    /**
      * Tells Flutter that the page in view has other readings, once they are
      * drawn: it keeps pictures of the pages for the page-turn animation.
      */
@@ -701,9 +722,12 @@ export class ReadingAidService {
 
     /**
      * The "load and report" of [notation]'s table, made the first time it is
-     * asked for and kept.
+     * asked for and kept. Nothing to load while the host has no file of it.
      */
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
+        if (notation !== ReadingAidNotationEnum.Furigana && !this._servedNotations.has(notation)) {
+            return Promise.resolve();
+        }
         let load = this._tableLoadByNotation.get(notation);
         if (load === undefined) {
             this._loadingNotations.add(notation);

@@ -1,4 +1,5 @@
 import type { ReadingAidKuromojiTokenEntity } from '../entities/ReadingAidKuromojiTokenEntity';
+import type { ReadingAidZhReadingFileEntity } from '../entities/ReadingAidZhReadingFileEntity';
 
 /**
  * Loads the reading aid's dictionaries, served same-origin from the reader
@@ -7,8 +8,8 @@ import type { ReadingAidKuromojiTokenEntity } from '../entities/ReadingAidKuromo
  * read.
  */
 export interface ReadingAidDictionaryRepository {
-    /** The text of the Chinese reading table at [tablePath], as the file holds it. */
-    loadZhTableTextAsync(tablePath: string): Promise<string>;
+    /** The Chinese reading file at [filePath], which the host downloaded. */
+    loadZhReadingFileAsync(filePath: string): Promise<ReadingAidZhReadingFileEntity>;
 
     /**
      * Builds the Japanese tokenizer from the kuromoji IPADIC dictionary

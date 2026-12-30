@@ -14,6 +14,8 @@ import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
@@ -65,6 +67,15 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   /// sent before `main` on every `channelReady`: the first chapter's formulas
   /// are drawn as the book opens.
   String? _formulaErrorText;
+
+  /// The Chinese notations the server has a reading file of, told to the page
+  /// on every `channelReady`.
+  final Set<ReadingAidZhReadingModeEnum> _servedReadingModes =
+      <ReadingAidZhReadingModeEnum>{};
+
+  /// Whether the page is ready to receive messages: from its `channelReady`
+  /// until it is loaded again.
+  bool _isPageReady = false;
 
   /// Completes when the renderer signals `loadDone`, or completes with a
   /// [ReaderRenderFailedException] on `loadFailed`. Re-armed by [_loadPage]
@@ -139,7 +150,35 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     // lifecycle listener).
   }
 
+  @override
+  void setReadingFile({
+    required ReadingAidZhReadingModeEnum zhReadingMode,
+    required String filePath,
+  }) {
+    _serverRepository.setReadingFile(zhReadingMode, filePath);
+    _servedReadingModes.add(zhReadingMode);
+    if (_isPageReady) {
+      _sendReadingData(zhReadingMode);
+    }
+  }
+
+  /// Tells the page that the server has the reading file of [zhReadingMode].
+  void _sendReadingData(ReadingAidZhReadingModeEnum zhReadingMode) {
+    _dataSource.send(
+      BridgeMessageDto(
+        route: 'setReadingData',
+        data: <String, String>{
+          'zhReadingMode': const ReadingAidZhReadingModeConverter().toJson(
+            zhReadingMode,
+          ),
+        },
+      ),
+    );
+  }
+
   void _onRendererReady(void _) {
+    _isPageReady = true;
+
     // Set the resolved layout BEFORE opening the book, so foliate builds the
     // first paginator in the right column count. Delivering it after `main`
     // instead lets the book render single-column then reflow to spread — the
@@ -155,6 +194,8 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     if (formulaErrorText != null) {
       _formulaRepository.errorText = formulaErrorText;
     }
+
+    _servedReadingModes.forEach(_sendReadingData);
 
     // Renderer's `communicationService` is up and connected → deliver the
     // initial book/page. Guaranteed to reach a live receiver, so the send can
@@ -193,6 +234,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     // completer, never a prior attempt's. Loading tears down the prior page, so
     // a superseded attempt sends no more signals.
     _loadDoneCompleter = Completer<void>();
+    _isPageReady = false;
     _dataSource.loadPage(uri);
 
     // Safety net: if the renderer neither signals loadDone nor

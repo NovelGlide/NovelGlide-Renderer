@@ -735,12 +735,13 @@ describe('the reader behind Flutter\'s routes', () => {
             );
         });
 
-        it('tapping a Han character looks the word up', async () => {
+        it('a tap on a Han character finds it alone, then its word once the reading file arrives', async () => {
             startPage();
             const { BookTextBlockDataSource } = require('@src/core/book-text/data/data_sources/BookTextBlockDataSource');
-            const { FakeReadingDictionaries } = require('../support/FakeReadingDictionaries');
+            const { FakeReadingDictionaries, ZHUYIN_FILE_PATH } = require('../support/FakeReadingDictionaries');
             const dictionaries = new FakeReadingDictionaries();
             dictionaries.install();
+            dictionaries.serveReadings(ZHUYIN_FILE_PATH, '你好\tㄋㄧˇ ㄏㄠˇ\n');
             jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             await openAtAsync(4, 2);
             const doc = findDocInView();
@@ -763,7 +764,13 @@ describe('the reader behind Flutter\'s routes', () => {
             await settleAsync();
 
             expect(listPostedOf('onWordTapped').map((message) => message.data.surface)).toEqual(['你']);
-            expect(listPostedOf('onReadingAidError')).toHaveLength(1);
+
+            send('setReadingData', { zhReadingMode: 'taiwanZhuyin' });
+            send('lookUpAgain');
+            await settleAsync();
+
+            expect(listPostedOf('onWordTapped').map((message) => message.data.surface)).toEqual(['你', '你好']);
+            expect(listPostedOf('onReadingAidError')).toHaveLength(0);
             dictionaries.restore();
         });
     });

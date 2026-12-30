@@ -37,7 +37,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     document, the last page after a turn back into a section).
     `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
-    aid can be turned on after `loadDone` and fetches `dict/` from it.
+    aid can be turned on after `loadDone`, and a Chinese reading file can arrive
+    then; the page fetches both from `dict/` on it.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:
     no inline `<script>`, no `eval` / `new Function` / WASM (webpack stays
     `devtool: false`); a worker only from the page's own files (`worker-src

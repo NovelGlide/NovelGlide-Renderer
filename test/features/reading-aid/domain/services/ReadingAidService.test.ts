@@ -60,7 +60,7 @@ import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/e
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import {
-    FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, ZHUYIN_FINDER_PATHS, ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH,
 } from '../../../../support/FakeReadingDictionaries';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
@@ -217,7 +217,7 @@ async function readLanguageAfterSending(
     sends: string[],
 ): Promise<ReadingAidLookupLanguageEnum> {
     setBookLanguage(bookLanguage);
-    dictionaries.serveTable(PINYIN_TABLE_PATH, '漢\than4\n字\tzi4\n');
+    dictionaries.serveReadings(PINYIN_FILE_PATH, '漢\than4\n字\tzi4\n');
     dictionaries.serveKuromoji(jest.fn().mockReturnValue([
         new ReadingAidKuromojiTokenEntity('漢字', '漢字', 'カンジ'),
     ]));
@@ -1245,7 +1245,7 @@ describe('ReadingAidService', () => {
             + 'mutation pin: a PER-RUN cap instead of the per-word cap would draw the first run '
             + 'and only skip the second)', async () => {
             const surface = '山川の花鳥';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                 new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
             ]));
@@ -1270,7 +1270,7 @@ describe('ReadingAidService', () => {
             + 'the mutation pin: a `>=` in place of `>` in the cap check would instead block this '
             + 'exact-boundary case)', async () => {
             const surface = '山川の花鳥';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                 new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
             ]));
@@ -1291,7 +1291,7 @@ describe('ReadingAidService', () => {
 
         it('1999 readings already on the page + a word whose run does not fit its envelope (新しい) → the whole reading is the one group of the word of 1 reading, so it draws up to the limit of 2000', async () => {
             const surface = '新しい';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                 new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
             ]));
@@ -1312,7 +1312,7 @@ describe('ReadingAidService', () => {
 
         it('2000 readings already on the page + a word whose run does not fit its envelope (新しい) → the word draws NOTHING (the page limit holds for the whole reading too)', async () => {
             const surface = '新しい';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                 new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
             ]));
@@ -1332,7 +1332,7 @@ describe('ReadingAidService', () => {
         });
 
         it('a page that already holds 2000 readings asks no Finder for the groups of the text nodes after it (the cap saves the work, not only the drawing)', async () => {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             appendGlobalTextNode('字'.repeat(2000));
             appendGlobalTextNode('山川');
             patchRangeGetClientRects(document);
@@ -1350,7 +1350,7 @@ describe('ReadingAidService', () => {
         });
 
         it('a text node with neither Han nor kana is asked of no Finder, and the page\'s Han text still is', async () => {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             appendGlobalTextNode('Hello world');
             appendGlobalTextNode('字');
             patchRangeGetClientRects(document);
@@ -1626,7 +1626,7 @@ describe('ReadingAidService', () => {
                 + '(boundary value analysis)', async () => {
                 document.body.style.writingMode = 'vertical-rl';
                 const surface = '山川の花鳥';
-                dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+                dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
                 dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                     new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
                 ]));
@@ -1652,7 +1652,7 @@ describe('ReadingAidService', () => {
                 + 'case (boundary value analysis)', async () => {
                 document.body.style.writingMode = 'vertical-rl';
                 const surface = '山川の花鳥';
-                dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+                dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
                 dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                     new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
                 ]));
@@ -1770,7 +1770,7 @@ describe('ReadingAidService', () => {
         it('a Chinese book reads Han through the Chinese engine, '
             + 'one reading per character, and never loads the tokenizer', async () => {
             setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
-            dictionaries.serveTable(PINYIN_TABLE_PATH, '漢\than4\n字\tzi4\n');
+            dictionaries.serveReadings(PINYIN_FILE_PATH, '漢\than4\n字\tzi4\n');
             const overlayer = makeMockOverlayer();
             const foliateReaderRepository = makeHanOnlyPageApi(overlayer);
             buildReadingAidServiceOver(foliateReaderRepository);
@@ -1779,7 +1779,7 @@ describe('ReadingAidService', () => {
             await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(kuromoji.builder).not.toHaveBeenCalled();
-            expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+            expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
             expect(overlayer.add.mock.calls.map((call) => call[3].reading))
                 .toEqual(['hàn', 'zì']);
         });
@@ -1848,7 +1848,7 @@ describe('ReadingAidService', () => {
         }
 
         beforeEach(() => {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
         });
 
         afterEach(() => {
@@ -2065,7 +2065,7 @@ describe('ReadingAidService', () => {
         }
 
         beforeEach(() => {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
         });
 
         afterEach(() => {
@@ -2246,7 +2246,7 @@ describe('ReadingAidService', () => {
         it('pinyin mode: one box per reading drawn, in the order drawn, each its drawn text\'s '
             + 'bounding box; the font family read once for the query and measured with in the reading\'s size',
         async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const { section, service, overlayer } = await drawReadingsOn(layOut('<p>看字</p><p>讀音</p>'), 'hanyuPinyin');
             const texts = stubBoundingBoxes(overlayer, 0);
             const styleSpy = stubReadingFontFamily();
@@ -2288,7 +2288,7 @@ describe('ReadingAidService', () => {
         // the Han of 漢字, and furigana above the Japanese 学校 of 学校へ.
         it('the zhuyin mode over a Chinese book with a Japanese run: the furigana\'s box only, '
             + 'none for the zhuyin, which the mark inverts with the text', async () => {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
                     new ReadingAidKuromojiTokenEntity('学校', '学校', 'ガッコウ'),
                 ]));
@@ -2310,7 +2310,7 @@ describe('ReadingAidService', () => {
 
         it('drawn again by foliate (a relayout): the boxes of the new drawings, '
             + 'and the old ones no longer read', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const { section, service, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             const before = stubBoundingBoxes(overlayer, 0);
             stubReadingFontFamily();
@@ -2328,7 +2328,7 @@ describe('ReadingAidService', () => {
 
         it('after a page turn, before the new page\'s readings are drawn: '
             + 'the query for that document answers an empty array', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const { section, service, overlayer, foliateReaderRepository } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             stubBoundingBoxes(overlayer, 0);
             stubReadingFontFamily();
@@ -2341,7 +2341,7 @@ describe('ReadingAidService', () => {
 
         it('after the reading aid is turned off: the query for the document answers an empty array',
             async () => {
-                dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+                dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
                 const { section, service, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
                 stubBoundingBoxes(overlayer, 0);
                 stubReadingFontFamily();
@@ -2360,7 +2360,7 @@ describe('ReadingAidService', () => {
         // the overlayer (a highlight, a search hit) stays.
         it('the reading aid turned off: the overlayer is told to remove exactly the keys of the '
             + 'readings drawn there, not the key of a highlight', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const addSpy = jest.spyOn(FoliateOverlayer.prototype, 'add');
             const { section, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             const readingKeys = readAddedKeys(addSpy);
@@ -2380,7 +2380,7 @@ describe('ReadingAidService', () => {
         // own overlayer, not only the one in view's.
         it('the reading aid turned off with a preloaded section loaded: the readings drawn in it '
             + 'are removed from its own overlayer', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const addSpy = jest.spyOn(FoliateOverlayer.prototype, 'add');
             const { overlayer, foliateReaderRepository, section } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             const readingKeys = readAddedKeys(addSpy);
@@ -2398,7 +2398,7 @@ describe('ReadingAidService', () => {
         });
 
         it('another document, where the aid drew nothing: no box', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const { service, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             stubBoundingBoxes(overlayer, 0);
             stubReadingFontFamily();
@@ -2411,7 +2411,7 @@ describe('ReadingAidService', () => {
         // has no client rect, and `drawReading` gives an empty group.
         it('a reading drawn again as an empty group: no box for it, the others\' boxes as drawn',
             async () => {
-                dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+                dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
                 const sheet: FakeSheet = { turn: new FakeStyle() };
                 const { section, service, overlayer } = await drawReadingsOn(
                     layOut('<p>看</p><p class="turn">字</p>', sheet),
@@ -2435,7 +2435,7 @@ describe('ReadingAidService', () => {
         // measured in that family.
         it('a reading\'s group taken off the page: no box for it and its bounding box never read, '
             + 'the others\' boxes as drawn, each measured in the reading\'s size and family', async () => {
-            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
             const { section, service, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
             const [removed, kept] = stubBoundingBoxes(overlayer, 0);
             stubReadingFontFamily();
@@ -2470,7 +2470,7 @@ describe('ReadingAidService: Chinese readings on a page of mixed text', () => {
         bodyHtml: string,
         tableText: string,
     ): Promise<ReturnType<typeof makeMockOverlayer>> {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, tableText);
+        dictionaries.serveReadings(PINYIN_FILE_PATH, tableText);
         const overlayer = makeMockOverlayer();
         const foliateReaderRepository = makeFoliateReaderRepository(layOut(bodyHtml).doc, overlayer);
         foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
@@ -2506,8 +2506,8 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         jest.clearAllMocks();
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
-        dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
-        dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
@@ -2538,7 +2538,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder('taiwanZhuyin');
 
         expect(readings).toEqual(['ㄗˋ']);
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
         expect(service.isDrawingZhuyinInDocument).toBe(true);
     });
 
@@ -2546,7 +2546,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder('hanyuPinyin');
 
         expect(readings).toEqual(['zì']);
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
         expect(service.isDrawingZhuyinInDocument).toBe(false);
     });
 
@@ -2555,7 +2555,7 @@ describe('ReadingAidService: the notation each zhReadingMode draws', () => {
         const { service, readings } = await drawPageUnder(zhReadingMode);
 
         expect(readings).toEqual(['zì']);
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
         expect(flutterChannelDataSource.sendMock).not.toHaveBeenCalledWith('onReadingAidError');
         expect(service.isDrawingZhuyinInDocument).toBe(false);
     });
@@ -2586,7 +2586,7 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
         jest.clearAllMocks();
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
-        dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
     });
@@ -2626,7 +2626,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         jest.clearAllMocks();
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
-        dictionaries.clearTables();
+        dictionaries.clearFiles();
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);
@@ -2782,7 +2782,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         await settle();
         await redrawThreeTimes(service);
 
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
     it('after the failed pinyin table, each of the two tables was fetched once', async () => {
@@ -2795,7 +2795,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         await redrawThreeTimes(service);
         await service.findWordAtAsync('甲乙', 0);
 
-        expect(dictionaries.fetchedPaths.slice().sort()).toEqual([...PINYIN_FINDER_PATHS, ...ZHUYIN_FINDER_PATHS].sort());
+        expect(dictionaries.fetchedPaths.slice().sort()).toEqual([PINYIN_FILE_PATH, ZHUYIN_FILE_PATH]);
     });
 
     it('after the failed kuromoji build, the tokenizer build was called once', async () => {
@@ -2815,7 +2815,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         ['drawing starts the load, a tap joins it', true],
         ['a tap starts the load, drawing joins it', false],
     ])('the 教育部 table is downloaded once when %s', async (_label, isDrawingFirst) => {
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, '漢\tㄏㄢˋ\n字\tㄗˋ\n');
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, '漢\tㄏㄢˋ\n字\tㄗˋ\n');
         const { service, overlayer } = makeReadingAidService();
 
         if (isDrawingFirst) {
@@ -2827,14 +2827,14 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         }
         await settle();
 
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
         expect(countErrors()).toBe(0);
         expect(overlayer.add).toHaveBeenCalled();
     });
 
     it('the CC-CEDICT table the pinyin aid draws with is the one a lookup of a simplified book finds words in, '
         + 'downloaded once', async () => {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '漢字\than4 zi4\n漢\than4\n字\tzi4\n');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '漢字\than4 zi4\n漢\than4\n字\tzi4\n');
         const { service } = makeReadingAidService();
 
         setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin' }));
@@ -2842,7 +2842,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         service.reportBookScript(layOut('<p>说得好</p>').doc);
         const word = await service.findWordAtAsync('漢字', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
         expect(word?.readingPerChar).toEqual(['hàn', 'zì']);
     });
 });
@@ -2852,7 +2852,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         jest.clearAllMocks();
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '漢\than4\n字\tzi4\n');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '漢\than4\n字\tzi4\n');
     });
 
     afterEach(() => {
@@ -3043,7 +3043,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
 
         /** Reads one character of a [writingMode] section, and gives the function that draws its zhuyin. */
         async function findZhuyinDraw(writingMode: string): Promise<() => SVGElement> {
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
+            dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄕ');
             const { doc } = layOut('<p>字</p>', { book: new FakeStyle({ writingMode }) });
             doc.body.className = 'book';
             const overlayer = makeMockOverlayer();

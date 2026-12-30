@@ -2,7 +2,7 @@
  * Unit tests for `ReadingAidZhContextRule`
  * (src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule.ts) — the generic
  * step that reads a word by the text around it — and for the shipped rule file
- * it reads, `data/reading-map/taiwan_context_rules.txt`.
+ * it reads, `test/fixtures/reading_map/taiwan_context_rules.txt`.
  *
  * The sentences are matched against the shipped 教育部 table: whether a
  * character stands in a word of its own is the table's to say.
@@ -15,7 +15,7 @@ import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/serv
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { resolveRepoPath } from '../../../../../support/RepoPath';
 
-const RULES_TEXT = fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_context_rules.txt'), 'utf-8');
+const RULES_TEXT = fs.readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_context_rules.txt'), 'utf-8');
 const MARKED_SENTENCES = fs
     .readFileSync(resolveRepoPath('test/fixtures/reading_context/sentences.txt'), 'utf-8')
     .split('\n')
@@ -27,10 +27,10 @@ describe('ReadingAidZhContextRule', () => {
     const wordMatcher = new ReadingAidZhWordMatcher(variantMapper);
     const contextRule = new ReadingAidZhContextRule();
     const table = wordMatcher.parseTable(
-        fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_reading_map.txt'), 'utf-8'),
+        fs.readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_reading_map.txt'), 'utf-8'),
     );
     const variants = variantMapper.parseVariants(
-        fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_variant_map.txt'), 'utf-8'),
+        fs.readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_variant_map.txt'), 'utf-8'),
     );
 
     /** The syllables of [text] after the rules of [rulesText]. */

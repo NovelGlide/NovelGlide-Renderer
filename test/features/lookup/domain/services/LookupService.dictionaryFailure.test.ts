@@ -18,7 +18,7 @@ import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lo
 import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { FakeReadingDictionaries, ZHUYIN_FINDER_PATHS } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, ZHUYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
@@ -84,7 +84,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     errorsAtWordTapped.length = 0;
     dictionaries.install();
-    dictionaries.clearTables();
+    dictionaries.clearFiles();
     jest.mocked(kuromoji.builder).mockReset();
     jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -115,7 +115,7 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
             readingPerChar: [],
         }));
         expect(countErrors()).toBe(1);
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
     it('the kuromoji build fails for a kana: one error is sent, and no onWordTapped follows; '

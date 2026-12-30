@@ -34,7 +34,7 @@ import { resolveRepoPath } from '../support/RepoPath';
 import { tearDownLayout } from '../support/FakeLayout';
 import { FakeAppApi } from '../support/FakeAppApi';
 import { firePointer } from '../support/FirePointer';
-import { FakeReadingDictionaries, PINYIN_FINDER_PATHS } from '../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, PINYIN_FILE_PATH } from '../support/FakeReadingDictionaries';
 import { waitUntilAsync } from '../support/WaitUntil';
 
 /**
@@ -78,14 +78,14 @@ const ALL_ROUTES: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
     'setFontColor', 'setFontSize', 'setLineHeight', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
-    'setPageColor', 'setReadingAid',
+    'setPageColor', 'setReadingAid', 'setReadingData',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
     'readAloudSpine', 'narrationFollowCfi',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
     'loadHighlights', 'addHighlight', 'removeHighlight', 'updateHighlight', 'clearSelection',
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
-    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
+    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent', 'lookUpAgain',
     'showPreloadedPage', 'hidePreloadedPage',
     'setFormulaErrorText',
 ];
@@ -412,16 +412,16 @@ describe('AppContainer', () => {
         ]));
     });
 
-    it('the pinyin Finder loads the two pinyin tables, and no variant characters', async () => {
+    it('the pinyin Finder loads the pinyin file alone', async () => {
         const { container } = startPage();
         const dictionaries = new FakeReadingDictionaries();
         dictionaries.install();
-        PINYIN_FINDER_PATHS.forEach((path) => dictionaries.serveTable(path, ''));
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '抄\tchao1\n');
 
         await container.resolve('readingAidPinyinReadingFinder').loadTableAsync();
         dictionaries.restore();
 
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
     });
 
     it('the bridge is built once', () => {

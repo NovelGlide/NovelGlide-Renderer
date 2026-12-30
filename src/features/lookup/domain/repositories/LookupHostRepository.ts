@@ -13,6 +13,9 @@ export interface LookupHostRepository {
     /** Hands [onExtent] what each `setLookupHighlightExtent` says the highlight is to cover. */
     listenLookupHighlightExtent(onExtent: (extent: LookupHighlightExtentEntity) => void): void;
 
+    /** Calls [onLookUpAgain] on each `lookUpAgain`: the text can be cut into words now. */
+    listenLookUpAgain(onLookUpAgain: () => void): void;
+
     /** Tells Flutter the reader tapped [word] at [cfi], shown in [rect]. */
     sendWordTapped(word: LookupTappedWordEntity, cfi: string, rect: LookupRectEntity): void;
 

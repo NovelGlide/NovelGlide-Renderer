@@ -2568,6 +2568,22 @@ describe('LookupService: isLookingUp', () => {
         expect(page.service.isLookingUp).toBe(false);
     });
 
+    it.each(['word', '漢'])('%s: Flutter\'s lookUpAgain sends the word again, and nothing once the popover closed', async (text: string) => {
+        const page = new PressableText(text);
+        page.tap();
+        await settleLookupAsync();
+
+        flutterChannelDataSource.receive('lookUpAgain', undefined);
+        await settleLookupAsync();
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped', 'onWordTapped']);
+        expect(page.service.isLookingUp).toBe(true);
+
+        flutterChannelDataSource.receive('clearLookupHighlight', undefined);
+        flutterChannelDataSource.receive('lookUpAgain', undefined);
+        await settleLookupAsync();
+        expect(listRoutesSentByLookup()).toEqual(['onWordTapped', 'onWordTapped']);
+    });
+
     it.each(['word', '漢'])('%s: false after a tap closes the popover', async (text: string) => {
         const page = new PressableText(text);
         page.tap();

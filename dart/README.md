@@ -35,6 +35,13 @@ the book, and one repository per feature (page navigation, search, highlights,
 read-aloud and so on) for that book. The package registers nothing in a
 service locator: you wire it.
 
+The readings of Chinese text are data the app downloads: hand each file to
+`setReadingFile` on the core repository, before the book opens or when the
+download lands. Without the file of a notation the page draws no reading of it,
+and a tap finds one character instead of a word; `lookUpAgain` on the lookup
+repository repeats the last tap once the file is there. The kana of Japanese text
+need no download.
+
 A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
 the same way and is shown page by page as its author drew it. One page or two
 side by side follows the column count the app asks for, as for a reflowed

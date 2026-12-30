@@ -93,6 +93,14 @@ void main() {
       ]);
     });
 
+    test('lookUpAgain sends `lookUpAgain` with no data payload', () {
+      repository.lookUpAgain();
+
+      verify(
+        () => dataSource.send(const BridgeMessageDto(route: 'lookUpAgain')),
+      ).called(1);
+    });
+
     test('TC-RCWV-3 [Scenario]: clearLookupHighlight sends '
         'clearLookupHighlight with no data payload', () {
       repository.clearLookupHighlight();
