@@ -40,7 +40,8 @@ body
   -webkit-line-box-contain: block inline replaced !important
 
 // foliate's value again where the reader sets the lines so close that WebKit
-// would cut the accents off the first line of a page. The reading aid's own
+// would cut the accents off the first line of a page; a title sized on an inline
+// element stands close to the next line there. The reading aid's own
 // minimum line height leaves room for them.
 html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body
   -webkit-line-box-contain: block glyphs replaced !important
@@ -103,7 +104,7 @@ rt
 html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby
   line-height: 1 !important
 
-// WebKit does the same in every other text, now that `body` counts inline line
+// WebKit does the same in every other text, because `body` counts inline line
 // heights. Only WebKit knows the property, so Chromium keeps the height above.
 @supports (-webkit-line-box-contain: inline)
   html:not(.reader-reading-aid) ruby
