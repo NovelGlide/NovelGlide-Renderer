@@ -159,13 +159,23 @@ describe('WideContentBadgeDataSource', () => {
             expect(dataSource.findNear([table], 320, 765)).toBeNull();
         });
 
+        it('of two whose badges are at the same place takes the first', () => {
+            const twin = document.createElement('table');
+            styles.set(twin, {});
+            document.body.append(twin);
+            place(table, new DOMRect(30, 100, 300, 10));
+            place(twin, new DOMRect(30, 100, 300, 10));
+
+            expect(dataSource.findNear([table, twin], 316, 100)).toBe(table);
+            expect(dataSource.findNear([twin, table], 316, 100)).toBe(twin);
+        });
+
         it('of two takes the one whose badge is nearer, whichever comes first', () => {
             const formula = document.querySelector('math')!;
             styles.set(formula, { paddingRight: '0px' });
             place(table, new DOMRect(30, 100, 300, 10));
             place(formula, new DOMRect(30, 130, 290, 10));
 
-            expect(dataSource.findNear([table, table.cloneNode() as Element], 316, 100)).toBe(table);
             // The badges' middles are at (321, 90) and (311, 120).
             for (const contents of [[table, formula], [formula, table]]) {
                 expect(dataSource.findNear(contents, 316, 100)).toBe(table);
