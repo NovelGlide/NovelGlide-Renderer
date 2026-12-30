@@ -12,7 +12,6 @@ import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
 import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
 import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
-import { ReadingAidFuriganaRunEntity } from '../entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
 import type { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
@@ -53,14 +52,14 @@ import { ReadingAidSpacingModeEnum } from '../entities/ReadingAidSpacingModeEnum
 // highlight op — the overlay is shared with highlights.
 const MAX_READINGS_PER_PAGE = 2000;
 
-// Reading scale relative to the base glyph — mirrors ReadingAidAboveDrawDataSource's draw
-// scale so the extent budget below measures what the draw will actually paint.
+// Kana's scale relative to the base glyph, in horizontal and in vertical text — mirrors
+// ReadingAidAboveDrawDataSource's draw scale so the room counted below is for what the
+// draw will actually paint.
 const READING_SCALE = 0.55;
+const VERTICAL_READING_SCALE = 0.5;
 
-// The horizontal envelope (fraction of the token's width) that per-run reading
-// extents must stay inside — the same footprint today's whole-token reading
-// occupies after its 85% cap, so neighbouring tokens keep the same gap.
-const TOKEN_ENVELOPE = 0.85;
+// How far a kana reading may reach past its characters at each end, in em.
+const MAX_OVERHANG = 1;
 
 // Per-document overlay key prefix so reading entries never collide with
 // highlight / search keys in the shared overlayer `#map`.
@@ -73,7 +72,8 @@ const RIGHT_ROOT_CLASS = 'reader-reading-aid-zhuyin';
 // Vertical-rl only: a block-start (right) padding on the column host (html) that
 // insets the first column so its right-side reading clears foliate's page clip —
 // the column otherwise sits flush to the clip edge and the reading is cut off.
-// ~0.6em covers the reading's footprint past the glyph with a small buffer.
+// With half the space the 2.0 line height leaves, 0.5em, it covers the reading
+// (0.55em) and the room before it (`SHARED_VERTICAL_LINE_ROOM`).
 const VERTICAL_EDGE_RESERVE = '0.6em';
 
 /**
@@ -129,14 +129,13 @@ export class ReadingAidService {
     // before the end of. Weak, as above.
     private readonly _annotationByDoc = new WeakMap<Document, Promise<void>>();
 
-    // The readings last drawn on each document's page, so eviction can
-    // target only this section's readings (and the previous page's, on a
-    // page turn), and the read-aloud mark can be told where they are
-    // (`findAboveReadingBoxes`) and a tap on one told apart
-    // (`hasReadingAt`). Kept once they are taken off, until the
-    // document's next page replaces it: foliate's `remove` of a key it no
-    // longer holds does nothing, and a drawing taken off has no box. Weak:
-    // a document left behind by a chapter change is never cleared here.
+    // The readings of each document's page, set as their draw starts and
+    // filled by it: a draw whose record is no longer here isn't wanted any
+    // more. Eviction targets only this section's readings (and the previous
+    // page's, on a page turn), the read-aloud mark can be told where they are
+    // (`findAboveReadingBoxes`), and a tap on one is told apart
+    // (`hasReadingAt`). Weak: a document left behind by a chapter change is
+    // never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
 
     // A live restyle (font size, line height, justification): while suspended the
@@ -440,7 +439,9 @@ export class ReadingAidService {
         }
         this._clearDoc(doc, overlayer);
         this._pageKeyByDoc.set(doc, pageKey);
-        const annotation = this._annotateDocAsync(doc, overlayer)
+        const record = new ReadingAidPageDrawRecordEntity([], new Map());
+        this._drawRecordByDoc.set(doc, record);
+        const annotation = this._annotateDocAsync(doc, overlayer, record)
             .catch(() => this._reportAnnotateError());
         this._annotationByDoc.set(doc, annotation);
     }
@@ -632,7 +633,18 @@ export class ReadingAidService {
         this._drawRecordByDoc = new WeakMap();
     }
 
-    private async _annotateDocAsync(doc: Document, overlayer: Overlayer): Promise<void> {
+    /**
+     * Draws the readings of the page in view in [doc] and notes them in
+     * [record]. Draws nothing when [record] is no longer the document's once
+     * the tables are loaded: meanwhile the aid was turned off, the page was
+     * turned or its text was laid out again, and readings drawn now would
+     * belong to a page that is gone, with nothing left to take them off.
+     */
+    private async _annotateDocAsync(
+        doc: Document,
+        overlayer: Overlayer,
+        record: ReadingAidPageDrawRecordEntity,
+    ): Promise<void> {
         // The overlayer (the same layer highlights draw on) is passed in by the
         // caller so this works for any loaded slot, not only the active view.
         const writingMode = this._readingAidDocumentRepository.readWritingMode(doc);
@@ -642,15 +654,16 @@ export class ReadingAidService {
         // before the synchronous draw pass — no await inside the per-node loop.
         const nodes = this._collectVisibleTextNodes(doc);
         const isDrawnLate = await this._loadTablesAsync(nodes);
+        if (this._drawRecordByDoc.get(doc) !== record) {
+            return;
+        }
 
-        const ctx = new ReadingAidDrawContextEntity(
+        this._annotateTextNodes(nodes, new ReadingAidDrawContextEntity(
             overlayer,
             writingMode,
-            new ReadingAidPageDrawRecordEntity([], new Map()),
-        );
-        this._annotateTextNodes(nodes, ctx);
+            record,
+        ));
 
-        this._drawRecordByDoc.set(doc, ctx.record);
         for (const onReadingsAdded of this._readingsAddedListeners) {
             onReadingsAdded(doc);
         }
@@ -683,11 +696,14 @@ export class ReadingAidService {
      * overlay to ~one page (fast toggle / redraw / highlight ops), redrawn
      * on page turn by `redrawActivePage`. Only text the reader can see on
      * that page is annotated, judged on the layout of this pass: a
-     * reading beside hidden, transparent or clipped text floats alone.
+     * reading beside hidden, transparent or clipped text floats alone. Text
+     * the book gives a reading of its own keeps that one alone: the author's
+     * reading wins, and a second one would be drawn on top of it.
      */
     private _collectVisibleTextNodes(doc: Document): Text[] {
         return this._readingAidDocumentRepository.listTextNodes(doc)
             .filter((node) => this._foliateReaderRepository.isNodeOnCurrentPage(node)
+                && !this._bookTextDocumentRepository.isInRubyWithReading(node)
                 && this._bookTextDocumentRepository.isVisibleOnPage(node));
     }
 
@@ -802,36 +818,41 @@ export class ReadingAidService {
             return drawnSoFar;
         }
         const groups = this._findReadingGroups(notation, node.data);
+        const nodeReadings = groups.flatMap((group) => group.readings);
         let drawn = drawnSoFar;
-        for (const group of groups) {
-            drawn += this._drawGroup(node, group, notation, drawn, ctx);
+        for (const { readings } of groups) {
+            drawn += this._drawGroup(node, readings, nodeReadings, notation, drawn, ctx);
         }
         return drawn;
     }
 
     /**
-     * Draw one group. The page-cap BUDGET is per group, atomic: when its
-     * readings don't all fit under the cap the group draws nothing — a word
-     * annotated on its leading kanji only would read as a (wrong) furigana
-     * split. (A mid-group rect-less draw failure could theoretically still
-     * split a word, but a page-visible non-empty Han sub-span always yields a
-     * rect under foliate's laid-out columns — no realistic trigger.)
+     * Draw one group's [readings]; [nodeReadings] are all of [node]'s. The
+     * page-cap BUDGET is per group, atomic: when its readings don't all fit
+     * under the cap the group draws nothing — a word annotated on its
+     * leading kanji only would read as a (wrong) furigana split. (A mid-group
+     * rect-less draw failure could theoretically still split a word, but a
+     * page-visible non-empty Han sub-span always yields a rect under foliate's
+     * laid-out columns — no realistic trigger.)
      * Returns how many readings were drawn.
      */
     private _drawGroup(
         node: Text,
-        group: ReadingAidReadingGroupEntity,
+        readings: ReadingAidReadingEntity[],
+        nodeReadings: ReadingAidReadingEntity[],
         notation: ReadingAidNotationEnum,
         drawnSoFar: number,
         ctx: ReadingAidDrawContextEntity,
     ): number {
-        const readings = this._chooseReadings(node, group);
         if (drawnSoFar + readings.length > MAX_READINGS_PER_PAGE) {
             return 0;
         }
         let drawn = 0;
         for (const reading of readings) {
-            if (this._drawToken(node, reading, notation, drawnSoFar + drawn, ctx)) {
+            const overhang = notation === ReadingAidNotationEnum.Furigana
+                ? this._calculateOverhang(node, reading, nodeReadings, ctx)
+                : 0;
+            if (this._drawToken(node, reading, notation, overhang, drawnSoFar + drawn, ctx)) {
                 drawn += 1;
             }
         }
@@ -839,134 +860,57 @@ export class ReadingAidService {
     }
 
     /**
-     * What a group draws: its readings, or its whole reading. A Japanese word
-     * that splits (its readings do not cover the whole word's span) draws
-     * per-run mono-ruby when every run's reading extent fits the word's
-     * envelope, else the whole-word reading (incl. its over-wide condensation).
-     * Anything else draws its readings. The font-size probe only pays when a
-     * split actually exists to be budgeted.
+     * How far [reading] may reach past its characters at each end, in em,
+     * without running into the reading beside it (`_calculateRoomToward`). The
+     * shorter end counts for both, as the reading stays centred on its characters.
      */
-    private _chooseReadings(
+    private _calculateOverhang(
         node: Text,
-        group: ReadingAidReadingGroupEntity,
-    ): ReadingAidReadingEntity[] {
-        const whole = group.wholeReading;
-        if (whole === null || !this._isSplit(group.readings, whole)) {
-            return group.readings;
-        }
-        const runs = this._buildRuns(node.data, group.readings, whole);
-        const surface = node.data.slice(whole.start, whole.start + whole.length);
-        const baseFontSize = this._readingAidDocumentRepository.readTextStyle(node).fontSize;
-        const isFit = this._isEachRunWithinBudget(runs, surface, baseFontSize);
-        return isFit ? group.readings : [whole];
+        reading: ReadingAidReadingEntity,
+        nodeReadings: ReadingAidReadingEntity[],
+        ctx: ReadingAidDrawContextEntity,
+    ): number {
+        const scale = this._readKanaScale(ctx);
+        const index = nodeReadings.indexOf(reading);
+        const end = reading.start + reading.length;
+        const roomBefore = index === 0
+            ? this._readingAidDocumentRepository.findRoomBeside(node, reading.start, false)
+            : this._calculateRoomToward(node, nodeReadings[index - 1], reading.start, scale);
+        const roomAfter = index === nodeReadings.length - 1
+            ? this._readingAidDocumentRepository.findRoomBeside(node, end, true)
+            : this._calculateRoomToward(node, nodeReadings[index + 1], end, scale);
+        return Math.min(roomBefore, roomAfter, MAX_OVERHANG);
     }
 
     /**
-     * Whether [readings] are not the one reading that covers all of [whole]'s span.
-     * A group has at least one reading, all inside [whole]: a first reading as long
-     * as [whole] starts with it and leaves room for no other.
+     * The room in em from [edge], where a reading's characters end, to
+     * [neighbour]: the characters between that carry no reading, and what
+     * [neighbour] leaves free of its own characters. Where it reaches past them
+     * itself, what it needs is left to it, up to half of the characters between.
      */
-    private _isSplit(
-        readings: ReadingAidReadingEntity[],
-        whole: ReadingAidReadingEntity,
-    ): boolean {
-        return readings[0].length !== whole.length;
+    private _calculateRoomToward(
+        node: Text,
+        neighbour: ReadingAidReadingEntity,
+        edge: number,
+        scale: number,
+    ): number {
+        const end = neighbour.start + neighbour.length;
+        // One of the two is past the other, whichever side [neighbour] is on.
+        const gap = this._countWideCharacters(
+            node.data.slice(Math.min(end, edge), Math.max(neighbour.start, edge)),
+        );
+        const baseLength = this._countWideCharacters(node.data.slice(neighbour.start, end));
+        const free = (baseLength - neighbour.reading.length * scale) / 2;
+        return Math.max(gap / 2, gap + free);
     }
 
-    /**
-     * The runs of a word in text order: each reading's characters, cut from
-     * [text], carry the reading; the characters of [whole]'s span that no
-     * reading covers, before a reading, are kana runs, which carry none; what
-     * follows the last reading is no run (nothing after it needs its place).
-     */
-    private _buildRuns(
-        text: string,
-        readings: ReadingAidReadingEntity[],
-        whole: ReadingAidReadingEntity,
-    ): ReadingAidFuriganaRunEntity[] {
-        const runs: ReadingAidFuriganaRunEntity[] = [];
-        let cursor = whole.start;
-        for (const reading of readings) {
-            if (reading.start > cursor) {
-                runs.push(new ReadingAidFuriganaRunEntity(text.slice(cursor, reading.start), null));
-            }
-            runs.push(new ReadingAidFuriganaRunEntity(
-                text.slice(reading.start, reading.start + reading.length),
-                reading.reading,
-            ));
-            cursor = reading.start + reading.length;
-        }
-        return runs;
+    private _readKanaScale(ctx: ReadingAidDrawContextEntity): number {
+        return ctx.writingMode.startsWith('vertical') ? VERTICAL_READING_SCALE : READING_SCALE;
     }
 
-    /**
-     * Whether every reading extent — centered on its own run, kana overhang
-     * allowed — stays inside the token envelope without touching a sibling
-     * extent (else the group falls back). Widths come from the shared canvas
-     * proxy (the same ratio
-     * proxy the over-wide condensation uses); a failed measurement is treated
-     * as over-budget — conservative, never a guessed layout. The model is
-     * flow-axis-agnostic on purpose: CJK glyphs and kana advance ~1em on
-     * either axis, so the horizontal proxy's RATIOS bound vertical-rl
-     * extents too (the draw module owns the axis geometry).
-     */
-    private _isEachRunWithinBudget(
-        runs: ReadingAidFuriganaRunEntity[],
-        surface: string,
-        fontSizePx: number,
-    ): boolean {
-        if (fontSizePx <= 0) {
-            return false;
-        }
-        const tokenWidth = this._readingAidDrawingRepository
-            .measureReadingWidth(surface, fontSizePx);
-        if (tokenWidth <= 0) {
-            return false;
-        }
-
-        // Extent walk: the envelope is the central 85% of the token — the same
-        // footprint the condensed whole-token reading occupies today, so the
-        // inter-token reading gap is preserved.
-        const margin = (tokenWidth * (1 - TOKEN_ENVELOPE)) / 2;
-        let cursor = 0;
-        let previousEnd = Number.NEGATIVE_INFINITY;
-        for (const run of runs) {
-            const runWidth = this._readingAidDrawingRepository
-                .measureReadingWidth(run.text, fontSizePx);
-            if (run.reading) {
-                const readingWidth = this._readingAidDrawingRepository.measureReadingWidth(
-                    run.reading,
-                    fontSizePx * READING_SCALE,
-                );
-                const center = cursor + runWidth / 2;
-                const extentStart = center - readingWidth / 2;
-                const extentEnd = center + readingWidth / 2;
-                if (this._isExtentOutside(
-                    extentStart,
-                    extentEnd,
-                    margin,
-                    tokenWidth,
-                    previousEnd,
-                )) {
-                    return false;
-                }
-                previousEnd = extentEnd;
-            }
-            cursor += runWidth;
-        }
-        return true;
-    }
-
-    private _isExtentOutside(
-        extentStart: number,
-        extentEnd: number,
-        margin: number,
-        tokenWidth: number,
-        previousEnd: number,
-    ): boolean {
-        return extentStart < margin
-            || extentEnd > tokenWidth - margin
-            || extentStart < previousEnd;
+    /** How many characters of [text] are 1em wide: white space and ASCII are not. */
+    private _countWideCharacters(text: string): number {
+        return text.match(/[^\s!-~]/gu)?.length ?? 0;
     }
 
     /**
@@ -974,12 +918,13 @@ export class ReadingAidService {
      * Returns true when an overlay was added. The `Range` is read-only
      * (it selects characters; it never edits them) so CFIs are untouched.
      * The draw module is chosen by [notation]: zhuyin renders to the right,
-     * pinyin and furigana above.
+     * pinyin and furigana above, furigana up to [overhang] em past the span.
      */
     private _drawToken(
         node: Text,
         reading: ReadingAidReadingEntity,
         notation: ReadingAidNotationEnum,
+        overhang: number,
         index: number,
         ctx: ReadingAidDrawContextEntity,
     ): boolean {
@@ -1024,6 +969,8 @@ export class ReadingAidService {
             color: parentStyle.color,
             writingMode: ctx.writingMode,
             baseFontSize: fontSizePx,
+            overhang,
+            isEmphasized: parentStyle.isEmphasized,
         });
         ctx.record.keys.push(key);
         return true;

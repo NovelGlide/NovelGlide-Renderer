@@ -31,8 +31,4 @@ export class ReadingAidDrawingRepositoryImpl implements ReadingAidDrawingReposit
             letterSpacing,
         );
     }
-
-    measureReadingWidth(reading: string, fontSizePx: number): number {
-        return this._readingAidAboveDrawDataSource.measureReadingWidth(reading, fontSizePx);
-    }
 }

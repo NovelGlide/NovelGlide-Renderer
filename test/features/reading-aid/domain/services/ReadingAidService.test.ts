@@ -62,6 +62,7 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import {
     FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, ZHUYIN_FINDER_PATHS, ZHUYIN_TABLE_PATH,
 } from '../../../../support/FakeReadingDictionaries';
+import { ReadingAidTextStyleEntity } from '@src/features/reading-aid/domain/entities/ReadingAidTextStyleEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
 import { buildComputedStyle, buildRect, buildRectList, layOut, tearDownLayout, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeBox, FakePageBox } from '../../../../support/FakeLayout';
@@ -140,17 +141,9 @@ class FakeReadingAidReaderRepository {
 function buildReadingAidServiceOver(foliateReaderRepository: FakeReadingAidReaderRepository): ReadingAidService {
     return buildReadingAidService(foliateReaderRepository as never, flutterChannelDataSource as never);
 }
-// `measureReadingWidth` is canvas-backed (`ReadingAidAboveDrawDataSource.ts`); jsdom has
-// no canvas (`getContext('2d')` returns null — see the real-function override below), so the REAL
-// method always returns 0, which would make every mono-ruby budget check
-// short-circuit via `tokenWidth<=0` before ever exercising the extent walk.
-// A spy on only `measureReadingWidth` (rebuilt before every test, since each
-// `afterEach` restores all mocks) lets a case set a deterministic width
-// model; by default it returns nothing and calls no real code. The real
-// method is kept here, before any spy exists, for the case that wants it.
-// Nothing in this file calls the draw functions (`overlayer.add` is itself a
-// mock that never invokes its drawFn argument).
-const actualMeasureReadingWidth = ReadingAidAboveDrawDataSource.prototype.measureReadingWidth;
+// `measureReadingWidth` is canvas-backed (`ReadingAidAboveDrawDataSource.ts`), and jsdom has
+// no canvas. The spy (rebuilt before every test, since each `afterEach` restores all mocks)
+// lets a case set a width model; by default it measures nothing.
 let mockMeasureReadingWidth: jest.SpyInstance;
 
 beforeEach(() => {
@@ -1006,7 +999,7 @@ describe('ReadingAidService', () => {
         });
     });
 
-    // ── Per-run mono-ruby overlay — the extent-budget decision ───────────
+    // ── Per-run mono-ruby overlay ────────────────────────────────────────
     //
     // Harness note: two jsdom gaps block this path entirely unless worked
     // around, neither mentioned by the pre-existing describe blocks above
@@ -1014,9 +1007,7 @@ describe('ReadingAidService', () => {
     //   1. `document.implementation.createHTMLDocument(...)` always has
     //      `defaultView === null`, so `_readBaseFontSize` / `_drawToken`'s
     //      `doc.defaultView?.getComputedStyle(...)` is always `undefined`
-    //      and fontSizePx is always 0 — `_isEachRunWithinBudget` then always
-    //      returns null via its own `fontSizePx<=0` guard, before ever
-    //      reaching the extent walk. Fix: use the REAL global `document`
+    //      and fontSizePx is always 0. Fix: use the REAL global `document`
     //      (whose `defaultView === window`), not `createHTMLDocument`.
     //   2. jsdom's `Range` has no `getClientRects` method AT ALL (not even
     //      an empty-returning stub) — `_drawToken`'s
@@ -1026,8 +1017,7 @@ describe('ReadingAidService', () => {
     //      reached. Fix: patch `doc.createRange` so produced Ranges have a
     //      working `getClientRects` (mirrors `LookupService.test.ts`'s
     //      `patchRangeRect` for the same class of gap).
-    describe('per-run mono-ruby overlay — the extent-budget decision '
-        + '(equivalence partitioning + boundary analysis)', () => {
+    describe('per-run mono-ruby overlay', () => {
 
         /** Patch `doc`'s `createRange` so every produced `Range` has a
          * non-empty `getClientRects()` — see harness note (2) above. Only
@@ -1072,14 +1062,6 @@ describe('ReadingAidService', () => {
         }
 
         beforeEach(() => {
-            // Deterministic width model standing in for the canvas-measured
-            // real one: every character (kanji or kana) is exactly
-            // `fontSizePx` wide in its own font-size, so a reading's width
-            // is `charCount * fontSizePx`. Re-applied before every test in
-            // this block so the real-function override never leaks.
-            mockMeasureReadingWidth.mockImplementation(
-                (text: string, fontSizePx: number) => Array.from(text).length * fontSizePx,
-            );
             document.body.innerHTML = '';
             // jsdom's computed style has no default `overflow`; a browser
             // gives `visible`, which the visibility judgement reads.
@@ -1098,13 +1080,9 @@ describe('ReadingAidService', () => {
             jest.restoreAllMocks();
         });
 
-        it('a splittable JP token whose per-run reading extents '
-            + 'fit the envelope draws ONE overlay per kanji run — two '
+        it('a word of two kanji runs draws ONE overlay per run — two '
             + 'overlayer.add calls at distinct sub-offsets with distinct '
-            + 'keys, kana runs draw nothing (equivalence partitioning: '
-            + 'mono-ruby-eligible token; mutation pin: collapsing the '
-            + 'per-run loop back to a single whole-token add would drop '
-            + 'this to ONE call covering the whole surface)', async () => {
+            + 'keys, kana runs draw nothing', async () => {
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             const surface = '山川の花鳥';
             appendGlobalTextNode(surface);
@@ -1137,12 +1115,8 @@ describe('ReadingAidService', () => {
             expect((secondCall[3] as Record<string, unknown>).reading).toBe('てん');
         });
 
-        it('an unsplittable JP token (no kana anchor — 学校) '
-            + 'draws ONE overlay over the WHOLE token span with the '
-            + 'whole-word reading (equivalence partitioning: '
-            + 'alignFuriganaRuns returns a single group run for an '
-            + 'all-kanji surface, so `runs.length<=1` short-circuits '
-            + '_isEachRunWithinBudget before any width measurement)', async () => {
+        it('a word with no kana to split at (学校) draws ONE overlay over '
+            + 'the WHOLE word with the whole reading', async () => {
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
             const surface = '学校';
             appendGlobalTextNode(surface);
@@ -1166,73 +1140,33 @@ describe('ReadingAidService', () => {
             expect((options as Record<string, unknown>).reading).toBe('がっこう');
         });
 
-        it('a leading 1-char kanji run whose reading is wider '
-            + 'than its own envelope share (新しい, reading spans 3 kana '
-            + 'over a 1-char run) falls back to the whole-token GROUP draw '
-            + '— ONE overlayer.add over the whole surface (boundary '
-            + 'analysis: the first run sits at cursor 0, so its extent has '
-            + 'no left cushion beyond the token margin — mutation pin: '
-            + 'removing the `extentStart<margin` disjunct would instead '
-            + 'draw a per-run overlay here)', async () => {
+        it.each([
+            ['作った', '作っ', 'ツクッ', 'つく'],
+            ['新しい', '新しい', 'アタラシイ', 'あたら'],
+            ['聞きながら', '聞き', 'キキ', 'き'],
+            ['云いながら', '云い', 'イイ', 'い'],
+        ])('%s: the kana of a word is never in the reading, however long that of its kanji is', async (
+            text,
+            surface,
+            katakana,
+            reading,
+        ) => {
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-            const surface = '新しい';
-            appendGlobalTextNode(surface);
+            appendGlobalTextNode(text);
             patchRangeGetClientRects(document);
-
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
+                new ReadingAidKuromojiTokenEntity(surface, surface, katakana),
             ]));
-
             const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
+            buildReadingAidServiceOver(makeDrawableApi(document, overlayer));
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
 
-            expect(overlayer.add).toHaveBeenCalledTimes(1);
-            const [, range, , options] = overlayer.add.mock.calls[0];
-            expect((range as Range).startOffset).toBe(0);
-            expect((range as Range).endOffset).toBe(surface.length);
-            expect((options as Record<string, unknown>).reading).toBe('あたらしい');
-        });
-
-        it('two non-adjacent kanji runs whose reading extents '
-            + 'collide fall back to the whole-token GROUP draw even though '
-            + 'each run individually clears its own left AND right envelope '
-            + 'margin (equivalence partitioning: the `extentStart < '
-            + 'previousEnd` disjunct specifically — a synthetic '
-            + 'surface/reading pair engineered purely to hit this '
-            + 'width-budget boundary in isolation from the margin checks; '
-            + 'not a real dictionary pairing, since ReadingAidFuriganaAligner.ts '
-            + 'alignment correctness is covered by the shared corpus; mutation '
-            + 'pin: removing the `|| extentStart < previousEnd` disjunct '
-            + 'would flip this token to THREE per-run overlays)', async () => {
-            setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-            const surface = '桜梅桃の柿と栗蜜';
-            appendGlobalTextNode(surface);
-            patchRangeGetClientRects(document);
-
-            dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(
-                    surface,
-                    surface,
-                    'サノカキカキカキカキカトミ',
-                ),
-            ]));
-
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
-
-            setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
-            await new Promise<void>((r) => setTimeout(r, 0));
-
-            expect(overlayer.add).toHaveBeenCalledTimes(1);
-            const [, range, , options] = overlayer.add.mock.calls[0];
-            expect((range as Range).startOffset).toBe(0);
-            expect((range as Range).endOffset).toBe(surface.length);
-            expect((options as Record<string, unknown>).reading).toBe('さのかきかきかきかきかとみ');
+            const drawn = overlayer.add.mock.calls.map(([, range, , options]) => (
+                [(range as Range).startOffset, (range as Range).endOffset, options.reading]
+            ));
+            expect(drawn).toEqual([[0, 1, reading]]);
         });
 
         // Per-token atomic cap: a page that already holds 1999 / 1998 readings
@@ -1289,48 +1223,6 @@ describe('ReadingAidService', () => {
             expect(readings.slice(-2)).toEqual(['りく', 'てん']);
         });
 
-        it('1999 readings already on the page + a word whose run does not fit its envelope (新しい) → the whole reading is the one group of the word of 1 reading, so it draws up to the limit of 2000', async () => {
-            const surface = '新しい';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
-            dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
-            ]));
-            appendGlobalTextNode('字'.repeat(1999));
-            appendGlobalTextNode(surface);
-            patchRangeGetClientRects(document);
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
-
-            setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
-            await new Promise<void>((r) => setTimeout(r, 0));
-
-            const readings = overlayer.add.mock.calls.map((call) => call[3].reading);
-            expect(readings).toHaveLength(2000);
-            expect(readings[1999]).toBe('あたらしい');
-        });
-
-        it('2000 readings already on the page + a word whose run does not fit its envelope (新しい) → the word draws NOTHING (the page limit holds for the whole reading too)', async () => {
-            const surface = '新しい';
-            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
-            dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
-            ]));
-            appendGlobalTextNode('字'.repeat(2000));
-            appendGlobalTextNode(surface);
-            patchRangeGetClientRects(document);
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
-
-            setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' }));
-            await new Promise<void>((r) => setTimeout(r, 0));
-
-            const readings = overlayer.add.mock.calls.map((call) => call[3].reading);
-            expect(readings).toHaveLength(2000);
-            expect(readings).not.toContain('あたらしい');
-        });
-
         it('a page that already holds 2000 readings asks no Finder for the groups of the text nodes after it (the cap saves the work, not only the drawing)', async () => {
             dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
             appendGlobalTextNode('字'.repeat(2000));
@@ -1367,37 +1259,22 @@ describe('ReadingAidService', () => {
             expect(furiganaGroups).not.toHaveBeenCalled();
         });
 
-        it('when measureReadingWidth is unavailable (the REAL '
-            + 'production function — jsdom has no canvas, `getContext(\'2d\')` '
-            + 'returns null — NOT the deterministic mock used by the rest '
-            + 'of this block) the SAME splittable token that mono-splits in '
-            + 'the horizontal case instead falls back to the whole-token GROUP draw '
-            + '(error guessing: the `tokenWidth<=0` guard; locks the '
-            + 'conservative degradation — no canvas means no per-run split, '
-            + 'ever, regardless of how cleanly the surface would split)', async () => {
-            mockMeasureReadingWidth.mockImplementation(actualMeasureReadingWidth);
-
+        it.each([true, false])('whether the book marks the characters for emphasis (%s) reaches the drawing', async (isEmphasized) => {
+            jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'readTextStyle')
+                .mockReturnValue(new ReadingAidTextStyleEntity(16, 0, undefined, '', '', isEmphasized));
             setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-            const surface = '山川の花鳥';
-            appendGlobalTextNode(surface);
+            appendGlobalTextNode('学校');
             patchRangeGetClientRects(document);
-
             dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
+                new ReadingAidKuromojiTokenEntity('学校', '学校', 'ガッコウ'),
             ]));
-
             const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
+            buildReadingAidServiceOver(makeDrawableApi(document, overlayer));
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
             await new Promise<void>((r) => setTimeout(r, 0));
 
-            expect(overlayer.add).toHaveBeenCalledTimes(1);
-            const [, range, , options] = overlayer.add.mock.calls[0];
-            expect((range as Range).startOffset).toBe(0);
-            expect((range as Range).endOffset).toBe(surface.length);
-            expect((options as Record<string, unknown>).reading).toBe('りくのてん');
+            expect(overlayer.add.mock.calls.map((call) => call[3].isEmphasized)).toEqual([isEmphasized]);
         });
 
         it('a section document with no window: a reading is still drawn, with a base font size of 0', async () => {
@@ -1421,32 +1298,6 @@ describe('ReadingAidService', () => {
             const options = overlayer.add.mock.calls[0][3] as Record<string, unknown>;
             expect(options.reading).toBe('がっこう');
             expect(options.baseFontSize).toBe(0);
-        });
-
-        it.each([
-            ['16px', ['りく', 'てん'], 16],
-            ['0px', ['りくのてん'], 0],
-        ])('a word whose runs would fit its envelope, on text of font size %s, draws %j', async (_label, readings, fontSizePx) => {
-            // A width model that ignores the font size, so the runs fit at any size: only
-            // a size of 0 can keep the word from being split into its runs.
-            mockMeasureReadingWidth.mockImplementation(
-                (text: string) => Array.from(text).length * (['りく', 'てん'].includes(text) ? 8 : 16),
-            );
-            setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-            const surface = '山川の花鳥';
-            appendGlobalTextNode(surface, fontSizePx);
-            patchRangeGetClientRects(document);
-            dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                new ReadingAidKuromojiTokenEntity(surface, surface, 'リクノテン'),
-            ]));
-            const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = makeDrawableApi(document, overlayer);
-            buildReadingAidServiceOver(foliateReaderRepository);
-
-            setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
-            await new Promise<void>((r) => setTimeout(r, 0));
-
-            expect(overlayer.add.mock.calls.map((call) => call[3].reading)).toEqual(readings);
         });
 
         it('a run of a word that has no box on the page draws nothing and does not take a place: the next run is drawn as the first reading', async () => {
@@ -1506,27 +1357,10 @@ describe('ReadingAidService', () => {
 
         // ── Vertical writing mode (直書) ──────────────────────────────
         //
-        // The mono-ruby extent-budget decision (`_chooseReadings` /
-        // `_isEachRunWithinBudget`) is documented flow-axis-agnostic (the
-        // source comment above `_isEachRunWithinBudget`): CJK glyphs and kana
-        // advance ~1em on either axis, so the horizontal `measureReadingWidth`
-        // proxy's RATIOS are reused verbatim to bound vertical-rl extents —
-        // only the draw module (`ReadingAidAboveDrawDataSource`) consults
-        // `options.writingMode` to orient the SVG text; the budget decision
-        // itself never reads `ctx.writingMode` (confirmed by source read: no
-        // `_chooseReadings` / `_isEachRunWithinBudget` parameter or body
-        // reference to writing mode). This block drives the SAME
-        // surface/reading fixtures as the horizontal cases under
-        // `writing-mode: vertical-rl` (set on the real global
-        // `document.body`, mirroring harness note (1) above — `defaultView`
-        // must be real for `getComputedStyle` to resolve it) and asserts the
-        // split / fallback / atomic-cap decisions are IDENTICAL to the
-        // horizontal case, with `options.writingMode` threaded through to
-        // every draw call.
-        describe('vertical writing mode (直書) — the flow-axis-agnostic '
-            + 'extent-budget proxy makes the SAME split / fallback / cap '
-            + 'decisions as horizontal (equivalence partitioning + boundary '
-            + 'analysis)', () => {
+        // The same cases as above, under `writing-mode: vertical-rl` (set on the real global
+        // `document.body`, as in harness note (1) above): the same readings are drawn, and
+        // `options.writingMode` reaches every draw call.
+        describe('vertical writing mode (直書)', () => {
 
             afterEach(() => {
                 // Isolate from later tests in this file — nothing else in
@@ -1535,18 +1369,8 @@ describe('ReadingAidService', () => {
                 document.body.style.writingMode = '';
             });
 
-            it('a splittable JP token (山川の花鳥, same fixture as '
-                + 'the horizontal case) whose per-run reading extents fit the envelope '
-                + 'draws per-run overlays UNDER vertical-rl too — the same '
-                + 'two overlayer.add calls at the same sub-offsets, each '
-                + 'carrying options.writingMode === \'vertical-rl\' '
-                + '(equivalence partitioning: mono-ruby-eligible token on '
-                + 'the vertical axis; mutation pin: a branch on '
-                + 'ctx.writingMode in _isEachRunWithinBudget / _chooseReadings '
-                + 'that forces the group fallback under '
-                + 'vertical would collapse this to ONE add call — exactly '
-                + 'the "flow-axis-agnostic proxy silently assumes '
-                + 'horizontal" defect class this case exists to catch)', async () => {
+            it('a word of two kanji runs draws one overlay per run, each '
+                + 'carrying options.writingMode === \'vertical-rl\'', async () => {
                 document.body.style.writingMode = 'vertical-rl';
 
                 setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
@@ -1569,8 +1393,6 @@ describe('ReadingAidService', () => {
                 const [firstCall, secondCall] = overlayer.add.mock.calls;
                 expect(firstCall[0]).not.toBe(secondCall[0]);
 
-                // Same run boundaries + readings as the horizontal case —
-                // the proxy's ratios don't change with axis.
                 expect((firstCall[1] as Range).startOffset).toBe(0);
                 expect((firstCall[1] as Range).endOffset).toBe(2);
                 expect((firstCall[3] as Record<string, unknown>).reading).toBe('りく');
@@ -1578,51 +1400,13 @@ describe('ReadingAidService', () => {
                 expect((secondCall[1] as Range).endOffset).toBe(5);
                 expect((secondCall[3] as Record<string, unknown>).reading).toBe('てん');
 
-                // The vertical axis metadata threads through to the draw
-                // layer on EVERY per-run overlay — the budget decision
-                // itself never consults it.
                 expect((firstCall[3] as Record<string, unknown>).writingMode).toBe('vertical-rl');
                 expect((secondCall[3] as Record<string, unknown>).writingMode).toBe('vertical-rl');
             });
 
-            it('the over-wide leading-run token (新しい, same '
-                + 'fixture as the horizontal case) that falls back to the whole-token '
-                + 'GROUP draw under horizontal falls back IDENTICALLY under '
-                + 'vertical-rl — ONE overlayer.add over the whole surface, '
-                + 'carrying options.writingMode === \'vertical-rl\' '
-                + '(boundary analysis: the same extentStart<margin boundary '
-                + 'the horizontal case hits; mutation pin: removing the '
-                + '`extentStart < margin` disjunct would instead draw a '
-                + 'per-run overlay here on BOTH axes)', async () => {
-                document.body.style.writingMode = 'vertical-rl';
-
-                setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
-                const surface = '新しい';
-                appendGlobalTextNode(surface);
-                patchRangeGetClientRects(document);
-
-                dictionaries.serveKuromoji(jest.fn().mockReturnValue([
-                    new ReadingAidKuromojiTokenEntity(surface, surface, 'アタラシイ'),
-                ]));
-
-                const overlayer = makeMockOverlayer();
-                const foliateReaderRepository = makeDrawableApi(document, overlayer);
-                buildReadingAidServiceOver(foliateReaderRepository);
-
-                setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
-                await new Promise<void>((r) => setTimeout(r, 0));
-
-                expect(overlayer.add).toHaveBeenCalledTimes(1);
-                const [, range, , options] = overlayer.add.mock.calls[0];
-                expect((range as Range).startOffset).toBe(0);
-                expect((range as Range).endOffset).toBe(surface.length);
-                expect((options as Record<string, unknown>).reading).toBe('あたらしい');
-                expect((options as Record<string, unknown>).writingMode).toBe('vertical-rl');
-            });
-
             it('under vertical-rl, 1999 readings already on the page + a word of 2 readings '
                 + '> the page limit of 2000 → the word draws NOTHING — the same atomic all-or-nothing cap '
-                + 'as the horizontal case; the writing mode never enters the budget arithmetic '
+                + 'as the horizontal case; the writing mode never enters the count '
                 + '(boundary value analysis)', async () => {
                 document.body.style.writingMode = 'vertical-rl';
                 const surface = '山川の花鳥';
@@ -2955,6 +2739,16 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         return new FakeLoadedContent<unknown>(layOut(bodyHtml).doc, index, overlayer);
     }
 
+    function buildContentIn(
+        writingMode: string,
+        bodyHtml: string,
+        overlayer: SpyOverlayer,
+    ): FakeLoadedContent<unknown> {
+        const { doc } = layOut(bodyHtml, { [writingMode]: new FakeStyle({ writingMode }) });
+        doc.body.classList.add(writingMode);
+        return new FakeLoadedContent<unknown>(doc, 0, overlayer);
+    }
+
     /** The readings an overlayer was asked to draw, in order. */
     function listReadingsOf(overlayer: SpyOverlayer): string[] {
         return overlayer.add.mock.calls.map((call) => call[3].reading as string);
@@ -3268,13 +3062,7 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         });
     });
 
-    describe('a Japanese word the runs of which are measured', () => {
-        // The width model of the canvas stand-in: every character is as wide as the font size it is
-        // measured at, so a reading, measured at 0.55 of it, is 0.55 of a character wide.
-        function measureByCharacterCount(text: string, fontSizePx: number): number {
-            return Array.from(text).length * fontSizePx;
-        }
-
+    describe('a Japanese word', () => {
         /** A Japanese page of one text node holding [text], with kuromoji reading [surface] as [reading]. */
         async function drawWord(
             text: string,
@@ -3286,7 +3074,9 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
                 new ReadingAidKuromojiTokenEntity(surface, surface, reading),
             ]));
             const overlayer = makeMockOverlayer();
-            const foliateReaderRepository = buildReaderRepositoryOver([buildContent(`<p>${text}</p>`, overlayer)]);
+            const foliateReaderRepository = buildReaderRepositoryOver([
+                buildContentIn('horizontal-tb', `<p>${text}</p>`, overlayer),
+            ]);
             buildReadingAidServiceOver(foliateReaderRepository);
 
             setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
@@ -3294,103 +3084,84 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             return overlayer;
         }
 
-        it('the runs of a word fit: each kanji run is drawn under the key of its place on the page', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
-
+        it('each kanji run is drawn under the key of its place on the page', async () => {
             const overlayer = await drawWord('山川の花鳥', '山川の花鳥', 'リクノテン');
 
             expect(listReadingsOf(overlayer)).toEqual(['りく', 'てん']);
             expect(listKeysOf(overlayer)).toEqual(['reading:0', 'reading:1']);
         });
 
-        it('a word whose first reading starts where the word starts measures no empty run', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
+        it('a Chinese reading is given no room past its character', async () => {
+            const overlayer = makeMockOverlayer();
+            buildReadingAidServiceOver(buildReaderRepositoryOver([buildContent('<p>漢</p>', overlayer)]));
 
-            await drawWord('山川の花鳥', '山川の花鳥', 'リクノテン');
+            setReadingAid(new DartReadingAid({ enabled: true, language: 'chinese' }));
+            await settle();
 
-            const measuredTexts = mockMeasureReadingWidth.mock.calls.map(([text]) => text);
-            expect(measuredTexts).toContain('山川');
-            expect(measuredTexts).not.toContain('');
+            expect(overlayer.add.mock.calls.map((call) => call[3].overhang)).toEqual([0]);
         });
 
-        it('a word in the middle of a longer text node is measured by its own characters, not by the node\'s', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
-
-            const overlayer = await drawWord('山川の花鳥あああ', '山川の花鳥', 'リクノテン');
-
-            expect(listReadingsOf(overlayer)).toEqual(['りく', 'てん']);
-        });
-
-        it('the kana between two kanji runs takes its room: the second reading no longer fits and the whole word is read', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
-
-            const overlayer = await drawWord('山川の花鳥', '山川の花鳥', 'リノテンプ');
-
-            expect(listReadingsOf(overlayer)).toEqual(['りのてんぷ']);
-        });
-
-        it('text after the word in its node does not widen the word: the whole word is still read', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
-
-            const overlayer = await drawWord('山川の花鳥あ', '山川の花鳥', 'リノテンプ');
-
-            expect(listReadingsOf(overlayer)).toEqual(['りのてんぷ']);
-        });
-
-        it('a word one reading covers whole is drawn with that reading and no width is measured for it', async () => {
-            mockMeasureReadingWidth.mockImplementation(measureByCharacterCount);
-
-            const overlayer = await drawWord('学校', '学校', 'ガッコウ');
-
-            expect(listReadingsOf(overlayer)).toEqual(['がっこう']);
-            expect(mockMeasureReadingWidth).not.toHaveBeenCalled();
-        });
-
-        describe('against the envelope of the word', () => {
-            // A word 100 wide, its two kanji runs 24 and `thirdRunWidth` wide with a kana 12 wide
-            // between: the readings fit when each extent stays inside the central 85% of the word
-            // and clear of the extent before it. The widths are chosen so an extent ends exactly on
-            // the edge it is tested against.
-            const TOKEN_WIDTH = 100;
-            const MARGIN = (TOKEN_WIDTH * (1 - 0.85)) / 2;
-            const LIMIT = TOKEN_WIDTH - MARGIN;
-            const FIRST_RUN_CENTER = 12;
-            const AFTER_KANA = 24 + 12;
-
-            class ExtentCase {
-                constructor(
-                    readonly label: string,
-                    readonly secondRunWidth: number,
-                    readonly firstReadingWidth: number,
-                    readonly secondReadingWidth: number,
-                    readonly readings: string[],
-                ) {}
+        describe('how far a reading may reach past its characters', () => {
+            class Word {
+                constructor(readonly surface: string, readonly reading: string) {}
             }
 
-            const SPLIT = ['りく', 'てん'];
-            const WHOLE = ['りくのてん'];
+            /** The overhang each reading is drawn with, on a page holding [bodyHtml], read as [words]. */
+            async function drawOverhangs(
+                bodyHtml: string,
+                words: Word[],
+                writingMode: string = 'vertical-rl',
+            ): Promise<number[]> {
+                setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
+                dictionaries.serveKuromoji(jest.fn().mockReturnValue(
+                    words.map((word) => new ReadingAidKuromojiTokenEntity(word.surface, word.surface, word.reading)),
+                ));
+                const overlayer = makeMockOverlayer();
+                buildReadingAidServiceOver(buildReaderRepositoryOver([
+                    buildContentIn(writingMode, bodyHtml, overlayer),
+                ]));
+
+                setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));
+                await settle();
+                return overlayer.add.mock.calls.map((call) => call[3].overhang as number);
+            }
+
+            const KOKORO = new Word('志', 'ココロザシ');
+            const NO = new Word('の', 'ノ');
+
+            it('in horizontal text, beside a short one: less, as kana is bigger there', async () => {
+                const [overhang] = await drawOverhangs('<p>志火</p>', [KOKORO, new Word('火', 'ヒ')], 'horizontal-tb');
+
+                expect(overhang).toBeCloseTo(0.225);
+            });
 
             it.each([
-                new ExtentCase('starts exactly at the left edge of the envelope', 80, 2 * (FIRST_RUN_CENTER - MARGIN), 10, SPLIT),
-                new ExtentCase('ends exactly at the right edge of the envelope', 80, 8, 2 * (LIMIT - (AFTER_KANA + 40)), SPLIT),
-                new ExtentCase('ends just past the right edge of the envelope', 80, 8, 2 * (LIMIT - (AFTER_KANA + 40)) + 4, WHOLE),
-                new ExtentCase('starts exactly where the reading before it ends', 4, 8, 2 * (AFTER_KANA + 2 - (FIRST_RUN_CENTER + 4)), SPLIT),
-                new ExtentCase('starts just before where the reading before it ends', 4, 8, 2 * (AFTER_KANA + 2 - (FIRST_RUN_CENTER + 4)) + 2, WHOLE),
-            ])('a reading that %s', async (extentCase) => {
-                const widthByText = new Map<string, number>([
-                    ['山川の花鳥', TOKEN_WIDTH],
-                    ['山川', 24],
-                    ['の', 12],
-                    ['花鳥', extentCase.secondRunWidth],
-                    ['りく', extentCase.firstReadingWidth],
-                    ['てん', extentCase.secondReadingWidth],
-                ]);
-                mockMeasureReadingWidth.mockImplementation((text: string) => widthByText.get(text) ?? NaN);
-
-                const overlayer = await drawWord('山川の花鳥', '山川の花鳥', 'リクノテン');
-
-                expect(listReadingsOf(overlayer)).toEqual(extentCase.readings);
+                ['alone in its paragraph: one character at most', '<p>志</p>', [KOKORO], [1]],
+                ['one kana from another long one: half of it each, the free side not counting',
+                    '<p>志の志</p>', [KOKORO, NO, KOKORO], [0.5, 0.5]],
+                ['next to another long one: none', '<p>志志</p>', [KOKORO, KOKORO], [0, 0]],
+                ['next to a short one: the part of its characters that one leaves free',
+                    '<p>志火</p>', [KOKORO, new Word('火', 'ヒ')], [0.25, 0]],
+                ['right after a short one: the part of its characters that one leaves free',
+                    '<p>火志</p>', [new Word('火', 'ヒ'), KOKORO], [0, 0.25]],
+                ['one kana from a short one: the kana and what the short one leaves free, one character at most',
+                    '<p>志の火</p>', [KOKORO, NO, new Word('火', 'ヒ')], [1, 0.5]],
+                ['right after text the book reads itself: none',
+                    '<p><ruby>杜<rt>と</rt></ruby>志</p>', [KOKORO], [0]],
+                ['right before text the book reads itself: none',
+                    '<p>志<ruby>杜<rt>と</rt></ruby></p>', [KOKORO], [0]],
+                ['one kana before text the book reads itself: that kana',
+                    '<p>志の<ruby>杜<rt>と</rt></ruby></p>', [KOKORO, NO], [1]],
+                ['one kana after text the book reads itself: that kana',
+                    '<p><ruby>杜<rt>と</rt></ruby>の志</p>', [NO, KOKORO], [1]],
+                ['one kana from one a little long: what that one leaves of it',
+                    '<p>志の心</p>', [KOKORO, NO, new Word('心', 'ココロ')], [0.75, 0.5]],
+                ['a line break in the source from another long one: none',
+                    '<p>志\n        志</p>', [KOKORO, new Word('\n        ', ''), KOKORO], [0, 0]],
+            ])('%s', async (_, bodyHtml, words, overhangs) => {
+                expect(await drawOverhangs(bodyHtml, words)).toEqual(overhangs);
             });
         });
+
     });
 });
