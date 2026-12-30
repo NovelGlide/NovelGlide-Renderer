@@ -3110,13 +3110,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(broadcastColumnCount).toHaveBeenCalledWith(columnCountOfMode[code]);
         });
 
-        it('a new reader is already in "single": being sent it lays out nothing', () => {
-            setSpreadMode('single');
-
-            expect(broadcastColumnCount).not.toHaveBeenCalled();
-        });
-
         it('a mode it does not know is single: a reader already in single lays out nothing', () => {
+            setSpreadMode('single');
+            broadcastColumnCount.mockClear();
+
             setSpreadMode('triple');
 
             expect(broadcastColumnCount).not.toHaveBeenCalled();

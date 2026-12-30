@@ -14,6 +14,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
 8. **Column count:** foliate's `divisor = min(--_max-column-count-spread,
    ceil(containerWidth / --_max-inline-size))`, readable from the paginator's
    shadow `#top` via `getComputedStyle`. Below 720 px it is one column.
+   In vertical text the height takes the place of the width, and the columns
+   stand one above the other. The count is two until the page sets it, so
+   `ColumnLayoutService` applies the first mode the host sends, `single` too.
    `max-inline-size` is a CSS length and goes with its unit
    (`FoliateReaderRepositoryImpl.setMaxInlineSize` sends `720px`): the paginator
    uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
@@ -428,3 +431,17 @@ entry, give a new one the next number, and delete entries for code that's gone.
     break. It wraps `scrollToAnchor` too, so an anchor on such a page lands on
     the last page left. A right-to-left section keeps foliate's count, because foliate places
     its pages from the section's end by that same count, in private code.
+53. **A picture in a box longer than the page is cut at the page's edge.** On
+    the side pages follow one another (the height in vertical text, else the
+    width), foliate caps a picture to `100%` of the box around it, or to the
+    maximum the book gives it. Either may be longer than the page: a box of
+    `height: 100vh` or `width: 1500px`, a `max-width: 1100px`. The other side
+    has a cap in px. `FoliatePictureLimitDataSource` writes `min(100%, …)` on
+    the picture and on each box around it with a length of its own, before the
+    first layout; foliate keeps a maximum it finds, and a percentage needs no
+    work after a resize. It reads the book's lengths while the section's frame
+    is still hidden, where `auto` stays `auto`, and the maximums with the frame
+    shown for a moment, since `vh` is 0 in a hidden one. Left as they are: a
+    maximum in px inside a box sized by its content (a float, a table cell),
+    which would grow if a percentage took its place; tables; and a box that runs the
+    other way from the section.

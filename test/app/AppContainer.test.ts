@@ -52,6 +52,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'flutterLogDataSource',
     'foliateReaderRepository',
     'foliateStaleColumnizeDataSource',
+    'foliatePictureLimitDataSource',
     'foliateBlobDataSource',
     'foliateTrailingBlankPageDataSource',
     'bookTextDocumentRepository',

@@ -11,6 +11,7 @@ import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreload
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
+import type { FoliatePictureLimitDataSource } from '../data_sources/FoliatePictureLimitDataSource';
 import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
@@ -242,6 +243,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateBookEntryDataSource: FoliateBookEntryDataSource,
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
+        private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -680,6 +682,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._foliateFixedLayoutDataSource.addStylesheet(doc, bookLinkCss);
             } else {
                 this._normalizeSvgAspectRatio(doc);
+                this._foliatePictureLimitDataSource.limitPictures(doc);
             }
             this._documentLoadedListener?.onDocumentLoaded(doc);
         }
