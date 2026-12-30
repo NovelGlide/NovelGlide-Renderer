@@ -8,8 +8,7 @@ import { FakeLaidOutSize, FakeResizeObserver } from '../../../../support/FakeRes
  *
  * jsdom lays nothing out, so each test says where its elements stand along the
  * side pages follow one another, and a maximum written on one shortens its
- * box. A page is 1000 px here, 800 px of it between the gaps. What the limits
- * do to a real page was checked in Chromium and WebKitGTK.
+ * box. A page is 1000 px here, 800 px of it between the gaps.
  *
  * Techniques: decision table (which box is too long → what is written),
  * boundary values (a box as long as the page), state transition (a page that
@@ -36,12 +35,17 @@ let paginator: Paginator;
 let layOutNatively: jest.Mock<void, []>;
 
 function buildPaginator(sideProp: string): Paginator {
+    const target = new EventTarget();
     return Object.create(Paginator.prototype, {
         sideProp: { value: sideProp },
         size: { value: PAGE, writable: true },
         columnCount: { value: 1, writable: true },
         scrolled: { value: false, writable: true },
         getContents: { value: () => [{ index: 0, doc }], writable: true },
+        // An element made without its constructor takes no listener itself.
+        addEventListener: { value: target.addEventListener.bind(target) },
+        removeEventListener: { value: target.removeEventListener.bind(target) },
+        dispatchEvent: { value: target.dispatchEvent.bind(target) },
     }) as Paginator;
 }
 
@@ -246,21 +250,48 @@ describe('FoliatePictureLimitDataSource', () => {
     });
 
     describe('at a new layout', () => {
-        it('shows foliate what the book wrote, then limits again', () => {
+        it('shows foliate what the book wrote, then its own limits', () => {
             show('<img id="p" style="max-width: 90%; min-width: 10px !important">', {
                 p: { start: 100, length: 1500 },
             });
             dataSource.limitPictures(paginator);
-            let duringLayout = '';
+            const stylesInLayout: string[] = [];
             layOutNatively.mockImplementation(() => {
-                duringLayout = doc.getElementById('p')!.style.cssText;
+                stylesInLayout.push(doc.getElementById('p')!.style.cssText);
                 (paginator as { size: number }).size = 700;
             });
 
             paginator.render();
 
-            expect(duringLayout).toBe('max-width: 90%; min-width: 10px !important;');
+            expect(stylesInLayout).toEqual([
+                'max-width: 90%; min-width: 10px !important;',
+                'max-width: 500px !important; min-width: 0px !important;',
+            ]);
             expect(readStyle('p', 'max-width')).toBe('500px');
+        });
+
+        it('lays out once when no picture is cut', () => {
+            show('<img id="p">', { p: { start: 100, length: 700 } });
+
+            paginator.render();
+
+            expect(layOutNatively).toHaveBeenCalledTimes(1);
+        });
+
+        it('tells no place found without the limits', () => {
+            show('<img id="p">', { p: { start: 100, length: 1500 } });
+            dataSource.limitPictures(paginator);
+            const limitsWhenTold: string[] = [];
+            paginator.addEventListener('relocate', () => {
+                limitsWhenTold.push(readStyle('p', 'max-width'));
+            });
+            layOutNatively.mockImplementation(() => {
+                paginator.dispatchEvent(new Event('relocate'));
+            });
+
+            paginator.render();
+
+            expect(limitsWhenTold).toEqual(['800px']);
         });
 
         it('takes the limit off a picture that now fits', () => {
@@ -296,15 +327,13 @@ describe('FoliatePictureLimitDataSource', () => {
             expect(readStyle('p', 'max-width')).toBe('800px');
         });
 
-        it('leaves a section that is gone', () => {
+        it('lets go of a section that is gone', () => {
             show('<img id="p">', { p: { start: 100, length: 700 } });
             dataSource.watchPictures(paginator);
-            boxes.p.length = 1200;
-            Object.assign(paginator, { getContents: () => [] });
 
-            observers[0].reportSizeIn(doc, new FakeLaidOutSize(1, 1));
+            doc.defaultView!.dispatchEvent(new Event('pagehide'));
 
-            expect(readStyle('p', 'max-width')).toBe('');
+            expect(observers[0].disconnectCount).toBe(1);
         });
 
         it('watches no section without pictures', () => {

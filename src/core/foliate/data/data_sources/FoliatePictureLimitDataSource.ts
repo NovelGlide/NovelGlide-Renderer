@@ -5,9 +5,6 @@ import { FoliateColumnSpanEntity } from '../../domain/entities/FoliateColumnSpan
 /** What foliate itself holds to the page (`setImageSize` in `paginator.js`). */
 const PICTURE_SELECTOR = 'img, svg, video';
 
-/** How far, in px, a box may be off by rounding alone. */
-const TOLERANCE = 1;
-
 type UndoLimit = () => void;
 
 /**
@@ -36,30 +33,58 @@ export class FoliatePictureLimitDataSource {
         this._isInstalled = true;
 
         const renderNative = Paginator.prototype.render;
-        const removeLimits = this._removeLimits.bind(this);
-        const limitPictures = this.limitPictures.bind(this);
+        const layOut = this._layOut.bind(this);
         Paginator.prototype.render = function render(this: Paginator): void {
-            // foliate keeps a maximum it finds, so it must not find ours.
-            removeLimits(this.getContents()[0]?.doc);
-            renderNative.call(this);
-            limitPictures(this);
+            layOut(this, () => renderNative.call(this));
         };
+    }
+
+    /**
+     * Has foliate lay [paginator] out with [renderNative], and again when it
+     * takes limits: foliate counts the pages and goes to the reader's place
+     * within its layout, and does so again only if the body changes size, which
+     * limits put back as they were don't do.
+     */
+    private _layOut(paginator: Paginator, renderNative: () => void): void {
+        const doc = paginator.getContents()[0]?.doc;
+        const hadLimits = this._hasLimits(doc);
+        // foliate keeps a maximum it finds, so it must not find ours.
+        this._removeLimits(doc);
+        if (hadLimits) {
+            // The place in a layout without the limits is not where the reader is.
+            function onRelocate(e: Event): void {
+                e.stopImmediatePropagation();
+            }
+            paginator.addEventListener('relocate', onRelocate, { capture: true });
+            try {
+                renderNative();
+            } finally {
+                paginator.removeEventListener('relocate', onRelocate, { capture: true });
+            }
+        } else {
+            renderNative();
+        }
+        this.limitPictures(paginator);
+        if (hadLimits || this._hasLimits(doc)) {
+            renderNative();
+            // foliate takes the maximum off the body each time.
+            this.limitPictures(paginator);
+        }
     }
 
     /**
      * Limits the pictures of the section [paginator] has just laid out for the
      * first time, and again whenever its text changes size with no new layout,
-     * as it does with the font size.
+     * as it does with the font size, until the section is gone.
      */
     watchPictures(paginator: Paginator): void {
         this.limitPictures(paginator);
-        const body = paginator.getContents()[0]?.doc?.body;
-        if (body?.querySelector(PICTURE_SELECTOR)) {
-            new ResizeObserver(() => {
-                if (paginator.getContents()[0]?.doc?.body === body) {
-                    this.limitPictures(paginator);
-                }
-            }).observe(body);
+        const doc = paginator.getContents()[0]?.doc;
+        if (doc?.body?.querySelector(PICTURE_SELECTOR)) {
+            const observer = new ResizeObserver(() => this.limitPictures(paginator));
+            observer.observe(doc.body);
+            // Chromium reports a loop in every frame for one left on a page that is gone.
+            doc.defaultView!.addEventListener('pagehide', () => observer.disconnect(), { once: true });
         }
     }
 
@@ -74,7 +99,7 @@ export class FoliatePictureLimitDataSource {
             .filter((picture) => !picture.parentElement!.closest('svg')
                 && this._measure(paginator, picture)?.isCut);
         // From the body in, since a box is placed by the one it stands in, and
-        // all those as deep together, so the section is laid out once for each.
+        // all those as deep together, so each depth costs two layouts at most.
         const levels: Set<HTMLElement>[] = [];
         for (const picture of cutPictures) {
             const elements = [picture];
@@ -99,7 +124,7 @@ export class FoliatePictureLimitDataSource {
         const spans = elements.map((element) => this._measure(paginator, element));
         elements.forEach((element, i) => {
             const span = spans[i];
-            if (span !== null && span.length > span.roomLength + TOLERANCE) {
+            if (span?.isTooLong) {
                 this._writeLimit(paginator, element, span.roomLength);
             }
         });
@@ -202,6 +227,10 @@ export class FoliatePictureLimitDataSource {
         undoLimits.push(() => style.setProperty(name, oldValue, oldPriority));
         this._undoLimits.set(ownerDocument, undoLimits);
         style.setProperty(name, value, 'important');
+    }
+
+    private _hasLimits(doc: Document | undefined): boolean {
+        return doc !== undefined && this._undoLimits.has(doc);
     }
 
     /** Gives every element limited in [doc] back what it had, the last one written first. */

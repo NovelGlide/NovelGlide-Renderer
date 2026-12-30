@@ -405,7 +405,7 @@ describe('the foliate fork\'s Paginator', () => {
             Paginator.prototype.render = nativeRender;
         });
 
-        it('is limited after each layout foliate does, and free during it', async () => {
+        it('is free in the first layout and limited in the one foliate ends with', async () => {
             new FoliatePictureLimitDataSource().install();
             await paginator.goTo({ index: 0 });
             const [{ doc }] = paginator.getContents();
@@ -423,10 +423,9 @@ describe('the foliate fork\'s Paginator', () => {
             });
 
             paginator.render();
-            paginator.render();
 
             expect(picture.style.maxWidth).toBe('300px');
-            expect(minWidthsInLayout).toEqual(['', '']);
+            expect(minWidthsInLayout).toEqual(['', '0px']);
         });
     });
 

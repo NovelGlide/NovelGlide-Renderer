@@ -445,7 +445,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     after a section's first layout (`create-overlay`, before foliate goes to
     the place asked for), after each `Paginator.render`, and when the text
     changes size. The limits come off before foliate lays out again, or foliate
-    would keep them as the book's own maximum. foliate watches the body's size
-    and counts the pages again when a limit changes it. Left alone: what the
-    book moves over the edge with a negative margin, and a second picture
-    pushed past the edge by the one beside it.
+    would keep them as the book's own maximum. foliate counts the pages and
+    goes to the reader's place within `render`, and again when the body changes
+    size. Limits put back as they were change no size, so a section with limits
+    is laid out a second time with them in place, and the `relocate` of the
+    first layout is dropped. Left alone: what the book moves over the edge with
+    a negative margin, and a second picture pushed past the edge by the one
+    beside it.

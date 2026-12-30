@@ -1,3 +1,6 @@
+/** How far, in px, rounding alone may move an edge. */
+const TOLERANCE = 1;
+
 /**
  * Where a box stands along the side pages follow one another, in px from the
  * start of the section's first column. A column here is a whole one, with half
@@ -11,13 +14,13 @@ export class FoliateColumnSpanEntity {
         readonly columnGap: number,
     ) {}
 
-    get length(): number {
-        return this.end - this.start;
-    }
-
     /** The longest box that fits between the gaps of a column. */
     get roomLength(): number {
         return this.columnLength - this.columnGap;
+    }
+
+    get isTooLong(): boolean {
+        return this.end - this.start > this.roomLength + TOLERANCE;
     }
 
     /** Whether the edge of a column, so of a page, runs through the box. */
@@ -35,12 +38,11 @@ export class FoliateColumnSpanEntity {
         return this.end - this._lastColumn * this.columnLength - this.columnGap / 2;
     }
 
-    // One px is what rounding alone may move an edge.
     private get _firstColumn(): number {
-        return Math.floor((this.start + 1) / this.columnLength);
+        return Math.floor((this.start + TOLERANCE) / this.columnLength);
     }
 
     private get _lastColumn(): number {
-        return Math.floor((this.end - 1) / this.columnLength);
+        return Math.floor((this.end - TOLERANCE) / this.columnLength);
     }
 }
