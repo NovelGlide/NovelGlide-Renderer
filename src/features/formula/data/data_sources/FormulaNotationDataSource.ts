@@ -12,6 +12,18 @@ const PRESENTATION_SELECTOR = [
 /** The elements of Content MathML that a formula's meaning starts with. */
 const CONTENT_ELEMENTS = new Set(['apply', 'bind', 'ci', 'cn', 'csymbol', 'cerror', 'piecewise', 'set', 'list', 'vector', 'matrix', 'interval', 'lambda']);
 
+/** The elements that show nothing by themselves. */
+const BLANK_ELEMENTS = new Set(['mtd', 'mrow', 'mstyle', 'mspace']);
+
+/** The elements that hold a formula's one table without changing how it looks. */
+const WRAPPER_ELEMENTS = new Set(['math', 'mrow', 'mstyle', 'semantics']);
+
+/** What makes a table show its blank parts, or puts a cell over several columns. */
+const FIXED_TABLE_SELECTOR = [
+    '[frame]:not([frame="none"])', '[columnlines*="solid"]', '[columnlines*="dashed"]',
+    '[mathbackground]', '[columnspan]', '[rowspan]', '[style*="background"]',
+].join();
+
 /**
  * Writes what MathJax can't draw in a formula as something it can, looking as
  * the book means it. The columns of `mstack` and `mlongdiv` are
@@ -32,6 +44,64 @@ export class FormulaNotationDataSource {
             .forEach((table) => this._writeLabelsAsColumn(table));
         // MathJax knows no page, and would take a share of a width of its own.
         root.querySelectorAll('mtable[width$="%"]').forEach((table) => table.removeAttribute('width'));
+        this._trimBlankEnd(root);
+    }
+
+    /**
+     * Takes the blank columns off the end of a formula that is one table, and the
+     * space after its last one. TeX converters leave them where a label could go,
+     * and a formula too wide for the page would shrink to make room for them.
+     */
+    private _trimBlankEnd(root: Element): void {
+        const table = this._findWholeTable(root);
+        if (table?.parentElement!.querySelector(FIXED_TABLE_SELECTOR) !== null) {
+            return;
+        }
+        const rows = Array.from(table.children);
+        const columnCount = Math.max(0, ...rows.map((row) => this._countShownColumns(row)));
+        for (const row of rows) {
+            const cells = Array.from(row.children);
+            cells.slice(columnCount).forEach((cell) => cell.remove());
+            const last = cells[columnCount - 1];
+            // At the end of a cell that isn't set to the left, the space moves the row.
+            if (last !== undefined && (rows.length === 1 || this._isSetLeft(last))) {
+                this._trimSpace(last);
+            }
+        }
+    }
+
+    /** The one table [root] is, or null for any other formula. */
+    private _findWholeTable(root: Element): Element | null {
+        let element = root;
+        while (WRAPPER_ELEMENTS.has(element.localName) && element.childElementCount === 1) {
+            element = element.firstElementChild!;
+        }
+        return element.localName === 'mtable' ? element : null;
+    }
+
+    /** How many columns of [row] there are up to the last one that shows something. */
+    private _countShownColumns(row: Element): number {
+        return Array.from(row.children).reduce(
+            (count, cell, index) => (this._isBlank(cell) ? count : index + 1),
+            0,
+        );
+    }
+
+    private _isBlank(element: Element): boolean {
+        return element.textContent!.trim() === ''
+            && [element, ...Array.from(element.querySelectorAll('*'))]
+                .every(({ localName }) => BLANK_ELEMENTS.has(localName));
+    }
+
+    /** Whether what is in [cell] starts at its left, as it, its row or its table says. */
+    private _isSetLeft(cell: Element): boolean {
+        return cell.closest('[columnalign]')?.getAttribute('columnalign') === 'left';
+    }
+
+    private _trimSpace(cell: Element): void {
+        while (cell.lastElementChild?.localName === 'mspace') {
+            cell.lastElementChild.remove();
+        }
     }
 
     /** MathJax passes over `<![CDATA[…]]>`: its text as plain text. */
