@@ -33,15 +33,22 @@ export class WideContentMarkupDataSource {
     ) {}
 
     /**
-     * [content], drawn at [ratio] of its own size, as HTML; null when it is or
-     * holds a formula that couldn't be drawn, or holds a drawing around a picture,
-     * which the host can't draw. A picture whose bytes are gone is left out, as
+     * Whether [content] can be handed over whole: neither is it nor does it hold a
+     * formula that couldn't be drawn, or a drawing around a picture, which the host can't draw.
+     */
+    isReadable(content: Element): boolean {
+        return !content.matches(UNREADABLE_SELECTOR)
+            && content.querySelector(UNREADABLE_SELECTOR) === null
+            && !this._hasUndrawnFormula(content);
+    }
+
+    /**
+     * [content], drawn at [ratio] of its own size, as HTML; null when it isn't readable
+     * ({@link isReadable}). A picture whose bytes are gone is left out, as
      * the page shows none either.
      */
     async readMarkupAsync(content: Element, ratio: number): Promise<string | null> {
-        if (content.matches(UNREADABLE_SELECTOR)
-            || content.querySelector(UNREADABLE_SELECTOR) !== null
-            || this._hasUndrawnFormula(content)) {
+        if (!this.isReadable(content)) {
             return null;
         }
         // Made in a document no frame shows, so nothing in it loads or runs.

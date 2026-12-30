@@ -461,3 +461,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     only what is inside its side padding has to fit, but for a vertical book,
     where the whole box must stay on one page. An engine with no `style` object
     on MathML (an Android WebView before 109) leaves a wide formula as it is.
+    What is shrunk opens on a tap, and a badge at its top right corner says so
+    (`WideContentBadgeDataSource`). The badge is on foliate's overlayer, so foliate
+    draws it again after every layout; it takes the colour of the text, and the page
+    shows through its arrows, as a book may paint a light page in a dark theme. At the top of
+    a page there is no room above, and the frame would cut the badge off, so it moves
+    into the margin beside the content. The overlay takes no pointers, so the section
+    document listens for taps on a badge.

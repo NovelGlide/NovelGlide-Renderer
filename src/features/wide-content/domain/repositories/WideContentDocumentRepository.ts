@@ -1,3 +1,5 @@
+import type { Overlayer } from '@foliate/overlayer.js';
+
 import type { WideContentKindEnum } from '../entities/WideContentKindEnum';
 import type { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
@@ -21,7 +23,14 @@ export interface WideContentDocumentRepository {
      */
     listenLayout(doc: Document, listener: WideContentLayoutListener): void;
 
-    /** Tells [listener] of the pointers on every table and drawn formula of [doc]. */
+    /**
+     * Draws on [overlayer] a badge at the corner of everything in [doc] that a tap
+     * opens, in the colour its text has now, and takes the others away.
+     * The badges follow the layout, and one goes once its content isn't shrunk any more.
+     */
+    drawBadges(doc: Document, overlayer: Overlayer): void;
+
+    /** Tells [listener] of the pointers on every table, drawn formula and badge of [doc]. */
     listenTaps(doc: Document, listener: WideContentTapListener): void;
 
     /** How long [content] is now and how much of the page there is for it. */

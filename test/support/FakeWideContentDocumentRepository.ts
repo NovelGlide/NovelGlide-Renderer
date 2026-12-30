@@ -1,3 +1,5 @@
+import type { Overlayer } from '@foliate/overlayer.js';
+
 import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
 import type { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
 import { WideContentSizeEntity } from '@src/features/wide-content/domain/entities/WideContentSizeEntity';
@@ -66,6 +68,8 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
     readonly layoutListeners: WideContentLayoutListener[] = [];
 
     readonly listenTaps = jest.fn();
+
+    readonly drawBadges = jest.fn<void, [Document, Overlayer]>();
 
     readonly readMarkupAsync = jest.fn<Promise<string | null>, [Element]>();
 

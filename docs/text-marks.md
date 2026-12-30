@@ -9,7 +9,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`TextMarkStyleEnum`). A feature gives a layer, ranges and a style, never
   touches `CSS.highlights`, the overlayer or a class of its own.
   User highlights, search results, the reading aid and lookup still draw on
-  foliate's overlayer themselves.
+  foliate's overlayer themselves. So does the badge of a shrunk table or formula
+  (gotcha #52): it stands beside an element and marks no text.
 - `TextMarkStyleEnum` has two members: `Negative` (read-aloud) and `Outline`
   (the user highlight picked for editing, layer `PickedHighlight`), described
   at the end of this list. The negative is drawn one way

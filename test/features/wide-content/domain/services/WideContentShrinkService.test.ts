@@ -15,6 +15,7 @@ describe('WideContentShrinkService', () => {
     let isFixedLayout: boolean;
     let isLayoutSettling: boolean;
     let loadedDocuments: Document[];
+    let overlayer: object | undefined;
     let service: WideContentShrinkService;
     let repository: FakeWideContentDocumentRepository;
 
@@ -24,7 +25,7 @@ describe('WideContentShrinkService', () => {
         service = new WideContentShrinkService(repository, {
             isFixedLayoutDocument: () => isFixedLayout,
             get isLayoutSettling() { return isLayoutSettling; },
-            getAllLoadedContents: () => loadedDocuments.map((doc) => ({ doc })),
+            getAllLoadedContents: () => loadedDocuments.map((doc) => ({ doc, overlayer })),
             relayoutDocument,
         } as never);
         service.onSectionLaidOut(document);
@@ -40,7 +41,56 @@ describe('WideContentShrinkService', () => {
         isFixedLayout = false;
         isLayoutSettling = false;
         loadedDocuments = [document];
+        overlayer = undefined;
         relayoutDocument.mockClear();
+    });
+
+    describe('the badges of what is shrunk', () => {
+        const other = document.implementation.createHTMLDocument('');
+
+        it('are drawn once the section has its overlayer, after the pages are counted again', () => {
+            loadedDocuments = [other, document];
+            const table = new FakeWideTable(60);
+            layOut(table);
+            expect(repository.drawBadges).not.toHaveBeenCalled();
+
+            overlayer = {};
+            table.scaled = 200;
+            resize();
+
+            expect(repository.drawBadges.mock.calls).toEqual([[document, overlayer]]);
+            expect(relayoutDocument.mock.invocationCallOrder[0])
+                .toBeLessThan(repository.drawBadges.mock.invocationCallOrder[0]);
+        });
+
+        it('are drawn again when nothing was shrunk anew, as the text may have another colour', () => {
+            overlayer = {};
+            layOut(new FakeWideTable(60));
+            resize();
+
+            expect(repository.drawBadges).toHaveBeenCalledTimes(2);
+            expect(relayoutDocument).not.toHaveBeenCalled();
+        });
+
+        it('wait until the layout settles', () => {
+            overlayer = {};
+            isLayoutSettling = true;
+            layOut(new FakeWideTable(200));
+            expect(repository.drawBadges).not.toHaveBeenCalled();
+
+            isLayoutSettling = false;
+            service.handleLayoutSettled();
+
+            expect(repository.drawBadges).toHaveBeenCalledTimes(1);
+        });
+
+        it('are left out of a document the reader no longer has', () => {
+            overlayer = {};
+            loadedDocuments = [other];
+            layOut(new FakeWideTable(200));
+
+            expect(repository.drawBadges).not.toHaveBeenCalled();
+        });
     });
 
     it('a table the book makes wider than its text needs is narrowed to the page, at its own size', () => {
@@ -175,6 +225,7 @@ describe('WideContentShrinkService', () => {
         repository.available = 0;
         new WideContentShrinkService(repository, {
             isFixedLayoutDocument: () => false,
+            getAllLoadedContents: () => [],
             relayoutDocument,
         } as never).onSectionLaidOut(document);
         expect(repository.appliedRatios).toEqual([]);

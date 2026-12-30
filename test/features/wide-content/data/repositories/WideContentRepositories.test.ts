@@ -1,6 +1,9 @@
+import { Overlayer } from '@foliate/overlayer.js';
+
 import { WideContentHostRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentHostRepositoryImpl';
 import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
 import { WideContentDocumentRepositoryImpl } from '@src/features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentBadgeDataSource } from '@src/features/wide-content/data/data_sources/WideContentBadgeDataSource';
 import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
 import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
@@ -48,12 +51,20 @@ describe('WideContentDocumentRepositoryImpl', () => {
         return document.querySelector(selector)!;
     }
 
+    /** Draws [content] at half its size, in a box whose badge is at (82, 81), 18 px each way. */
+    function shrink(content: Element): void {
+        document.body.style.fontSize = '16px';
+        repository.applyRatios([new WideContentShrinkEntity(content, 0.5, 100)]);
+        content.getClientRects = () => [new DOMRect(0, 100, 100, 50)] as never;
+    }
+
     beforeEach(() => {
         layout = new WideContentLayoutDataSource();
         repository = new WideContentDocumentRepositoryImpl(
             layout,
             new WideContentStyleDataSource(layout),
             new WideContentMarkupDataSource(new FakeFoliateBlobDataSource(), new WideContentFormulaDataSource()),
+            new WideContentBadgeDataSource(),
         );
         document.body.innerHTML = '<table id="outer" style="font-size: 20px"><tr><td>text<a href="#x">link</a>'
             + '<table id="inner"></table></td></tr></table><p>text</p><table id="second"></table>';
@@ -63,6 +74,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
         jest.restoreAllMocks();
         document.getSelection()!.removeAllRanges();
         document.body.replaceChildren();
+        document.body.removeAttribute('style');
     });
 
     it('finds every table but the ones inside another', () => {
@@ -203,6 +215,75 @@ describe('WideContentDocumentRepositoryImpl', () => {
         });
     });
 
+    describe('drawBadges', () => {
+        let overlayer: Overlayer;
+
+        function countBadges(): number {
+            return overlayer.element.querySelectorAll('path').length;
+        }
+
+        beforeEach(() => {
+            overlayer = new Overlayer();
+            // jsdom lays nothing out.
+            Range.prototype.getClientRects = () => [] as never;
+        });
+
+        afterEach(() => {
+            Reflect.deleteProperty(Range.prototype, 'getClientRects');
+        });
+
+        it('puts one on each shrunk piece of content, and none on what has its own size', () => {
+            repository.drawBadges(document, overlayer);
+            expect(overlayer.element.childElementCount).toBe(0);
+
+            shrink(find('#second'));
+            repository.drawBadges(document, overlayer);
+            expect(countBadges()).toBe(1);
+
+            shrink(find('#outer'));
+            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer);
+            expect(countBadges()).toBe(2);
+
+            repository.restore([find('#second')]);
+            repository.drawBadges(document, overlayer);
+            expect(overlayer.element.childElementCount).toBe(1);
+        });
+
+        it('puts none on content the host can\'t show', () => {
+            find('#second').innerHTML = '<tr><td><math><mi>x</mi></math></td></tr>';
+            shrink(find('#second'));
+
+            repository.drawBadges(document, overlayer);
+
+            expect(countBadges()).toBe(0);
+        });
+
+        it('follows the layout, and goes when the content has its own size back', () => {
+            shrink(find('#second'));
+            repository.drawBadges(document, overlayer);
+
+            find('#second').getClientRects = () => [new DOMRect(0, 300, 100, 50)] as never;
+            overlayer.redraw();
+            expect(overlayer.element.querySelector('path')!.getAttribute('transform')).toBe('translate(82 281)');
+
+            repository.restore([find('#second')]);
+            overlayer.redraw();
+            expect(countBadges()).toBe(0);
+        });
+
+        it('is no part of what foliate hit-tests: its range is empty, right before the content', () => {
+            const add = jest.spyOn(overlayer, 'add');
+            shrink(find('#second'));
+
+            repository.drawBadges(document, overlayer);
+
+            const range = add.mock.calls[0][1] as Range;
+            expect(range.collapsed).toBe(true);
+            expect(range.startContainer.childNodes[range.startOffset]).toBe(find('#second'));
+        });
+    });
+
     describe('listenTaps', () => {
         const listener = {
             onContentPointerDown: jest.fn(),
@@ -231,6 +312,35 @@ describe('WideContentDocumentRepositoryImpl', () => {
             firePointer(find('p'), 'pointerdown', 10, 20, POINTER_FIELDS);
 
             expect(listener.onContentPointerDown).not.toHaveBeenCalled();
+        });
+
+        it('hears of a touch on the badge of a shrunk table, whatever is under it', () => {
+            shrink(find('#second'));
+            const at = new WideContentPointerEntity(7, true, 90, 90, 123);
+            const onPointerUp = jest.fn();
+            find('p').addEventListener('pointerup', onPointerUp);
+            listener.onContentPointerUp.mockReturnValue(true);
+
+            firePointer(find('p'), 'pointerdown', 90, 90, POINTER_FIELDS);
+            const up = firePointer(find('p'), 'pointerup', 90, 90, POINTER_FIELDS);
+
+            expect(listener.onContentPointerDown.mock.calls).toEqual([[at]]);
+            expect(listener.onContentPointerUp.mock.calls)
+                .toEqual([[new WideContentReleaseEntity(at, find('#second'), false, false)]]);
+            expect(up.defaultPrevented).toBe(true);
+            expect(onPointerUp).not.toHaveBeenCalled();
+        });
+
+        it('hears nothing where the badge would be of a table that is not shrunk, or beside one', () => {
+            find('#outer').getClientRects = () => [new DOMRect(0, 100, 100, 50)] as never;
+            firePointer(find('p'), 'pointerdown', 90, 90, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerup', 90, 90, POINTER_FIELDS);
+            shrink(find('#second'));
+            firePointer(find('p'), 'pointerdown', 70, 90, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerup', 70, 90, POINTER_FIELDS);
+
+            expect(listener.onContentPointerDown).not.toHaveBeenCalled();
+            expect(listener.onContentPointerUp).not.toHaveBeenCalled();
         });
 
         it('says when the finger was on a link', () => {
