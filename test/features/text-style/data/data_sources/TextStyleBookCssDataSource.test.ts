@@ -1,0 +1,106 @@
+import { TextStyleBookCssDataSource } from '@src/features/text-style/data/data_sources/TextStyleBookCssDataSource';
+
+/**
+ * `TextStyleBookCssDataSource`: each line height a book sets is repeated in the
+ * same rule as `--reader-book-line-height`, which `book-content.sass` multiplies.
+ */
+describe('TextStyleBookCssDataSource', () => {
+    const dataSource = new TextStyleBookCssDataSource();
+    let frame: HTMLIFrameElement;
+
+    beforeEach(() => {
+        frame = document.createElement('iframe');
+        document.body.append(frame);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        frame.remove();
+    });
+
+    /** A document with [css] in its head and [html] in its body. */
+    function createBookDocument(css: string, html: string = ''): Document {
+        const doc = frame.contentDocument!;
+        doc.head.innerHTML = `<style>${css}</style>`;
+        doc.body.innerHTML = html;
+        return doc;
+    }
+
+    function readFirstRule(doc: Document): CSSStyleDeclaration {
+        return (doc.styleSheets[0].cssRules[0] as CSSStyleRule).style;
+    }
+
+    it.each([
+        ['line-height: 1.8', '1.8em'],
+        ['line-height: 160%', '1.6em'],
+        ['line-height: 1.7em', '1.7em'],
+        ['line-height: normal', '1.5em'],
+        ['line-height: inherit', 'inherit'],
+        ['font-size: 14px; line-height: 21px', '1.5em'],
+        ['font-size: 12pt; line-height: 24px', '1.5em'],
+        ['font-size: 1.2em; line-height: 24px', 'calc(24px * var(--reader-font-scale))'],
+        ['line-height: 18pt', 'calc(24px * var(--reader-font-scale))'],
+        ['line-height: 1.5rem', 'calc(24px * var(--reader-font-scale))'],
+    ])('"%s" is repeated as %s', (declarations, expected) => {
+        const doc = createBookDocument(`p { ${declarations} }`);
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(readFirstRule(doc).getPropertyValue('--reader-book-line-height')).toBe(expected);
+    });
+
+    it('a rule with no line height, or one held in a variable of the book, gets nothing', () => {
+        const doc = createBookDocument('p { color: red } b { line-height: var(--x) }');
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(Array.from(doc.styleSheets[0].cssRules, (rule) => rule.cssText).join())
+            .not.toContain('--reader-book-line-height');
+    });
+
+    it('an important line height: the copy is important and the line height no longer is', () => {
+        const doc = createBookDocument('p { line-height: 1.4 !important }');
+
+        dataSource.exposeLineHeights(doc);
+
+        const style = readFirstRule(doc);
+        expect(style.getPropertyPriority('--reader-book-line-height')).toBe('important');
+        expect(style.getPropertyPriority('line-height')).toBe('');
+        expect(style.getPropertyValue('line-height')).toBe('1.4');
+    });
+
+    it('a rule inside a media query and a style attribute are repeated too', () => {
+        const doc = createBookDocument(
+            '@media screen { p { line-height: 1.7 } }', '<p style="line-height: 2.2">字</p>',
+        );
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(doc.styleSheets[0].cssRules[0].cssText).toContain('--reader-book-line-height: 1.7em');
+        expect(doc.querySelector('p')!.style.getPropertyValue('--reader-book-line-height')).toBe('2.2em');
+    });
+
+    it('the reader\'s own stylesheet is left alone', () => {
+        const doc = createBookDocument('body { font-size: var(--reader-font-size); line-height: 1.2 }');
+        // jsdom leaves a sheet's owner out.
+        Object.defineProperty(doc.styleSheets[0], 'ownerNode', { value: doc.querySelector('style') });
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(readFirstRule(doc).getPropertyValue('--reader-book-line-height')).toBe('');
+    });
+
+    it('a stylesheet that can\'t be read is warned of, and the others are still repeated', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const doc = createBookDocument('p { line-height: 1.8 }');
+        doc.head.insertAdjacentHTML('beforeend', '<style>p { line-height: 1.9 }</style>');
+        Object.defineProperty(doc.styleSheets[0], 'cssRules', {
+            get: () => { throw new DOMException('no access', 'SecurityError'); },
+        });
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(doc.styleSheets[1].cssRules[0].cssText).toContain('--reader-book-line-height: 1.9em');
+    });
+});

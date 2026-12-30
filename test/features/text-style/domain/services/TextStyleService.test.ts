@@ -1,3 +1,4 @@
+import { TextStyleBookCssDataSource } from '@src/features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
@@ -12,7 +13,7 @@ import { FakeBookSection } from '../../../../support/FakeBookSection';
 import { FakeEmptyBook } from '../../../../support/FakeFoliateViewElement';
 
 /**
- * `TextStyleService`: Flutter's `setFontColor`, `setFontSize`, `setLineHeight`
+ * `TextStyleService`: Flutter's `setFontColor`, `setFontSize`, `setLineHeightScale`
  * and `setJustified` routes. Written from the service's design: it owns the reader's font size, line height, font colour and
  * justification, writes them on the root of every loaded document and of each
  * document as it loads, and asks the reading aid to redraw its readings after a
@@ -42,11 +43,11 @@ describe('TextStyleService', () => {
         return doc.documentElement.style.getPropertyValue(name);
     }
 
-    it('registers setFontColor, setFontSize, setLineHeight and setJustified, and no other route', () => {
+    it('registers setFontColor, setFontSize, setLineHeightScale and setJustified, and no other route', () => {
         const channel = new FakeFlutterChannelDataSource();
 
         new TextStyleService(
-            new TextStyleDocumentRepositoryImpl(),
+            new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()),
             new TextStyleHostRepositoryImpl(channel),
             page.graph.foliateReaderRepository,
             page.graph.readingAidService,
@@ -54,11 +55,11 @@ describe('TextStyleService', () => {
         );
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
-            .toEqual(['setFontColor', 'setFontSize', 'setJustified', 'setLineHeight']);
+            .toEqual(['setFontColor', 'setFontSize', 'setJustified', 'setLineHeightScale']);
     });
 
     it.each([
-        ['setFontColor', 12], ['setFontSize', '21'], ['setLineHeight', null], ['setJustified', 'true'],
+        ['setFontColor', 12], ['setFontSize', '21'], ['setLineHeightScale', null], ['setJustified', 'true'],
     ])('a malformed %s (%p) is warned of and changes no document', (route, payload) => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         const doc = page.createSectionDocument();
@@ -73,7 +74,7 @@ describe('TextStyleService', () => {
 
     it.each([
         ['setFontSize', '--reader-font-size', '21px', (): void => page.graph.flutter.sendSetFontSize(21)],
-        ['setLineHeight', '--reader-line-height', '1.9', (): void => page.graph.flutter.sendSetLineHeight(1.9)],
+        ['setLineHeightScale', '--reader-line-scale', '1.9', (): void => page.graph.flutter.sendSetLineHeightScale(1.9)],
         ['setFontColor', '--reader-font-color', FONT_COLOR, (): void => page.graph.flutter.sendSetFontColor(FONT_COLOR)],
     ])('%s puts %s: %s on the root of every loaded document', (_name, variable, value, change) => {
         const docs = [page.createSectionDocument(), page.createSectionDocument()];
@@ -188,7 +189,7 @@ describe('TextStyleService', () => {
     it('a document whose frame is already gone keeps the readings in place', () => {
         const doc = document.implementation.createHTMLDocument();
 
-        new TextStyleDocumentRepositoryImpl().writeRubyOffset(doc);
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()).writeRubyOffset(doc);
 
         expect(readRootVariable(doc, '--reader-ruby-offset')).toBe('0px');
         expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(false);
@@ -211,14 +212,14 @@ describe('TextStyleService', () => {
     it('a document that loads after a change takes the reader\'s values before its first layout', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.graph.flutter.sendSetFontSize(21);
-        page.graph.flutter.sendSetLineHeight(1.9);
+        page.graph.flutter.sendSetLineHeightScale(1.9);
         page.graph.flutter.sendSetFontColor(FONT_COLOR);
         const doc = page.createSectionDocument();
 
         page.loadSectionIn(page.views[1], doc);
 
         expect(readRootVariable(doc, '--reader-font-size')).toBe('21px');
-        expect(readRootVariable(doc, '--reader-line-height')).toBe('1.9');
+        expect(readRootVariable(doc, '--reader-line-scale')).toBe('1.9');
         expect(readRootVariable(doc, '--reader-font-color')).toBe(FONT_COLOR);
     });
 
@@ -252,16 +253,48 @@ describe('TextStyleService', () => {
         expect(page.listSentOf('layoutSettled')).toHaveLength(0);
     });
 
-    it('starts from 16px, line height 1.5 and the colour "unset"', async () => {
+    it('starts from 16px, the book\'s line height and the colour "unset"', async () => {
         await page.graph.flutter.sendMainAsync({});
         const doc = page.createSectionDocument();
 
         page.loadSectionIn(page.views[1], doc);
 
         expect(readRootVariable(doc, '--reader-font-size')).toBe('16px');
-        expect(readRootVariable(doc, '--reader-line-height')).toBe('1.5');
+        expect(readRootVariable(doc, '--reader-line-scale')).toBe('1');
         expect(readRootVariable(doc, '--reader-font-color')).toBe('unset');
     });
+
+    it('tells Flutter the least line height scale of the section in view, once until it changes', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const plain = page.createSectionDocument();
+        const withReadings = page.createSectionDocument();
+        withReadings.body.innerHTML = '<p><ruby>字<rt>じ</rt></ruby></p>';
+
+        page.loadSectionInView(plain);
+        page.loadSectionInView(plain);
+        page.loadSectionInView(withReadings);
+        page.loadSectionInView(plain);
+
+        expect(page.listSentOf('setMinLineHeightScale')).toEqual([
+            ['setMinLineHeightScale', { minLineHeightScale: 0.7 }],
+            ['setMinLineHeightScale', { minLineHeightScale: 1 }],
+            ['setMinLineHeightScale', { minLineHeightScale: 0.7 }],
+        ]);
+    });
+
+    it.each(['reader-reading-aid', 'reader-reading-aid-zhuyin'])(
+        'once the room for the reading aid (%s) settled, the least is the book\'s line height', async (className) => {
+            await page.graph.flutter.sendMainAsync({});
+            const doc = page.createSectionDocument();
+            page.loadSectionInView(doc);
+            doc.documentElement.classList.add(className);
+
+            page.graph.textStyleService.handleLayoutSettled();
+
+            expect(page.listSentOf('setMinLineHeightScale').at(-1))
+                .toEqual(['setMinLineHeightScale', { minLineHeightScale: 1 }]);
+        },
+    );
 
     it('a document that loads takes the justified class when Flutter turned it on', async () => {
         await page.graph.flutter.sendMainAsync({});
@@ -309,7 +342,7 @@ describe('TextStyleService', () => {
 
     it.each([
         ['setFontSize', (): void => page.graph.flutter.sendSetFontSize(23)],
-        ['setLineHeight', (): void => page.graph.flutter.sendSetLineHeight(2.2)],
+        ['setLineHeightScale', (): void => page.graph.flutter.sendSetLineHeightScale(2.2)],
         ['setJustified', (): void => page.graph.flutter.sendSetJustified(true)],
     ])('%s lays the page out again: layoutSettled is sent once it settles', async (_name, change) => {
         change();
@@ -320,7 +353,7 @@ describe('TextStyleService', () => {
 
     it.each([
         ['setFontSize', (): void => page.graph.flutter.sendSetFontSize(23)],
-        ['setLineHeight', (): void => page.graph.flutter.sendSetLineHeight(2.2)],
+        ['setLineHeightScale', (): void => page.graph.flutter.sendSetLineHeightScale(2.2)],
         ['setJustified', (): void => page.graph.flutter.sendSetJustified(true)],
     ])('%s moves the characters: the readings are dropped at once, and drawn again once it settles', async (_name, change) => {
         const drop = jest.spyOn(page.graph.readingAidService, 'handleBaseStyleChanging');
@@ -348,7 +381,7 @@ describe('TextStyleService', () => {
 
     it.each([
         ['font size', (): void => page.graph.flutter.sendSetFontSize(16)],
-        ['line height', (): void => page.graph.flutter.sendSetLineHeight(1.5)],
+        ['line height', (): void => page.graph.flutter.sendSetLineHeightScale(1)],
         ['justification', (): void => page.graph.flutter.sendSetJustified(false)],
     ])('a %s the reader already has changes nothing', async (_name, change) => {
         const doc = page.createSectionDocument();

@@ -6,6 +6,15 @@ export interface TextStyleDocumentRepository {
     /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
+    /**
+     * Has `book-content.sass` read the line heights the book sets in [doc], which
+     * the reader's is a multiple of. Call it once, when [doc] loads.
+     */
+    exposeBookLineHeights(doc: Document): void;
+
+    /** Whether the lines of [doc] keep room for readings, and can stand no closer than that. */
+    needsReadingRoom(doc: Document): boolean;
+
     /** Whether the book writes readings of its own anywhere in [doc]; a blank one is none. */
     hasRubyReadings(doc: Document): boolean;
 

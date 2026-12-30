@@ -31,10 +31,23 @@ html
   -webkit-text-size-adjust: 100% !important
   text-size-adjust: 100% !important
 
+// The line height the book gives an element, in em so that each element inside takes
+// it by its own size. TextStyleBookCssDataSource repeats the book's own under this
+// name; this is the reader's, for a book that sets none, and any rule outweighs it.
+// `--reader-font-scale` is the reader's font size over the browser's 16px, written on
+// the root; a line height the book sets in px grows by it.
+:where(html)
+  --reader-book-line-height: 1.5em
+  --reader-font-scale: 1
+
+// The reader's line height is a multiple of the book's.
+body,
+body *
+  line-height: calc(var(--reader-book-line-height) * var(--reader-line-scale)) !important
+
 body
   color: var(--reader-font-color) !important
   font-size: var(--reader-font-size) !important
-  line-height: var(--reader-line-height) !important
   // foliate leaves inline boxes out of WebKit's line boxes, from the root down;
   // this is WebKit's own initial value again (gotcha #52).
   -webkit-line-box-contain: block inline replaced !important
@@ -46,6 +59,11 @@ body
 html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin):not(.reader-ruby) body
   -webkit-line-box-contain: block glyphs replaced !important
 
+// The line height where readings need room: the book's, but no less than $floor, and
+// never closer than that, whatever the reader sets.
+=line-height-floor($floor)
+  line-height: calc(max(var(--reader-book-line-height), #{$floor}) * max(var(--reader-line-scale), 1)) !important
+
 // The room zhuyin takes beside a character, in em.
 $zhuyin-spacing: 0.65
 
@@ -55,8 +73,9 @@ $zhuyin-spacing: 0.65
 html.reader-reading-aid-zhuyin
   --reader-zhuyin-character-scale: #{1 + $zhuyin-spacing}
 
-html.reader-reading-aid-zhuyin body
-  line-height: max(var(--reader-line-height), 1.8) !important
+html.reader-reading-aid-zhuyin body,
+html.reader-reading-aid-zhuyin body *
+  +line-height-floor(1.8em)
 
 html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
@@ -66,13 +85,13 @@ html.reader-reading-aid-zhuyin body *
 // while ReadingAidService sets its class (pinyin, furigana) nor the ones the book
 // writes, where TextStyleService sets `reader-ruby`. Every line of the document has
 // the room instead, with a reading or without, so the lines stand the same distance
-// apart. A larger line height of the reader's own still wins. Zhuyin beside the text
+// apart. A larger line height of the book's own still wins. Zhuyin beside the text
 // needs less (above), which the book's own readings raise.
 html.reader-reading-aid body,
 html.reader-reading-aid body *,
 html.reader-ruby body,
 html.reader-ruby body *
-  line-height: max(var(--reader-line-height), 2.0) !important
+  +line-height-floor(2em)
 
 // In vertical text the readings also stand aside by `--reader-ruby-offset`
 // (below), so the lines stand as much farther apart.
@@ -80,7 +99,7 @@ html.reader-reading-aid.reader-ruby-offset body,
 html.reader-reading-aid.reader-ruby-offset body *,
 html.reader-ruby.reader-ruby-offset body,
 html.reader-ruby.reader-ruby-offset body *
-  line-height: max(var(--reader-line-height) * 1em, 2em + var(--reader-ruby-offset)) !important
+  +line-height-floor("2em + var(--reader-ruby-offset)")
 
 rt
   font-size: 0.5em
@@ -114,8 +133,8 @@ html.reader-ruby.reader-ruby body rt
 // `--reader-ruby-shift` is the same distance less what the font's own box already
 // adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. That
 // part is in em, so each `rt` takes it by its own size. The whole is below 0 where the
-// box adds more than the distance, as a thick box does where that distance is 0. Without it a thick box puts the readings of a page's first line
-// past the page's edge.
+// box adds more than the distance, as a thick box does where that distance is 0.
+// Without it a thick box puts the readings of a page's first line past the page's edge.
 html.reader-ruby.reader-ruby-offset body rt
   margin-right: -2em
   padding-left: max(0em, var(--reader-ruby-shift))

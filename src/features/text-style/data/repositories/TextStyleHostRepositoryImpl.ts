@@ -3,7 +3,8 @@ import type { TextStyleHostRepository } from '../../domain/repositories/TextStyl
 import { TextStyleFontColorDto } from '../data_transfer_objects/TextStyleFontColorDto';
 import { TextStyleFontSizeDto } from '../data_transfer_objects/TextStyleFontSizeDto';
 import { TextStyleJustifiedDto } from '../data_transfer_objects/TextStyleJustifiedDto';
-import { TextStyleLineHeightDto } from '../data_transfer_objects/TextStyleLineHeightDto';
+import { TextStyleMinLineHeightScaleDto } from '../data_transfer_objects/TextStyleMinLineHeightScaleDto';
+import { TextStyleLineHeightScaleDto } from '../data_transfer_objects/TextStyleLineHeightScaleDto';
 
 /** The text style's routes on Flutter's channel. */
 export class TextStyleHostRepositoryImpl implements TextStyleHostRepository {
@@ -25,11 +26,11 @@ export class TextStyleHostRepositoryImpl implements TextStyleHostRepository {
         );
     }
 
-    listenLineHeight(onLineHeight: (lineHeight: number) => void): void {
+    listenLineHeightScale(onLineHeightScale: (lineHeightScale: number) => void): void {
         this._flutterChannelDataSource.registerParsed(
-            'setLineHeight',
-            (data) => TextStyleLineHeightDto.parse(data),
-            (message) => onLineHeight(message.lineHeight),
+            'setLineHeightScale',
+            (data) => TextStyleLineHeightScaleDto.parse(data),
+            (message) => onLineHeightScale(message.lineHeightScale),
         );
     }
 
@@ -38,6 +39,12 @@ export class TextStyleHostRepositoryImpl implements TextStyleHostRepository {
             'setJustified',
             (data) => TextStyleJustifiedDto.parse(data),
             (message) => onJustified(message.isJustified),
+        );
+    }
+
+    sendMinLineHeightScale(minLineHeightScale: number): void {
+        this._flutterChannelDataSource.send(
+            'setMinLineHeightScale', new TextStyleMinLineHeightScaleDto(minLineHeightScale),
         );
     }
 }

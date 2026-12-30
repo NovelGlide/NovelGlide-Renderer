@@ -133,7 +133,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   safe.
 - Every rule for the book's own documents lives in `src/sass/book-content.sass`,
   but for a pressed link's, which are in `book-link.sass` (gotcha #49);
-  no code builds a rule. `main.sass` styles only the outer page and cannot
+  no code builds a rule. `TextStyleBookCssDataSource` adds one variable to the book's
+  own rules ("Line height" below). `main.sass` styles only the outer page and cannot
   reach the section iframes, so webpack hands both files over as CSS text
   (`asset/source`, kept out of `main.css`). Their text never changes:
   `FoliateReaderRepositoryImpl` hands it to foliate once, through
@@ -141,9 +142,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   later. What changes is a variable on each document's root, as an inline
   style, with no fallback in the rules: `TextStyleService` writes (through
   `TextStyleDocumentRepository`)
-  `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
-  and `--reader-font-color`, with the class `reader-close-lines` for a line
-  height below 1.3 (gotcha #52), on every loaded
+  `--reader-font-size` (e.g. `21px`), `--reader-font-scale` (that size
+  over the browser's 16px), `--reader-line-scale` (e.g. `1.2`),
+  and `--reader-font-color`, with the class `reader-close-lines` where that makes the
+  body's line height less than 1.3 (gotcha #52), on every loaded
   document when one changes and on a document when it loads, before its
   first layout, `--reader-ruby-offset` once, when the document loads, and
   `--reader-ruby-shift` once it is laid out, when its fonts are in and when a new
@@ -153,6 +155,17 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view.
+- Line height: the reader sets a multiple of the book's own line height (1 is the
+  book's), so a rule has to read what the book set. When a document loads,
+  `TextStyleBookCssDataSource.exposeLineHeights` repeats each `line-height` of the book's
+  stylesheets and `style` attributes in the same rule as `--reader-book-line-height`,
+  in em, so it follows the book's own cascade; one in px goes by the font size of its
+  rule, or grows with the reader's. A book that sets none has 1.5.
+  `book-content.sass` multiplies it on `body` and every element in it. In a document
+  with readings the book's counts as at least the room they need, and a multiple below
+  1 as 1, so there the slider starts at 1: `TextStyleService` sends the host the least
+  one that does anything (`setMinLineHeightScale`, 0.7 or 1) when it changes with the
+  section in view or with the reading aid.
 - In vertical text a highlight's underline and squiggly line run on the right
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
@@ -160,7 +173,7 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose
   root class is `reader-ruby-offset`. Neither takes room of its own: in a document with
   readings, drawn (`reader-reading-aid`) or the book's (`reader-ruby`), every line is at
-  least twice its characters high, and one offset more in vertical text, so all lines
+  least twice its characters high (more where the book or the reader sets more), and one offset more in vertical text, so all lines
   stand the same distance apart. In vertical text the readings of a page's first line
   would then reach past the page's edge, so the text moves back by half the offset;
   while the reading aid is on, `ReadingAidService` insets the page instead. Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the

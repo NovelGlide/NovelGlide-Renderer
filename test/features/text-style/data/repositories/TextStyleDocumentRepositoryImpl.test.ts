@@ -6,6 +6,7 @@
  * out, so a text's box is told by its content.
  */
 import { TextStyleVariablesEntity } from '@src/features/text-style/domain/entities/TextStyleVariablesEntity';
+import { TextStyleBookCssDataSource } from '@src/features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 
 /** Where a text is across its line: its box's edges, one for each line it is on. */
@@ -25,23 +26,45 @@ const ALIGNED_SHIFT = 'calc(5px - 0.1875em)';
 const UNMEASURED_SHIFT = 'var(--reader-ruby-offset)';
 
 describe('writeVariables', () => {
-    it.each([
-        [1.0, true],
-        [1.2, true],
-        [1.3, false],
-        [1.5, false],
-    ])('at a line height of %d, marks the lines as close: %s', (lineHeight, isClose) => {
-        const doc = document.implementation.createHTMLDocument();
-        doc.documentElement.classList.toggle('reader-close-lines', !isClose);
+    /** A document whose book sets [css]. */
+    function createBookDocument(css: string): Document {
+        const frame = document.createElement('iframe');
+        document.body.append(frame);
+        const doc = frame.contentDocument!;
+        doc.head.innerHTML = `<style>${css}</style>`;
+        return doc;
+    }
 
-        new TextStyleDocumentRepositoryImpl().writeVariables(doc, new TextStyleVariablesEntity(16, lineHeight, '#000'));
+    it.each([
+        ['', 1, false],
+        ['', 0.8, true],
+        ['body { line-height: 1.2 }', 1, true],
+        ['body { line-height: 1.2 }', 1.1, false],
+        ['body { line-height: 32px }', 0.8, false],
+        ['body { line-height: 19px }', 1, true],
+    ])('a book with "%s" at %d times its line height: marks the lines as close: %s', (css, scale, isClose) => {
+        const doc = createBookDocument(css);
+        doc.documentElement.classList.toggle('reader-close-lines', !isClose);
+        const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource());
+
+        repository.exposeBookLineHeights(doc);
+        repository.writeVariables(doc, new TextStyleVariablesEntity(16, scale, '#000'));
 
         expect(doc.documentElement.classList.contains('reader-close-lines')).toBe(isClose);
+    });
+
+    it('writes how many times the browser\'s 16 px the font size is', () => {
+        const doc = createBookDocument('');
+
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource())
+            .writeVariables(doc, new TextStyleVariablesEntity(24, 1, '#000'));
+
+        expect(doc.documentElement.style.getPropertyValue('--reader-font-scale')).toBe('1.5');
     });
 });
 
 describe('alignRubyReadings', () => {
-    const repository = new TextStyleDocumentRepositoryImpl();
+    const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource());
     let frame: HTMLIFrameElement;
     let shiftsWhenMeasured: string[];
 

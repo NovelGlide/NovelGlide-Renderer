@@ -2,6 +2,7 @@ import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/Sh
 import { SHARED_VERTICAL_LINE_ROOM } from '../../../../core/shared/domain/entities/SharedVerticalLineRoom';
 import { TextStyleBackgroundEntity } from '../../domain/entities/TextStyleBackgroundEntity';
 import type { TextStyleVariablesEntity } from '../../domain/entities/TextStyleVariablesEntity';
+import type { TextStyleBookCssDataSource } from '../data_sources/TextStyleBookCssDataSource';
 import type { TextStyleDocumentRepository } from '../../domain/repositories/TextStyleDocumentRepository';
 
 /** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
@@ -15,6 +16,15 @@ const VERTICAL_ROOT_CLASS = 'reader-ruby-offset';
  * makes it 0 in Chinese.
  */
 const UNMEASURED_SHIFT = 'var(--reader-ruby-offset)';
+
+/** The line height of a book that sets none, as `book-content.sass` has it. */
+const DEFAULT_BOOK_LINE_HEIGHT = 1.5;
+
+/** The font size a browser starts from, which a book's lengths in px were chosen for. */
+const BROWSER_FONT_SIZE = 16;
+
+/** The classes of a root whose lines have a least height, for the readings there. */
+const READING_ROOM_SELECTOR = '.reader-ruby, .reader-reading-aid, .reader-reading-aid-zhuyin';
 
 /** The readings a book writes. */
 const RUBY_READING_SELECTOR = 'ruby > rt';
@@ -30,14 +40,31 @@ const MIN_UNCUT_LINE_HEIGHT = 1.3;
  * reads its body's computed background.
  */
 export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentRepository {
+    /** The line height the book gives each body, read once: a drag reads no style. */
+    private readonly _bookLineHeights: WeakMap<Document, number> = new WeakMap();
+
+    constructor(private readonly _textStyleBookCssDataSource: TextStyleBookCssDataSource) {}
+
+    exposeBookLineHeights(doc: Document): void {
+        this._textStyleBookCssDataSource.exposeLineHeights(doc);
+        this._bookLineHeights.set(doc, this._textStyleBookCssDataSource.readBodyLineHeight(doc));
+    }
+
+    needsReadingRoom(doc: Document): boolean {
+        return doc.documentElement.matches(READING_ROOM_SELECTOR);
+    }
+
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void {
         const { style } = doc.documentElement;
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
-        style.setProperty('--reader-line-height', `${variables.lineHeight}`);
-        doc.documentElement.classList.toggle(
-            'reader-close-lines', variables.lineHeight < MIN_UNCUT_LINE_HEIGHT,
-        );
+        style.setProperty('--reader-font-scale', `${variables.fontSize / BROWSER_FONT_SIZE}`);
+        style.setProperty('--reader-line-scale', `${variables.lineHeightScale}`);
         style.setProperty('--reader-font-color', variables.fontColor);
+        const bookLineHeight = this._bookLineHeights.get(doc) ?? DEFAULT_BOOK_LINE_HEIGHT;
+        doc.documentElement.classList.toggle(
+            'reader-close-lines',
+            bookLineHeight * variables.lineHeightScale < MIN_UNCUT_LINE_HEIGHT,
+        );
     }
 
     hasRubyReadings(doc: Document): boolean {

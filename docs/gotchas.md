@@ -446,6 +446,6 @@ entry, give a new one the next number, and delete entries for code that's gone.
     has the class `reader-close-lines`, which brings foliate's value back
     unless the document has readings, whose own minimum is larger. A title sized on an
     inline element stands close to the next line again there. The class goes by
-    the reader's line height alone. A line that the book itself sets to 1.2 or
-    less can still lose the tops of its accents at the top of a horizontal page
+    the body's line height, the book's times the reader's. A line in it that the
+    book sets to 1.2 or less can still lose the tops of its accents at the top of a horizontal page
     (0.11em at 1.0, a trace at 1.2).
