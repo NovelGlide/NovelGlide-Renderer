@@ -56,11 +56,11 @@ export class WideContentBadgeDataSource {
     }
 
     /**
-     * Which of [contents] a finger at ([x], [y]) is near the badge of; of several, the
-     * one whose badge is nearest.
+     * Which of [contents] a finger at ([x], [y]) is near the badge of, null when none; of
+     * several, the one whose badge is nearest.
      */
-    findNear(contents: readonly Element[], x: number, y: number): Element | undefined {
-        let nearest: Element | undefined;
+    findNear(contents: readonly Element[], x: number, y: number): Element | null {
+        let nearest: Element | null = null;
         let shortest = Infinity;
         for (const content of contents) {
             const box = this._findBox(content);

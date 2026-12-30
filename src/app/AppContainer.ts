@@ -583,6 +583,7 @@ export class AppContainer {
             wideContentTapService: asFunction((c: AppCradle) => new WideContentTapService(
                 c.wideContentDocumentRepository,
                 c.wideContentHostRepository,
+                c.readingAidService,
             )).singleton(),
             wideContentDocumentRepository: asFunction(
                 (c: AppCradle) => new WideContentDocumentRepositoryImpl(

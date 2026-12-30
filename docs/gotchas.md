@@ -473,5 +473,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the blank within 48 px around it takes the tap too; a word, a picture or other
     content there keeps its own tap, and the area ends where the page does. The host names
     the badges for screen readers (`setWideContentOpenLabels`, sent before `main`). A
-    screen reader presses one with a `click`, which no finger can, and comes to the
-    badges after the section's text, as they stand outside its document.
+    screen reader presses one with a `click`. VoiceOver first sends a touch at the
+    badge's middle, which opens the content as a finger's does, so a click right after a
+    tap on the same content is dropped. The badges come after the section's text for a
+    screen reader, as they stand outside its document.
