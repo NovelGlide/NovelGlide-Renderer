@@ -10,7 +10,7 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   touches `CSS.highlights`, the overlayer or a class of its own.
   User highlights, search results, the reading aid and lookup still draw on
   foliate's overlayer themselves. So does the badge of a shrunk table or formula
-  (gotcha #52): it stands beside an element and marks no text.
+  (gotcha #55): it stands beside an element and marks no text.
 - `TextMarkStyleEnum` has two members: `Negative` (read-aloud) and `Outline`
   (the user highlight picked for editing, layer `PickedHighlight`), described
   at the end of this list. The negative is drawn one way
@@ -143,7 +143,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   style, with no fallback in the rules: `TextStyleService` writes (through
   `TextStyleDocumentRepository`)
   `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
-  and `--reader-font-color` on every loaded
+  and `--reader-font-color`, with the class `reader-close-lines` for a line
+  height below 1.3 (gotcha #52), on every loaded
   document when one changes and on a document when it loads, before its
   first layout, `--reader-ruby-offset` once, when the document loads, and
   `--reader-ruby-shift` once it is laid out, when its fonts are in and when a new

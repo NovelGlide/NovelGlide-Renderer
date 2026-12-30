@@ -7,16 +7,29 @@ import type { TextStyleDocumentRepository } from '../../domain/repositories/Text
 /** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
 const MAX_EXCESS = 0.5;
 
+/** The class a document's root takes while its text keeps the colours the book gives it. */
+const BOOK_COLOR_ROOT_CLASS = 'reader-book-color';
+
+/**
+ * A line height that leaves an accented capital uncut on a page's first line:
+ * on iOS one stands 0.11em out of a line of 1.0, and 1.2 still cuts it (gotcha #52).
+ */
+const MIN_UNCUT_LINE_HEIGHT = 1.3;
+
 /**
  * Writes the text style as inline variables on each document's root and
- * reads its body's computed background.
+ * reads the background it paints behind its text.
  */
 export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentRepository {
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void {
         const { style } = doc.documentElement;
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
         style.setProperty('--reader-line-height', `${variables.lineHeight}`);
+        doc.documentElement.classList.toggle(
+            'reader-close-lines', variables.lineHeight < MIN_UNCUT_LINE_HEIGHT,
+        );
         style.setProperty('--reader-font-color', variables.fontColor);
+        doc.documentElement.classList.toggle(BOOK_COLOR_ROOT_CLASS, variables.fontColor === 'inherit');
     }
 
     writeRubyOffset(doc: Document): void {
@@ -96,13 +109,22 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {
-        const computedStyle = doc.defaultView?.getComputedStyle(doc.body);
-        if (computedStyle === undefined) {
+        const view = doc.defaultView;
+        if (view === null) {
             return null;
         }
+        const background = this._readElementBackground(view, doc.body);
+        // The one foliate paints the page with: the root's shows where the body has none.
+        return background.color.isFullyTransparent && !background.hasImage
+            ? this._readElementBackground(view, doc.documentElement)
+            : background;
+    }
+
+    private _readElementBackground(view: Window, element: Element): TextStyleBackgroundEntity {
+        const { backgroundColor, backgroundImage } = view.getComputedStyle(element);
         return new TextStyleBackgroundEntity(
-            new SharedCssColorEntity(computedStyle.backgroundColor),
-            computedStyle.backgroundImage !== 'none',
+            new SharedCssColorEntity(backgroundColor),
+            backgroundImage !== 'none',
         );
     }
 }
