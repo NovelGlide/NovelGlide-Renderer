@@ -5,8 +5,10 @@ import { FoliateSlotLoadEntity } from '@src/core/foliate/domain/entities/Foliate
 import { FoliateTemporaryLayoutEntity } from '@src/core/foliate/domain/entities/FoliateTemporaryLayoutEntity';
 import type { FoliateLoadedContent } from '@src/core/foliate/types/FoliateLoadedContent';
 import type { FoliateSection } from '@src/core/foliate/types/FoliateSection';
+import { FoliateSectionUnreachableError } from '@src/core/foliate/domain/exceptions/FoliateSectionUnreachableError';
 import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
+import type { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import type { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import type { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
@@ -103,6 +105,7 @@ export class FoliatePreloadDataSource {
         private readonly _container: HTMLElement,
         private readonly _foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource,
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
+        private readonly _foliateBookEntryDataSource: FoliateBookEntryDataSource,
     ) {
         // Registers the custom element if webpack tree-shook the define call
         // from view.js; it must be registered before the first view is built.
@@ -539,7 +542,7 @@ export class FoliatePreloadDataSource {
         // logs its own failure; this catch is the same safety net as the
         // post-swap spawn's.
         this._preloadSectionAsync(
-            slot, this._openBookAsync!, this._activeSlot.sectionIndex!, 1,
+            slot, this._openBookAsync!, this._activeSlot.sectionIndex!, 1, false,
         ).catch((e) => {
             console.warn('[Preload] preloaded page spawn failed', e);
         });
@@ -627,10 +630,16 @@ export class FoliatePreloadDataSource {
      * swapped-out one does, closed only if it ever laid a section out
      * (`_disposeSlotView`). False, touching no view in viewport, when no book
      * opener is set or the layout fails: the caller goes on in place.
+     *
+     * [canShowBlank] says what a file that could not be reached does: a move
+     * the reader asked for lands on its blank page, as a move in place does,
+     * while a view opened again on the page already in view fails instead, so
+     * that page stays.
      */
     public async reopenAtAsync(
         sectionIndex: number,
         anchor: unknown,
+        canShowBlank: boolean,
     ): Promise<boolean> {
         const openBookAsync = this._openBookAsync;
         if (!openBookAsync) return false;
@@ -640,6 +649,7 @@ export class FoliatePreloadDataSource {
             openBookAsync,
             this._findSlotKey(sectionIndex),
             1,
+            canShowBlank,
         );
         return this.swapToSectionAsync(sectionIndex, anchor);
     }
@@ -862,7 +872,7 @@ export class FoliatePreloadDataSource {
         const targetIndex = this._findAdjacentKey(currentSectionIndex, dir);
         if (targetIndex === null) return;
 
-        await this._preloadSectionAsync(slot, openBookAsync, targetIndex, dir);
+        await this._preloadSectionAsync(slot, openBookAsync, targetIndex, dir, false);
     }
 
     /**
@@ -876,6 +886,7 @@ export class FoliatePreloadDataSource {
         openBookAsync: (index: number) => Promise<EpubBook>,
         targetIndex: number,
         dir: 1 | -1,
+        canShowBlank: boolean,
     ): Promise<void> {
         slot.state = FoliateSlotStateEnum.Loading;
         // Record target index immediately so invalidation logic
@@ -893,7 +904,7 @@ export class FoliatePreloadDataSource {
 
         try {
             try {
-                await this._loadSectionAsync(slot, openBookAsync, targetIndex, dir);
+                await this._loadSectionAsync(slot, openBookAsync, targetIndex, dir, canShowBlank);
             } finally {
                 // Settled before the images decode: a read waiting on the
                 // slot needs only the laid-out document. A load that failed or
@@ -945,16 +956,19 @@ export class FoliatePreloadDataSource {
     /**
      * Opens the book in [slot]'s view and lays [targetIndex] out in it. A
      * slot that loses its role while the book opens (it no longer holds the
-     * load it held on entry) skips the layout.
+     * load it held on entry) skips the layout. A section that could not be
+     * reached fails the load, unless [canShowBlank].
      */
     private async _loadSectionAsync(
         slot: FoliatePreloadSlotEntity,
         openBookAsync: (index: number) => Promise<EpubBook>,
         targetIndex: number,
         dir: 1 | -1,
+        canShowBlank: boolean,
     ): Promise<void> {
         const { load } = slot;
-        await slot.view.open(await openBookAsync(targetIndex));
+        const book = await openBookAsync(targetIndex);
+        await slot.view.open(book);
         if (slot.load !== load) return;
 
         // Apply the cached book stylesheet, spread mode and
@@ -974,6 +988,19 @@ export class FoliatePreloadDataSource {
             anchor: dir === -1 ? () => 1 : () => 0,
         });
         this._laidOutViews.add(slot.view);
+
+        // A section that could not be reached shows blank here. Kept, a
+        // preloaded blank page would come into view on the turn; dropped, the
+        // turn loads the section afresh.
+        const isUnreachable = !canShowBlank && slot.view.renderer.getContents().some(
+            ({ index }) => this._foliateBookEntryDataSource.hasUnreachableSection(
+                book,
+                book.sections[index].id,
+            ),
+        );
+        if (isUnreachable) {
+            throw new FoliateSectionUnreachableError();
+        }
     }
 
     /**
@@ -1117,6 +1144,7 @@ export class FoliatePreloadDataSource {
                 this._openTemporaryBookAsync ?? this._openBookAsync,
                 index,
                 1,
+                false,
             );
             return slot;
         } catch (e) {
@@ -1225,7 +1253,7 @@ export class FoliatePreloadDataSource {
         // Not awaited: a read waits on the slot's load, as it waits on a
         // preload it starts in the next slot. The load logs its own failure;
         // this catch is the same safety net as theirs.
-        this._preloadSectionAsync(slot, this._openBookAsync, index, 1).catch((e) => {
+        this._preloadSectionAsync(slot, this._openBookAsync, index, 1, false).catch((e) => {
             console.warn('[Preload] read-triggered voice spawn failed', e);
         });
         return slot;

@@ -9,8 +9,9 @@ import * as fs from 'fs';
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidReadingEntity } from '@src/features/reading-aid/domain/entities/ReadingAidReadingEntity';
 import {
-    EXTRA_PINYIN_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH, FakeReadingDictionaries,
-    PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    CONTEXT_TABLE_PATH, EXTRA_PINYIN_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, WORD_TABLE_PATH,
+    ZHUYIN_TABLE_PATH,
 } from '../../../../../support/FakeReadingDictionaries';
 import { listReadingsOf } from '../../../../../support/ReadingFinderFixtures';
 import {
@@ -29,6 +30,8 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         dictionaries.install();
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
         dictionaries.serveTable(VARIANT_TABLE_PATH, readMap('taiwan_variant_map.txt'));
+        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
+        dictionaries.serveTable(WORD_TABLE_PATH, readMap('taiwan_word_readings.txt'));
         dictionaries.serveTable(PINYIN_TABLE_PATH, readMap('zhuyin_reading_map.txt'));
         dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, readMap('taiwan_extra_reading_map.txt'));
         dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, readMap('taiwan_extra_variant_map.txt'));
@@ -58,6 +61,18 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(listReadingsOf(finder, word)).toEqual(listReadingsOf(finder, standard));
             expect(listReadingsOf(finder, word)).not.toContain('');
             expect(finder.listStandardForms(word)).toEqual([standard]);
+        });
+
+        it.each([
+            ['爲了這件事', '為了這件事', 0, 'ㄨㄟˋ'],
+            ['爲我所用', '為我所用', 0, 'ㄨㄟˊ'],
+            ['，爲了這件事', '，為了這件事', 1, 'ㄨㄟˋ'],
+            // A longer word of the dictionary: 作麼生.
+            ['作麽生', '作麼生', 1, 'ㄇㄛˊ'],
+        ])('reads the polyphone in %s by the text around it, as in %s', (text, standard, index, reading) => {
+            expect(listReadingsOf(finder, text)[index]).toBe(reading);
+            expect(listReadingsOf(finder, text)).toEqual(listReadingsOf(finder, standard));
+            expect(finder.findWordReadings(text, index, 1)).toEqual([reading]);
         });
 
         it('a word spelled in standard characters is looked up as it is', () => {
@@ -95,7 +110,8 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
 
         it('a line full of variants is matched without trying every spelling', () => {
             const text = '机'.repeat(2000);
-            expect(listReadingsOf(finder, text).every((reading) => reading === 'ㄐㄧ')).toBe(true);
+            // ㄐㄧˇ where two of them make 几几, a longer word of the dictionary.
+            expect(listReadingsOf(finder, text).every((reading) => reading.startsWith('ㄐㄧ'))).toBe(true);
         });
 
         it('a word the table has in both spellings is looked up as the book spells it', () => {
@@ -132,6 +148,8 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
     it('the tables beside the main one may fail to download: standard characters keep their readings', async () => {
         dictionaries.clearTables();
         dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
+        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
+        dictionaries.serveTable(WORD_TABLE_PATH, readMap('taiwan_word_readings.txt'));
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
         const finder = buildReadingAidZhuyinReadingFinder();

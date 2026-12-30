@@ -37,6 +37,10 @@ import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
  * syllable stands on the first unit. The matcher knows nothing of the notation: a Finder turns the
  * stored syllables into what is drawn. It keeps no table: a Finder keeps the
  * one parsed for it and hands it to each call.
+ *
+ * `applyWordReadings` takes a second table, in the 台灣 form without col2
+ * (`dict/taiwan_word_readings.txt`): longer words the first one lacks, which
+ * change readings after the match and never how the text is cut.
  */
 export class ReadingAidZhWordMatcher {
     constructor(private readonly _readingAidZhVariantMapper: ReadingAidZhVariantMapper) {}
@@ -123,8 +127,8 @@ export class ReadingAidZhWordMatcher {
     /**
      * The stored syllable of each UTF-16 unit of [text], index-aligned 1:1 with
      * it (`''` for a non-Han or unknown character, and for the second unit of one
-     * that has two), and the context of
-     * each unit the 一/不 sandhi needs.
+     * that has two), and the context of each unit the 一/不 sandhi needs, with the
+     * text as its standard characters spell it.
      */
     match(
         table: ReadingAidZhTableEntity,
@@ -133,6 +137,7 @@ export class ReadingAidZhWordMatcher {
     ): ReadingAidZhSyllablesEntity {
         const syllables: string[] = [];
         const metas: ReadingAidToneSandhiEntity[] = [];
+        let standardText = '';
         let i = 0;
 
         while (i < text.length) {
@@ -142,13 +147,60 @@ export class ReadingAidZhWordMatcher {
                 // unit so syllables + metas stay index-aligned 1:1 with the input.
                 syllables.push('');
                 metas.push(new ReadingAidToneSandhiEntity(0, false, false, undefined));
+                standardText += text[i];
                 i += 1;
             } else {
                 this._pushWord(table, spelling, syllables, metas);
+                standardText += spelling;
                 i += spelling.length;
             }
         }
-        return new ReadingAidZhSyllablesEntity(syllables, metas);
+        return new ReadingAidZhSyllablesEntity(syllables, metas, standardText);
+    }
+
+    /**
+     * Rewrites [syllables] in place, one per UTF-16 unit of [text], with [metas]
+     * the per-unit context of the match, where neighbouring matched words
+     * together make a word of [wordTable], the longest one first: 嘮｜嘮｜叨｜叨 is
+     * read as 嘮嘮叨叨. How the text is cut stays as it is, so a word of
+     * [wordTable] is never found across a cut. The read-aloud form of an idiom
+     * inside such a word is dropped from [metas], or it would replace the
+     * word's reading again.
+     */
+    applyWordReadings(
+        wordTable: ReadingAidZhTableEntity,
+        text: string,
+        syllables: string[],
+        metas: ReadingAidToneSandhiEntity[],
+    ): void {
+        let start = 0;
+        while (start < text.length) {
+            // The end of the first matched word, then of the longest word found from its start.
+            let end = this._findWordEnd(metas, start);
+            let next = end;
+            let reading: string[] = [];
+            while (next < text.length && wordTable.prefixes.has(text.slice(start, next))) {
+                next = this._findWordEnd(metas, next);
+                const found = wordTable.readings.get(text.slice(start, next))?.split(' ');
+                if (found?.length === next - start) {
+                    end = next;
+                    reading = found;
+                }
+            }
+            for (const [index, syllable] of reading.entries()) {
+                const { matchLen, isWordFinal, isNumberWord } = metas[start + index];
+                syllables[start + index] = syllable;
+                metas[start + index] = new ReadingAidToneSandhiEntity(
+                    matchLen, isWordFinal, isNumberWord, undefined,
+                );
+            }
+            start = end;
+        }
+    }
+
+    /** The end of the matched word that starts at [start]; an unmatched unit is one by itself. */
+    private _findWordEnd(metas: ReadingAidToneSandhiEntity[], start: number): number {
+        return start + Math.max(metas[start].matchLen, 1);
     }
 
     /** The citation (single-character) syllable of [char]; `''` when [table] has none. */

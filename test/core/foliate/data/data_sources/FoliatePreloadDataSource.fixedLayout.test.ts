@@ -1,3 +1,4 @@
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FoliateFixedLayoutShapeEnum } from '@src/core/foliate/domain/entities/FoliateFixedLayoutShapeEnum';
@@ -102,7 +103,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         fixedLayout = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), fixedLayout);
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), fixedLayout, new FoliateBookEntryDataSource());
     });
 
     afterEach(() => {
@@ -300,7 +301,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             const oldViews = [FoliateSlotRoleEnum.Active, FoliateSlotRoleEnum.Prev, FoliateSlotRoleEnum.Next]
                 .map((role) => findSlotView(role));
 
-            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(true);
+            await expect(coordinator.reopenAtAsync(1, findAnchor, true)).resolves.toBe(true);
 
             const active = findSlotView(FoliateSlotRoleEnum.Active);
             expect([oldViews.includes(active), listShownSections(active)]).toEqual([false, [1, 2]]);
@@ -312,7 +313,7 @@ describe('FoliatePreloadDataSource over a fixed-layout book', () => {
             // A reader that never set one, as before `main`.
             coordinator.setBookOpener(undefined as never);
 
-            await expect(coordinator.reopenAtAsync(1, findAnchor)).resolves.toBe(false);
+            await expect(coordinator.reopenAtAsync(1, findAnchor, true)).resolves.toBe(false);
 
             expect([findSlotView(FoliateSlotRoleEnum.Active), readPrevSlotState(coordinator), readNextSlotState(coordinator)])
                 .toEqual([active, FoliateSlotStateEnum.Ready, FoliateSlotStateEnum.Ready]);

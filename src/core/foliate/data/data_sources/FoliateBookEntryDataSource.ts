@@ -35,10 +35,9 @@ const UNPROCESSABLE_STATUS = 422;
 const FETCH_TIMEOUT_MS = 30_000;
 
 /**
- * What a refused section document is answered with. Left failing, the section
- * is not shown blank: foliate's paginator swallows the failed load and stays
- * on the section it was showing, scrolled back to that section's start. This
- * parses the same as XHTML and as HTML, whichever the section declares.
+ * What a section that was refused or could not be reached shows instead. Left
+ * failing, it would strand the reader (gotcha #33). This parses the same as
+ * XHTML and as HTML, whichever the section declares.
  */
 const BLANK_SECTION_DOCUMENT = '<html xmlns="http://www.w3.org/1999/xhtml">'
     + '<head><title></title></head><body></body></html>';
@@ -64,6 +63,19 @@ export class FoliateBookEntryDataSource {
     > = new WeakMap();
 
     /**
+     * The sections of each book whose latest load could not be reached. Held
+     * weakly by the book's `sections`, which a book wrapped to show one page
+     * at a time shares with the book itself.
+     */
+    private readonly _unreachableSectionNames: WeakMap<
+        FoliateBook['sections'],
+        Set<string>
+    > = new WeakMap();
+
+    /** One blank page's `blob:` URL for every section that cannot be reached; made by the first. */
+    private _blankSectionUrl: string | null = null;
+
+    /**
      * Reads the listing of the book the reader server holds, once, before any
      * `EPUB` of it is opened.
      */
@@ -75,15 +87,23 @@ export class FoliateBookEntryDataSource {
     }
 
     /**
-     * The cause [book]'s latest load of section [sectionName] was refused
-     * with, which is why that section shows blank; null when it loaded, or
-     * was refused naming no cause.
+     * Why [book]'s latest load of section [sectionName] failed, so that it
+     * shows blank; null when it loaded, or was refused naming no cause.
      */
     findChapterLoadFailure(
         book: FoliateBook,
         sectionName: string,
     ): FoliateChapterLoadFailureCauseEnum | null {
         return this._chapterLoadFailures.get(book)?.get(sectionName) ?? null;
+    }
+
+    /**
+     * Whether [book]'s latest load of section [sectionName] never got an
+     * answer, so that section shows blank and may load when asked again; a
+     * refused one would only be refused again.
+     */
+    hasUnreachableSection(book: FoliateBook, sectionName: string): boolean {
+        return this._unreachableSectionNames.get(book.sections)?.has(sectionName) ?? false;
     }
 
     /**
@@ -124,6 +144,9 @@ export class FoliateBookEntryDataSource {
      * section around it still shows. A section parsed for search or a TOC
      * lookup (`createDocument`) reads its document past that transform, so
      * a refused one parses as the same blank page there, keeping no cause.
+     *
+     * A section any of whose entries cannot be reached shows as that blank
+     * page as a whole (`_loadSectionOrBlankAsync`); a search still fails on it.
      */
     async openBookAsync(): Promise<EpubBook> {
         const book = await new EPUB({
@@ -136,7 +159,14 @@ export class FoliateBookEntryDataSource {
         // an item sends every jump past it one file off.
         const { resources } = book;
         resources.spine = resources.spine.filter(({ idref }) => resources.getItemByID(idref));
+        this._unreachableSectionNames.set(book.sections, new Set());
         for (const section of book.sections) {
+            section.load = this._loadSectionOrBlankAsync.bind(
+                this,
+                book,
+                section.id,
+                section.load,
+            );
             section.createDocument = this._createDocumentOrBlankAsync.bind(
                 this,
                 book,
@@ -167,10 +197,31 @@ export class FoliateBookEntryDataSource {
         readAsync: (response: Response) => Promise<T>,
     ): Promise<T | null> {
         const query = `${ENTRY_NAME_QUERY_KEY}=${encodeURIComponent(name)}`;
-        return this._fetchWithTimeoutAsync(
+        return this._fetchWithRetryAsync(
             `${ENTRY_ROUTE}?${query}`,
             this._readEntryAsync.bind(this, readAsync),
         );
+    }
+
+    /**
+     * [url]'s response as [readAsync] reads it, asked for once more, at once,
+     * when the connection fails, which `fetch` tells by a `TypeError`: the
+     * local server's connection can be gone after the app was in the
+     * background. A refusal would only come again, and a request that ran out
+     * of time has held the reader long enough.
+     */
+    private async _fetchWithRetryAsync<T>(
+        url: string,
+        readAsync: (response: Response) => Promise<T>,
+    ): Promise<T> {
+        try {
+            return await this._fetchWithTimeoutAsync(url, readAsync);
+        } catch (e) {
+            if (!(e instanceof TypeError)) {
+                throw e;
+            }
+            return this._fetchWithTimeoutAsync(url, readAsync);
+        }
     }
 
     /**
@@ -227,6 +278,35 @@ export class FoliateBookEntryDataSource {
         return response.blob();
     }
 
+    /**
+     * Section [sectionName] of [book] as [load] loads it, or a blank page when
+     * that fails, its cause kept for `findChapterLoadFailure`. Left rejecting,
+     * foliate's paginator loses its place in the book and turns no page past
+     * the section it was showing (gotcha #33).
+     */
+    private async _loadSectionOrBlankAsync(
+        book: EpubBook,
+        sectionName: string,
+        load: () => Promise<string | null>,
+    ): Promise<string | null> {
+        const unreachableNames = this._unreachableSectionNames.get(book.sections)!;
+        unreachableNames.delete(sectionName);
+        try {
+            return await load();
+        } catch (e) {
+            // The error's name only: its message may hold a file name.
+            const errorName = e instanceof Error ? e.name : typeof e;
+            console.warn('[FoliateBookEntryDataSource] a section could not be loaded and was left blank:', errorName);
+            unreachableNames.add(sectionName);
+            this._chapterLoadFailures.get(book)!
+                .set(sectionName, FoliateChapterLoadFailureCauseEnum.Unreadable);
+            this._blankSectionUrl ??= URL.createObjectURL(
+                new Blob([BLANK_SECTION_DOCUMENT], { type: 'application/xhtml+xml' }),
+            );
+            return this._blankSectionUrl;
+        }
+    }
+
     private _onBookData(
         failures: Map<string, FoliateChapterLoadFailureCauseEnum>,
         sectionNames: ReadonlySet<string>,
@@ -248,8 +328,8 @@ export class FoliateBookEntryDataSource {
 
     /**
      * A blank page in place of section [name]'s refused document, its cause
-     * kept in [failures]. Anything else is not this loader's to absorb, and
-     * fails the section as foliate would have.
+     * kept in [failures]. Anything else fails the section's load, which
+     * `_loadSectionOrBlankAsync` answers.
      */
     private _absorbRefusedSection(
         failures: Map<string, FoliateChapterLoadFailureCauseEnum>,
@@ -295,9 +375,9 @@ export class FoliateBookEntryDataSource {
     }
 
     /**
-     * An empty resource in place of one the server refused. Anything else is
-     * not this loader's to absorb, and fails the section as foliate would
-     * have.
+     * An empty resource in place of one the server refused. Anything else
+     * fails the load of the section around it, which
+     * `_loadSectionOrBlankAsync` answers.
      */
     private _absorbRefusedResource(error: unknown): string {
         if (!(error instanceof FoliateBookEntryLoadError)) {

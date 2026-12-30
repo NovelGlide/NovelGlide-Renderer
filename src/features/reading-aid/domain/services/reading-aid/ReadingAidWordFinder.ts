@@ -18,7 +18,7 @@ export class ReadingAidWordFinder {
     /**
      * Chinese: the whole word of the table containing the tapped character
      * (whole-word lookup), so 圖書館員 / 系統一致 look up as words, not single characters, with
-     * the reading of each of its characters. When the Finder has no table: the
+     * the reading each of its characters has in [text]. When the Finder has no table: the
      * tapped character alone, with no reading. When the table covers no word
      * there: the tapped character alone, with its own reading; a single Han
      * character is still a valid dictionary headword.
@@ -35,7 +35,7 @@ export class ReadingAidWordFinder {
         const start = match?.start ?? offset;
         const length = match?.length ?? 1;
         const surface = match?.surface ?? text[offset];
-        const readingPerChar = this._findReadingPerChar(finder, surface);
+        const readingPerChar = finder.findWordReadings(text, start, length);
         return this._buildChineseWord(
             start,
             length,
@@ -91,20 +91,6 @@ export class ReadingAidWordFinder {
             standardForms,
             interchangeForms,
         );
-    }
-
-    /**
-     * Per-character display-ready readings, index-aligned 1:1 with [text]
-     * (one entry per UTF-16 unit, `''` where a unit has none).
-     */
-    private _findReadingPerChar(finder: ReadingAidZhReadingFinder, text: string): string[] {
-        const readings = Array.from({ length: text.length }, () => '');
-        for (const group of finder.findReadingGroups(text, true)) {
-            for (const reading of group.readings) {
-                readings[reading.start] = reading.reading;
-            }
-        }
-        return readings;
     }
 
     private _buildJapaneseWord(

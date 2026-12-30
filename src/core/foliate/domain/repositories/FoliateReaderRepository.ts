@@ -137,9 +137,8 @@ export interface FoliateReaderRepository {
     openBookAsync(): Promise<void>;
 
     /**
-     * The cause the open book's latest load of section [sectionIndex] was
-     * refused with, which is why it shows blank; null when it loaded, or was
-     * refused naming no cause.
+     * Why the open book's latest load of section [sectionIndex] failed, so
+     * that it shows blank; null when it loaded, or was refused naming no cause.
      */
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
 

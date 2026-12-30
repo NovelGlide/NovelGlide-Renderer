@@ -528,4 +528,48 @@ describe('ReadingAidZhWordMatcher', () => {
             expect(wordMatcher.findToken(table, NO_VARIANTS, '丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity(1, 1, '乙'));
         });
     });
+
+    describe('applyWordReadings: neighbouring matched words that make a longer one', () => {
+        const table = wordMatcher.buildTable(new Map([
+            ['甲', 'a'], ['乙', 'b'], ['丙', 'c'], ['丁', 'd'], ['乙丙', 'b c'],
+        ]));
+
+        /** The syllables of [text] after the words of [wordText] were applied. */
+        function applyWords(wordText: string, text: string): string[] {
+            const { syllables, metas } = wordMatcher.match(table, NO_VARIANTS, text);
+            wordMatcher.applyWordReadings(wordMatcher.parseTable(wordText), text, syllables, metas);
+            return syllables;
+        }
+
+        it.each([
+            ['a word of two matched words takes its own reading', '甲丁\tA D\n', '丁甲丁丁', ['d', 'A', 'D', 'd']],
+            ['a matched word of two characters is one part', '甲乙丙\tA B C\n', '甲乙丙丁', ['A', 'B', 'C', 'd']],
+            ['the longest word wins', '甲丁\tA D\n甲丁甲\tX Y Z\n', '甲丁甲', ['X', 'Y', 'Z']],
+            ['a shorter word is kept when the longer one does not follow', '甲丁\tA D\n甲丁甲\tX Y Z\n', '甲丁乙', ['A', 'D', 'b']],
+            ['a word is found past a length no word has', '甲丁甲丁\tW X Y Z\n', '甲丁甲丁', ['W', 'X', 'Y', 'Z']],
+            ['a word that ends inside a matched one is not found', '甲乙\tA B\n', '甲乙丙', ['a', 'b', 'c']],
+            ['a word that starts inside a matched one is not found', '丙丁\tC D\n', '乙丙丁', ['b', 'c', 'd']],
+            ['the next word starts after the one found', '甲丁\tA D\n丁甲\tX Y\n', '甲丁甲丁', ['A', 'D', 'A', 'D']],
+            ['a matched word by itself is left alone', '甲\tA\n', '甲', ['a']],
+            ['characters that are not Han are stepped over', '甲丁\tA D\n', 'x甲，甲丁', ['', 'a', '', 'A', 'D']],
+            ['a word with fewer syllables than characters is not applied', '甲丁\tA\n', '甲丁乙', ['a', 'd', 'b']],
+            ['without words nothing changes', '', '甲丁', ['a', 'd']],
+        ])('%s', (_, wordText, text, expected) => {
+            expect(applyWords(wordText, text)).toEqual(expected);
+        });
+
+        it('the read-aloud form of an idiom goes where a longer word is applied, and stays elsewhere', () => {
+            const idiomTable = wordMatcher.parseTable('甲\ta\n乙丙\tb c\tB C\n');
+            const text = '甲乙丙乙丙';
+            const { syllables, metas } = wordMatcher.match(idiomTable, NO_VARIANTS, text);
+            const cut = metas.map(({ matchLen, isWordFinal, isNumberWord }) => [matchLen, isWordFinal, isNumberWord]);
+
+            wordMatcher.applyWordReadings(wordMatcher.parseTable('甲乙丙\tX Y Z\n'), text, syllables, metas);
+
+            expect(syllables).toEqual(['X', 'Y', 'Z', 'b', 'c']);
+            expect(metas.map((meta) => meta.readAloud)).toEqual([undefined, undefined, undefined, 'B', 'C']);
+            expect(metas.map(({ matchLen, isWordFinal, isNumberWord }) => [matchLen, isWordFinal, isNumberWord]))
+                .toEqual(cut);
+        });
+    });
 });
