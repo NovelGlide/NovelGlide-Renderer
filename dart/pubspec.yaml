@@ -84,7 +84,6 @@ flutter:
   # under `renderer/` is missing here.
   assets:
     - renderer/
-    - renderer/dict/
     - renderer/formula/
     - renderer/formula/fonts/
     - renderer/licenses/

@@ -14,6 +14,7 @@ import 'package:novel_glide_renderer/src/features/page_navigation/data/repositor
 import 'package:novel_glide_renderer/src/features/page_preload/data/repositories/page_preload_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/data/repositories/read_aloud_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
+import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_reading_archive_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_core_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_server_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
@@ -37,6 +38,7 @@ class ReaderBridgeFactory {
     : _serverRepository = ReaderServerRepositoryImpl(
         WebServerRepositoryImpl(WebServerDataSourceImpl()),
         bookEntryDataSource,
+        ReaderReadingArchiveDataSourceImpl(),
       );
 
   final ReaderServerRepository _serverRepository;

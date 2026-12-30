@@ -23,7 +23,7 @@ import type { ReadingAidService } from '@src/features/reading-aid/domain/service
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, ZHUYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
@@ -111,7 +111,7 @@ describe('ReadingAidService over a fixed-layout book', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         dictionaries.install();
-        dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockImplementation(() => NaN);
     });
 

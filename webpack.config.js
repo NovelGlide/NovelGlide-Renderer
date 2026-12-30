@@ -77,89 +77,10 @@ module.exports = (evn, argv) => {
             ],
         },
         plugins: [
-            // Bundle the CJK reading-aid dictionaries as static assets under
-            // dict/ of the build output. They are NOT inlined into index.js — the
-            // reading-aid service fetches them lazily (only when a reading is
-            // first needed) same-origin from the host page's `dict/` route,
-            // so non-CJK readers never pay the cost in the base bundle.
-            //   • kuromoji IPADIC (`.dat.gz`, ~17 MB) — Japanese furigana.
-            //   • zhuyin_reading_map.txt — the 大陸 Hanyu-Pinyin reading map
-            //     (CC-CEDICT numbered-pinyin), a committed build INPUT.
-            //   • taiwan_reading_map.txt — the 台灣 注音 reading map (教育部簡編本),
-            //     a committed build INPUT.
-            //   • taiwan_variant_map.txt — the 異體字 and the 正字 they stand for
-            //     (教育部重編本), a committed build INPUT.
-            //   • taiwan_context_rules.txt — when a word of the 注音 map is read another
-            //     way because of the text around it, written by hand in this repo.
-            //   • taiwan_word_readings.txt — words the 注音 map does not list and would
-            //     read another way (教育部重編本), a committed build INPUT.
-            //   • *_extra_*.txt — the variant and rare characters the reading and
-            //     variant maps lack, committed build INPUTs.
-            //   • the notices of them all, so every copy of the data carries them.
+            // No reading data is in the build, the kuromoji dictionary included: the
+            // host downloads it and serves it from its `dict/` route.
             new CopyWebpackPlugin({
                 patterns: [
-                    {
-                        from: path.resolve(
-                            __dirname, 'node_modules', '@sglkc', 'kuromoji', 'dict',
-                        ),
-                        to: 'dict',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'zhuyin_reading_map.txt',
-                        ),
-                        to: 'dict/zhuyin_reading_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_reading_map.txt',
-                        ),
-                        to: 'dict/taiwan_reading_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_variant_map.txt',
-                        ),
-                        to: 'dict/taiwan_variant_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_context_rules.txt',
-                        ),
-                        to: 'dict/taiwan_context_rules.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_extra_reading_map.txt',
-                        ),
-                        to: 'dict/taiwan_extra_reading_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_extra_variant_map.txt',
-                        ),
-                        to: 'dict/taiwan_extra_variant_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'pinyin_extra_reading_map.txt',
-                        ),
-                        to: 'dict/pinyin_extra_reading_map.txt',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'taiwan_word_readings.txt',
-                        ),
-                        to: 'dict/taiwan_word_readings.txt',
-                    },
                     // The glyphs MathJax draws formulas with, one file per script
                     // and style. The formula worker loads a file the first time a
                     // formula needs it; one left out here is drawn in the system's font.
@@ -172,49 +93,19 @@ module.exports = (evn, argv) => {
                         // Built files: nothing is left to shorten.
                         info: { minimized: true },
                     })),
-                    // Notices travel with the data they cover, in the same dict/
-                    // folder, under names that cannot collide.
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'NOTICE-zhuyin_reading_map.md',
-                        ),
-                        to: 'dict/NOTICE-zhuyin_reading_map.md',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'NOTICE-taiwan_reading_map.md',
-                        ),
-                        to: 'dict/NOTICE-taiwan_reading_map.md',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'NOTICE-taiwan_variant_map.md',
-                        ),
-                        to: 'dict/NOTICE-taiwan_variant_map.md',
-                    },
-                    {
-                        from: path.resolve(
-                            __dirname, 'data', 'reading-map',
-                            'NOTICE-extra_maps.md',
-                        ),
-                        to: 'dict/NOTICE-extra_maps.md',
-                    },
                     {
                         from: path.resolve(
                             __dirname, 'node_modules', '@sglkc', 'kuromoji',
                             'NOTICE.md',
                         ),
-                        to: 'dict/NOTICE-kuromoji.md',
+                        to: 'licenses/NOTICE-kuromoji.md',
                     },
                     {
                         from: path.resolve(
                             __dirname, 'node_modules', '@sglkc', 'kuromoji',
                             'LICENSE-2.0.txt',
                         ),
-                        to: 'dict/LICENSE-2.0-kuromoji.txt',
+                        to: 'licenses/LICENSE-2.0-kuromoji.txt',
                     },
                     {
                         from: path.resolve(__dirname, 'node_modules', 'foliate-js', 'LICENSE'),
@@ -298,10 +189,9 @@ module.exports = (evn, argv) => {
         performance: {
             maxEntrypointSize: 1024000,
             maxAssetSize: 1024000,
-            // The copied kuromoji `.dat.gz` dictionary files are large by
-            // nature and fetched lazily, not part of the entrypoint — keep
-            // the budget hint focused on the JS bundle.
-            assetFilter: (assetFilename) => !/^(?:dict|formula)\//.test(assetFilename),
+            // The formula worker and its fonts are fetched lazily, not part of
+            // the entrypoint — keep the budget hint focused on the JS bundle.
+            assetFilter: (assetFilename) => !/^formula\//.test(assetFilename),
         },
     };
 

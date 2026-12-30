@@ -2,50 +2,30 @@ import kuromoji from '@sglkc/kuromoji';
 
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 
-/** Where the 教育部 注音 table is served from: the zhuyin Finder loads it. */
-export const ZHUYIN_TABLE_PATH = 'dict/taiwan_reading_map.txt';
+/** Where the 注音 reading file is served from: the zhuyin Finder loads it. */
+export const ZHUYIN_FILE_PATH = 'dict/taiwan-zhuyin.json';
 
-/** Where the variant characters of the 教育部 table are served from. */
-export const VARIANT_TABLE_PATH = 'dict/taiwan_variant_map.txt';
+/** Where the 漢語拼音 reading file is served from: the pinyin Finder loads it. */
+export const PINYIN_FILE_PATH = 'dict/hanyu-pinyin.json';
 
-/** Where the rules that read a word by the text around it are served from: the zhuyin Finder loads them. */
-export const CONTEXT_TABLE_PATH = 'dict/taiwan_context_rules.txt';
-
-/** Where the longer words the 教育部 table would read another way are served from: the zhuyin Finder loads them. */
-export const WORD_TABLE_PATH = 'dict/taiwan_word_readings.txt';
-
-/** Where the CC-CEDICT 漢語拼音 table is served from: the pinyin Finder loads it. */
-export const PINYIN_TABLE_PATH = 'dict/zhuyin_reading_map.txt';
-
-/** Where the characters the 教育部 table lacks are served from. */
-export const EXTRA_ZHUYIN_TABLE_PATH = 'dict/taiwan_extra_reading_map.txt';
-
-/** Where the variant characters the 教育部 ones lack are served from. */
-export const EXTRA_VARIANT_TABLE_PATH = 'dict/taiwan_extra_variant_map.txt';
-
-/** Where the characters the CC-CEDICT table lacks are served from. */
-export const EXTRA_PINYIN_TABLE_PATH = 'dict/pinyin_extra_reading_map.txt';
-
-/** Every path the zhuyin Finder loads, in the order it asks for them. */
-export const ZHUYIN_FINDER_PATHS: readonly string[] = [
-    ZHUYIN_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH,
-    CONTEXT_TABLE_PATH, WORD_TABLE_PATH,
-];
-
-/** Every path the pinyin Finder loads, in the order it asks for them. */
-export const PINYIN_FINDER_PATHS: readonly string[] = [PINYIN_TABLE_PATH, EXTRA_PINYIN_TABLE_PATH];
+/** The tables of a reading file besides its readings; one left out is ''. */
+interface ReadingFileTables {
+    readonly variants?: string;
+    readonly contextRules?: string;
+    readonly wordReadings?: string;
+}
 
 // Every Han character of the BMP's main block, so a table can give "every
 // character a reading" without a test listing the characters it draws.
 const FIRST_HAN_CODE = 0x4e00;
 const LAST_HAN_CODE = 0x9fff;
 
-/** What `fetch` answers for a table: a failed download, or the table's text. */
-class FakeTableResponse {
-    constructor(readonly ok: boolean, private readonly _text: string = '') {}
+/** What `fetch` answers for a reading file: a failed download, or the file's JSON. */
+class FakeFileResponse {
+    constructor(readonly ok: boolean, private readonly _file: unknown = null) {}
 
-    async text(): Promise<string> {
-        return this._text;
+    async json(): Promise<unknown> {
+        return this._file;
     }
 }
 
@@ -78,7 +58,7 @@ class FakeKuromojiBuilder {
 
 /**
  * The dictionaries the reading aid fetches, served from memory: the two
- * Chinese tables over `fetch`, the kana dictionary over kuromoji's builder.
+ * Chinese reading files over `fetch`, the kana dictionary over kuromoji's builder.
  * A path nobody served answers like a failed download.
  *
  * `serveKuromoji` needs the test file to `jest.mock('@sglkc/kuromoji')`.
@@ -87,18 +67,16 @@ export class FakeReadingDictionaries {
     /** Called with the path of every `fetch`. */
     readonly fetchMock = jest.fn();
 
-    private readonly _tableTextByPath = new Map<string, string>();
+    private readonly _fileByPath = new Map<string, unknown>();
 
     private _originalFetch: typeof fetch | null = null;
 
-    /** Makes `fetch` answer from the served tables. */
+    /** Makes `fetch` answer from the served files. */
     install(): void {
         this._originalFetch = global.fetch;
         this.fetchMock.mockImplementation(async (path: string) => {
-            const text = this._tableTextByPath.get(path);
-            return text === undefined
-                ? new FakeTableResponse(false)
-                : new FakeTableResponse(true, text);
+            const file = this._fileByPath.get(path);
+            return file === undefined ? new FakeFileResponse(false) : new FakeFileResponse(true, file);
         });
         global.fetch = this.fetchMock;
     }
@@ -116,23 +94,34 @@ export class FakeReadingDictionaries {
         return this.fetchMock.mock.calls.map(([path]) => path as string);
     }
 
-    /** Forgets every served table, so each path fails to download again. */
-    clearTables(): void {
-        this._tableTextByPath.clear();
+    /** Forgets every served file, so each path fails to download again. */
+    clearFiles(): void {
+        this._fileByPath.clear();
     }
 
-    /** Serves [text] as the table at [path]. */
-    serveTable(path: string, text: string): void {
-        this._tableTextByPath.set(path, text);
+    /** Serves a reading file at [path] with [readings] as its readings, and [tables]. */
+    serveReadings(path: string, readings: string, tables: ReadingFileTables = {}): void {
+        this.serveFile(path, {
+            format: 1,
+            readings,
+            variants: tables.variants ?? '',
+            contextRules: tables.contextRules ?? '',
+            wordReadings: tables.wordReadings ?? '',
+        });
     }
 
-    /** Serves a table at [path] that reads [reading] for every Han character. */
+    /** Serves [file] as the JSON at [path], whatever it holds. */
+    serveFile(path: string, file: unknown): void {
+        this._fileByPath.set(path, file);
+    }
+
+    /** Serves a reading file at [path] that reads [reading] for every Han character. */
     serveEveryHanAs(path: string, reading: string): void {
         const lines: string[] = [];
         for (let code = FIRST_HAN_CODE; code <= LAST_HAN_CODE; code += 1) {
             lines.push(`${String.fromCharCode(code)}\t${reading}`);
         }
-        this.serveTable(path, `${lines.join('\n')}\n`);
+        this.serveReadings(path, `${lines.join('\n')}\n`);
     }
 
     /** Makes kuromoji's builder hand back a tokenizer that splits text as [tokenize] says. */

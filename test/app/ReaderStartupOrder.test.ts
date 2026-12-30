@@ -20,7 +20,7 @@ const ROUTES_ANSWERED_AT_START: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
     'setFontColor', 'setFontSize', 'setLineHeight', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
-    'setPageColor', 'setReadingAid',
+    'setPageColor', 'setReadingAid', 'setReadingData',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
     'readAloudSpine', 'narrationFollowCfi',
@@ -35,7 +35,7 @@ const HIGHLIGHT_ROUTES: readonly string[] = [
 
 /** Lookup's routes: `LookupService` registers them when it is built, at start-up. */
 const READER_LOOKUP_ROUTES: readonly string[] = [
-    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
+    'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent', 'lookUpAgain',
 ];
 
 /** What the page did on its way to `channelReady`. */

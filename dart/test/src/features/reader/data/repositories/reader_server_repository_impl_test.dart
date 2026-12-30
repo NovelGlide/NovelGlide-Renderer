@@ -8,15 +8,20 @@ import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_ser
 import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_server_response_entity.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
+import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_reading_archive_data_source.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_server_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 
 import '../../../../../helpers/web_server_mocks.dart';
 
 class MockReaderBookEntryDataSource extends Mock
     implements ReaderBookEntryDataSource {}
+
+class MockReaderReadingArchiveDataSource extends Mock
+    implements ReaderReadingArchiveDataSource {}
 
 const String _bookPath = '/books/test-book-id-001/book.epub';
 
@@ -29,16 +34,19 @@ void main() {
 
   late MockWebServerRepository mockWebServerRepository;
   late MockReaderBookEntryDataSource mockEntryDataSource;
+  late MockReaderReadingArchiveDataSource mockArchiveDataSource;
   late ReaderServerRepositoryImpl repository;
 
   setUp(() {
     mockWebServerRepository = MockWebServerRepository();
     mockEntryDataSource = MockReaderBookEntryDataSource();
+    mockArchiveDataSource = MockReaderReadingArchiveDataSource();
     when(() => mockEntryDataSource.start(any())).thenAnswer((_) async {});
     when(() => mockEntryDataSource.stop()).thenAnswer((_) async {});
     repository = ReaderServerRepositoryImpl(
       mockWebServerRepository,
       mockEntryDataSource,
+      mockArchiveDataSource,
     );
   });
 
@@ -183,23 +191,10 @@ void main() {
                     as List<dynamic>)
                 .cast<String>();
 
-        // The 8 Chinese reading-data files (must match _readingMapFiles).
-        // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音.
-        // taiwan_variant_map = 異體字 → 正字.
-        // taiwan_context_rules = the 注音 of polyphones by the text around them.
-        // The extra ones = the characters the maps lack.
-        // taiwan_word_readings = the words the 台灣 map would read another way.
-        // All are served unconditionally so the renderer can lazy-fetch any
-        // depending on the active reading mode (fix for the taiwan-map regression).
-        const List<String> readingMapFiles = <String>[
-          'zhuyin_reading_map.txt',
-          'taiwan_reading_map.txt',
-          'taiwan_variant_map.txt',
-          'taiwan_context_rules.txt',
-          'taiwan_extra_reading_map.txt',
-          'taiwan_extra_variant_map.txt',
-          'pinyin_extra_reading_map.txt',
-          'taiwan_word_readings.txt',
+        // The Chinese reading files, routed whether or not the app has them.
+        const List<String> readingFiles = <String>[
+          'taiwan-zhuyin.json',
+          'hanyu-pinyin.json',
         ];
 
         // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
@@ -221,20 +216,12 @@ void main() {
         // Build expected key set.
         final Set<String> expectedKeys = <String>{
           for (final String f in coreFiles) '$token/$f',
-          for (final String f in readingMapFiles) '$token/dict/$f',
+          for (final String f in readingFiles) '$token/dict/$f',
           for (final String f in dictFiles) '$token/dict/$f',
           for (final String f in formulaFontFiles) '$token/formula/fonts/$f.js',
         };
 
-        // Mutation pin: removing any reading-map entry from _readingMapFiles
-        // makes this test go red.
-        expect(
-          capturedRoutes.keys.toSet(),
-          equals(expectedKeys),
-          reason:
-              'routes must be exactly the token-prefixed keys of the core '
-              'files, the reading maps, the dictionary and the formula fonts',
-        );
+        expect(capturedRoutes.keys.toSet(), equals(expectedKeys));
 
         // Security property: no bare / un-prefixed key may exist.
         for (final String key in capturedRoutes.keys) {
@@ -493,53 +480,129 @@ void main() {
         expect(response.status, HttpStatus.serviceUnavailable);
       });
 
-      test('the eight reading-map routes each serve the real bundled text file '
-          'as UTF-8 plain text', () async {
-        for (final String fileName in <String>[
-          'zhuyin_reading_map.txt',
-          'taiwan_reading_map.txt',
-          'taiwan_variant_map.txt',
-          'taiwan_context_rules.txt',
-          'taiwan_extra_reading_map.txt',
-          'taiwan_extra_variant_map.txt',
-          'pinyin_extra_reading_map.txt',
-          'taiwan_word_readings.txt',
-        ]) {
-          final WebServerResponseEntity response =
-              await capturedRoutes['$token/dict/$fileName']!(
-                const WebServerRequestEntity(
-                  queryParameters: <String, String>{},
-                ),
-              );
+      group('reading files', () {
+        late Directory folder;
 
-          expect(response.body, isA<String>());
-          expect(
-            (response.body as String).isNotEmpty,
-            isTrue,
-            reason: '$fileName must not be served empty',
-          );
-          expect(
-            response.headers,
-            containsPair(
-              HttpHeaders.contentTypeHeader,
-              'text/plain; charset=utf-8',
-            ),
-          );
-        }
-      });
+        setUp(() async {
+          folder = await Directory.systemTemp.createTemp('reading_files');
+        });
 
-      test('a reading-aid dictionary route serves the real bundled gzip bytes '
-          'with the gzip content-type', () async {
-        final WebServerResponseEntity response =
-            await capturedRoutes['$token/dict/unk_char.dat.gz']!(
+        tearDown(() => folder.delete(recursive: true));
+
+        Future<WebServerResponseEntity> request(String fileName) =>
+            capturedRoutes['$token/dict/$fileName']!(
               const WebServerRequestEntity(queryParameters: <String, String>{}),
             );
 
-        expect(response.body, isA<Uint8List>());
-        expect((response.body as Uint8List).isNotEmpty, isTrue);
-        expect(
-          response.headers,
-          containsPair(HttpHeaders.contentTypeHeader, 'application/gzip'),
+        test('a notation the app has no file of is not found', () async {
+          for (final String fileName in <String>[
+            'taiwan-zhuyin.json',
+            'hanyu-pinyin.json',
+          ]) {
+            expect((await request(fileName)).status, HttpStatus.notFound);
+          }
+        });
+
+        test('each file is served as stored, for the WebView to unpack, and '
+            'only as the notation it was given for', () async {
+          final List<int> bytes = gzip.encode(utf8.encode('{"format":1}'));
+          final File file = File('${folder.path}/zhuyin.gz');
+          await file.writeAsBytes(bytes);
+
+          repository.setReadingFile(
+            ReadingAidNotationEnum.taiwanZhuyin,
+            file.path,
+          );
+
+          final WebServerResponseEntity response = await request(
+            'taiwan-zhuyin.json',
+          );
+          expect(response.status, HttpStatus.ok);
+          expect(response.body, bytes);
+          expect(response.headers, <String, Object>{
+            HttpHeaders.contentTypeHeader: 'application/json; charset=utf-8',
+            HttpHeaders.contentEncodingHeader: 'gzip',
+          });
+          expect(
+            (await request('hanyu-pinyin.json')).status,
+            HttpStatus.notFound,
+          );
+        });
+
+        test('a file gone from the disk is not found', () async {
+          repository.setReadingFile(
+            ReadingAidNotationEnum.hanyuPinyin,
+            '${folder.path}/gone.gz',
+          );
+
+          expect(
+            (await request('hanyu-pinyin.json')).status,
+            HttpStatus.notFound,
+          );
+        });
+
+        test(
+          'the files are the open book\'s: closing it forgets them',
+          () async {
+            final File file = File('${folder.path}/zhuyin.gz');
+            await file.writeAsBytes(gzip.encode(<int>[]));
+            repository.setReadingFile(
+              ReadingAidNotationEnum.taiwanZhuyin,
+              file.path,
+            );
+            when(
+              () => mockWebServerRepository.stop(any()),
+            ).thenAnswer((_) async {});
+            when(() => mockEntryDataSource.stop()).thenAnswer((_) async {});
+
+            await repository.stop();
+
+            expect(
+              (await request('taiwan-zhuyin.json')).status,
+              HttpStatus.notFound,
+            );
+          },
+        );
+
+        test('each dictionary file comes out of the Japanese archive, still '
+            'gzipped for the tokenizer', () async {
+          final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3]);
+          when(
+            () =>
+                mockArchiveDataSource.readFile('/readings/ja.tar', 'cc.dat.gz'),
+          ).thenAnswer((_) async => bytes);
+          expect((await request('cc.dat.gz')).status, HttpStatus.notFound);
+
+          repository.setReadingFile(
+            ReadingAidNotationEnum.furigana,
+            '/readings/ja.tar',
+          );
+
+          final WebServerResponseEntity response = await request('cc.dat.gz');
+          expect(response.status, HttpStatus.ok);
+          expect(response.body, bytes);
+          expect(response.headers, <String, Object>{
+            HttpHeaders.contentTypeHeader: 'application/gzip',
+          });
+        });
+
+        test(
+          'an archive without the file, or cut short, is not found',
+          () async {
+            repository.setReadingFile(
+              ReadingAidNotationEnum.furigana,
+              '/readings/ja.tar',
+            );
+            when(
+              () => mockArchiveDataSource.readFile(any(), 'cc.dat.gz'),
+            ).thenAnswer((_) async => null);
+            when(
+              () => mockArchiveDataSource.readFile(any(), 'base.dat.gz'),
+            ).thenThrow(const FormatException());
+
+            expect((await request('cc.dat.gz')).status, HttpStatus.notFound);
+            expect((await request('base.dat.gz')).status, HttpStatus.notFound);
+          },
         );
       });
     });

@@ -1,8 +1,10 @@
 import kuromoji, { type KuromojiLibraryTokenizer } from '@sglkc/kuromoji';
 
 import { ReadingAidKuromojiTokenEntity } from '../../domain/entities/ReadingAidKuromojiTokenEntity';
+import type { ReadingAidZhReadingFileEntity } from '../../domain/entities/ReadingAidZhReadingFileEntity';
 import { ReadingAidTableLoadError } from '../../domain/exceptions/ReadingAidTableLoadError';
 import type { ReadingAidDictionaryRepository } from '../../domain/repositories/ReadingAidDictionaryRepository';
+import { ReadingAidZhReadingFileDto } from '../data_transfer_objects/ReadingAidZhReadingFileDto';
 
 /**
  * Fetches the dictionaries from the reader server's `dict/` route, and keeps
@@ -14,12 +16,13 @@ export class ReadingAidDictionaryRepositoryImpl implements ReadingAidDictionaryR
     // The tokenizer built from the kuromoji dictionary; none until it is built.
     private _kuromojiTokenizer: KuromojiLibraryTokenizer | null = null;
 
-    async loadZhTableTextAsync(tablePath: string): Promise<string> {
-        const response = await fetch(tablePath);
-        if (!response.ok) {
-            throw new ReadingAidTableLoadError(tablePath);
+    async loadZhReadingFileAsync(filePath: string): Promise<ReadingAidZhReadingFileEntity> {
+        const response = await fetch(filePath);
+        const file = response.ok ? ReadingAidZhReadingFileDto.parse(await response.json()) : null;
+        if (file === null) {
+            throw new ReadingAidTableLoadError(filePath);
         }
-        return response.text();
+        return file.toEntity();
     }
 
     loadJapaneseTokenizerAsync(): Promise<void> {

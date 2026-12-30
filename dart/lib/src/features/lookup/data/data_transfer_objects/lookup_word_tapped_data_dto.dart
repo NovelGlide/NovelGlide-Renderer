@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_epub_cfi_converter.dart';
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/core/ruby/data/data_transfer_objects/ruby_run_dto.dart';
+import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_book_word_dto.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_rect_dto.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_word_language_converter.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_word_sentence_dto.dart';
@@ -28,8 +29,8 @@ abstract class LookupWordTappedDataDto with _$LookupWordTappedDataDto {
     @Default('') String reading,
     @Default(<RubyRunDto>[]) List<RubyRunDto> runs,
     @Default('') String compound,
-    @Default(<String>[]) List<String> wordsBefore,
-    @Default(<String>[]) List<String> wordsAfter,
+    @Default(<LookupBookWordDto>[]) List<LookupBookWordDto> words,
+    @Default(0) int tappedIndex,
     LookupWordSentenceDto? sentence,
     @Default(<String>[]) List<String> standardForms,
     @Default(<String>[]) List<String> interchangeForms,
@@ -59,8 +60,8 @@ abstract class LookupWordTappedDataDto with _$LookupWordTappedDataDto {
         reading: reading,
         runs: runs.map((RubyRunDto run) => run.toDomain()).toList(),
         compound: compound,
-        wordsBefore: wordsBefore,
-        wordsAfter: wordsAfter,
+        words: words.map((LookupBookWordDto word) => word.toDomain()).toList(),
+        tappedIndex: tappedIndex,
         sentence: sentence?.toDomain(),
         standardForms: standardForms,
         interchangeForms: interchangeForms,

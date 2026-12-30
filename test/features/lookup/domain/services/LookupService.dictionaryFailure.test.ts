@@ -18,7 +18,7 @@ import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lo
 import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { FakeReadingDictionaries, ZHUYIN_FINDER_PATHS } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, ZHUYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
@@ -84,7 +84,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     errorsAtWordTapped.length = 0;
     dictionaries.install();
-    dictionaries.clearTables();
+    dictionaries.clearFiles();
     jest.mocked(kuromoji.builder).mockReset();
     jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -115,11 +115,11 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
             readingPerChar: [],
         }));
         expect(countErrors()).toBe(1);
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
-    it('the kuromoji build fails for a kana: one error is sent, and no onWordTapped follows; '
-        + 'a second tap sends no second error, and the tokenizer build is called once', async () => {
+    it('the kuromoji build fails for a kana: one error is sent before onWordTapped, which names '
+        + 'the tapped character alone; a second tap sends no second error, and the tokenizer build is called once', async () => {
         dictionaries.failKuromoji();
         const text = new TappableText('あい');
 
@@ -128,7 +128,11 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
         await text.tapAsync();
 
         expect(errorsAfterFirstTap).toBe(1);
-        expect(flutterChannelDataSource.sendMock).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        expect(errorsAtWordTapped[0]).toBe(1);
+        expect(flutterChannelDataSource.sendMock).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'あ',
+            lang: 'ja',
+        }));
         expect(countErrors()).toBe(1);
         expect(kuromoji.builder).toHaveBeenCalledTimes(1);
     });

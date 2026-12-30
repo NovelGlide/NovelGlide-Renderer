@@ -13,7 +13,7 @@ import type { ReadingAidService } from '@src/features/reading-aid/domain/service
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeStyle, layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { FakeReadingDictionaries, PINYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, PINYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
@@ -40,7 +40,7 @@ describe('ReadingAidService — a draw that waited for its dictionary', () => {
     beforeEach(() => {
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockReturnValue(NaN);
         dictionaries.install();
-        dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
         const { doc } = layOut('<p>看字書</p><p>好</p>', { book: new FakeStyle({ writingMode: 'vertical-rl' }) });
         doc.body.className = 'book';
         const [first, second] = Array.from(doc.querySelectorAll('p'), (p) => p.firstChild!);
