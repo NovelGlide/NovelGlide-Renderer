@@ -39,6 +39,12 @@ body
   // this is WebKit's own initial value again (gotcha #52).
   -webkit-line-box-contain: block inline replaced !important
 
+// foliate's value again where the reader sets the lines so close that WebKit
+// would cut the accents off the first line of a page. The reading aid's own
+// minimum line height leaves room for them.
+html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body
+  -webkit-line-box-contain: block glyphs replaced !important
+
 // The reading-aid overlays take no room of their own, so these reserve it
 // while ReadingAidService sets the class: line height for readings above the text
 // (pinyin, furigana), letter spacing for zhuyin beside it. A larger line

@@ -442,3 +442,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     line height off the room of its reading, so on WebKit a `ruby` has a line
     height of 1 while the reading aid is off, in a `@supports` rule that
     Chromium skips.
+    foliate's value guards the first line of a page: without it iOS cuts the
+    accents off capitals there at line heights up to 1.2. Below 1.3 the root
+    has the class `reader-close-lines`, which brings foliate's value back
+    unless the reading aid sets a larger line height.

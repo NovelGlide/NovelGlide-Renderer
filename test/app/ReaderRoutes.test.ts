@@ -800,6 +800,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         // WebKit's own initial value, over foliate's on the root (gotcha #52).
                         '-webkit-line-box-contain: block inline replaced !important',
                     ]],
+                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body', [
+                        '-webkit-line-box-contain: block glyphs replaced !important',
+                    ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
