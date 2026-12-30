@@ -260,6 +260,21 @@ describe('how a fixed-layout book groups its pages', () => {
             expect(findViewInViewport()).toBe(page.findActiveView());
         });
 
+        it('keeps the page in view when it cannot be reached again, rather than show it blank', async () => {
+            await openOnSectionTwoAsync();
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            page.hasUnreachableSection.mockReturnValue(true);
+            // The renderer of every view opened after the first.
+            page.renderer.getContents.mockReturnValue([{ index: 2, doc: document.implementation.createHTMLDocument('') }]);
+
+            ask(2);
+            await page.settleAsync();
+
+            expect(consoleError).toHaveBeenCalledWith('[FixedLayout] regroup failed:', expect.any(Error));
+            expect(findViewInViewport()).toBe(page.findActiveView());
+        });
+
         it('asks again after a page that could not be opened again: the shape it failed to take is not kept', async () => {
             await openOnSectionTwoAsync();
             jest.spyOn(console, 'error').mockImplementation(() => undefined);

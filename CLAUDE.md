@@ -91,6 +91,10 @@ code cannot tell you. Other docs:
   foliate-js"). Never edit it in `node_modules/`. Its tests are in
   `test/foliate-js/`. What works around the browser rather than foliate stays
   in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
+  Two foliate behaviours are changed from our side too, because a wrap of
+  public members is enough and the fork stays closer to upstream: the page
+  count (`FoliateTrailingBlankPageDataSource.ts`, #51) and a section whose load
+  rejects (`FoliateBookEntryDataSource.ts`, #33).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
   through `TextMarkService` (§Marks over the text, `docs/text-marks.md`) instead.
@@ -302,3 +306,4 @@ the next number here and there, and delete both for code that's gone.
 48. A page is photographed only while it is on screen
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
+51. foliate counts a blank page after a box taller than the page

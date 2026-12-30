@@ -2,7 +2,7 @@ import type { FoliateChapterLoadFailureCauseEnum } from '../../../../core/foliat
 
 /**
  * `chapterLoadFailed {cause}`: the section the active view showed blank, and
- * the [cause] its document was refused with.
+ * the [cause] it failed to load for.
  */
 export class BookOpenChapterLoadFailedDto {
     constructor(readonly cause: FoliateChapterLoadFailureCauseEnum) {}

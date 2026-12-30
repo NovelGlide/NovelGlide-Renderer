@@ -12,5 +12,9 @@ abstract class WebServerDataSource {
     routes,
   );
 
+  /// Binds [server] again on the same port with the same routes; does nothing
+  /// when it isn't running. Requests already being answered are finished.
+  Future<void> restart(WebServerAddressEnum server);
+
   Future<void> stop(WebServerAddressEnum server);
 }
