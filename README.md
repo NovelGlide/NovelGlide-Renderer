@@ -24,7 +24,7 @@ The page talks to its host over a JSON bridge. Every message is
   way. Once every route is registered it announces `channelReady`; the host
   then sends its settings and asks the page to open a book.
 - The host serves the book one archive entry at a time and serves the
-  reading-aid dictionaries from `dict/`; the page never unzips a book itself.
+  reading-aid dictionaries, which are its own, from `dict/`. The page never unzips a book itself.
 
 The routes are the `register('…')` and `send('…')` calls under `src/` on the
 page's side and those in `core/bridge/` and each feature's repository under
@@ -50,10 +50,12 @@ page with hot reload. Details on the tests and mutation testing are in
 `docs/testing.md`; the source layout and its lint rules are in
 `docs/architecture.md`.
 
-The build output is `dist/index.html`, `dist/index.js`, `dist/main.css` and
-`dist/dict/` (the kuromoji dictionary, the Chinese reading maps, the
-variant-character maps, the longer words and the context rules of the zhuyin
-map, and the notices of the data, fetched lazily for CJK books).
+The build output is `dist/index.html`, `dist/index.js`, `dist/main.css`,
+`dist/formula/` and `dist/licenses/`. The reading files are not part of the build:
+[NovelGlide-CDN](https://github.com/NovelGlide/NovelGlide-CDN) makes them, and
+the host downloads them and serves them as `dict/taiwan-zhuyin.json`,
+`dict/hanyu-pinyin.json` and, for Japanese, the kuromoji dictionary's
+`dict/*.dat.gz`.
 
 The Dart package needs Flutter 3.44 or newer (CI runs 3.50.3). Its tests serve
 the real page, so build it into the package first:
@@ -186,8 +188,8 @@ report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## Third-party notices
 
 foliate-js (MIT), kuromoji with mecab-ipadic (Apache-2.0 and the NAIST
-licence), the Chinese reading and variant maps and the word readings (CC BY-SA 4.0,
+licence), the Chinese reading maps the tests use (CC BY-SA 4.0,
 CC BY-ND 3.0 TW, the Unicode License, Taiwan's Open Government Data License and
 Apache-2.0) and the zhuyin font (SIL OFL 1.1) keep their own licences and are not
-under the AGPL. See [NOTICE.md](NOTICE.md); a build copies the notices of the data files to
-`dist/dict/`.
+under the AGPL. See [NOTICE.md](NOTICE.md); a build copies the notices and
+licences to `dist/licenses/`.

@@ -18,6 +18,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/core/ruby/domain/entities/ruby_run_entity.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_rect_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_tapped_entity.dart';
@@ -37,6 +38,8 @@ LookupWordTappedEntity _buildData({
   List<RubyRunEntity> runs = const <RubyRunEntity>[],
   List<String> standardForms = const <String>[],
   List<String> interchangeForms = const <String>[],
+  List<LookupBookWordEntity> words = const <LookupBookWordEntity>[],
+  int tappedIndex = 0,
 }) {
   return LookupWordTappedEntity(
     surface: '行く',
@@ -46,6 +49,8 @@ LookupWordTappedEntity _buildData({
     runs: runs,
     standardForms: standardForms,
     interchangeForms: interchangeForms,
+    words: words,
+    tappedIndex: tappedIndex,
   );
 }
 
@@ -100,6 +105,24 @@ void main() {
         expect(withRuns, isNot(equals(withoutRuns)));
       },
     );
+  });
+
+  test('instances differing only in the words beside the tapped one are not '
+      'equal', () {
+    final LookupWordTappedEntity plain = _buildData(
+      words: const <LookupBookWordEntity>[LookupBookWordEntity(text: 'なっ')],
+    );
+
+    expect(_buildData(), isNot(equals(plain)));
+    expect(
+      _buildData(
+        words: const <LookupBookWordEntity>[
+          LookupBookWordEntity(text: 'なっ', forms: <String>['なる']),
+        ],
+      ),
+      isNot(equals(plain)),
+    );
+    expect(_buildData(tappedIndex: 1), isNot(equals(_buildData())));
   });
 
   test('instances differing only in standardForms or interchangeForms are not '

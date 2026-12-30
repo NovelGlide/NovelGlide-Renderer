@@ -26,5 +26,5 @@ your pull request, and it can be merged only after you sign.
 
 ## Third-party data
 
-The reading maps in `data/reading-map/` keep their own licences and are
+The reading maps in `test/fixtures/reading_map/` keep their own licences and are
 generated outside this repository; do not edit them by hand (see `NOTICE.md`).

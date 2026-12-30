@@ -53,6 +53,11 @@ class LookupRepositoryImpl implements LookupRepository {
   }
 
   @override
+  void lookUpAgain() {
+    _dataSource.send(const BridgeMessageDto(route: 'lookUpAgain'));
+  }
+
+  @override
   Stream<LookupWordTappedEntity> get onWordTapped => _dataSource
       .watchPayload('onWordTapped')
       .expand(_parseWordTapped)

@@ -13,8 +13,10 @@ import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_
 import 'package:novel_glide_renderer/src/features/reader/data/data_transfer_objects/reader_chapter_load_failure_cause_converter.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_language_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_notation_converter.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_language_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/data/data_transfer_objects/wide_content_kind_converter.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_kind_enum.dart';
@@ -24,6 +26,8 @@ import '../helpers/renderer_corpora.dart';
 void main() {
   const ReadingAidZhReadingModeConverter zhReadingMode =
       ReadingAidZhReadingModeConverter();
+  const ReadingAidNotationConverter readingNotation =
+      ReadingAidNotationConverter();
   const ReadingAidLanguageConverter readingAidLanguage =
       ReadingAidLanguageConverter();
   const HighlightStyleConverter highlightStyle = HighlightStyleConverter();
@@ -45,6 +49,9 @@ void main() {
     final Map<String, List<Object?>> written = <String, List<Object?>>{
       'ZhReadingMode': ReadingAidZhReadingModeEnum.values
           .map(zhReadingMode.toJson)
+          .toList(),
+      'ReadingNotation': ReadingAidNotationEnum.values
+          .map(readingNotation.toJson)
           .toList(),
       'ReadingAidLanguage': ReadingAidLanguageEnum.values
           .map(readingAidLanguage.toJson)
@@ -91,6 +98,7 @@ void main() {
           },
           <String, List<String>>{
             'ZhReadingMode': <String>['auto'],
+            'ReadingNotation': <String>[],
             'ReadingAidLanguage': <String>[],
             'HighlightStyle': <String>[],
             'SpreadMode': <String>[],

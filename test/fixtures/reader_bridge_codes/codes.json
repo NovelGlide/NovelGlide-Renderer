@@ -5,6 +5,10 @@
       "codes": ["auto", "taiwanZhuyin", "hanyuPinyin"],
       "neverSent": ["auto"]
     },
+    "ReadingNotation": {
+      "codes": ["taiwanZhuyin", "hanyuPinyin", "furigana"],
+      "neverSent": []
+    },
     "ReadingAidLanguage": {
       "codes": ["auto", "japanese", "chinese"],
       "neverSent": []

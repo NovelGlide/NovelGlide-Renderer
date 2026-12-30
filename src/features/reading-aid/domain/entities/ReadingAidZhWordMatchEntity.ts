@@ -1,8 +1,17 @@
-/** A word of the table found in a text: where it starts, how long it is and its text. */
+import type { ReadingAidBookWordEntity } from './ReadingAidBookWordEntity';
+
+/**
+ * The word of the table a tap falls in: the one at [tappedIndex] of [words],
+ * which holds its neighbours too, in text order.
+ */
 export class ReadingAidZhWordMatchEntity {
     constructor(
-        readonly start: number,
-        readonly length: number,
-        readonly surface: string,
+        readonly words: ReadingAidBookWordEntity[],
+        readonly tappedIndex: number,
     ) {}
+
+    /** The word the tap falls in. */
+    get tappedWord(): ReadingAidBookWordEntity {
+        return this.words[this.tappedIndex];
+    }
 }

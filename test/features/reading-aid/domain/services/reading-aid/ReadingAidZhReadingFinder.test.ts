@@ -10,6 +10,7 @@
 import {
     buildReadingAidPinyinReadingFinder, buildReadingAidZhuyinReadingFinder,
 } from '../../../../../support/ReadingAidParts';
+import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
 import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 import { makePinyinFinder, makeZhuyinFinder } from '../../../../../support/ReadingFinderFixtures';
 
@@ -28,7 +29,7 @@ describe('ReadingAidZhReadingFinder — findToken', () => {
         const zhuyinFinder = await makeZhuyinFinder('銀行\tㄧㄣˊ ㄏㄤˊ\n');
         const pinyinFinder = await makePinyinFinder('銀行\tyin2 hang2\n');
 
-        expect(zhuyinFinder.findToken('銀行', 1)).toEqual(new ReadingAidZhWordMatchEntity(0, 2, '銀行'));
-        expect(pinyinFinder.findToken('銀行', 1)).toEqual(new ReadingAidZhWordMatchEntity(0, 2, '銀行'));
+        expect(zhuyinFinder.findToken('銀行', 1)).toEqual(new ReadingAidZhWordMatchEntity([new ReadingAidBookWordEntity(0, '銀行', [])], 0));
+        expect(pinyinFinder.findToken('銀行', 1)).toEqual(new ReadingAidZhWordMatchEntity([new ReadingAidBookWordEntity(0, '銀行', [])], 0));
     });
 });

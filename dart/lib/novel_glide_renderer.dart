@@ -23,6 +23,7 @@ export 'package:novel_glide_renderer/src/features/highlight/domain/entities/high
 export 'package:novel_glide_renderer/src/features/highlight/domain/entities/highlight_text_selection_entity.dart';
 export 'package:novel_glide_renderer/src/features/highlight/domain/repositories/highlight_repository.dart';
 export 'package:novel_glide_renderer/src/features/image_tap/domain/repositories/image_tap_repository.dart';
+export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_rect_entity.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';
@@ -51,6 +52,7 @@ export 'package:novel_glide_renderer/src/features/reader/reader_bridge_bundle.da
 export 'package:novel_glide_renderer/src/features/reader/reader_bridge_factory.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_book_script_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_language_enum.dart';
+export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/repositories/reading_aid_repository.dart';
 export 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_state_entity.dart';

@@ -32,4 +32,9 @@ export class FakeLanguageReaderRepository {
     constructor(language: unknown = undefined) {
         this.view = new FakeLanguageView(language);
     }
+
+    /** No section of the book is loaded. */
+    getAllLoadedContents(): never[] {
+        return [];
+    }
 }

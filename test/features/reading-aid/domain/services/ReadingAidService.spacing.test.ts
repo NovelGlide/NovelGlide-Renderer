@@ -13,9 +13,11 @@ jest.mock('@sglkc/kuromoji', () => ({ builder: jest.fn() }));
 jest.mock('@foliate/overlayer.js', () => ({ Overlayer: jest.fn() }));
 
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { buildReadingAidService as buildRealReadingAidService } from '../../../../support/ReadingAidParts';
 
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { FakeReadingDictionaries } from '../../../../support/FakeReadingDictionaries';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -355,5 +357,80 @@ describe('ReadingAidService — a changed reserve lays the page out again', () =
         sendReadingAid({ enabled: true, zhReadingMode: 'hanyuPinyin', language: 'japanese' });
 
         expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+});
+
+describe('ReadingAidService — the room while the host downloads the reading file', () => {
+    /** The aid over a host that has no reading file yet. */
+    function buildReadingAidServiceWithoutFiles(): ReadingAidService {
+        return buildRealReadingAidService(
+            reader as never,
+            flutterChannelDataSource as never,
+            undefined,
+            new ReadingAidHostRepositoryImpl(flutterChannelDataSource as never),
+        );
+    }
+
+    it.each([
+        ['chinese', 'taiwanZhuyin', 'taiwanZhuyin', RIGHT],
+        ['chinese', 'hanyuPinyin', 'hanyuPinyin', ABOVE],
+        ['japanese', 'taiwanZhuyin', 'furigana', ABOVE],
+    ])('a %s book, %s: no room until the %s file is there, then the room and one layout settle',
+        (language, zhReadingMode, notation, className) => {
+            makeDoc('horizontal-tb');
+            buildReadingAidServiceWithoutFiles();
+            loaded = [new FakeLoadedContent(doc, 0)];
+
+            sendReadingAid({ enabled: true, zhReadingMode, language });
+            expect(hasClass(doc, ABOVE)).toBe(false);
+            expect(hasClass(doc, RIGHT)).toBe(false);
+            expect(reader.startLayoutSettleTimer).not.toHaveBeenCalled();
+
+            flutterChannelDataSource.receive('setReadingData', { notation });
+            expect(hasClass(doc, className)).toBe(true);
+            expect(reader.startLayoutSettleTimer).toHaveBeenCalledTimes(1);
+        });
+
+    it('a Chinese book gets no room from the kana file alone', () => {
+        makeDoc('horizontal-tb');
+        buildReadingAidServiceWithoutFiles();
+        loaded = [new FakeLoadedContent(doc, 0)];
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+
+        flutterChannelDataSource.receive('setReadingData', { notation: 'furigana' });
+
+        expect(hasClass(doc, ABOVE)).toBe(false);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+    });
+
+    it('a doc that loads before the file is there gets no room, and gets it with the file', () => {
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidServiceWithoutFiles();
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+
+        service.applySpacingOnLoad(doc);
+        expect(hasClass(doc, RIGHT)).toBe(false);
+
+        loaded = [new FakeLoadedContent(doc, 0)];
+        flutterChannelDataSource.receive('setReadingData', { notation: 'taiwanZhuyin' });
+        expect(hasClass(doc, RIGHT)).toBe(true);
+    });
+
+    it('a file that fails to load gives the room back', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const dictionaries = new FakeReadingDictionaries();
+        dictionaries.install();
+        makeDoc('horizontal-tb');
+        const service = buildReadingAidServiceWithoutFiles();
+        loaded = [new FakeLoadedContent(doc, 0)];
+        flutterChannelDataSource.receive('setReadingData', { notation: 'taiwanZhuyin' });
+        sendReadingAid({ enabled: true, zhReadingMode: 'taiwanZhuyin', language: 'chinese' });
+        expect(hasClass(doc, RIGHT)).toBe(true);
+
+        await service.findWordAtAsync('漢字', 0);
+
+        expect(hasClass(doc, RIGHT)).toBe(false);
+        dictionaries.restore();
+        jest.restoreAllMocks();
     });
 });

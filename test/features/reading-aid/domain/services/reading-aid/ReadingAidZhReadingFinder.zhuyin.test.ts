@@ -15,10 +15,10 @@
 
 import * as fs from 'fs';
 
+import { ReadingAidTableLoadError } from '@src/features/reading-aid/domain/exceptions/ReadingAidTableLoadError';
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
-    CONTEXT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH, FakeReadingDictionaries,
-    VARIANT_TABLE_PATH, WORD_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, ZHUYIN_FILE_PATH,
 } from '../../../../../support/FakeReadingDictionaries';
 import { buildReadingAidZhuyinReadingFinder } from '../../../../../support/ReadingAidParts';
 import {
@@ -29,7 +29,7 @@ import { resolveRepoPath } from '../../../../../support/RepoPath';
 // The committed build inputs webpack copies verbatim into
 // dict/ of the build output; read from here, the acceptance cases run on every
 // checkout rather than only after `npm run build`.
-const TAIWAN_READING_MAP_PATH = 'data/reading-map/taiwan_reading_map.txt';
+const TAIWAN_READING_MAP_PATH = 'test/fixtures/reading_map/taiwan_reading_map.txt';
 
 describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
@@ -664,7 +664,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         beforeAll(async () => {
             realFinder = await makeZhuyinFinder(
                 realMapText,
-                fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_context_rules.txt'), 'utf-8'),
+                fs.readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_context_rules.txt'), 'utf-8'),
             );
         });
 
@@ -784,7 +784,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         });
 
         it('a tap still finds the words the table cuts: 換行 is 換 and 行', () => {
-            expect(realFinder.findToken('換行', 1)?.surface).toBe('行');
+            expect(realFinder.findToken('換行', 1)?.tappedWord.text).toBe('行');
         });
 
         // ── 成語典-gap idiom overrides ─────────────────────────────────────
@@ -824,49 +824,34 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         });
     });
 
-    describe('the context rules fail to load', () => {
-        it('the readings of the table are still given, and the failure is logged', async () => {
-            const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-            const finder = buildReadingAidZhuyinReadingFinder();
-            const dictionaries = new FakeReadingDictionaries();
-            dictionaries.serveTable(ZHUYIN_TABLE_PATH, '換\tㄏㄨㄢˋ\n行\tㄒㄧㄥˊ\n');
-            for (const path of [
-                EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, WORD_TABLE_PATH,
-            ]) {
-                dictionaries.serveTable(path, '');
-            }
-            dictionaries.install();
+    describe('a reading file that can not be read', () => {
+        const dictionaries = new FakeReadingDictionaries();
 
-            await finder.loadTableAsync();
+        beforeEach(() => dictionaries.install());
+
+        afterEach(() => {
             dictionaries.restore();
-
-            expect(listReadingsOf(finder, '換行')).toEqual(['ㄏㄨㄢˋ', 'ㄒㄧㄥˊ']);
-            expect(errorSpy).toHaveBeenCalledTimes(1);
-            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('context rule load failed'));
-            errorSpy.mockRestore();
+            dictionaries.clearFiles();
         });
-    });
 
-    describe('the longer words fail to load', () => {
-        it('the readings of the table are still given, and the failure is logged', async () => {
-            const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        it.each([
+            ['no JSON object', 'text'],
+            ['no readings', { variants: '', contextRules: '', wordReadings: '' }],
+            ['no variants', { readings: '換\tㄏㄨㄢˋ\n', contextRules: '', wordReadings: '' }],
+            ['no context rules', { readings: '換\tㄏㄨㄢˋ\n', variants: '', wordReadings: '' }],
+            ['no longer words', { readings: '換\tㄏㄨㄢˋ\n', variants: '', contextRules: '' }],
+        ])('%s: the load fails and the Finder has no table', async (_case, file) => {
+            dictionaries.serveFile(ZHUYIN_FILE_PATH, file);
             const finder = buildReadingAidZhuyinReadingFinder();
-            const dictionaries = new FakeReadingDictionaries();
-            dictionaries.serveTable(ZHUYIN_TABLE_PATH, '嘮\tㄌㄠˊ\n叨\tㄉㄠ\n');
-            for (const path of [
-                EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, CONTEXT_TABLE_PATH,
-            ]) {
-                dictionaries.serveTable(path, '');
-            }
-            dictionaries.install();
 
-            await finder.loadTableAsync();
-            dictionaries.restore();
+            await expect(finder.loadTableAsync()).rejects.toThrow(ReadingAidTableLoadError);
 
-            expect(listReadingsOf(finder, '嘮嘮叨叨')).toEqual(['ㄌㄠˊ', 'ㄌㄠˊ', 'ㄉㄠ', 'ㄉㄠ']);
-            expect(errorSpy).toHaveBeenCalledTimes(1);
-            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('word reading load failed'));
-            errorSpy.mockRestore();
+            expect(finder.hasTable).toBe(false);
+        });
+
+        it('a failed download fails the load', async () => {
+            await expect(buildReadingAidZhuyinReadingFinder().loadTableAsync())
+                .rejects.toThrow('The reading table dict/taiwan-zhuyin.json could not be loaded');
         });
     });
 
@@ -876,7 +861,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         beforeAll(async () => {
             const [mapText, rulesText, wordsText] = [
                 'taiwan_reading_map.txt', 'taiwan_context_rules.txt', 'taiwan_word_readings.txt',
-            ].map((name) => fs.readFileSync(resolveRepoPath(`data/reading-map/${name}`), 'utf-8'));
+            ].map((name) => fs.readFileSync(resolveRepoPath(`test/fixtures/reading_map/${name}`), 'utf-8'));
             realFinder = await makeZhuyinFinder(mapText, rulesText, wordsText);
         });
 
@@ -904,7 +889,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
         it('every word is read as its line says', () => {
             // One that is not: the file is older than the table or the rules; generate it again.
-            const lines = fs.readFileSync(resolveRepoPath('data/reading-map/taiwan_word_readings.txt'), 'utf-8')
+            const lines = fs.readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_word_readings.txt'), 'utf-8')
                 .split('\n').filter((line) => line !== '' && !line.startsWith('#'));
             const misread = lines.filter((line) => {
                 const [word, reading] = line.split('\t');
@@ -916,7 +901,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         });
 
         it('a tap still finds the words the table cuts: 嘮嘮叨叨 is 嘮, 嘮叨 and 叨', () => {
-            expect(realFinder.findToken('嘮嘮叨叨', 1)?.surface).toBe('嘮叨');
+            expect(realFinder.findToken('嘮嘮叨叨', 1)?.tappedWord.text).toBe('嘮叨');
         });
     });
 });

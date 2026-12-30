@@ -88,8 +88,10 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * photograph of its page (`annotatePreloadedPageAsync`).
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
- * is loaded the first time it is needed, same-origin from the reader server;
- * a failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
+ * is loaded the first time it is needed, same-origin from the reader server.
+ * The host downloads them all: until it says one is there
+ * (`setReadingData`), that notation draws nothing and a tap finds one character.
+ * A failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
  *
  * Per-reading drawing is delegated to the draw module of the notation: the
  * above drawer (pinyin / furigana) or the zhuyin drawer, both `drawReading`.
@@ -106,6 +108,9 @@ export class ReadingAidService {
     // table is needed and kept whatever its outcome. A failed load is reported
     // once and never tried again.
     private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
+
+    // The notations whose reading file the host has.
+    private readonly _servedNotations = new Set<ReadingAidNotationEnum>();
 
     // The notations whose table is still loading.
     private readonly _loadingNotations = new Set<ReadingAidNotationEnum>();
@@ -171,6 +176,7 @@ export class ReadingAidService {
         private readonly _readingAidFuriganaFinder: ReadingAidFuriganaFinder,
     ) {
         _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
+        _readingAidHostRepository.listenReadingData(this._setReadingData.bind(this));
     }
 
     /**
@@ -193,10 +199,12 @@ export class ReadingAidService {
      * column). Vertical always takes the line-height (`Above`) reserve. Decided
      * per doc (not the global active-view flag) so a horizontal→vertical page
      * turn in a mixed book drops the letter-spacing on the vertical section.
+     * No room is reserved while the host has no file of the book's notation: the text
+     * would stand apart with no reading to fill the gaps.
      * A disabled aid returns before the doc style is read: the read forces a layout.
      */
     findSpacingModeForDoc(doc: Document): ReadingAidSpacingModeEnum {
-        if (!this._isEnabled) {
+        if (!this._isEnabled || !this._isBookNotationServed) {
             return ReadingAidSpacingModeEnum.Off;
         }
         // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawDataSource`.
@@ -265,6 +273,15 @@ export class ReadingAidService {
         this._readingsAddedListeners.push(onReadingsAdded);
     }
 
+    /** Whether the host has the reading file of the notation the book's own text takes. */
+    private get _isBookNotationServed(): boolean {
+        const isJapanese = this._readingAidLanguageResolver.resolveLanguage()
+            === ReadingAidLookupLanguageEnum.Ja;
+        return this._servedNotations.has(
+            isJapanese ? ReadingAidNotationEnum.Furigana : this._zhReadingMode,
+        );
+    }
+
     /**
      * Whether the mode draws 注音 over this book's Han: a Japanese book
      * takes furigana above even under the 注音 mode.
@@ -310,7 +327,7 @@ export class ReadingAidService {
     /**
      * The word the character at [offset] of [text] falls in, in the language
      * it is looked up in; null when there is none (Japanese: no token covers
-     * the offset, or the kuromoji dictionary did not load). Awaits the load of
+     * the offset). Without its table, the character alone. Awaits the load of
      * the one table the lookup needs, the same load drawing awaits, so the
      * lookup works with the aid off and a failed load is reported once.
      */
@@ -562,6 +579,28 @@ export class ReadingAidService {
     }
 
     /**
+     * The host has the reading file of [notation] now: the first download
+     * landed, or the book opened with it. The readings the page lacked get their
+     * room and are drawn at once. Sent again, it changes nothing unless the file failed to
+     * load: then the page tries the new one.
+     */
+    private _setReadingData(notation: ReadingAidNotationEnum): void {
+        if (this._servedNotations.has(notation)) {
+            return;
+        }
+        this._servedNotations.add(notation);
+        if (this._isEnabled && this._isDrawnNotation(notation)) {
+            this._applySpacingToLoadedDocuments();
+            this.redrawReadings();
+        }
+    }
+
+    /** Whether a page can have readings in [notation]: kana is drawn over Japanese in any mode. */
+    private _isDrawnNotation(notation: ReadingAidNotationEnum): boolean {
+        return notation === this._zhReadingMode || notation === ReadingAidNotationEnum.Furigana;
+    }
+
+    /**
      * Tells Flutter that the page in view has other readings, once they are
      * drawn: it keeps pictures of the pages for the page-turn animation.
      */
@@ -718,7 +757,7 @@ export class ReadingAidService {
      * when the aid goes off.
      */
     private _reserveVerticalEdge(doc: Document, writingMode: string): void {
-        if (writingMode === 'vertical-rl') {
+        if (writingMode === 'vertical-rl' && this._isBookNotationServed) {
             this._readingAidDocumentRepository.reserveVerticalEdge(doc, VERTICAL_EDGE_RESERVE);
         }
     }
@@ -766,13 +805,17 @@ export class ReadingAidService {
 
     /**
      * The "load and report" of [notation]'s table, made the first time it is
-     * asked for and kept.
+     * asked for and kept. Nothing to load while the host has no file of it, or
+     * when the one it had failed.
      */
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
+        if (!this._servedNotations.has(notation)) {
+            return Promise.resolve();
+        }
         let load = this._tableLoadByNotation.get(notation);
         if (load === undefined) {
             this._loadingNotations.add(notation);
-            load = this._loadAndReportAsync(this._findFinder(notation))
+            load = this._loadAndReportAsync(notation)
                 .finally(() => this._loadingNotations.delete(notation));
             this._tableLoadByNotation.set(notation, load);
         }
@@ -780,16 +823,18 @@ export class ReadingAidService {
     }
 
     /**
-     * Has [finder] load its table and keep it. A failed load sends the
-     * content-free `onReadingAidError` and leaves the reader without that
-     * notation's readings; the reader keeps working.
+     * Has the Finder of [notation] load its table and keep it. A failed load
+     * sends the content-free `onReadingAidError` and leaves the reader without
+     * that notation's readings, until the host sends its file again; the reader
+     * keeps working.
      */
-    private async _loadAndReportAsync(
-        finder: ReadingAidZhReadingFinder | ReadingAidFuriganaFinder,
-    ): Promise<void> {
+    private async _loadAndReportAsync(notation: ReadingAidNotationEnum): Promise<void> {
         try {
-            await finder.loadTableAsync();
+            await this._findFinder(notation).loadTableAsync();
         } catch {
+            this._servedNotations.delete(notation);
+            this._tableLoadByNotation.delete(notation);
+            this._applySpacingToLoadedDocuments();
             this._reportError();
         }
     }
