@@ -143,7 +143,7 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   style, with no fallback in the rules: `TextStyleService` writes (through
   `TextStyleDocumentRepository`)
   `--reader-font-size` (e.g. `21px`), `--reader-font-scale` (that size
-  over the browser's 16px), `--reader-line-scale` (e.g. `1.2`),
+  over the one the book gives its body), `--reader-line-scale` (e.g. `1.2`),
   and `--reader-font-color`, with the class `reader-close-lines` where that makes the
   body's line height less than 1.3 (gotcha #52), on every loaded
   document when one changes and on a document when it loads, before its
@@ -159,13 +159,19 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   book's), so a rule has to read what the book set. When a document loads,
   `TextStyleBookCssDataSource.exposeLineHeights` repeats each `line-height` of the book's
   stylesheets and `style` attributes in the same rule as `--reader-book-line-height`,
-  in em, so it follows the book's own cascade; one in px goes by the font size of its
-  rule, or grows with the reader's. A book that sets none has 1.5.
-  `book-content.sass` multiplies it on `body` and every element in it. In a document
+  in em, so it reaches the elements the book's rule does. Each element inside takes that
+  em by its own size, as it does a bare number, also where the book wrote `em` or `%`,
+  which CSS would hand down as a length. One in px goes by the font size of its rule; where
+  the rule has none, it grows with the reader's font size over the one the book gives its
+  body, which `readBookSizes` reads once with the reader's stylesheet out of force. A book
+  that sets none has 1.5, and so does an element whose line height is a variable of the
+  book's own. `book-content.sass` multiplies it on `body`, every element in it and their
+  generated boxes (a drop cap would inherit its paragraph's length otherwise). In a document
   with readings the book's counts as at least the room they need, and a multiple below
   1 as 1, so there the slider starts at 1: `TextStyleService` sends the host the least
   one that does anything (`setMinLineHeightScale`, 0.7 or 1) when it changes with the
-  section in view or with the reading aid.
+  section in view or with the reading aid. A `sup` or `sub` there has no line height of its
+  own (`--reader-reading-room`), or it would make its line higher than the others.
 - In vertical text a highlight's underline and squiggly line run on the right
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws

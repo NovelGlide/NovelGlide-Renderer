@@ -38,11 +38,12 @@ describe('writeVariables', () => {
     it.each([
         ['', 1, false],
         ['', 0.8, true],
-        ['body { line-height: 1.2 }', 1, true],
-        ['body { line-height: 1.2 }', 1.1, false],
-        ['body { line-height: 1.3 }', 1, false],
+        ['body { line-height: 19.2px }', 1, true],
+        ['body { line-height: 19.2px }', 1.1, false],
+        ['body { line-height: 20.8px }', 1, false],
         ['body { line-height: 32px }', 0.8, false],
         ['body { line-height: 19px }', 1, true],
+        ['body { font-size: 12px; line-height: 19px }', 1, false],
     ])('a book with "%s" at %d times its line height: marks the lines as close: %s', (css, scale, isClose) => {
         const doc = createBookDocument(css);
         doc.documentElement.classList.toggle('reader-close-lines', !isClose);
@@ -54,13 +55,38 @@ describe('writeVariables', () => {
         expect(doc.documentElement.classList.contains('reader-close-lines')).toBe(isClose);
     });
 
-    it('writes how many times the browser\'s 16 px the font size is', () => {
-        const doc = createBookDocument('');
+    it.each([
+        ['', '1.5'],
+        ['body { font-size: 12px }', '2'],
+    ])('a book with "%s": writes that the font size is %s times the body\'s', (css, expected) => {
+        const doc = createBookDocument(css);
 
         new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource())
             .writeVariables(doc, new TextStyleVariablesEntity(24, 1, '#000'));
 
-        expect(doc.documentElement.style.getPropertyValue('--reader-font-scale')).toBe('1.5');
+        expect(doc.documentElement.style.getPropertyValue('--reader-font-scale')).toBe(expected);
+    });
+
+    it('a rem in the line heights of a book goes by the size of its root', () => {
+        const doc = createBookDocument('html { font-size: 10px } p { line-height: 2.4rem }');
+
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()).exposeBookLineHeights(doc);
+
+        expect((doc.styleSheets[0].cssRules[1] as CSSStyleRule).style.getPropertyValue('--reader-book-line-height'))
+            .toBe('calc(24px * var(--reader-font-scale))');
+    });
+
+    it('the sizes of the book are read once, not again as the reader drags', () => {
+        const doc = createBookDocument('');
+        const dataSource = new TextStyleBookCssDataSource();
+        const readBookSizes = jest.spyOn(dataSource, 'readBookSizes');
+        const repository = new TextStyleDocumentRepositoryImpl(dataSource);
+
+        repository.exposeBookLineHeights(doc);
+        repository.writeVariables(doc, new TextStyleVariablesEntity(24, 1, '#000'));
+        repository.writeVariables(doc, new TextStyleVariablesEntity(25, 1, '#000'));
+
+        expect(readBookSizes).toHaveBeenCalledTimes(1);
     });
 });
 

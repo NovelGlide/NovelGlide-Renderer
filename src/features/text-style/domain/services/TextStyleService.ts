@@ -3,6 +3,7 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
+import { ReadingAidSpacingModeEnum } from '../../../reading-aid/domain/entities/ReadingAidSpacingModeEnum';
 import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
 /** The class every document's root takes while text is justified. */
@@ -30,6 +31,9 @@ export class TextStyleService {
     private _fontSize: number = 16;
     private _lineHeightScale: number = 1;
     private _isJustified: boolean = false;
+
+    /** The documents the book writes readings in, told as each loads. */
+    private readonly _docsWithRuby = new WeakSet<Document>();
 
     /** The least line height scale last told to Flutter; null before the first section in view. */
     private _toldMinLineHeightScale: number | null = null;
@@ -72,9 +76,11 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
-        this._foliateReaderRepository.applyRootClass(
-            doc, RUBY_ROOT_CLASS, this._textStyleDocumentRepository.hasRubyReadings(doc),
-        );
+        const hasRubyReadings = this._textStyleDocumentRepository.hasRubyReadings(doc);
+        if (hasRubyReadings) {
+            this._docsWithRuby.add(doc);
+        }
+        this._foliateReaderRepository.applyRootClass(doc, RUBY_ROOT_CLASS, hasRubyReadings);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._textStyleDocumentRepository.exposeBookLineHeights(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
@@ -133,13 +139,19 @@ export class TextStyleService {
         if (doc === null || this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             return;
         }
-        const minLineHeightScale = this._textStyleDocumentRepository.needsReadingRoom(doc)
+        const minLineHeightScale = this._keepsReadingRoom(doc)
             ? MIN_LINE_HEIGHT_SCALE_WITH_READINGS
             : MIN_LINE_HEIGHT_SCALE;
         if (minLineHeightScale !== this._toldMinLineHeightScale) {
             this._toldMinLineHeightScale = minLineHeightScale;
             this._textStyleHostRepository.sendMinLineHeightScale(minLineHeightScale);
         }
+    }
+
+    /** Whether the lines of [doc] keep room for readings, the book's own or the reading aid's. */
+    private _keepsReadingRoom(doc: Document): boolean {
+        return this._docsWithRuby.has(doc)
+            || this._readingAidService.findSpacingModeForDoc(doc) !== ReadingAidSpacingModeEnum.Off;
     }
 
     private _applyFontColor(color: string): void {

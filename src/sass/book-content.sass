@@ -34,15 +34,26 @@ html
 // The line height the book gives an element, in em so that each element inside takes
 // it by its own size. TextStyleBookCssDataSource repeats the book's own under this
 // name; this is the reader's, for a book that sets none, and any rule outweighs it.
-// `--reader-font-scale` is the reader's font size over the browser's 16px, written on
-// the root; a line height the book sets in px grows by it.
+// `--reader-font-scale` is the reader's font size over the one the book gives its body,
+// written on the root; a line height the book sets in px grows by it.
+// `--reader-reading-room` is how much of the room for readings an element takes.
 :where(html)
   --reader-book-line-height: 1.5em
   --reader-font-scale: 1
+  --reader-reading-room: 1
+
+// Every box a line height reaches. A generated one, a drop cap most of all, would
+// inherit the length its element has, not take it by its own size.
+=every-text-box
+  body,
+  body *,
+  body *::first-letter,
+  body *::before,
+  body *::after
+    @content
 
 // The reader's line height is a multiple of the book's.
-body,
-body *
++every-text-box
   line-height: calc(var(--reader-book-line-height) * var(--reader-line-scale)) !important
 
 // Not where the section in view paints a page of its own, which TextStyleService
@@ -68,7 +79,13 @@ html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin)
 // The line height where readings need room: the book's, but no less than $floor, and
 // never closer than that, whatever the reader sets.
 =line-height-floor($floor)
-  line-height: calc(max(var(--reader-book-line-height), #{$floor}) * max(var(--reader-line-scale), 1)) !important
+  line-height: calc(max(var(--reader-book-line-height), #{$floor}) * max(var(--reader-line-scale), 1) * var(--reader-reading-room)) !important
+
+// A raised or lowered character with a line height of its own would reach out of its
+// line and make it higher than the others. The line's own is enough for it.
+sup,
+sub
+  --reader-reading-room: 0
 
 // The room zhuyin takes beside a character, in em.
 $zhuyin-spacing: 0.65
@@ -79,9 +96,9 @@ $zhuyin-spacing: 0.65
 html.reader-reading-aid-zhuyin
   --reader-zhuyin-character-scale: #{1 + $zhuyin-spacing}
 
-html.reader-reading-aid-zhuyin body,
-html.reader-reading-aid-zhuyin body *
-  +line-height-floor(1.8em)
+html.reader-reading-aid-zhuyin
+  +every-text-box
+    +line-height-floor(1.8em)
 
 html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
@@ -93,19 +110,17 @@ html.reader-reading-aid-zhuyin body *
 // the room instead, with a reading or without, so the lines stand the same distance
 // apart. A larger line height of the book's own still wins. Zhuyin beside the text
 // needs less (above), which the book's own readings raise.
-html.reader-reading-aid body,
-html.reader-reading-aid body *,
-html.reader-ruby body,
-html.reader-ruby body *
-  +line-height-floor(2em)
+html.reader-reading-aid,
+html.reader-ruby
+  +every-text-box
+    +line-height-floor(2em)
 
 // In vertical text the readings also stand aside by `--reader-ruby-offset`
 // (below), so the lines stand as much farther apart.
-html.reader-reading-aid.reader-ruby-offset body,
-html.reader-reading-aid.reader-ruby-offset body *,
-html.reader-ruby.reader-ruby-offset body,
-html.reader-ruby.reader-ruby-offset body *
-  +line-height-floor("2em + var(--reader-ruby-offset)")
+html.reader-reading-aid.reader-ruby-offset,
+html.reader-ruby.reader-ruby-offset
+  +every-text-box
+    +line-height-floor("2em + var(--reader-ruby-offset)")
 
 rt
   font-size: 0.5em

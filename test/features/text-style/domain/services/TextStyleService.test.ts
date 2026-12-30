@@ -282,19 +282,45 @@ describe('TextStyleService', () => {
         ]);
     });
 
-    it.each(['reader-reading-aid', 'reader-reading-aid-zhuyin'])(
-        'once the room for the reading aid (%s) settled, the least is the book\'s line height', async (className) => {
+    it.each(['taiwanZhuyin', 'hanyuPinyin'])(
+        'the least is the book\'s line height while the reading aid (%s) is on, and less again once it is off', async (zhReadingMode) => {
             await page.graph.flutter.sendMainAsync({});
             const doc = page.createSectionDocument();
             page.loadSectionInView(doc);
-            doc.documentElement.classList.add(className);
+            reportLoadedDocuments([doc]);
 
-            page.graph.textStyleService.handleLayoutSettled();
+            for (const enabled of [true, false]) {
+                page.graph.flutterChannelDataSource.receive('setReadingAid', {
+                    enabled, zhReadingMode, language: 'chinese', toneSandhi: true,
+                });
+                page.graph.textStyleService.handleLayoutSettled();
+            }
 
-            expect(page.listSentOf('setMinLineHeightScale').at(-1))
-                .toEqual(['setMinLineHeightScale', { minLineHeightScale: 1 }]);
+            expect(page.listSentOf('setMinLineHeightScale')).toEqual([
+                ['setMinLineHeightScale', { minLineHeightScale: 0.7 }],
+                ['setMinLineHeightScale', { minLineHeightScale: 1 }],
+                ['setMinLineHeightScale', { minLineHeightScale: 0.7 }],
+            ]);
         },
     );
+
+    it('a page laid out as one in view tells Flutter no least line height scale', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const withReadings = page.createSectionDocument();
+        withReadings.body.innerHTML = '<p><ruby>字<rt>じ</rt></ruby></p>';
+        page.loadSectionInView(withReadings);
+        const fixedPage = page.createSectionDocument();
+        jest.spyOn(page.graph.foliateReaderRepository, 'isFixedLayoutDocument')
+            .mockImplementation((doc) => doc === fixedPage);
+
+        page.loadSectionInView(fixedPage);
+        page.graph.textStyleService.handleLayoutSettled();
+        page.graph.textStyleService.tellMinLineHeightScale();
+
+        expect(page.listSentOf('setMinLineHeightScale')).toEqual([
+            ['setMinLineHeightScale', { minLineHeightScale: 1 }],
+        ]);
+    });
 
     it('a document that loads has the line heights its book sets as variables', async () => {
         await page.graph.flutter.sendMainAsync({});

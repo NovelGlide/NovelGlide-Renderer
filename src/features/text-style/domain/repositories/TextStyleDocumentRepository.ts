@@ -15,9 +15,6 @@ export interface TextStyleDocumentRepository {
      */
     exposeBookLineHeights(doc: Document): void;
 
-    /** Whether the lines of [doc] keep room for readings, and can stand no closer than that. */
-    needsReadingRoom(doc: Document): boolean;
-
     /** Whether the book writes readings of its own anywhere in [doc]; a blank one is none. */
     hasRubyReadings(doc: Document): boolean;
 

@@ -781,7 +781,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 /** The reader's multiple, no less than 1, of the book's line height or of [floor] when that is more. */
                 function buildLineHeightFloorDeclaration(floor: string): string {
                     return `line-height: calc(max(var(--reader-book-line-height), ${floor}) `
-                        + '* max(var(--reader-line-scale), 1)) !important';
+                        + '* max(var(--reader-line-scale), 1) * var(--reader-reading-room)) !important';
                 }
 
                 const LINE_HEIGHT_DECLARATION = 'line-height: calc(var(--reader-book-line-height) '
@@ -796,7 +796,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                 it.each<[string, string[]]>([
                     // Of no weight, so any rule of the book's wins.
-                    [':where(html)', ['--reader-book-line-height: 1.5em', '--reader-font-scale: 1']],
+                    [':where(html)', [
+                        '--reader-book-line-height: 1.5em', '--reader-font-scale: 1', '--reader-reading-room: 1',
+                    ]],
+                    ['sup', ['--reader-reading-room: 0']],
+                    ['sub', ['--reader-reading-room: 0']],
                     ['body *', [LINE_HEIGHT_DECLARATION]],
                     [':where(html:not(.reader-book-color)) body', ['color: var(--reader-font-color) !important']],
                     ['body', [
@@ -857,6 +861,21 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     (selector, declarations) => {
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
+
+                // A drop cap would inherit the length of its paragraph otherwise.
+                it.each(['::first-letter', '::before', '::after'])('a %s takes every line height the text takes', (pseudo) => {
+                    const textSelectors = parseCssRules(loadBookContentCss())
+                        .filter(({ selector, declarations }) => (
+                            /body \*$/.test(selector) && declarations.includes('line-height')
+                        ))
+                        .map(({ selector }) => selector);
+
+                    expect(textSelectors.length).toBeGreaterThan(5);
+                    for (const selector of textSelectors) {
+                        expect(findCssDeclarations(`${selector}${pseudo}`))
+                            .toEqual(findCssDeclarations(selector).filter((declaration) => declaration.startsWith('line-height')));
+                    }
+                });
 
                 it('writes no font size, line height or colour of its own outside rt, a and a '
                     + 'ruby on WebKit, no length in px or pt, and no fallback', () => {
