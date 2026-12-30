@@ -798,8 +798,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     // Of no weight, so any rule of the book's wins.
                     [':where(html)', ['--reader-book-line-height: 1.5em', '--reader-font-scale: 1']],
                     ['body *', [LINE_HEIGHT_DECLARATION]],
+                    [':where(html:not(.reader-book-color)) body', ['color: var(--reader-font-color) !important']],
                     ['body', [
-                        'color: var(--reader-font-color) !important',
                         'font-size: var(--reader-font-size) !important',
                         LINE_HEIGHT_DECLARATION,
                         // WebKit's own initial value, over foliate's on the root (gotcha #52).
@@ -1315,6 +1315,45 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             flutter.sendSetFontColor(FONT_COLOR);
 
             expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
+        });
+
+        // foliate paints the page with the root's background where the body has none.
+        it.each([
+            ['the root alone', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
+                + 'body { background-image: none; }', 'inherit'],
+            ['the root, with an image', 'html { background: rgb(250, 240, 230) url("paper.png"); }'
+                + 'body { background-image: none; }', FONT_COLOR],
+            ['the root, under an image on the body', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
+                + 'body { background-image: url("paper.png"); }', FONT_COLOR],
+        ])('a section in view with its background on %s has the right text colour', (_name, bookCss, expected) => {
+            const doc = createSectionDocument(bookCss);
+            reportLoadedDocuments([doc]);
+            loadSectionInView(doc);
+
+            flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
+        });
+
+        it('the text colour the book gives its body holds only while the section in view has a background of its own', () => {
+            const bodyCss = 'body { color: rgb(250, 250, 210); }';
+            const plainDoc = createSectionDocument(bodyCss);
+            const paintedDoc = createSectionDocument(`${OWN_BACKGROUND_CSS} ${bodyCss}`);
+            for (const doc of [plainDoc, paintedDoc]) {
+                const style = doc.createElement('style');
+                style.textContent = loadBookContentCss();
+                doc.head.append(style);
+            }
+            reportLoadedDocuments([plainDoc, paintedDoc]);
+            const readBodyColor = (doc: Document): string => doc.defaultView!.getComputedStyle(doc.body).color;
+
+            flutter.sendSetFontColor(FONT_COLOR);
+            loadSectionInView(paintedDoc);
+            expect(readBodyColor(paintedDoc)).toBe('rgb(250, 250, 210)');
+
+            loadSectionInView(plainDoc);
+            // jsdom leaves the variable as written.
+            expect(readBodyColor(plainDoc)).toBe('var(--reader-font-color)');
         });
 
         it('a section a preloading slot loads while the section in view has a background of its own '

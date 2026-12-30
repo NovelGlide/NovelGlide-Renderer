@@ -35,9 +35,12 @@ const RUBY_READING_SELECTOR = 'ruby > rt';
  */
 const MIN_UNCUT_LINE_HEIGHT = 1.3;
 
+/** The class a document's root takes while its text keeps the colours the book gives it. */
+const BOOK_COLOR_ROOT_CLASS = 'reader-book-color';
+
 /**
  * Writes the text style as inline variables on each document's root and
- * reads its body's computed background.
+ * reads the background it paints behind its text.
  */
 export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentRepository {
     /** The line height the book gives each body, read once: a drag reads no style. */
@@ -60,6 +63,7 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         style.setProperty('--reader-font-scale', `${variables.fontSize / BROWSER_FONT_SIZE}`);
         style.setProperty('--reader-line-scale', `${variables.lineHeightScale}`);
         style.setProperty('--reader-font-color', variables.fontColor);
+        doc.documentElement.classList.toggle(BOOK_COLOR_ROOT_CLASS, variables.fontColor === 'inherit');
         const bookLineHeight = this._bookLineHeights.get(doc) ?? DEFAULT_BOOK_LINE_HEIGHT;
         doc.documentElement.classList.toggle(
             'reader-close-lines',
@@ -159,13 +163,22 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {
-        const computedStyle = doc.defaultView?.getComputedStyle(doc.body);
-        if (computedStyle === undefined) {
+        const view = doc.defaultView;
+        if (view === null) {
             return null;
         }
+        const background = this._readElementBackground(view, doc.body);
+        // The one foliate paints the page with: the root's shows where the body has none.
+        return background.color.isFullyTransparent && !background.hasImage
+            ? this._readElementBackground(view, doc.documentElement)
+            : background;
+    }
+
+    private _readElementBackground(view: Window, element: Element): TextStyleBackgroundEntity {
+        const { backgroundColor, backgroundImage } = view.getComputedStyle(element);
         return new TextStyleBackgroundEntity(
-            new SharedCssColorEntity(computedStyle.backgroundColor),
-            computedStyle.backgroundImage !== 'none',
+            new SharedCssColorEntity(backgroundColor),
+            backgroundImage !== 'none',
         );
     }
 }

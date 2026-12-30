@@ -3,7 +3,10 @@ import type { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEnt
 
 /** A section document's side of the text style: its root's variables and its background. */
 export interface TextStyleDocumentRepository {
-    /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
+    /**
+     * Writes [variables] on [doc]'s root, where `book-content.sass` reads them,
+     * with the class that turns the reader's text colour off for `inherit`.
+     */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
     /**
@@ -37,6 +40,9 @@ export interface TextStyleDocumentRepository {
     /** Completes once the fonts [doc]'s text is laid out in have loaded. */
     waitForFontsAsync(doc: Document): Promise<void>;
 
-    /** [doc]'s background as its body computes it; null once its frame is gone (no window). */
+    /**
+     * What [doc] paints behind its text: its body's computed background, or its
+     * root's where the body has none; null once its frame is gone (no window).
+     */
     readBackground(doc: Document): TextStyleBackgroundEntity | null;
 }
