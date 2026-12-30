@@ -1,3 +1,4 @@
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // `FoliatePreloadDataSource.readLaidOutSectionAsync`: a read of a section's
@@ -214,7 +215,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         layout = buildUniformLayout(12, 4);
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()), new FoliateBookEntryDataSource());
         coordinator.setBookOpener(async () => new FoliateBookFake(layout));
     });
 
@@ -870,6 +871,18 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
         }
 
         // ── kept when a slot lets it go ──
+
+        it('but not one that cannot be reached: the read fails rather than read a blank page', async () => {
+            await openFarFromVoiceAsync();
+            const unreachable = jest.spyOn(FoliateBookEntryDataSource.prototype, 'hasUnreachableSection').mockReturnValue(true);
+            const read = jest.fn();
+
+            await expect(readLaidOutSectionAsync(coordinator, 4, read)).rejects.toMatchObject({ name: 'FoliateSectionUnreachableError' });
+
+            expect(read).not.toHaveBeenCalled();
+            expect(findVoiceViews()).toEqual([]);
+            unreachable.mockRestore();
+        });
 
         it('the voice\'s section is kept off-screen once swaps leave it behind, and is read from there',
             async () => {

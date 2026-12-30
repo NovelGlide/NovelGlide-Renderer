@@ -1,3 +1,4 @@
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // The pages near the one in viewport, raised over it one at a time to be
@@ -105,7 +106,7 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
         document.body.appendChild(container);
         staleColumnize = new FoliateStaleColumnizeDataSource();
         recolumnize = jest.spyOn(staleColumnize, 'recolumnizeIfStale');
-        coordinator = new FoliatePreloadDataSource(container, staleColumnize, new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
+        coordinator = new FoliatePreloadDataSource(container, staleColumnize, new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()), new FoliateBookEntryDataSource());
         coordinator.setBookOpener(async () => new FoliateBookFake(layout));
     });
 
@@ -189,6 +190,18 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
             expect(coordinator.raisedView).toBeNull();
             expect(container.querySelector('[data-raised], [data-lowered]')).toBeNull();
         }
+
+        it('when the second layout of the section cannot be reached', async () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            await openAtAsync(4, 2);
+            jest.spyOn(FoliateBookEntryDataSource.prototype, 'hasUnreachableSection').mockReturnValueOnce(true);
+
+            await raiseAsync(1);
+
+            expectNothingRaised();
+            expect(warn).toHaveBeenCalledWith('[Preload] failed', expect.objectContaining({ name: 'FoliateSectionUnreachableError' }));
+            warn.mockRestore();
+        });
 
         it.each([
             { name: 'before the book\'s first page', section: 0, page: 1, pageOffset: -1 },
@@ -444,7 +457,7 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
                 return view;
             };
             const fixedLayout = new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource());
-            coordinator = new FoliatePreloadDataSource(container, staleColumnize, fixedLayout);
+            coordinator = new FoliatePreloadDataSource(container, staleColumnize, fixedLayout, new FoliateBookEntryDataSource());
             const build = (): ReturnType<typeof buildFixedLayoutBook> => (
                 buildFixedLayoutBook(7, PageDirectionEnum.Ltr, SpreadGroupingEnum.Both)
             );

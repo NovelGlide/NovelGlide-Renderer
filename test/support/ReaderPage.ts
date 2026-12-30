@@ -29,6 +29,8 @@ export class ReaderPage {
 
     readonly findChapterLoadFailure = jest.fn();
 
+    readonly hasUnreachableSection = jest.fn();
+
     private readonly _resizeObservers = new FakeResizeObserverRegistry();
 
     private readonly _sectionFrames: HTMLIFrameElement[] = [];
@@ -74,9 +76,14 @@ export class ReaderPage {
 
         this.openBookAsync.mockResolvedValue(EMPTY_BOOK);
         this.findChapterLoadFailure.mockReturnValue(null);
+        this.hasUnreachableSection.mockReturnValue(false);
         jest.useFakeTimers({ advanceTimers: 1 });
         this._graph = new ReaderGraph(
-            new FakeBookEntryLoader(this.openBookAsync, this.findChapterLoadFailure) as never,
+            new FakeBookEntryLoader(
+                this.openBookAsync,
+                this.findChapterLoadFailure,
+                this.hasUnreachableSection,
+            ) as never,
         );
     }
 
