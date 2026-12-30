@@ -95,6 +95,8 @@ describe('WideContentDocumentRepositoryImpl', () => {
     it('measures, shrinks and reads a table', async () => {
         const table = find('#second');
         const size = new WideContentSizeEntity(200, 100);
+        // jsdom has no font size of its own to compute.
+        document.body.style.fontSize = '16px';
         jest.spyOn(layout, 'measureTable').mockReturnValue(size);
 
         expect(repository.measure(table)).toBe(size);
@@ -174,12 +176,14 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
         it('tells nothing of a document that left its frame before the next one was drawn', async () => {
             const doc = document.implementation.createHTMLDocument('');
-            repository.listenLayout(doc, listener);
+            // The other tests' observers may still tell `listener` of their document.
+            const lateListener = { onDocumentLayoutChanged: jest.fn() };
+            repository.listenLayout(doc, lateListener);
 
             doc.documentElement.className = 'late';
             await waitForFrameAsync();
 
-            expect(listener.onDocumentLayoutChanged).not.toHaveBeenCalled();
+            expect(lateListener.onDocumentLayoutChanged).not.toHaveBeenCalled();
         });
 
         it('lets go of a document that left its frame, and tells of nothing more', async () => {
