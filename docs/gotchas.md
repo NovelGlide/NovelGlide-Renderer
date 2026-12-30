@@ -444,7 +444,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     font size drag for many seconds in a chapter full of formulas (WebKit runs
     every queued step before it draws). So a new style is dealt with once a
     frame, and until the layout settles a table only gets the size its last
-    measure asks for; `handleLayoutSettled` then does the full work. What it
+    measures ask for; `handleLayoutSettled` then does the full work. A table that is
+    only held to the page keeps the book's own sizes, so it follows a dragged
+    font size by itself; a shrunk one has its sizes in px and doesn't. What the settle
     left a little too long must not be adjusted again: the settle would undo
     that, which is a new layout, and so on forever. Code that
     writes a `style` attribute for a while must put back only the properties it

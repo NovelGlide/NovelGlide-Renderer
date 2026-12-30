@@ -41,13 +41,15 @@ export interface WideContentDocumentRepository {
 
     /**
      * How many times as large the text around [content] is now as when the sizes
-     * it is held to the page from were read; 1 when it isn't held to the page.
+     * it was shrunk from were read; 1 when it isn't shrunk, as it follows that
+     * text by itself.
      */
     readTextScale(content: Element): number;
 
     /**
      * Holds each piece of content to the room it has and draws it at its ratio
-     * of the book's own size; at 1 it is only held to the page.
+     * of the book's own size; at 1 it is only held to the page, and its text and
+     * white space are the book's.
      */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void;
 

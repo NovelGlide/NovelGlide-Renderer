@@ -136,15 +136,27 @@ describe('WideContentShrinkService', () => {
         expect(relayoutDocument).not.toHaveBeenCalled();
     });
 
-    it('a table within a twentieth of the page after four passes stays shrunk', () => {
-        // Four passes leave the one at 104.7 px and the other at 105.03.
-        const [kept, given] = [new FakeWideTable(100, 67), new FakeWideTable(100, 68)];
+    it('a table whose fixed part leaves little room is shrunk until it fits', () => {
+        // Were all of it taken to shrink, five passes would leave each far too wide.
+        const tables = [new FakeWideTable(100, 68), new FakeWideTable(160, 80), new FakeWideTable(900, 95)];
+
+        layOut(...tables);
+
+        tables.forEach((table) => {
+            expect(table.ratio).toBeLessThan(1);
+            expect(table.contentLength).toBeCloseTo(99.5, 6);
+        });
+        expect(repository.appliedRatios).toHaveLength(3);
+    });
+
+    it('a table with a part up to a twentieth wider than the page stays shrunk; one with more does not', () => {
+        const [kept, given] = [new FakeWideTable(4, 101), new FakeWideTable(4, 106)];
 
         layOut(kept, given);
 
-        expect(kept.scaled * kept.ratio + kept.fixed).toBeLessThanOrEqual(105);
         expect(kept.ratio).toBeLessThan(1);
         expect(given.ratio).toBe(1);
+        expect(given.isLimited).toBe(false);
     });
 
     it('a table exactly a twentieth over the page after four passes stays shrunk', () => {
@@ -368,13 +380,22 @@ describe('WideContentShrinkService', () => {
         });
     });
 
-    describe('while the layout is settling, as when a slider is dragged', () => {
-        /** The text around [table] is [scale] times as large as when it was held to the page. */
-        function scaleText(table: FakeWideTable, scale: number): void {
-            table.textScale = scale;
-            table.isOutdated = scale !== 1;
-        }
+    it('a table given its own size back is fitted again, though it measures as it did the last time', () => {
+        // Its book size at the new text size is as long as it was left at the old one.
+        const table = new FakeWideTable(0, 101);
+        layOut(table);
+        expect(table.ratio).toBeLessThan(1);
+        const { ratio } = table;
 
+        table.isOutdated = true;
+        resize();
+
+        expect(repository.restoredTables).toEqual([table]);
+        expect(table.isLimited).toBe(true);
+        expect(table.ratio).toBeCloseTo(ratio, 6);
+    });
+
+    describe('while the layout is settling, as when a slider is dragged', () => {
         /** One more frame of the drag. */
         function drag(): void {
             isLayoutSettling = true;
@@ -392,7 +413,7 @@ describe('WideContentShrinkService', () => {
             const table = new FakeWideTable(200);
             layOut(table);
 
-            scaleText(table, 1.5);
+            table.setTextSize(1.5);
             drag();
 
             expect(repository.appliedRatios).toEqual([]);
@@ -400,61 +421,111 @@ describe('WideContentShrinkService', () => {
             expect(relayoutDocument).not.toHaveBeenCalled();
         });
 
-        it('a table that gets too wide is shrunk in one go, and the pages counted again', () => {
+        it('a table that gets too wide is held to the page first, then shrunk, and the pages counted again once', () => {
             const table = new FakeWideTable(90);
             layOut(table);
 
-            table.scaled = 200;
+            table.setTextSize(2);
             drag();
 
-            expect(repository.appliedRatios).toEqual([[expect.closeTo(0.4975, 6)]]);
-            expect(repository.appliedAvailable).toEqual([100]);
+            expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(99.5 / 180, 6)]]);
+            expect(repository.appliedAvailable).toEqual([100, 100]);
             expect(relayoutDocument.mock.calls).toEqual([[document]]);
         });
 
-        it('a table is never larger than its own size at the new text size', () => {
+        it('a table the book makes too wide on the way is only held to the page, and follows the text size', () => {
+            const table = new FakeWideTable(40);
+            layOut(table);
+
+            table.declared = 130;
+            table.setTextSize(1.3);
+            drag();
+            expect(repository.appliedRatios).toEqual([[1]]);
+            expect(relayoutDocument).toHaveBeenCalledTimes(1);
+
+            table.setTextSize(1.5);
+            drag();
+            expect(repository.appliedRatios).toEqual([]);
+            expect(table.contentLength).toBe(60);
+        });
+
+        it('a formula that gets too wide has nothing to hold first', () => {
+            const formula = new FakeWideTable(90);
+            formula.kind = WideContentKindEnum.Formula;
+            layOut(formula);
+
+            formula.setTextSize(2);
+            drag();
+
+            expect(repository.appliedRatios).toEqual([[expect.closeTo(99.5 / 180, 6)]]);
+        });
+
+        it('a shrunk table is at its own size again once the text around it is that small', () => {
             const table = new FakeWideTable(200);
             layOut(table);
 
-            scaleText(table, 0.25);
+            table.setTextSize(0.4975);
             drag();
-            expect(table.ratio).toBe(0.25);
+            expect(repository.appliedRatios).toEqual([[1]]);
+            expect(table.contentLength).toBeCloseTo(99.5, 6);
 
             drag();
             expect(repository.appliedRatios).toEqual([]);
+
+            table.setTextSize(0.3);
+            drag();
+            expect(repository.appliedRatios).toEqual([]);
+            expect(table.contentLength).toBeCloseTo(60, 6);
         });
 
-        it('a table that was only narrowed follows the text size', () => {
+        it('a shrunk table is not made larger than the text around it asks for, nor than when it was read', () => {
+            const [small, large] = [new FakeWideTable(200), new FakeWideTable(200)];
+            layOut(small, large);
+
+            small.setTextSize(0.6);
+            large.setTextSize(2);
+            repository.available = 500;
+            drag();
+
+            expect(small.ratio).toBeCloseTo(0.6, 6);
+            expect(large.ratio).toBe(1);
+        });
+
+        it('a table that was only narrowed follows the text size by itself', () => {
             const table = new FakeWideTable(40, 0, 300);
             layOut(table);
 
-            scaleText(table, 1.5);
+            table.setTextSize(1.5);
             drag();
-            expect(repository.appliedRatios).toEqual([[1.5]]);
-            expect(repository.appliedAvailable).toEqual([100, 100]);
-            expect(relayoutDocument.mock.calls).toEqual([[document]]);
 
-            scaleText(table, 1.75);
-            drag();
-            expect(table.ratio).toBe(1.75);
-
-            drag();
             expect(repository.appliedRatios).toEqual([]);
-            expect(relayoutDocument).not.toHaveBeenCalled();
+            expect(table.contentLength).toBe(60);
         });
 
-        it('a narrowed table that gets too wide at the new text size is shrunk in the same go', () => {
+        it('a narrowed table with a text size of its own keeps it', () => {
+            const table = new FakeWideTable(40, 0, 300);
+            table.followsText = false;
+            layOut(table);
+
+            [1.5, 2, 0.5].forEach((size) => {
+                table.setTextSize(size);
+                drag();
+                expect(table.contentLength).toBe(40);
+            });
+        });
+
+        it('a narrowed table that gets too wide at the new text size is shrunk', () => {
             const table = new FakeWideTable(80, 0, 300);
             layOut(table);
 
-            scaleText(table, 2);
+            table.setTextSize(2);
             drag();
 
-            expect(repository.appliedRatios).toEqual([[2], [expect.closeTo(1.24375, 6)]]);
+            expect(repository.appliedRatios).toEqual([[expect.closeTo(99.5 / 160, 6)]]);
             expect(relayoutDocument).toHaveBeenCalledTimes(1);
 
             // Shrunk now, it no longer follows the text size.
-            scaleText(table, 3);
+            table.setTextSize(3);
             drag();
             expect(repository.appliedRatios).toEqual([]);
         });
@@ -463,12 +534,13 @@ describe('WideContentShrinkService', () => {
             const table = new FakeWideTable(200, 0, 300);
             layOut(table);
 
-            scaleText(table, 0.25);
+            table.setTextSize(0.25);
             drag();
-            scaleText(table, 0.3);
+            table.setTextSize(0.3);
             drag();
 
-            expect(table.ratio).toBe(0.3);
+            expect(table.ratio).toBe(1);
+            expect(table.contentLength).toBeCloseTo(60, 6);
         });
 
         it('a table no size makes fit is left alone, whatever the text size', () => {
@@ -480,16 +552,16 @@ describe('WideContentShrinkService', () => {
             expect(relayoutDocument).not.toHaveBeenCalled();
 
             // Nothing holds it to the page, so it follows the text size by itself.
-            table.scaled = 150;
+            table.setTextSize(1.5);
             drag();
             expect(repository.appliedRatios).toEqual([]);
             expect(relayoutDocument).not.toHaveBeenCalled();
         });
 
         it('a table left a little too wide once it settled is not adjusted, or it would never settle', () => {
-            const table = new FakeWideTable(50, 67);
+            const table = new FakeWideTable(2, 101);
             layOut(table);
-            scaleText(table, 2);
+            table.setTextSize(2);
             drag();
             settle();
             expect(repository.measure(table.element).length).toBeGreaterThan(100.5);
@@ -502,41 +574,78 @@ describe('WideContentShrinkService', () => {
         });
 
         it('a table left a little too wide is adjusted at another text size', () => {
-            const table = new FakeWideTable(100, 67);
+            const table = new FakeWideTable(4, 101);
             layOut(table);
 
-            scaleText(table, 1.5);
+            table.setTextSize(0.01);
             drag();
 
-            expect(repository.appliedRatios).toHaveLength(1);
+            expect(repository.appliedRatios).toEqual([[1], [expect.any(Number)]]);
         });
 
-        it('a table with a part wider than the page stops getting smaller once that makes it no shorter', () => {
+        it('a table with a part wider than the page is shrunk once, not smaller and smaller', () => {
             const table = new FakeWideTable(20, 60);
             layOut(table);
 
             repository.available = 50;
-            const lengths = Array.from({ length: 30 }, () => {
-                drag();
-                return repository.measure(table.element).length;
-            });
+            drag();
+            expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(49.75 / 80, 6)]]);
 
+            drag();
             expect(repository.appliedRatios).toEqual([]);
             expect(relayoutDocument).not.toHaveBeenCalled();
-            expect(table.ratio).toBeGreaterThan(0.01);
-            expect(lengths.at(-1)).toBeLessThan(62);
+        });
+
+        it('a table with a fixed part that fits is brought to the page in the next go', () => {
+            const table = new FakeWideTable(60, 40);
+            layOut(table);
+
+            repository.available = 50;
+            drag();
+            drag();
+
+            expect(table.contentLength).toBeCloseTo(49.75, 6);
+        });
+
+        it('a table is shrunk as if all of it did when the text around it changed since the last time', () => {
+            const table = new FakeWideTable(60, 40);
+            layOut(table);
+            repository.available = 50;
+            drag();
+            const { ratio, contentLength } = table;
+
+            table.setTextSize(1.1);
+            drag();
+
+            expect(table.ratio).toBeCloseTo((ratio * 49.75) / contentLength, 6);
+        });
+
+        it('a table that got longer though it was shrunk is shrunk on', () => {
+            const table = new FakeWideTable(60, 40);
+            layOut(table);
+            repository.available = 50;
+            drag();
+            const { ratio } = table;
+
+            table.fixed = 90;
+            const { contentLength } = table;
+            drag();
+
+            expect(table.ratio).toBeCloseTo((ratio * 49.75) / contentLength, 6);
         });
 
         it.each([
-            ['half a pixel shorter', 0.5, 0],
-            ['a little more than that', 0.6, 1],
-        ])('a table the last adjustment made %s is adjusted again only if that helped', (_name, shorter, times) => {
-            const table = new FakeWideTable(0, 90);
+            ['half a pixel', 0.5, 0],
+            ['a little more', 0.6, 1],
+        ])('a table the last shrink made %s shorter is shrunk again only if that was a gain', (_name, shorter, times) => {
+            const table = new FakeWideTable(0, 52);
             layOut(table);
             repository.available = 50;
             drag();
 
+            // Another text size, so its lengths don't tell what of it shrinks.
             table.fixed -= shorter;
+            table.setTextSize(1.1);
             drag();
 
             expect(repository.appliedRatios).toHaveLength(times);
@@ -568,7 +677,7 @@ describe('WideContentShrinkService', () => {
 
             drag();
 
-            expect(repository.appliedRatios).toHaveLength(1);
+            expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(49.75 / 90, 6)]]);
         });
 
         it('a table with no size keeps its ratio', () => {
@@ -584,7 +693,7 @@ describe('WideContentShrinkService', () => {
         it('once it settled, a table starts over from the size the book has at the new text size', () => {
             const table = new FakeWideTable(200);
             layOut(table);
-            scaleText(table, 2);
+            table.setTextSize(2);
             drag();
 
             settle();
