@@ -296,6 +296,16 @@ describe('TextStyleService', () => {
         },
     );
 
+    it('a document that loads has the line heights its book sets as variables', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const doc = page.createSectionDocument();
+        doc.body.innerHTML = '<p style="line-height: 1.8">字</p>';
+
+        page.loadSectionIn(page.views[1], doc);
+
+        expect(doc.querySelector('p')!.style.getPropertyValue('--reader-book-line-height')).toBe('1.8em');
+    });
+
     it('a document that loads takes the justified class when Flutter turned it on', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.graph.flutter.sendSetJustified(true);

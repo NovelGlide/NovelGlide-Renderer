@@ -35,11 +35,19 @@ describe('TextStyleBookCssDataSource', () => {
         ['line-height: 160%', '1.6em'],
         ['line-height: 1.7em', '1.7em'],
         ['line-height: normal', '1.5em'],
+        ['line-height: initial', '1.5em'],
         ['line-height: inherit', 'inherit'],
+        ['line-height: calc(1.2)', 'calc(calc(1.2) * 1em)'],
+        ['line-height: calc(1em + 2px)', 'calc(1em + 2px)'],
+        ['font-size: 0px; line-height: 24px', 'calc(24px * var(--reader-font-scale))'],
         ['font-size: 14px; line-height: 21px', '1.5em'],
         ['font-size: 12pt; line-height: 24px', '1.5em'],
         ['font-size: 1.2em; line-height: 24px', 'calc(24px * var(--reader-font-scale))'],
         ['line-height: 18pt', 'calc(24px * var(--reader-font-scale))'],
+        ['line-height: 2pc', 'calc(32px * var(--reader-font-scale))'],
+        ['line-height: 1in', 'calc(96px * var(--reader-font-scale))'],
+        ['line-height: 2.54cm', 'calc(96px * var(--reader-font-scale))'],
+        ['line-height: 25.4mm', 'calc(96px * var(--reader-font-scale))'],
         ['line-height: 1.5rem', 'calc(24px * var(--reader-font-scale))'],
     ])('"%s" is repeated as %s', (declarations, expected) => {
         const doc = createBookDocument(`p { ${declarations} }`);
@@ -80,6 +88,19 @@ describe('TextStyleBookCssDataSource', () => {
         expect(doc.querySelector('p')!.style.getPropertyValue('--reader-book-line-height')).toBe('2.2em');
     });
 
+    it('a stylesheet another one imports is repeated too', () => {
+        const doc = createBookDocument('p { color: red }');
+        doc.head.insertAdjacentHTML('beforeend', '<style>p { line-height: 1.9 }</style>');
+        const [importing, imported] = Array.from(doc.styleSheets);
+        // jsdom loads no import.
+        Object.defineProperty(importing, 'cssRules', { value: [{ styleSheet: imported }] });
+        Object.defineProperty(doc, 'styleSheets', { value: [importing] });
+
+        dataSource.exposeLineHeights(doc);
+
+        expect(imported.cssRules[0].cssText).toContain('--reader-book-line-height: 1.9em');
+    });
+
     it('the reader\'s own stylesheet is left alone', () => {
         const doc = createBookDocument('body { font-size: var(--reader-font-size); line-height: 1.2 }');
         // jsdom leaves a sheet's owner out.
@@ -100,7 +121,9 @@ describe('TextStyleBookCssDataSource', () => {
 
         dataSource.exposeLineHeights(doc);
 
-        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls).toEqual([[
+            '[TextStyle] a stylesheet keeps its line heights', expect.objectContaining({ name: 'SecurityError' }),
+        ]]);
         expect(doc.styleSheets[1].cssRules[0].cssText).toContain('--reader-book-line-height: 1.9em');
     });
 });

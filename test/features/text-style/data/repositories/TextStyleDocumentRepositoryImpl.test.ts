@@ -40,6 +40,7 @@ describe('writeVariables', () => {
         ['', 0.8, true],
         ['body { line-height: 1.2 }', 1, true],
         ['body { line-height: 1.2 }', 1.1, false],
+        ['body { line-height: 1.3 }', 1, false],
         ['body { line-height: 32px }', 0.8, false],
         ['body { line-height: 19px }', 1, true],
     ])('a book with "%s" at %d times its line height: marks the lines as close: %s', (css, scale, isClose) => {

@@ -2,7 +2,10 @@
 const BOOK_LINE_HEIGHT_PROPERTY = '--reader-book-line-height';
 
 /** The reader's, for a book that sets none; `book-content.sass` has the same on the root. */
-const DEFAULT_LINE_HEIGHT = '1.5em';
+const DEFAULT_LINE_HEIGHT_RATIO = 1.5;
+
+/** The same as the variable holds it. */
+const DEFAULT_LINE_HEIGHT = `${DEFAULT_LINE_HEIGHT_RATIO}em`;
 
 /** A variable only the reader's own stylesheet reads, by which it is told from the book's. */
 const READER_VARIABLE = 'var(--reader-font-size)';
@@ -10,10 +13,13 @@ const READER_VARIABLE = 'var(--reader-font-size)';
 /** Elements whose `style` attribute may set a line height, `font` being its shorthand. */
 const INLINE_LINE_HEIGHT_SELECTOR = '[style*="line-height"], [style*="font"]';
 
-/** CSS pixels in one of each unit that doesn't go by a font's size; `rem` by the usual 16 px. */
-const PIXELS_BY_UNIT: Readonly<Record<string, number>> = {
-    px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, rem: 16,
-};
+/** The font size a browser starts from, in px. */
+const BROWSER_FONT_SIZE = 16;
+
+/** CSS pixels in one of each unit that doesn't go by a font's size; `rem` by the browser's. */
+const PIXELS_BY_UNIT: ReadonlyMap<string, number> = new Map([
+    ['px', 1], ['pt', 4 / 3], ['pc', 16], ['in', 96], ['cm', 96 / 2.54], ['mm', 96 / 25.4], ['rem', BROWSER_FONT_SIZE],
+]);
 
 /**
  * The styles a book gives its section document: its stylesheets and `style`
@@ -27,7 +33,7 @@ export class TextStyleBookCssDataSource {
      */
     exposeLineHeights(doc: Document): void {
         for (const sheet of doc.styleSheets) {
-            if (sheet.ownerNode?.textContent?.includes(READER_VARIABLE) !== true) {
+            if (!String(sheet.ownerNode?.textContent).includes(READER_VARIABLE)) {
                 this._exposeInSheet(sheet);
             }
         }
@@ -43,9 +49,12 @@ export class TextStyleBookCssDataSource {
      */
     readBodyLineHeight(doc: Document): number {
         const value = doc.defaultView?.getComputedStyle(doc.body)
-            .getPropertyValue(BOOK_LINE_HEIGHT_PROPERTY) ?? '';
-        const [, amount, unit] = /([\d.]+)(em|px)/.exec(value) ?? [DEFAULT_LINE_HEIGHT, '1.5', 'em'];
-        return parseFloat(amount) / (unit === 'px' ? PIXELS_BY_UNIT.rem : 1);
+            .getPropertyValue(BOOK_LINE_HEIGHT_PROPERTY);
+        const length = /([\d.]+)(em|px)/.exec(String(value));
+        if (length === null) {
+            return DEFAULT_LINE_HEIGHT_RATIO;
+        }
+        return parseFloat(length[1]) / (length[2] === 'px' ? BROWSER_FONT_SIZE : 1);
     }
 
     private _exposeInSheet(sheet: CSSStyleSheet): void {
@@ -79,7 +88,7 @@ export class TextStyleBookCssDataSource {
     }
 
     private _exposeInStyle(style: CSSStyleDeclaration): void {
-        const lineHeight = style.getPropertyValue('line-height').trim();
+        const lineHeight = style.getPropertyValue('line-height');
         // Empty where a variable of the book's own is in it too, in a `font`.
         if (lineHeight === '' || lineHeight.includes('var(')) {
             return;
@@ -103,31 +112,37 @@ export class TextStyleBookCssDataSource {
         if (lineHeight === 'normal' || lineHeight === 'initial') {
             return DEFAULT_LINE_HEIGHT;
         }
-        const [, amount, unit] = /^([\d.]+)([a-z%]*)$/i.exec(lineHeight) ?? [];
-        if (amount === undefined) {
-            // `inherit` and its like mean the same for a variable; a `calc()` may be a number.
-            return /^calc\([^a-z%]*\)$/i.test(lineHeight) ? `calc(${lineHeight} * 1em)` : lineHeight;
+        const amount = parseFloat(lineHeight);
+        if (Number.isNaN(amount)) {
+            // `inherit` and its like mean the same for a variable; a function of
+            // bare numbers is one itself.
+            const isNumber = /\d/.test(lineHeight) && !/\d[a-z%]/.test(lineHeight);
+            return isNumber ? `calc(${lineHeight} * 1em)` : lineHeight;
         }
+        const unit = this._readUnit(lineHeight);
         if (unit === '') {
             return `${amount}em`;
         }
         if (unit === '%') {
-            return `${parseFloat(amount) / 100}em`;
+            return `${amount / 100}em`;
         }
         const pixels = this._readPixels(lineHeight);
-        if (pixels === null) {
+        if (pixels === undefined) {
             return lineHeight;
         }
-        const fontPixels = this._readPixels(fontSize.trim());
-        return fontPixels === null || fontPixels === 0
+        const fontPixels = this._readPixels(fontSize);
+        return fontPixels === undefined || fontPixels === 0
             ? `calc(${pixels}px * var(--reader-font-scale))`
             : `${pixels / fontPixels}em`;
     }
 
-    /** [length] in CSS pixels; null when it goes by a font's size or is no single length. */
-    private _readPixels(length: string): number | null {
-        const [, amount, unit] = /^([\d.]+)([a-z]+)$/i.exec(length) ?? [];
-        const pixels = unit === undefined ? undefined : PIXELS_BY_UNIT[unit.toLowerCase()];
-        return pixels === undefined ? null : parseFloat(amount) * pixels;
+    /** [length] in CSS pixels; undefined when it goes by a font's size or is no single length. */
+    private _readPixels(length: string): number | undefined {
+        const pixels = PIXELS_BY_UNIT.get(this._readUnit(length));
+        return pixels === undefined ? undefined : parseFloat(length) * pixels;
+    }
+
+    private _readUnit(length: string): string {
+        return length.replace(/[\d.]+/, '');
     }
 }
