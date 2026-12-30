@@ -1,4 +1,10 @@
 import { FootnoteHandler } from '@foliate/footnotes.js';
+import { FormulaElementaryMathDataSource } from '@src/features/formula/data/data_sources/FormulaElementaryMathDataSource';
+import { FormulaNotationDataSource } from '@src/features/formula/data/data_sources/FormulaNotationDataSource';
+import { FormulaDocumentRepositoryImpl } from '@src/features/formula/data/repositories/FormulaDocumentRepositoryImpl';
+import { FormulaHostRepositoryImpl } from '@src/features/formula/data/repositories/FormulaHostRepositoryImpl';
+import { FormulaRenderingRepositoryImpl } from '@src/features/formula/data/repositories/FormulaRenderingRepositoryImpl';
+import { FormulaService } from '@src/features/formula/domain/services/FormulaService';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
@@ -120,6 +126,7 @@ export class ReaderGraph {
             document.getElementById('app')!,
             foliateStaleColumnizeDataSource,
             this.foliateFixedLayoutDataSource,
+            foliateBookEntryDataSource,
         );
         const foliateReaderRepository = new FoliateReaderRepositoryImpl(
             this.foliatePreloadDataSource,
@@ -135,7 +142,7 @@ export class ReaderGraph {
         const { textMarkService } = this;
         const footnoteHandler = new FootnoteHandler();
         this.lookupService = new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, new LookupDocumentRepositoryImpl(bookTextDocumentRepository, new FoliateFootnoteDataSource(footnoteHandler)), new LookupEnglishWordFinder(), new LookupSentenceFinder());
-        this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(foliateReaderRepository), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
+        this.highlightService = new HighlightService(new HighlightDocumentRepositoryImpl(foliateReaderRepository, buildBookTextBlockDataSource()), new HighlightHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, this.lookupService, textMarkService);
         this.footnoteService = new FootnoteService(new FootnoteHostRepositoryImpl(flutterChannelDataSource), new FootnoteNoteRepositoryImpl(footnoteHandler, this.foliateFixedLayoutDataSource, this.foliateSectionHrefDataSource, buildBookTextBlockDataSource()), bookTextDocumentRepository);
         this.imageTapService = new ImageTapService(
             new ImageTapHostRepositoryImpl(flutterChannelDataSource),
@@ -166,6 +173,11 @@ export class ReaderGraph {
             lookupService,
             textStyleService,
             readingAidService,
+            new FormulaService(
+                new FormulaHostRepositoryImpl(flutterChannelDataSource),
+                new FormulaDocumentRepositoryImpl(new FormulaNotationDataSource(), new FormulaElementaryMathDataSource()),
+                new FormulaRenderingRepositoryImpl(),
+            ),
         );
         this.readerActiveSectionLoadedService = new ReaderActiveSectionLoadedService(
             foliateReaderRepository,
@@ -177,6 +189,7 @@ export class ReaderGraph {
         );
         this.readerPageChangedService = new ReaderPageChangedService(readAloudService, textMarkService, readingAidService);
         this.readerLayoutSettledService = new ReaderLayoutSettledService(
+            textStyleService,
             readingAidService,
             bookTextDocumentRepository,
             readAloudService,

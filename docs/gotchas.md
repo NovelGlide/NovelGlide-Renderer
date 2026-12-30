@@ -38,9 +38,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
     aid can be turned on after `loadDone` and fetches `dict/` from it.
+    iOS may take the listening socket of a suspended app away without telling it
+    (Apple TN2277), so `WebServerRepositoryImpl` binds the server again, on the
+    same port with the same routes, whenever the app comes back to the
+    foreground.
 15. **Strict CSP in `src/app/index.html`**, inherited by the section iframes:
     no inline `<script>`, no `eval` / `new Function` / WASM (webpack stays
-    `devtool: false`); every fetch same-origin (`connect-src 'self'` — no
+    `devtool: false`); a worker only from the page's own files (`worker-src
+    'self'`, for the formula worker); every fetch same-origin (`connect-src 'self'` — no
     cross-origin fetch, XHR, WebSocket or beacon); `style-src` keeps
     `'unsafe-inline'`; `blob:` / `data:` allowed for img, font, media, frame.
 16. **`Paginator.render()` meets a null `doc.body`** while a preload slot is
@@ -105,10 +110,16 @@ entry, give a new one the next number, and delete entries for code that's gone.
     foliate relies on: `getSize` is synchronous; a missing entry loads as
     `null`, not a throw; an entry the listing lacks is still requested;
     `loadBlob` with no type gives an empty-typed `Blob`, as zip.js did.
-33. **A section whose load rejects strands the reader** (foliate bounces back
-    to the previous page). A refused section document is answered with a
-    blank XHTML page, and `BookOpenService` sends `chapterLoadFailed` on the
-    active-view `load`, after `loadDone`.
+33. **A section whose load rejects strands the reader**: foliate's paginator
+    loses its place in the book and turns no page past the section it was
+    showing, also once the server answers again. So `openBookAsync` wraps
+    `section.load` and no load rejects: a refused section document, and a
+    section any of whose entries cannot be reached, show as a blank XHTML
+    page, and `BookOpenService` sends `chapterLoadFailed` on the active-view
+    `load`, after `loadDone`. An entry request whose connection fails is sent
+    once more first. A preload slot whose section could not be reached is
+    dropped, so the page turn loads it afresh rather than show the blank page;
+    a view opened for a move the reader asked for keeps it.
 34. **`section.createDocument()` bypasses the loader's `data` hook** (search,
     `getTOCItemOf`, the check before a jump), so `openBookAsync` wraps it to
     parse a refused section as the same blank page. It also skips the loader's
@@ -400,3 +411,17 @@ entry, give a new one the next number, and delete entries for code that's gone.
     only where the document listens for touches: foliate's paginator adds a
     `touchstart` listener to each section, while a fixed-layout page has only
     pointer listeners. Checked on an iPhone: no grey is left after a jump.
+50. **On WebKit a prefixed MathML element (`m:math`) is an unknown element.** A
+    WebKit section loads through `srcdoc` (#17), which is always read as HTML,
+    and HTML knows no namespace prefixes: the formula would show as plain text.
+    `FormulaDocumentRepositoryImpl` renames the elements before foliate loads
+    the section. Every node keeps its place, so no CFI changes.
+51. **foliate counts a blank page after a box taller than the page.** Its page
+    count is the number of columns the section's boxes reach into, so a
+    picture in a box of `height: 100vh` was followed by an empty page.
+    `FoliateTrailingBlankPageDataSource` wraps `Paginator.pages` at startup and
+    leaves out the pages at a section's end on which nothing starts and nothing
+    is drawn; an empty paragraph with a height keeps its page after a page
+    break. It wraps `scrollToAnchor` too, so an anchor on such a page lands on
+    the last page left. A right-to-left section keeps foliate's count, because foliate places
+    its pages from the section's end by that same count, in private code.

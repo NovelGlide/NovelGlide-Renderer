@@ -1,4 +1,4 @@
-import type { EpubBook } from '@foliate/epub.js';
+import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
 import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
@@ -15,6 +15,7 @@ import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectio
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
 import { FoliateRegroupError } from '../../domain/exceptions/FoliateRegroupError';
+import { FoliateSectionUnreachableError } from '../../domain/exceptions/FoliateSectionUnreachableError';
 import { FoliateVoicePageMoveError } from '../../domain/exceptions/FoliateVoicePageMoveError';
 import type { FoliateCfiTarget } from '../../types/FoliateCfiTarget';
 import type { FoliateBook } from '../../types/FoliateBook';
@@ -32,6 +33,7 @@ import type { FoliatePageChangedListener } from '../../domain/repositories/Folia
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
+import type { FoliateSectionTextListener } from '../../domain/repositories/FoliateSectionTextListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
 import type { FoliateReaderRepository } from '../../domain/repositories/FoliateReaderRepository';
@@ -61,11 +63,12 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of eight moments, in the order foliate gives them. Each
+ * listener for each of nine moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
 export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
+    private _sectionTextListener: FoliateSectionTextListener | null = null;
     private _documentLoadedListener: FoliateDocumentLoadedListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
@@ -203,6 +206,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _layoutSettleTimer: ReturnType<typeof setTimeout> | null = null;
 
     /**
+     * The section foliate is anchored at the end of, rather than at the text in
+     * view: the one the last page move turned back into. Null after any other
+     * move, and once `anchorToTextInView` has moved the anchor.
+     */
+    private _endAnchoredSectionIndex: number | null = null;
+
+    /**
      * Trailing-edge window of a re-layout. Floor comes from measured device
      * behaviour: a rotation's last `relocate` landed 62–66 ms after our
      * observer callback (n=2, SM S9160), so a shorter window would emit while
@@ -237,6 +247,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // once; views opened later get it from the preload data source's cache.
         // The content's comes first: its `@namespace` has to precede every rule.
         this._foliatePreloadDataSource.broadcastStyles(`${bookContentCss}\n${bookLinkCss}`);
+    }
+
+    /** Sets who prepares the text of each reflowed section before foliate loads it. */
+    public setSectionTextListener(listener: FoliateSectionTextListener): void {
+        this._sectionTextListener = listener;
     }
 
     /** Sets who is told that a section document loaded in any slot. */
@@ -418,7 +433,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         );
 
         this._fixedLayoutShape = this._decideFixedLayoutShape();
-        const book = await this._foliateBookEntryDataSource.openBookAsync();
+        const book = await this._openEntryBookAsync();
         this._isMixedLayoutBook = this._foliateFixedLayoutDataSource.isMixedLayoutBook(book);
         this._decidedRightToLeft = await this._decideMixedBookDirectionAsync(book);
         this._foliateFixedLayoutDataSource.prepareBook(
@@ -447,7 +462,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * `page-progression-direction` when it names one, else the writing
      * direction of the first reflowed file in the reading order, laid out in
      * a temporary view (vertical-rl or right-to-left text reads right to
-     * left). Null for any other book: it keeps the direction it has always
+     * left). A file that cannot be reached tells none, and the book reads left
+     * to right. Null for any other book: it keeps the direction it has always
      * had, file by file.
      */
     private async _decideMixedBookDirectionAsync(book: EpubBook): Promise<boolean | null> {
@@ -464,10 +480,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (index < 0) {
             return false;
         }
-        return this._foliatePreloadDataSource.readInTemporaryViewAsync(
-            index,
-            (doc: Document | null) => this._isReadRightToLeft(doc),
-        );
+        try {
+            return await this._foliatePreloadDataSource.readInTemporaryViewAsync(
+                index,
+                (doc: Document | null) => this._isReadRightToLeft(doc),
+            );
+        } catch (e) {
+            if (e instanceof FoliateSectionUnreachableError) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     /** Whether [doc]'s text runs right to left: vertical-rl, or right-to-left lines. */
@@ -492,6 +515,38 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         return index ?? Math.max(0, book.sections.findIndex((section) => section.linear !== 'no'));
     }
 
+    /** A fresh EPUB of the open book that has the text of each reflowed section prepared. */
+    private async _openEntryBookAsync(): Promise<EpubBook> {
+        const book = await this._foliateBookEntryDataSource.openBookAsync();
+        // Asked before the book is readied for one file, which changes the
+        // layout of every file that names none of its own.
+        const reflowedNames = new Set(book.sections
+            .filter((_, index) => !this._foliateFixedLayoutDataSource
+                .isFixedLayoutSection(book, index))
+            .map((section) => section.id));
+        book.transformTarget?.addEventListener('data', (event: Event) => {
+            const { detail } = event as CustomEvent<EpubEntryDataDetail>;
+            if (reflowedNames.has(detail.name)) {
+                detail.data = this._prepareSectionTextAsync(detail.data, detail.type);
+            }
+        });
+        return book;
+    }
+
+    /** [data], a section's document, as the listener prepares it; as it is when that fails. */
+    private async _prepareSectionTextAsync(data: unknown, mediaType: string): Promise<unknown> {
+        const text = await data;
+        if (typeof text !== 'string' || this._sectionTextListener === null) {
+            return text;
+        }
+        try {
+            return await this._sectionTextListener.onSectionTextLoadedAsync(text, mediaType);
+        } catch (error: unknown) {
+            console.error('[Reader] a section is shown without its text prepared', error);
+            return text;
+        }
+    }
+
     /**
      * One more EPUB of the open book, readied to show section [index]: laid
      * out as that file asks, in the book's page direction and, when its pages
@@ -499,7 +554,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * opens its own.
      */
     private async _openBookForSectionAsync(index: number): Promise<EpubBook> {
-        const book = await this._foliateBookEntryDataSource.openBookAsync();
+        const book = await this._openEntryBookAsync();
         this._foliateFixedLayoutDataSource.prepareBook(
             book, index, this._fixedLayoutShape, this._decidedRightToLeft,
         );
@@ -529,9 +584,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * The cause the open book's latest load of section [sectionIndex] was
-     * refused with; null when it loaded, was refused naming no cause, or no
-     * book is open.
+     * Why the open book's latest load of section [sectionIndex] failed; null
+     * when it loaded, was refused naming no cause, or no book is open.
      */
     public findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null {
         const { book } = this.view;
@@ -760,6 +814,28 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this._onLayoutSettleTimerEnded.bind(this),
             FoliateReaderRepositoryImpl._layoutSettleDelayMs,
         );
+    }
+
+    /**
+     * A turn back into the section before anchors foliate at the section's end,
+     * and every re-layout returns to the anchor: a larger font would take the
+     * reader to the new last page. Only the first call after a turn back moves
+     * the anchor. Moving it at each step of a drag would take it to the start
+     * of the page each time, further and further back.
+     *
+     * A last page with no text (a picture, a blank page) keeps the end as its
+     * anchor: its range has no client rects, so foliate couldn't return to it
+     * (gotcha #13).
+     */
+    public anchorToTextInView(): void {
+        const range = this.view.lastLocation?.range;
+        if (this._endAnchoredSectionIndex === null || !range?.getClientRects().length) {
+            return;
+        }
+        this._endAnchoredSectionIndex = null;
+        this.view.renderer.scrollToAnchor(range).catch((err: unknown) => {
+            console.warn('[TextInView] scrollToAnchor failed', err);
+        });
     }
 
     private _onLayoutSettleTimerEnded(): void {
@@ -1233,7 +1309,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private async _reopenViewAsync(target: FoliateNavigationTarget): Promise<boolean> {
         const isReopened = await this._foliatePreloadDataSource
-            .reopenAtAsync(target.index, target.anchor ?? null);
+            .reopenAtAsync(target.index, target.anchor ?? null, true);
         // The view in viewport may be a new one: the lock follows it.
         this._attachSelectionScrollLock();
         return isReopened;
@@ -1359,8 +1435,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         let isTold = !isOpening;
         try {
             let hasReached = true;
+            this._endAnchoredSectionIndex = null;
             if (this._isTurn(kind)) {
+                const leftIndex = this.findShownSectionIndex();
                 await this._turnPageAsync(kind);
+                const shownIndex = this.findShownSectionIndex();
+                if (kind === FoliatePageMoveKindEnum.TurnBackward && shownIndex !== leftIndex) {
+                    this._endAnchoredSectionIndex = shownIndex;
+                }
             } else {
                 hasReached = await this._reachDestinationAsync(kind, destination);
             }
@@ -1826,7 +1908,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             }
             const oldShape = this._fixedLayoutShape;
             this._applyFixedLayoutShape(book, shape);
-            if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null)) {
+            if (!await this._foliatePreloadDataSource.reopenAtAsync(sectionIndex, null, false)) {
                 // The page in view keeps the spreads it was opened with.
                 this._applyFixedLayoutShape(book, oldShape);
                 throw new FoliateRegroupError();

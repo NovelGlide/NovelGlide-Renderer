@@ -163,22 +163,43 @@ void main() {
         final String token =
             returnedUri.pathSegments.first; // first segment = token
 
-        // The 3 renderer assets + the 2 book-entry routes.
+        // The 3 renderer assets, the 2 book-entry routes and the formula worker.
         const List<String> coreFiles = <String>[
           'index.html',
           'index.js',
           'main.css',
           'entries',
           'entry',
+          'formula/worker.js',
         ];
 
-        // The 2 Chinese reading-map files (must match _readingMapFiles).
+        // Every font file the worker may ask for: the list its build reads.
+        final List<String> formulaFontFiles =
+            (jsonDecode(
+                      File(
+                        '../src/app/formula-font-files.json',
+                      ).readAsStringSync(),
+                    )
+                    as List<dynamic>)
+                .cast<String>();
+
+        // The 8 Chinese reading-data files (must match _readingMapFiles).
         // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音.
-        // Both are served unconditionally so the renderer can lazy-fetch either
+        // taiwan_variant_map = 異體字 → 正字.
+        // taiwan_context_rules = the 注音 of polyphones by the text around them.
+        // The extra ones = the characters the maps lack.
+        // taiwan_word_readings = the words the 台灣 map would read another way.
+        // All are served unconditionally so the renderer can lazy-fetch any
         // depending on the active reading mode (fix for the taiwan-map regression).
         const List<String> readingMapFiles = <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
+          'taiwan_variant_map.txt',
+          'taiwan_context_rules.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
+          'taiwan_word_readings.txt',
         ];
 
         // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
@@ -202,17 +223,17 @@ void main() {
           for (final String f in coreFiles) '$token/$f',
           for (final String f in readingMapFiles) '$token/dict/$f',
           for (final String f in dictFiles) '$token/dict/$f',
+          for (final String f in formulaFontFiles) '$token/formula/fonts/$f.js',
         };
 
-        // Total: 5 core + 2 reading-map + 12 dict = 19 routes.
-        // Mutation pin: removing either reading-map entry from _readingMapFiles
-        // makes capturedRoutes.keys.length == 18 → this test goes red.
+        // Mutation pin: removing any reading-map entry from _readingMapFiles
+        // makes this test go red.
         expect(
           capturedRoutes.keys.toSet(),
           equals(expectedKeys),
           reason:
-              'routes must be exactly 19 token-prefixed keys '
-              '(5 core + 2 reading-map + 12 dict)',
+              'routes must be exactly the token-prefixed keys of the core '
+              'files, the reading maps, the dictionary and the formula fonts',
         );
 
         // Security property: no bare / un-prefixed key may exist.
@@ -278,27 +299,33 @@ void main() {
         );
       });
 
-      test(
-        'index.js route serves the real bundled JS with the JS content-type',
-        () async {
-          final WebServerResponseEntity response =
-              await capturedRoutes['$token/index.js']!(
-                const WebServerRequestEntity(
-                  queryParameters: <String, String>{},
-                ),
-              );
+      for (final String path in const <String>[
+        'index.js',
+        'formula/worker.js',
+        'formula/fonts/greek.js',
+      ]) {
+        test(
+          '$path route serves the real bundled JS with the JS content-type',
+          () async {
+            final WebServerResponseEntity response =
+                await capturedRoutes['$token/$path']!(
+                  const WebServerRequestEntity(
+                    queryParameters: <String, String>{},
+                  ),
+                );
 
-          expect(response.body, isA<String>());
-          expect((response.body as String).isNotEmpty, isTrue);
-          expect(
-            response.headers,
-            containsPair(
-              HttpHeaders.contentTypeHeader,
-              'text/javascript; charset=utf-8',
-            ),
-          );
-        },
-      );
+            expect(response.body, isA<String>());
+            expect((response.body as String).isNotEmpty, isTrue);
+            expect(
+              response.headers,
+              containsPair(
+                HttpHeaders.contentTypeHeader,
+                'text/javascript; charset=utf-8',
+              ),
+            );
+          },
+        );
+      }
 
       test('main.css route serves the real bundled CSS with the CSS '
           'content-type', () async {
@@ -466,11 +493,17 @@ void main() {
         expect(response.status, HttpStatus.serviceUnavailable);
       });
 
-      test('the two reading-map routes each serve the real bundled text file '
+      test('the eight reading-map routes each serve the real bundled text file '
           'as UTF-8 plain text', () async {
         for (final String fileName in <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
+          'taiwan_variant_map.txt',
+          'taiwan_context_rules.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
+          'taiwan_word_readings.txt',
         ]) {
           final WebServerResponseEntity response =
               await capturedRoutes['$token/dict/$fileName']!(

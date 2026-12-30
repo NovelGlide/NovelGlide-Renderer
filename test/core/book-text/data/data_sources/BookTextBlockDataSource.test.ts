@@ -1327,6 +1327,33 @@ describe('BookTextBlockDataSource.isUnderRubyReading — the readings a book wri
     });
 });
 
+describe('BookTextBlockDataSource.isInRubyWithReading — the text a book gives a reading of its own', () => {
+    it.each([
+        ['one rt', '<ruby>漢<rt>かん</rt></ruby>', ['漢', 'かん']],
+        ['rb and rp', '<ruby><rb>漢</rb><rp>(</rp><rt>かん</rt><rp>)</rp></ruby>', ['漢', '(', 'かん']],
+        ['rtc', '<ruby><rb>漢</rb><rtc>かん</rtc></ruby>', ['漢', 'かん']],
+        ['a reading for each character', '<ruby>圖<rt>と</rt>書<rt>しょ</rt></ruby>', ['圖', '書']],
+        ['an empty rt over the kana', '<ruby>取<rt>と</rt>り<rt></rt></ruby>', ['取', 'り']],
+        ['an element inside the ruby', '<ruby><b>漢</b><rt><i>かん</i></rt></ruby>', ['漢', 'かん']],
+    ])('%s: true', (_name, html, texts) => {
+        const doc = parse(`<p>${html}</p>`);
+
+        expect(texts.map((data) => bookTextBlockDataSource.isInRubyWithReading(findTextNode(doc, data))))
+            .toEqual(texts.map(() => true));
+    });
+
+    it.each([
+        ['text beside a ruby', '前<ruby>漢<rt>かん</rt></ruby>', '前'],
+        ['a ruby with no rt', '<ruby>漢</ruby>', '漢'],
+        ['a ruby whose readings are blank', '<ruby>漢<rt> </rt>字<rt></rt></ruby>', '漢'],
+        ['a ruby with brackets alone', '<ruby>漢<rp>(</rp><rp>)</rp></ruby>', '漢'],
+    ])('%s: false', (_name, html, data) => {
+        const doc = parse(`<p>${html}</p>`);
+
+        expect(bookTextBlockDataSource.isInRubyWithReading(findTextNode(doc, data))).toBe(false);
+    });
+});
+
 // the mark is on the text only, so the read-aloud mark cuts a
 // picture beside the text out of its band. A picture is an element that draws
 // an image, a video, a player or another document, not text; an svg's own
@@ -1368,6 +1395,19 @@ describe('BookTextBlockDataSource.isPicture, isUnderSvg and findPicturesUnder �
             findTextNode(doc, '文'),
         ];
         expect(nodes.map((node) => bookTextBlockDataSource.isPicture(node))).toEqual([false, false, false, false]);
+    });
+
+    it('a formula drawn as a picture is one, and it and its text are under a drawn formula', () => {
+        const doc = parse(
+            `<p>前<math xmlns="${MATHML_NS}" class="reader-formula"><mi>x</mi></math>`
+            + `<math xmlns="${MATHML_NS}"><mi>y</mi></math><i class="reader-formula">後</i></p>`,
+        );
+        const [drawn, plain, other] = Array.from(doc.querySelector('p')!.children);
+
+        expect([drawn, plain, other].map((node) => bookTextBlockDataSource.isPicture(node))).toEqual([true, false, false]);
+        expect(bookTextBlockDataSource.findPicturesUnder(doc.body)).toEqual([drawn]);
+        expect([drawn, findTextNode(doc, 'x'), plain, findTextNode(doc, 'y'), findTextNode(doc, '前'), findTextNode(doc, '後')]
+            .map((node) => bookTextBlockDataSource.isUnderDrawnFormula(node))).toEqual([true, true, false, false, false, false]);
     });
 
     it('an svg and the text of its <text> are under an svg', () => {

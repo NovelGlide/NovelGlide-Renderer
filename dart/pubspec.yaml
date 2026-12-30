@@ -85,4 +85,6 @@ flutter:
   assets:
     - renderer/
     - renderer/dict/
+    - renderer/formula/
+    - renderer/formula/fonts/
     - renderer/licenses/

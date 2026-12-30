@@ -57,6 +57,8 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
             word.wordsBefore,
             word.wordsAfter,
             this._toSentenceDto(word.sentence),
+            word.standardForms,
+            word.interchangeForms,
         ));
     }
 

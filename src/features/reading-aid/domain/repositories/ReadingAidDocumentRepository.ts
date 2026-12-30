@@ -18,6 +18,15 @@ export interface ReadingAidDocumentRepository {
     /** Every text node of [doc]'s body, in document order. */
     listTextNodes(doc: Document): Text[];
 
+    /**
+     * How far, in em, a reading that ends at [offset] in [node], the last or first
+     * one there, may reach over the text after it ([isAfter]) or before it: to the
+     * text the book gives a reading of its own, or half of the way to the next
+     * kanji, whose reading may reach out too. Infinity when the line's text ends
+     * before either.
+     */
+    findRoomBeside(node: Text, offset: number, isAfter: boolean): number;
+
     /** How [node]'s parent computes its text. */
     readTextStyle(node: Text): ReadingAidTextStyleEntity;
 
@@ -48,6 +57,15 @@ export interface ReadingAidDocumentRepository {
      * The overlayer keeps it and reads its boxes again on every redraw.
      */
     buildReadingRange(node: Text, start: number, length: number): Range | null;
+
+    /**
+     * Makes the first-line indents (`text-indent`) in [doc]'s own styles widen
+     * with the characters under zhuyin, so an indent of two characters is still
+     * two characters wide. They have the book's own width while the zhuyin class
+     * is off the root. A hanging (negative) indent keeps its width.
+     * Calling it again on the same document changes nothing.
+     */
+    widenFirstLineIndents(doc: Document): void;
 
     /**
      * Insets [doc]'s column host by [reserve] at the block start, so the

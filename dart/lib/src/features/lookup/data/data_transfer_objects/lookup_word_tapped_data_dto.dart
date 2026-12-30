@@ -31,6 +31,8 @@ abstract class LookupWordTappedDataDto with _$LookupWordTappedDataDto {
     @Default(<String>[]) List<String> wordsBefore,
     @Default(<String>[]) List<String> wordsAfter,
     LookupWordSentenceDto? sentence,
+    @Default(<String>[]) List<String> standardForms,
+    @Default(<String>[]) List<String> interchangeForms,
   }) = _LookupWordTappedDataDto;
 
   const LookupWordTappedDataDto._();
@@ -60,6 +62,8 @@ abstract class LookupWordTappedDataDto with _$LookupWordTappedDataDto {
         wordsBefore: wordsBefore,
         wordsAfter: wordsAfter,
         sentence: sentence?.toDomain(),
+        standardForms: standardForms,
+        interchangeForms: interchangeForms,
         rect: LookupRectEntity(
           x: rect.x,
           y: rect.y,

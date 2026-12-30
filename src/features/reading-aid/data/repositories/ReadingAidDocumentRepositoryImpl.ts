@@ -24,6 +24,14 @@ const OTHER_SCRIPT_PATTERN = new RegExp(
     + ']',
 );
 
+const HAN_PATTERN = /\p{Script=Han}/u;
+
+/** A character 1em wide: white space and ASCII are not. */
+const WIDE_PATTERN = /[^\s!-~]/u;
+
+/** The `display` of an element whose text is in the lines of the element around it; '' for none. */
+const INLINE_DISPLAY_PATTERN = /^(inline|contents|ruby|$)/;
+
 const LETTER_PATTERN = /[\p{L}\p{N}]/u;
 
 // A first letter's box this many times as thick as the next character's is enlarged.
@@ -31,7 +39,18 @@ const ENLARGED_BOX_SCALE = 1.2;
 
 const XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
-/** Reads a section document's DOM, computed style and fonts, and sets its edge reserve. */
+// How much wider a character is under zhuyin: `book-content.sass` sets it while
+// the zhuyin class is on the root.
+const CHARACTER_SCALE_VARIABLE = '--reader-zhuyin-character-scale';
+
+// A `text-indent` that is one length, percentage or math function. A keyword
+// (`inherit`, `hanging`) can't be multiplied.
+const INDENT_LENGTH_PATTERN = /^(?:[-+.\d]+(?:[a-z]+|%)|(?:calc|min|max|clamp)\(.*\))$/i;
+
+/**
+ * Reads a section document's DOM, computed style and fonts, sets its edge reserve
+ * and makes its first-line indents follow the width of a character.
+ */
 export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepository {
     /** Contexts that know the fonts a book brings: those are only known in its own document. */
     private readonly _sectionContexts = new WeakMap<Document, CanvasRenderingContext2D | null>();
@@ -67,13 +86,31 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return nodes;
     }
 
+    findRoomBeside(node: Text, offset: number, isAfter: boolean): number {
+        const ownText = isAfter ? node.data.slice(offset) : node.data.slice(0, offset);
+        let room = 0;
+        for (const text of this._walkLineText(node, ownText, isAfter)) {
+            if (text === null) {
+                return room;
+            }
+            const characters = Array.from(text);
+            for (const character of isAfter ? characters : characters.reverse()) {
+                if (HAN_PATTERN.test(character)) {
+                    return room / 2;
+                }
+                room += WIDE_PATTERN.test(character) ? 1 : 0;
+            }
+        }
+        return Infinity;
+    }
+
     readTextStyle(node: Text): ReadingAidTextStyleEntity {
         const parent = node.parentElement;
         const style = parent
             ? node.ownerDocument.defaultView?.getComputedStyle(parent)
             : undefined;
         if (!style) {
-            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '');
+            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '', false);
         }
         return new ReadingAidTextStyleEntity(
             this._parsePx(style.fontSize),
@@ -81,7 +118,20 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             style.color,
             style.fontFamily,
             this._readLanguage(node),
+            this._isEmphasized(style),
         );
+    }
+
+    /**
+     * Whether [style] sets emphasis marks above the text (right of it in vertical
+     * text), where the readings stand too.
+     */
+    private _isEmphasized(style: CSSStyleDeclaration): boolean {
+        const marks = style.getPropertyValue('text-emphasis-style');
+        const otherSide = style.writingMode.startsWith('vertical') ? 'left' : 'under';
+        // Empty where the engine doesn't know the property.
+        return marks !== '' && marks !== 'none'
+            && !style.getPropertyValue('text-emphasis-position').includes(otherSide);
     }
 
     measureGlyphBox(
@@ -136,6 +186,18 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return range.getClientRects().length === 0 ? null : range;
     }
 
+    widenFirstLineIndents(doc: Document): void {
+        // The declarations are multiplied, not each element's computed indent, so
+        // an indent in em still follows the reader's font size.
+        for (const sheet of Array.from(doc.styleSheets)) {
+            this._widenIndentsInRules(this._listSheetRules(sheet));
+        }
+        const elements = doc.querySelectorAll<HTMLElement>('[style*="text-indent" i]');
+        for (const element of Array.from(elements)) {
+            this._widenIndent(element.style);
+        }
+    }
+
     reserveVerticalEdge(doc: Document, reserve: string): void {
         // foliate re-asserts html padding (inline !important) on every
         // render, so a stylesheet rule never wins.
@@ -144,6 +206,52 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
 
     releaseVerticalEdge(doc: Document): void {
         doc.documentElement.style.removeProperty('padding-block-start');
+    }
+
+    /** A sheet's rules; none when the page may not read them (a sheet from another origin). */
+    private _listSheetRules(sheet: CSSStyleSheet): CSSRule[] {
+        try {
+            return Array.from(sheet.cssRules);
+        } catch (error) {
+            if ((error as Error).name !== 'SecurityError') {
+                throw error;
+            }
+            return [];
+        }
+    }
+
+    /** Widens the indents in [rules] and in the rules they hold (`@media`, `@import`). */
+    private _widenIndentsInRules(rules: CSSRule[]): void {
+        for (const rule of rules) {
+            if ('style' in rule) {
+                this._widenIndent((rule as CSSStyleRule).style);
+            }
+            if ('cssRules' in rule) {
+                this._widenIndentsInRules(Array.from((rule as CSSGroupingRule).cssRules));
+            }
+            // Only an `@import` has one, and none when the imported sheet didn't load.
+            const { styleSheet } = rule as CSSImportRule;
+            if (styleSheet) {
+                this._widenIndentsInRules(this._listSheetRules(styleSheet));
+            }
+        }
+    }
+
+    /**
+     * Multiplies one declaration's indent. `max` keeps a negative one as it
+     * is: the margin it hangs into doesn't widen, so a wider one would run
+     * off the column.
+     */
+    private _widenIndent(style: CSSStyleDeclaration): void {
+        const indent = style.getPropertyValue('text-indent');
+        if (!INDENT_LENGTH_PATTERN.test(indent) || indent.includes(CHARACTER_SCALE_VARIABLE)) {
+            return;
+        }
+        style.setProperty(
+            'text-indent',
+            `max(${indent}, ${indent} * var(${CHARACTER_SCALE_VARIABLE}, 1))`,
+            style.getPropertyPriority('text-indent'),
+        );
     }
 
     /**
@@ -258,6 +366,50 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
 
     private _isText(node: Node): node is Text {
         return node.nodeType === Node.TEXT_NODE;
+    }
+
+    /**
+     * [ownText], then the text nodes after [node] ([isAfter]) or before it, going away
+     * from it, as far as its paragraph or line goes; null, last, for text the book gives
+     * a reading of its own.
+     */
+    private* _walkLineText(
+        node: Text,
+        ownText: string,
+        isAfter: boolean,
+    ): Generator<string | null> {
+        yield ownText;
+        const view = node.ownerDocument.defaultView;
+        if (view === null) {
+            return;
+        }
+        const walker = this._createWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        const block = this._findBlock(view, node);
+        while (isAfter ? walker.nextNode() : walker.previousNode()) {
+            const current = walker.currentNode;
+            if (this._isText(current)) {
+                if (this._findRuby(current)?.querySelector('rt')) {
+                    yield null;
+                    return;
+                }
+                if (this._findBlock(view, current) !== block) {
+                    return;
+                }
+                yield current.data;
+            } else if ((current as Element).matches('br')) {
+                return;
+            }
+        }
+    }
+
+    /** The element whose lines [node]'s text is in. */
+    private _findBlock(view: Window, node: Text): Element {
+        let element = node.parentElement!;
+        while (element.parentElement !== null
+            && INLINE_DISPLAY_PATTERN.test(view.getComputedStyle(element).display)) {
+            element = element.parentElement;
+        }
+        return element;
     }
 
     /** The book's own ruby [node] is in; null when it's in none. */

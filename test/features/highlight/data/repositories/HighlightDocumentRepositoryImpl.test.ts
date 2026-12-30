@@ -1,3 +1,4 @@
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import type { View } from '@foliate/view.js';
 
@@ -18,6 +19,14 @@ function buildFrameDocument(html: string): Document {
     return doc;
 }
 
+/** Gives every range of [doc] the boxes [measure] answers; jsdom lays nothing out. */
+function layOutRanges(doc: Document, measure: (range: Range) => DOMRect[]): void {
+    const view = doc.defaultView as Window & typeof globalThis;
+    view.Range.prototype.getClientRects = function getClientRects(this: Range) {
+        return measure(this) as never;
+    };
+}
+
 /** A listener that draws [highlight] for every annotation. */
 function buildListener(highlight: HighlightEntity | null): HighlightAnnotationListener {
     return {
@@ -27,7 +36,7 @@ function buildListener(highlight: HighlightEntity | null): HighlightAnnotationLi
 }
 
 describe('HighlightDocumentRepositoryImpl', () => {
-    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never);
+    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource());
 
     afterEach(() => {
         document.body.replaceChildren();
@@ -134,96 +143,183 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ color: '#ff0' }));
         });
 
-        it.each([
-            ['underline', '28'],
-            ['strikethrough', '20'],
-        ])('in vertical text %s runs down the column, not across it', (style, x) => {
-            const doc = buildFrameDocument('<p>甲乙</p>');
-            const view = new FakeAnnotationView(null);
-            const vertical = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
-            repository.listenAnnotations(view as unknown as View, buildListener(vertical));
-            // jsdom doesn't know writing-mode.
-            jest.spyOn(doc.defaultView!, 'getComputedStyle')
-                .mockReturnValue({ writingMode: 'vertical-rl' } as CSSStyleDeclaration);
+        describe('a line along the text', () => {
+            // Every text node lies in one box, 30 thick with a font of 20: the
+            // characters, centred in it, run from 15 to 35.
+            const BOX = new DOMRect(10, 5, 30, 200);
 
-            const [drawFn, options] = askToDraw(view, doc, doc.createRange()).mock.calls[0];
-            const column = {
-                left: 10, right: 30, top: 5, bottom: 205, width: 20, height: 200,
-            };
-            const line = drawFn([column], options).querySelector('rect');
+            /** The text of each range whose boxes were read. */
+            let measured: string[] = [];
 
-            expect(line.getAttribute('x')).toBe(x);
-            expect(line.getAttribute('height')).toBe('200');
-            expect(line.getAttribute('width')).toBe('2');
-        });
+            beforeEach(() => {
+                measured = [];
+            });
 
-        // The left edge of the text is 10, the right one 30.
-        it.each([
-            ['Chinese by the file', 'zh-Hant', 'ja', 'vertical-rl', 10],
-            ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 'vertical-rl', 10],
-            ['Japanese by the file', 'ja', 'zh', 'vertical-rl', 28],
-            ['no language at all', '', undefined, 'vertical-rl', 28],
-        ])('an underline beside vertical text: %s', (_, fileLanguage, bookLanguage, writingMode, x) => {
-            const line = drawLine('underline', fileLanguage, bookLanguage, writingMode);
+            it.each([
+                ['Chinese by the file', 'zh-Hant', 'ja', 13],
+                ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 13],
+                ['Japanese by the file', 'ja', 'zh', 35],
+                ['no language at all', '', undefined, 35],
+            ])('an underline runs down vertical text, in Chinese left of the characters and else '
+                + 'right of them: %s', (_, fileLanguage, bookLanguage, x) => {
+                const [line] = drawLine('underline', { fileLanguage, bookLanguage }).querySelectorAll('rect');
 
-            expect(line.querySelector('rect')!.getAttribute('x')).toBe(String(x));
-            expect(line.querySelector('rect')!.getAttribute('height')).toBe('200');
-        });
+                expect(line.getAttribute('x')).toBe(String(x));
+                expect(line.getAttribute('y')).toBe('5');
+                expect(line.getAttribute('height')).toBe('200');
+                expect(line.getAttribute('width')).toBe('2');
+            });
 
-        it('a squiggly line beside vertical Chinese starts 3 px inside the left edge and goes out to it', () => {
-            const line = drawLine('squiggly', 'zh', undefined, 'vertical-rl');
+            it.each([
+                ['zh', 'M15 5l-3 '],
+                ['ja', 'M38 5l-3 '],
+            ])('a squiggly line beside vertical text (%s) keeps to the same side', (fileLanguage, start) => {
+                const line = drawLine('squiggly', { fileLanguage });
 
-            expect(line.querySelector('path')!.getAttribute('d')).toMatch(/^M13 5l-3 /);
-        });
+                expect(line.querySelector('path')!.getAttribute('d')!.startsWith(start)).toBe(true);
+            });
 
-        it('a strikethrough of vertical Chinese stays in the middle, and an underline across at the bottom', () => {
-            expect(drawLine('strikethrough', 'zh', undefined, 'vertical-rl')
-                .querySelector('rect')!.getAttribute('x')).toBe('20');
-            const underline = drawLine('underline', 'zh', undefined, 'horizontal-tb').querySelector('rect')!;
-            expect(underline.getAttribute('y')).toBe('203');
-            expect(underline.getAttribute('width')).toBe('20');
-        });
+            it('an underline of a book that runs its columns from left to right is beside them too', () => {
+                const line = drawLine('underline', { fileLanguage: 'ja', writingMode: 'vertical-lr' })
+                    .querySelector('rect')!;
 
-        it('a book with no metadata has no language: the line stays on the right', () => {
-            const doc = buildLanguageDocument('');
-            const view = Object.assign(new FakeAnnotationView(null), { book: {} });
+                expect(line.getAttribute('x')).toBe('35');
+                expect(line.getAttribute('height')).toBe('200');
+            });
 
-            const line = drawLineIn(doc, view, 'underline');
+            it('a strikethrough of vertical text runs down its middle', () => {
+                const line = drawLine('strikethrough', { fileLanguage: 'ja' }).querySelector('rect')!;
 
-            expect(line.querySelector('rect')!.getAttribute('x')).toBe('28');
-        });
+                expect(line.getAttribute('x')).toBe('25');
+                expect(line.getAttribute('height')).toBe('200');
+            });
 
-        /** The drawing of [style] over one box of text, in a file and a book of these languages. */
-        function drawLine(
-            style: string,
-            fileLanguage: string,
-            bookLanguage: string | string[] | undefined,
-            writingMode: string,
-        ): SVGElement {
-            const doc = buildLanguageDocument(fileLanguage, writingMode);
-            const view = Object.assign(
-                new FakeAnnotationView(null),
-                { book: { metadata: { language: bookLanguage } } },
+            it('an underline of horizontal text runs across at the bottom', () => {
+                const line = drawLine('underline', { fileLanguage: 'zh', writingMode: 'horizontal-tb' })
+                    .querySelector('rect')!;
+
+                expect(line.getAttribute('x')).toBe('10');
+                expect(line.getAttribute('y')).toBe('203');
+                expect(line.getAttribute('width')).toBe('30');
+            });
+
+            it('a book with no metadata has no language: the line stays on the right', () => {
+                const line = drawLine('underline', { hasMetadata: false }).querySelector('rect')!;
+
+                expect(line.getAttribute('x')).toBe('35');
+            });
+
+            it.each(['vertical-rl', 'horizontal-tb'])(
+                '%s: a reading the book writes over its text takes no line',
+                (writingMode) => {
+                    const line = drawLine('underline', {
+                        html: '<p>片<ruby><rb>眇</rb><rp>（</rp><rt>すがめ</rt><rp>）</rp></ruby>の</p>',
+                        writingMode,
+                    });
+
+                    expect(measured).toEqual(['片', '眇', 'の']);
+                    expect(line.querySelectorAll('rect')).toHaveLength(3);
+                },
             );
-            return drawLineIn(doc, view, style);
-        }
 
-        function buildLanguageDocument(fileLanguage: string, writingMode = 'vertical-rl'): Document {
-            const doc = buildFrameDocument('<p>甲乙</p>');
-            doc.documentElement.lang = fileLanguage;
-            // jsdom doesn't know writing-mode.
-            jest.spyOn(doc.defaultView!, 'getComputedStyle')
-                .mockReturnValue({ writingMode } as CSSStyleDeclaration);
-            return doc;
-        }
+            it('a formula drawn as a picture takes no line', () => {
+                const formula = '<math class="reader-formula"><mi>x</mi></math>';
 
-        function drawLineIn(doc: Document, view: FakeAnnotationView, style: string): SVGElement {
-            const marked = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
-            repository.listenAnnotations(view as unknown as View, buildListener(marked));
+                drawLine('underline', { html: `<p>甲${formula}乙</p>` });
 
-            const [drawFn, options] = askToDraw(view, doc, doc.createRange()).mock.calls[0];
-            return drawFn([new DOMRect(10, 5, 20, 200)], options);
-        }
+                expect(measured).toEqual(['甲', '乙']);
+            });
+
+            it('only the part of the text inside the highlight takes a line', () => {
+                const doc = buildDocument('<p>甲乙<b>丙</b>丁戊</p><p>己</p>', 'ja', 'vertical-rl');
+                const [first, , last] = listTexts(doc);
+                const range = doc.createRange();
+                range.setStart(first, 1);
+                range.setEnd(last, 1);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙', '丙', '丁']);
+            });
+
+            it('a highlight from one element to another takes the text between them, not after', () => {
+                const doc = buildDocument('<p>甲</p><p>乙</p><p>丙</p><p>丁</p>', 'ja', 'vertical-rl');
+                const range = doc.createRange();
+                range.setStart(doc.body, 1);
+                range.setEnd(doc.body, 3);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙', '丙']);
+            });
+
+            it('a highlight inside one text node takes a line under that part alone', () => {
+                const doc = buildDocument('<p>甲乙丙</p><p>丁</p>', 'ja', 'vertical-rl');
+                const [text] = listTexts(doc);
+                const range = doc.createRange();
+                range.setStart(text, 1);
+                range.setEnd(text, 2);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙']);
+            });
+
+            function drawLine(
+                style: string,
+                {
+                    html = '<p>甲乙</p>', fileLanguage = '', bookLanguage = undefined, writingMode = 'vertical-rl',
+                    hasMetadata = true,
+                }: {
+                    html?: string;
+                    fileLanguage?: string;
+                    bookLanguage?: string | string[];
+                    writingMode?: string;
+                    hasMetadata?: boolean;
+                },
+            ): SVGElement {
+                const doc = buildDocument(html, fileLanguage, writingMode);
+                const range = doc.createRange();
+                range.selectNodeContents(doc.body);
+                const metadata = { language: bookLanguage };
+                const view = Object.assign(
+                    new FakeAnnotationView(null),
+                    { book: hasMetadata ? { metadata } : {} },
+                );
+                return drawLineOver(range, view, style);
+            }
+
+            function buildDocument(html: string, language: string, writingMode: string): Document {
+                const doc = buildFrameDocument(html);
+                doc.documentElement.lang = language;
+                // jsdom lays nothing out and doesn't know writing-mode.
+                doc.defaultView!.Range.prototype.getClientRects = function getBoxes(): DOMRectList {
+                    measured.push(this.toString());
+                    return [BOX] as unknown as DOMRectList;
+                };
+                jest.spyOn(doc.defaultView!, 'getComputedStyle')
+                    .mockReturnValue({ writingMode, fontSize: '20px' } as CSSStyleDeclaration);
+                return doc;
+            }
+
+            function listTexts(doc: Document): Text[] {
+                const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+                const texts: Text[] = [];
+                while (walker.nextNode()) {
+                    texts.push(walker.currentNode as Text);
+                }
+                return texts;
+            }
+
+            function drawLineOver(range: Range, view: FakeAnnotationView, style: string): SVGElement {
+                const marked = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
+                repository.listenAnnotations(view as unknown as View, buildListener(marked));
+
+                const doc = range.startContainer.ownerDocument!;
+                const [drawFn, options] = askToDraw(view, doc, range).mock.calls[0];
+                return drawFn([BOX], options);
+            }
+        });
 
         it('with no document the range is drawn as given: the end is not looked for in one', () => {
             const anchor = jest.fn();
@@ -281,6 +377,127 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledTimes(1);
             expect(error.mock.calls).toEqual([['[Highlight] a CFI could not be resolved']]);
             error.mockRestore();
+        });
+    });
+
+    describe('a formula drawn as a picture takes no highlight', () => {
+        const FORMULA = '<math xmlns="http://www.w3.org/1998/Math/MathML" class="reader-formula"><mi>x</mi></math>';
+        const highlight = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', 'highlight');
+
+        /** The text each piece of a range covers, one box per piece that covers any, as wide as the text is long. */
+        function layOutText(doc: Document): string[] {
+            const texts: string[] = [];
+            layOutRanges(doc, (range) => {
+                const text = range.toString();
+                if (text === '') {
+                    return [];
+                }
+                texts.push(text);
+                return [new DOMRect(texts.length * 100, 0, text.length, 10)];
+            });
+            return texts;
+        }
+
+        /** Draws a highlight over [range] of [doc]: the text of each piece it covers. */
+        function drawPieces(doc: Document, range: Range): string[] {
+            const texts = layOutText(doc);
+            const view = new FakeAnnotationView(null);
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            repository.listenAnnotations(view as unknown as View, buildListener(highlight));
+            const draw = jest.fn();
+            view.dispatchEvent(new CustomEvent('draw-annotation', {
+                detail: { draw, annotation: { value: CFI }, doc, range },
+            }));
+
+            const [drawFn, options] = draw.mock.calls[0];
+            // foliate's own boxes cover the formula too, so they are not used.
+            const drawing = drawFn([new DOMRect(0, 0, 999, 999)], options) as SVGElement;
+
+            expect(drawing.querySelectorAll('rect')).toHaveLength(texts.length);
+            expect(drawing.querySelector('rect[width="999"]')).toBeNull();
+            return texts;
+        }
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('a formula before or after the range changes nothing', () => {
+            const doc = buildFrameDocument(`<p>${FORMULA}前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.setStart(doc.querySelector('p')!.childNodes[1], 1);
+            range.setEnd(doc.querySelector('p')!.childNodes[1], 2);
+            // Its container is the paragraph, so both formulas are looked at.
+            range.setEndBefore(doc.querySelector('p')!.lastChild!);
+
+            expect(drawPieces(doc, range)).toEqual(['面']);
+        });
+
+        it('the children of a formula: nothing', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.selectNodeContents(doc.querySelector('math')!);
+
+            expect(drawPieces(doc, range)).toEqual([]);
+        });
+
+        it('across formulas: the text before, between and after them', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}中間<b>${FORMULA}</b>後面</p><p>${FORMULA}別段</p>`);
+            const range = doc.createRange();
+            range.setStart(doc.querySelector('p')!.firstChild!, 1);
+            range.setEnd(doc.querySelector('p')!.lastChild!, 1);
+
+            expect(drawPieces(doc, range)).toEqual(['面', '中間', '後']);
+        });
+
+        it('starting or ending inside a formula: only the text outside it', () => {
+            const doc = buildFrameDocument(`<p>前${FORMULA}中${FORMULA}後</p>`);
+            const [first, second] = Array.from(doc.querySelectorAll('mi'));
+            const range = doc.createRange();
+            range.setStart(first.firstChild!, 0);
+            range.setEnd(second.firstChild!, 1);
+
+            expect(drawPieces(doc, range)).toEqual(['中']);
+        });
+
+        it('wholly inside a formula, in one text or over the formula: nothing', () => {
+            const doc = buildFrameDocument(`<p>前${FORMULA}後</p>`);
+            const inText = doc.createRange();
+            inText.selectNodeContents(doc.querySelector('mi')!.firstChild!);
+            const inFormula = doc.createRange();
+            inFormula.selectNodeContents(doc.querySelector('math')!);
+
+            expect(drawPieces(doc, inText)).toEqual([]);
+            expect(drawPieces(doc, inFormula)).toEqual([]);
+        });
+
+        it('in one text, with a formula beside it: that text', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}</p>`);
+            const range = doc.createRange();
+            range.selectNodeContents(doc.querySelector('p')!.firstChild!);
+
+            expect(drawPieces(doc, range)).toEqual(['前面']);
+        });
+
+        it('a tap on a formula inside a highlight is not on the highlight; one on its text is', () => {
+            const doc = buildFrameDocument(`<p>前面${FORMULA}後面</p>`);
+            layOutText(doc);
+            const at = (node: Node, offset: number): Range => {
+                const range = doc.createRange();
+                range.setStart(node, offset);
+                return range;
+            };
+            const marked = {
+                resolveStartInDocument: () => at(doc.querySelector('p')!.firstChild!, 0),
+                resolveEndInDocument: () => at(doc.querySelector('p')!.lastChild!, 2),
+            } as never;
+            const isTappedAt = (x: number): boolean => {
+                layOutText(doc);
+                return repository.isOnRange({ doc, x, y: 5 } as never, marked);
+            };
+
+            // The pieces lie at 100 to 102 and 200 to 202; the formula is between them.
+            expect([100, 101, 150, 200, 202].map(isTappedAt)).toEqual([true, true, false, true, false]);
         });
     });
 });
