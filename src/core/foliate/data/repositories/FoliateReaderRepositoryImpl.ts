@@ -602,6 +602,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _onSlotCreated(view: View): void {
         view.addEventListener('relocate', this._onRelocate.bind(this));
         view.addEventListener('load', this._onLoad.bind(this));
+        // foliate sends this between a section's first layout and its move to
+        // the place it was asked for.
+        view.addEventListener('create-overlay', this._onSectionLaidOut.bind(this));
+    }
+
+    private _onSectionLaidOut(e: Event): void {
+        const view = e.currentTarget as View;
+        if (!view.isFixedLayout) {
+            this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+        }
     }
 
     private _onRelocate(e: Event): void {
@@ -682,10 +692,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._foliateFixedLayoutDataSource.addStylesheet(doc, bookLinkCss);
             } else {
                 this._normalizeSvgAspectRatio(doc);
-                this._foliatePictureLimitDataSource.readPictures(
-                    (e.currentTarget as View).renderer,
-                    doc,
-                );
             }
             this._documentLoadedListener?.onDocumentLoaded(doc);
         }

@@ -1,378 +1,318 @@
 import { Paginator } from '@foliate/paginator.js';
 import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
+import { FakeLaidOutSize, FakeResizeObserver } from '../../../../support/FakeResizeObserver';
 
 /**
  * The limits that keep a picture from being cut by the edge of the page
  * (gotcha #53).
  *
- * jsdom computes neither `writing-mode` nor a limit in `vh`, so each test
- * gives its elements the computed style a browser answers. What the limits do
- * to a real page was checked in Chromium and WebKitGTK.
+ * jsdom lays nothing out, so each test says where its elements stand along the
+ * side pages follow one another, and a maximum written on one shortens its
+ * box. A page is 1000 px here, 800 px of it between the gaps. What the limits
+ * do to a real page was checked in Chromium and WebKitGTK.
  *
- * Techniques: decision table (which length the book gives → what is written),
+ * Techniques: decision table (which box is too long → what is written),
  * boundary values (a box as long as the page), state transition (a page that
- * shrinks and grows again, a frame hidden and shown).
+ * shrinks and grows again).
  */
-const PLAIN_STYLE: Record<string, string> = {
-    'writing-mode': 'vertical-rl',
-    display: 'block',
-    'box-sizing': 'content-box',
-    width: 'auto',
-    height: 'auto',
-    ...Object.fromEntries(['width', 'height'].flatMap((side) => [
-        [`max-${side}`, 'none'],
-        [`min-${side}`, '0px'],
-    ])),
-    ...Object.fromEntries(['top', 'bottom', 'left', 'right'].flatMap((edge) => [
-        [`margin-${edge}`, '0px'],
-        [`padding-${edge}`, '0px'],
-        [`border-${edge}-width`, '0px'],
-    ])),
-};
+interface TestBox {
+    start: number;
+    length: number;
+    style?: Record<string, string>;
+}
 
-/** The gap foliate takes off a page of 1000 px, so that 800 px are left. */
-const GAP = '--_gap: 16.6666666667%';
+const PAGE = 1000;
+const GAP = 200;
+
+const observers: FakeResizeObserver[] = [];
+const nativeRender = Paginator.prototype.render;
+const nativeResizeObserver = window.ResizeObserver;
 
 let frame: HTMLIFrameElement;
 let doc: Document;
+let boxes: Record<string, TestBox>;
 let dataSource: FoliatePictureLimitDataSource;
 let paginator: Paginator;
-const nativeColumnCount = Object.getOwnPropertyDescriptor(Paginator.prototype, 'columnCount');
-/** The computed style of an element by its id, where it isn't the plain one. */
-let styles: Record<string, Record<string, string>>;
-/** The same, only while the frame is shown. */
-let shownStyles: Record<string, Record<string, string>>;
+let layOutNatively: jest.Mock<void, []>;
 
-/** A paginator whose pages follow one another along [sideProp], through the wrapped prototype. */
 function buildPaginator(sideProp: string): Paginator {
-    const top = document.createElement('div');
-    top.setAttribute('style', GAP);
-    document.body.append(top);
     return Object.create(Paginator.prototype, {
-        sideProp: { value: sideProp, writable: true },
-        size: { value: 1000, writable: true },
-        shadowRoot: { value: { getElementById: () => top } },
+        sideProp: { value: sideProp },
+        size: { value: PAGE, writable: true },
+        columnCount: { value: 1, writable: true },
+        scrolled: { value: false, writable: true },
+        getContents: { value: () => [{ index: 0, doc }], writable: true },
     }) as Paginator;
 }
 
+/** The rect of [element] along [sideProp], shortened by the maximum written on it. */
+function measure(element: HTMLElement): DOMRect {
+    const isVertical = paginator.sideProp === 'height';
+    const box = boxes[element.id || element.localName];
+    if (!box) {
+        return new DOMRect();
+    }
+    const limit = element.style.getPropertyValue(`max-${paginator.sideProp}`);
+    const length = Math.min(box.length, limit.endsWith('px') ? parseFloat(limit) : Infinity);
+    // A box shrinks towards the side its line starts on.
+    const start = box.style?.direction === 'rtl' ? box.start + box.length - length : box.start;
+    return isVertical
+        ? new DOMRect(0, start, 50, length)
+        : new DOMRect(start, 0, length, 50);
+}
+
 beforeEach(() => {
+    window.ResizeObserver = class extends FakeResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+            super(callback, observers);
+        }
+    };
+    observers.length = 0;
     frame = document.createElement('iframe');
-    frame.style.display = 'none';
     document.body.append(frame);
     doc = frame.contentDocument!;
+    boxes = {};
+    const frameWindow = frame.contentWindow! as Window & typeof globalThis;
+    frameWindow.getComputedStyle = (element) => {
+        const box = boxes[element.id || element.localName];
+        return {
+            columnGap: element === doc.documentElement ? `${GAP}px` : 'normal',
+            boxSizing: 'content-box',
+            cssFloat: 'none',
+            direction: 'ltr',
+            getPropertyValue: (name: string) => box?.style?.[name] ?? '',
+            ...box?.style,
+        } as never;
+    };
+    frameWindow.Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
+        return this === doc.documentElement
+            ? new DOMRect(0, 0, 3 * PAGE, 3 * PAGE)
+            : measure(this as HTMLElement);
+    };
+    frameWindow.Element.prototype.getClientRects = function getClientRects() {
+        return [new DOMRect(), this.getBoundingClientRect()] as unknown as DOMRectList;
+    };
+    layOutNatively = jest.fn();
+    Paginator.prototype.render = layOutNatively;
     dataSource = new FoliatePictureLimitDataSource();
     dataSource.install();
-    paginator = buildPaginator('height');
-    styles = {};
-    shownStyles = {};
-    frame.contentWindow!.getComputedStyle = ((element: Element) => {
-        const isShown = frame.style.display === 'block';
-        const style: Record<string, string> = {
-            ...PLAIN_STYLE,
-            ...styles[element.id],
-            ...(isShown ? shownStyles[element.id] : {}),
-        };
-        return {
-            display: style.display,
-            boxSizing: style['box-sizing'],
-            writingMode: style['writing-mode'],
-            getPropertyValue: (name: string) => style[name],
-        };
-    }) as never;
+    paginator = buildPaginator('width');
 });
 
 afterEach(() => {
     frame.remove();
-    delete (Paginator.prototype as { columnCount?: number }).columnCount;
-    if (nativeColumnCount) {
-        Object.defineProperty(Paginator.prototype, 'columnCount', nativeColumnCount);
-    }
+    Paginator.prototype.render = nativeRender;
+    window.ResizeObserver = nativeResizeObserver;
 });
 
-/** Lays the section out as foliate does: it sets the column count, then lays out. */
-function layOut(size = 1000, columnCount = 1): void {
-    (paginator as { size: number }).size = size;
-    paginator.columnCount = columnCount;
-}
-
-function limit(html: string): void {
+function show(html: string, newBoxes: Record<string, TestBox>): void {
     doc.body.innerHTML = html;
-    dataSource.readPictures(paginator, doc);
-    layOut();
+    boxes = newBoxes;
 }
 
-/** Lays the whole section out in horizontal text. */
-function setHorizontal(): void {
-    styles[''] = { 'writing-mode': 'horizontal-tb' };
-    paginator = buildPaginator('width');
+function readStyle(id: string, name: string): string {
+    return doc.getElementById(id)!.style.getPropertyValue(name);
 }
 
-/** What the element of [id] has for [name], px rounded. */
-function readWritten(name: string, id: string): string {
-    return readStyleOf(doc.getElementById(id)!, name);
-}
+describe('FoliatePictureLimitDataSource', () => {
+    it.each(['width', 'height'])('shortens a picture longer than the page along its %s', (side) => {
+        paginator = buildPaginator(side);
+        show('<img id="p">', { p: { start: 100, length: 1500 } });
 
-function readStyleOf(element: HTMLElement, name: string): string {
-    const value = element.style.getPropertyValue(name).replace(/[\d.]+px/g, (px) => `${Math.round(parseFloat(px))}px`);
-    return value && `${value} !${element.style.getPropertyPriority(name)}`;
-}
+        dataSource.limitPictures(paginator);
 
-describe('a picture', () => {
-    it.each(['img', 'video', 'svg'])('%s with no maximum of its own may be as high as the page in vertical text', (name) => {
-        limit(`<${name} id="picture"></${name}>`);
-
-        expect(readWritten('max-height', 'picture')).toBe('min(100%, 800px) !important');
-        expect(readWritten('max-width', 'picture')).toBe('');
-    });
-
-    it('may be as wide as the page in horizontal text', () => {
-        setHorizontal();
-
-        limit('<img id="picture">');
-
-        expect(readWritten('max-width', 'picture')).toBe('min(100%, 800px) !important');
-        expect(readWritten('max-height', 'picture')).toBe('');
-    });
-
-    it('may be as long as one column of a page with two', () => {
-        limit('<img id="picture">');
-
-        layOut(1000, 2);
-
-        expect(readWritten('max-height', 'picture')).toBe('min(100%, 300px) !important');
+        expect(readStyle('p', `max-${side}`)).toBe('800px');
+        expect(readStyle('p', `min-${side}`)).toBe('0px');
+        expect(doc.getElementById('p')!.style.getPropertyPriority(`max-${side}`)).toBe('important');
     });
 
     it.each([
-        ['none', 'min(100%, 800px) !important'],
-        ['0px', 'min(100%, 800px) !important'],
-        ['1200px', '800px !important'],
-        ['400px', '400px !important'],
-        ['80%', 'min(80%, 800px) !important'],
-        ['max-content', ''],
-    ])('with a maximum of %s has %p', (maximum, written) => {
-        styles.picture = { 'max-height': maximum };
+        ['as long as the page', { start: 100, length: 800 }],
+        ['on the second page', { start: 1100, length: 800 }],
+        ['short', { start: 300, length: 200 }],
+        ['off by rounding alone', { start: 999.5, length: 1000 }],
+    ])('leaves a picture that is %s as it is', (_name, box) => {
+        show('<div id="box"><img id="p"></div>', { box: { start: 100, length: 1500 }, p: box });
 
-        limit('<img id="picture">');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'picture')).toBe(written);
+        expect(doc.body.innerHTML).toBe('<div id="box"><img id="p"></div>');
     });
 
-    it('follows a page that shrinks and grows again', () => {
-        styles.picture = { 'max-height': '700px', 'min-height': '600px' };
-        limit('<img id="picture">');
-        expect(readWritten('min-height', 'picture')).toBe('');
+    it('shortens the box around a cut picture too, and only what is too long', () => {
+        show('<div id="wide"><div id="fit"><img id="p"></div></div>', {
+            wide: { start: 100, length: 1500 },
+            fit: { start: 100, length: 800 },
+            p: { start: 100, length: 1500 },
+        });
 
-        layOut(500);
-        expect(readWritten('max-height', 'picture')).toBe('400px !important');
-        expect(readWritten('min-height', 'picture')).toBe('400px !important');
+        dataSource.limitPictures(paginator);
 
-        layOut(1000);
-        expect(readWritten('max-height', 'picture')).toBe('700px !important');
-        expect(readWritten('min-height', 'picture')).toBe('600px !important');
+        expect(readStyle('wide', 'max-width')).toBe('800px');
+        expect(readStyle('fit', 'max-width')).toBe('');
+        expect(readStyle('p', 'max-width')).toBe('800px');
     });
 
-    it('leaves a minimum in percent as it is', () => {
-        styles.picture = { 'min-height': '100%' };
+    it('shortens a picture that starts further in to what is left of the page', () => {
+        show('<img id="p">', { p: { start: 1300, length: 800 } });
 
-        limit('<img id="picture">');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('min-height', 'picture')).toBe('');
+        expect(readStyle('p', 'max-width')).toBe('600px');
     });
 
-    it('inside another drawing is part of it', () => {
-        limit('<svg id="outer"><svg id="inner"></svg></svg>');
+    it('counts the padding and border of a content box', () => {
+        show('<img id="p">', {
+            p: { start: 100, length: 1500, style: { 'padding-left': '20px', 'border-right-width': '5px' } },
+        });
 
-        expect(readWritten('max-height', 'outer')).not.toBe('');
-        expect(readWritten('max-height', 'inner')).toBe('');
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('p', 'max-width')).toBe('775px');
     });
 
-    it('leaves room for what stands before it, up to the body', () => {
-        doc.body.id = 'body';
-        styles.body = { 'padding-top': '1px' };
-        styles.box = { 'margin-top': '2px', 'border-top-width': '4px', 'padding-top': '8px', 'padding-bottom': '500px' };
-        styles.picture = { 'margin-top': '16px', 'padding-top': '500px', 'margin-bottom': '500px', 'margin-left': '500px' };
+    it('does not count them for a border box', () => {
+        show('<img id="p">', {
+            p: { start: 100, length: 1500, style: { boxSizing: 'border-box', 'padding-left': '20px' } },
+        });
 
-        limit('<div id="box"><img id="picture"></div>');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'picture')).toBe('min(100%, 769px) !important');
+        expect(readStyle('p', 'max-width')).toBe('800px');
     });
 
-    it.each([['5%', 760], ['auto', 800], ['-50px', 800]])('with a margin of %s has room for %i px', (margin, room) => {
-        styles.picture = { 'margin-top': margin };
+    it('keeps the end of a picture that floats to the right', () => {
+        show('<img id="p">', { p: { start: 700, length: 700, style: { cssFloat: 'right' } } });
 
-        limit('<img id="picture">');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'picture')).toBe(`min(100%, ${room}px) !important`);
+        // Its end is at 1400, 300 px past the start of the second page's text.
+        expect(readStyle('p', 'max-width')).toBe('300px');
     });
 
-    it('gets no limit below 0', () => {
-        styles.picture = { 'margin-top': '900px' };
+    it('counts the pages from the right in a right-to-left section', () => {
+        show('<img id="p">', {
+            body: { start: 2100, length: 800, style: { direction: 'rtl' } },
+            p: { start: 1700, length: 1200, style: { direction: 'rtl' } },
+        });
 
-        limit('<img id="picture">');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'picture')).toBe('min(100%, 0px) !important');
-    });
-});
-
-describe('a box around a picture', () => {
-    it.each([
-        ['auto', ''],
-        ['100%', ''],
-        ['min-content', ''],
-        ['799px', ''],
-        ['801px', '800px !important'],
-    ])('with a length of %s has a maximum of %p', (height, written) => {
-        styles.box = { height };
-
-        limit('<div id="box"><img></div>');
-
-        expect(readWritten('max-height', 'box')).toBe(written);
+        expect(readStyle('p', 'max-width')).toBe('800px');
     });
 
-    it.each([
-        ['700px', ''],
-        ['900px', '800px !important'],
-        ['50%', ''],
-    ])('with its own maximum of %s has %p written over it', (maximum, written) => {
-        styles.box = { height: '1200px', 'max-height': maximum };
+    it('leaves what the book moves out with a negative margin', () => {
+        show('<div id="box"><img id="p"></div>', {
+            box: { start: -50, length: 1200, style: { 'margin-left': '-150px' } },
+            p: { start: -50, length: 1200 },
+        });
 
-        limit('<div id="box"><img></div>');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'box')).toBe(written);
+        expect(doc.body.innerHTML).toBe('<div id="box"><img id="p"></div>');
     });
 
-    it('gets its length back on a page long enough for it', () => {
-        styles.box = { height: '1200px' };
-        limit('<div id="box"><img></div>');
+    it('leaves the pictures inside an svg to the svg', () => {
+        show('<svg id="s"><svg id="inner"></svg></svg>', {
+            s: { start: 100, length: 1500 },
+            inner: { start: 100, length: 1500 },
+        });
 
-        layOut(2000);
-        expect(readWritten('max-height', 'box')).toBe('none !important');
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('s', 'max-width')).toBe('800px');
+        expect(readStyle('inner', 'max-width')).toBe('');
     });
 
-    it('is shortened at each level', () => {
-        styles.outer = { height: '1200px', 'padding-top': '10px' };
-        styles.inner = { height: '1100px' };
+    it('gives half the page in a spread', () => {
+        paginator.columnCount = 2;
+        show('<img id="p">', { p: { start: 100, length: 800 } });
 
-        limit('<div id="outer"><div id="inner"><img></div></div>');
+        dataSource.limitPictures(paginator);
 
-        expect(readWritten('max-height', 'outer')).toBe('790px !important');
-        expect(readWritten('max-height', 'inner')).toBe('790px !important');
+        expect(readStyle('p', 'max-width')).toBe('300px');
     });
 
-    it.each([['content-box', 774], ['border-box', 799]])('that is %s has %i px left between its edges', (boxSizing, room) => {
-        styles.box = {
-            height: '1200px',
-            'box-sizing': boxSizing,
-            'margin-top': '1px',
-            'border-top-width': '2px',
-            'padding-top': '4px',
-            'border-bottom-width': '8px',
-            'padding-bottom': '11px',
-        };
+    it('does nothing while scrolling, or before the section has a body', () => {
+        show('<img id="p">', { p: { start: 100, length: 1500 } });
+        Object.assign(paginator, { scrolled: true });
+        dataSource.limitPictures(paginator);
+        expect(readStyle('p', 'max-width')).toBe('');
 
-        limit('<div id="box"><img></div>');
-
-        expect(readWritten('max-height', 'box')).toBe(`${room}px !important`);
+        Object.assign(paginator, { scrolled: false, getContents: () => [] });
+        expect(() => dataSource.limitPictures(paginator)).not.toThrow();
+        expect(() => paginator.render()).not.toThrow();
+        expect(() => dataSource.watchPictures(paginator)).not.toThrow();
     });
 
-    it('has a minimum no longer than the page', () => {
-        styles.box = { 'min-height': '1200px' };
+    describe('at a new layout', () => {
+        it('shows foliate what the book wrote, then limits again', () => {
+            show('<img id="p" style="max-width: 90%; min-width: 10px !important">', {
+                p: { start: 100, length: 1500 },
+            });
+            dataSource.limitPictures(paginator);
+            let duringLayout = '';
+            layOutNatively.mockImplementation(() => {
+                duringLayout = doc.getElementById('p')!.style.cssText;
+                (paginator as { size: number }).size = 700;
+            });
 
-        limit('<div id="box"><img></div>');
+            paginator.render();
 
-        expect(readWritten('min-height', 'box')).toBe('800px !important');
-        expect(readWritten('max-height', 'box')).toBe('');
+            expect(duringLayout).toBe('max-width: 90%; min-width: 10px !important;');
+            expect(readStyle('p', 'max-width')).toBe('500px');
+        });
+
+        it('takes the limit off a picture that now fits', () => {
+            show('<img id="p">', { p: { start: 100, length: 1500 } });
+            dataSource.limitPictures(paginator);
+            layOutNatively.mockImplementation(() => {
+                (paginator as { size: number }).size = 2000;
+            });
+
+            paginator.render();
+
+            expect(doc.getElementById('p')!.style.cssText).toBe('');
+        });
     });
 
-    it('that is a table is left alone', () => {
-        styles.box = { height: '1200px', display: 'table-cell' };
-
-        limit('<div id="box"><img></div>');
-
-        expect(readWritten('max-height', 'box')).toBe('');
-    });
-
-    it('that holds no picture is left alone', () => {
-        styles.box = { height: '1200px' };
-
-        limit('<div id="box">text</div><img>');
-
-        expect(readWritten('max-height', 'box')).toBe('');
-    });
-
-    it('that is the body is given a length, since foliate takes its maximum off', () => {
-        doc.body.id = 'body';
-        styles.body = { height: '1200px' };
-
-        limit('<img>');
-        expect(readStyleOf(doc.body, 'height')).toBe('800px !important');
-
-        layOut(2000);
-        expect(readStyleOf(doc.body, 'height')).toBe('1200px !important');
-    });
-});
-
-describe('a length in viewport units, which is 0 in a hidden frame', () => {
-    beforeEach(() => {
-        styles.picture = { 'max-height': '0px', 'margin-top': '0px' };
-        shownStyles.picture = { 'max-height': '700px', 'margin-top': '150px' };
-        styles.box = { height: '0px', 'margin-top': 'auto' };
-        shownStyles.box = { height: '300px', 'margin-top': '99px' };
-    });
-
-    it.each([
-        ['a style attribute', '<div id="box"><img id="picture" style="max-height: 70vh"></div>'],
-        ['a style element', '<style>img { max-height: 70vh }</style><div id="box"><img id="picture"></div>'],
-    ])('in %s is read with the frame shown, and the box may be as long as the page', (_label, html) => {
-        limit(html);
-
-        expect(readWritten('max-height', 'picture')).toBe('650px !important');
-        expect(readWritten('max-height', 'box')).toBe('800px !important');
-        expect(frame.style.display).toBe('none');
-    });
-
-    it('is not looked for in a section that has none', () => {
-        limit('<div id="box"><img id="picture" style="max-height: 0"></div>');
-
-        expect(readWritten('max-height', 'picture')).toBe('min(100%, 800px) !important');
-        expect(readWritten('max-height', 'box')).toBe('');
-    });
-
-    it('leaves a box of no length at all alone', () => {
-        shownStyles.box = { height: '0px' };
-
-        limit('<div id="box"><img id="picture" style="max-height: 70vh"></div>');
-
-        expect(readWritten('max-height', 'box')).toBe('');
-    });
-});
-
-describe('the column count of a paginator', () => {
-    it('is still the one foliate set, for each paginator', () => {
-        const other = buildPaginator('height');
-        expect(other.columnCount).toBeUndefined();
-
-        other.columnCount = 2;
-        paginator.columnCount = 1;
-
-        expect([other.columnCount, paginator.columnCount]).toEqual([2, 1]);
-    });
-
-    it('is wrapped once', () => {
-        const defineProperty = jest.spyOn(Object, 'defineProperty');
+    it('wraps render once, however often it is installed', () => {
+        const wrapped = Paginator.prototype.render;
 
         dataSource.install();
 
-        expect(defineProperty).not.toHaveBeenCalled();
-        defineProperty.mockRestore();
+        expect(Paginator.prototype.render).toBe(wrapped);
     });
 
-    it('limits nothing in a section without pictures, or a drawing with no body', () => {
-        limit('<p id="text">text</p>');
-        expect(doc.getElementById('text')!.getAttribute('style')).toBeNull();
+    describe('watchPictures', () => {
+        it('limits at once, and again when the text changes size', () => {
+            show('<img id="p">', { p: { start: 100, length: 700 } });
+            dataSource.watchPictures(paginator);
+            expect(readStyle('p', 'max-width')).toBe('');
 
-        const drawing = document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
-        dataSource.readPictures(paginator, drawing);
-        expect(() => layOut()).not.toThrow();
+            boxes.p.length = 1200;
+            observers[0].reportSizeIn(doc, new FakeLaidOutSize(1, 1));
+
+            expect(readStyle('p', 'max-width')).toBe('800px');
+        });
+
+        it('leaves a section that is gone', () => {
+            show('<img id="p">', { p: { start: 100, length: 700 } });
+            dataSource.watchPictures(paginator);
+            boxes.p.length = 1200;
+            Object.assign(paginator, { getContents: () => [] });
+
+            observers[0].reportSizeIn(doc, new FakeLaidOutSize(1, 1));
+
+            expect(readStyle('p', 'max-width')).toBe('');
+        });
+
+        it('watches no section without pictures', () => {
+            show('<p>text</p>', {});
+
+            dataSource.watchPictures(paginator);
+
+            expect(observers).toHaveLength(0);
+        });
     });
 });

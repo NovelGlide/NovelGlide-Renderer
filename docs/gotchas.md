@@ -436,15 +436,16 @@ entry, give a new one the next number, and delete entries for code that's gone.
     width), foliate caps a picture to `100%` of the box around it, or to the
     maximum the book gives it. Either may be longer than the page: a box of
     `height: 100vh` or `width: 1500px`, a `max-width: 1100px`. The other side
-    has a cap in px. `FoliatePictureLimitDataSource` gives the picture a
-    maximum in px too, less the margins and paddings before it, and foliate
-    keeps a maximum it finds. A box around a picture is shortened only when it
-    is longer than the page itself. All of it is worked out again for each
-    layout, inside foliate's own: `install()` wraps `Paginator.columnCount`,
-    which foliate sets when the size of the page is settled and the section is
-    about to be laid out. So nothing is laid out twice. Not a percentage: a box
-    sized by its content (a float, a table cell) ignores one, and would change
-    its size. The book's lengths are read once, at `load`, while the section's
-    frame is still hidden and `auto` stays `auto`. `vh` is 0 in a hidden frame,
-    so a section that uses it has its frame shown for a moment. A negative margin
-    the book gives a picture still moves it over the page's edge.
+    has a cap in px. `FoliatePictureLimitDataSource` measures the section once
+    it is laid out, and gives a maximum in px only to a picture that the edge of
+    a page runs through, and to the boxes around it that are too long; every
+    other picture stays as the book has it. It measures instead of reading the
+    styles beforehand because a frame that is still hidden answers wrong:
+    WebKit gives `0px` for `auto` and for a percentage, and `vh` is 0. It runs
+    after a section's first layout (`create-overlay`, before foliate goes to
+    the place asked for), after each `Paginator.render`, and when the text
+    changes size. The limits come off before foliate lays out again, or foliate
+    would keep them as the book's own maximum. foliate watches the body's size
+    and counts the pages again when a limit changes it. Left alone: what the
+    book moves over the edge with a negative margin, and a second picture
+    pushed past the edge by the one beside it.

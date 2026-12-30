@@ -195,6 +195,12 @@ function startPage(isBlobRegistryReal = false): StartedPage {
             mockStartupOrder.push('foliateBlobDataSource.installIframeSrcdocPolyfill');
         });
     }
+    const { FoliatePictureLimitDataSource } = require('@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource');
+    const installPictureLimit = FoliatePictureLimitDataSource.prototype.install;
+    jest.spyOn(FoliatePictureLimitDataSource.prototype, 'install').mockImplementation(function (this: unknown) {
+        mockStartupOrder.push('foliatePictureLimitDataSource.install');
+        installPictureLimit.call(this);
+    });
     const appApi = new FakeAppApi();
     const { postMessage } = appApi;
     window.appApi = appApi;
@@ -411,6 +417,7 @@ describe('AppContainer', () => {
         expect(mockStartupOrder.slice(0, bridgeAt)).toEqual(expect.arrayContaining([
             'foliateBlobDataSource.install',
             'foliateBlobDataSource.installIframeSrcdocPolyfill',
+            'foliatePictureLimitDataSource.install',
         ]));
     });
 
