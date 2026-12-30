@@ -109,10 +109,10 @@ export class TextStyleService {
         if (color !== this._fontColor) {
             this._fontColor = color;
             this.applyStyleToLoadedDocuments();
-            // Re-color the reading overlays: they capture the glyph color at
-            // annotate time, so a dark-mode toggle must redraw them or they keep
-            // the old (now-invisible) color. A colour lays nothing out again.
-            this._readingAidService.redrawReadings();
+            // The readings capture the glyph color at annotate time, so without
+            // this a dark-mode toggle leaves them in the old (now-invisible) color.
+            // A colour lays nothing out again.
+            this._readingAidService.recolorReadings();
         }
     }
 

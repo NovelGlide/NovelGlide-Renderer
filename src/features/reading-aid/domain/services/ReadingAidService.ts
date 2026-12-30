@@ -12,6 +12,7 @@ import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
 import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
 import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
+import { ReadingAidDrawnReadingEntity } from '../entities/ReadingAidDrawnReadingEntity';
 import { ReadingAidPageDrawRecordEntity } from '../entities/ReadingAidPageDrawRecordEntity';
 import type { ReadingAidFuriganaFinder } from './reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from './reading-aid/ReadingAidZhReadingFinder';
@@ -142,6 +143,9 @@ export class ReadingAidService {
     // (`hasReadingAt`). Weak: a document left behind by a chapter change is
     // never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
+
+    /** Whether the readings take a new text colour before the next paint. */
+    private _isRecolorPending: boolean = false;
 
     // A live restyle (font size, line height, justification): while suspended the
     // readings are dropped so each per-tick reflow stays cheap; they are drawn
@@ -498,14 +502,50 @@ export class ReadingAidService {
     }
 
     /**
-     * Drops every slot's readings and draws the active page's again, so they
-     * take the text colour now in effect; a slot's page is drawn again when it
-     * becomes active. Draws nothing while the aid is off or a live restyle has
-     * it suspended.
+     * Drops every slot's readings and draws the active page's again; a slot's
+     * page is drawn again when it becomes active. Draws nothing while the aid is
+     * off or a live restyle has it suspended.
      */
     redrawReadings(): void {
         this._clearAll();
         this.redrawActivePage();
+    }
+
+    /**
+     * Gives the readings on every loaded page the text colour now in effect,
+     * each where it stands. A theme change fades, so a new colour comes on every
+     * frame, and drawing a page of readings again takes far longer than one.
+     * Done once just before the next paint, however many colours come until then:
+     * reading a colour recalculates the styles of a whole chapter, and the page
+     * colour that comes right after the text's would have it done twice.
+     */
+    recolorReadings(): void {
+        if (this._isRecolorPending) {
+            return;
+        }
+        this._isRecolorPending = true;
+        this._readingAidDrawingRepository.drawBeforeNextPaint(() => {
+            this._isRecolorPending = false;
+            this._recolorDrawnReadings();
+        });
+    }
+
+    /** Reads every colour before it writes the first, so the styles are calculated once. */
+    private _recolorDrawnReadings(): void {
+        const drawnReadings = this._foliateReaderRepository.getAllLoadedContents()
+            .flatMap(({ doc }) => this._drawRecordByDoc.get(doc)?.drawnReadings ?? []);
+        const colors = this._readingAidDocumentRepository
+            .readTextColors(drawnReadings.map(({ node }) => node));
+        drawnReadings.forEach(({ options, drawing }, index) => {
+            const color = colors[index];
+            if (color !== undefined && color !== options.color) {
+                // foliate draws with these options again when the layout moves the reading.
+                options.color = color;
+                if (drawing !== null) {
+                    this._readingAidDrawingRepository.recolorReading(drawing, color);
+                }
+            }
+        });
     }
 
     private _setReadingAid(data: ReadingAidSettingsEntity): void {
@@ -1004,7 +1044,7 @@ export class ReadingAidService {
                 key,
             )
             : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
-        ctx.overlayer.add(key, range, drawFn, {
+        const drawnReading = new ReadingAidDrawnReadingEntity(node, {
             reading: reading.reading,
             // Match the base glyph's rendered color so readings track the reader's
             // text color (light in dark mode) and any EPUB-custom color — the SVG
@@ -1015,6 +1055,12 @@ export class ReadingAidService {
             overhang,
             isEmphasized: parentStyle.isEmphasized,
         });
+        ctx.overlayer.add(key, range, (rects, options) => {
+            const drawing = drawFn(rects, options);
+            drawnReading.drawing = drawing;
+            return drawing;
+        }, drawnReading.options);
+        ctx.record.drawnReadings.push(drawnReading);
         ctx.record.keys.push(key);
         return true;
     }

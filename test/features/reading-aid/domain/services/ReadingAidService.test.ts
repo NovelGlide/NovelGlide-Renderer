@@ -2476,6 +2476,95 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
     });
 });
 
+describe('ReadingAidService: a new text colour', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
+        dictionaries.install();
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
+            .mockImplementation(() => NaN);
+    });
+
+    afterEach(() => {
+        tearDownLayout();
+        dictionaries.restore();
+        jest.restoreAllMocks();
+    });
+
+    async function waitForFrame(): Promise<void> {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    /** The fill of every symbol drawn on [overlayer], in the order drawn. */
+    function listFills(overlayer: FoliateOverlayer): (string | null)[] {
+        return Array.from(overlayer.element.querySelectorAll('text'), (text) => text.getAttribute('fill'));
+    }
+
+    it.each(['hanyuPinyin', 'taiwanZhuyin'])('%s: each reading takes the colour its own text now has, where it '
+        + 'stands, and keeps it when foliate draws it again', async (zhReadingMode) => {
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
+        const sheet: FakeSheet = {
+            ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }),
+            red: new FakeStyle({ color: 'rgb(200, 0, 0)' }),
+        };
+        const section = layOut('<p class="ink">看</p><p class="red">字</p>', sheet);
+        const overlayer = new FoliateOverlayer();
+        const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
+        foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
+        setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const drawn = [...overlayer.element.children];
+        const before = listFills(overlayer);
+        sheet.ink.color = 'rgb(250, 250, 250)';
+        const expected = before.map((fill) => (fill === 'rgb(1, 2, 3)' ? 'rgb(250, 250, 250)' : fill));
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(new Set(before)).toEqual(new Set(['rgb(1, 2, 3)', 'rgb(200, 0, 0)']));
+        expect([...overlayer.element.children]).toEqual(drawn);
+        expect(listFills(overlayer)).toEqual(expected);
+
+        overlayer.redraw();
+
+        expect(listFills(overlayer)).toEqual(expected);
+    });
+
+    it('a chapter loaded beside the one in view takes the colour too, so turning to it shows no old one', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const overlayer = new FoliateOverlayer();
+        const foliateReaderRepository = makeFoliateReaderRepository(layOut('<p class="ink">看</p>', sheet).doc, overlayer);
+        foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
+        setReadingAid(new DartReadingAid({ enabled: true }));
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const [content] = foliateReaderRepository.getAllLoadedContents();
+        foliateReaderRepository.view.renderer.getContents = jest.fn().mockReturnValue([]);
+        foliateReaderRepository.getAllLoadedContents = jest.fn().mockReturnValue([content]);
+        sheet.ink.color = 'rgb(250, 250, 250)';
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(listFills(overlayer)).toEqual(['rgb(250, 250, 250)']);
+    });
+
+    it('does nothing on a page with no reading', async () => {
+        const overlayer = new FoliateOverlayer();
+        const service = buildReadingAidServiceOver(makeFoliateReaderRepository(layOut('<p>字</p>').doc, overlayer));
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(overlayer.element.children).toHaveLength(0);
+    });
+});
+
 describe('ReadingAidService: a dictionary table that fails to load while drawing', () => {
     beforeEach(() => {
         jest.clearAllMocks();

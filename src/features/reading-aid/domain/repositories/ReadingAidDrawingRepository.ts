@@ -14,6 +14,12 @@ export interface ReadingAidDrawingRepository {
     /** Draws a zhuyin reading right of the base character, as the above draw is run. */
     drawZhuyinReading(rects: Iterable<DOMRect>, options?: Record<string, unknown>): SVGElement;
 
+    /** Runs [draw] just before the page is next painted. */
+    drawBeforeNextPaint(draw: () => void): void;
+
+    /** Gives [drawing], a reading drawn by either draw above, the colour [color]. */
+    recolorReading(drawing: SVGElement, color: string): void;
+
     /**
      * The boxes of the above readings drawn as [groups], in page coordinates;
      * none for a group foliate drew empty or took off.

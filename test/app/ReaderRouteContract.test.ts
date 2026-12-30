@@ -570,13 +570,13 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(listPostedOf('layoutSettled')).toHaveLength(1);
         });
 
-        it('a new text colour redraws the readings and lays nothing out again', async () => {
+        it('a new text colour recolours the readings and lays nothing out again', async () => {
             startPage();
             await openAtAsync(4, 1);
             sendReadingAid(ReadingAidNotationEnum.Pinyin);
             await jest.advanceTimersByTimeAsync(1000);
             const { ReadingAidService } = require('@src/features/reading-aid/domain/services/ReadingAidService');
-            const redraws = jest.spyOn(ReadingAidService.prototype, 'redrawReadings');
+            const recolors = jest.spyOn(ReadingAidService.prototype, 'recolorReadings');
             const relayouts = findActiveView().renderer!.render;
             relayouts.mockClear();
             postMessage.mockClear();
@@ -584,7 +584,7 @@ describe('the reader behind Flutter\'s routes', () => {
             send('setFontColor', 'rgba(221.0, 221.0, 221.0, 1.0)');
             await jest.advanceTimersByTimeAsync(1000);
 
-            expect(redraws).toHaveBeenCalledTimes(1);
+            expect(recolors).toHaveBeenCalledTimes(1);
             expect(findDocInView().documentElement.style.getPropertyValue('--reader-font-color'))
                 .toBe('rgba(221.0, 221.0, 221.0, 1.0)');
             expect(relayouts).not.toHaveBeenCalled();
