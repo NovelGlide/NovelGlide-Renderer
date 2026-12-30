@@ -8,6 +8,7 @@ import { WideContentFormulaDataSource } from '@src/features/wide-content/data/da
 import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
 import { WideContentStyleDataSource } from '@src/features/wide-content/data/data_sources/WideContentStyleDataSource';
+import { WideContentOpenLabelsEntity } from '@src/features/wide-content/domain/entities/WideContentOpenLabelsEntity';
 import { WideContentPointerEntity } from '@src/features/wide-content/domain/entities/WideContentPointerEntity';
 import { WideContentReleaseEntity } from '@src/features/wide-content/domain/entities/WideContentReleaseEntity';
 import { WideContentShrinkEntity } from '@src/features/wide-content/domain/entities/WideContentShrinkEntity';
@@ -39,6 +40,25 @@ describe('WideContentHostRepositoryImpl', () => {
             kinds.map((kind) => ['wideContentClick', { kind, markup: '<table></table>' }]),
         );
     });
+
+    it('setWideContentOpenLabels hands on the labels, and drops malformed ones with a warning', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const channel = new FakeFlutterChannelDataSource();
+        const onOpenLabels = jest.fn();
+        new WideContentHostRepositoryImpl(channel).listenOpenLabels(onOpenLabels);
+        const malformed = [
+            'Enlarge', { formula: 'f' }, { table: 't' }, { formula: '', table: 't' }, { formula: 'f', table: '' },
+        ];
+
+        channel.receive('setWideContentOpenLabels', { formula: 'Enlarge equation', table: 'Enlarge table' });
+        malformed.forEach((data) => channel.receive('setWideContentOpenLabels', data));
+
+        expect(onOpenLabels.mock.calls)
+            .toEqual([[new WideContentOpenLabelsEntity('Enlarge equation', 'Enlarge table')]]);
+        expect(warn.mock.calls)
+            .toEqual(malformed.map(() => ['setWideContentOpenLabels: malformed payload']));
+        warn.mockRestore();
+    });
 });
 
 describe('WideContentDocumentRepositoryImpl', () => {
@@ -51,9 +71,16 @@ describe('WideContentDocumentRepositoryImpl', () => {
         return document.querySelector(selector)!;
     }
 
+    const NO_POINTERS = {
+        onContentPointerDown: () => undefined,
+        onContentPointerUp: () => false,
+        onContentPointerCancel: () => undefined,
+    };
+
     /** Draws [content] at half its size, in a box whose badge is at (82, 81), 18 px each way. */
     function shrink(content: Element): void {
         document.body.style.fontSize = '16px';
+        document.documentElement.style.columnGap = '60px';
         repository.applyRatios([new WideContentShrinkEntity(content, 0.5, 100)]);
         content.getClientRects = () => [new DOMRect(0, 100, 100, 50)] as never;
     }
@@ -75,6 +102,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
         document.getSelection()!.removeAllRanges();
         document.body.replaceChildren();
         document.body.removeAttribute('style');
+        document.documentElement.removeAttribute('style');
     });
 
     it('finds every table but the ones inside another', () => {
@@ -233,20 +261,20 @@ describe('WideContentDocumentRepositoryImpl', () => {
         });
 
         it('puts one on each shrunk piece of content, and none on what has its own size', () => {
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
             expect(overlayer.element.childElementCount).toBe(0);
 
             shrink(find('#second'));
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
             expect(countBadges()).toBe(1);
 
             shrink(find('#outer'));
-            repository.drawBadges(document, overlayer);
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
+            repository.drawBadges(document, overlayer, null);
             expect(countBadges()).toBe(2);
 
             repository.restore([find('#second')]);
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
             expect(overlayer.element.childElementCount).toBe(1);
         });
 
@@ -254,14 +282,14 @@ describe('WideContentDocumentRepositoryImpl', () => {
             find('#second').innerHTML = '<tr><td><math><mi>x</mi></math></td></tr>';
             shrink(find('#second'));
 
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
 
             expect(countBadges()).toBe(0);
         });
 
         it('follows the layout, and goes when the content has its own size back', () => {
             shrink(find('#second'));
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
 
             find('#second').getClientRects = () => [new DOMRect(0, 300, 100, 50)] as never;
             overlayer.redraw();
@@ -272,11 +300,40 @@ describe('WideContentDocumentRepositoryImpl', () => {
             expect(countBadges()).toBe(0);
         });
 
+        it('goes by the name of its kind, still so when foliate draws it again, and opens when pressed', () => {
+            const formula = buildDrawnFormula();
+            find('p').append(formula);
+            formula.getClientRects = () => [new DOMRect(0, 100, 100, 50)] as never;
+            jest.spyOn(repository, 'readRatio').mockReturnValue(0.5);
+            jest.spyOn(WideContentMarkupDataSource.prototype, 'isReadable').mockReturnValue(true);
+            find('#outer').getClientRects = () => [new DOMRect(0, 300, 100, 50)] as never;
+            find('#second').remove();
+            // jsdom can't work out the style of a formula.
+            jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+                columnGap: '60px', paddingRight: '0px', writingMode: 'horizontal-tb', color: 'red',
+            } as CSSStyleDeclaration);
+            const onBadgePressed = jest.fn();
+            const press = (): void => overlayer.element.querySelectorAll('g').forEach((badge) => {
+                badge.dispatchEvent(new Event('click'));
+            });
+
+            repository.drawBadges(document, overlayer, new WideContentOpenLabelsEntity('a formula', 'a table'));
+            overlayer.redraw();
+            const labels = Array.from(overlayer.element.children, (badge) => badge.getAttribute('aria-label'));
+            // Nobody listens yet.
+            press();
+            repository.listenTaps(document, { ...NO_POINTERS, onBadgePressed });
+            press();
+
+            expect(labels).toEqual(['a table', 'a formula']);
+            expect(onBadgePressed.mock.calls).toEqual([[find('#outer')], [formula]]);
+        });
+
         it('is no part of what foliate hit-tests: its range is empty, right before the content', () => {
             const add = jest.spyOn(overlayer, 'add');
             shrink(find('#second'));
 
-            repository.drawBadges(document, overlayer);
+            repository.drawBadges(document, overlayer, null);
 
             // The key tells it from the drawings of other features.
             expect(add.mock.calls[0][0]).toBe('wide-content-badge:1');
@@ -291,12 +348,23 @@ describe('WideContentDocumentRepositoryImpl', () => {
             onContentPointerDown: jest.fn(),
             onContentPointerUp: jest.fn<boolean, [WideContentReleaseEntity]>(),
             onContentPointerCancel: jest.fn(),
+            onBadgePressed: jest.fn(),
         };
+        let textRects: DOMRect[];
 
         beforeEach(() => {
             Object.values(listener).forEach((mock) => mock.mockReset());
+            // jsdom lays nothing out: every piece of text is where these are.
+            textRects = [];
+            Range.prototype.getClientRects = () => textRects as never;
             listener.onContentPointerUp.mockReturnValue(false);
             repository.listenTaps(document, listener);
+        });
+
+        afterEach(() => {
+            // The document stays, and so does what listens on it: this ends the last press.
+            firePointer(document.body, 'pointerdown', 0, 0, POINTER_FIELDS);
+            Reflect.deleteProperty(Range.prototype, 'getClientRects');
         });
 
         it('tells where a finger went down, up and off, on the outermost table', () => {
@@ -339,7 +407,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             firePointer(find('p'), 'pointerdown', 90, 82, POINTER_FIELDS);
             firePointer(find('p'), 'pointerup', 90, 79, POINTER_FIELDS);
-            firePointer(find('p'), 'pointerdown', 90, 70, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerdown', 90, 65, POINTER_FIELDS);
             firePointer(find('p'), 'pointerup', 90, 82, POINTER_FIELDS);
 
             expect(listener.onContentPointerUp.mock.calls.map(([{ content, pointer }]) => [content, pointer.y]))
@@ -361,11 +429,74 @@ describe('WideContentDocumentRepositoryImpl', () => {
             firePointer(find('p'), 'pointerdown', 90, 90, POINTER_FIELDS);
             firePointer(find('p'), 'pointerup', 90, 90, POINTER_FIELDS);
             shrink(find('#second'));
-            firePointer(find('p'), 'pointerdown', 70, 90, POINTER_FIELDS);
-            firePointer(find('p'), 'pointerup', 70, 90, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerdown', 66, 90, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerup', 66, 90, POINTER_FIELDS);
 
             expect(listener.onContentPointerDown).not.toHaveBeenCalled();
             expect(listener.onContentPointerUp).not.toHaveBeenCalled();
+        });
+
+        // The badge is at (82, 81) to (100, 99); this is above it.
+        describe('a touch near the badge', () => {
+            const X = 90;
+            const Y = 70;
+
+            /** Taps [target] at ([x], [y]); what the listener heard was let go of. */
+            function tap(target: Element, x: number, y: number): Element[] {
+                firePointer(target, 'pointerdown', x, y, POINTER_FIELDS);
+                firePointer(target, 'pointerup', x, y, POINTER_FIELDS);
+                return listener.onContentPointerUp.mock.calls.map(([{ content }]) => content);
+            }
+
+            beforeEach(() => shrink(find('#second')));
+
+            it('on the blank of a paragraph is one on the badge', () => {
+                textRects = [new DOMRect(0, 60, 89, 20), new DOMRect(0, 40, 100, 20), new DOMRect(0, 71, 100, 9)];
+
+                expect(tap(find('p'), X, Y)).toEqual([find('#second')]);
+                expect(listener.onContentPointerDown).toHaveBeenCalledTimes(1);
+            });
+
+            it.each([
+                [new DOMRect(90, 70, 20, 20)], [new DOMRect(70, 50, 20, 20)],
+            ])('on a word is none', (rect) => {
+                textRects = [new DOMRect(0, 0, 10, 10), rect];
+
+                expect(tap(find('p'), X, Y)).toEqual([]);
+                expect(listener.onContentPointerDown).not.toHaveBeenCalled();
+            });
+
+            it('on a word right under the badge is one all the same', () => {
+                textRects = [new DOMRect(0, 60, 200, 40)];
+
+                expect(tap(find('p'), X, 90)).toEqual([find('#second')]);
+            });
+
+            it('looks at the text of the element under the finger alone', () => {
+                find('p').innerHTML = '<b>word</b><!-- a note -->';
+                textRects = [new DOMRect(0, 60, 200, 40)];
+
+                expect(tap(find('p'), X, Y)).toEqual([find('#second')]);
+            });
+
+            it.each(['<img>', '<svg><image></image></svg>'])('on a picture is none: %s', (picture) => {
+                find('p').innerHTML = picture;
+
+                expect(tap(find('p img, p image'), X, Y)).toEqual([]);
+            });
+
+            it('on another table is that one\'s, and on its own table opens it once', () => {
+                expect(tap(find('#inner'), X, Y)).toEqual([find('#outer')]);
+                expect(listener.onContentPointerDown).toHaveBeenCalledTimes(1);
+
+                expect(tap(find('#second'), X, 110)).toEqual([find('#outer'), find('#second')]);
+            });
+
+            it('leaves out a table that is not shrunk, however near its badge would be', () => {
+                find('#outer').getClientRects = () => [new DOMRect(0, 90, 100, 5)] as never;
+
+                expect(tap(find('p'), X, Y)).toEqual([find('#second')]);
+            });
         });
 
         it('says when the finger was on a link', () => {

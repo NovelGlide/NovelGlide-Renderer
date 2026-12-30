@@ -60,6 +60,8 @@ class ReaderBridgeFactory {
     );
     final ColumnLayoutRepositoryImpl columnLayoutRepository =
         ColumnLayoutRepositoryImpl(dataSource);
+    final WideContentRepositoryImpl wideContentRepository =
+        WideContentRepositoryImpl(dataSource);
     // Every repository wraps the same data source, so they share one WebView
     // channel.
     return ReaderBridgeBundle(
@@ -70,6 +72,7 @@ class ReaderBridgeFactory {
         _serverRepository,
         columnLayoutRepository,
         FormulaRepositoryImpl(dataSource),
+        wideContentRepository,
       ),
       columnLayoutRepository: columnLayoutRepository,
       pageNavigationRepository: PageNavigationRepositoryImpl(dataSource),
@@ -82,7 +85,7 @@ class ReaderBridgeFactory {
       highlightRepository: HighlightRepositoryImpl(dataSource),
       footnoteRepository: FootnoteRepositoryImpl(dataSource),
       imageTapRepository: ImageTapRepositoryImpl(dataSource),
-      wideContentRepository: WideContentRepositoryImpl(dataSource),
+      wideContentRepository: wideContentRepository,
       readAloudRepository: ReadAloudRepositoryImpl(dataSource),
       pagePreloadRepository: PagePreloadRepositoryImpl(
         dataSource,

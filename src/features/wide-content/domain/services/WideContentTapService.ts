@@ -53,15 +53,23 @@ export class WideContentTapService implements WideContentTapListener {
             || this._wideContentDocumentRepository.readRatio(content) === 1) {
             return false;
         }
-        this._sendToHostAsync(content).catch((error: unknown) => {
-            // What can't be read opens nothing; reading goes on.
-            console.warn(`[WideContent] the tapped content could not be read: ${error}`);
-        });
+        this._open(content);
         return true;
     }
 
     onContentPointerCancel(): void {
         this._tapOrigin = null;
+    }
+
+    onBadgePressed(content: Element): void {
+        this._open(content);
+    }
+
+    private _open(content: Element): void {
+        this._sendToHostAsync(content).catch((error: unknown) => {
+            // What can't be read opens nothing; reading goes on.
+            console.warn(`[WideContent] the tapped content could not be read: ${error}`);
+        });
     }
 
     private _isTap(origin: WideContentPointerEntity, pointer: WideContentPointerEntity): boolean {

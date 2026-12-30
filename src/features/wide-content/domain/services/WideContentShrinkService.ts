@@ -2,9 +2,11 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { FoliateSectionLaidOutListener } from '../../../../core/foliate/domain/repositories/FoliateSectionLaidOutListener';
 import { WideContentKindEnum } from '../entities/WideContentKindEnum';
 import { WideContentMeasureEntity } from '../entities/WideContentMeasureEntity';
+import type { WideContentOpenLabelsEntity } from '../entities/WideContentOpenLabelsEntity';
 import { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
 import type { WideContentDocumentRepository } from '../repositories/WideContentDocumentRepository';
+import type { WideContentHostRepository } from '../repositories/WideContentHostRepository';
 import type { WideContentLayoutListener } from '../repositories/WideContentLayoutListener';
 
 // How far over the page counts as fitting, in px: layouts round.
@@ -54,10 +56,18 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
     /** What each piece of content was measured at before its last shrink. */
     private readonly _previousMeasures = new WeakMap<Element, WideContentMeasureEntity>();
 
+    /** What a screen reader calls the badges. The host sends it before it opens the book. */
+    private _openLabels: WideContentOpenLabelsEntity | null = null;
+
     constructor(
         private readonly _wideContentDocumentRepository: WideContentDocumentRepository,
+        private readonly _wideContentHostRepository: WideContentHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
-    ) {}
+    ) {
+        this._wideContentHostRepository.listenOpenLabels((labels) => {
+            this._openLabels = labels;
+        });
+    }
 
     onSectionLaidOut(doc: Document): void {
         // A fixed-layout page is drawn at the size the book gave it.
@@ -105,7 +115,7 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         // A section just laid out gets its overlayer only after this; `listenLayout`
         // tells of its layout once more then.
         if (overlayer !== undefined) {
-            this._wideContentDocumentRepository.drawBadges(doc, overlayer);
+            this._wideContentDocumentRepository.drawBadges(doc, overlayer, this._openLabels);
         }
     }
 

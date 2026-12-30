@@ -467,4 +467,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     shows through its arrows, as a book may paint a light page in a dark theme. At the top of
     a page there is no room above, and the frame would cut the badge off, so it moves
     into the margin beside the content. The overlay takes no pointers, so the section
-    document listens for taps on a badge.
+    document listens for taps on a badge. The badge is 18 px, too small for a finger, so
+    the blank within 48 px around it takes the tap too; a word, a picture or other
+    content there keeps its own tap, and the area ends where the page does. The host names
+    the badges for screen readers (`setWideContentOpenLabels`, sent before `main`). A
+    screen reader presses one with a `click`, which no finger can, and comes to the
+    badges after the section's text, as they stand outside its document.

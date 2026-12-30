@@ -10,6 +10,7 @@ import 'package:novel_glide_renderer/src/features/formula/data/repositories/form
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_core_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
@@ -79,6 +80,7 @@ void main() {
       // The real one, so the message it sends can be put in order with `main`.
       ColumnLayoutRepositoryImpl(mockDataSource),
       FormulaRepositoryImpl(mockDataSource),
+      WideContentRepositoryImpl(mockDataSource),
     );
   }
 
@@ -115,6 +117,8 @@ void main() {
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         verify(() => mockServerRepository.start('book-1')).called(1);
@@ -140,6 +144,8 @@ void main() {
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         final List<dynamic> captured = verify(
@@ -209,6 +215,8 @@ void main() {
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         await repo.reload();
@@ -259,6 +267,8 @@ void main() {
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -286,6 +296,8 @@ void main() {
             cfi: testCfi,
             spreadMode: ColumnLayoutSpreadModeEnum.single,
             formulaErrorText: 'no formula',
+            openFormulaLabel: '放大方程式',
+            openTableLabel: '放大表格',
           );
 
           mockDataSource.addMessage('channelReady');
@@ -313,6 +325,8 @@ void main() {
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
             formulaErrorText: 'no formula',
+            openFormulaLabel: '放大方程式',
+            openTableLabel: '放大表格',
           );
 
           verifyNever(() => mockDataSource.send(any()));
@@ -339,6 +353,8 @@ void main() {
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
             formulaErrorText: 'no formula',
+            openFormulaLabel: '放大方程式',
+            openTableLabel: '放大表格',
           );
 
           verify(
@@ -362,6 +378,8 @@ void main() {
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -410,6 +428,8 @@ void main() {
             pageIdentifier: 'p1',
             spreadMode: ColumnLayoutSpreadModeEnum.spread,
             formulaErrorText: 'no formula',
+            openFormulaLabel: '放大方程式',
+            openTableLabel: '放大表格',
           );
 
           mockDataSource.addMessage('channelReady');
@@ -432,7 +452,7 @@ void main() {
         },
       );
 
-      test('the text for a formula that can\'t be drawn arrives before `main`, '
+      test('the app\'s texts for formulas and tables arrive before `main`, '
           'on the first load and again on a reload', () async {
         stubLoadedPage();
         final ReaderCoreRepositoryImpl repo = buildRepo();
@@ -440,6 +460,8 @@ void main() {
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: '無法顯示方程式',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         for (int load = 0; load < 2; load++) {
@@ -451,6 +473,12 @@ void main() {
               const BridgeMessageDto(
                 route: 'setFormulaErrorText',
                 data: '無法顯示方程式',
+              ),
+            ),
+            () => mockDataSource.send(
+              const BridgeMessageDto(
+                route: 'setWideContentOpenLabels',
+                data: <String, String>{'formula': '放大方程式', 'table': '放大表格'},
               ),
             ),
             () => mockDataSource.send(
@@ -476,6 +504,8 @@ void main() {
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         mockDataSource.addMessage('channelReady');
@@ -560,6 +590,8 @@ void main() {
             bookPath: 'book-1',
             spreadMode: ColumnLayoutSpreadModeEnum.single,
             formulaErrorText: 'no formula',
+            openFormulaLabel: '放大方程式',
+            openTableLabel: '放大表格',
           );
           expect(mockDataSource.listenerCount, isPositive);
 
@@ -593,6 +625,8 @@ void main() {
           pageIdentifier: 'p1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
         await repo.dispose();
 
@@ -631,6 +665,8 @@ void main() {
           bookPath: 'book-1',
           spreadMode: ColumnLayoutSpreadModeEnum.single,
           formulaErrorText: 'no formula',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
         );
 
         final List<dynamic> captured = verify(
@@ -752,6 +788,8 @@ void main() {
         bookPath: 'book-1',
         spreadMode: ColumnLayoutSpreadModeEnum.single,
         formulaErrorText: 'no formula',
+        openFormulaLabel: '放大方程式',
+        openTableLabel: '放大表格',
       );
 
       test('TC-WVDS-1 [Scenario]: the opening is over at loadDone, not '

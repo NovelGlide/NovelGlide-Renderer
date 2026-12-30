@@ -4,6 +4,7 @@ import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../../../core/book-text/dom
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { WideContentKindEnum } from '../../domain/entities/WideContentKindEnum';
+import type { WideContentOpenLabelsEntity } from '../../domain/entities/WideContentOpenLabelsEntity';
 import { WideContentPointerEntity } from '../../domain/entities/WideContentPointerEntity';
 import { WideContentReleaseEntity } from '../../domain/entities/WideContentReleaseEntity';
 import type { WideContentShrinkEntity } from '../../domain/entities/WideContentShrinkEntity';
@@ -19,8 +20,14 @@ import type { WideContentStyleDataSource } from '../data_sources/WideContentStyl
 /** The overlayer keys of the badges: this, then the content's place in the document. */
 const BADGE_KEY_PREFIX = 'wide-content-badge:';
 
+/** What a tap shows in the photo viewer. */
+const PICTURE_SELECTOR = 'img, image';
+
 /** Finds, measures, shrinks and reads the tables and drawn formulas of a section document. */
 export class WideContentDocumentRepositoryImpl implements WideContentDocumentRepository {
+    /** Who is told of what is tapped in each document. */
+    private readonly _tapListeners = new WeakMap<Document, WideContentTapListener>();
+
     constructor(
         private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource,
         private readonly _wideContentStyleDataSource: WideContentStyleDataSource,
@@ -68,7 +75,11 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         styleObserver.observe(doc.documentElement, { attributeFilter: ['class', 'style'] });
     }
 
-    drawBadges(doc: Document, overlayer: Overlayer): void {
+    drawBadges(
+        doc: Document,
+        overlayer: Overlayer,
+        labels: WideContentOpenLabelsEntity | null,
+    ): void {
         this.findContents(doc).forEach((content, index) => {
             const key = `${BADGE_KEY_PREFIX}${index}`;
             if (!this._isOpenable(content)) {
@@ -80,12 +91,13 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             range.setStartBefore(content);
             // foliate draws again after each layout; by then it may have its own size back.
             overlayer.add(key, range, () => (this._isOpenable(content)
-                ? this._wideContentBadgeDataSource.draw(content)
+                ? this._drawBadge(content, labels)
                 : document.createElementNS(SHARED_SVG_NAMESPACE, 'g')));
         });
     }
 
     listenTaps(doc: Document, listener: WideContentTapListener): void {
+        this._tapListeners.set(doc, listener);
         this._listenBadgeTaps(doc, listener);
         for (const content of this.findContents(doc)) {
             content.addEventListener('pointerdown', (event: Event) => {
@@ -139,10 +151,26 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     }
 
     /**
-     * Tells [listener] of the pointers on a badge. The overlay it's drawn on takes no
-     * pointers, so they reach whatever the document has under it, or its root. A
-     * finger that went down on a badge may let go a little beside it: how far still
-     * makes a tap is up to [listener].
+     * The badge of [content], under the name [labels] has for its kind. A screen reader
+     * presses it with a `click`; a finger never does, as the overlay takes no pointers.
+     */
+    private _drawBadge(
+        content: Element,
+        labels: WideContentOpenLabelsEntity | null,
+    ): SVGGElement {
+        const label = labels === null ? null : labels.getLabelOf(this.readKind(content));
+        const badge = this._wideContentBadgeDataSource.draw(content, label);
+        badge.addEventListener('click', () => {
+            this._tapListeners.get(content.ownerDocument)?.onBadgePressed(content);
+        });
+        return badge;
+    }
+
+    /**
+     * Tells [listener] of the pointers on a badge and close around it. The overlay it's
+     * drawn on takes no pointers, so they reach whatever the document has under it, or
+     * its root. A finger that went down for a badge may let go a little further off: how
+     * far still makes a tap is up to [listener].
      */
     private _listenBadgeTaps(doc: Document, listener: WideContentTapListener): void {
         let pressedContent: Element | undefined;
@@ -159,15 +187,47 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         }, { capture: true });
     }
 
-    /** The content whose badge [event] is on. */
-    private _findBadgedContent(
-        doc: Document,
-        { clientX, clientY }: PointerEvent,
-    ): Element | undefined {
-        return this.findContents(doc).find((content) => (
-            this._isOpenable(content)
-            && this._wideContentBadgeDataSource.isAt(content, clientX, clientY)
-        ));
+    /**
+     * The content whose badge [event] is meant for: the finger is on the badge, or near it
+     * and on nothing that a tap does something else with.
+     */
+    private _findBadgedContent(doc: Document, event: PointerEvent): Element | undefined {
+        const { clientX, clientY } = event;
+        const contents = this.findContents(doc);
+        const content = this._wideContentBadgeDataSource.findNear(
+            contents.filter((candidate) => this._isOpenable(candidate)),
+            clientX,
+            clientY,
+        );
+        return content !== undefined
+            && (this._wideContentBadgeDataSource.isAt(content, clientX, clientY)
+                || this._isOnBlank(event, contents))
+            ? content
+            : undefined;
+    }
+
+    /** Whether [event] is on no picture, no text and none of [contents]. */
+    private _isOnBlank(
+        { target, clientX, clientY }: PointerEvent,
+        contents: readonly Element[],
+    ): boolean {
+        const element = target as Element;
+        return element.closest(PICTURE_SELECTOR) === null
+            && !contents.some((content) => content.contains(element))
+            && !this._isOnText(element, clientX, clientY);
+    }
+
+    /** Whether a line of the text right in [element] is at ([x], [y]). */
+    private _isOnText(element: Element, x: number, y: number): boolean {
+        const range = element.ownerDocument.createRange();
+        return Array.from(element.childNodes)
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .some((node) => {
+                range.selectNodeContents(node);
+                return Array.from(range.getClientRects()).some((rect) => (
+                    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+                ));
+            });
     }
 
     /** Tells [listener] of a pointer that let go of [content]; a tap it takes goes no further. */

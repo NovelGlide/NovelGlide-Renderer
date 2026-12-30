@@ -573,6 +573,7 @@ export class AppContainer {
             ).singleton(),
             wideContentShrinkService: asFunction((c: AppCradle) => new WideContentShrinkService(
                 c.wideContentDocumentRepository,
+                c.wideContentHostRepository,
                 c.foliateReaderRepository,
             )).singleton(),
             wideContentTapService: asFunction((c: AppCradle) => new WideContentTapService(

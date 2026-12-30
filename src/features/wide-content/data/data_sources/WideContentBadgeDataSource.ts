@@ -5,6 +5,9 @@ import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/Sh
 const BADGE_SIZE_PX = 18;
 const BADGE_GAP_PX = 1;
 
+/** How long each side of the area is that takes a tap for the badge: what Android asks for. */
+const TAP_AREA_SIZE_PX = 48;
+
 /** Lighter than the text, so a page full of them stays calm. */
 const BADGE_OPACITY = 0.6;
 
@@ -25,8 +28,9 @@ export class WideContentBadgeDataSource {
     /**
      * The badge of [content], from the layout now, in the colour of the text around it:
      * a table may have a background of its own, and the badge stands outside it.
+     * With a [label], a screen reader finds a button of that name.
      */
-    draw(content: Element): SVGGElement {
+    draw(content: Element, label: string | null): SVGGElement {
         const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
         const box = this._findBox(content);
         if (box !== null) {
@@ -37,6 +41,10 @@ export class WideContentBadgeDataSource {
             group.setAttribute('fill', this._readStyle(content.parentElement!).color);
             group.setAttribute('fill-opacity', `${BADGE_OPACITY}`);
             group.append(badge);
+            if (label !== null) {
+                group.setAttribute('role', 'button');
+                group.setAttribute('aria-label', label);
+            }
         }
         return group;
     }
@@ -44,9 +52,59 @@ export class WideContentBadgeDataSource {
     /** Whether the badge of [content] is at ([x], [y]) in its document's viewport. */
     isAt(content: Element, x: number, y: number): boolean {
         const box = this._findBox(content);
-        return box !== null
-            && x >= box.left && x <= box.right
-            && y >= box.top && y <= box.bottom;
+        return box !== null && this._isInside(box, x, y);
+    }
+
+    /**
+     * Which of [contents] a finger at ([x], [y]) is near the badge of; of several, the
+     * one whose badge is nearest.
+     */
+    findNear(contents: readonly Element[], x: number, y: number): Element | undefined {
+        let nearest: Element | undefined;
+        let shortest = Infinity;
+        for (const content of contents) {
+            const box = this._findBox(content);
+            if (box !== null && this._isInside(this._findTapArea(content, box), x, y)) {
+                const distance = Math.hypot(
+                    x - (box.left + box.right) / 2,
+                    y - (box.top + box.bottom) / 2,
+                );
+                if (distance < shortest) {
+                    nearest = content;
+                    shortest = distance;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * The area around [box], the badge of [content], that takes a tap for it. It ends where
+     * the page does: the badge stands at the edge, and beyond it is the page after,
+     * or in a vertical book the one before.
+     */
+    private _findTapArea(content: Element, box: DOMRect): DOMRect {
+        const [{ top, right }] = Array.from(content.getClientRects());
+        const margin = this._readPageMargin(content);
+        const reach = (TAP_AREA_SIZE_PX - BADGE_SIZE_PX) / 2;
+        const areaTop = this._isVertical(content)
+            ? Math.max(box.top - reach, top - margin)
+            : box.top - reach;
+        const areaRight = this._isVertical(content)
+            ? box.right + reach
+            : Math.min(box.right + reach, right + margin);
+        return new DOMRect(
+            box.left - reach,
+            areaTop,
+            areaRight - (box.left - reach),
+            box.bottom + reach - areaTop,
+        );
+    }
+
+    private _isInside({
+        left, top, right, bottom,
+    }: DOMRect, x: number, y: number): boolean {
+        return x >= left && x <= right && y >= top && y <= bottom;
     }
 
     /** Where the badge of [content] is; null while nothing of the content is shown. */
@@ -57,11 +115,8 @@ export class WideContentBadgeDataSource {
         }
         // One split over pages has the badge where it starts.
         const [{ top, right }] = rects;
-        const doc = content.ownerDocument;
-        const isVertical = this._readStyle(doc.body).writingMode.startsWith('vertical');
-        // Two columns share the gap between them, and so do two pages: down a
-        // vertical book, and to the side in any other, whose pages all start at the top.
-        const margin = parseFloat(this._readStyle(doc.documentElement).columnGap) / 2;
+        const isVertical = this._isVertical(content);
+        const margin = this._readPageMargin(content);
         const reach = BADGE_SIZE_PX + BADGE_GAP_PX;
         const rise = Math.min(reach, isVertical ? margin : top);
         const shift = rise === reach || isVertical ? 0 : Math.min(reach, margin);
@@ -71,6 +126,18 @@ export class WideContentBadgeDataSource {
             BADGE_SIZE_PX,
             BADGE_SIZE_PX,
         );
+    }
+
+    private _isVertical(content: Element): boolean {
+        return this._readStyle(content.ownerDocument.body).writingMode.startsWith('vertical');
+    }
+
+    /**
+     * How much of the gap between two pages is this one's: they share it. It runs down a
+     * vertical book, and to the side in any other, whose pages all start at the top.
+     */
+    private _readPageMargin(content: Element): number {
+        return parseFloat(this._readStyle(content.ownerDocument.documentElement).columnGap) / 2;
     }
 
     /** The room a drawn formula has beside its ink. */
