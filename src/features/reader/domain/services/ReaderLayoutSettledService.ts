@@ -4,16 +4,20 @@ import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadA
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { WideContentShrinkService } from '../../../wide-content/domain/services/WideContentShrinkService';
 import type { ReadingPositionService } from '../../../reading-position/domain/services/ReadingPositionService';
+import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
 /**
- * What the reader does once a re-layout settled. The wide content takes its final
- * size first, as everything else is placed on the page it leaves. The read text is judged
- * again in the new layout, and the read-aloud sentence brought back into view
- * and measured again, before `layoutSettled`: Flutter captures the page again
+ * What the reader does once a re-layout settled. The sections out of view take
+ * the new text style first, then the wide content its final size, as everything
+ * else is placed on the page they leave. The reading aid's readings are drawn
+ * again, the read text is judged again in the new layout, and the read-aloud
+ * sentence is brought back into view and measured again, all before
+ * `layoutSettled`: Flutter captures the page again
  * on it, and that capture must show the page the sentence was brought to.
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     constructor(
+        private readonly _textStyleService: TextStyleService,
         private readonly _wideContentShrinkService: WideContentShrinkService,
         private readonly _readingAidService: ReadingAidService,
         private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
@@ -22,6 +26,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
     ) {}
 
     async onLayoutSettledAsync(): Promise<void> {
+        this._textStyleService.handleLayoutSettled();
         this._wideContentShrinkService.handleLayoutSettled();
         this._readingAidService.handleLayoutSettled();
         this._bookTextDocumentRepository.forgetJudgements();
