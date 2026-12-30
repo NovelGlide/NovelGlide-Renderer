@@ -210,7 +210,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     in transparent, `visibility: hidden`, clipped, off-page or `inert` text
     too. `LookupService` looks up only a text node that
     `BookTextBlockDataSource.isVisibleOnPage` passes and no `inert` ancestor
-    holds; any other tap is a tap on empty space.
+    holds; any other tap is a tap on empty space. So is a tap on a reading: the
+    caret falls in the book's own `rt`, or in the text beside a reading the
+    aid drew, which `ReadingAidService.hasReadingAt` tells.
 43. **A fixed-layout (pre-paginated) file is shown by foliate's `FixedLayout`,
     which is no paginator.** foliate's `View.open` picks `foliate-fxl` when
     `book.rendition.layout` is `pre-paginated`, so the bundle holds
@@ -471,5 +473,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the blank within 48 px around it takes the tap too; a word, a picture or other
     content there keeps its own tap, and the area ends where the page does. The host names
     the badges for screen readers (`setWideContentOpenLabels`, sent before `main`). A
-    screen reader presses one with a `click`, which no finger can, and comes to the
-    badges after the section's text, as they stand outside its document.
+    screen reader presses one with a `click`. VoiceOver first sends a touch at the
+    badge's middle, which opens the content as a finger's does, so a click right after a
+    tap on the same content is dropped. The badges come after the section's text for a
+    screen reader, as they stand outside its document.

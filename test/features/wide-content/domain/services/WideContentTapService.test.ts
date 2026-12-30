@@ -16,6 +16,7 @@ describe('WideContentTapService', () => {
     const sendWideContentClick = jest.fn<void, [WideContentKindEnum, string]>();
     let table: FakeWideTable;
     let repository: FakeWideContentDocumentRepository;
+    const hasReadingAt = jest.fn<boolean, [Document, number, number]>();
     let service: WideContentTapService;
 
     function buildPointer(x: number, y: number, time: number, id = 1, isPrimary = true): WideContentPointerEntity {
@@ -23,9 +24,9 @@ describe('WideContentTapService', () => {
     }
 
     /** Lets go of the table at [pointer]; whether the tap was taken. */
-    function release(pointer: WideContentPointerEntity, isTakenByElement = false, isTextSelected = false): boolean {
+    function release(pointer: WideContentPointerEntity, isTakenByElement = false, isTextSelected = false, isBeside = false): boolean {
         return service.onContentPointerUp(
-            new WideContentReleaseEntity(pointer, table.element, isTakenByElement, isTextSelected),
+            new WideContentReleaseEntity(pointer, table.element, isTakenByElement, isTextSelected, isBeside),
         );
     }
 
@@ -35,11 +36,12 @@ describe('WideContentTapService', () => {
 
     beforeEach(() => {
         sendWideContentClick.mockClear();
+        hasReadingAt.mockReset().mockReturnValue(false);
         table = new FakeWideTable(200);
         table.ratio = 0.5;
         repository = new FakeWideContentDocumentRepository([table]);
         repository.readMarkupAsync.mockResolvedValue('<table></table>');
-        service = new WideContentTapService(repository, { listenOpenLabels: jest.fn(), sendWideContentClick });
+        service = new WideContentTapService(repository, { listenOpenLabels: jest.fn(), sendWideContentClick }, { hasReadingAt } as never);
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -49,6 +51,53 @@ describe('WideContentTapService', () => {
         await settleAsync();
 
         expect(sendWideContentClick.mock.calls).toEqual([['table', '<table></table>']]);
+    });
+
+    it.each([
+        ['right after', 500, 1],
+        ['a little later', 501, 2],
+    ])('a press %s a tap that opened the same content', async (_name, delay, count) => {
+        const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+        service.onContentPointerDown(buildPointer(10, 10, 1000));
+        release(buildPointer(10, 10, 1050));
+        now.mockReturnValue(1000 + delay);
+        service.onBadgePressed(table.element);
+        await settleAsync();
+
+        expect(sendWideContentClick).toHaveBeenCalledTimes(count);
+    });
+
+    it('a press right after a tap that opened something else, or nothing, opens its own', async () => {
+        const other = new FakeWideTable(200);
+        repository.tables.push(other);
+        service.onContentPointerDown(buildPointer(10, 10, 1000));
+        release(buildPointer(10, 10, 1050));
+        service.onBadgePressed(other.element);
+        await settleAsync();
+        expect(sendWideContentClick).toHaveBeenCalledTimes(2);
+
+        service.onContentPointerDown(buildPointer(10, 10, 1000));
+        release(buildPointer(10, 10, 1050), true);
+        service.onBadgePressed(other.element);
+        await settleAsync();
+        expect(sendWideContentClick).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+        ['beside the content opens nothing', true, false],
+        ['on the content or its badge opens it', false, true],
+    ])('a tap on a reading %s', (_name, isBeside, isTaken) => {
+        hasReadingAt.mockReturnValue(true);
+        service.onContentPointerDown(buildPointer(10, 12, 1000));
+
+        expect(release(buildPointer(10, 12, 1050), false, false, isBeside)).toBe(isTaken);
+        expect(hasReadingAt.mock.calls).toEqual(isBeside ? [[document, 10, 12]] : []);
+    });
+
+    it('a tap beside the content on no reading opens it', () => {
+        service.onContentPointerDown(buildPointer(10, 10, 1000));
+
+        expect(release(buildPointer(10, 10, 1050), false, false, true)).toBe(true);
     });
 
     it('listens to a section document once, however often it is handed over', () => {

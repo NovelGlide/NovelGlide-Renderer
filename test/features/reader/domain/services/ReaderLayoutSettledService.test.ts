@@ -12,7 +12,7 @@ import { ReaderPage } from '../../../../support/ReaderPage';
 /**
  * `ReaderLayoutSettledService`: what the reader does once a re-layout has
  * settled. Written from the service's design: the sections
- * out of view take the text style, the wide content its final size, the reading aid draws its readings again, the read-text judgements are dropped,
+ * out of view take the text style and the book's own readings are aligned, the wide content takes its final size, the reading aid draws its readings again, the read-text judgements are dropped,
  * the read-aloud sentence is measured again, and `layoutSettled` follows,
  * even when the measurement fails.
  */

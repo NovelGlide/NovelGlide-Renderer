@@ -1,3 +1,4 @@
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { HighlightHostRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightHostRepositoryImpl';
@@ -50,7 +51,7 @@ describe('HighlightService — pageMarksRepainted', () => {
         channel = new FakeFlutterChannelDataSource();
         view = new FakeAnnotationView();
         reader = new FakeAnnotationReaderRepository(view);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never), new HighlightHostRepositoryImpl(channel), reader as any, new FakeLookupState() as any, new FakeTextMarkService());
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource()), new HighlightHostRepositoryImpl(channel), reader as any, new FakeLookupState() as any, new FakeTextMarkService());
     });
 
     afterEach(() => {

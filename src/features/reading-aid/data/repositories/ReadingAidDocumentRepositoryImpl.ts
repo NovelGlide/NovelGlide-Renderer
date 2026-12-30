@@ -24,6 +24,14 @@ const OTHER_SCRIPT_PATTERN = new RegExp(
     + ']',
 );
 
+const HAN_PATTERN = /\p{Script=Han}/u;
+
+/** A character 1em wide: white space and ASCII are not. */
+const WIDE_PATTERN = /[^\s!-~]/u;
+
+/** The `display` of an element whose text is in the lines of the element around it; '' for none. */
+const INLINE_DISPLAY_PATTERN = /^(inline|contents|ruby|$)/;
+
 const LETTER_PATTERN = /[\p{L}\p{N}]/u;
 
 // A first letter's box this many times as thick as the next character's is enlarged.
@@ -78,13 +86,31 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return nodes;
     }
 
+    findRoomBeside(node: Text, offset: number, isAfter: boolean): number {
+        const ownText = isAfter ? node.data.slice(offset) : node.data.slice(0, offset);
+        let room = 0;
+        for (const text of this._walkLineText(node, ownText, isAfter)) {
+            if (text === null) {
+                return room;
+            }
+            const characters = Array.from(text);
+            for (const character of isAfter ? characters : characters.reverse()) {
+                if (HAN_PATTERN.test(character)) {
+                    return room / 2;
+                }
+                room += WIDE_PATTERN.test(character) ? 1 : 0;
+            }
+        }
+        return Infinity;
+    }
+
     readTextStyle(node: Text): ReadingAidTextStyleEntity {
         const parent = node.parentElement;
         const style = parent
             ? node.ownerDocument.defaultView?.getComputedStyle(parent)
             : undefined;
         if (!style) {
-            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '');
+            return new ReadingAidTextStyleEntity(0, 0, undefined, '', '', false);
         }
         return new ReadingAidTextStyleEntity(
             this._parsePx(style.fontSize),
@@ -92,7 +118,20 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
             style.color,
             style.fontFamily,
             this._readLanguage(node),
+            this._isEmphasized(style),
         );
+    }
+
+    /**
+     * Whether [style] sets emphasis marks above the text (right of it in vertical
+     * text), where the readings stand too.
+     */
+    private _isEmphasized(style: CSSStyleDeclaration): boolean {
+        const marks = style.getPropertyValue('text-emphasis-style');
+        const otherSide = style.writingMode.startsWith('vertical') ? 'left' : 'under';
+        // Empty where the engine doesn't know the property.
+        return marks !== '' && marks !== 'none'
+            && !style.getPropertyValue('text-emphasis-position').includes(otherSide);
     }
 
     measureGlyphBox(
@@ -327,6 +366,50 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
 
     private _isText(node: Node): node is Text {
         return node.nodeType === Node.TEXT_NODE;
+    }
+
+    /**
+     * [ownText], then the text nodes after [node] ([isAfter]) or before it, going away
+     * from it, as far as its paragraph or line goes; null, last, for text the book gives
+     * a reading of its own.
+     */
+    private* _walkLineText(
+        node: Text,
+        ownText: string,
+        isAfter: boolean,
+    ): Generator<string | null> {
+        yield ownText;
+        const view = node.ownerDocument.defaultView;
+        if (view === null) {
+            return;
+        }
+        const walker = this._createWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        const block = this._findBlock(view, node);
+        while (isAfter ? walker.nextNode() : walker.previousNode()) {
+            const current = walker.currentNode;
+            if (this._isText(current)) {
+                if (this._findRuby(current)?.querySelector('rt')) {
+                    yield null;
+                    return;
+                }
+                if (this._findBlock(view, current) !== block) {
+                    return;
+                }
+                yield current.data;
+            } else if ((current as Element).matches('br')) {
+                return;
+            }
+        }
+    }
+
+    /** The element whose lines [node]'s text is in. */
+    private _findBlock(view: Window, node: Text): Element {
+        let element = node.parentElement!;
+        while (element.parentElement !== null
+            && INLINE_DISPLAY_PATTERN.test(view.getComputedStyle(element).display)) {
+            element = element.parentElement;
+        }
+        return element;
     }
 
     /** The book's own ruby [node] is in; null when it's in none. */

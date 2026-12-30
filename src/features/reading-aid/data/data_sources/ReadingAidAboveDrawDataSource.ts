@@ -1,5 +1,6 @@
 import { ReadingAidInkOverhangEntity } from '../../domain/entities/ReadingAidInkOverhangEntity';
 import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
+import { SHARED_VERTICAL_LINE_ROOM } from '../../../../core/shared/domain/entities/SharedVerticalLineRoom';
 
 /** The `writing-mode` a reading of vertical text is drawn in, whichever way the columns run. */
 const VERTICAL_READING_WRITING_MODE = 'vertical-rl';
@@ -10,6 +11,18 @@ const VERTICAL_READING_WRITING_MODE = 'vertical-rl';
  * side and stands every other character (kana) upright.
  */
 const LATIN_LETTER_RE = /[A-Za-zÀ-ɏ]/;
+
+/**
+ * How much of its character's width a pinyin reading may take, so that the readings
+ * of neighbouring characters keep a gap. Kana needs none, as in a book's own ruby.
+ */
+const PINYIN_ENVELOPE = 0.85;
+
+/** The room the book's emphasis marks (傍点) take beside their characters, in em of these. */
+const EMPHASIS_ROOM = 0.5;
+
+/** How far above its characters a reading of horizontal text stands, in em. */
+const HORIZONTAL_GAP = 0.15;
 
 /**
  * Draws, locates and measures the pinyin / Japanese-furigana readings ABOVE
@@ -25,9 +38,9 @@ export class ReadingAidAboveDrawDataSource {
 
     /**
      * How wide [reading] is at [fontSizePx] in the generic sans-serif font;
-     * 0 when the canvas gives no 2D context. The over-long / extent budget
-     * decisions only need the width-vs-base RATIO, so the generic font family
-     * is an adequate proxy for both the reading and the base glyphs.
+     * 0 when the canvas gives no 2D context. How far an over-long
+     * reading is narrowed only needs the width-vs-base RATIO, so the generic font
+     * family is an adequate proxy for both the reading and the base glyphs.
      */
     measureReadingWidth(
         reading: string,
@@ -70,7 +83,7 @@ export class ReadingAidAboveDrawDataSource {
         if (text.getAttribute('writing-mode') === VERTICAL_READING_WRITING_MODE) {
             top -= overhang.start;
             bottom += overhang.end;
-            if (this._isUprightInVerticalText(text.textContent!)) {
+            if (this._isKana(text.textContent!)) {
                 const centre = (left + right) / 2;
                 const halfFontSize = this._readReadingFontSize(text) / 2;
                 left = centre - halfFontSize;
@@ -118,6 +131,9 @@ export class ReadingAidAboveDrawDataSource {
      * `Overlayer` draw function (`(rects, options) => SVGElement`), re-run on every
      * redraw so it repositions automatically. Emits a single SVG `<text>` via
      * `createElementNS` + `textContent` — never `innerHTML` / `<foreignObject>`.
+     * `options.overhang` is how far kana may reach past its characters at each
+     * end, in em of theirs; 0 when absent. `options.isEmphasized` puts kana outside
+     * the emphasis marks of the characters.
      */
     drawReading(
         rects: DOMRectList,
@@ -127,7 +143,9 @@ export class ReadingAidAboveDrawDataSource {
         const color = String(options.color ?? 'currentColor');
         const { writingMode } = options;
         const g = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
-        const [rect] = Array.from(rects);
+        // WebKit gives a character that starts a line an empty box at the end of the line
+        // before too.
+        const rect = Array.from(rects).find((box) => box.width > 0 && box.height > 0);
         if (!rect || !reading) {
             return g;
         }
@@ -142,7 +160,7 @@ export class ReadingAidAboveDrawDataSource {
         // live font-size change. Falls back to the rect height when absent. The same
         // expression is in `ReadingAidZhuyinDrawDataSource.drawReading`.
         const baseFontSize = Number(options.baseFontSize) || rect.height;
-        const readingFontSize = baseFontSize * 0.55;
+        const readingFontSize = baseFontSize * this._readScale(reading, writingMode);
 
         const text = document.createElementNS(SHARED_SVG_NAMESPACE, 'text');
         text.textContent = reading;
@@ -150,11 +168,35 @@ export class ReadingAidAboveDrawDataSource {
         text.setAttribute('font-size', `${readingFontSize}px`);
         text.setAttribute('text-anchor', 'middle');
 
-        const spanExtent = this._placeText(text, rect, writingMode, readingFontSize, baseFontSize);
-        this._capReadingExtent(text, reading, readingFontSize, spanExtent);
+        const emphasisRoom = options.isEmphasized && this._isKana(reading)
+            ? EMPHASIS_ROOM * baseFontSize
+            : 0;
+        const spanExtent = this._placeText(
+            text,
+            rect,
+            writingMode,
+            readingFontSize,
+            baseFontSize,
+            emphasisRoom,
+        );
+        const overhang = Number(options.overhang ?? 0) * baseFontSize;
+        const maxExtent = this._isKana(reading)
+            ? spanExtent + 2 * overhang
+            : spanExtent * PINYIN_ENVELOPE;
+        this._capReadingExtent(text, reading, readingFontSize, maxExtent);
+        this._pinKanaAdvance(text, reading, readingFontSize);
 
         g.append(text);
         return g;
+    }
+
+    /**
+     * The size of [reading] against its characters. Kana in vertical text is as big as the
+     * book's own ruby (`rt` in `book-content.sass`), which it stands in one line with.
+     */
+    private _readScale(reading: string, writingMode: unknown): number {
+        const isVertical = writingMode === 'vertical-rl' || writingMode === 'vertical-lr';
+        return isVertical && this._isKana(reading) ? 0.5 : 0.55;
     }
 
     /**
@@ -162,7 +204,8 @@ export class ReadingAidAboveDrawDataSource {
      * reading's own flow axis — the extent the reading must fit inside.
      * Horizontal: the run's width; vertical: its height (the stacked-glyph
      * column). `rect.width` in vertical mode is the cross-axis font content
-     * box, NOT the advance, so it must not feed the cap.
+     * box, NOT the advance, so it must not feed the cap. The reading stands at least
+     * [emphasisRoom] px off its characters.
      */
     private _placeText(
         text: SVGTextElement,
@@ -170,19 +213,25 @@ export class ReadingAidAboveDrawDataSource {
         writingMode: unknown,
         readingFontSize: number,
         baseFontSize: number,
+        emphasisRoom: number,
     ): number {
         if (writingMode === 'vertical-rl' || writingMode === 'vertical-lr') {
-            // Vertical text: the reading hugs the RIGHT of its base column, seated in
-            // the inter-column gap. Anchor to the glyph's right edge plus half the
-            // reading's width, so the reading's left edge sits ON the glyph edge.
-            // NOT `rect.width * f`: in vertical mode `rect.width` is the cross-axis
-            // font content box (~1.4em, not the 1em advance), so a width-fraction
-            // pushed the reading nearly a full column to the right, overlapping the
-            // neighbouring column. `readingFontSize` is the true em-relative size.
-            text.setAttribute('x', String(rect.right + readingFontSize * 0.5));
+            // Vertical text: the reading stands RIGHT of its base column, as the
+            // book's own ruby does. Kana stands past the room for a highlight's line.
+            // Pinyin keeps none: in Chinese the line runs left of the characters, so
+            // the room would only push the pinyin into the next column's line. The glyph's
+            // right edge is half an em from the box's middle, NOT the box's own edge:
+            // `rect.width` is the font's content box, about 1em in some fonts and
+            // 1.45em in Android's Noto CJK.
+            const glyphRight = rect.left + (rect.width + baseFontSize) / 2;
+            const lineRoom = this._isKana(text.textContent!)
+                ? SHARED_VERTICAL_LINE_ROOM
+                : 0;
+            const readingLeft = glyphRight + Math.max(lineRoom, emphasisRoom);
+            text.setAttribute('x', String(readingLeft + readingFontSize * 0.5));
             text.setAttribute('y', String(rect.top + rect.height / 2));
             // The reading stands upright or lies on its side by its characters
-            // (`_isUprightInVerticalText`).
+            // (`_isKana`).
             text.setAttribute('writing-mode', VERTICAL_READING_WRITING_MODE);
             text.setAttribute('dominant-baseline', 'central');
             return rect.height;
@@ -193,30 +242,45 @@ export class ReadingAidAboveDrawDataSource {
         // the characters.
         const glyphTop = rect.top + (rect.height - baseFontSize) / 2;
         text.setAttribute('x', String(rect.left + rect.width / 2));
-        text.setAttribute('y', String(glyphTop - baseFontSize * 0.15));
+        const gap = Math.max(HORIZONTAL_GAP * baseFontSize, emphasisRoom);
+        text.setAttribute('y', String(glyphTop - gap));
         text.setAttribute('dominant-baseline', 'alphabetic');
         return rect.width;
     }
 
     /**
-     * Cap an over-long reading at 85% of its base run's advance so adjacent
-     * readings keep a small gap instead of overlapping — vertical too, else a
-     * reading longer than its kanji span (標準→ひょうじゅん) overflows down into the
-     * next token's furigana (multi-kanji compounds like 多量生産標準型). Shorter
-     * readings keep their natural size (no stretching). `textLength` constrains
-     * the inline-progression advance, which is whichever axis the text flows.
+     * Squeezes a reading longer than [maxExtent] into it, so that it doesn't run
+     * into the reading beside it. Shorter readings keep their natural size (no
+     * stretching). `textLength` constrains the inline-progression advance, which
+     * is whichever axis the text flows.
      */
     private _capReadingExtent(
         text: SVGTextElement,
         reading: string,
         readingFontSize: number,
-        spanExtent: number,
+        maxExtent: number,
     ): void {
-        const maxReadingExtent = spanExtent * 0.85;
         const naturalExtent = this.measureReadingWidth(reading, readingFontSize);
-        if (maxReadingExtent > 0 && naturalExtent > maxReadingExtent) {
-            text.setAttribute('textLength', String(maxReadingExtent));
+        if (naturalExtent > maxExtent) {
+            text.setAttribute('textLength', String(maxExtent));
             text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        }
+    }
+
+    /**
+     * Holds upright kana that wasn't squeezed to 1em a character. iOS WebKit advances a
+     * small one by up to 1 px more in vertical SVG text, so that a reading as long as its
+     * characters ran into the next.
+     */
+    private _pinKanaAdvance(
+        text: SVGTextElement,
+        reading: string,
+        readingFontSize: number,
+    ): void {
+        const isUpright = text.hasAttribute('writing-mode') && this._isKana(reading);
+        if (isUpright && !text.hasAttribute('textLength')) {
+            text.setAttribute('textLength', String(reading.length * readingFontSize));
+            text.setAttribute('lengthAdjust', 'spacing');
         }
     }
 
@@ -260,8 +324,8 @@ export class ReadingAidAboveDrawDataSource {
         );
     }
 
-    /** Whether [reading], drawn in vertical text, stands upright (kana), not sideways (pinyin). */
-    private _isUprightInVerticalText(reading: string): boolean {
+    /** Whether [reading] is kana (upright in vertical text), not pinyin (on its side). */
+    private _isKana(reading: string): boolean {
         return !LATIN_LETTER_RE.test(reading);
     }
 

@@ -356,7 +356,9 @@ describe('WideContentDocumentRepositoryImpl', () => {
             Object.values(listener).forEach((mock) => mock.mockReset());
             // jsdom lays nothing out: every piece of text is where these are.
             textRects = [];
-            Range.prototype.getClientRects = () => textRects as never;
+            Range.prototype.getClientRects = function getRects(this: Range): never {
+                return (this.collapsed ? [] : textRects) as never;
+            };
             listener.onContentPointerUp.mockReturnValue(false);
             repository.listenTaps(document, listener);
         });
@@ -374,7 +376,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             expect(listener.onContentPointerDown.mock.calls).toEqual([[POINTER]]);
             expect(listener.onContentPointerUp.mock.calls)
-                .toEqual([[new WideContentReleaseEntity(POINTER, find('#outer'), false, false)]]);
+                .toEqual([[new WideContentReleaseEntity(POINTER, find('#outer'), false, false, false)]]);
             expect(listener.onContentPointerCancel.mock.calls).toEqual([[POINTER]]);
         });
 
@@ -397,7 +399,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             expect(listener.onContentPointerDown.mock.calls).toEqual([[at]]);
             expect(listener.onContentPointerUp.mock.calls)
-                .toEqual([[new WideContentReleaseEntity(at, find('#second'), false, false)]]);
+                .toEqual([[new WideContentReleaseEntity(at, find('#second'), false, false, false)]]);
             expect(up.defaultPrevented).toBe(true);
             expect(onPointerUp).not.toHaveBeenCalled();
         });
@@ -451,10 +453,19 @@ describe('WideContentDocumentRepositoryImpl', () => {
             beforeEach(() => shrink(find('#second')));
 
             it('on the blank of a paragraph is one on the badge', () => {
-                textRects = [new DOMRect(0, 60, 89, 20), new DOMRect(0, 40, 100, 20), new DOMRect(0, 71, 100, 9)];
+                textRects = [new DOMRect(0, 60, 89, 20), new DOMRect(91, 60, 9, 20), new DOMRect(0, 40, 100, 20), new DOMRect(0, 71, 100, 9)];
 
                 expect(tap(find('p'), X, Y)).toEqual([find('#second')]);
                 expect(listener.onContentPointerDown).toHaveBeenCalledTimes(1);
+            });
+
+            it('says whether it was beside the content and its badge', () => {
+                tap(find('p'), X, Y);
+                tap(find('p'), X, 90);
+                tap(find('#second'), X, 110);
+
+                expect(listener.onContentPointerUp.mock.calls.map(([{ isBeside }]) => isBeside))
+                    .toEqual([true, false, false]);
             });
 
             it.each([

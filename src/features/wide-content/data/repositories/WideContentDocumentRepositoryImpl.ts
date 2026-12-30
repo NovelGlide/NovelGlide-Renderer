@@ -152,7 +152,8 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
 
     /**
      * The badge of [content], under the name [labels] has for its kind. A screen reader
-     * presses it with a `click`; a finger never does, as the overlay takes no pointers.
+     * presses it with a `click`, on iOS after a touch at its middle; a finger alone never
+     * clicks it, as the overlay takes no pointers.
      */
     private _drawBadge(
         content: Element,
@@ -173,15 +174,15 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
      * far still makes a tap is up to [listener].
      */
     private _listenBadgeTaps(doc: Document, listener: WideContentTapListener): void {
-        let pressedContent: Element | undefined;
+        let pressedContent: Element | null = null;
         doc.addEventListener('pointerdown', (event: PointerEvent) => {
             pressedContent = this._findBadgedContent(doc, event);
-            if (pressedContent !== undefined) {
+            if (pressedContent !== null) {
                 listener.onContentPointerDown(this._readPointer(event));
             }
         }, { capture: true });
         doc.addEventListener('pointerup', (event: PointerEvent) => {
-            if (pressedContent !== undefined) {
+            if (pressedContent !== null) {
                 this._reportRelease(event, pressedContent, listener);
             }
         }, { capture: true });
@@ -191,7 +192,7 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
      * The content whose badge [event] is meant for: the finger is on the badge, or near it
      * and on nothing that a tap does something else with.
      */
-    private _findBadgedContent(doc: Document, event: PointerEvent): Element | undefined {
+    private _findBadgedContent(doc: Document, event: PointerEvent): Element | null {
         const { clientX, clientY } = event;
         const contents = this.findContents(doc);
         const content = this._wideContentBadgeDataSource.findNear(
@@ -199,11 +200,11 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             clientX,
             clientY,
         );
-        return content !== undefined
+        return content !== null
             && (this._wideContentBadgeDataSource.isAt(content, clientX, clientY)
                 || this._isOnBlank(event, contents))
             ? content
-            : undefined;
+            : null;
     }
 
     /** Whether [event] is on no picture, no text and none of [contents]. */
@@ -250,11 +251,15 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
 
     private _readRelease(event: Event, content: Element): WideContentReleaseEntity {
         const selection = content.ownerDocument.getSelection();
+        const pointer = this._readPointer(event);
+        const target = event.target as Element;
         return new WideContentReleaseEntity(
-            this._readPointer(event),
+            pointer,
             content,
-            (event.target as Element).closest(SHARED_TAPPED_CONTROL_SELECTOR) !== null,
+            target.closest(SHARED_TAPPED_CONTROL_SELECTOR) !== null,
             selection !== null && !selection.isCollapsed,
+            !content.contains(target)
+                && !this._wideContentBadgeDataSource.isAt(content, pointer.x, pointer.y),
         );
     }
 

@@ -81,7 +81,7 @@ describe('WideContentBadgeDataSource', () => {
 
         expect(dataSource.draw(table, null).childElementCount).toBe(0);
         expect(dataSource.isAt(table, 0, 0)).toBe(false);
-        expect(dataSource.findNear([table], 0, 0)).toBeUndefined();
+        expect(dataSource.findNear([table], 0, 0)).toBeNull();
         expect(dataSource.draw(table, 'Enlarge table').hasAttribute('role')).toBe(false);
     });
 
@@ -125,14 +125,14 @@ describe('WideContentBadgeDataSource', () => {
         ])('takes 48 px each way around the badge: (%d, %d) is near: %s', (x, y, isNear) => {
             place(table, new DOMRect(30, 100, 300, 50));
 
-            expect(dataSource.findNear([table], x, y)).toBe(isNear ? table : undefined);
+            expect(dataSource.findNear([table], x, y)).toBe(isNear ? table : null);
         });
 
         it.each([[340, true], [341, false]])('stops where the next page starts: %d is near: %s', (x, isNear) => {
             styles.set(document.documentElement, { columnGap: '20px' });
             place(table, new DOMRect(30, 100, 300, 50));
 
-            expect(dataSource.findNear([table], x, 90)).toBe(isNear ? table : undefined);
+            expect(dataSource.findNear([table], x, 90)).toBe(isNear ? table : null);
         });
 
         // The badge is at (312, 790): 10 px of the margin are this page's.
@@ -144,7 +144,7 @@ describe('WideContentBadgeDataSource', () => {
             styles.set(document.documentElement, { columnGap: '20px' });
             place(table, new DOMRect(30, 800, 300, 50));
 
-            expect(dataSource.findNear([table], x, y)).toBe(isNear ? table : undefined);
+            expect(dataSource.findNear([table], x, y)).toBe(isNear ? table : null);
         });
 
         it('in a vertical book with room above takes all 48 px', () => {
@@ -153,10 +153,10 @@ describe('WideContentBadgeDataSource', () => {
 
             // The badge is at (312, 781); the area would start at 766, and the page starts at 770.
             expect(dataSource.findNear([table], 320, 770)).toBe(table);
-            expect(dataSource.findNear([table], 320, 769)).toBeUndefined();
+            expect(dataSource.findNear([table], 320, 769)).toBeNull();
             styles.set(document.documentElement, { columnGap: '80px' });
             expect(dataSource.findNear([table], 320, 766)).toBe(table);
-            expect(dataSource.findNear([table], 320, 765)).toBeUndefined();
+            expect(dataSource.findNear([table], 320, 765)).toBeNull();
         });
 
         it('of two takes the one whose badge is nearer, whichever comes first', () => {
@@ -165,6 +165,7 @@ describe('WideContentBadgeDataSource', () => {
             place(table, new DOMRect(30, 100, 300, 10));
             place(formula, new DOMRect(30, 130, 290, 10));
 
+            expect(dataSource.findNear([table, table.cloneNode() as Element], 316, 100)).toBe(table);
             // The badges' middles are at (321, 90) and (311, 120).
             for (const contents of [[table, formula], [formula, table]]) {
                 expect(dataSource.findNear(contents, 316, 100)).toBe(table);

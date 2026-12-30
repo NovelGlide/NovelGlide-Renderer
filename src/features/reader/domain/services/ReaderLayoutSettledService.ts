@@ -8,10 +8,11 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
 
 /**
  * What the reader does once a re-layout settled. The sections out of view take
- * the new text style first, then the wide content its final size, as everything
- * else is placed on the page they leave. The reading aid's readings are drawn
- * again, the read text is judged again in the new layout, and the read-aloud
- * sentence is brought back into view and measured again, all before
+ * the new text style first and the book's own readings are aligned, then the wide
+ * content takes its final size, as everything else is placed on the page they
+ * leave. The reading aid's readings are drawn again, the read text is judged again
+ * in the new layout, and the read-aloud sentence is brought back into view and
+ * measured again, all before
  * `layoutSettled`: Flutter captures the page again
  * on it, and that capture must show the page the sentence was brought to.
  */
