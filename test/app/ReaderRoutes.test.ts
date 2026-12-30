@@ -797,6 +797,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'color: var(--reader-font-color) !important',
                         'font-size: var(--reader-font-size) !important',
                         'line-height: var(--reader-line-height) !important',
+                        // WebKit's own initial value, over foliate's on the root (gotcha #52).
+                        '-webkit-line-box-contain: block inline replaced !important',
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],

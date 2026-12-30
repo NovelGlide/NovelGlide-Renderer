@@ -309,3 +309,4 @@ the next number here and there, and delete both for code that's gone.
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
 51. foliate counts a blank page after a box taller than the page
+52. foliate leaves inline boxes out of WebKit's line boxes

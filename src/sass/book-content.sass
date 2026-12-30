@@ -35,6 +35,9 @@ body
   color: var(--reader-font-color) !important
   font-size: var(--reader-font-size) !important
   line-height: var(--reader-line-height) !important
+  // foliate leaves inline boxes out of WebKit's line boxes, from the root down;
+  // this is WebKit's own initial value again (gotcha #52).
+  -webkit-line-box-contain: block inline replaced !important
 
 // The reading-aid overlays take no room of their own, so these reserve it
 // while ReadingAidService sets the class: line height for readings above the text

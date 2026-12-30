@@ -428,3 +428,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     break. It wraps `scrollToAnchor` too, so an anchor on such a page lands on
     the last page left. A right-to-left section keeps foliate's count, because foliate places
     its pages from the section's end by that same count, in private code.
+52. **foliate leaves inline boxes out of WebKit's line boxes.** Its `columnize`
+    sets `-webkit-line-box-contain: block glyphs replaced` on a section's root
+    against clipped glyphs. WebKit then counts the line height of the block
+    and the ink of the glyphs, never the line height of an inline element: a
+    title sized on a `span` in its paragraph stood against the subtitle, with
+    0.08 of its own size between them instead of 0.40 (iOS 27.3). Chromium
+    doesn't know the property. `book-content.sass` gives `body` the initial
+    value, `block inline replaced`, and every element inherits it. Adding
+    `inline` next to `glyphs` changes nothing: `glyphs` wins. Lines that hold
+    a superscript, a ruby or larger inline text are therefore as wide on iOS
+    as on Android.
