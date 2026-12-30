@@ -11,6 +11,12 @@ const MAX_EXCESS = 0.5;
 const BOOK_COLOR_ROOT_CLASS = 'reader-book-color';
 
 /**
+ * A line height that leaves an accented capital uncut on a page's first line:
+ * on iOS one stands 0.11em out of a line of 1.0, and 1.2 still cuts it (gotcha #52).
+ */
+const MIN_UNCUT_LINE_HEIGHT = 1.3;
+
+/**
  * Writes the text style as inline variables on each document's root and
  * reads the background it paints behind its text.
  */
@@ -19,6 +25,9 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         const { style } = doc.documentElement;
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
         style.setProperty('--reader-line-height', `${variables.lineHeight}`);
+        doc.documentElement.classList.toggle(
+            'reader-close-lines', variables.lineHeight < MIN_UNCUT_LINE_HEIGHT,
+        );
         style.setProperty('--reader-font-color', variables.fontColor);
         doc.documentElement.classList.toggle(BOOK_COLOR_ROOT_CLASS, variables.fontColor === 'inherit');
     }

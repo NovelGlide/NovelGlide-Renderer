@@ -41,6 +41,16 @@ html
 body
   font-size: var(--reader-font-size) !important
   line-height: var(--reader-line-height) !important
+  // foliate leaves inline boxes out of WebKit's line boxes, from the root down;
+  // this is WebKit's own initial value again (gotcha #52).
+  -webkit-line-box-contain: block inline replaced !important
+
+// foliate's value again where the reader sets the lines so close that WebKit
+// would cut the accents off the first line of a page; a title sized on an inline
+// element stands close to the next line there. The reading aid's own
+// minimum line height leaves room for them.
+html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body
+  -webkit-line-box-contain: block glyphs replaced !important
 
 // The reading-aid overlays take no room of their own, so these reserve it
 // while ReadingAidService sets the class: line height for readings above the text
@@ -99,6 +109,12 @@ rt
 // the line grows by the whole room in both engines.
 html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby
   line-height: 1 !important
+
+// WebKit does the same in every other text, because `body` counts inline line
+// heights. Only WebKit knows the property, so Chromium keeps the height above.
+@supports (-webkit-line-box-contain: inline)
+  html:not(.reader-reading-aid) ruby
+    line-height: 1 !important
 
 // While the reading aid is on, every line is high enough for the readings (above),
 // so an `rt` takes no room of its own and the lines keep the same distance.

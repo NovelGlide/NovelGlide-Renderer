@@ -1,8 +1,10 @@
 /**
- * Unit tests for `TextStyleDocumentRepositoryImpl.alignRubyReadings`: the readings
+ * Unit tests for `TextStyleDocumentRepositoryImpl`: `writeVariables` marks a document
+ * whose lines stand close, and `alignRubyReadings` aligns the readings: those
  * a book writes stand 5 px off their characters, whatever box the font gives
  * either. jsdom lays nothing out, so a text's box is told by its content.
  */
+import { TextStyleVariablesEntity } from '@src/features/text-style/domain/entities/TextStyleVariablesEntity';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 
 /** Where a text is across its line: its box's edges, one for each line it is on. */
@@ -16,6 +18,22 @@ const READING_BOX = new DOMRect(122, 0, 10, 16);
 
 // From middle to middle it is 18.5 px, where characters of 16 and 8 px, 5 apart, make 17.
 const ALIGNED_SHIFT = '3.5px';
+
+describe('writeVariables', () => {
+    it.each([
+        [1.0, true],
+        [1.2, true],
+        [1.3, false],
+        [1.5, false],
+    ])('at a line height of %d, marks the lines as close: %s', (lineHeight, isClose) => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.documentElement.classList.toggle('reader-close-lines', !isClose);
+
+        new TextStyleDocumentRepositoryImpl().writeVariables(doc, new TextStyleVariablesEntity(16, lineHeight, '#000'));
+
+        expect(doc.documentElement.classList.contains('reader-close-lines')).toBe(isClose);
+    });
+});
 
 describe('alignRubyReadings', () => {
     const repository = new TextStyleDocumentRepositoryImpl();
