@@ -218,23 +218,23 @@ describe('FoliateStaleColumnizeDataSource', () => {
         it.each([
             ['the same size', '400px', '800px', 0],
             ['2 px off, within the tolerance', '402px', '798px', 0],
-            ['3 px narrower', '397px', '800px', 1],
-            ['3 px wider', '403px', '800px', 1],
-            ['3 px lower', '400px', '797px', 1],
-            ['3 px higher', '400px', '803px', 1],
+            ['3 px narrower', '397px', '800px', 2],
+            ['3 px wider', '403px', '800px', 2],
+            ['3 px lower', '400px', '797px', 2],
+            ['3 px higher', '400px', '803px', 2],
             ['not laid out yet', '', '', 0],
         ])('a section laid out at %s', (_name, width, height, renders) => {
             const renderer = buildLaidOutRenderer(width, height);
 
-            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 1);
+            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 2);
 
             expect(renderer.render).toHaveBeenCalledTimes(renders);
         });
 
-        it.each([[0, 1], [1, 0]])('a section on page %i at the size of its container renders %i times', (at, renders) => {
+        it.each([[0, 2], [1, 0]])('a section on page %i at the size of its container renders %i times', (at, renders) => {
             const renderer = Object.assign(buildLaidOutRenderer('400px', '800px'), { page: at });
 
-            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 1);
+            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 2);
 
             expect(renderer.render).toHaveBeenCalledTimes(renders);
         });

@@ -27,6 +27,9 @@ import type { View } from '@foliate/view.js';
  *
  * ── TO REMOVE (when foliate fixes width-settle columnize) ──
  *   (delete this file LAST — step 2 reads the fallback from a method still in it.)
+ *   0. Move `recolumnizeIfResized` and its tests to a data source of their own,
+ *      registered in `app/AppContainer.ts`, and have FoliateReaderRepositoryImpl
+ *      ask that one: it is gotcha #54's, a page turn's, and has to stay.
  *   1. FoliateReaderRepositoryImpl._onRelocate — delete the `[gotcha-23]` recolumnizeActiveIfStale
  * line.
  *   2. FoliatePreloadDataSource._dispatchSyntheticActiveEvents — replace the `[gotcha-23]`
@@ -41,8 +44,7 @@ import type { View } from '@foliate/view.js';
  *      `test/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource.test.ts` and revert the
  *      swap-render assertions in
  *      `test/core/foliate/data/data_sources/FoliatePreloadDataSource.test.ts`.
- *   5. Move `recolumnizeIfResized` out: it is gotcha #54's, a page turn's, and
- *      has to stay. Then delete this file.
+ *   5. Delete this file.
  */
 export class FoliateStaleColumnizeDataSource {
     /** (c) Section index the backstop last re-columnized — doubles as its loop guard. */
@@ -127,6 +129,9 @@ export class FoliateStaleColumnizeDataSource {
             || Math.abs(parseFloat(root.style.width) - width) > 2
             || Math.abs(parseFloat(root.style.height) - height) > 2;
         if (isStale) {
+            // The first layout measures the text before it writes the page's
+            // length on the root, so its page count is that of the old size.
+            renderer.render();
             renderer.render();
         }
         return isStale;

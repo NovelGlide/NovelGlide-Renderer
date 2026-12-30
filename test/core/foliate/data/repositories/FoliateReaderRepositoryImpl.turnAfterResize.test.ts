@@ -74,7 +74,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
 
         await page.graph.foliateReaderRepository.turnPageForwardAsync();
 
-        expect(steps).toEqual(['render', 'next']);
+        expect(steps).toEqual(['render', 'render', 'next']);
     });
 
     it('lays the section out at the new size before it turns back', async () => {
@@ -82,7 +82,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
 
         await page.graph.foliateReaderRepository.turnPageBackwardAsync();
 
-        expect(steps).toEqual(['render', 'prev']);
+        expect(steps).toEqual(['render', 'render', 'prev']);
     });
 
     it('takes the page counted at the new size to tell whether the section ends here', async () => {
@@ -101,12 +101,28 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
         expect(steps).toEqual([]);
     });
 
+    it('stays in the section when the first layout still counts the pages of the old size', async () => {
+        resizeContainer(600, 300);
+        page.renderer.render!.mockImplementation(() => {
+            // As foliate does: the text is measured before the root has its new size.
+            page.renderer.pages = doc.documentElement.style.width === '600px' ? 19 : 7;
+            layOutSection();
+            page.relocate({ section: { current: 0, total: 2 } });
+        });
+        const swap = jest.spyOn(page.graph.foliatePreloadDataSource, 'swapToSectionAsync');
+
+        await page.graph.foliateReaderRepository.turnPageForwardAsync();
+
+        expect(swap).not.toHaveBeenCalled();
+        expect(steps).toEqual(['next']);
+    });
+
     it('lays the section out again when only the other side of the page changed', async () => {
         resizeContainer(400, 300);
 
         await page.graph.foliateReaderRepository.turnPageForwardAsync();
 
-        expect(steps).toEqual(['render', 'next']);
+        expect(steps).toEqual(['render', 'render', 'next']);
     });
 
     it.each([[0, 800], [400, 0]])('waits while the container is %i by %i, then turns', async (width, height) => {
@@ -122,7 +138,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
         page.reportContainerSize(600, 300);
         await turn;
 
-        expect(steps).toEqual(['render', 'next']);
+        expect(steps).toEqual(['render', 'render', 'next']);
     });
 
     it('takes every turn asked for while it waited, in order', async () => {
@@ -138,7 +154,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
         page.reportContainerSize(600, 300);
         await Promise.all(turns);
 
-        expect(steps).toEqual(['render', 'next', 'next', 'prev']);
+        expect(steps).toEqual(['render', 'render', 'next', 'next', 'prev']);
     });
 
     it('turns when the container is back at the size it had, which its observer never reports', async () => {
@@ -151,7 +167,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
         page.reportContainerSize(400, 800);
         await turn;
 
-        expect(steps).toEqual(['next']);
+        expect(steps).toEqual(['render', 'next']);
     });
 
     it('lets a jump asked for while a turn waits go after it, each with its own landing', async () => {
@@ -171,7 +187,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
         page.reportContainerSize(600, 300);
         await Promise.all(moves);
 
-        expect(steps).toEqual(['render', 'next', 'goTo']);
+        expect(steps).toEqual(['render', 'render', 'next', 'goTo']);
         expect(page.listSentOf('navigationLanded')).toHaveLength(2);
     });
 
@@ -194,7 +210,7 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
 
             await page.graph.foliateReaderRepository.turnPageForwardAsync();
 
-            expect(steps).toEqual(['render', 'anchor', 'next']);
+            expect(steps).toEqual(['render', 'render', 'anchor', 'next']);
             expect(page.renderer.scrollToAnchor).toHaveBeenCalledWith(box);
         });
 
@@ -208,6 +224,38 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
             await page.graph.foliateReaderRepository.turnPageForwardAsync();
 
             expect(page.renderer.scrollToAnchor).toHaveBeenCalledWith(box);
+        });
+
+        it('returns to the picture when foliate laid the section out before a waiting turn did', async () => {
+            const box = doc.body.appendChild(doc.createElement('div'));
+            showRange(box, 0);
+            resizeContainer(0, 800);
+            const turn = page.graph.foliateReaderRepository.turnPageForwardAsync();
+            await page.settleAsync();
+
+            resizeContainer(600, 300);
+            layOutSection();
+            page.reportContainerSize(600, 300);
+            await turn;
+
+            expect(steps).toEqual(['render', 'anchor', 'next']);
+            expect(page.renderer.scrollToAnchor).toHaveBeenCalledWith(box);
+        });
+
+        it.each([
+            ['no room, so the turn starts from where the jump went', 0, 0],
+            ['room, so the page it shows is the one to return to', 400, 1],
+        ])('after a jump in the section with %s', async (_name, width, anchors) => {
+            const box = doc.body.appendChild(doc.createElement('div'));
+            showRange(box, 0);
+            resizeContainer(width, 800);
+            await page.graph.foliateReaderRepository.gotoAsync('a.xhtml', FoliatePageMoveKindEnum.Jump);
+            page.renderer.scrollToAnchor.mockClear();
+            resizeContainer(600, 300);
+
+            await page.graph.foliateReaderRepository.turnPageForwardAsync();
+
+            expect(page.renderer.scrollToAnchor).toHaveBeenCalledTimes(anchors);
         });
 
         it('leaves the anchor to foliate when the page shown was in another section', async () => {

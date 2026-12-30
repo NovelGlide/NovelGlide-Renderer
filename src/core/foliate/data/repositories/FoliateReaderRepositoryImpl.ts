@@ -1233,7 +1233,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     ): Promise<void> {
         const isForward = turn === FoliatePageMoveKindEnum.TurnForward;
         if (!this.isFixedLayout) {
-            await this._waitForPageAreaAsync();
             await this._layOutForContainerAsync();
             const isAtEdge = isForward
                 ? this._chapterCurrentPage >= this._chapterTotalPage
@@ -1288,19 +1287,27 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * Has the section in view laid out for the size its container has now, on
-     * the page the reader is on. foliate can't return to a page with only a
-     * picture (gotcha #13: its range has no client rects), so the element that
-     * range starts in stands in for it.
+     * the page the reader is on; waits first while the container has no room.
+     * foliate can't return to a page with only a picture (gotcha #13: its
+     * range has no client rects), so the element that range starts in stands
+     * in for it.
      */
     private async _layOutForContainerAsync(): Promise<void> {
         const { renderer } = this.view;
         const range = this._shownRange;
+        const hasWaited = !this._hasPageArea;
+        await this._waitForPageAreaAsync();
         const hasLaidOut = this._foliateStaleColumnizeDataSource.recolumnizeIfResized(renderer);
-        if (!hasLaidOut || range?.getClientRects().length !== 0) {
+        if (hasWaited && !hasLaidOut) {
+            // foliate's own observer ran first. Its one layout counts the pages
+            // of the size before (`recolumnizeIfResized`).
+            renderer.render();
+        }
+        if ((!hasWaited && !hasLaidOut) || range?.getClientRects().length !== 0) {
             return;
         }
         const { startContainer } = range;
-        // A jump to another section may have landed with no room to report it.
+        // Another section may have come into view with no room to report it.
         const [active] = renderer.getContents();
         if (active.doc === startContainer.ownerDocument
             && startContainer.nodeType === Node.ELEMENT_NODE) {
@@ -1515,6 +1522,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 }
             } else {
                 hasReached = await this._reachDestinationAsync(kind, destination);
+                if (hasReached && !this._hasPageArea) {
+                    // The page shown before the jump is no place to return to.
+                    this._shownRange = null;
+                }
             }
             isTold = true;
             return hasReached;
