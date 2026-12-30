@@ -132,7 +132,8 @@ export class ReadingAidService {
     // The readings last drawn on each document's page, so eviction can
     // target only this section's readings (and the previous page's, on a
     // page turn), and the read-aloud mark can be told where they are
-    // (`findAboveReadingBoxes`). Kept once they are taken off, until the
+    // (`findAboveReadingBoxes`) and a tap on one told apart
+    // (`hasReadingAt`). Kept once they are taken off, until the
     // document's next page replaces it: foliate's `remove` of a key it no
     // longer holds does nothing, and a drawing taken off has no box. Weak:
     // a document left behind by a chapter change is never cleared here.
@@ -234,6 +235,20 @@ export class ReadingAidService {
             ? []
             : this._readingAidDrawingRepository.findAboveReadingBoxesOf(
                 [...record.aboveReadingMap.values()],
+            );
+    }
+
+    /**
+     * Whether a reading the aid drew in [doc], of any kind, is at ([x], [y]) on
+     * the page: a tap there is on the reading, not on the text beside it.
+     * Zhuyin counts as its whole column, as high as its character, however few
+     * symbols it has.
+     */
+    hasReadingAt(doc: Document, x: number, y: number): boolean {
+        const record = this._drawRecordByDoc.get(doc);
+        return record !== undefined
+            && [...this.findAboveReadingBoxes(doc), ...record.zhuyinColumnBoxMap.values()].some(
+                (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
             );
     }
 
@@ -438,6 +453,8 @@ export class ReadingAidService {
             for (const key of record.keys) {
                 overlayer.remove(key);
             }
+            // A box, unlike a drawing, doesn't tell that its reading was taken off.
+            record.zhuyinColumnBoxMap.clear();
         }
     }
 
@@ -990,7 +1007,14 @@ export class ReadingAidService {
 
         const key = `${READING_KEY_PREFIX}${index}`;
         const drawFn = notation === ReadingAidNotationEnum.Zhuyin
-            ? this._buildZhuyinDraw(range, node, parentStyle, ctx.writingMode)
+            ? this._buildZhuyinDraw(
+                range,
+                node,
+                parentStyle,
+                ctx.writingMode,
+                ctx.record.zhuyinColumnBoxMap,
+                key,
+            )
             : this._buildAboveReadingDraw(ctx.record.aboveReadingMap, key);
         ctx.overlayer.add(key, range, drawFn, {
             reading: reading.reading,
@@ -1024,21 +1048,27 @@ export class ReadingAidService {
      * Draws zhuyin beside the character of [node] that [range] holds, centred on its
      * strokes. Where they are is measured on each draw, as a font that loads late or a
      * new line break moves them without a new annotate pass. In vertical text they are
-     * in the middle of the character's box.
+     * in the middle of the character's box. Each draw sets the box of the reading's
+     * column in [columnBoxMap] under its overlay [key], and takes it out when the
+     * character has no box.
      */
     private _buildZhuyinDraw(
         range: Range,
         node: Text,
         style: ReadingAidTextStyleEntity,
         writingMode: string,
+        columnBoxMap: Map<string, DOMRect>,
+        key: string,
     ): OverlayerDrawFn {
         const isVertical = writingMode.startsWith('vertical');
         return (_rects, options) => {
             const glyphBox = this._readingAidDocumentRepository
                 .measureGlyphBox(range, style, isVertical);
             if (glyphBox === null) {
+                columnBoxMap.delete(key);
                 return this._readingAidDrawingRepository.drawZhuyinReading([], options);
             }
+            columnBoxMap.set(key, this.findZhuyinColumnBox(glyphBox, style.fontSize, 0));
             const glyphMiddle = isVertical
                 ? glyphBox.height / 2
                 : this._readingAidDocumentRepository

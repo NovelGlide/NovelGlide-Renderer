@@ -21,7 +21,8 @@ export interface LookupDocumentRepository {
 
     /**
      * The character under the tap when it falls in text the reader can see
-     * there (gotcha #42); null for a tap on empty space.
+     * there (gotcha #42); null for a tap on empty space or on a
+     * reading the book writes beside its characters (`<rt>`).
      */
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null;
 
