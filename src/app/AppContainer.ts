@@ -18,6 +18,7 @@ import { FlutterChannelDataSource } from '../core/flutter/data/data_sources/Flut
 import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterLogDataSource';
 import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
+import { FoliateTrailingBlankPageDataSource } from '../core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
@@ -65,8 +66,11 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_PINYIN_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATH, ReadingAidZhReadingFinder,
+    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
+    READING_AID_WORD_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
+import { ReadingAidZhVariantMapper } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
 import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidZhuyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
@@ -102,6 +106,7 @@ export interface AppCradle {
     readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
+    readonly foliateTrailingBlankPageDataSource: FoliateTrailingBlankPageDataSource;
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
@@ -161,7 +166,9 @@ export interface AppCradle {
     readonly readingAidFuriganaAligner: ReadingAidFuriganaAligner;
     readonly readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder;
     readonly readingAidPinyinReadingFinder: ReadingAidZhReadingFinder;
+    readonly readingAidZhVariantMapper: ReadingAidZhVariantMapper;
     readonly readingAidZhWordMatcher: ReadingAidZhWordMatcher;
+    readonly readingAidZhContextRule: ReadingAidZhContextRule;
     readonly readingAidToneSandhiRule: ReadingAidToneSandhiRule;
     readonly readingAidZhuyinToneReader: ReadingAidZhuyinToneReader;
     readonly readingAidPinyinToneReader: ReadingAidPinyinToneReader;
@@ -221,10 +228,14 @@ export class AppContainer {
                 () => new FoliateStaleColumnizeDataSource(),
             ).singleton(),
             foliateBlobDataSource: asFunction(() => new FoliateBlobDataSource()).singleton(),
+            foliateTrailingBlankPageDataSource: asFunction(
+                () => new FoliateTrailingBlankPageDataSource(),
+            ).singleton(),
             foliatePreloadDataSource: asFunction((c: AppCradle) => new FoliatePreloadDataSource(
                 document.getElementById('app')!,
                 c.foliateStaleColumnizeDataSource,
                 c.foliateFixedLayoutDataSource,
+                c.foliateBookEntryDataSource,
             )).singleton(),
             foliateBookEntryDataSource: asFunction(
                 () => new FoliateBookEntryDataSource(),
@@ -477,22 +488,38 @@ export class AppContainer {
                 (c: AppCradle) => new ReadingAidZhReadingFinder(
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
+                    c.readingAidZhVariantMapper,
+                    c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidZhuyinToneReader,
-                    READING_AID_ZHUYIN_TABLE_PATH,
+                    READING_AID_ZHUYIN_TABLE_PATHS,
+                    READING_AID_VARIANT_TABLE_PATHS,
+                    READING_AID_CONTEXT_TABLE_PATH,
+                    READING_AID_WORD_TABLE_PATH,
                 ),
             ).singleton(),
             readingAidPinyinReadingFinder: asFunction(
                 (c: AppCradle) => new ReadingAidZhReadingFinder(
                     c.readingAidDictionaryRepository,
                     c.readingAidZhWordMatcher,
+                    c.readingAidZhVariantMapper,
+                    c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
-                    READING_AID_PINYIN_TABLE_PATH,
+                    READING_AID_PINYIN_TABLE_PATHS,
+                    [],
+                    null,
+                    null,
                 ),
             ).singleton(),
-            readingAidZhWordMatcher: asFunction(
-                () => new ReadingAidZhWordMatcher(),
+            readingAidZhVariantMapper: asFunction(
+                () => new ReadingAidZhVariantMapper(),
+            ).singleton(),
+            readingAidZhWordMatcher: asFunction((c: AppCradle) => new ReadingAidZhWordMatcher(
+                c.readingAidZhVariantMapper,
+            )).singleton(),
+            readingAidZhContextRule: asFunction(
+                () => new ReadingAidZhContextRule(),
             ).singleton(),
             readingAidToneSandhiRule: asFunction(
                 () => new ReadingAidToneSandhiRule(),
@@ -613,6 +640,7 @@ export class AppContainer {
         const foliateBlobDataSource = container.resolve('foliateBlobDataSource');
         foliateBlobDataSource.install();
         foliateBlobDataSource.installIframeSrcdocPolyfill();
+        container.resolve('foliateTrailingBlankPageDataSource').install();
 
         // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.

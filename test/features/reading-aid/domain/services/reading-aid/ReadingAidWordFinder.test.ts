@@ -54,7 +54,7 @@ describe('ReadingAidWordFinder', () => {
             const word = buildReadingAidWordFinder().findChineseWord(finder, 'a行', 0);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, 0, 1, 'a', '', [''], [],
+                ReadingAidLookupLanguageEnum.Zh, 0, 1, 'a', '', [''], [], [], [],
             ));
         });
 
@@ -62,7 +62,7 @@ describe('ReadingAidWordFinder', () => {
             const word = buildReadingAidWordFinder().findChineseWord(buildReadingAidPinyinReadingFinder(), '行a', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, 1, 1, 'a', '', [], [],
+                ReadingAidLookupLanguageEnum.Zh, 1, 1, 'a', '', [], [], [], [],
             ));
         });
 
@@ -90,6 +90,8 @@ describe('ReadingAidWordFinder', () => {
             expect(word?.start).toBe(0);
             expect(word?.length).toBe(2);
             expect(word?.surface).toBe('漢字');
+            expect(word?.standardForms).toEqual([]);
+            expect(word?.interchangeForms).toEqual([]);
         });
 
         it('a tap finds the token it falls in: the end of one token is the start of the next', async () => {

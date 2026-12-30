@@ -38,8 +38,8 @@ export class BookOpenService {
 
     /**
      * Tells Flutter why the section the active view just showed is blank,
-     * when the book's loader refused its document. Called on every `load` of
-     * the active view — a section it loaded itself, or one a preload slot
+     * when its document was refused or could not be reached. Called on every
+     * `load` of the active view — a section it loaded itself, or one a preload slot
      * loaded and the coordinator promoted, replaying the slot's `load` — so
      * the notice comes when the blank section comes on screen, never while
      * it only sits preloaded.

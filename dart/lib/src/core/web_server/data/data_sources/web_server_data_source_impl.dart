@@ -25,6 +25,10 @@ class WebServerDataSourceImpl implements WebServerDataSource {
   final Map<WebServerAddressEnum, HttpServer> _servers =
       <WebServerAddressEnum, HttpServer>{};
 
+  /// What each running server answers with, kept for [restart].
+  final Map<WebServerAddressEnum, Handler> _handlers =
+      <WebServerAddressEnum, Handler>{};
+
   /// Serves [routes] with no request logging: a request URL can carry a name
   /// from inside a user's book in its query, and shelf's `logRequests` prints
   /// every URL whole.
@@ -37,11 +41,9 @@ class WebServerDataSourceImpl implements WebServerDataSource {
     >
     routes,
   ) async {
-    _servers[server] = await _serve(
-      buildHandlerOf(routes),
-      server.host,
-      server.port,
-    );
+    final Handler handler = buildHandlerOf(routes);
+    _servers[server] = await _serve(handler, server.host, server.port);
+    _handlers[server] = handler;
     LogSystem.info('Shelf io: Server started on port ${server.port}.');
   }
 
@@ -73,7 +75,19 @@ class WebServerDataSourceImpl implements WebServerDataSource {
   }
 
   @override
+  Future<void> restart(WebServerAddressEnum server) async {
+    final Handler? handler = _handlers[server];
+    if (handler == null) {
+      return;
+    }
+    await _servers.remove(server)?.close();
+    _servers[server] = await _serve(handler, server.host, server.port);
+    LogSystem.info('Shelf io: Server restarted on port ${server.port}.');
+  }
+
+  @override
   Future<void> stop(WebServerAddressEnum server) async {
+    _handlers.remove(server);
     if (_servers.containsKey(server)) {
       await _servers[server]?.close();
       _servers.remove(server);

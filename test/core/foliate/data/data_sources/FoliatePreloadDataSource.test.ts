@@ -1,3 +1,4 @@
+import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
 import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 // chapter preload — `FoliatePreloadDataSource` test coverage.
@@ -87,7 +88,7 @@ let createdViews: MockView[] = [];
  * each `openBookAsync()` builds a new foliate `EPUB`.
  */
 function preloadBook(): MockBook {
-    return new MockBook([]);
+    return new MockBook(Array.from({ length: 10 }, () => new MockSection()));
 }
 
 function buildMockRenderer(): MockRenderer {
@@ -113,7 +114,7 @@ describe('FoliatePreloadDataSource', () => {
         createdViews = [];
         container = document.createElement('div');
         document.body.appendChild(container);
-        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()));
+        coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()), new FoliateBookEntryDataSource());
     });
 
     afterEach(() => {
@@ -359,6 +360,58 @@ describe('FoliatePreloadDataSource', () => {
     });
 
     // ── Slot disposal — close before remove ─────────────────────────────
+
+    describe('a preloaded section that could not be reached', () => {
+        class PreloadedSection {
+            constructor(readonly id: string) {}
+        }
+
+        /** Preloads section 1 after section 0, the entry loader saying that only [unreachableName] was unreachable. */
+        async function preloadNextAsync(unreachableName: string): Promise<{ next: MockView; book: MockBook }> {
+            const sections = [new PreloadedSection('c0.xhtml'), new PreloadedSection('c1.xhtml'), new PreloadedSection('c2.xhtml')];
+            const book = new MockBook(sections as unknown as MockSection[]);
+            const bookEntryLoader = new FoliateBookEntryDataSource();
+            jest.spyOn(bookEntryLoader, 'hasUnreachableSection')
+                .mockImplementation((asked, name) => asked === book as never && name === unreachableName);
+            createdViews = [];
+            coordinator = new FoliatePreloadDataSource(container, new FoliateStaleColumnizeDataSource(), new FoliateFixedLayoutDataSource(new FoliateSectionHrefDataSource()), bookEntryLoader);
+            createdViews[0].book = book;
+            const next = createdViews[2];
+            next.renderer = buildMockRenderer();
+            // A fixed-layout spread holds two sections.
+            next.renderer.getContents.mockReturnValue([new FakeLoadedContent(document, 1), new FakeLoadedContent(document, 2)]);
+            coordinator.setBookOpener(async () => book as never);
+            await coordinator.startPreloadNextAsync(0);
+            return { next, book };
+        }
+
+        beforeEach(() => {
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        });
+
+        afterEach(() => {
+            jest.mocked(console.warn).mockRestore();
+        });
+
+        it.each(['c1.xhtml', 'c2.xhtml'])('is not kept as a blank page: %s', async (name) => {
+            const { next } = await preloadNextAsync(name);
+
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Idle);
+            expect(next.close).toHaveBeenCalledTimes(1);
+            expect(next.isConnected).toBe(false);
+            expect(console.warn).toHaveBeenCalledWith('[Preload] failed', expect.objectContaining({
+                name: 'FoliateSectionUnreachableError',
+                message: 'The section could not be reached',
+            }));
+        });
+
+        it('leaves a slot alone when another section is the one that could not be reached', async () => {
+            const { next } = await preloadNextAsync('c0.xhtml');
+
+            expect(readNextSlotState(coordinator)).toBe(FoliateSlotStateEnum.Ready);
+            expect(next.isConnected).toBe(true);
+        });
+    });
 
     describe('slot disposal closes a laid-out view BEFORE removing it from DOM', () => {
         it('a slot invalidated by `notifyActiveSectionChanged` '

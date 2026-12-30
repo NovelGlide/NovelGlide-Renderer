@@ -1,3 +1,5 @@
+import { Paginator } from '@foliate/paginator.js';
+import { FoliateTrailingBlankPageDataSource } from '@src/core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
 import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
 import { FakeResizeObserver } from '../support/FakeResizeObserver';
 import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
@@ -10,7 +12,8 @@ import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
  * turns the paginator's own swipe off wherever the finger lands (gotcha #45),
  * `no-selection-turn`, which keeps the page still under a selection dragged past
  * its end or start (gotcha #46), and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
- * (gotcha #25).
+ * (gotcha #25). Also that foliate's own moves go by the page count and the
+ * anchors we wrap from our side (gotcha #51).
  *
  * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
  * gives each frame a blank page, `Range` measures as an empty box, and the
@@ -62,7 +65,8 @@ class TestBook {
 /** The fork's `Paginator` as these tests drive it. */
 interface PaginatorElement extends HTMLElement {
     open(book: TestBook): void;
-    goTo(target: { index: number }): Promise<void>;
+    goTo(target: { index: number; anchor?: (doc: Document) => unknown }): Promise<void>;
+    readonly page: number;
     render(): void;
     setStyles(styles: string): void;
     getContents(): Array<{ doc: Document; index: number }>;
@@ -333,6 +337,62 @@ describe('the foliate fork\'s Paginator', () => {
             await paginator[turn]();
 
             expect(relocated).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('[#51] a section that ends in a blank page', () => {
+        const pageSize = 100;
+        let nativePages: PropertyDescriptor;
+        let nativeScrollToAnchor: typeof Paginator.prototype.scrollToAnchor;
+
+        /** Gives [element] one box from [start] to [end] px along the pages. */
+        function place(element: Element, start: number, end: number): void {
+            element.getClientRects = () => [new DOMRect(start, 0, end - start, end - start)] as unknown as DOMRectList;
+        }
+
+        beforeEach(async () => {
+            const { prototype } = Paginator;
+            nativePages = Object.getOwnPropertyDescriptor(prototype, 'pages')!;
+            nativeScrollToAnchor = prototype.scrollToAnchor;
+            new FoliateTrailingBlankPageDataSource().install();
+            await paginator.goTo({ index: 0 });
+            const [{ doc }] = paginator.getContents();
+            doc.body.innerHTML = '<div><img></div><a></a>';
+            // The picture's box reaches onto page 2, where only an empty anchor stands.
+            place(doc.querySelector('div')!, 0, 150);
+            place(doc.querySelector('img')!, 0, 90);
+            place(doc.querySelector('a')!, 110, 110);
+            jest.spyOn(doc.defaultView!, 'getComputedStyle').mockReturnValue({
+                content: 'none',
+                backgroundImage: 'none',
+                backgroundColor: 'rgba(0, 0, 0, 0)',
+                boxShadow: 'none',
+                outlineStyle: 'none',
+            } as CSSStyleDeclaration);
+            Object.defineProperty(paginator, 'size', { value: pageSize });
+            Object.defineProperty(paginator, 'viewSize', { value: 4 * pageSize });
+        });
+
+        afterEach(() => {
+            Object.defineProperty(Paginator.prototype, 'pages', nativePages);
+            Paginator.prototype.scrollToAnchor = nativeScrollToAnchor;
+        });
+
+        it.each<[string, (doc: Document) => unknown]>([
+            ['its end', () => 1],
+            ['an anchor on the blank page', (doc) => doc.querySelector('a')],
+        ])('is gone to on the page before it, for %s', async (_label, anchor) => {
+            await paginator.goTo({ index: 0, anchor });
+
+            expect(paginator.page).toBe(1);
+        });
+
+        it('is turned past to the next section', async () => {
+            await paginator.goTo({ index: 0, anchor: () => 0 });
+
+            await paginator.next();
+
+            expect(paginator.getContents()[0].index).toBe(1);
         });
     });
 

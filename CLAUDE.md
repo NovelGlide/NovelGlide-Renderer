@@ -64,11 +64,26 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
-- The two Chinese reading maps under `data/reading-map/` are committed inputs.
-  They are generated outside this repo and never by `npm run build`. Webpack
+- `data/reading-map/taiwan_context_rules.txt` says when a word of the zhuyin map
+  is read another way because of the text around it (換行 is ㄏㄤˊ). It is
+  written by hand here, its header explains the columns, and no code names a
+  character: a wrong reading in context is a line there, not a branch in
+  `ReadingAidZhContextRule`.
+- The two Chinese reading maps and the variant-character map (異體字 → 正字, for
+  zhuyin and lookup in Traditional books) under `data/reading-map/` are
+  committed inputs. 教育部's two allow no edits, so what the three lack is in
+  three files beside them (`*_extra_*.txt`: rare characters, more variants),
+  read after them. A missing pair goes in the generator of those; only one of a
+  character that is a word of its own too (于, 鈔) goes in
+  `ReadingAidZhVariantMapper`. They are generated outside this repo and never by `npm run build`. Webpack
   copies them, their notices and the kuromoji dictionary to `dist/dict/`,
   fetched lazily only for CJK books. Each keeps its own licence (see
   `NOTICE.md`).
+- `taiwan_word_readings.txt` holds the words the zhuyin map lacks and can read
+  another way than the dictionary (嘮嘮叨叨). The dictionary's reading wins over
+  the map and the context rules. It changes readings only, never how the text is
+  cut into words. It is generated from the map and the rules, so generate it
+  again (NovelGlide-CDN, `build_taiwan_word_readings.mjs`) when either changes.
 
 ## Hard constraints
 
@@ -81,6 +96,10 @@ code cannot tell you. Other docs:
   foliate-js"). Never edit it in `node_modules/`. Its tests are in
   `test/foliate-js/`. What works around the browser rather than foliate stays
   in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
+  Two foliate behaviours are changed from our side too, because a wrap of
+  public members is enough and the fork stays closer to upstream: the page
+  count (`FoliateTrailingBlankPageDataSource.ts`, #51) and a section whose load
+  rejects (`FoliateBookEntryDataSource.ts`, #33).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
   through `TextMarkService` (§Marks over the text, `docs/text-marks.md`) instead.
@@ -293,4 +312,5 @@ the next number here and there, and delete both for code that's gone.
 48. A page is photographed only while it is on screen
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
-51. A table or a formula wider than the page is shrunk by its styles, right after the first layout
+51. foliate counts a blank page after a box taller than the page
+52. A table or a formula wider than the page is shrunk by its styles, right after the first layout

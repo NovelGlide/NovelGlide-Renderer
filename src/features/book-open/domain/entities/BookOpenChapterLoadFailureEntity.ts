@@ -1,6 +1,6 @@
 import type { FoliateChapterLoadFailureCauseEnum } from '../../../../core/foliate/domain/entities/FoliateChapterLoadFailureCauseEnum';
 
-/** A section the active view showed blank, and the cause its document was refused with. */
+/** A section the active view showed blank, and why it failed to load. */
 export class BookOpenChapterLoadFailureEntity {
     constructor(
         readonly sectionName: string,

@@ -4,7 +4,7 @@ import type { LookupSentenceDto } from './LookupSentenceDto';
 
 /**
  * `onWordTapped {surface, cfi, lang, reading, readingPerChar, runs, rect,
- * compound, wordsBefore, wordsAfter, sentence}`: the
+ * compound, wordsBefore, wordsAfter, sentence, standardForms, interchangeForms}`: the
  * word a tap fell in. [surface] is the word to look up, [cfi] its position,
  * [lang] the language it is looked up in, [reading] its whole-word reading,
  * [readingPerChar] the reading of each of its characters, [runs] the surface
@@ -13,8 +13,11 @@ import type { LookupSentenceDto } from './LookupSentenceDto';
  * part belongs to (`''` when none) and [wordsBefore] / [wordsAfter] are up
  * to four words of its sentence on each side, for phrases; empty for
  * Chinese and Japanese. [sentence] is the sentence the word is in, for the
- * host to keep with a word the reader saves; null when it can't be told. Only
- * the word and its sentence, which the reader sees beside the popover.
+ * host to keep with a word the reader saves; null when it can't be told.
+ * [standardForms] are the spellings to look a Chinese word with variant
+ * characters up by, and [interchangeForms] the characters it also stands for;
+ * `[]` when there is none. Only the word and its sentence are book text, which
+ * the reader sees beside the popover.
  */
 export class LookupWordTappedDto {
     constructor(
@@ -29,5 +32,7 @@ export class LookupWordTappedDto {
         readonly wordsBefore: readonly string[],
         readonly wordsAfter: readonly string[],
         readonly sentence: LookupSentenceDto | null,
+        readonly standardForms: readonly string[],
+        readonly interchangeForms: readonly string[],
     ) {}
 }

@@ -39,6 +39,8 @@ class LookupWordTappedEntity extends Equatable {
     this.wordsBefore = const <String>[],
     this.wordsAfter = const <String>[],
     this.sentence,
+    this.standardForms = const <String>[],
+    this.interchangeForms = const <String>[],
   });
 
   /// The resolved lookup surface (ja: dictionary form; zh: tapped char).
@@ -79,6 +81,15 @@ class LookupWordTappedEntity extends Equatable {
   /// null when it can't be told, such as for a tap on a reading.
   final LookupWordSentenceEntity? sentence;
 
+  /// The spellings in standard characters (正字) to look a Chinese [surface]
+  /// up by when the book prints it with variant ones (什麽: 什麼; 机: 几, 機),
+  /// each as long as [surface]; empty when [surface] is looked up as it is.
+  final List<String> standardForms;
+
+  /// The characters a Chinese [surface] also stands for besides its own
+  /// meanings (鈔: 抄); empty when none.
+  final List<String> interchangeForms;
+
   @override
   List<Object?> get props => <Object?>[
     surface,
@@ -92,5 +103,7 @@ class LookupWordTappedEntity extends Equatable {
     wordsBefore,
     wordsAfter,
     sentence,
+    standardForms,
+    interchangeForms,
   ];
 }

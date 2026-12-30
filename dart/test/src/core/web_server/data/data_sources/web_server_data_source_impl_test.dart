@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -213,6 +214,116 @@ void main() {
         ),
         hasLength(1),
       );
+    });
+  });
+
+  group('WebServerDataSourceImpl.restart', () {
+    const WebServerAddressEnum server = WebServerAddressEnum.reader;
+    late LogCapture logs;
+    late HttpClient client;
+    late List<HttpServer> binds;
+    late WebServerDataSourceImpl source;
+
+    setUp(() {
+      logs = LogCapture()..start();
+      client = HttpClient();
+      binds = <HttpServer>[];
+      // The first bind gets a port the system picks, and later ones that same
+      // port, as the fixed one the server names would.
+      int boundPort = 0;
+      source = WebServerDataSourceImpl(
+        serve: (Handler handler, Object address, int _) async {
+          final HttpServer bound = await shelf_io.serve(
+            handler,
+            address,
+            boundPort,
+          );
+          boundPort = bound.port;
+          binds.add(bound);
+          return bound;
+        },
+      );
+    });
+
+    tearDown(() async {
+      client.close(force: true);
+      await source.stop(server);
+      logs.stop();
+    });
+
+    Future<int> startAnswering() async {
+      await source.start(server, <
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/a': (WebServerRequestEntity _) async =>
+            const WebServerResponseEntity(body: 'hello'),
+      });
+      return binds.single.port;
+    }
+
+    Future<String> get(int port) async {
+      final HttpClientRequest request = await client.get(
+        server.host,
+        port,
+        '/token/a',
+      );
+      return utf8.decodeStream(await request.close());
+    }
+
+    test('answers by the same routes on the same port after its socket was '
+        'taken away', () async {
+      final int port = await startAnswering();
+      await binds.single.close(force: true);
+      await expectLater(get(port), throwsA(isA<SocketException>()));
+
+      await source.restart(server);
+
+      expect(await get(port), 'hello');
+    });
+
+    test('binds a server that still answers again', () async {
+      final int port = await startAnswering();
+      expect(await get(port), 'hello');
+
+      await source.restart(server);
+
+      expect(binds, hasLength(2));
+      expect(await get(port), 'hello');
+    });
+
+    test('lets a request already being answered finish', () async {
+      final Completer<void> asked = Completer<void>();
+      final Completer<WebServerResponseEntity> answer =
+          Completer<WebServerResponseEntity>();
+      await source.start(server, <
+        String,
+        Future<WebServerResponseEntity> Function(WebServerRequestEntity)
+      >{
+        'token/a': (WebServerRequestEntity _) {
+          asked.complete();
+          return answer.future;
+        },
+      });
+      final Future<String> body = get(binds.single.port);
+      await asked.future;
+
+      await source.restart(server);
+      answer.complete(const WebServerResponseEntity(body: 'late'));
+
+      expect(await body, 'late');
+    });
+
+    test('binds nothing for a server that never started or has '
+        'stopped', () async {
+      await source.restart(server);
+      expect(binds, isEmpty);
+
+      await startAnswering();
+      await source.stop(server);
+      await source.restart(server);
+
+      expect(binds, hasLength(1));
     });
   });
 

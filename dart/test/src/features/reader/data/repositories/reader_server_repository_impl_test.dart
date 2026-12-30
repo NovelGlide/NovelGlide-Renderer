@@ -183,13 +183,23 @@ void main() {
                     as List<dynamic>)
                 .cast<String>();
 
-        // The 2 Chinese reading-map files (must match _readingMapFiles).
+        // The 8 Chinese reading-data files (must match _readingMapFiles).
         // zhuyin_reading_map = 大陸 numbered-pinyin; taiwan_reading_map = 台灣 注音.
-        // Both are served unconditionally so the renderer can lazy-fetch either
+        // taiwan_variant_map = 異體字 → 正字.
+        // taiwan_context_rules = the 注音 of polyphones by the text around them.
+        // The extra ones = the characters the maps lack.
+        // taiwan_word_readings = the words the 台灣 map would read another way.
+        // All are served unconditionally so the renderer can lazy-fetch any
         // depending on the active reading mode (fix for the taiwan-map regression).
         const List<String> readingMapFiles = <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
+          'taiwan_variant_map.txt',
+          'taiwan_context_rules.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
+          'taiwan_word_readings.txt',
         ];
 
         // The 12 reading-aid dictionary files (must match _readingAidDictFiles).
@@ -216,7 +226,7 @@ void main() {
           for (final String f in formulaFontFiles) '$token/formula/fonts/$f.js',
         };
 
-        // Mutation pin: removing either reading-map entry from _readingMapFiles
+        // Mutation pin: removing any reading-map entry from _readingMapFiles
         // makes this test go red.
         expect(
           capturedRoutes.keys.toSet(),
@@ -483,11 +493,17 @@ void main() {
         expect(response.status, HttpStatus.serviceUnavailable);
       });
 
-      test('the two reading-map routes each serve the real bundled text file '
+      test('the eight reading-map routes each serve the real bundled text file '
           'as UTF-8 plain text', () async {
         for (final String fileName in <String>[
           'zhuyin_reading_map.txt',
           'taiwan_reading_map.txt',
+          'taiwan_variant_map.txt',
+          'taiwan_context_rules.txt',
+          'taiwan_extra_reading_map.txt',
+          'taiwan_extra_variant_map.txt',
+          'pinyin_extra_reading_map.txt',
+          'taiwan_word_readings.txt',
         ]) {
           final WebServerResponseEntity response =
               await capturedRoutes['$token/dict/$fileName']!(
