@@ -13,7 +13,7 @@ import type { ReadingAidService } from '@src/features/reading-aid/domain/service
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeStyle, layOut, tearDownLayout } from '../../../../support/FakeLayout';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { FakeReadingDictionaries, PINYIN_TABLE_PATH, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
@@ -28,8 +28,8 @@ describe('ReadingAidService — text the book gives a reading of its own', () =>
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth').mockReturnValue(NaN);
         dictionaries.install();
         dictionaries.serveKuromoji((text) => [new ReadingAidKuromojiTokenEntity(text, text, 'カナ')]);
-        dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
-        dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
     });
 
     afterEach(() => {

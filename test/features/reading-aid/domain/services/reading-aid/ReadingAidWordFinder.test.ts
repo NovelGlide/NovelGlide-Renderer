@@ -78,6 +78,14 @@ describe('ReadingAidWordFinder', () => {
     });
 
     describe('findJapaneseWord', () => {
+        it('with no dictionary, the tapped character alone, with no reading at all', () => {
+            const word = buildReadingAidWordFinder().findJapaneseWord(buildReadingAidFuriganaFinder(), '漢字', 1);
+
+            expect(word).toEqual(new ReadingAidWordEntity(
+                ReadingAidLookupLanguageEnum.Ja, [new ReadingAidBookWordEntity(1, '字', [])], 0, '字', '', [], [], [], [],
+            ));
+        });
+
         it('kuromoji drops characters after consecutive surrogate pairs and can give a token the text does not hold: it is passed over, and the next token is the one found', async () => {
             const finder = await makeJapaneseFinder({
                 漢字: [

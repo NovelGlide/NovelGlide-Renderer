@@ -37,7 +37,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     document, the last page after a turn back into a section).
     `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
-    aid can be turned on after `loadDone` and fetches `dict/` from it.
+    aid can be turned on after `loadDone`, and a reading file can arrive
+    then; the page fetches it from `dict/` on it.
     iOS may take the listening socket of a suspended app away without telling it
     (Apple TN2277), so `WebServerRepositoryImpl` binds the server again, on the
     same port with the same routes, whenever the app comes back to the

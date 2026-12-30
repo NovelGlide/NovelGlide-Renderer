@@ -64,26 +64,23 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
-- `data/reading-map/taiwan_context_rules.txt` says when a word of the zhuyin map
-  is read another way because of the text around it (換行 is ㄏㄤˊ). It is
-  written by hand here, its header explains the columns, and no code names a
-  character: a wrong reading in context is a line there, not a branch in
-  `ReadingAidZhContextRule`.
-- The two Chinese reading maps and the variant-character map (異體字 → 正字, for
-  zhuyin and lookup in Traditional books) under `data/reading-map/` are
-  committed inputs. 教育部's two allow no edits, so what the three lack is in
-  three files beside them (`*_extra_*.txt`: rare characters, more variants),
-  read after them. A missing pair goes in the generator of those; only one of a
-  character that is a word of its own too (于, 鈔) goes in
-  `ReadingAidZhVariantMapper`. They are generated outside this repo and never by `npm run build`. Webpack
-  copies them, their notices and the kuromoji dictionary to `dist/dict/`,
-  fetched lazily only for CJK books. Each keeps its own licence (see
-  `NOTICE.md`).
-- `taiwan_word_readings.txt` holds the words the zhuyin map lacks and can read
-  another way than the dictionary (嘮嘮叨叨). The dictionary's reading wins over
-  the map and the context rules. It changes readings only, never how the text is
-  cut into words. It is generated from the map and the rules, so generate it
-  again (NovelGlide-CDN, `build_taiwan_word_readings.mjs`) when either changes.
+- The reading data is not in the build. NovelGlide-CDN makes one file per
+  notation (its README, "Reading files"), the host downloads it and serves it as
+  `dict/taiwan-zhuyin.json` / `dict/hanyu-pinyin.json`, or for Japanese the
+  `dict/*.dat.gz` files kuromoji asks for, out of the one archive; and
+  `setReadingData` tells the page it is there. Until then that notation draws
+  nothing, a tap finds one character, and no error is sent. A change to a file's
+  shape is a new format number in that repo; `ReadingAidZhReadingFileDto` reads
+  the Chinese one.
+- A wrong Chinese reading is fixed in NovelGlide-CDN, never here: a reading that
+  depends on the text around the word (換行 is ㄏㄤˊ) is a line of its
+  `taiwan_context_rules.txt`, and no code names a character. The exceptions
+  that are code are the variants that are words of their own too (于, 鈔), in
+  `ReadingAidZhVariantMapper`.
+- `test/fixtures/reading_map/` is a copy of that data for the tests only. Copy the
+  files over from a CDN build when a test needs the newer readings
+  (`test/fixtures/reading_context/sentences.txt` checks the context rules). Each
+  keeps its own licence (see `NOTICE.md`).
 
 ## Hard constraints
 

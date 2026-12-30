@@ -66,8 +66,7 @@ import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/re
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
-    READING_AID_WORD_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
+    READING_AID_PINYIN_FILE_PATH, READING_AID_ZHUYIN_FILE_PATH, ReadingAidZhReadingFinder,
 } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
@@ -470,7 +469,7 @@ export class AppContainer {
             readingAidFuriganaAligner: asFunction(
                 () => new ReadingAidFuriganaAligner(),
             ).singleton(),
-            // One class, two Finders: each loads its own table and reads its tone its own way.
+            // One class, two Finders: each loads its own file and reads its tone its own way.
             readingAidZhuyinReadingFinder: asFunction(
                 (c: AppCradle) => new ReadingAidZhReadingFinder(
                     c.readingAidDictionaryRepository,
@@ -479,10 +478,7 @@ export class AppContainer {
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidZhuyinToneReader,
-                    READING_AID_ZHUYIN_TABLE_PATHS,
-                    READING_AID_VARIANT_TABLE_PATHS,
-                    READING_AID_CONTEXT_TABLE_PATH,
-                    READING_AID_WORD_TABLE_PATH,
+                    READING_AID_ZHUYIN_FILE_PATH,
                 ),
             ).singleton(),
             readingAidPinyinReadingFinder: asFunction(
@@ -493,10 +489,7 @@ export class AppContainer {
                     c.readingAidZhContextRule,
                     c.readingAidToneSandhiRule,
                     c.readingAidPinyinToneReader,
-                    READING_AID_PINYIN_TABLE_PATHS,
-                    [],
-                    null,
-                    null,
+                    READING_AID_PINYIN_FILE_PATH,
                 ),
             ).singleton(),
             readingAidZhVariantMapper: asFunction(

@@ -35,7 +35,7 @@ import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLanguageReaderRepository } from '../../../../support/FakeLanguageReaderRepository';
 import {
-    FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, ZHUYIN_FINDER_PATHS, ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH,
 } from '../../../../support/FakeReadingDictionaries';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -73,7 +73,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(kuromoji.builder).mockReset();
     dictionaries.install();
-    dictionaries.clearTables();
+    dictionaries.clearFiles();
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
@@ -123,7 +123,7 @@ describe('ReadingAidService.isLookupCharacter: the characters a lookup can start
 
 describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     beforeEach(() => {
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, ZHUYIN_MAP);
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, ZHUYIN_MAP);
     });
 
     it('the tap falls in the longest word of the table: its start, length, surface '
@@ -163,24 +163,24 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     });
 
     it('a traditional book looks up in the 教育部 table, whose readings are given as stored', async () => {
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, '行\txing2\n');
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, '行\txing2\n');
         const readingAidService = makeReadingAidService('zh-Hant');
         readingAidService.reportBookScript(makeSection('故事'));
 
         const word = await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
         expect(word?.readingPerChar).toEqual(['xing2']);
     });
 
     it('a simplified book looks up in the CC-CEDICT table, whose readings are given as symbol pinyin', async () => {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '行\txing2\n');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '行\txing2\n');
         const readingAidService = makeReadingAidService('zh-Hans');
         readingAidService.reportBookScript(makeSection('故事'));
 
         const word = await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
         expect(word?.readingPerChar).toEqual(['xíng']);
     });
 
@@ -197,17 +197,17 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
 
         await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
     it('a bare-zh book whose section has a simplified-only character looks up in the CC-CEDICT table', async () => {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '行\txing2\n');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '行\txing2\n');
         const readingAidService = makeReadingAidService('zh');
         readingAidService.reportBookScript(makeSection('说得好'));
 
         await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
     });
 
     it('a table is downloaded once however many taps look in it, one after another or at once', async () => {
@@ -217,7 +217,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
         await Promise.all([readingAidService.findWordAtAsync('銀行', 1), readingAidService.findWordAtAsync('行', 0)]);
         await readingAidService.findWordAtAsync('銀行', 0);
 
-        expect(dictionaries.fetchedPaths).toEqual(ZHUYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
     it('a Chinese book builds no kuromoji dictionary', async () => {
@@ -227,13 +227,13 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     });
 
     it('with the aid off, a lookup downloads only the table its book needs, never the other', async () => {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '行\txing2\n');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '行\txing2\n');
         const readingAidService = makeReadingAidService('zh-Hans');
         readingAidService.reportBookScript(makeSection('故事'));
 
         await readingAidService.findWordAtAsync('行', 0);
 
-        expect(dictionaries.fetchedPaths).not.toContain(ZHUYIN_TABLE_PATH);
+        expect(dictionaries.fetchedPaths).not.toContain(ZHUYIN_FILE_PATH);
     });
 });
 
@@ -399,12 +399,12 @@ describe('ReadingAidService.findWordAtAsync: a kuromoji dictionary that cannot b
         ['throws at once', () => {
             throw new Error('unexpected');
         }],
-    ])('a builder that %s: no word, one error', async (_label, build) => {
+    ])('a builder that %s: the character alone, one error', async (_label, build) => {
         buildKuromojiAs(build);
 
         const word = await makeReadingAidService('ja').findWordAtAsync('漢字', 0);
 
-        expect(word).toBeNull();
+        expect(word?.surface).toBe('漢');
         expect(countErrors()).toBe(1);
     });
 

@@ -123,6 +123,7 @@ export class LookupService implements LookupTapListener {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
         this._lookupHostRepository.listenLookupHighlightExtent(this._setHighlightExtent.bind(this));
+        this._lookupHostRepository.listenLookUpAgain(this._lookUpMarkedWordAgain.bind(this));
     }
 
     /**
@@ -140,8 +141,7 @@ export class LookupService implements LookupTapListener {
     setEnabled(isEnabled: boolean): void {
         this._isEnabled = isEnabled;
         if (!isEnabled) {
-            this._tapController?.abort();
-            this._isPressAwaitingWord = false;
+            this._dropAwaitedWord();
         }
     }
 
@@ -178,8 +178,7 @@ export class LookupService implements LookupTapListener {
         // WebView sees the touch even when the catcher wins
         // (flutter/flutter#179916).
         if (this._isTapStartedWithLookupOpen) {
-            this._isLookupOpen = false;
-            this._clearHighlight();
+            this._closeLookup();
             this._lookupHostRepository.sendLookupDismissRequested();
             return;
         }
@@ -212,6 +211,17 @@ export class LookupService implements LookupTapListener {
             return;
         }
         this._startLookupAt(tap.doc, point);
+    }
+
+    /**
+     * The `lookUpAgain` route: the reading file landed while the popover of the
+     * marked word waited for it, so the tapped character is looked up again, now
+     * as the word it is in. Nothing once the popover closed.
+     */
+    private _lookUpMarkedWordAgain(): void {
+        if (this._markedWord !== null) {
+            this._startLookupAt(this._markedWord.doc, this._markedWord.point);
+        }
     }
 
     private _startLookupAt(doc: Document, point: LookupTextPointEntity): void {
@@ -476,10 +486,24 @@ export class LookupService implements LookupTapListener {
         this._lookupHostRepository.sendReadingAidError();
     }
 
-    /** The `clearLookupHighlight` route: Flutter dismissed the popover. */
+    /**
+     * The popover closed: Flutter dismissed it (the `clearLookupHighlight`
+     * route), or a tap did. A word still being looked up again is dropped, or
+     * its answer would open the popover once more. With no popover open the
+     * route comes late, and the word being found is a newer tap's: it goes on.
+     */
     private _closeLookup(): void {
+        if (this._isLookupOpen) {
+            this._dropAwaitedWord();
+        }
         this._isLookupOpen = false;
         this._clearHighlight();
+    }
+
+    /** Drops the word still being found, so no popover opens for it. */
+    private _dropAwaitedWord(): void {
+        this._tapController?.abort();
+        this._isPressAwaitingWord = false;
     }
 
     /**

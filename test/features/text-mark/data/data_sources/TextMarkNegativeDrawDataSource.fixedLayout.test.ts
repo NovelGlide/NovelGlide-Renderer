@@ -9,7 +9,7 @@ import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterCha
 import { buildTextMarkNegativeDrawDataSource } from '../../../../support/TextMarkParts';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
-import { FakeReadingDictionaries, ZHUYIN_TABLE_PATH } from '../../../../support/FakeReadingDictionaries';
+import { FakeReadingDictionaries, ZHUYIN_FILE_PATH } from '../../../../support/FakeReadingDictionaries';
 import { buildTextNode, layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
 import { NEGATIVE_MARK_OUTSET_PX as OUTSET, readNegativeShapes } from '../../../../support/NegativeDrawing';
 
@@ -87,7 +87,7 @@ describe('the read-aloud mark and the zhuyin of the reading aid', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         dictionaries.install();
-        dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄗˋ');
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
     });
 
     afterEach(() => {

@@ -1,7 +1,7 @@
 import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import {
-    CONTEXT_TABLE_PATH, FakeReadingDictionaries, PINYIN_TABLE_PATH, WORD_TABLE_PATH, ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH,
 } from './FakeReadingDictionaries';
 import { buildReadingAidPinyinReadingFinder, buildReadingAidZhuyinReadingFinder } from './ReadingAidParts';
 
@@ -32,13 +32,11 @@ async function loadServedAsync(
     finder: ReadingAidZhReadingFinder,
     path: string,
     mapText: string,
-    contextRulesText = '',
-    wordReadingsText = '',
+    contextRules = '',
+    wordReadings = '',
 ): Promise<void> {
     const dictionaries = new FakeReadingDictionaries();
-    dictionaries.serveTable(path, mapText);
-    dictionaries.serveTable(CONTEXT_TABLE_PATH, contextRulesText);
-    dictionaries.serveTable(WORD_TABLE_PATH, wordReadingsText);
+    dictionaries.serveReadings(path, mapText, { contextRules, wordReadings });
     dictionaries.install();
     try {
         await loadFinderAsync(finder);
@@ -57,14 +55,14 @@ export async function makeZhuyinFinder(
     wordReadingsText = '',
 ): Promise<ReadingAidZhReadingFinder> {
     const finder = buildReadingAidZhuyinReadingFinder();
-    await loadServedAsync(finder, ZHUYIN_TABLE_PATH, mapText, contextRulesText, wordReadingsText);
+    await loadServedAsync(finder, ZHUYIN_FILE_PATH, mapText, contextRulesText, wordReadingsText);
     return finder;
 }
 
 /** A pinyin Finder that has loaded [mapText] as the CC-CEDICT table. */
 export async function makePinyinFinder(mapText: string): Promise<ReadingAidZhReadingFinder> {
     const finder = buildReadingAidPinyinReadingFinder();
-    await loadServedAsync(finder, PINYIN_TABLE_PATH, mapText);
+    await loadServedAsync(finder, PINYIN_FILE_PATH, mapText);
     return finder;
 }
 

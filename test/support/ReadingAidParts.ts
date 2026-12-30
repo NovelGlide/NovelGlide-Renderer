@@ -4,7 +4,9 @@ import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/da
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
+import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import type { ReadingAidDictionaryRepository } from '@src/features/reading-aid/domain/repositories/ReadingAidDictionaryRepository';
+import type { ReadingAidHostRepository } from '@src/features/reading-aid/domain/repositories/ReadingAidHostRepository';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReadingAidFuriganaAligner } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
@@ -13,8 +15,7 @@ import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/ser
 import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidWordFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import {
-    READING_AID_CONTEXT_TABLE_PATH, READING_AID_PINYIN_TABLE_PATHS, READING_AID_VARIANT_TABLE_PATHS,
-    READING_AID_WORD_TABLE_PATH, READING_AID_ZHUYIN_TABLE_PATHS, ReadingAidZhReadingFinder,
+    READING_AID_PINYIN_FILE_PATH, READING_AID_ZHUYIN_FILE_PATH, ReadingAidZhReadingFinder,
 } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidZhContextRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhContextRule';
 import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhVariantMapper';
@@ -51,10 +52,7 @@ export function buildReadingAidZhuyinReadingFinder(
         new ReadingAidZhContextRule(),
         new ReadingAidToneSandhiRule(),
         new ReadingAidZhuyinToneReader(),
-        READING_AID_ZHUYIN_TABLE_PATHS,
-        READING_AID_VARIANT_TABLE_PATHS,
-        READING_AID_CONTEXT_TABLE_PATH,
-        READING_AID_WORD_TABLE_PATH,
+        READING_AID_ZHUYIN_FILE_PATH,
     );
 }
 
@@ -70,10 +68,7 @@ export function buildReadingAidPinyinReadingFinder(
         new ReadingAidZhContextRule(),
         new ReadingAidToneSandhiRule(),
         new ReadingAidPinyinToneReader(),
-        READING_AID_PINYIN_TABLE_PATHS,
-        [],
-        null,
-        null,
+        READING_AID_PINYIN_FILE_PATH,
     );
 }
 
@@ -89,20 +84,32 @@ export function buildReadingAidWordFinder(): ReadingAidWordFinder {
     return new ReadingAidWordFinder(new ReadingAidFuriganaAligner());
 }
 
+/** The host of a reader who has every reading file when the book opens. */
+class ReadingFilesHostRepository extends ReadingAidHostRepositoryImpl {
+    listenReadingData(onNotation: (notation: ReadingAidNotationEnum) => void): void {
+        super.listenReadingData(onNotation);
+        onNotation(ReadingAidNotationEnum.Zhuyin);
+        onNotation(ReadingAidNotationEnum.Pinyin);
+        onNotation(ReadingAidNotationEnum.Furigana);
+    }
+}
+
 /**
  * A real `ReadingAidService` over [foliateReaderRepository], listening on
  * [flutterChannelDataSource], with its own dictionaries (one repository its
- * three Finders share, as the container's), drawing and documents.
+ * three Finders share, as the container's), drawing and documents. The host has every reading file
+ * from the start, unless [hostRepository] says otherwise.
  */
 export function buildReadingAidService(
     foliateReaderRepository: FoliateReaderRepository,
     flutterChannelDataSource: FlutterChannelDataSource,
     bookTextDocumentRepository: BookTextDocumentRepository = buildBookTextDocumentRepository(),
+    hostRepository: ReadingAidHostRepository = new ReadingFilesHostRepository(flutterChannelDataSource),
 ): ReadingAidService {
     const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
     return new ReadingAidService(
         new ReadingAidDocumentRepositoryImpl(),
-        new ReadingAidHostRepositoryImpl(flutterChannelDataSource),
+        hostRepository,
         foliateReaderRepository,
         buildReadingAidDrawingRepository(),
         bookTextDocumentRepository,

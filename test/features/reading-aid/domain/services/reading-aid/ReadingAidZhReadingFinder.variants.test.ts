@@ -9,9 +9,7 @@ import * as fs from 'fs';
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { ReadingAidReadingEntity } from '@src/features/reading-aid/domain/entities/ReadingAidReadingEntity';
 import {
-    CONTEXT_TABLE_PATH, EXTRA_PINYIN_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH, EXTRA_ZHUYIN_TABLE_PATH,
-    FakeReadingDictionaries, PINYIN_FINDER_PATHS, PINYIN_TABLE_PATH, VARIANT_TABLE_PATH, WORD_TABLE_PATH,
-    ZHUYIN_TABLE_PATH,
+    FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH,
 } from '../../../../../support/FakeReadingDictionaries';
 import { listReadingsOf } from '../../../../../support/ReadingFinderFixtures';
 import {
@@ -19,8 +17,9 @@ import {
 } from '../../../../../support/ReadingAidParts';
 import { resolveRepoPath } from '../../../../../support/RepoPath';
 
-function readMap(name: string): string {
-    return fs.readFileSync(resolveRepoPath(`data/reading-map/${name}`), 'utf8');
+/** The maps [names] one after the other, as a reading file holds them: the last line of an entry counts. */
+function readMaps(...names: string[]): string {
+    return names.map((name) => fs.readFileSync(resolveRepoPath(`test/fixtures/reading_map/${name}`), 'utf8')).join('\n');
 }
 
 /** The spellings [finder] gives to look [word], a whole word of a text, up by. */
@@ -33,19 +32,24 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
 
     beforeEach(() => {
         dictionaries.install();
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
-        dictionaries.serveTable(VARIANT_TABLE_PATH, readMap('taiwan_variant_map.txt'));
-        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
-        dictionaries.serveTable(WORD_TABLE_PATH, readMap('taiwan_word_readings.txt'));
-        dictionaries.serveTable(PINYIN_TABLE_PATH, readMap('zhuyin_reading_map.txt'));
-        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, readMap('taiwan_extra_reading_map.txt'));
-        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, readMap('taiwan_extra_variant_map.txt'));
-        dictionaries.serveTable(EXTRA_PINYIN_TABLE_PATH, readMap('pinyin_extra_reading_map.txt'));
+        dictionaries.serveReadings(
+            ZHUYIN_FILE_PATH,
+            readMaps('taiwan_extra_reading_map.txt', 'taiwan_reading_map.txt'),
+            {
+                variants: readMaps('taiwan_extra_variant_map.txt', 'taiwan_variant_map.txt'),
+                contextRules: readMaps('taiwan_context_rules.txt'),
+                wordReadings: readMaps('taiwan_word_readings.txt'),
+            },
+        );
+        dictionaries.serveReadings(
+            PINYIN_FILE_PATH,
+            readMaps('pinyin_extra_reading_map.txt', 'zhuyin_reading_map.txt'),
+        );
     });
 
     afterEach(() => {
         dictionaries.restore();
-        dictionaries.clearTables();
+        dictionaries.clearFiles();
         dictionaries.fetchMock.mockClear();
         jest.restoreAllMocks();
     });
@@ -164,42 +168,20 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         });
     });
 
-    it('the tables beside the main one may fail to download: standard characters keep their readings', async () => {
-        dictionaries.clearTables();
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, readMap('taiwan_reading_map.txt'));
-        dictionaries.serveTable(CONTEXT_TABLE_PATH, readMap('taiwan_context_rules.txt'));
-        dictionaries.serveTable(WORD_TABLE_PATH, readMap('taiwan_word_readings.txt'));
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-        const finder = buildReadingAidZhuyinReadingFinder();
-
-        await finder.loadTableAsync();
-
-        expect(listReadingsOf(finder, '傻')).toEqual(['ㄕㄚˇ']);
-        expect(listReadingsOf(finder, '儍')).toEqual(['']);
-        expect(listStandardFormsOf(finder, '于是')).toEqual(['於是']);
-        expect(warn).not.toHaveBeenCalled();
-        expect(error.mock.calls).toEqual([EXTRA_ZHUYIN_TABLE_PATH, VARIANT_TABLE_PATH, EXTRA_VARIANT_TABLE_PATH].map(
-            (path) => [`[ReadingAidZhReadingFinder] load of ${path} failed; some characters have no reading`],
-        ));
-    });
-
     it('a lone variant names only the standard characters with a reading, or all when none has one', async () => {
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, '甲\tㄐㄧㄚˇ\n');
-        dictionaries.serveTable(VARIANT_TABLE_PATH, '丙\t甲\t乙\n丁\t乙\n');
-        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, '');
-        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, '');
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, '甲\tㄐㄧㄚˇ\n', { variants: '丙\t甲\t乙\n丁\t乙\n' });
         const finder = buildReadingAidZhuyinReadingFinder();
         await finder.loadTableAsync();
         expect(listStandardFormsOf(finder, '丙')).toEqual(['甲']);
         expect(listStandardFormsOf(finder, '丁')).toEqual(['乙']);
     });
 
-    it('the main table wins over the one that adds to it', async () => {
-        dictionaries.serveTable(ZHUYIN_TABLE_PATH, '甲\tㄐㄧㄚˇ\n');
-        dictionaries.serveTable(EXTRA_ZHUYIN_TABLE_PATH, '甲\tㄧ\n乙\tㄧˇ');
-        dictionaries.serveTable(VARIANT_TABLE_PATH, '丙\t甲\n');
-        dictionaries.serveTable(EXTRA_VARIANT_TABLE_PATH, '丙\t乙\n戊\t乙');
+    it('the last line of an entry counts, in the readings and in the variants', async () => {
+        dictionaries.serveReadings(
+            ZHUYIN_FILE_PATH,
+            '甲\tㄧ\n乙\tㄧˇ\n甲\tㄐㄧㄚˇ\n',
+            { variants: '丙\t乙\n戊\t乙\n丙\t甲\n' },
+        );
         const finder = buildReadingAidZhuyinReadingFinder();
         await finder.loadTableAsync();
         expect(listReadingsOf(finder, '甲乙丙戊')).toEqual(['ㄐㄧㄚˇ', 'ㄧˇ', 'ㄐㄧㄚˇ', 'ㄧˇ']);
@@ -221,15 +203,14 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         const finder = buildReadingAidPinyinReadingFinder();
         await finder.loadTableAsync();
 
-        expect(dictionaries.fetchedPaths).toEqual(PINYIN_FINDER_PATHS);
+        expect(dictionaries.fetchedPaths).toEqual([PINYIN_FILE_PATH]);
         expect(listReadingsOf(finder, '㐖')).toEqual(['xié']);
         expect(listStandardFormsOf(finder, '台')).toEqual([]);
         expect(finder.listInterchangeForms('鈔')).toEqual([]);
     });
 
     it('the pinyin Finder leaves 鈔 as it is also when its table has only 抄', async () => {
-        dictionaries.serveTable(PINYIN_TABLE_PATH, '抄\tchao1\n');
-        dictionaries.serveTable(EXTRA_PINYIN_TABLE_PATH, '');
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '抄\tchao1\n');
         const finder = buildReadingAidPinyinReadingFinder();
         await finder.loadTableAsync();
         expect(listReadingsOf(finder, '鈔')).toEqual(['']);

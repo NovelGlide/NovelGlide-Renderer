@@ -302,7 +302,7 @@ describe('ReadingAidLanguageResolver', () => {
         it('no variant character a traditional book may print makes a book that is only "zh" simplified', () => {
             const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage('zh') as never);
             const variants = fs
-                .readFileSync(resolveRepoPath('data/reading-map/taiwan_variant_map.txt'), 'utf8')
+                .readFileSync(resolveRepoPath('test/fixtures/reading_map/taiwan_variant_map.txt'), 'utf8')
                 .split('\n')
                 .filter((line) => line !== '' && !line.startsWith('#'))
                 .map((line) => line[0]);

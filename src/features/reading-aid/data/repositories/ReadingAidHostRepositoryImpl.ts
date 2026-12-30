@@ -1,8 +1,10 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
 import type { ReadingAidBookScriptEnum } from '../../domain/entities/ReadingAidBookScriptEnum';
+import type { ReadingAidNotationEnum } from '../../domain/entities/ReadingAidNotationEnum';
 import { ReadingAidSettingsEntity } from '../../domain/entities/ReadingAidSettingsEntity';
 import type { ReadingAidHostRepository } from '../../domain/repositories/ReadingAidHostRepository';
 import { ReadingAidBookScriptDto } from '../data_transfer_objects/ReadingAidBookScriptDto';
+import { ReadingAidDataDto } from '../data_transfer_objects/ReadingAidDataDto';
 import { ReadingAidSettingsDto } from '../data_transfer_objects/ReadingAidSettingsDto';
 
 /** The reading aid's routes on Flutter's channel. */
@@ -19,6 +21,14 @@ export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
                 settings.isToneSandhiOn,
             ));
         });
+    }
+
+    listenReadingData(onNotation: (notation: ReadingAidNotationEnum) => void): void {
+        this._flutterChannelDataSource.registerParsed(
+            'setReadingData',
+            (data) => ReadingAidDataDto.parse(data),
+            (message) => onNotation(message.notation),
+        );
     }
 
     sendBookScript(script: ReadingAidBookScriptEnum): void {

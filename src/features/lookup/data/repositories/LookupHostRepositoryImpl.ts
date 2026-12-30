@@ -40,6 +40,10 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
         );
     }
 
+    listenLookUpAgain(onLookUpAgain: () => void): void {
+        this._flutterChannelDataSource.register('lookUpAgain', () => onLookUpAgain());
+    }
+
     /**
      * The word, its readings and runs, the words beside it and its sentence are the only
      * EPUB-derived strings sent: text the reader sees in and beside the

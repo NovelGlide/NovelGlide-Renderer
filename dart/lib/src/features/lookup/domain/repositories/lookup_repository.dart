@@ -25,6 +25,12 @@ abstract class LookupRepository {
   /// dismissed).
   void clearLookupHighlight();
 
+  /// Looks the highlighted word up again, which [onWordTapped] then tells of.
+  /// For when the reading file of the book's notation arrived after the tap:
+  /// without it the tap finds one character, with it the word around it. Does
+  /// nothing when no word is highlighted.
+  void lookUpAgain();
+
   /// Emits when the user single-taps a CJK word, carrying the resolved
   /// lookup surface, CFI, book language, and anchor rect for the
   /// dictionary-lookup popover. A tap is distinct from a text selection
