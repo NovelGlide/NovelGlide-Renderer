@@ -88,10 +88,53 @@ describe('WideContentStyleDataSource', () => {
 
         expect(dataSource.isLimited(find('table'))).toBe(true);
         expect(dataSource.readRatio(find('table'))).toBe(1);
-        expect(readStyle('table', 'font-size')).toBe('20px !important');
-        expect(readStyle('#cell', 'padding-left')).toBe('8px !important');
+        expect(readStyle('table', 'font-size')).toBe('20px');
+        expect(readStyle('#cell', 'padding-left')).toBe('8px');
         expect(readStyle('table', 'min-inline-size')).toBe('0px !important');
+        expect(readStyle('#cell', 'min-inline-size')).toBe('0px !important');
         expect(readStyle('table', 'max-inline-size')).toBe('321px !important');
+    });
+
+    it('a shrunk table asked for at its own size has the book\'s text and white space again, still held', () => {
+        shrink(0.5);
+        shrink(1, 321);
+
+        expect(dataSource.readRatio(find('table'))).toBe(1);
+        expect(readStyle('table', 'font-size')).toBe('20px');
+        expect(readStyle('#cell', 'padding-left')).toBe('8px');
+        expect(readStyle('table', 'max-inline-size')).toBe('321px !important');
+    });
+
+    it('a narrowed table is shrunk from the sizes it has by then, and given back as the book wrote it', () => {
+        find('table').style.removeProperty('font-size');
+        const own = document.body.innerHTML;
+        shrink(1);
+        // jsdom hands no font size down.
+        const sheet = document.createElement('style');
+        sheet.textContent = '#around, table { font-size: 40px !important }';
+        document.head.append(sheet);
+        find('#around').style.fontSize = '40px';
+        expect(dataSource.readTextScale(find('table'))).toBe(1);
+
+        shrink(0.5);
+        expect(readStyle('table', 'font-size')).toBe('20px !important');
+        expect(dataSource.isOutdated(find('table'))).toBe(false);
+
+        dataSource.restore([find('table')]);
+        sheet.remove();
+        find('#around').style.fontSize = '16px';
+        // Any write has jsdom end the attribute with a semicolon.
+        expect(document.body.innerHTML.replace(/;"/g, '"')).toBe(own);
+    });
+
+    it('a narrowed table at the same text size is shrunk from the sizes read when it was narrowed', () => {
+        shrink(1);
+        const restore = jest.spyOn(dataSource, 'restore');
+
+        shrink(0.5);
+
+        expect(restore.mock.calls).toEqual([[[]]]);
+        expect(readStyle('table', 'font-size')).toBe('10px !important');
     });
 
     it('a table written across the page is kept on one page', () => {

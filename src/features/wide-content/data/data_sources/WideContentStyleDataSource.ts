@@ -14,6 +14,8 @@ const BOX_SIZES = [
     'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
     'margin-top', 'margin-right', 'margin-bottom', 'margin-left', MIN_INLINE_SIZE,
 ];
+/** What holds a table to the page: written at any ratio, a size only at one other than 1. */
+const LIMITS = new Set([MIN_INLINE_SIZE, MAX_INLINE_SIZE, TABLE_LAYOUT, BREAK_INSIDE]);
 /** The two halves of a table's `border-spacing`, which has no other names for them. */
 const TABLE_SIZES = ['-webkit-border-horizontal-spacing', '-webkit-border-vertical-spacing'];
 
@@ -27,7 +29,8 @@ const TABLE_SELECTOR = 'table';
  * elements: the widths the book asked for give way, so the table is no wider
  * than the page unless its text is, and every font size and white space in it
  * goes by one ratio, so it keeps its proportions. At a ratio of 1 only the
- * widths change. A drawn formula has nothing but its font size: its whole box
+ * widths change, and the sizes are the book's, so they follow the text around.
+ * A drawn formula has nothing but its font size: its whole box
  * is measured in it. No node is added (it would shift foliate's CFIs), and no `zoom`
  * or `transform` is used: the rectangles read from inside one don't match the
  * page, and every mark over the text is drawn from those.
@@ -55,13 +58,19 @@ export class WideContentStyleDataSource {
     readTextScale(content: Element): number {
         const state = this._shrunkStates.get(content);
         // The font size comes first in a text style.
-        return state === undefined
+        return state === undefined || state.ratio === 1
             ? 1
             : this._readFontSize(content.parentElement!) / parseFloat(state.parentTextStyle);
     }
 
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
+        // What was only held to the page followed the text around it since its sizes were read.
+        this.restore(shrinks
+            .filter(({ content, ratio }) => (
+                ratio !== 1 && this.readRatio(content) === 1 && this.isOutdated(content)
+            ))
+            .map(({ content }) => content));
         const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {
             styles: this._readOwnStyles(content as HTMLElement | MathMLElement),
             parentTextStyle: this._readTextStyle(content.parentElement!),
@@ -69,7 +78,15 @@ export class WideContentStyleDataSource {
         shrinks.forEach((shrink, index) => {
             const { content, ratio } = shrink;
             const { styles, parentTextStyle } = ownStates[index];
-            styles.forEach((style) => this._writeStyle(style, shrink));
+            const [limits, sizes] = [true, false].map((isLimit) => (
+                styles.filter(({ property }) => LIMITS.has(property) === isLimit)
+            ));
+            limits.forEach((style) => this._writeStyle(style, shrink));
+            if (ratio === 1) {
+                this._restoreStyles(sizes);
+            } else {
+                sizes.forEach((style) => this._writeStyle(style, shrink));
+            }
             this._shrunkStates.set(
                 content,
                 new WideContentShrunkStateEntity(ratio, styles, parentTextStyle),
