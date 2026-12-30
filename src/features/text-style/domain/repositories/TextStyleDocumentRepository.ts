@@ -24,6 +24,9 @@ export interface TextStyleDocumentRepository {
     /** Completes once the fonts [doc]'s text is laid out in have loaded. */
     waitForFontsAsync(doc: Document): Promise<void>;
 
-    /** [doc]'s background as its body computes it; null once its frame is gone (no window). */
+    /**
+     * What [doc] paints behind its text: its body's computed background, or its
+     * root's where the body has none; null once its frame is gone (no window).
+     */
     readBackground(doc: Document): TextStyleBackgroundEntity | null;
 }

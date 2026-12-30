@@ -31,8 +31,12 @@ html
   -webkit-text-size-adjust: 100% !important
   text-size-adjust: 100% !important
 
-body
+// Not where the section in view paints a page of its own, which TextStyleService
+// decides: the text keeps the book's colours there, those on `body` included.
+html:not(.reader-book-color) body
   color: var(--reader-font-color) !important
+
+body
   font-size: var(--reader-font-size) !important
   line-height: var(--reader-line-height) !important
 
