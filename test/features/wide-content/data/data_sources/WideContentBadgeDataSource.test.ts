@@ -25,8 +25,8 @@ describe('WideContentBadgeDataSource', () => {
         table = document.querySelector('table')!;
         styles.clear();
         styles.set(document.documentElement, { columnGap: '60px' });
-        styles.set(document.body, { writingMode: 'horizontal-tb' });
-        styles.set(table, { color: 'rgb(1, 2, 3)', paddingRight: '7px' });
+        styles.set(document.body, { writingMode: 'horizontal-tb', color: 'rgb(1, 2, 3)' });
+        styles.set(table, { color: 'white', paddingRight: '7px' });
         jest.spyOn(window, 'getComputedStyle')
             .mockImplementation((element) => styles.get(element) as CSSStyleDeclaration);
     });
@@ -36,7 +36,7 @@ describe('WideContentBadgeDataSource', () => {
         document.body.replaceChildren();
     });
 
-    it('stands above the content, its right edge on the content\'s, in the colour of the text', () => {
+    it('stands above the content, its right edge on the content\'s, in the colour of the text around it', () => {
         place(table, new DOMRect(30, 100, 300, 50));
 
         const group = dataSource.draw(table);
@@ -58,7 +58,7 @@ describe('WideContentBadgeDataSource', () => {
 
     it('leaves out the room a drawn formula has beside its ink', () => {
         const formula = document.querySelector('math')!;
-        styles.set(formula, { color: 'red', paddingRight: '4px' });
+        styles.set(formula, { paddingRight: '4px' });
         place(formula, new DOMRect(30, 100, 300, 50));
 
         expect(readPlace(formula)).toBe('translate(308 81)');

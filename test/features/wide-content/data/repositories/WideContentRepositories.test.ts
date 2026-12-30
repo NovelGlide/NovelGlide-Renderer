@@ -278,6 +278,8 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             repository.drawBadges(document, overlayer);
 
+            // The key tells it from the drawings of other features.
+            expect(add.mock.calls[0][0]).toBe('wide-content-badge:1');
             const range = add.mock.calls[0][1] as Range;
             expect(range.collapsed).toBe(true);
             expect(range.startContainer.childNodes[range.startOffset]).toBe(find('#second'));
@@ -319,6 +321,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
             const at = new WideContentPointerEntity(7, true, 90, 90, 123);
             const onPointerUp = jest.fn();
             find('p').addEventListener('pointerup', onPointerUp);
+            document.documentElement.addEventListener('pointerdown', (event) => event.stopPropagation(), { capture: true, once: true });
             listener.onContentPointerUp.mockReturnValue(true);
 
             firePointer(find('p'), 'pointerdown', 90, 90, POINTER_FIELDS);
@@ -329,6 +332,28 @@ describe('WideContentDocumentRepositoryImpl', () => {
                 .toEqual([[new WideContentReleaseEntity(at, find('#second'), false, false)]]);
             expect(up.defaultPrevented).toBe(true);
             expect(onPointerUp).not.toHaveBeenCalled();
+        });
+
+        it('hears of a finger that went down on the badge and let go beside it, once', () => {
+            shrink(find('#second'));
+
+            firePointer(find('p'), 'pointerdown', 90, 82, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerup', 90, 79, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerdown', 90, 70, POINTER_FIELDS);
+            firePointer(find('p'), 'pointerup', 90, 82, POINTER_FIELDS);
+
+            expect(listener.onContentPointerUp.mock.calls.map(([{ content, pointer }]) => [content, pointer.y]))
+                .toEqual([[find('#second'), 79]]);
+        });
+
+        it('says when a link is under the badge: the link is followed', () => {
+            shrink(find('#second'));
+            find('p').innerHTML = '<a href="#x">link</a>';
+
+            firePointer(find('p a'), 'pointerdown', 90, 90, POINTER_FIELDS);
+            firePointer(find('p a'), 'pointerup', 90, 90, POINTER_FIELDS);
+
+            expect(listener.onContentPointerUp.mock.calls[0][0].isTakenByElement).toBe(true);
         });
 
         it('hears nothing where the badge would be of a table that is not shrunk, or beside one', () => {

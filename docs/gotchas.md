@@ -463,7 +463,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     on MathML (an Android WebView before 109) leaves a wide formula as it is.
     What is shrunk opens on a tap, and a badge at its top right corner says so
     (`WideContentBadgeDataSource`). The badge is on foliate's overlayer, so foliate
-    draws it again after every layout; it takes the colour of the text, and the page
+    draws it again after every layout; it takes the colour of the text around, and the page
     shows through its arrows, as a book may paint a light page in a dark theme. At the top of
     a page there is no room above, and the frame would cut the badge off, so it moves
     into the margin beside the content. The overlay takes no pointers, so the section

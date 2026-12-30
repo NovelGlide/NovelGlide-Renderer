@@ -22,7 +22,10 @@ const BADGE_PATH = 'M5 0h8a5 5 0 0 1 5 5v8a5 5 0 0 1 -5 5h-8a5 5 0 0 1 -5 -5v-8a
  * as that has room.
  */
 export class WideContentBadgeDataSource {
-    /** The badge of [content], from the layout now, in the colour of its text. */
+    /**
+     * The badge of [content], from the layout now, in the colour of the text around it:
+     * a table may have a background of its own, and the badge stands outside it.
+     */
     draw(content: Element): SVGGElement {
         const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
         const box = this._findBox(content);
@@ -31,7 +34,7 @@ export class WideContentBadgeDataSource {
             badge.setAttribute('d', BADGE_PATH);
             badge.setAttribute('fill-rule', 'evenodd');
             badge.setAttribute('transform', `translate(${box.left} ${box.top})`);
-            group.setAttribute('fill', this._readStyle(content).color);
+            group.setAttribute('fill', this._readStyle(content.parentElement!).color);
             group.setAttribute('fill-opacity', `${BADGE_OPACITY}`);
             group.append(badge);
         }

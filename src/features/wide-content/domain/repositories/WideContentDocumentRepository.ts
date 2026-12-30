@@ -25,7 +25,7 @@ export interface WideContentDocumentRepository {
 
     /**
      * Draws on [overlayer] a badge at the corner of everything in [doc] that a tap
-     * opens, in the colour its text has now, and takes the others away.
+     * opens, in the colour the text around it has now, and takes the others away.
      * The badges follow the layout, and one goes once its content isn't shrunk any more.
      */
     drawBadges(doc: Document, overlayer: Overlayer): void;

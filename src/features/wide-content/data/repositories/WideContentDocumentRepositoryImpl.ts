@@ -78,7 +78,6 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             // foliate hit-tests the boxes of a range, and one with nothing in it has none.
             const range = doc.createRange();
             range.setStartBefore(content);
-            range.collapse(true);
             // foliate draws again after each layout; by then it may have its own size back.
             overlayer.add(key, range, () => (this._isOpenable(content)
                 ? this._wideContentBadgeDataSource.draw(content)
@@ -141,18 +140,21 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
 
     /**
      * Tells [listener] of the pointers on a badge. The overlay it's drawn on takes no
-     * pointers, so they reach whatever the document has under it, or its root.
+     * pointers, so they reach whatever the document has under it, or its root. A
+     * finger that went down on a badge may let go a little beside it: how far still
+     * makes a tap is up to [listener].
      */
     private _listenBadgeTaps(doc: Document, listener: WideContentTapListener): void {
+        let pressedContent: Element | undefined;
         doc.addEventListener('pointerdown', (event: PointerEvent) => {
-            if (this._findBadgedContent(doc, event) !== undefined) {
+            pressedContent = this._findBadgedContent(doc, event);
+            if (pressedContent !== undefined) {
                 listener.onContentPointerDown(this._readPointer(event));
             }
         }, { capture: true });
         doc.addEventListener('pointerup', (event: PointerEvent) => {
-            const content = this._findBadgedContent(doc, event);
-            if (content !== undefined) {
-                this._reportRelease(event, content, listener);
+            if (pressedContent !== undefined) {
+                this._reportRelease(event, pressedContent, listener);
             }
         }, { capture: true });
     }
