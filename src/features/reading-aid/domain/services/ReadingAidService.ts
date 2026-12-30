@@ -521,7 +521,8 @@ export class ReadingAidService {
     /**
      * The host has the reading file of [notation] now: the first download
      * landed, or the book opened with it. The readings the page lacked are
-     * drawn at once.
+     * drawn at once. Sent again, it changes nothing unless the file failed to
+     * load: then the page tries the new one.
      */
     private _setReadingData(notation: ReadingAidNotationEnum): void {
         if (this._servedNotations.has(notation)) {
@@ -722,7 +723,8 @@ export class ReadingAidService {
 
     /**
      * The "load and report" of [notation]'s table, made the first time it is
-     * asked for and kept. Nothing to load while the host has no file of it.
+     * asked for and kept. Nothing to load while the host has no file of it, or
+     * when the one it had failed.
      */
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
         if (notation !== ReadingAidNotationEnum.Furigana && !this._servedNotations.has(notation)) {
@@ -731,7 +733,7 @@ export class ReadingAidService {
         let load = this._tableLoadByNotation.get(notation);
         if (load === undefined) {
             this._loadingNotations.add(notation);
-            load = this._loadAndReportAsync(this._findFinder(notation))
+            load = this._loadAndReportAsync(notation)
                 .finally(() => this._loadingNotations.delete(notation));
             this._tableLoadByNotation.set(notation, load);
         }
@@ -739,16 +741,20 @@ export class ReadingAidService {
     }
 
     /**
-     * Has [finder] load its table and keep it. A failed load sends the
-     * content-free `onReadingAidError` and leaves the reader without that
-     * notation's readings; the reader keeps working.
+     * Has the Finder of [notation] load its table and keep it. A failed load
+     * sends the content-free `onReadingAidError` and leaves the reader without
+     * that notation's readings, until the host sends its file again; the reader
+     * keeps working.
      */
-    private async _loadAndReportAsync(
-        finder: ReadingAidZhReadingFinder | ReadingAidFuriganaFinder,
-    ): Promise<void> {
+    private async _loadAndReportAsync(notation: ReadingAidNotationEnum): Promise<void> {
         try {
-            await finder.loadTableAsync();
+            await this._findFinder(notation).loadTableAsync();
         } catch {
+            // The kana dictionary ships with the page, so no other one comes.
+            if (notation !== ReadingAidNotationEnum.Furigana) {
+                this._servedNotations.delete(notation);
+                this._tableLoadByNotation.delete(notation);
+            }
             this._reportError();
         }
     }

@@ -55,6 +55,19 @@ describe('ReadingAidService: the reading files the host has', () => {
         expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
+    it('a file that failed to load is tried again only once the host sends it again', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        dictionaries.clearFiles();
+        channel.receive('setReadingData', { zhReadingMode: 'taiwanZhuyin' });
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢');
+        await service.findWordAtAsync('漢字', 0);
+        expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
+
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, '漢字\tㄏㄢˋ ㄗˋ\n');
+        channel.receive('setReadingData', { zhReadingMode: 'taiwanZhuyin' });
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢字');
+    });
+
     it('the file of the other notation leaves the tap as it was', async () => {
         channel.receive('setReadingData', { zhReadingMode: 'hanyuPinyin' });
 
