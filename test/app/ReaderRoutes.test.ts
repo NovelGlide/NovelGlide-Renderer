@@ -800,7 +800,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         // WebKit's own initial value, over foliate's on the root (gotcha #52).
                         '-webkit-line-box-contain: block inline replaced !important',
                     ]],
-                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body', [
+                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin):not(.reader-ruby) body', [
                         '-webkit-line-box-contain: block glyphs replaced !important',
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
@@ -813,19 +813,18 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'letter-spacing: 0.65em !important',
                     ]],
                     ['html.reader-reading-aid-zhuyin body *', ['letter-spacing: 0.65em !important']],
-                    ['ruby', [buildLineHeightFloorDeclaration(2.0)]],
-                    ['.reader-ruby-offset rt', [
+                    ['html.reader-ruby body', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-ruby body *', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-ruby.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    ['html.reader-ruby.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    ['html.reader-ruby.reader-ruby-offset:not(:lang(zh)) body rt', [
+                        'margin-right: -2em',
                         'padding-left: max(0em, var(--reader-ruby-shift))',
                         'margin-left: min(0em, var(--reader-ruby-shift))',
-                        'padding-right: var(--reader-ruby-offset)',
                     ]],
-                    ['html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby', [
-                        'line-height: 1 !important',
-                    ]],
-                    ['html:not(.reader-reading-aid) ruby', ['line-height: 1 !important']],
-                    ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
-                        'padding-right: 0',
-                        'margin-right: -2em',
+                    ['html.reader-ruby.reader-ruby-offset:not(.reader-reading-aid) body', [
+                        'position: relative',
+                        'right: calc(var(--reader-ruby-offset) / 2)',
                     ]],
                     ['html:lang(zh)', [
                         '--reader-ruby-offset: 0em !important',
@@ -834,7 +833,6 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
                     ['rt', [
                         'font-size: 0.5em',
-                        'line-height: 1.2',
                         'user-select: none',
                     ]],
                     ['a', ['color: inherit !important']],
@@ -847,11 +845,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
-                it('writes no font size, line height or colour of its own outside rt, a and the '
-                    + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
+                it('writes no font size, line height or colour of its own outside rt, a and a '
+                    + 'ruby on WebKit, no length in px or pt, and no fallback', () => {
                     const ownValueSelectors = [
-                        'rt', 'a', 'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
-                        'html:not(.reader-reading-aid) ruby',
+                        'rt', 'a', 'html.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
@@ -876,11 +873,16 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(pixelDeclarations).toEqual([]);
                 });
 
-                it('takes the line height of a ruby away outside vertical Japanese only where '
+                it('takes the line height of a ruby and the room of its rt away only where '
                     + 'the engine knows -webkit-line-box-contain, which Chromium does not', () => {
-                    expect(removeCssComments(loadBookContentCss())).toMatch(
-                        /@supports \(-webkit-line-box-contain: inline\)\s*\{\s*html:not\(\.reader-reading-aid\) ruby\s*\{/,
-                    );
+                    const css = removeCssComments(loadBookContentCss());
+                    const [webKitRules] = css.match(
+                        /@supports \(-webkit-line-box-contain: inline\)\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/,
+                    )!;
+
+                    expect(webKitRules).toMatch(/html\.reader-ruby\.reader-ruby body ruby\s*\{\s*line-height: 1 !important/);
+                    expect(webKitRules).toMatch(/html\.reader-ruby body rt\s*\{\s*margin-top: -2em/);
+                    expect(css.replace(webKitRules, '')).not.toMatch(/body ruby|margin-top: -2em/);
                 });
 
                 it('opens with the OPS namespace declaration and hides footnote content', () => {

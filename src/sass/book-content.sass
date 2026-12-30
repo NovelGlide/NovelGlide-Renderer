@@ -40,24 +40,10 @@ body
   -webkit-line-box-contain: block inline replaced !important
 
 // foliate's value again where the reader sets the lines so close that WebKit
-// would cut the accents off the first line of a page. The reading aid's own
-// minimum line height leaves room for them.
-html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body
+// would cut the accents off the first line of a page. The minimum line
+// height that readings need leaves room for them.
+html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin):not(.reader-ruby) body
   -webkit-line-box-contain: block glyphs replaced !important
-
-// The reading-aid overlays take no room of their own, so these reserve it
-// while ReadingAidService sets the class: line height for readings above the text
-// (pinyin, furigana), letter spacing for zhuyin beside it. A larger line
-// height of the reader's own still wins.
-html.reader-reading-aid body,
-html.reader-reading-aid body *
-  line-height: max(var(--reader-line-height), 2.0) !important
-
-// In vertical text the readings also stand aside by `--reader-ruby-offset`
-// (below), so the lines stand as much farther apart.
-html.reader-reading-aid.reader-ruby-offset body,
-html.reader-reading-aid.reader-ruby-offset body *
-  line-height: max(var(--reader-line-height) * 1em, 2em + var(--reader-ruby-offset)) !important
 
 // The room zhuyin takes beside a character, in em.
 $zhuyin-spacing: 0.65
@@ -75,45 +61,70 @@ html.reader-reading-aid-zhuyin body,
 html.reader-reading-aid-zhuyin body *
   letter-spacing: $zhuyin-spacing * 1em !important
 
-ruby
+// Readings take no room of their own, neither the ones the reading aid draws
+// while ReadingAidService sets its class (pinyin, furigana) nor the ones the book
+// writes, where TextStyleService sets `reader-ruby`. Every line of the document has
+// the room instead, with a reading or without, so the lines stand the same distance
+// apart. A larger line height of the reader's own still wins. Zhuyin beside the text
+// needs less (above), which the book's own readings raise.
+html.reader-reading-aid body,
+html.reader-reading-aid body *,
+html.reader-ruby body,
+html.reader-ruby body *
   line-height: max(var(--reader-line-height), 2.0) !important
+
+// In vertical text the readings also stand aside by `--reader-ruby-offset`
+// (below), so the lines stand as much farther apart.
+html.reader-reading-aid.reader-ruby-offset body,
+html.reader-reading-aid.reader-ruby-offset body *,
+html.reader-ruby.reader-ruby-offset body,
+html.reader-ruby.reader-ruby-offset body *
+  line-height: max(var(--reader-line-height) * 1em, 2em + var(--reader-ruby-offset)) !important
 
 rt
   font-size: 0.5em
-  line-height: 1.2
   user-select: none
+
+// `body *` above is for the text, not for its readings.
+html.reader-ruby body rt
+  line-height: 1.2 !important
+
+// WebKit takes the space a `ruby`'s own line height leaves beside its characters off
+// the room of its `rt`, and the readings ran into the line before, so the `ruby` has no
+// such space. Then the `rt` widens its line, unless a negative margin takes back more
+// than it is thick. Only WebKit knows the property. In Chromium the space is enough, and
+// the margin would move the readings out. The class twice outweighs the line height above.
+@supports (-webkit-line-box-contain: inline)
+  html.reader-ruby.reader-ruby body ruby
+    line-height: 1 !important
+
+  html.reader-ruby body rt
+    margin-top: -2em
+
+  html.reader-ruby.reader-ruby-offset body rt
+    margin-top: 0
+    margin-right: -2em
 
 // `--reader-ruby-offset` is how far the book's own readings stand aside in
 // vertical text, where a highlight's line runs between the characters and the
 // readings on their right; the root has the class only in vertical text. The
-// room is the `rt`'s own padding: both engines move the text of an `rt` by it and
-// widen its line on that side alone. As much is kept past the reading, so that it
-// never stands nearer to the line before than to its own characters.
+// room is the `rt`'s own padding: both engines move the text of an `rt` by it.
 // `--reader-ruby-shift` is the same distance less what the font's own box already
 // adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. It
 // is below 0 where the box adds more than the whole distance.
-.reader-ruby-offset rt
+html.reader-ruby.reader-ruby-offset:not(:lang(zh)) body rt
+  margin-right: -2em
   padding-left: max(0em, var(--reader-ruby-shift))
   margin-left: min(0em, var(--reader-ruby-shift))
-  padding-right: var(--reader-ruby-offset)
 
-// WebKit takes the space a `ruby`'s own line height leaves beside its characters off
-// the room of its `rt`, and the readings ran into the line before. With no such space
-// the line grows by the whole room in both engines.
-html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby
-  line-height: 1 !important
-
-// WebKit does the same in every other text, now that `body` counts inline line
-// heights. Only WebKit knows the property, so Chromium keeps the height above.
-@supports (-webkit-line-box-contain: inline)
-  html:not(.reader-reading-aid) ruby
-    line-height: 1 !important
-
-// While the reading aid is on, every line is high enough for the readings (above),
-// so an `rt` takes no room of its own and the lines keep the same distance.
-html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt
-  padding-right: 0
-  margin-right: -2em
+// A line has half its room on each side, but the readings and what they stand aside
+// by are all on the right, so in the first line of a page they reach half that
+// distance past the page's edge. The whole text moves back by it, into the room left
+// of the last line. foliate sets the root's padding inline, so no rule can. While
+// the reading aid is on, ReadingAidService insets the page itself.
+html.reader-ruby.reader-ruby-offset:not(.reader-reading-aid) body
+  position: relative
+  right: calc(var(--reader-ruby-offset) / 2)
 
 // In Chinese a highlight's line runs left of the characters, so the readings on
 // their right need no room for it. `!important` beats the inline variables.

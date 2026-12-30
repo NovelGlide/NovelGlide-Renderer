@@ -7,6 +7,9 @@ import type { TextStyleDocumentRepository } from '../../domain/repositories/Text
 /** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
 const MAX_EXCESS = 0.5;
 
+/** The readings a book writes. */
+const RUBY_READING_SELECTOR = 'ruby > rt';
+
 /**
  * The least line height that leaves an accented capital uncut on a page's first
  * line: on iOS one stands 0.11em out of a line of 1.0 (gotcha #52).
@@ -28,6 +31,10 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         style.setProperty('--reader-font-color', variables.fontColor);
     }
 
+    hasRubyReadings(doc: Document): boolean {
+        return doc.querySelector(RUBY_READING_SELECTOR) !== null;
+    }
+
     writeRubyOffset(doc: Document): void {
         const writingMode = doc.defaultView?.getComputedStyle(doc.body).writingMode;
         const isVertical = writingMode?.startsWith('vertical') ?? false;
@@ -38,7 +45,7 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
     }
 
     alignRubyReadings(doc: Document): void {
-        const readings = doc.querySelectorAll('ruby > rt');
+        const readings = doc.querySelectorAll(RUBY_READING_SELECTOR);
         const view = doc.defaultView;
         if (readings.length === 0 || view === null) {
             return;

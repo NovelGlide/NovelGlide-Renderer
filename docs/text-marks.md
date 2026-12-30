@@ -156,10 +156,13 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
-  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), which gets as
-  much room on both sides (root class `reader-ruby-offset`; while the reading aid is
-  on, every line is widened by one offset instead, and an `rt` takes no room of its
-  own). Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the
+  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose
+  root class is `reader-ruby-offset`). Neither takes room of its own: in a document with
+  readings, drawn (`reader-reading-aid`) or the book's (`reader-ruby`), every line is at
+  least twice its characters high, and one offset more in vertical text, so all lines
+  stand the same distance apart. In vertical text the readings of a page's first line
+  would then reach past the page's edge, so the text moves back by half the offset;
+  while the reading aid is on, `ReadingAidService` insets the page instead. Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the
   aid's kana stands outside them, 0.5em off the characters, as it does over
   horizontal text. The aid's kana is
   0.5em in vertical text, as the book's `rt` is, and 0.55em in horizontal text. In a column each kana is held to 1em of its own
@@ -170,10 +173,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and
   moves them all by the offset less that (`--reader-ruby-shift`). One amount serves the
   whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
-  padding: both engines move its text by it and widen the line on that side. WebKit
+  padding: both engines move its text by it. WebKit
   keeps every `rt` at `position: static`, and Chromium leaves a transform on one out,
-  so neither of those moves it in both. While the aid is off, the `ruby` itself has a line height
-  of 1 there: WebKit takes the space a larger one leaves beside the characters off the
+  so neither of those moves it in both. On WebKit the `ruby` itself has a line height
+  of 1, and its `rt` a negative margin that keeps it from widening the line: WebKit takes the space a larger one leaves beside the characters off the
   `rt`'s room, and the reading ran into the line before. Measure both engines, and iOS itself, by the
   ink on a screenshot. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters. Both count from the

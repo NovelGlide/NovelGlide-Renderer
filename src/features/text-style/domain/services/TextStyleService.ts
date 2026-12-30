@@ -8,6 +8,9 @@ import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 /** The class every document's root takes while text is justified. */
 const JUSTIFIED_ROOT_CLASS = 'reader-justified';
 
+/** The class of a document the book writes readings in: all its lines get the room for them. */
+const RUBY_ROOT_CLASS = 'reader-ruby';
+
 /**
  * The reader's text style: Flutter's `setFontColor`, `setFontSize`,
  * `setLineHeight` and `setJustified` routes. It keeps the values and writes
@@ -60,6 +63,9 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
+        this._foliateReaderRepository.applyRootClass(
+            doc, RUBY_ROOT_CLASS, this._textStyleDocumentRepository.hasRubyReadings(doc),
+        );
         this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
         this._alignRubyReadingsOnLoadAsync(doc)

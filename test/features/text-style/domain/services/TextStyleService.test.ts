@@ -88,8 +88,8 @@ describe('TextStyleService', () => {
         ['vertical-rl', '5px', true],
         ['vertical-lr', '5px', true],
         ['horizontal-tb', '0px', false],
-    ])('a document in %s as it loads: the book\'s own readings stand %s aside, their line widened: %s', (
-        writingMode, offset, isLineWidened,
+    ])('a document in %s as it loads: the book\'s own readings stand %s aside: %s', (
+        writingMode, offset, isAside,
     ) => {
         const doc = page.createSectionDocument();
         const { defaultView } = doc;
@@ -101,7 +101,20 @@ describe('TextStyleService', () => {
         page.graph.textStyleService.applyStyleOnLoad(doc);
 
         expect(readRootVariable(doc, '--reader-ruby-offset')).toBe(offset);
-        expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(isLineWidened);
+        expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(isAside);
+    });
+
+    it.each([
+        ['a reading anywhere in it', '<p>前</p><p><ruby>漢字<rt>かんじ</rt></ruby></p>', true],
+        ['a ruby without a reading', '<p><ruby>漢字</ruby></p>', false],
+        ['no ruby', '<p>漢字</p>', false],
+    ])('a document with %s as it loads: every line gets the room for readings', (_, html, isLineWidened) => {
+        const doc = page.createSectionDocument();
+        doc.body.innerHTML = html;
+
+        page.graph.textStyleService.applyStyleOnLoad(doc);
+
+        expect(doc.documentElement.classList.contains('reader-ruby')).toBe(isLineWidened);
     });
 
     it('aligns the book\'s own readings once a loaded document is laid out, and again when its fonts are in', async () => {

@@ -440,9 +440,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     that hold a superscript or larger inline text are therefore about as wide
     on iOS as on Android. WebKit also takes the half-leading of a `ruby`'s own
     line height off the room of its reading, so on WebKit a `ruby` has a line
-    height of 1 while the reading aid is off, in a `@supports` rule that
-    Chromium skips.
+    height of 1, in a `@supports` rule that Chromium skips.
     foliate's value guards the first line of a page: without it iOS cuts the
     accents off capitals there at line heights up to 1.2. Below 1.3 the root
     has the class `reader-close-lines`, which brings foliate's value back
-    unless the reading aid sets a larger line height.
+    unless the document has readings, whose own minimum is larger.
