@@ -1,3 +1,4 @@
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import { FakeCfiReaderRepository } from '../../../../support/FakeCfiReaderRepository';
 import type { View } from '@foliate/view.js';
 
@@ -35,7 +36,7 @@ function buildListener(highlight: HighlightEntity | null): HighlightAnnotationLi
 }
 
 describe('HighlightDocumentRepositoryImpl', () => {
-    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never);
+    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource());
 
     afterEach(() => {
         document.body.replaceChildren();
@@ -142,97 +143,183 @@ describe('HighlightDocumentRepositoryImpl', () => {
             expect(draw).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ color: '#ff0' }));
         });
 
-        it.each([
-            ['underline', '28'],
-            ['strikethrough', '20'],
-        ])('in vertical text %s runs down the column, not across it', (style, x) => {
-            const doc = buildFrameDocument('<p>甲乙</p>');
-            const view = new FakeAnnotationView(null);
-            const vertical = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
-            repository.listenAnnotations(view as unknown as View, buildListener(vertical));
-            // jsdom doesn't know writing-mode.
-            jest.spyOn(doc.defaultView!, 'getComputedStyle')
-                .mockReturnValue({ writingMode: 'vertical-rl' } as CSSStyleDeclaration);
+        describe('a line along the text', () => {
+            // Every text node lies in one box, 30 thick with a font of 20: the
+            // characters, centred in it, run from 15 to 35.
+            const BOX = new DOMRect(10, 5, 30, 200);
 
-            layOutRanges(doc, () => [new DOMRect(10, 5, 20, 200)]);
+            /** The text of each range whose boxes were read. */
+            let measured: string[] = [];
 
-            const [drawFn, options] = askToDraw(view, doc, doc.createRange()).mock.calls[0];
-            const line = drawFn([], options).querySelector('rect');
+            beforeEach(() => {
+                measured = [];
+            });
 
-            expect(line.getAttribute('x')).toBe(x);
-            expect(line.getAttribute('height')).toBe('200');
-            expect(line.getAttribute('width')).toBe('2');
-        });
+            it.each([
+                ['Chinese by the file', 'zh-Hant', 'ja', 13],
+                ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 13],
+                ['Japanese by the file', 'ja', 'zh', 35],
+                ['no language at all', '', undefined, 35],
+            ])('an underline runs down vertical text, in Chinese left of the characters and else '
+                + 'right of them: %s', (_, fileLanguage, bookLanguage, x) => {
+                const [line] = drawLine('underline', { fileLanguage, bookLanguage }).querySelectorAll('rect');
 
-        // The left edge of the text is 10, the right one 30.
-        it.each([
-            ['Chinese by the file', 'zh-Hant', 'ja', 'vertical-rl', 10],
-            ['Chinese by the book, where the file says nothing', '', ['zh-TW', 'en'], 'vertical-rl', 10],
-            ['Japanese by the file', 'ja', 'zh', 'vertical-rl', 28],
-            ['no language at all', '', undefined, 'vertical-rl', 28],
-        ])('an underline beside vertical text: %s', (_, fileLanguage, bookLanguage, writingMode, x) => {
-            const line = drawLine('underline', fileLanguage, bookLanguage, writingMode);
+                expect(line.getAttribute('x')).toBe(String(x));
+                expect(line.getAttribute('y')).toBe('5');
+                expect(line.getAttribute('height')).toBe('200');
+                expect(line.getAttribute('width')).toBe('2');
+            });
 
-            expect(line.querySelector('rect')!.getAttribute('x')).toBe(String(x));
-            expect(line.querySelector('rect')!.getAttribute('height')).toBe('200');
-        });
+            it.each([
+                ['zh', 'M15 5l-3 '],
+                ['ja', 'M38 5l-3 '],
+            ])('a squiggly line beside vertical text (%s) keeps to the same side', (fileLanguage, start) => {
+                const line = drawLine('squiggly', { fileLanguage });
 
-        it('a squiggly line beside vertical Chinese starts 3 px inside the left edge and goes out to it', () => {
-            const line = drawLine('squiggly', 'zh', undefined, 'vertical-rl');
+                expect(line.querySelector('path')!.getAttribute('d')!.startsWith(start)).toBe(true);
+            });
 
-            expect(line.querySelector('path')!.getAttribute('d')).toMatch(/^M13 5l-3 /);
-        });
+            it('an underline of a book that runs its columns from left to right is beside them too', () => {
+                const line = drawLine('underline', { fileLanguage: 'ja', writingMode: 'vertical-lr' })
+                    .querySelector('rect')!;
 
-        it('a strikethrough of vertical Chinese stays in the middle, and an underline across at the bottom', () => {
-            expect(drawLine('strikethrough', 'zh', undefined, 'vertical-rl')
-                .querySelector('rect')!.getAttribute('x')).toBe('20');
-            const underline = drawLine('underline', 'zh', undefined, 'horizontal-tb').querySelector('rect')!;
-            expect(underline.getAttribute('y')).toBe('203');
-            expect(underline.getAttribute('width')).toBe('20');
-        });
+                expect(line.getAttribute('x')).toBe('35');
+                expect(line.getAttribute('height')).toBe('200');
+            });
 
-        it('a book with no metadata has no language: the line stays on the right', () => {
-            const doc = buildLanguageDocument('');
-            const view = Object.assign(new FakeAnnotationView(null), { book: {} });
+            it('a strikethrough of vertical text runs down its middle', () => {
+                const line = drawLine('strikethrough', { fileLanguage: 'ja' }).querySelector('rect')!;
 
-            const line = drawLineIn(doc, view, 'underline');
+                expect(line.getAttribute('x')).toBe('25');
+                expect(line.getAttribute('height')).toBe('200');
+            });
 
-            expect(line.querySelector('rect')!.getAttribute('x')).toBe('28');
-        });
+            it('an underline of horizontal text runs across at the bottom', () => {
+                const line = drawLine('underline', { fileLanguage: 'zh', writingMode: 'horizontal-tb' })
+                    .querySelector('rect')!;
 
-        /** The drawing of [style] over one box of text, in a file and a book of these languages. */
-        function drawLine(
-            style: string,
-            fileLanguage: string,
-            bookLanguage: string | string[] | undefined,
-            writingMode: string,
-        ): SVGElement {
-            const doc = buildLanguageDocument(fileLanguage, writingMode);
-            const view = Object.assign(
-                new FakeAnnotationView(null),
-                { book: { metadata: { language: bookLanguage } } },
+                expect(line.getAttribute('x')).toBe('10');
+                expect(line.getAttribute('y')).toBe('203');
+                expect(line.getAttribute('width')).toBe('30');
+            });
+
+            it('a book with no metadata has no language: the line stays on the right', () => {
+                const line = drawLine('underline', { hasMetadata: false }).querySelector('rect')!;
+
+                expect(line.getAttribute('x')).toBe('35');
+            });
+
+            it.each(['vertical-rl', 'horizontal-tb'])(
+                '%s: a reading the book writes over its text takes no line',
+                (writingMode) => {
+                    const line = drawLine('underline', {
+                        html: '<p>片<ruby><rb>眇</rb><rp>（</rp><rt>すがめ</rt><rp>）</rp></ruby>の</p>',
+                        writingMode,
+                    });
+
+                    expect(measured).toEqual(['片', '眇', 'の']);
+                    expect(line.querySelectorAll('rect')).toHaveLength(3);
+                },
             );
-            return drawLineIn(doc, view, style);
-        }
 
-        function buildLanguageDocument(fileLanguage: string, writingMode = 'vertical-rl'): Document {
-            const doc = buildFrameDocument('<p>甲乙</p>');
-            doc.documentElement.lang = fileLanguage;
-            // jsdom doesn't know writing-mode.
-            jest.spyOn(doc.defaultView!, 'getComputedStyle')
-                .mockReturnValue({ writingMode } as CSSStyleDeclaration);
-            return doc;
-        }
+            it('a formula drawn as a picture takes no line', () => {
+                const formula = '<math class="reader-formula"><mi>x</mi></math>';
 
-        function drawLineIn(doc: Document, view: FakeAnnotationView, style: string): SVGElement {
-            const marked = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
-            repository.listenAnnotations(view as unknown as View, buildListener(marked));
+                drawLine('underline', { html: `<p>甲${formula}乙</p>` });
 
-            layOutRanges(doc, () => [new DOMRect(10, 5, 20, 200)]);
+                expect(measured).toEqual(['甲', '乙']);
+            });
 
-            const [drawFn, options] = askToDraw(view, doc, doc.createRange()).mock.calls[0];
-            return drawFn([], options);
-        }
+            it('only the part of the text inside the highlight takes a line', () => {
+                const doc = buildDocument('<p>甲乙<b>丙</b>丁戊</p><p>己</p>', 'ja', 'vertical-rl');
+                const [first, , last] = listTexts(doc);
+                const range = doc.createRange();
+                range.setStart(first, 1);
+                range.setEnd(last, 1);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙', '丙', '丁']);
+            });
+
+            it('a highlight from one element to another takes the text between them, not after', () => {
+                const doc = buildDocument('<p>甲</p><p>乙</p><p>丙</p><p>丁</p>', 'ja', 'vertical-rl');
+                const range = doc.createRange();
+                range.setStart(doc.body, 1);
+                range.setEnd(doc.body, 3);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙', '丙']);
+            });
+
+            it('a highlight inside one text node takes a line under that part alone', () => {
+                const doc = buildDocument('<p>甲乙丙</p><p>丁</p>', 'ja', 'vertical-rl');
+                const [text] = listTexts(doc);
+                const range = doc.createRange();
+                range.setStart(text, 1);
+                range.setEnd(text, 2);
+
+                drawLineOver(range, new FakeAnnotationView(null), 'underline');
+
+                expect(measured).toEqual(['乙']);
+            });
+
+            function drawLine(
+                style: string,
+                {
+                    html = '<p>甲乙</p>', fileLanguage = '', bookLanguage = undefined, writingMode = 'vertical-rl',
+                    hasMetadata = true,
+                }: {
+                    html?: string;
+                    fileLanguage?: string;
+                    bookLanguage?: string | string[];
+                    writingMode?: string;
+                    hasMetadata?: boolean;
+                },
+            ): SVGElement {
+                const doc = buildDocument(html, fileLanguage, writingMode);
+                const range = doc.createRange();
+                range.selectNodeContents(doc.body);
+                const metadata = { language: bookLanguage };
+                const view = Object.assign(
+                    new FakeAnnotationView(null),
+                    { book: hasMetadata ? { metadata } : {} },
+                );
+                return drawLineOver(range, view, style);
+            }
+
+            function buildDocument(html: string, language: string, writingMode: string): Document {
+                const doc = buildFrameDocument(html);
+                doc.documentElement.lang = language;
+                // jsdom lays nothing out and doesn't know writing-mode.
+                doc.defaultView!.Range.prototype.getClientRects = function getBoxes(): DOMRectList {
+                    measured.push(this.toString());
+                    return [BOX] as unknown as DOMRectList;
+                };
+                jest.spyOn(doc.defaultView!, 'getComputedStyle')
+                    .mockReturnValue({ writingMode, fontSize: '20px' } as CSSStyleDeclaration);
+                return doc;
+            }
+
+            function listTexts(doc: Document): Text[] {
+                const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+                const texts: Text[] = [];
+                while (walker.nextNode()) {
+                    texts.push(walker.currentNode as Text);
+                }
+                return texts;
+            }
+
+            function drawLineOver(range: Range, view: FakeAnnotationView, style: string): SVGElement {
+                const marked = new HighlightEntity('h-1', CFI, END_CFI, '#ff0', style);
+                repository.listenAnnotations(view as unknown as View, buildListener(marked));
+
+                const doc = range.startContainer.ownerDocument!;
+                const [drawFn, options] = askToDraw(view, doc, range).mock.calls[0];
+                return drawFn([BOX], options);
+            }
+        });
 
         it('with no document the range is drawn as given: the end is not looked for in one', () => {
             const anchor = jest.fn();

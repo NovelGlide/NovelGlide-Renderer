@@ -198,6 +198,12 @@ export class LookupService implements LookupTapListener {
             return;
         }
 
+        // A reading is no text to look up, whoever drew it: the book's own is
+        // left out by `findTappedText`.
+        if (this._readingAidService.hasReadingAt(tap.doc, tap.x, tap.y)) {
+            return;
+        }
+
         // Resolve the caret under the finger; bail when there's no text node
         // or the tapped character is in no word.
         const point = this._lookupDocumentRepository.findTappedText(tap);

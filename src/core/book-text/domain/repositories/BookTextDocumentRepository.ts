@@ -29,6 +29,12 @@ export interface BookTextDocumentRepository {
     isVisibleOnPage(node: Text): boolean;
 
     /**
+     * Whether the book itself writes a reading over [node] (`ruby`), or [node]
+     * is such a reading.
+     */
+    isInRubyWithReading(node: Text): boolean;
+
+    /**
      * Whether [element] carries the marker [kind] (`epub:type` with or
      * without the namespace, or `role`).
      */

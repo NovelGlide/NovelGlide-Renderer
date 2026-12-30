@@ -126,37 +126,6 @@ describe('ReadingAidFuriganaFinder', () => {
         expect(readGroups(finder, '漢字')).toEqual([]);
     });
 
-    it('a word of several kanji runs also gives the reading of the whole word (山川の花鳥)', async () => {
-        const finder = await makeFinder([new KuromojiWord('山川の花鳥', 'リクノテン')]);
-
-        const [group] = finder.findReadingGroups('山川の花鳥');
-
-        expect(group.wholeReading).toEqual(new ReadingAidReadingEntity(0, 5, 'りくのてん'));
-    });
-
-    it('a word of one kanji run gives its whole reading over the whole word (学校)', async () => {
-        const finder = await makeFinder([new KuromojiWord('学校', 'ガッコウ')]);
-
-        const [group] = finder.findReadingGroups('学校');
-
-        expect(group.wholeReading).toEqual(new ReadingAidReadingEntity(0, 2, 'がっこう'));
-    });
-
-    it('the whole reading of a word stands where the word stands in the text', async () => {
-        const finder = await makeFinder([
-            new KuromojiWord('今日', 'キョウ'),
-            new KuromojiWord('は', 'ハ'),
-            new KuromojiWord('新しい', 'アタラシイ'),
-        ]);
-
-        const groups = finder.findReadingGroups('今日は新しい');
-
-        expect(groups.map((group) => group.wholeReading)).toEqual([
-            new ReadingAidReadingEntity(0, 2, 'きょう'),
-            new ReadingAidReadingEntity(3, 3, 'あたらしい'),
-        ]);
-    });
-
     it('a word of one kanji run and okurigana gives only the kanji run its reading (新しい: あたら)', async () => {
         const finder = await makeFinder([new KuromojiWord('新しい', 'アタラシイ')]);
 

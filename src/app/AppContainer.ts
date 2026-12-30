@@ -335,6 +335,7 @@ export class AppContainer {
                 c.readingAidService,
             )).singleton(),
             readerLayoutSettledService: asFunction((c: AppCradle) => new ReaderLayoutSettledService(
+                c.textStyleService,
                 c.readingAidService,
                 c.bookTextDocumentRepository,
                 c.readAloudService,
@@ -351,6 +352,7 @@ export class AppContainer {
             footnoteNoteRepository: asFunction((c: AppCradle) => new FootnoteNoteRepositoryImpl(
                 c.footnoteHandler,
                 c.foliateFixedLayoutDataSource,
+                c.foliateSectionHrefDataSource,
                 c.bookTextBlockDataSource,
             )).singleton(),
             footnoteHandler: asFunction(() => new FootnoteHandler()).singleton(),
@@ -388,7 +390,10 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             highlightDocumentRepository: asFunction(
-                (c: AppCradle) => new HighlightDocumentRepositoryImpl(c.foliateReaderRepository),
+                (c: AppCradle) => new HighlightDocumentRepositoryImpl(
+                    c.foliateReaderRepository,
+                    c.bookTextBlockDataSource,
+                ),
             ).singleton(),
             imageTapService: asFunction((c: AppCradle) => new ImageTapService(
                 c.imageTapHostRepository,

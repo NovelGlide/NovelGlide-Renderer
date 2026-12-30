@@ -101,12 +101,9 @@ export class ReadingAidZhReadingFinder {
         for (let i = 0; i < text.length; i += 1) {
             const reading = this._toneReader.convertToDisplay(syllables[i]);
             if (reading !== '' && READING_AID_HAN_PATTERN.test(text[i])) {
-                groups.push(new ReadingAidReadingGroupEntity(
-                    [new ReadingAidReadingEntity(
-                        i, String.fromCodePoint(text.codePointAt(i) ?? 0).length, reading,
-                    )],
-                    null,
-                ));
+                groups.push(new ReadingAidReadingGroupEntity([new ReadingAidReadingEntity(
+                    i, String.fromCodePoint(text.codePointAt(i) ?? 0).length, reading,
+                )]));
             }
         }
         return groups;

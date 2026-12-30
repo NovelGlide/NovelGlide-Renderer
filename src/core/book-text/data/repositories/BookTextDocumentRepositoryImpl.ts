@@ -68,6 +68,10 @@ export class BookTextDocumentRepositoryImpl implements BookTextDocumentRepositor
         return this._bookTextBlockDataSource.isVisibleOnPage(node);
     }
 
+    isInRubyWithReading(node: Text): boolean {
+        return this._bookTextBlockDataSource.isInRubyWithReading(node);
+    }
+
     hasMarker(element: Element, kind: BookTextEpubMarkerKindEnum): boolean {
         return this._bookTextEpubMarkerDataSource.has(element, kind);
     }

@@ -20,6 +20,9 @@ import type { LookupCaretDocument } from '../../types/LookupCaretDocument';
 /** What a `<ruby>` holds beside its characters: their readings, and the brackets around those. */
 const READING_TAGS: ReadonlySet<string> = new Set(['rp', 'rt', 'rtc']);
 
+/** Matches the elements of {@link READING_TAGS}. */
+const READING_SELECTOR = Array.from(READING_TAGS).join(',');
+
 /** What the block's text has where two pieces of text stand apart. */
 const GAP = ' ';
 
@@ -53,8 +56,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null {
+        if (this._isInReading(tap.target as Element)) {
+            return null;
+        }
         const caret = this._findVisibleTextCaret(tap.doc, tap.x, tap.y);
-        if (!caret) {
+        if (!caret || this._isInReading(caret.startContainer.parentElement!)) {
             return null;
         }
         // _findVisibleTextCaret only hands out a caret inside a Text node.
@@ -176,6 +182,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         });
     }
 
+    /** Whether [element] is, or sits in, a reading the book writes beside its characters. */
+    private _isInReading(element: Element): boolean {
+        return element.closest(READING_SELECTOR) !== null;
+    }
+
     /** The tag of [node] in lower case; that of a text node is `#text`. */
     private _readTagOf(node: Node): string {
         return node.nodeName.toLowerCase();
@@ -183,7 +194,7 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
 
     /**
      * The nearest element around [point] that is not inside a line of text,
-     * nor a reading beside one: a tapped reading is in the block of its word.
+     * nor a reading beside one: a point in a reading is in the block of its word.
      */
     private _findBlock(point: LookupTextPointEntity): Element {
         let block: Element = point.node.parentElement!;

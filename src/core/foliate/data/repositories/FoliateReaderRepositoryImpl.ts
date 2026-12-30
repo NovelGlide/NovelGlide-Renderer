@@ -206,6 +206,13 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _layoutSettleTimer: ReturnType<typeof setTimeout> | null = null;
 
     /**
+     * The section foliate is anchored at the end of, rather than at the text in
+     * view: the one the last page move turned back into. Null after any other
+     * move, and once `anchorToTextInView` has moved the anchor.
+     */
+    private _endAnchoredSectionIndex: number | null = null;
+
+    /**
      * Trailing-edge window of a re-layout. Floor comes from measured device
      * behaviour: a rotation's last `relocate` landed 62–66 ms after our
      * observer callback (n=2, SM S9160), so a shorter window would emit while
@@ -809,6 +816,28 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         );
     }
 
+    /**
+     * A turn back into the section before anchors foliate at the section's end,
+     * and every re-layout returns to the anchor: a larger font would take the
+     * reader to the new last page. Only the first call after a turn back moves
+     * the anchor. Moving it at each step of a drag would take it to the start
+     * of the page each time, further and further back.
+     *
+     * A last page with no text (a picture, a blank page) keeps the end as its
+     * anchor: its range has no client rects, so foliate couldn't return to it
+     * (gotcha #13).
+     */
+    public anchorToTextInView(): void {
+        const range = this.view.lastLocation?.range;
+        if (this._endAnchoredSectionIndex === null || !range?.getClientRects().length) {
+            return;
+        }
+        this._endAnchoredSectionIndex = null;
+        this.view.renderer.scrollToAnchor(range).catch((err: unknown) => {
+            console.warn('[TextInView] scrollToAnchor failed', err);
+        });
+    }
+
     private _onLayoutSettleTimerEnded(): void {
         this._layoutSettleTimer = null;
         // Nobody waits on a settle; only a programming error rejects, and it
@@ -1406,8 +1435,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         let isTold = !isOpening;
         try {
             let hasReached = true;
+            this._endAnchoredSectionIndex = null;
             if (this._isTurn(kind)) {
+                const leftIndex = this.findShownSectionIndex();
                 await this._turnPageAsync(kind);
+                const shownIndex = this.findShownSectionIndex();
+                if (kind === FoliatePageMoveKindEnum.TurnBackward && shownIndex !== leftIndex) {
+                    this._endAnchoredSectionIndex = shownIndex;
+                }
             } else {
                 hasReached = await this._reachDestinationAsync(kind, destination);
             }
