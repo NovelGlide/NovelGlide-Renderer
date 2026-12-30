@@ -197,6 +197,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
 
+    /**
+     * What the page last shown holds. foliate's own `lastLocation` also takes
+     * the `body` it reports while the container has no room for a page.
+     */
+    private _shownRange: Range | null | undefined = null;
+
     /** Ends a page turn's wait for a container with room for a page; null while none waits. */
     private _pageAreaSignal: SharedSignalEntity | null = null;
 
@@ -612,6 +618,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (e.currentTarget !== this._foliatePreloadDataSource.activeView) return;
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
+        if (!this.isFixedLayout && this._hasPageArea) {
+            this._shownRange = detail.range;
+        }
         this._positionListener?.onPositionChanged(position);
 
         // A re-layout still settling moved the page again: the settle waits
@@ -1254,14 +1263,19 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         await this._turnInViewAsync(turn);
     }
 
+    /** Whether the container has room for a page; true when there is no container to ask. */
+    private get _hasPageArea(): boolean {
+        const box = this._findContainer()?.getBoundingClientRect();
+        return box === undefined || (box.width > 0 && box.height > 0);
+    }
+
     /**
      * Waits until the container has room for a page. A rotation can leave it
      * none for a while, and a turn taken then loses the reader's place: no
      * text is in view, so foliate anchors to the section's start (gotcha #54).
      */
     private async _waitForPageAreaAsync(): Promise<void> {
-        const box = this._findContainer()?.getBoundingClientRect();
-        if (box === undefined || (box.width > 0 && box.height > 0)) {
+        if (this._hasPageArea) {
             return;
         }
         this._pageAreaSignal = new SharedSignalEntity();
@@ -1280,11 +1294,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      */
     private async _layOutForContainerAsync(): Promise<void> {
         const { renderer } = this.view;
-        const range = this.view.lastLocation?.range;
+        const range = this._shownRange;
         const hasLaidOut = this._foliateStaleColumnizeDataSource.recolumnizeIfResized(renderer);
-        if (hasLaidOut && range?.getClientRects().length === 0
-            && range.startContainer.nodeType === Node.ELEMENT_NODE) {
-            await renderer.scrollToAnchor(range.startContainer);
+        if (!hasLaidOut || range?.getClientRects().length !== 0) {
+            return;
+        }
+        const { startContainer } = range;
+        // A jump to another section may have landed with no room to report it.
+        const isInView = renderer.getContents()
+            .some(({ doc }) => doc === startContainer.ownerDocument);
+        if (isInView && startContainer.nodeType === Node.ELEMENT_NODE) {
+            await renderer.scrollToAnchor(startContainer);
         }
     }
 

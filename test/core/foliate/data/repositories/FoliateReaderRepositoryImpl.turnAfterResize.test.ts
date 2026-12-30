@@ -181,7 +181,9 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
             const range = doc.createRange();
             range.setStart(node, 0);
             range.getClientRects = () => ({ length: rectCount }) as DOMRectList;
-            page.findActiveView().lastLocation = { range };
+            page.relocate({ section: { current: 0, total: 2 }, range });
+            page.renderer.render!.mockClear();
+            steps = [];
             page.renderer.scrollToAnchor.mockClear().mockImplementation(async () => { steps.push('anchor'); });
         }
 
@@ -194,6 +196,28 @@ describe('FoliateReaderRepositoryImpl page turn after a resize', () => {
 
             expect(steps).toEqual(['render', 'anchor', 'next']);
             expect(page.renderer.scrollToAnchor).toHaveBeenCalledWith(box);
+        });
+
+        it('returns to the page shown before the container had no room', async () => {
+            const box = doc.body.appendChild(doc.createElement('div'));
+            showRange(box, 0);
+            resizeContainer(0, 800);
+            showRange(doc.body, 0);
+            resizeContainer(600, 300);
+
+            await page.graph.foliateReaderRepository.turnPageForwardAsync();
+
+            expect(page.renderer.scrollToAnchor).toHaveBeenCalledWith(box);
+        });
+
+        it('leaves the anchor to foliate when the page shown was in another section', async () => {
+            const other = document.implementation.createHTMLDocument();
+            showRange(other.body.appendChild(other.createElement('div')), 0);
+            resizeContainer(600, 300);
+
+            await page.graph.foliateReaderRepository.turnPageForwardAsync();
+
+            expect(page.renderer.scrollToAnchor).not.toHaveBeenCalled();
         });
 
         it.each([
