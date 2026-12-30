@@ -848,7 +848,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 it('writes no font size, line height or colour of its own outside rt, a and a '
                     + 'ruby on WebKit, no length in px or pt, and no fallback', () => {
                     const ownValueSelectors = [
-                        'rt', 'a', 'html.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
+                        'rt', 'a', 'html.reader-ruby.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
@@ -871,6 +871,21 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(literalDeclarations).toEqual([]);
                     expect(loadBookContentCss()).not.toMatch(/var\(--reader-[\w-]+\s*,/);
                     expect(pixelDeclarations).toEqual([]);
+                });
+
+                it('the line height of a reading outweighs the one of the text around it, in vertical text too', () => {
+                    /** How many classes and how many elements [selector] names: enough to rank these selectors. */
+                    function countSelectorParts(selector: string): [number, number] {
+                        return [selector.match(/\./g)?.length ?? 0, selector.match(/(?:^|\s)[a-z]+/g)?.length ?? 0];
+                    }
+                    const [readingRule] = parseCssRules(loadBookContentCss()).filter(({ selector, declarations }) => (
+                        / rt$/.test(selector) && declarations.includes('line-height: 1.2 !important')
+                    ));
+                    const [readingClasses, readingElements] = countSelectorParts(readingRule.selector);
+                    const [textClasses, textElements] = countSelectorParts('html.reader-ruby.reader-ruby-offset body *');
+
+                    expect(readingClasses).toBe(textClasses);
+                    expect(readingElements).toBeGreaterThan(textElements);
                 });
 
                 it('takes the line height of a ruby and the room of its rt away only where '

@@ -85,15 +85,15 @@ rt
   font-size: 0.5em
   user-select: none
 
-// `body *` above is for the text, not for its readings.
-html.reader-ruby body rt
+// `body *` above is for the text, not for its readings. The class twice outweighs it.
+html.reader-ruby.reader-ruby body rt
   line-height: 1.2 !important
 
 // WebKit takes the space a `ruby`'s own line height leaves beside its characters off
 // the room of its `rt`, and the readings ran into the line before, so the `ruby` has no
 // such space. Then the `rt` widens its line, unless a negative margin takes back more
 // than it is thick. Only WebKit knows the property. In Chromium the space is enough, and
-// the margin would move the readings out. The class twice outweighs the line height above.
+// the margin would move the readings out.
 @supports (-webkit-line-box-contain: inline)
   html.reader-ruby.reader-ruby body ruby
     line-height: 1 !important

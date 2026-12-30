@@ -107,6 +107,7 @@ describe('TextStyleService', () => {
     it.each([
         ['a reading anywhere in it', '<p>前</p><p><ruby>漢字<rt>かんじ</rt></ruby></p>', true],
         ['a ruby without a reading', '<p><ruby>漢字</ruby></p>', false],
+        ['a blank reading', '<p><ruby>漢字<rt> </rt></ruby></p>', false],
         ['no ruby', '<p>漢字</p>', false],
     ])('a document with %s as it loads: every line gets the room for readings', (_, html, isLineWidened) => {
         const doc = page.createSectionDocument();
@@ -229,11 +230,13 @@ describe('TextStyleService', () => {
         view.book.rendition = { layout: 'pre-paginated' };
         page.graph.flutter.sendSetFontSize(21);
         const doc = page.createSectionDocument();
+        doc.body.innerHTML = '<p><ruby>漢字<rt>かんじ</rt></ruby></p>';
 
         page.loadSectionIn(page.views[1], doc);
 
         expect(readRootVariable(doc, '--reader-font-size')).toBe('');
         expect(doc.documentElement.classList.contains('reader-justified')).toBe(false);
+        expect(doc.documentElement.classList.contains('reader-ruby')).toBe(false);
     });
 
     it('a size set while a fixed-layout page is in view goes to a reflowed neighbour at once', async () => {

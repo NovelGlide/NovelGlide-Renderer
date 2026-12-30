@@ -157,7 +157,7 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
   (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose
-  root class is `reader-ruby-offset`). Neither takes room of its own: in a document with
+  root class is `reader-ruby-offset`. Neither takes room of its own: in a document with
   readings, drawn (`reader-reading-aid`) or the book's (`reader-ruby`), every line is at
   least twice its characters high, and one offset more in vertical text, so all lines
   stand the same distance apart. In vertical text the readings of a page's first line

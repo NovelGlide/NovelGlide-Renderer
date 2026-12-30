@@ -32,7 +32,8 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
     }
 
     hasRubyReadings(doc: Document): boolean {
-        return doc.querySelector(RUBY_READING_SELECTOR) !== null;
+        return Array.from(doc.querySelectorAll(RUBY_READING_SELECTOR))
+            .some((reading) => reading.textContent!.trim() !== '');
     }
 
     writeRubyOffset(doc: Document): void {

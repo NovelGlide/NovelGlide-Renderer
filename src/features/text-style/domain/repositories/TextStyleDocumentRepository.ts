@@ -6,7 +6,7 @@ export interface TextStyleDocumentRepository {
     /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
-    /** Whether the book writes readings of its own anywhere in [doc]. */
+    /** Whether the book writes readings of its own anywhere in [doc]; a blank one is none. */
     hasRubyReadings(doc: Document): boolean;
 
     /**
