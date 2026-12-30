@@ -52,6 +52,14 @@ export class WideContentStyleDataSource {
             && state.parentTextStyle !== this._readTextStyle(content.parentElement!);
     }
 
+    readTextScale(content: Element): number {
+        const state = this._shrunkStates.get(content);
+        // The font size comes first in a text style.
+        return state === undefined
+            ? 1
+            : this._readFontSize(content.parentElement!) / parseFloat(state.parentTextStyle);
+    }
+
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {

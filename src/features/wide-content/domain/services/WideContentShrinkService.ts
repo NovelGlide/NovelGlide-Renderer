@@ -1,5 +1,6 @@
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateSectionLaidOutListener } from '../../../../core/foliate/domain/repositories/FoliateSectionLaidOutListener';
+import { WideContentKindEnum } from '../entities/WideContentKindEnum';
 import { WideContentShrinkEntity } from '../entities/WideContentShrinkEntity';
 import type { WideContentSizeEntity } from '../entities/WideContentSizeEntity';
 import type { WideContentDocumentRepository } from '../repositories/WideContentDocumentRepository';
@@ -36,6 +37,10 @@ const HOPELESS_OVERFLOW = 1.05;
  * room for it, starts it over from the size the book has. What measures as it
  * did after the last time is left alone, or a table that no size makes fit would
  * be worked on forever.
+ *
+ * All that lays the section out several times, too slow for a slider that is
+ * dragged. Until the layout settles, what is shrunk or too wide only gets the
+ * size its last measure asks for, once a frame.
  */
 export class WideContentShrinkService
 implements FoliateSectionLaidOutListener, WideContentLayoutListener {
@@ -58,9 +63,49 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
 
     /** Shrinks what is too wide in [doc], and has its pages counted again when that changed it. */
     onDocumentLayoutChanged(doc: Document): void {
-        if (this._shrinkContents(doc)) {
+        const isChanged = this._foliateReaderRepository.isLayoutSettling
+            ? this._adjustContents(doc)
+            : this._shrinkContents(doc);
+        if (isChanged) {
             this._foliateReaderRepository.relayoutDocument(doc);
         }
+    }
+
+    /** The layout settled: what was only adjusted meanwhile is shrunk from the book's sizes. */
+    handleLayoutSettled(): void {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+                this.onDocumentLayoutChanged(doc);
+            }
+        }
+    }
+
+    /**
+     * Brings the content of [doc] near the size it has room for, in one go: every
+     * piece is measured, then those that need it change. Whether any did.
+     */
+    private _adjustContents(doc: Document): boolean {
+        const repository = this._wideContentDocumentRepository;
+        const shrinks = repository.findContents(doc).flatMap((content) => {
+            const ratio = repository.readRatio(content);
+            const size = repository.measure(content);
+            const next = this._computeRatio(ratio, size, true, repository.readTextScale(content));
+            return next === ratio || this._isHopeless(content)
+                ? []
+                : [new WideContentShrinkEntity(content, next, size.available)];
+        });
+        repository.applyRatios(shrinks);
+        // It isn't dealt with until the layout settles.
+        shrinks.forEach(({ content }) => this._settledSizes.delete(content));
+        return shrinks.length > 0;
+    }
+
+    /** Whether no size made [content] fit when it was last dealt with. */
+    private _isHopeless(content: Element): boolean {
+        const settled = this._settledSizes.get(content);
+        return settled !== undefined
+            && this._isTooLong(settled)
+            && !this._wideContentDocumentRepository.isLimited(content);
     }
 
     /** Brings each piece of content of [doc] to the size it has room for; whether any changed. */
@@ -87,9 +132,15 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
             ));
     }
 
-    /** Whether the page has more or less room for [content] than when it was last dealt with. */
+    /**
+     * Whether the page has more or less room for [content] than when it was last
+     * dealt with, or it was only adjusted since.
+     */
     private _hasOtherRoom(content: Element): boolean {
-        const settled = this._settledSizes.get(content)!;
+        const settled = this._settledSizes.get(content);
+        if (settled === undefined) {
+            return true;
+        }
         const { length, available } = this._wideContentDocumentRepository.measure(content);
         // What is hidden for now has no room to speak of.
         return length > 0 && Math.abs(settled.available - available) > OVERFLOW_TOLERANCE_PX;
@@ -116,7 +167,7 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
 
     /**
      * What has to change for each of [contents] to fit, measured all before any
-     * changes: first it is held to the page at its own size (a ratio of 1), and
+     * changes: first a table is held to the page at its own size (a ratio of 1), and
      * drawn smaller only once that is not enough. The last pass makes nothing
      * larger (not [canGrow]), as nothing after it would see that it fits.
      */
@@ -128,23 +179,33 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
             const ratio = this._wideContentDocumentRepository.readRatio(content);
             const size = this._wideContentDocumentRepository.measure(content);
             const isLimited = this._wideContentDocumentRepository.isLimited(content);
-            const next = isLimited ? this._computeRatio(ratio, size, canGrow) : 1;
+            const kind = this._wideContentDocumentRepository.readKind(content);
+            const isHeldFirst = !isLimited && kind === WideContentKindEnum.Table;
+            const next = isHeldFirst ? 1 : this._computeRatio(ratio, size, canGrow, 1);
             return next === ratio && (isLimited || !this._isTooLong(size))
                 ? []
                 : [new WideContentShrinkEntity(content, next, size.available)];
         });
     }
 
-    /** The ratio that brings content of [size], drawn at [ratio] now, to the page's width. */
-    private _computeRatio(ratio: number, size: WideContentSizeEntity, canGrow: boolean): number {
+    /**
+     * The ratio that brings content of [size], drawn at [ratio] now, to the page's
+     * width, or [ownRatio], its own size, when that fits.
+     */
+    private _computeRatio(
+        ratio: number,
+        size: WideContentSizeEntity,
+        canGrow: boolean,
+        ownRatio: number,
+    ): number {
         const { length, available } = size;
         if (length <= 0) {
             return ratio;
         }
         const isLoose = canGrow && length < available * LOOSE_FILL;
         return this._isTooLong(size) || isLoose
-            ? Math.min(1, (ratio * available * TARGET_FILL) / length)
-            : ratio;
+            ? Math.min(ownRatio, (ratio * available * TARGET_FILL) / length)
+            : Math.min(ownRatio, ratio);
     }
 
     private _isTooLong({ length, available }: WideContentSizeEntity): boolean {

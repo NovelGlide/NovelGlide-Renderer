@@ -16,8 +16,8 @@ export interface WideContentDocumentRepository {
 
     /**
      * Tells [listener] each time [doc] is laid out at another size or the
-     * reader's text style changes, and once to start with, for as long as a
-     * frame shows it.
+     * reader's text style changes, once a frame at most, and once to start with,
+     * for as long as a frame shows it.
      */
     listenLayout(doc: Document, listener: WideContentLayoutListener): void;
 
@@ -38,6 +38,12 @@ export interface WideContentDocumentRepository {
      * around it has another font size or letter spacing now.
      */
     isOutdated(content: Element): boolean;
+
+    /**
+     * How many times as large the text around [content] is now as when the sizes
+     * it is held to the page from were read; 1 when it isn't held to the page.
+     */
+    readTextScale(content: Element): number;
 
     /**
      * Holds each piece of content to the room it has and draws it at its ratio

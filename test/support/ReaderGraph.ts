@@ -209,6 +209,7 @@ export class ReaderGraph {
         );
         this.readerPageChangedService = new ReaderPageChangedService(readAloudService, textMarkService, readingAidService);
         this.readerLayoutSettledService = new ReaderLayoutSettledService(
+            this.wideContentShrinkService,
             readingAidService,
             bookTextDocumentRepository,
             readAloudService,

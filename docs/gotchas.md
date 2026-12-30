@@ -420,7 +420,12 @@ entry, give a new one the next number, and delete entries for code that's gone.
     to go to, so a jump lands on the right page. After that a `ResizeObserver`
     on `body` and a `MutationObserver` on the root's style tell of a new layout.
     A re-layout writes the root's style too, so a table that measures as it did
-    last time is left alone, or the two would go round forever. Code that
+    last time is left alone, or the two would go round forever. Starting over
+    from the book's sizes lays the section out several times, which froze a
+    font size drag for many seconds in a chapter full of formulas (WebKit runs
+    every queued step before it draws). So a new style is dealt with once a
+    frame, and until the layout settles a table only gets the size its last
+    measure asks for; `handleLayoutSettled` then does the full work. Code that
     writes a `style` attribute for a while must put back only the properties it
     wrote (as `TextMarkBackingDataSource` does), not the whole attribute: the
     table may have changed size in between. WebKit splits a

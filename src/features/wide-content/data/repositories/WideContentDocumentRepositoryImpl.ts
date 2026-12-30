@@ -36,8 +36,17 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     listenLayout(doc: Document, listener: WideContentLayoutListener): void {
         // Shrunk content has a font size of its own, so a section with nothing
         // else in it stays as large when the reader's text style changes. That
-        // style is on the root.
-        const styleObserver = new MutationObserver(() => listener.onDocumentLayoutChanged(doc));
+        // style is on the root. A dragged slider writes it many times between two
+        // frames, and WebKit draws none before every callback is done.
+        let pendingFrame: number | null = null;
+        const styleObserver = new MutationObserver(() => {
+            pendingFrame ??= requestAnimationFrame(() => {
+                pendingFrame = null;
+                if (doc.defaultView !== null) {
+                    listener.onDocumentLayoutChanged(doc);
+                }
+            });
+        });
         const resizeObserver = new ResizeObserver(() => {
             // The section left its frame, which empties its boxes.
             if (doc.defaultView === null) {
@@ -87,6 +96,10 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
 
     isOutdated(content: Element): boolean {
         return this._wideContentStyleDataSource.isOutdated(content);
+    }
+
+    readTextScale(content: Element): number {
+        return this._wideContentStyleDataSource.readTextScale(content);
     }
 
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {

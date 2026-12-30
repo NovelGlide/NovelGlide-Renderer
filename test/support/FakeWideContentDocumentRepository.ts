@@ -19,6 +19,9 @@ export class FakeWideTable {
 
     isOutdated = false;
 
+    /** How much larger the text around it got since it was held to the page. */
+    textScale = 1;
+
     constructor(
         public scaled: number,
         public fixed: number = 0,
@@ -81,6 +84,10 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
         return this._find(content).isOutdated;
     }
 
+    readTextScale(content: Element): number {
+        return this._find(content).textScale;
+    }
+
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         if (shrinks.length === 0) {
             return;
@@ -99,6 +106,8 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
         for (const content of contents) {
             const table = this._find(content);
             table.ratio = 1;
+            table.scaled *= table.textScale;
+            table.textScale = 1;
             table.isLimited = false;
             table.isOutdated = false;
             this.restoredTables.push(table);

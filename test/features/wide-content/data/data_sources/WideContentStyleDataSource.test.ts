@@ -217,6 +217,19 @@ describe('WideContentStyleDataSource', () => {
         expect(dataSource.isOutdated(find('table'))).toBe(true);
     });
 
+    it('knows how much larger the text around a shrunk table got', () => {
+        expect(dataSource.readTextScale(find('table'))).toBe(1);
+        shrink(0.5);
+        expect(dataSource.readTextScale(find('table'))).toBe(1);
+
+        find('#around').style.fontSize = '24px';
+        expect(dataSource.readTextScale(find('table'))).toBe(1.5);
+
+        // Shrunk again from the sizes read at first, it still counts from those.
+        shrink(0.4);
+        expect(dataSource.readTextScale(find('table'))).toBe(1.5);
+    });
+
     it('the white space of everything in a cell shrinks too, inwards and outwards', () => {
         find('#cell').innerHTML = '<ul style="padding-left: 40px; margin-top: 12px; margin-right: 10px; margin-bottom: 8px; margin-left: -6px"></ul>';
 

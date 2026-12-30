@@ -108,6 +108,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
         document.body.style.fontSize = '99px';
         expect(repository.isOutdated(table)).toBe(true);
+        expect(repository.readTextScale(table)).toBeCloseTo(99 / 16, 6);
         document.body.removeAttribute('style');
         expect(await repository.readMarkupAsync(table)).toBe('<table></table>');
 
@@ -118,6 +119,12 @@ describe('WideContentDocumentRepositoryImpl', () => {
     describe('listenLayout', () => {
         const listener = { onDocumentLayoutChanged: jest.fn() };
         const registry = new FakeResizeObserverRegistry();
+
+        /** Lets the observers hear of what changed, and the next frame be drawn. */
+        async function waitForFrameAsync(): Promise<void> {
+            await Promise.resolve();
+            await new Promise((resolve) => { requestAnimationFrame(resolve); });
+        }
 
         beforeEach(() => {
             registry.install();
@@ -140,14 +147,39 @@ describe('WideContentDocumentRepositoryImpl', () => {
             repository.listenLayout(document, styleListener);
 
             document.documentElement.style.setProperty('--reader-font-size', '20px');
-            await Promise.resolve();
+            await waitForFrameAsync();
             document.documentElement.classList.add('justified');
-            await Promise.resolve();
+            await waitForFrameAsync();
             document.documentElement.setAttribute('data-other', 'x');
-            await Promise.resolve();
+            await waitForFrameAsync();
             ['style', 'class', 'data-other'].forEach((name) => document.documentElement.removeAttribute(name));
 
             expect(styleListener.onDocumentLayoutChanged).toHaveBeenCalledTimes(2);
+        });
+
+        it('tells once of all the styles a dragged slider writes before the next frame', async () => {
+            const styleListener = { onDocumentLayoutChanged: jest.fn() };
+            repository.listenLayout(document, styleListener);
+
+            for (const size of ['20px', '21px', '22px']) {
+                document.documentElement.style.setProperty('--reader-font-size', size);
+                await Promise.resolve();
+            }
+            expect(styleListener.onDocumentLayoutChanged).not.toHaveBeenCalled();
+            await waitForFrameAsync();
+            document.documentElement.removeAttribute('style');
+
+            expect(styleListener.onDocumentLayoutChanged.mock.calls).toEqual([[document]]);
+        });
+
+        it('tells nothing of a document that left its frame before the next one was drawn', async () => {
+            const doc = document.implementation.createHTMLDocument('');
+            repository.listenLayout(doc, listener);
+
+            doc.documentElement.className = 'late';
+            await waitForFrameAsync();
+
+            expect(listener.onDocumentLayoutChanged).not.toHaveBeenCalled();
         });
 
         it('lets go of a document that left its frame, and tells of nothing more', async () => {

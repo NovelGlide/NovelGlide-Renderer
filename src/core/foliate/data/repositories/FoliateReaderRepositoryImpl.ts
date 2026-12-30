@@ -835,6 +835,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
+    public get isLayoutSettling(): boolean {
+        return this._layoutSettleTimer !== null;
+    }
+
     /** Tells the layout-settled listener a re-layout settled. */
     private async _notifyLayoutSettledAsync(): Promise<void> {
         await this._layoutSettledListener?.onLayoutSettledAsync();

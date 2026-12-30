@@ -5,12 +5,13 @@ jest.mock('@foliate/view.js', () => ({
 import { BookTextDocumentRepositoryImpl } from '@src/core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { WideContentShrinkService } from '@src/features/wide-content/domain/services/WideContentShrinkService';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `ReaderLayoutSettledService`: what the reader does once a re-layout has
- * settled. Written from the service's design: the
- * reading aid draws its readings again, the read-text judgements are dropped,
+ * settled. Written from the service's design: the wide
+ * content takes its final size, the reading aid draws its readings again, the read-text judgements are dropped,
  * the read-aloud sentence is measured again, and `layoutSettled` follows,
  * even when the measurement fails.
  */
@@ -34,11 +35,12 @@ describe('ReaderLayoutSettledService', () => {
         return jest.advanceTimersByTimeAsync(1000);
     }
 
-    it('the readings are drawn again, the judgements dropped, the sentence measured again, '
+    it('the wide content takes its final size, the readings are drawn again, the judgements dropped, the sentence measured again, '
         + 'then layoutSettled sent', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
         const heard: string[] = [];
+        jest.spyOn(WideContentShrinkService.prototype, 'handleLayoutSettled').mockImplementation(() => { heard.push('wide content'); });
         jest.spyOn(ReadingAidService.prototype, 'handleLayoutSettled').mockImplementation(() => { heard.push('readings'); });
         jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'forgetJudgements').mockImplementation(() => { heard.push('forget'); });
         jest.spyOn(ReadAloudService.prototype, 'remeasureAsync').mockImplementation(async () => {
@@ -52,7 +54,7 @@ describe('ReaderLayoutSettledService', () => {
 
         await settleLayoutAsync();
 
-        expect(heard).toEqual(['readings', 'forget', 'measure', 'layoutSettled']);
+        expect(heard).toEqual(['wide content', 'readings', 'forget', 'measure', 'layoutSettled']);
     });
 
     it('layoutSettled is still sent when measuring the sentence again fails', async () => {

@@ -156,6 +156,9 @@ export interface FoliateReaderRepository {
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;
 
+    /** Whether a re-layout is still settling, as while a slider is dragged. */
+    get isLayoutSettling(): boolean;
+
     /** How many columns, or fixed-layout pages, are on screen. */
     getActualColumnCount(): number;
 
