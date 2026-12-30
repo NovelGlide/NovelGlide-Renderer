@@ -1849,7 +1849,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 (call: any[]) => call[0] === 'load'
             );
             const loadHandler: (e: object) => void = loadCall[1];
-            loadHandler({ detail: { doc: mockDoc, index: 0 } });
+            loadHandler({ currentTarget: mockView, detail: { doc: mockDoc, index: 0 } });
         }
 
         it(
@@ -1982,6 +1982,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 (call: any[]) => call[0] === 'load'
             );
             (loadCall[1] as (e: object) => void)({
+                currentTarget: mockView,
                 detail: { doc: mockDoc, index: 0 },
             });
         }
@@ -3197,6 +3198,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 (call: any[]) => call[0] === 'load'
             );
             (loadCall[1] as (e: object) => void)({
+                currentTarget: mockView,
                 detail: { doc: target, index: 0 },
             });
         }

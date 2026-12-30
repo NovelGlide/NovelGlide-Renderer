@@ -594,6 +594,7 @@ export class AppContainer {
         foliateBlobDataSource.install();
         foliateBlobDataSource.installIframeSrcdocPolyfill();
         container.resolve('foliateTrailingBlankPageDataSource').install();
+        container.resolve('foliatePictureLimitDataSource').install();
 
         // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.

@@ -436,12 +436,15 @@ entry, give a new one the next number, and delete entries for code that's gone.
     width), foliate caps a picture to `100%` of the box around it, or to the
     maximum the book gives it. Either may be longer than the page: a box of
     `height: 100vh` or `width: 1500px`, a `max-width: 1100px`. The other side
-    has a cap in px. `FoliatePictureLimitDataSource` writes `min(100%, …)` on
-    the picture and on each box around it with a length of its own, before the
-    first layout; foliate keeps a maximum it finds, and a percentage needs no
-    work after a resize. It reads the book's lengths while the section's frame
-    is still hidden, where `auto` stays `auto`, and the maximums with the frame
-    shown for a moment, since `vh` is 0 in a hidden one. Left as they are: a
-    maximum in px inside a box sized by its content (a float, a table cell),
-    which would grow if a percentage took its place; tables; and a box that runs the
-    other way from the section.
+    has a cap in px. `FoliatePictureLimitDataSource` gives the picture a
+    maximum in px too, less the margins and paddings before it, and foliate
+    keeps a maximum it finds. A box around a picture is shortened only when it
+    is longer than the page itself. All of it is worked out again for each
+    layout, inside foliate's own: `install()` wraps `Paginator.columnCount`,
+    which foliate sets when the size of the page is settled and the section is
+    about to be laid out. So nothing is laid out twice. Not a percentage: a box
+    sized by its content (a float, a table cell) ignores one, and would change
+    its size. The book's lengths are read once, at `load`, while the section's
+    frame is still hidden and `auto` stays `auto`. `vh` is 0 in a hidden frame,
+    so a section that uses it has its frame shown for a moment. A negative margin
+    the book gives a picture still moves it over the page's edge.

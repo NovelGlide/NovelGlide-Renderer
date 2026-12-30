@@ -682,7 +682,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 this._foliateFixedLayoutDataSource.addStylesheet(doc, bookLinkCss);
             } else {
                 this._normalizeSvgAspectRatio(doc);
-                this._foliatePictureLimitDataSource.limitPictures(doc);
+                this._foliatePictureLimitDataSource.readPictures(
+                    (e.currentTarget as View).renderer,
+                    doc,
+                );
             }
             this._documentLoadedListener?.onDocumentLoaded(doc);
         }
