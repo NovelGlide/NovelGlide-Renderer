@@ -18,7 +18,8 @@ const BASE_BOX = new DOMRect(100, 0, 17, 16);
 const READING_BOX = new DOMRect(122, 0, 10, 16);
 
 // From middle to middle it is 18.5 px, where characters of 16 and 8 px, 5 apart, make 17.
-const ALIGNED_SHIFT = '3.5px';
+// That 1.5 px is written in em of the reading's 8 px, so a heading's takes more.
+const ALIGNED_SHIFT = 'calc(5px - 0.1875em)';
 
 /** The shift before anything is measured: the whole offset, whatever the sheet makes of it. */
 const UNMEASURED_SHIFT = 'var(--reader-ruby-offset)';
@@ -55,6 +56,11 @@ describe('alignRubyReadings', () => {
 
     /** A vertical document holding [html], each text in its [boxes], right after it loaded. */
     function loadVertical(html: string, boxes: Boxes): Document {
+        return loadDocument(html, boxes, 'vertical-rl');
+    }
+
+    /** A document in [writingMode] holding [html], each text in its [boxes], right after it loaded. */
+    function loadDocument(html: string, boxes: Boxes, writingMode: string): Document {
         frame = document.createElement('iframe');
         document.body.append(frame);
         const doc = frame.contentDocument!;
@@ -64,7 +70,7 @@ describe('alignRubyReadings', () => {
         const readStyle = view.getComputedStyle.bind(view);
         // jsdom doesn't know writing-mode.
         const writingSpy = jest.spyOn(view, 'getComputedStyle')
-            .mockImplementation((element) => Object.assign(readStyle(element), { writingMode: 'vertical-rl' }));
+            .mockImplementation((element) => Object.assign(readStyle(element), { writingMode }));
         repository.writeRubyOffset(doc);
         writingSpy.mockRestore();
         const createRange = doc.createRange.bind(doc);
@@ -102,7 +108,7 @@ describe('alignRubyReadings', () => {
 
         repository.alignRubyReadings(doc);
 
-        expect(readShift(doc)).toBe('-3px');
+        expect(readShift(doc)).toBe('calc(5px - 1em)');
     });
 
     it('measures from the offset again, not from the last shift', () => {
@@ -157,16 +163,30 @@ describe('alignRubyReadings', () => {
         expect(readShift(doc)).toBe(UNMEASURED_SHIFT);
     });
 
+    it('a heading twice the size first: the same shift as from the text, for the boxes are twice as thick', () => {
+        const headingBase = new DOMRect(200, 0, 34, 32);
+        // 5 px off as well: the offset doesn't grow with the size.
+        const headingReading = new DOMRect(239, 0, 20, 32);
+        const doc = loadVertical(
+            '<h1><ruby style="font-size: 32px">山<rt style="font-size: 16px">やま</rt></ruby></h1>'
+                + '<ruby>空<rt>そら</rt></ruby>',
+            new Map([['山', [headingBase]], ['やま', [headingReading]], ['空', [BASE_BOX]], ['そら', [READING_BOX]]]),
+        );
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe(ALIGNED_SHIFT);
+    });
+
     it('horizontal text: a reading is brought down to its characters, by all the boxes add', () => {
         // 17 px thick for 16 px, its middle at 208.5; the reading's box right on top of it.
         const boxes = new Map([['空', [new DOMRect(0, 200, 16, 17)]], ['そら', [new DOMRect(0, 190, 16, 10)]]]);
-        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', boxes);
-        repository.writeRubyOffset(doc);
+        const doc = loadDocument('<ruby>空<rt>そら</rt></ruby>', boxes, 'horizontal-tb');
 
         repository.alignRubyReadings(doc);
 
         // From middle to middle it is 13.5 px, where characters of 16 and 8 px, touching, make 12.
-        expect(readShift(doc)).toBe('-1.5px');
+        expect(readShift(doc)).toBe('calc(0px - 0.1875em)');
     });
 
     it('a sheet that sets the offset to 0, as in Chinese: the readings are brought to their characters', () => {
@@ -185,6 +205,6 @@ describe('alignRubyReadings', () => {
 
         repository.alignRubyReadings(doc);
 
-        expect(readShift(doc)).toBe('-1.5px');
+        expect(readShift(doc)).toBe('calc(0px - 0.1875em)');
     });
 });

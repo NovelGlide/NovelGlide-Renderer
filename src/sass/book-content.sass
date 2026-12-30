@@ -94,28 +94,28 @@ html.reader-ruby.reader-ruby body rt
 // the room of its `rt`, and the readings ran into the line before, so the `ruby` has no
 // such space. Then the `rt` widens its line, unless a negative margin takes back more
 // than it is thick. Only WebKit knows the property. In Chromium the space is enough, and
-// the margin would move the readings out. In vertical text the rule for the offset
-// (below) has that margin in both engines.
+// the margin would move the readings out. So would the least padding or margin on the
+// side of the characters, in horizontal text: without any, Chromium brings a reading
+// close by itself, whatever the font's box. In vertical text the rule for the offset
+// (below) has both in both engines.
 @supports (-webkit-line-box-contain: inline)
   html.reader-ruby.reader-ruby body ruby
     line-height: 1 !important
 
   html.reader-ruby:not(.reader-ruby-offset) body rt
     margin-top: -2em
+    padding-bottom: max(0em, var(--reader-ruby-shift))
+    margin-bottom: min(0em, var(--reader-ruby-shift))
 
 // `--reader-ruby-offset` is how far the book's own readings stand aside in
 // vertical text, where a highlight's line runs between the characters and the
 // readings on their right; the root has the class only in vertical text. The
 // room is the `rt`'s own padding: both engines move the text of an `rt` by it.
 // `--reader-ruby-shift` is the same distance less what the font's own box already
-// adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. It
-// is below 0 where the box adds more than the whole distance, as any box does where
-// that distance is 0. Without it a thick box puts the readings of a page's first line
+// adds, measured by TextStyleDocumentRepositoryImpl once the text is laid out. That
+// part is in em, so each `rt` takes it by its own size. The whole is below 0 where the
+// box adds more than the distance, as a thick box does where that distance is 0. Without it a thick box puts the readings of a page's first line
 // past the page's edge.
-html.reader-ruby:not(.reader-ruby-offset) body rt
-  padding-bottom: max(0em, var(--reader-ruby-shift))
-  margin-bottom: min(0em, var(--reader-ruby-shift))
-
 html.reader-ruby.reader-ruby-offset body rt
   margin-right: -2em
   padding-left: max(0em, var(--reader-ruby-shift))

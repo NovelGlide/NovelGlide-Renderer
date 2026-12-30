@@ -817,6 +817,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ['html.reader-ruby body *', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-ruby.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-ruby.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    // Only for WebKit, as the test of -webkit-line-box-contain below checks.
                     ['html.reader-ruby:not(.reader-ruby-offset) body rt', [
                         'padding-bottom: max(0em, var(--reader-ruby-shift))',
                         'margin-bottom: min(0em, var(--reader-ruby-shift))',
@@ -901,7 +902,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                     expect(webKitRules).toMatch(/html\.reader-ruby\.reader-ruby body ruby\s*\{\s*line-height: 1 !important/);
                     expect(webKitRules).toMatch(/html\.reader-ruby:not\(\.reader-ruby-offset\) body rt\s*\{\s*margin-top: -2em/);
-                    expect(css.replace(webKitRules, '')).not.toMatch(/body ruby|margin-top: -2em/);
+                    expect(css.replace(webKitRules, '')).not.toMatch(/body ruby|margin-top: -2em|margin-bottom: min/);
                 });
 
                 it('opens with the OPS namespace declaration and hides footnote content', () => {

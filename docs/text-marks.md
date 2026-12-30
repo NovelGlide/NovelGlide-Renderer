@@ -91,7 +91,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
 - Each box of the negative reaches 3 px past its text on every side, a margin
   round the glyphs; a box too slim to hold a character is dropped before it
   reaches out, or it would invert a band of empty page. Reaching out must not
-  invert a ruby reading or a picture beside the text (`BookTextBlockDataSource.isPicture`;
+  invert a ruby reading (each cut out one em thick, as its font's box reaches over its
+  characters) or a picture beside the text (`BookTextBlockDataSource.isPicture`;
   an `svg`'s own text is a part of its picture, `isUnderSvg`, and is not
   drawn), so their boxes are cut out of each box
   (`BookTextViewportRectEntity.splitAroundInRows`, or `splitAroundInColumns` in a
@@ -171,8 +172,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   characters, and the boxes are thicker than the characters by an amount that depends
   on the font and its size (on iOS 1.6 px at 16 px, 0.7 px at 28 px), so
   `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and
-  moves them all by the offset less that (`--reader-ruby-shift`). One amount serves the
-  whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
+  moves them all by the offset less that (`--reader-ruby-shift`). What the boxes add is
+  written in em of the `rt`, so a heading's readings move by more than the text's. iOS's
+  Japanese font isn't quite proportional, and there a heading's can be off by 1 to 2 px. The `rt` is moved by its
   padding: both engines move its text by it. WebKit
   keeps every `rt` at `position: static`, and Chromium leaves a transform on one out,
   so neither of those moves it in both. On WebKit the `ruby` itself has a line height
@@ -180,7 +182,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `rt`'s room, and the reading ran into the line before. Measure both engines, and iOS itself, by the
   ink on a screenshot. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters, as they do in
-  horizontal text. The `rt` is moved there too, with an offset of 0: in iOS's Chinese
+  horizontal text. The `rt` is moved there too, with an offset of 0 (in horizontal text
+  only on WebKit: Chromium sets it close by itself, and any padding or margin moves it out): in iOS's Chinese
   font the boxes add 5 px at 18 px, and the readings of a page's first line were cut off. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in

@@ -70,7 +70,11 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         for (const reading of readings) {
             const excess = this._measureRubyExcess(view, reading, offset, isVertical);
             if (excess !== null) {
-                rootStyle.setProperty('--reader-ruby-shift', `${offset - excess}px`);
+                // In em, which each `rt` reads by its own size: a font's box grows with it.
+                const readingSize = parseFloat(view.getComputedStyle(reading).fontSize);
+                rootStyle.setProperty(
+                    '--reader-ruby-shift', `calc(${offset}px - ${excess / readingSize}em)`,
+                );
                 return;
             }
         }
