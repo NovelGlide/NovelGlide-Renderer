@@ -376,7 +376,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             expect(listener.onContentPointerDown.mock.calls).toEqual([[POINTER]]);
             expect(listener.onContentPointerUp.mock.calls)
-                .toEqual([[new WideContentReleaseEntity(POINTER, find('#outer'), false, false, false)]]);
+                .toEqual([[new WideContentReleaseEntity(document, POINTER, find('#outer'), false, false, false)]]);
             expect(listener.onContentPointerCancel.mock.calls).toEqual([[POINTER]]);
         });
 
@@ -399,7 +399,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             expect(listener.onContentPointerDown.mock.calls).toEqual([[at]]);
             expect(listener.onContentPointerUp.mock.calls)
-                .toEqual([[new WideContentReleaseEntity(at, find('#second'), false, false, false)]]);
+                .toEqual([[new WideContentReleaseEntity(document, at, find('#second'), false, false, false)]]);
             expect(up.defaultPrevented).toBe(true);
             expect(onPointerUp).not.toHaveBeenCalled();
         });
