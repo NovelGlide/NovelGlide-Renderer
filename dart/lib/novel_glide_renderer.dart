@@ -23,6 +23,7 @@ export 'package:novel_glide_renderer/src/features/highlight/domain/entities/high
 export 'package:novel_glide_renderer/src/features/highlight/domain/entities/highlight_text_selection_entity.dart';
 export 'package:novel_glide_renderer/src/features/highlight/domain/repositories/highlight_repository.dart';
 export 'package:novel_glide_renderer/src/features/image_tap/domain/repositories/image_tap_repository.dart';
+export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_rect_entity.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';

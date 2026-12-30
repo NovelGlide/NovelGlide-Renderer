@@ -7,10 +7,11 @@ abstract class LookupRepository {
   /// drawn at the overlayer's pale opacity so it reads as「選取中」.
   set lookupHighlightColor(int argb);
 
-  /// Sets how far the highlight of the English word tapped at [cfi] reaches
+  /// Sets how far the highlight of the word tapped at [cfi] reaches
   /// once it has been looked up: over [wordsBefore] and [wordsAfter] of the
-  /// words around it (a phrase, counted in the words the tap was sent with),
-  /// or over the whole hyphenated word it is part of when [isCompound].
+  /// words around it (a phrase or a longer word, counted in the words the tap
+  /// was sent with), or over the whole hyphenated English word it is part of
+  /// when [isCompound].
   /// Neither covers the word alone, as the tap left it. The page drops
   /// it when that word is no longer the one highlighted.
   void setLookupHighlightExtent({

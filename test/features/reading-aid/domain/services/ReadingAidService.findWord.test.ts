@@ -13,7 +13,7 @@
  * the book's `dc:language` and the sections `reportBookScript` was told about.
  *
  * Shapes these tests assume:
- * `ReadingAidWordEntity` has `language`, `start`, `length`, `surface`,
+ * `ReadingAidWordEntity` has `language`, `words`, `tappedIndex`, `surface`,
  * `reading`, `readingPerChar` and `runs`.
  */
 
@@ -132,8 +132,8 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
 
         expect(word).toMatchObject({
             language: ReadingAidLookupLanguageEnum.Zh,
-            start: 0,
-            length: 2,
+            words: [{ start: 0, text: '銀行', forms: [] }],
+            tappedIndex: 0,
             surface: '銀行',
             reading: '',
             readingPerChar: ['ㄧㄣˊ', 'ㄏㄤˊ'],
@@ -144,7 +144,9 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     it('a tap on the second character of a word finds the same whole word', async () => {
         const word = await makeReadingAidService('zh-Hant').findWordAtAsync('的銀行', 2);
 
-        expect(word).toMatchObject({ start: 1, length: 2, surface: '銀行' });
+        expect(word).toMatchObject({
+            words: [{ start: 0, text: '的' }, { start: 1, text: '銀行' }], tappedIndex: 1, surface: '銀行',
+        });
     });
 
     it('a character no word covers is looked up alone, with the reading the table has for it '
@@ -154,8 +156,10 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
         const known = await readingAidService.findWordAtAsync('行', 0);
         const unknown = await readingAidService.findWordAtAsync('甲乙', 1);
 
-        expect(known).toMatchObject({ start: 0, length: 1, surface: '行', readingPerChar: ['ㄒㄧㄥˊ'] });
-        expect(unknown).toMatchObject({ start: 1, length: 1, surface: '乙', readingPerChar: [''] });
+        expect(known).toMatchObject({ words: [{ start: 0, text: '行' }], surface: '行', readingPerChar: ['ㄒㄧㄥˊ'] });
+        expect(unknown).toMatchObject({
+            words: [{ start: 0, text: '甲' }, { start: 1, text: '乙' }], tappedIndex: 1, surface: '乙', readingPerChar: [''],
+        });
     });
 
     it('a traditional book looks up in the 教育部 table, whose readings are given as stored', async () => {
@@ -239,8 +243,8 @@ describe('ReadingAidService.findWordAtAsync: a Chinese table that cannot be load
 
         expect(word).toMatchObject({
             language: ReadingAidLookupLanguageEnum.Zh,
-            start: 1,
-            length: 1,
+            words: [{ start: 1, text: '乙', forms: [] }],
+            tappedIndex: 0,
             surface: '乙',
             readingPerChar: [],
             runs: [],
@@ -253,7 +257,7 @@ describe('ReadingAidService.findWordAtAsync: a Chinese table that cannot be load
 
         const word = await makeReadingAidService('zh').findWordAtAsync('甲乙', 0);
 
-        expect(word).toMatchObject({ start: 0, length: 1, surface: '甲', readingPerChar: [] });
+        expect(word).toMatchObject({ words: [{ start: 0, text: '甲' }], surface: '甲', readingPerChar: [] });
         expect(countErrors()).toBe(1);
     });
 });
@@ -272,8 +276,8 @@ describe('ReadingAidService.findWordAtAsync: a Japanese word', () => {
 
         expect(word).toMatchObject({
             language: ReadingAidLookupLanguageEnum.Ja,
-            start: 0,
-            length: 2,
+            words: [{ start: 0, text: '食べ', forms: ['食べる'] }, { start: 2, text: 'る', forms: [] }],
+            tappedIndex: 0,
             surface: '食べる',
             reading: 'タベ',
             readingPerChar: [],

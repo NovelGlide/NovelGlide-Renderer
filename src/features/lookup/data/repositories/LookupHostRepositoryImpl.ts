@@ -4,6 +4,7 @@ import type { LookupRectEntity } from '../../domain/entities/LookupRectEntity';
 import type { LookupSentenceEntity } from '../../domain/entities/LookupSentenceEntity';
 import type { LookupTappedWordEntity } from '../../domain/entities/LookupTappedWordEntity';
 import type { LookupHostRepository } from '../../domain/repositories/LookupHostRepository';
+import { LookupBookWordDto } from '../data_transfer_objects/LookupBookWordDto';
 import { LookupHighlightColorDto } from '../data_transfer_objects/LookupHighlightColorDto';
 import { LookupHighlightExtentDto } from '../data_transfer_objects/LookupHighlightExtentDto';
 import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';
@@ -40,7 +41,7 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
     }
 
     /**
-     * The word, its readings and runs, and its sentence are the only
+     * The word, its readings and runs, the words beside it and its sentence are the only
      * EPUB-derived strings sent: text the reader sees in and beside the
      * popover.
      */
@@ -54,8 +55,8 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
             word.runs,
             new LookupRectDto(rect.x, rect.y, rect.width, rect.height),
             word.compound,
-            word.wordsBefore,
-            word.wordsAfter,
+            word.words.map((each) => new LookupBookWordDto(each.text, each.forms)),
+            word.tappedIndex,
             this._toSentenceDto(word.sentence),
             word.standardForms,
             word.interchangeForms,

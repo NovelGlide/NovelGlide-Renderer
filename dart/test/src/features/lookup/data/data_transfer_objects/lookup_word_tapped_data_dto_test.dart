@@ -31,6 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/core/ruby/data/data_transfer_objects/ruby_run_dto.dart';
 import 'package:novel_glide_renderer/src/core/ruby/domain/entities/ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_word_tapped_data_dto.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_tapped_entity.dart';
@@ -257,8 +258,12 @@ void main() {
         'lang': 'en',
         'rect': _buildRectJson(),
         'compound': 'well-known',
-        'wordsBefore': <String>['a'],
-        'wordsAfter': <String>['man', 'came'],
+        'words': <Map<String, dynamic>>[
+          <String, dynamic>{'text': 'a', 'forms': <String>[]},
+          <String, dynamic>{'text': 'known', 'forms': <String>[]},
+          <String, dynamic>{'text': 'man'},
+        ],
+        'tappedIndex': 1,
       };
 
       final LookupWordTappedEntity domain = LookupWordTappedDataDto.fromJson(
@@ -268,8 +273,42 @@ void main() {
       expect(domain.lang, LookupWordLanguageEnum.english);
       expect(domain.surface, 'known');
       expect(domain.compound, 'well-known');
-      expect(domain.wordsBefore, <String>['a']);
-      expect(domain.wordsAfter, <String>['man', 'came']);
+      expect(domain.words, const <LookupBookWordEntity>[
+        LookupBookWordEntity(text: 'a'),
+        LookupBookWordEntity(text: 'known'),
+        LookupBookWordEntity(text: 'man'),
+      ]);
+      expect(domain.tappedIndex, 1);
+    });
+
+    test('a Japanese word carries the words beside it, each with its '
+        'dictionary form', () {
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'surface': 'なる',
+        'cfi': _cfiString,
+        'lang': 'ja',
+        'rect': _buildRectJson(),
+        'words': <Map<String, dynamic>>[
+          <String, dynamic>{'text': '気', 'forms': <String>[]},
+          <String, dynamic>{'text': 'に', 'forms': <String>[]},
+          <String, dynamic>{
+            'text': 'なっ',
+            'forms': <String>['なる'],
+          },
+        ],
+        'tappedIndex': 2,
+      };
+
+      final LookupWordTappedEntity domain = LookupWordTappedDataDto.fromJson(
+        payload,
+      ).toDomain()!;
+
+      expect(domain.words, const <LookupBookWordEntity>[
+        LookupBookWordEntity(text: '気'),
+        LookupBookWordEntity(text: 'に'),
+        LookupBookWordEntity(text: 'なっ', forms: <String>['なる']),
+      ]);
+      expect(domain.tappedIndex, 2);
     });
 
     // TC-DTO-WT-10 (EG): a language this build does not know, or none, is
@@ -303,8 +342,8 @@ void main() {
       ).toDomain()!;
 
       expect(domain.compound, isEmpty);
-      expect(domain.wordsBefore, isEmpty);
-      expect(domain.wordsAfter, isEmpty);
+      expect(domain.words, isEmpty);
+      expect(domain.tappedIndex, 0);
       expect(domain.sentence, isNull);
       expect(domain.standardForms, isEmpty);
       expect(domain.interchangeForms, isEmpty);

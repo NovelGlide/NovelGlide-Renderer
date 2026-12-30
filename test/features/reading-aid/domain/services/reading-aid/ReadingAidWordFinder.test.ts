@@ -16,6 +16,7 @@ import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
+import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { FakeReadingDictionaries } from '../../../../../support/FakeReadingDictionaries';
 import { loadFinderAsync, makePinyinFinder } from '../../../../../support/ReadingFinderFixtures';
@@ -54,7 +55,7 @@ describe('ReadingAidWordFinder', () => {
             const word = buildReadingAidWordFinder().findChineseWord(finder, 'a行', 0);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, 0, 1, 'a', '', [''], [], [], [],
+                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(0, 'a', [])], 0, 'a', '', [''], [], [], [],
             ));
         });
 
@@ -62,7 +63,7 @@ describe('ReadingAidWordFinder', () => {
             const word = buildReadingAidWordFinder().findChineseWord(buildReadingAidPinyinReadingFinder(), '行a', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, 1, 1, 'a', '', [], [], [], [],
+                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(1, 'a', [])], 0, 'a', '', [], [], [], [],
             ));
         });
 
@@ -87,8 +88,8 @@ describe('ReadingAidWordFinder', () => {
 
             const word = buildReadingAidWordFinder().findJapaneseWord(finder, '漢字', 0);
 
-            expect(word?.start).toBe(0);
-            expect(word?.length).toBe(2);
+            expect(word?.words).toEqual([new ReadingAidBookWordEntity(0, '漢字', [])]);
+            expect(word?.tappedIndex).toBe(0);
             expect(word?.surface).toBe('漢字');
             expect(word?.standardForms).toEqual([]);
             expect(word?.interchangeForms).toEqual([]);
@@ -105,7 +106,7 @@ describe('ReadingAidWordFinder', () => {
 
             expect(wordFinder.findJapaneseWord(finder, '今日は', 1)?.surface).toBe('今日');
             expect(wordFinder.findJapaneseWord(finder, '今日は', 2)?.surface).toBe('は');
-            expect(wordFinder.findJapaneseWord(finder, '今日は', 2)?.start).toBe(2);
+            expect(wordFinder.findJapaneseWord(finder, '今日は', 2)?.words[1].start).toBe(2);
             expect(wordFinder.findJapaneseWord(finder, '今日は', 3)).toBeNull();
         });
 
@@ -121,6 +122,60 @@ describe('ReadingAidWordFinder', () => {
             expect(wordFinder.findJapaneseWord(finder, '今、日', 0)?.surface).toBe('今');
             expect(wordFinder.findJapaneseWord(finder, '今、日', 1)).toBeNull();
             expect(wordFinder.findJapaneseWord(finder, '今、日', 2)?.surface).toBe('日');
+        });
+
+        describe('the words beside the tapped one', () => {
+            /** A token for each of [forms]: `surface`, or `surface:dictionary form`. */
+            function buildTokens(forms: string[]): ReadingAidKuromojiTokenEntity[] {
+                return forms.map((each) => {
+                    const [surface, basicForm = surface] = each.split(':');
+                    return new ReadingAidKuromojiTokenEntity(surface, basicForm, '*');
+                });
+            }
+
+            /** The words found at [offset] of [text], split into [forms]; the tapped one in brackets. */
+            async function listWordsAt(text: string, offset: number, forms: string[]): Promise<string[]> {
+                const finder = await makeJapaneseFinder({ [text]: buildTokens(forms) });
+                const word = buildReadingAidWordFinder().findJapaneseWord(finder, text, offset)!;
+                expect(word.words.map((each) => text.slice(each.start, each.start + each.text.length)))
+                    .toEqual(word.words.map((each) => each.text));
+                return word.words.map((each, i) => {
+                    const written = [each.text, ...each.forms].join(':');
+                    return i === word.tappedIndex ? `[${written}]` : written;
+                });
+            }
+
+            it.each([
+                [0, ['[気]', 'に', 'なっ:なる', 'て']],
+                [2, ['気', 'に', '[なっ:なる]', 'て']],
+            ])('気になって tapped at %i: each word, with its dictionary form when it is another', async (offset, words) => {
+                expect(await listWordsAt('気になって', offset, ['気', 'に', 'なっ:なる', 'て'])).toEqual(words);
+            });
+
+            it('the second of two words alike is the one tapped', async () => {
+                expect(await listWordsAt('木木', 1, ['木', '木'])).toEqual(['木', '[木]']);
+            });
+
+            it('a word kuromoji knows no dictionary form of has no other form', async () => {
+                expect(await listWordsAt('星が', 0, ['星:*', 'が'])).toEqual(['[星]', 'が']);
+            });
+
+            it('are seven on each side at most, the nearest', async () => {
+                const text = '一二三四五六七八丙九十百千萬億兆京';
+
+                expect(await listWordsAt(text, 8, [...text]))
+                    .toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
+            });
+
+            it.each(['、', '。', '「', '　', '・'])('stop at %p, on both sides', async (mark) => {
+                expect(await listWordsAt(`一${mark}二三四${mark}五`, 3, ['一', mark, '二', '三', '四', mark, '五']))
+                    .toEqual(['二', '[三]', '四']);
+            });
+
+            it('stop at a character no token covers, and pass over a token the text does not hold', async () => {
+                expect(await listWordsAt('一x二三', 2, ['一', '二', '三'])).toEqual(['[二]', '三']);
+                expect(await listWordsAt('一二', 0, ['無', '一', '無', '二'])).toEqual(['[一]', '二']);
+            });
         });
 
         it('a token with no reading and no dictionary form (*, or none): the surface, and an empty reading', async () => {

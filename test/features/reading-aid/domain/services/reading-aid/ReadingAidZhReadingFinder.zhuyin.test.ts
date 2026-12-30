@@ -784,7 +784,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         });
 
         it('a tap still finds the words the table cuts: 換行 is 換 and 行', () => {
-            expect(realFinder.findToken('換行', 1)?.surface).toBe('行');
+            expect(realFinder.findToken('換行', 1)?.tappedWord.text).toBe('行');
         });
 
         // ── 成語典-gap idiom overrides ─────────────────────────────────────
@@ -916,7 +916,7 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
         });
 
         it('a tap still finds the words the table cuts: 嘮嘮叨叨 is 嘮, 嘮叨 and 叨', () => {
-            expect(realFinder.findToken('嘮嘮叨叨', 1)?.surface).toBe('嘮叨');
+            expect(realFinder.findToken('嘮嘮叨叨', 1)?.tappedWord.text).toBe('嘮叨');
         });
     });
 });
