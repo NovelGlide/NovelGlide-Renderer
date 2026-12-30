@@ -61,6 +61,7 @@ export class TextStyleService {
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
+        this._textStyleDocumentRepository.keepBookColorOnPaintedBlocks(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
         this._alignRubyReadingsOnLoadAsync(doc)
             .catch((error: unknown) => console.error(error));

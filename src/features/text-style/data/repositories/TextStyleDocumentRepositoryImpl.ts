@@ -17,8 +17,15 @@ const BOOK_COLOR_ROOT_CLASS = 'reader-book-color';
 const MIN_UNCUT_LINE_HEIGHT = 1.3;
 
 /**
- * Writes the text style as inline variables on each document's root and
- * reads the background it paints behind its text.
+ * What an element on the page takes to keep the colours the book gives its text. No
+ * class: a book's own selector may match the whole `class` attribute, or none.
+ */
+const BOOK_COLOR_BLOCK_ATTRIBUTE = 'data-reader-book-color';
+
+/**
+ * Writes the text style as inline variables on each document's root, marks the
+ * elements that keep the book's text colour and reads the background a document
+ * paints behind its text.
  */
 export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentRepository {
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void {
@@ -30,6 +37,26 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         );
         style.setProperty('--reader-font-color', variables.fontColor);
         doc.documentElement.classList.toggle(BOOK_COLOR_ROOT_CLASS, variables.fontColor === 'inherit');
+    }
+
+    keepBookColorOnPaintedBlocks(doc: Document): void {
+        const view = doc.defaultView;
+        if (view === null) {
+            return;
+        }
+        // With the reader's colour off, so the text reads as the book colours it. A link
+        // still reads as the text around it: the sheet lets a colour of its own win.
+        doc.documentElement.classList.add(BOOK_COLOR_ROOT_CLASS);
+        const bookColor = view.getComputedStyle(doc.body).color;
+        const blocks = [...doc.body.querySelectorAll('*')].filter((element) => {
+            const { backgroundColor, color } = view.getComputedStyle(element);
+            return new SharedCssColorEntity(backgroundColor).isOpaque && color === bookColor;
+        });
+        doc.documentElement.style.setProperty('--reader-book-font-color', bookColor);
+        // Once all are read: a mark added between two reads computes the styles again.
+        for (const block of blocks) {
+            block.setAttribute(BOOK_COLOR_BLOCK_ATTRIBUTE, '');
+        }
     }
 
     writeRubyOffset(doc: Document): void {

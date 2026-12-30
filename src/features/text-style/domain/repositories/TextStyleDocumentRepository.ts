@@ -10,6 +10,14 @@ export interface TextStyleDocumentRepository {
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
     /**
+     * Has each element of [doc] with a solid background of its own keep the text
+     * colour the book gives it, whatever the reader's is: a box the book painted
+     * for that colour. One the book gives a colour of its own needs nothing.
+     * Leaves the reader's colour off, so {@link writeVariables} comes after it.
+     */
+    keepBookColorOnPaintedBlocks(doc: Document): void;
+
+    /**
      * Has the readings the book writes in [doc] stand aside for a highlight's
      * line where [doc]'s text is vertical, and stay in place where it is not.
      */

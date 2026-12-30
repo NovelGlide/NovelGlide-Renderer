@@ -152,6 +152,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view.
+  An element on the page with an opaque background of its own keeps the colour
+  the book gives its `body` (attribute `data-reader-book-color`,
+  `--reader-book-font-color`), both written once, when the document loads; one
+  the book gives another colour is left alone, and so is a coloured link in it.
 - In vertical text a highlight's underline and squiggly line run on the right
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws

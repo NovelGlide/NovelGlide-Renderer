@@ -786,6 +786,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 const OFFSET_LINE_HEIGHT_DECLARATION = 'line-height: max(var(--reader-line-height) * 1em, '
                     + '2em + var(--reader-ruby-offset)) !important';
 
+                const LINK_SELECTOR = 'a:where(:not([data-reader-book-color])):where(:not([data-reader-book-color] *))';
                 const JUSTIFIED_DECLARATIONS = [
                     'text-align: justify !important',
                     'hyphens: auto !important',
@@ -837,7 +838,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'line-height: 1.2',
                         'user-select: none',
                     ]],
-                    ['a', ['color: inherit !important']],
+                    [':where([data-reader-book-color])', ['color: var(--reader-book-font-color)']],
+                    // jsdom resolves no `inherit`, so only these rows hold what a link's colour is.
+                    [LINK_SELECTOR, ['color: inherit !important']],
+                    [':where([data-reader-book-color] a:not([data-reader-book-color]))', ['color: inherit']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified li', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified blockquote', JUSTIFIED_DECLARATIONS],
@@ -850,13 +854,14 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 it('writes no font size, line height or colour of its own outside rt, a and the '
                     + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
                     const ownValueSelectors = [
-                        'rt', 'a', 'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
                         'html:not(.reader-reading-aid) ruby',
+                        'rt', LINK_SELECTOR, ':where([data-reader-book-color] a:not([data-reader-book-color]))',
+                        'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-height)']],
-                        ['color', ['var(--reader-font-color)']],
+                        ['color', ['var(--reader-font-color)', 'var(--reader-book-font-color)']],
                     ]);
                     const declarations = parseCssRules(loadBookContentCss())
                         .flatMap((rule) => rule.declarations.split(';'))
@@ -1324,6 +1329,58 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             loadSectionInView(plainDoc);
             // jsdom leaves the variable as written.
             expect(readBodyColor(plainDoc)).toBe('var(--reader-font-color)');
+        });
+
+        describe('the text of an element with a background of its own', () => {
+            const BOOK_CSS = 'body { color: rgb(60, 20, 10); } .box { background-color: rgb(208, 204, 230); }';
+
+            /** A section with [bookCss] and [bodyHtml], under the reader's stylesheet, loaded in view. */
+            function loadSectionWithBox(bookCss: string, bodyHtml: string): Document {
+                const doc = createSectionDocument(bookCss);
+                doc.body.innerHTML = bodyHtml;
+                const style = doc.createElement('style');
+                style.textContent = loadBookContentCss();
+                doc.head.append(style);
+                reportLoadedDocuments([doc]);
+                flutter.sendSetFontColor(FONT_COLOR);
+                loadSectionInView(doc);
+                return doc;
+            }
+
+            /** The colour of [selector]'s text; jsdom leaves a variable as written. */
+            function readTextColor(doc: Document, selector: string): string {
+                return doc.defaultView!.getComputedStyle(doc.querySelector(selector)!).color;
+            }
+
+            it('is the one the book gives its body, and the reader\'s outside it', () => {
+                const doc = loadSectionWithBox(BOOK_CSS, '<p id="out">a</p><div class="box"><p id="in">b</p></div>');
+
+                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
+                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
+                expect(readTextColor(doc, '#out')).toBe('var(--reader-font-color)');
+            });
+
+            it('stays the book\'s when the reader\'s colour changes', () => {
+                const doc = loadSectionWithBox(BOOK_CSS, '<div class="box"><p id="in">b</p></div>');
+
+                flutter.sendSetFontColor('rgb(200, 200, 200)');
+
+                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
+                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
+            });
+
+            it.each([
+                ['an element the book gives a colour of its own', '.box { color: rgb(0, 0, 200); }', 'rgb(0, 0, 200)'],
+                ['an element in one the book gives a colour of its own', 'section { color: rgb(0, 0, 200); }',
+                    'rgb(0, 0, 200)'],
+                ['a background the page shows through', '.box { background-color: rgba(0, 0, 0, 0.05); }',
+                    'var(--reader-font-color)'],
+                ['no background', '.box { background-color: transparent; }', 'var(--reader-font-color)'],
+            ])('is as without the rule for %s', (_name, css, expected) => {
+                const doc = loadSectionWithBox(`${BOOK_CSS} ${css}`, '<section><div class="box">b</div></section>');
+
+                expect(readTextColor(doc, '.box')).toBe(expected);
+            });
         });
 
         it('a section a preloading slot loads while the section in view has a background of its own '

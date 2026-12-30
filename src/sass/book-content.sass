@@ -38,6 +38,12 @@ html
 :where(html:not(.reader-book-color)) body
   color: var(--reader-font-color) !important
 
+// A box on the page with a solid background of its own, marked by
+// TextStyleDocumentRepositoryImpl as the section loads: its text keeps the colour
+// the book gives its `body`. No specificity, so any colour of the book's wins.
+:where([data-reader-book-color])
+  color: var(--reader-book-font-color)
+
 body
   font-size: var(--reader-font-size) !important
   line-height: var(--reader-line-height) !important
@@ -128,8 +134,14 @@ html:lang(zh)
   --reader-ruby-offset: 0em !important
   --reader-ruby-shift: 0em !important
 
-a
+// A link takes the colour of the text around it, whatever colour the book gives it.
+a:where(:not([data-reader-book-color])):where(:not([data-reader-book-color] *))
   color: inherit !important
+
+// In a box with the book's text colour only a link the book gives no colour does: one
+// it colours may be readable on that box in no other.
+:where([data-reader-book-color] a:not([data-reader-book-color]))
+  color: inherit
 
 // A formula FormulaService drew as a picture: the text colour painted through
 // the drawing, so it follows the theme, and over it the colours the book gives
