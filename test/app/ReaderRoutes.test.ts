@@ -814,10 +814,15 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 ];
 
                 it.each<[string, string[]]>([
+                    [':where(html:not(.reader-book-color)) body', ['color: var(--reader-font-color) !important']],
                     ['body', [
-                        'color: var(--reader-font-color) !important',
                         'font-size: var(--reader-font-size) !important',
                         'line-height: var(--reader-line-height) !important',
+                        // WebKit's own initial value, over foliate's on the root (gotcha #52).
+                        '-webkit-line-box-contain: block inline replaced !important',
+                    ]],
+                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body', [
+                        '-webkit-line-box-contain: block glyphs replaced !important',
                     ]],
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
@@ -838,6 +843,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ['html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby', [
                         'line-height: 1 !important',
                     ]],
+                    ['html:not(.reader-reading-aid) ruby', ['line-height: 1 !important']],
                     ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
                         'padding-right: 0',
                         'margin-right: -2em',
@@ -866,6 +872,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
                     const ownValueSelectors = [
                         'rt', 'a', 'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
+                        'html:not(.reader-reading-aid) ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
@@ -888,6 +895,13 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(literalDeclarations).toEqual([]);
                     expect(loadBookContentCss()).not.toMatch(/var\(--reader-[\w-]+\s*,/);
                     expect(pixelDeclarations).toEqual([]);
+                });
+
+                it('takes the line height of a ruby away outside vertical Japanese only where '
+                    + 'the engine knows -webkit-line-box-contain, which Chromium does not', () => {
+                    expect(removeCssComments(loadBookContentCss())).toMatch(
+                        /@supports \(-webkit-line-box-contain: inline\)\s*\{\s*html:not\(\.reader-reading-aid\) ruby\s*\{/,
+                    );
                 });
 
                 it('opens with the OPS namespace declaration and hides footnote content', () => {
@@ -1292,6 +1306,45 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             flutter.sendSetFontColor(FONT_COLOR);
 
             expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
+        });
+
+        // foliate paints the page with the root's background where the body has none.
+        it.each([
+            ['the root alone', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
+                + 'body { background-image: none; }', 'inherit'],
+            ['the root, with an image', 'html { background: rgb(250, 240, 230) url("paper.png"); }'
+                + 'body { background-image: none; }', FONT_COLOR],
+            ['the root, under an image on the body', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
+                + 'body { background-image: url("paper.png"); }', FONT_COLOR],
+        ])('a section in view with its background on %s has the right text colour', (_name, bookCss, expected) => {
+            const doc = createSectionDocument(bookCss);
+            reportLoadedDocuments([doc]);
+            loadSectionInView(doc);
+
+            flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
+        });
+
+        it('the text colour the book gives its body holds only while the section in view has a background of its own', () => {
+            const bodyCss = 'body { color: rgb(250, 250, 210); }';
+            const plainDoc = createSectionDocument(bodyCss);
+            const paintedDoc = createSectionDocument(`${OWN_BACKGROUND_CSS} ${bodyCss}`);
+            for (const doc of [plainDoc, paintedDoc]) {
+                const style = doc.createElement('style');
+                style.textContent = loadBookContentCss();
+                doc.head.append(style);
+            }
+            reportLoadedDocuments([plainDoc, paintedDoc]);
+            const readBodyColor = (doc: Document): string => doc.defaultView!.getComputedStyle(doc.body).color;
+
+            flutter.sendSetFontColor(FONT_COLOR);
+            loadSectionInView(paintedDoc);
+            expect(readBodyColor(paintedDoc)).toBe('rgb(250, 250, 210)');
+
+            loadSectionInView(plainDoc);
+            // jsdom leaves the variable as written.
+            expect(readBodyColor(plainDoc)).toBe('var(--reader-font-color)');
         });
 
         it('a section a preloading slot loads while the section in view has a background of its own '
