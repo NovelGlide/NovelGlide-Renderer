@@ -26,7 +26,7 @@ describe('WideContentTapService', () => {
     /** Lets go of the table at [pointer]; whether the tap was taken. */
     function release(pointer: WideContentPointerEntity, isTakenByElement = false, isTextSelected = false, isBeside = false): boolean {
         return service.onContentPointerUp(
-            new WideContentReleaseEntity(pointer, table.element, isTakenByElement, isTextSelected, isBeside),
+            new WideContentReleaseEntity(document, pointer, table.element, isTakenByElement, isTextSelected, isBeside),
         );
     }
 

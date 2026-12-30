@@ -254,6 +254,7 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         const pointer = this._readPointer(event);
         const target = event.target as Element;
         return new WideContentReleaseEntity(
+            content.ownerDocument,
             pointer,
             content,
             target.closest(SHARED_TAPPED_CONTROL_SELECTOR) !== null,

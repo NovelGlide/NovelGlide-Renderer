@@ -84,9 +84,9 @@ export class WideContentTapService implements WideContentTapListener {
         }
     }
 
-    private _isOnReading({ content, pointer, isBeside }: WideContentReleaseEntity): boolean {
+    private _isOnReading({ doc, pointer, isBeside }: WideContentReleaseEntity): boolean {
         return isBeside
-            && this._readingAidService.hasReadingAt(content.ownerDocument, pointer.x, pointer.y);
+            && this._readingAidService.hasReadingAt(doc, pointer.x, pointer.y);
     }
 
     private _open(content: Element): void {
