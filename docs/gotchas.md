@@ -436,6 +436,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
     0.08 of its own size between them instead of 0.40 (iOS 27.3). Chromium
     doesn't know the property. `book-content.sass` gives `body` the initial
     value, `block inline replaced`, and every element inherits it. Adding
-    `inline` next to `glyphs` changes nothing: `glyphs` wins. Lines that hold
-    a superscript, a ruby or larger inline text are therefore as wide on iOS
-    as on Android.
+    `inline` next to `glyphs` doesn't bring a title's line height back. Lines
+    that hold a superscript or larger inline text are therefore about as wide
+    on iOS as on Android. WebKit also takes the half-leading of a `ruby`'s own
+    line height off the room of its reading, so on WebKit a `ruby` has a line
+    height of 1 while the reading aid is off, in a `@supports` rule that
+    Chromium skips.
