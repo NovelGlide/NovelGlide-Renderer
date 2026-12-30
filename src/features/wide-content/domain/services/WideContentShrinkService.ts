@@ -167,9 +167,9 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
      * shorter: what is left of it doesn't shrink, and would only get smaller and smaller.
      */
     private _isStuck(content: Element, size: WideContentSizeEntity): boolean {
-        const previousLength = this._lengthsBeforeAdjusting.get(content);
-        return previousLength !== undefined
-            && this._isTooLong(size)
+        const previousLength = this._lengthsBeforeAdjusting.get(content)
+            ?? Number.POSITIVE_INFINITY;
+        return this._isTooLong(size)
             && Math.abs(previousLength - size.length) <= OVERFLOW_TOLERANCE_PX;
     }
 

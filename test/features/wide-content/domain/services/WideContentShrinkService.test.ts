@@ -471,22 +471,29 @@ describe('WideContentShrinkService', () => {
             expect(table.ratio).toBe(0.3);
         });
 
-        it('a table no size makes fit is left alone, until it is one the page has room for', () => {
+        it('a table no size makes fit is left alone, whatever the text size', () => {
             const table = new FakeWideTable(100, 200);
             layOut(table);
 
             drag();
+            expect(repository.appliedRatios).toEqual([]);
+            expect(relayoutDocument).not.toHaveBeenCalled();
 
+            // Nothing holds it to the page, so it follows the text size by itself.
+            table.scaled = 150;
+            drag();
             expect(repository.appliedRatios).toEqual([]);
             expect(relayoutDocument).not.toHaveBeenCalled();
         });
 
         it('a table left a little too wide once it settled is not adjusted, or it would never settle', () => {
-            const table = new FakeWideTable(100, 67);
+            const table = new FakeWideTable(50, 67);
             layOut(table);
-            scaleText(table, 1.5);
+            scaleText(table, 2);
             drag();
             settle();
+            expect(repository.measure(table.element).length).toBeGreaterThan(100.5);
+            expect(table.isLimited).toBe(true);
 
             drag();
 
