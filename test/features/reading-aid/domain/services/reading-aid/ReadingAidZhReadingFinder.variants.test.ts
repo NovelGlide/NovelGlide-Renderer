@@ -43,7 +43,7 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         text: string,
         offset: number,
     ): Promise<ReadingAidWordEntity> {
-        dictionaries.serveWords('道路', '窵遠', '機器', '一張', '什麼');
+        dictionaries.serveWords('道路', '窵遠', '機器', '一張', '什麼', '人臺上');
         const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
         await dictionaryRepository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hant);
         return buildReadingAidWordFinder(dictionaryRepository)
@@ -72,6 +72,17 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         dictionaries.clearFiles();
         dictionaries.fetchMock.mockClear();
         jest.restoreAllMocks();
+    });
+
+    it('a shorter word inside the tapped one is looked up by its own standard spelling', async () => {
+        const finder = buildReadingAidZhuyinReadingFinder();
+        await finder.loadTableAsync();
+
+        const word = await findWordAsync(finder, '說人台上', 2);
+
+        expect(word.surface).toBe('人台上');
+        expect(word.innerWords.map((each) => [each.text, each.forms[0]]))
+            .toEqual([['人台', '人臺'], ['台上', '臺上'], ['台', '臺']]);
     });
 
     describe('the zhuyin Finder', () => {

@@ -451,9 +451,9 @@ export class LookupService implements LookupTapListener {
         extent: LookupHighlightExtentEntity,
     ): Range {
         const { word } = marked;
-        const inner = extent.wordsBefore + extent.wordsAfter > 0 || extent.innerWordIndex === null
+        const inner = extent.wordsBefore + extent.wordsAfter > 0
             ? undefined
-            : word.innerWords[extent.innerWordIndex];
+            : word.innerWords[extent.innerWordIndex ?? -1];
         if (inner !== undefined) {
             return this._lookupDocumentRepository.buildBlockRange(
                 marked.doc,

@@ -86,7 +86,8 @@ export class ReadingAidWordFinder {
         offset: number,
     ): ReadingAidBookWordEntity[] {
         const run = [...text.matchAll(HAN_RUN_PATTERN)]
-            .find((each) => offset >= each.index && offset < each.index + each[0].length);
+            .filter((each) => offset >= each.index)
+            .pop();
         if (run === undefined || !finder.hasTable) {
             return [];
         }
@@ -130,23 +131,28 @@ export class ReadingAidWordFinder {
         const standardText = finder.spellInStandard(text);
         const characters = [...word.text];
         const tapped = [...text.slice(word.start, offset)].length;
-        const innerWords: ReadingAidInnerWordEntity[] = [];
-        for (let length = characters.length - 1; length > 0; length -= 1) {
-            const last = Math.min(tapped, characters.length - length);
-            for (let first = Math.max(tapped - length + 1, 0); first <= last; first += 1) {
-                const inner = characters.slice(first, first + length).join('');
-                const start = characters.slice(0, first).join('').length;
-                const end = word.start + start + inner.length;
-                innerWords.push(new ReadingAidInnerWordEntity(
-                    start,
-                    inner,
-                    finder.listStandardForms(inner, standardText.slice(word.start + start, end)),
-                    finder.findWordReadings(text, word.start + start, inner.length),
-                    finder.listInterchangeForms(inner),
-                ));
+        const stretches: { first: number; characters: string[] }[] = [];
+        for (let first = 0; first <= tapped; first += 1) {
+            for (let end = tapped + 1; end <= characters.length; end += 1) {
+                stretches.push({ first, characters: characters.slice(first, end) });
             }
         }
-        return innerWords;
+        return stretches
+            .filter((each) => each.characters.length < characters.length)
+            .sort((a, b) => b.characters.length - a.characters.length)
+            .map((each) => {
+                const inner = each.characters.join('');
+                const start = characters.slice(0, each.first).join('').length;
+                const textStart = word.start + start;
+                const spelling = standardText.slice(textStart, textStart + inner.length);
+                return new ReadingAidInnerWordEntity(
+                    start,
+                    inner,
+                    finder.listStandardForms(inner, spelling),
+                    finder.findWordReadings(text, textStart, inner.length),
+                    finder.listInterchangeForms(inner),
+                );
+            });
     }
 
     /**

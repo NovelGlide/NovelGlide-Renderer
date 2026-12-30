@@ -99,6 +99,12 @@ describe('ReadingAidWordFinder', () => {
             expect(word.innerWords).toEqual([]);
         });
 
+        it('a tap on what is not Han after a word is that character alone', async () => {
+            const word = await findWordAsync(await makePinyinFinder('行\txing2\n'), ['行人'], '行人，行', 2);
+
+            expect(listWordsOf(word)).toEqual(['[，]']);
+        });
+
         it('the word list cuts the text, not the reading table: 天气, though the table has 今天', async () => {
             const finder = await makePinyinFinder('今天\tjin1 tian1\n');
 
@@ -112,8 +118,9 @@ describe('ReadingAidWordFinder', () => {
             const finder = await makePinyinFinder('行\txing2\n');
 
             expect(listWordsOf(await findWordAsync(finder, [], '甲，乙丙a丁', 3))).toEqual(['乙', '[丙]']);
-            expect(listWordsOf(await findWordAsync(finder, [], '一二三四五六七八丙九十百千萬億兆京', 8)))
-                .toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
+            const word = await findWordAsync(finder, [], '一二三四五六七八丙九十百千萬億兆京', 8);
+            expect(listWordsOf(word)).toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
+            expect(word.surface).toBe('丙');
         });
 
         it('the readings of a word are the ones the tone sandhi gives (一定: yí dìng, not yī dìng)', async () => {
@@ -181,6 +188,7 @@ describe('ReadingAidWordFinder', () => {
             expect(word?.surface).toBe('漢字');
             expect(word?.standardForms).toEqual([]);
             expect(word?.interchangeForms).toEqual([]);
+            expect(word?.innerWords).toEqual([]);
         });
 
         it('a tap finds the token it falls in: the end of one token is the start of the next', async () => {
