@@ -457,17 +457,137 @@ describe('the reader page moves with preloaded sections', () => {
         await settleAsync();
         expect(findPlace()).toEqual({ section: 5, page: 1 });
 
+        // The previous section waits for the drag to end, unless a turn shows it first.
         flutter.sendSetFontSize(24);
-        expect(findPlaceOf(view4)).toEqual({ section: 4, page: 4 });
-        expect(view4.renderer!.textPages).toBe(6);
+        expect(view4.renderer!.textPages).toBe(4);
         const from = sendCount();
 
-        await bridge.turnPageBackwardAsync();
+        await flutter.sendPrevPageAsync();
 
         expect(findShownView()).toBe(view4);
         expect(findPlace()).toEqual({ section: 4, page: 6 });
         expect(view4.renderer!.loads).toEqual([4]);
         expect(navigationLandedSince(from)).toEqual([buildCfiOf(4, 6)]);
+    });
+
+    it('a larger font after turning back into the previous section keeps the text in view', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        expect(findPlace()).toEqual({ section: 3, page: 4 });
+        view.renderer!.scrollToAnchor.mockClear();
+
+        for (const size of [20, 24]) {
+            flutter.sendSetFontSize(size);
+            await settleAsync();
+            view.renderer!.render();
+        }
+
+        expect(view.renderer!.textPages).toBe(6);
+        expect(findPlace()).toEqual({ section: 3, page: 4 });
+        // A second step of the drag goes back to the same text, not to the page's start.
+        expect(view.renderer!.scrollToAnchor).toHaveBeenCalledTimes(1);
+    });
+
+    it('a new line height after turning back into the previous section goes back to the text in view', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        const { range } = view.lastLocation as { range: Range };
+        view.renderer!.scrollToAnchor.mockClear();
+
+        flutter.sendSetLineHeight(2.4);
+
+        expect(view.renderer!.scrollToAnchor.mock.calls).toEqual([[range]]);
+    });
+
+    it('a larger font after turning back onto a page with no text stays on the last page', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        view.renderer!.hideEveryPlace();
+
+        flutter.sendSetFontSize(24);
+        await settleAsync();
+        view.renderer!.render();
+
+        expect(findPlace()).toEqual({ section: 3, page: 6 });
+    });
+
+    it.each<[string, number, () => Promise<unknown>]>([
+        ['turning back within a section', 3, () => flutter.sendPrevPageAsync()],
+        ['turning on into the next section', 4, () => flutter.sendNextPageAsync()],
+        ['turning back, then on again', 1, async () => {
+            await flutter.sendPrevPageAsync();
+            await settleAsync();
+            await flutter.sendNextPageAsync();
+        }],
+        ['turning back, then jumping', 1, async () => {
+            await flutter.sendPrevPageAsync();
+            await settleAsync();
+            await bridge.gotoAsync(`${buildSectionIdOf(3)}#p2`, FoliatePageMoveKindEnum.Jump);
+        }],
+    ])('a larger font after %s leaves the place foliate goes back to alone', async (_name, page, moveAsync) => {
+        await openAtAsync(4, page);
+        await moveAsync();
+        await settleAsync();
+        const view = findShownView();
+        view.renderer!.scrollToAnchor.mockClear();
+
+        flutter.sendSetFontSize(24);
+
+        expect(view.renderer!.scrollToAnchor).not.toHaveBeenCalled();
+    });
+
+    it('a larger font still applies when going back to the text in view fails', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        const cause = new Error('renderer torn down');
+        view.renderer!.scrollToAnchor.mockRejectedValueOnce(cause);
+
+        flutter.sendSetFontSize(24);
+        await settleAsync();
+
+        expect(view.renderer!.textPages).toBe(6);
+        expect(consoleSpies[1]).toHaveBeenCalledWith('[TextInView] scrollToAnchor failed', cause);
+    });
+
+    it('a larger font after turning back still applies when foliate reports no place', async () => {
+        await openAtAsync(4, 1);
+        await flutter.sendPrevPageAsync();
+        const view = findShownView();
+        view.lastLocation = null;
+
+        flutter.sendSetFontSize(24);
+
+        expect(view.renderer!.textPages).toBe(6);
+    });
+
+    it.each<[string, string, string[], (value: number) => void]>([
+        ['font size', '--reader-font-size', ['20px', '24px'], (size) => flutter.sendSetFontSize(size)],
+        ['line height', '--reader-line-height', ['2', '2.4'], (size) => flutter.sendSetLineHeight(size / 10)],
+    ])('a dragged %s is on the section in view at each step, and on its neighbours once the layout settles', async (
+        _name, variable, [first, last], drag,
+    ) => {
+        await openAtAsync(4, 4);
+        const inView = findShownView();
+        const others = [FoliateSlotRoleEnum.Prev, FoliateSlotRoleEnum.Next].map((role) => findSlotView(role)!);
+        const read = (view: FoliateViewFake): string => view.renderer!.getContents()[0]
+            .doc.documentElement.style.getPropertyValue(variable);
+        const [before] = others.map(read);
+
+        drag(20);
+        expect(read(inView)).toBe(first);
+        drag(24);
+        expect(read(inView)).toBe(last);
+        expect(others.map(read)).toEqual([before, before]);
+        const from = sendCount();
+        while (!listSentSince(from).some(([route]) => route === 'layoutSettled')) {
+            await settleAsync();
+        }
+
+        expect(others.map(read)).toEqual([last, last]);
     });
 
     it('after going from two pages side by side to one, turning back into the previous '

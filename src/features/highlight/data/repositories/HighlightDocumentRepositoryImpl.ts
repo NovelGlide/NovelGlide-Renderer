@@ -2,6 +2,7 @@ import { Overlayer } from '@foliate/overlayer.js';
 import type { OverlayerDrawFn } from '@foliate/overlayer.js';
 import type { View } from '@foliate/view.js';
 
+import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import {
     BOOK_TEXT_DRAWN_FORMULA_SELECTOR,
 } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
@@ -25,7 +26,7 @@ const STYLE_MAP: Record<string, OverlayerDrawFn> = {
     strikethrough: Overlayer.strikethrough,
 };
 
-/** How far the lines that run beside the text reach into its box, in px. */
+/** How wide the lines that run beside vertical text are, in px. */
 const SIDE_LINE_WIDTHS: Record<string, number> = {
     underline: 2,
     squiggly: 3,
@@ -41,7 +42,10 @@ const TAP_TAKING_SELECTOR = `${SHARED_TAPPED_CONTROL_SELECTOR}, img, image`;
  * aid's as soon as it draws a reading there.
  */
 export class HighlightDocumentRepositoryImpl implements HighlightDocumentRepository {
-    constructor(private readonly _foliateReaderRepository: FoliateReaderRepository) {}
+    constructor(
+        private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _bookTextBlockDataSource: BookTextBlockDataSource,
+    ) {}
 
     listenAnnotations(view: View, listener: HighlightAnnotationListener): void {
         view.addEventListener('create-overlay', (e: Event) => {
@@ -122,16 +126,21 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
 
         // foliate draws a line along the text only when told which way it runs.
         const writingMode = doc?.defaultView?.getComputedStyle(doc.body).writingMode;
-        const isVerticalChinese = this._isChinese(view, doc?.documentElement.lang)
-            && writingMode === 'vertical-rl';
-        const drawFn = this._findDrawFn(data.style, isVerticalChinese);
-        // Not the boxes foliate hands over: those cover the formulas too. It
-        // draws again after a re-layout, and the range still leads there.
-        draw(
-            (_rects: unknown, options: Record<string, unknown>) => (
-                drawFn(this._findHighlightableRects(range), options)
-            ),
-            { color: data.color, writingMode },
+        const drawFn = writingMode !== undefined && data.style in SIDE_LINE_WIDTHS
+            ? this._buildLineDrawFn(view, data.style, range, writingMode)
+            : this._buildAreaDrawFn(data.style, range);
+        draw(drawFn, { color: data.color, writingMode });
+    }
+
+    /**
+     * Draws [style] over the boxes of [range]. Not the boxes foliate hands
+     * over: those cover the formulas too. foliate draws again after a
+     * re-layout, and the range still leads there.
+     */
+    private _buildAreaDrawFn(style: string, range: Range): OverlayerDrawFn {
+        return (_, options) => (STYLE_MAP[style] ?? Overlayer.highlight)(
+            this._findHighlightableRects(range),
+            options,
         );
     }
 
@@ -173,20 +182,96 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     }
 
     /**
-     * How [style] is drawn. foliate draws the lines beside vertical text on its
-     * right, where Chinese has the zhuyin, so in Chinese they go on the left,
-     * where such lines are set in print.
+     * Draws the line [style] along the text of [range]. A reading the book
+     * writes over its text takes no line: it would run between the two. Reads
+     * the boxes of the text itself on each draw, as the ones foliate hands
+     * over hold the readings' too and don't tell the font size.
      */
-    private _findDrawFn(style: string, isVerticalChinese: boolean): OverlayerDrawFn {
-        const drawFn = STYLE_MAP[style] ?? Overlayer.highlight;
-        const lineWidth = SIDE_LINE_WIDTHS[style];
-        if (lineWidth === undefined || !isVerticalChinese) {
-            return drawFn;
-        }
-        return (rects, options) => drawFn(
-            Array.from(rects, ({ left, top, height }) => new DOMRect(left, top, lineWidth, height)),
+    private _buildLineDrawFn(
+        view: View,
+        style: string,
+        range: Range,
+        writingMode: string,
+    ): OverlayerDrawFn {
+        const { lang } = range.startContainer.ownerDocument!.documentElement;
+        const isVertical = writingMode.startsWith('vertical');
+        const isVerticalChinese = isVertical && this._isChinese(view, lang);
+        return (_, options) => STYLE_MAP[style](
+            this._listTextNodes(range).flatMap((node) => {
+                const boxes = Array.from(this._buildRangeWithin(node, range).getClientRects());
+                return isVertical
+                    ? this._buildSideLineBoxes(boxes, style, node, isVerticalChinese)
+                    : boxes;
+            }),
             options,
         );
+    }
+
+    /**
+     * Where the line [style] goes along the [boxes] of vertical [text], on the
+     * edge of its characters: the left one in Chinese, where such lines are
+     * set in print (the zhuyin is on the right), else the right one, in the
+     * room the readings leave (`SHARED_VERTICAL_LINE_ROOM`).
+     */
+    private _buildSideLineBoxes(
+        boxes: readonly DOMRect[],
+        style: string,
+        text: Text,
+        isChinese: boolean,
+    ): DOMRect[] {
+        const fontSize = this._readFontSize(text);
+        const lineWidth = SIDE_LINE_WIDTHS[style];
+        return boxes.map(({
+            left, width, top, height,
+        }) => new DOMRect(
+            // A character is centred in its box, which is wider in some fonts.
+            isChinese
+                ? left + (width - fontSize) / 2 - lineWidth
+                : left + (width + fontSize) / 2,
+            top,
+            lineWidth,
+            height,
+        ));
+    }
+
+    /** The text nodes in [range] that are no reading of the book's own and in no formula. */
+    private _listTextNodes(range: Range): Text[] {
+        const root = range.commonAncestorContainer;
+        const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        // From the start of the range, not of the root, which may be a whole chapter.
+        walker.currentNode = range.startContainer;
+        const nodes: Text[] = [];
+        let node: Node | null = range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer
+            : walker.nextNode();
+        while (node !== null && range.comparePoint(node, 0) <= 0) {
+            if (range.comparePoint(node, (node as Text).length) >= 0
+                && !this._bookTextBlockDataSource.isUnderRubyReading(node)
+                && !this._bookTextBlockDataSource.isUnderDrawnFormula(node)) {
+                nodes.push(node as Text);
+            }
+            node = walker.nextNode();
+        }
+        return nodes;
+    }
+
+    /** The part of [node] inside [range]. */
+    private _buildRangeWithin(node: Text, range: Range): Range {
+        const part = node.ownerDocument.createRange();
+        part.selectNodeContents(node);
+        if (node === range.startContainer) {
+            part.setStart(node, range.startOffset);
+        }
+        if (node === range.endContainer) {
+            part.setEnd(node, range.endOffset);
+        }
+        return part;
+    }
+
+    private _readFontSize(node: Text): number {
+        // Text in a range of a shown document has a parent and a window.
+        const style = node.ownerDocument.defaultView!.getComputedStyle(node.parentElement!);
+        return parseFloat(style.fontSize);
     }
 
     /** By the file's own language, or else the book's. */

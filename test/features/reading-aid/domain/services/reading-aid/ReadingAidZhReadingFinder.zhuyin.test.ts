@@ -919,15 +919,4 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             expect(realFinder.findToken('嘮嘮叨叨', 1)?.tappedWord.text).toBe('嘮叨');
         });
     });
-
-    describe('a Chinese group has no whole-word reading (Japanese only)', () => {
-        it('every group of a Han text has wholeReading null', async () => {
-            const finder = await makeZhuyinFinder(writeMapText(makeZhuyinPolyMap()));
-
-            const groups = finder.findReadingGroups('銀行音樂', true);
-
-            expect(groups.length).toBeGreaterThan(0);
-            expect(groups.map((group) => group.wholeReading)).toEqual(groups.map(() => null));
-        });
-    });
 });

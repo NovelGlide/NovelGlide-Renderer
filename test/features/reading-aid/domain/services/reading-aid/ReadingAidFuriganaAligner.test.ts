@@ -15,12 +15,10 @@
  * for the full rules):**
  * - Surface splits into maximal kana / non-kana segments (codepoint-based,
  *   so non-BMP kanji stay intact).
- * - Reading is normalized to hiragana; kana segments anchor a single forward
- *   pointer into the reading; kanji segments receive the slice between
- *   anchors.
- * - ANY anchor-mismatch / empty-slice / non-flush-leading-anchor /
- *   leftover-reading / feasible-ambiguity condition falls back to ONE
- *   whole-group run — never guesses between competing parses.
+ * - Reading is normalized to hiragana; kana segments read as themselves, and
+ *   kanji segments receive the slices between them, one character at least.
+ * - A reading that fits in no way, or in more than one, falls back to ONE
+ *   whole-group run — never guesses between competing splits.
  * - Pure-kanji surface → single group run. Pure-kana surface → bare segment
  *   runs (no ruby, regardless of what reading was supplied). Empty reading →
  *   bare segment runs. Empty surface → `[]`.
@@ -36,11 +34,8 @@
  *   surface/reading, empty surface/reading, every distinct fallback trigger
  *   (missing anchor, empty slice x2 shapes, non-flush leading anchor,
  *   leftover reading, feasible ambiguity).
- * - **Mutation sensitivity** — case `e6` pins the ambiguity guard's `<=`
- *   boundary exactly at equality (alternativeIndex + anchorLen +
- *   minimalNeedAfter === readingLen); flipping to `<` would wrongly
- *   mono-split it. Case `b7`'s near-miss (an infeasible later occurrence of
- *   an anchor) pins that the guard does NOT over-fire on every repeat.
+ * - **Mutation sensitivity** — cases `e6`, `e13`-`e15` and `b7` repeat an
+ *   anchor and still split in one way only; `e16` splits in two.
  * - **Scenario / use-case** — real dictionary words throughout buckets a-d.
  *
  * This is exactly the class of silent-wrong-annotation bug the corpus exists to

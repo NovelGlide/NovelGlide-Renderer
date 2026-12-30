@@ -3,15 +3,19 @@ import type { FoliateLayoutSettledListener } from '../../../../core/foliate/doma
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingPositionService } from '../../../reading-position/domain/services/ReadingPositionService';
+import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
 /**
- * What the reader does once a re-layout settled. The read text is judged
- * again in the new layout, and the read-aloud sentence brought back into view
- * and measured again, before `layoutSettled`: Flutter captures the page again
+ * What the reader does once a re-layout settled. The sections out of view take
+ * the new text style, the book's own readings are aligned and the reading aid's
+ * are drawn again. The read text is judged again in the new layout, and the
+ * read-aloud sentence brought back into view and measured again, before
+ * `layoutSettled`: Flutter captures the page again
  * on it, and that capture must show the page the sentence was brought to.
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     constructor(
+        private readonly _textStyleService: TextStyleService,
         private readonly _readingAidService: ReadingAidService,
         private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
         private readonly _readAloudService: ReadAloudService,
@@ -19,6 +23,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
     ) {}
 
     async onLayoutSettledAsync(): Promise<void> {
+        this._textStyleService.handleLayoutSettled();
         this._readingAidService.handleLayoutSettled();
         this._bookTextDocumentRepository.forgetJudgements();
         try {

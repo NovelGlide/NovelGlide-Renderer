@@ -783,6 +783,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     return `line-height: max(var(--reader-line-height), ${floor}) !important`;
                 }
 
+                const OFFSET_LINE_HEIGHT_DECLARATION = 'line-height: max(var(--reader-line-height) * 1em, '
+                    + '2em + var(--reader-ruby-offset)) !important';
+
                 const JUSTIFIED_DECLARATIONS = [
                     'text-align: justify !important',
                     'hyphens: auto !important',
@@ -798,14 +801,36 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
                     ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
+                    ['html.reader-reading-aid.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    ['html.reader-reading-aid.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid-zhuyin body', [
                         buildLineHeightFloorDeclaration(1.8),
                         'letter-spacing: 0.65em !important',
                     ]],
                     ['html.reader-reading-aid-zhuyin body *', ['letter-spacing: 0.65em !important']],
                     ['ruby', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['.reader-ruby-offset rt', [
+                        'padding-left: max(0em, var(--reader-ruby-shift))',
+                        'margin-left: min(0em, var(--reader-ruby-shift))',
+                        'padding-right: var(--reader-ruby-offset)',
+                    ]],
+                    ['html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby', [
+                        'line-height: 1 !important',
+                    ]],
+                    ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
+                        'padding-right: 0',
+                        'margin-right: -2em',
+                    ]],
+                    ['html:lang(zh)', [
+                        '--reader-ruby-offset: 0em !important',
+                        '--reader-ruby-shift: 0em !important',
+                    ]],
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
-                    ['rt', ['font-size: 0.5em', 'line-height: 1.2', 'user-select: none']],
+                    ['rt', [
+                        'font-size: 0.5em',
+                        'line-height: 1.2',
+                        'user-select: none',
+                    ]],
                     ['a', ['color: inherit !important']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified li', JUSTIFIED_DECLARATIONS],
@@ -816,8 +841,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
-                it('writes no font size, line height or colour of its own outside rt and a, no length in px '
-                    + 'or pt, and no fallback', () => {
+                it('writes no font size, line height or colour of its own outside rt, a and the '
+                    + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
+                    const ownValueSelectors = [
+                        'rt', 'a', 'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
+                    ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-height)']],
@@ -827,7 +855,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         .flatMap((rule) => rule.declarations.split(';'))
                         .map((declaration) => declaration.trim());
                     const literalDeclarations = parseCssRules(loadBookContentCss())
-                        .filter((rule) => rule.selector !== 'rt' && rule.selector !== 'a')
+                        .filter((rule) => !ownValueSelectors.includes(rule.selector))
                         .flatMap((rule) => rule.declarations.split(';'))
                         .filter((declaration) => {
                             const [property, value] = declaration.split(':').map((part) => part.trim());
@@ -1277,6 +1305,16 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
             ['setLineHeight', () => flutter.sendSetLineHeight(1.9)],
+        ])('%s reads no body style: the text colour judged when the section came into view still holds', (_name, change) => {
+            const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
+            reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
+            loadSectionInView(viewDoc);
+
+            expect(countBodyStyleReads(viewDoc, change)).toBe(0);
+            expect(readRootVariable(viewDoc, '--reader-font-color')).toBe('inherit');
+        });
+
+        it.each<[string, () => void]>([
             ['setFontColor', () => flutter.sendSetFontColor(FONT_COLOR)],
         ])('%s with three loaded documents reads the style of the body in view once', (_name, change) => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
@@ -3302,7 +3340,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     annotate.mockClear();
                     service.annotateActive(bridge.view, preloaded);
 
-                    expect(annotate).toHaveBeenCalledWith(preloaded, overlayer);
+                    expect(annotate).toHaveBeenCalledWith(preloaded, overlayer, expect.anything());
                 }
             );
 

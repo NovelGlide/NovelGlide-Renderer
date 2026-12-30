@@ -34,8 +34,8 @@ const BOX_OUTSET_PX = 3;
  *
  * Reaching out must not invert a reading or a picture the book lays out
  * beside the text (the mark is on the text only), so their boxes
- * are cut out of each box. They are looked for near each text node, never
- * across the chapter: walking from the node each way up to the first
+ * are cut out of each box. They are looked for near each text node:
+ * walking from the node each way up to the first
  * character past it, inside the range or not, and among the floated pictures
  * of the node's block, which may sit beside any of its lines. A float
  * reaching down from the block before, and the lines above and below, are
@@ -49,7 +49,10 @@ const BOX_OUTSET_PX = 3;
  * text), its own line's and the next line's alike: the aid answers their
  * boxes for the whole page, read from what it drew, and a box is compared
  * with each only once it meets their bounds. The aid's zhuyin is not cut
- * out: it is inverted with the text. Readings sit side by side along a line
+ * out: it is inverted with the text. Down a vertical page the readings the
+ * book writes near the text, the next column's too, are cut out as the aid's
+ * are: they stand aside for a highlight's line there, close to the column
+ * before. Readings sit side by side along a line
  * with sub-pixel gaps between them, so a box is cut keeping its
  * whole-length bands along the line, in rows across and in columns down a
  * vertical page: cut the other way, a gap becomes a band too slim to keep
@@ -116,7 +119,11 @@ export class TextMarkNegativeDrawDataSource {
         // `ReadingAidService`.
         const isVertical = doc.defaultView
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';
-        const aboveReadingBoxes = readingAidAreas.findAboveReadingBoxes(doc);
+        const aboveReadingBoxes = [
+            ...readingAidAreas.findAboveReadingBoxes(doc),
+            // Down a vertical page the book's own stand aside, near the next column.
+            ...(isVertical ? this._findBookReadingBoxesNear(range, doc) : []),
+        ];
         const aboveReadingBounds = this._buildBoundingBox(aboveReadingBoxes);
         // Each block's floated pictures, found once in this draw.
         const floatBoxesByBlock = new Map<Element, DOMRect[]>();
@@ -246,14 +253,33 @@ export class TextMarkNegativeDrawDataSource {
         return false;
     }
 
+    /**
+     * The boxes of the readings the book writes in [doc] that a box of
+     * [range]'s text may meet. Every `rt` is asked its bounding box, and
+     * only those near [range] have their text measured: a chapter may hold
+     * thousands, and this runs on each draw.
+     */
+    private _findBookReadingBoxesNear(range: Range, doc: Document): DOMRect[] {
+        const reach = this._buildViewportRect(
+            this._buildOutsetBox(range.getBoundingClientRect()),
+        );
+        return Array.from(doc.querySelectorAll('rt'))
+            .filter((reading) => reach.hasOverlapWith(reading.getBoundingClientRect()))
+            .flatMap((reading) => [...this._findReadingBoxesIn(reading)]);
+    }
+
     /** The boxes of the readings of the ruby [node] sits in; none when it sits in no ruby. */
     private* _findRubyReadingBoxes(node: Text): Generator<DOMRect> {
         // A text node with boxes sits in an element.
         const ruby = node.parentElement!.closest('ruby');
-        if (ruby === null) {
-            return;
+        if (ruby !== null) {
+            yield* this._findReadingBoxesIn(ruby);
         }
-        const walker = node.ownerDocument.createTreeWalker(ruby, NodeFilter.SHOW_TEXT);
+    }
+
+    /** The boxes of the readings in [element], a ruby or a part of one. */
+    private* _findReadingBoxesIn(element: Element): Generator<DOMRect> {
+        const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
         for (let at = walker.nextNode(); at !== null; at = walker.nextNode()) {
             if (this._bookTextBlockDataSource.isUnderRubyReading(at)) {
                 yield* this._findNodeCharacterBoxes(at as Text);
@@ -374,9 +400,9 @@ export class TextMarkNegativeDrawDataSource {
     }
 
     /**
-     * [piece] with every one of [readingBoxes], the readings the reading aid
-     * draws above the text, cut out of it wherever they meet, however much they
-     * meet the characters: a reading the aid draws is never under the text.
+     * [piece] with every one of [readingBoxes], the readings above the text,
+     * cut out of it wherever they meet, however much they
+     * meet the characters: such a reading is never under the text.
      * [readingBounds] holds them all, so a piece away from it, as most of an
      * element wrapping a whole chapter is, is compared with no single one.
      */
