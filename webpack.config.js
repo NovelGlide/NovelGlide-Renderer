@@ -77,20 +77,10 @@ module.exports = (evn, argv) => {
             ],
         },
         plugins: [
-            // The kuromoji IPADIC (`.dat.gz`, ~17 MB) for Japanese furigana and its
-            // notice, as static assets under dict/ of the build output. It is NOT
-            // inlined into index.js: the reading-aid service fetches it same-origin
-            // from the host page's `dict/` route, only when a Japanese reading is
-            // first needed. The Chinese reading files are not in the build: the
-            // host downloads them and serves them from the same route.
+            // No reading data is in the build, the kuromoji dictionary included: the
+            // host downloads it and serves it from its `dict/` route.
             new CopyWebpackPlugin({
                 patterns: [
-                    {
-                        from: path.resolve(
-                            __dirname, 'node_modules', '@sglkc', 'kuromoji', 'dict',
-                        ),
-                        to: 'dict',
-                    },
                     // The glyphs MathJax draws formulas with, one file per script
                     // and style. The formula worker loads a file the first time a
                     // formula needs it; one left out here is drawn in the system's font.
@@ -108,14 +98,14 @@ module.exports = (evn, argv) => {
                             __dirname, 'node_modules', '@sglkc', 'kuromoji',
                             'NOTICE.md',
                         ),
-                        to: 'dict/NOTICE-kuromoji.md',
+                        to: 'licenses/NOTICE-kuromoji.md',
                     },
                     {
                         from: path.resolve(
                             __dirname, 'node_modules', '@sglkc', 'kuromoji',
                             'LICENSE-2.0.txt',
                         ),
-                        to: 'dict/LICENSE-2.0-kuromoji.txt',
+                        to: 'licenses/LICENSE-2.0-kuromoji.txt',
                     },
                     {
                         from: path.resolve(__dirname, 'node_modules', 'foliate-js', 'LICENSE'),
@@ -199,10 +189,9 @@ module.exports = (evn, argv) => {
         performance: {
             maxEntrypointSize: 1024000,
             maxAssetSize: 1024000,
-            // The copied kuromoji `.dat.gz` dictionary files are large by
-            // nature and fetched lazily, not part of the entrypoint — keep
-            // the budget hint focused on the JS bundle.
-            assetFilter: (assetFilename) => !/^(?:dict|formula)\//.test(assetFilename),
+            // The formula worker and its fonts are fetched lazily, not part of
+            // the entrypoint — keep the budget hint focused on the JS bundle.
+            assetFilter: (assetFilename) => !/^formula\//.test(assetFilename),
         },
     };
 

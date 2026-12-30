@@ -2757,14 +2757,14 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
     });
 
     it('a Japanese book, the aid off, a tap starts the failing kuromoji build: the error is sent by the time '
-        + 'the tap comes back, no word is found, and drawing afterwards leaves it at one', async () => {
+        + 'the tap comes back, the character alone is found, and drawing afterwards leaves it at one', async () => {
         setBookLanguage(ReadingAidLookupLanguageEnum.Ja);
         dictionaries.failKuromoji();
         const { service, overlayer } = makeReadingAidService();
 
         const word = await service.findWordAtAsync('漢字', 0);
 
-        expect(word).toBeNull();
+        expect(word?.words).toHaveLength(1);
         expect(countErrors()).toBe(1);
 
         setReadingAid(new DartReadingAid({ enabled: true, language: 'japanese' }));

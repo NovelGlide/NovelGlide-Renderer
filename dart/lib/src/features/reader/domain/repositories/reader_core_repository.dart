@@ -1,7 +1,7 @@
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/features/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 
 /// Opens a book in the renderer and closes it again. Each feature of the open
 /// book has a repository of its own.
@@ -30,16 +30,15 @@ abstract class ReaderCoreRepository {
   /// [ReaderRenderFailedException] on the same terms as [initialize].
   Future<void> reload();
 
-  /// Hands the page the reading file of [zhReadingMode], which the app keeps at
+  /// Hands the page the reading file of [notation], which the app keeps at
   /// [filePath] as it was downloaded, for the rest of this book. The page draws
-  /// no reading of a notation it has no file of, and a tap on Chinese text
-  /// finds one character instead of a word. Call it before [initialize], or
+  /// no reading of a notation it has no file of, and a tap on its text finds
+  /// one character instead of a word. Call it before [initialize], or
   /// later when a download lands: the readings then appear on the open page.
   /// A notation the page has read already keeps its file until the book is
-  /// opened again. [zhReadingMode] is never
-  /// [ReadingAidZhReadingModeEnum.auto].
+  /// opened again.
   void setReadingFile({
-    required ReadingAidZhReadingModeEnum zhReadingMode,
+    required ReadingAidNotationEnum notation,
     required String filePath,
   });
 

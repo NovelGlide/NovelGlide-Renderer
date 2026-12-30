@@ -118,8 +118,8 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
         expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
-    it('the kuromoji build fails for a kana: one error is sent, and no onWordTapped follows; '
-        + 'a second tap sends no second error, and the tokenizer build is called once', async () => {
+    it('the kuromoji build fails for a kana: one error is sent before onWordTapped, which names '
+        + 'the tapped character alone; a second tap sends no second error, and the tokenizer build is called once', async () => {
         dictionaries.failKuromoji();
         const text = new TappableText('あい');
 
@@ -128,7 +128,11 @@ describe('LookupService: a tap whose dictionary fails to load', () => {
         await text.tapAsync();
 
         expect(errorsAfterFirstTap).toBe(1);
-        expect(flutterChannelDataSource.sendMock).not.toHaveBeenCalledWith('onWordTapped', expect.anything());
+        expect(errorsAtWordTapped[0]).toBe(1);
+        expect(flutterChannelDataSource.sendMock).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: 'あ',
+            lang: 'ja',
+        }));
         expect(countErrors()).toBe(1);
         expect(kuromoji.builder).toHaveBeenCalledTimes(1);
     });

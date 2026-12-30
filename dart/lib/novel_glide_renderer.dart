@@ -52,6 +52,7 @@ export 'package:novel_glide_renderer/src/features/reader/reader_bridge_bundle.da
 export 'package:novel_glide_renderer/src/features/reader/reader_bridge_factory.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_book_script_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_language_enum.dart';
+export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
 export 'package:novel_glide_renderer/src/features/reading_aid/domain/repositories/reading_aid_repository.dart';
 export 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_state_entity.dart';

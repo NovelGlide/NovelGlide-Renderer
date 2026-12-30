@@ -64,12 +64,14 @@ code cannot tell you. Other docs:
   does not run `build_runner` for a git dependency. Every
   directory under `dist/` is listed in `dart/pubspec.yaml`'s assets (Flutter
   does not descend into one); the release refuses to publish when they differ.
-- The Chinese reading data is not in the build. NovelGlide-CDN makes one file
-  per notation (its README, "Reading files"), the host downloads it and serves it
-  as `dict/taiwan-zhuyin.json` / `dict/hanyu-pinyin.json`, and `setReadingData`
-  tells the page it is there. Until then that notation draws nothing, a tap finds
-  one character, and no error is sent. A change to the file's shape is a new
-  format number in that repo, and `ReadingAidZhReadingFileDto` reads it.
+- The reading data is not in the build. NovelGlide-CDN makes one file per
+  notation (its README, "Reading files"), the host downloads it and serves it as
+  `dict/taiwan-zhuyin.json` / `dict/hanyu-pinyin.json`, or for Japanese the
+  `dict/*.dat.gz` files kuromoji asks for, out of the one archive; and
+  `setReadingData` tells the page it is there. Until then that notation draws
+  nothing, a tap finds one character, and no error is sent. A change to a file's
+  shape is a new format number in that repo; `ReadingAidZhReadingFileDto` reads
+  the Chinese one.
 - A wrong Chinese reading is fixed in NovelGlide-CDN, never here: a reading that
   depends on the text around the word (換行 is ㄏㄤˊ) is a line of its
   `taiwan_context_rules.txt`, and no code names a character. The exceptions

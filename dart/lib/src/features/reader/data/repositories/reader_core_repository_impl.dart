@@ -14,8 +14,8 @@ import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_notation_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
@@ -68,10 +68,10 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   /// are drawn as the book opens.
   String? _formulaErrorText;
 
-  /// The Chinese notations the server has a reading file of, told to the page
+  /// The notations the server has a reading file of, told to the page
   /// on every `channelReady`.
-  final Set<ReadingAidZhReadingModeEnum> _servedReadingModes =
-      <ReadingAidZhReadingModeEnum>{};
+  final Set<ReadingAidNotationEnum> _servedNotations =
+      <ReadingAidNotationEnum>{};
 
   /// Whether the page is ready to receive messages: from its `channelReady`
   /// until it is loaded again.
@@ -152,25 +152,23 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
 
   @override
   void setReadingFile({
-    required ReadingAidZhReadingModeEnum zhReadingMode,
+    required ReadingAidNotationEnum notation,
     required String filePath,
   }) {
-    _serverRepository.setReadingFile(zhReadingMode, filePath);
-    _servedReadingModes.add(zhReadingMode);
+    _serverRepository.setReadingFile(notation, filePath);
+    _servedNotations.add(notation);
     if (_isPageReady) {
-      _sendReadingData(zhReadingMode);
+      _sendReadingData(notation);
     }
   }
 
-  /// Tells the page that the server has the reading file of [zhReadingMode].
-  void _sendReadingData(ReadingAidZhReadingModeEnum zhReadingMode) {
+  /// Tells the page that the server has the reading file of [notation].
+  void _sendReadingData(ReadingAidNotationEnum notation) {
     _dataSource.send(
       BridgeMessageDto(
         route: 'setReadingData',
         data: <String, String>{
-          'zhReadingMode': const ReadingAidZhReadingModeConverter().toJson(
-            zhReadingMode,
-          ),
+          'notation': const ReadingAidNotationConverter().toJson(notation),
         },
       ),
     );
@@ -195,7 +193,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
       _formulaRepository.errorText = formulaErrorText;
     }
 
-    _servedReadingModes.forEach(_sendReadingData);
+    _servedNotations.forEach(_sendReadingData);
 
     // Renderer's `communicationService` is up and connected → deliver the
     // initial book/page. Guaranteed to reach a live receiver, so the send can

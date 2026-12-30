@@ -8,16 +8,20 @@ import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_ser
 import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_server_request_entity.dart';
 import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_server_response_entity.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
+import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_reading_archive_data_source.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_server_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 
 import '../../../../../helpers/web_server_mocks.dart';
 
 class MockReaderBookEntryDataSource extends Mock
     implements ReaderBookEntryDataSource {}
+
+class MockReaderReadingArchiveDataSource extends Mock
+    implements ReaderReadingArchiveDataSource {}
 
 const String _bookPath = '/books/test-book-id-001/book.epub';
 
@@ -30,16 +34,19 @@ void main() {
 
   late MockWebServerRepository mockWebServerRepository;
   late MockReaderBookEntryDataSource mockEntryDataSource;
+  late MockReaderReadingArchiveDataSource mockArchiveDataSource;
   late ReaderServerRepositoryImpl repository;
 
   setUp(() {
     mockWebServerRepository = MockWebServerRepository();
     mockEntryDataSource = MockReaderBookEntryDataSource();
+    mockArchiveDataSource = MockReaderReadingArchiveDataSource();
     when(() => mockEntryDataSource.start(any())).thenAnswer((_) async {});
     when(() => mockEntryDataSource.stop()).thenAnswer((_) async {});
     repository = ReaderServerRepositoryImpl(
       mockWebServerRepository,
       mockEntryDataSource,
+      mockArchiveDataSource,
     );
   });
 
@@ -503,7 +510,7 @@ void main() {
           await file.writeAsBytes(bytes);
 
           repository.setReadingFile(
-            ReadingAidZhReadingModeEnum.taiwanZhuyin,
+            ReadingAidNotationEnum.taiwanZhuyin,
             file.path,
           );
 
@@ -524,7 +531,7 @@ void main() {
 
         test('a file gone from the disk is not found', () async {
           repository.setReadingFile(
-            ReadingAidZhReadingModeEnum.hanyuPinyin,
+            ReadingAidNotationEnum.hanyuPinyin,
             '${folder.path}/gone.gz',
           );
 
@@ -540,7 +547,7 @@ void main() {
             final File file = File('${folder.path}/zhuyin.gz');
             await file.writeAsBytes(gzip.encode(<int>[]));
             repository.setReadingFile(
-              ReadingAidZhReadingModeEnum.taiwanZhuyin,
+              ReadingAidNotationEnum.taiwanZhuyin,
               file.path,
             );
             when(
@@ -556,20 +563,46 @@ void main() {
             );
           },
         );
-      });
 
-      test('a reading-aid dictionary route serves the real bundled gzip bytes '
-          'with the gzip content-type', () async {
-        final WebServerResponseEntity response =
-            await capturedRoutes['$token/dict/unk_char.dat.gz']!(
-              const WebServerRequestEntity(queryParameters: <String, String>{}),
+        test('each dictionary file comes out of the Japanese archive, still '
+            'gzipped for the tokenizer', () async {
+          final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3]);
+          when(
+            () =>
+                mockArchiveDataSource.readFile('/readings/ja.tar', 'cc.dat.gz'),
+          ).thenAnswer((_) async => bytes);
+          expect((await request('cc.dat.gz')).status, HttpStatus.notFound);
+
+          repository.setReadingFile(
+            ReadingAidNotationEnum.furigana,
+            '/readings/ja.tar',
+          );
+
+          final WebServerResponseEntity response = await request('cc.dat.gz');
+          expect(response.status, HttpStatus.ok);
+          expect(response.body, bytes);
+          expect(response.headers, <String, Object>{
+            HttpHeaders.contentTypeHeader: 'application/gzip',
+          });
+        });
+
+        test(
+          'an archive without the file, or cut short, is not found',
+          () async {
+            repository.setReadingFile(
+              ReadingAidNotationEnum.furigana,
+              '/readings/ja.tar',
             );
+            when(
+              () => mockArchiveDataSource.readFile(any(), 'cc.dat.gz'),
+            ).thenAnswer((_) async => null);
+            when(
+              () => mockArchiveDataSource.readFile(any(), 'base.dat.gz'),
+            ).thenThrow(const FormatException());
 
-        expect(response.body, isA<Uint8List>());
-        expect((response.body as Uint8List).isNotEmpty, isTrue);
-        expect(
-          response.headers,
-          containsPair(HttpHeaders.contentTypeHeader, 'application/gzip'),
+            expect((await request('cc.dat.gz')).status, HttpStatus.notFound);
+            expect((await request('base.dat.gz')).status, HttpStatus.notFound);
+          },
         );
       });
     });

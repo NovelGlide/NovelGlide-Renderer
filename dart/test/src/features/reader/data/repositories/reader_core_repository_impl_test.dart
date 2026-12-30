@@ -10,7 +10,7 @@ import 'package:novel_glide_renderer/src/features/formula/data/repositories/form
 import 'package:novel_glide_renderer/src/features/reader/data/repositories/reader_core_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
@@ -526,7 +526,7 @@ void main() {
     group('setReadingFile', () {
       const BridgeMessageDto zhuyinReady = BridgeMessageDto(
         route: 'setReadingData',
-        data: <String, String>{'zhReadingMode': 'taiwanZhuyin'},
+        data: <String, String>{'notation': 'taiwanZhuyin'},
       );
 
       setUp(() {
@@ -544,7 +544,7 @@ void main() {
           'to the page on each ready, before `main`', () async {
         final ReaderCoreRepositoryImpl repo = buildRepo()
           ..setReadingFile(
-            zhReadingMode: ReadingAidZhReadingModeEnum.taiwanZhuyin,
+            notation: ReadingAidNotationEnum.taiwanZhuyin,
             filePath: '/readings/zhuyin.gz',
           );
         await repo.initialize(
@@ -554,7 +554,7 @@ void main() {
         );
         verify(
           () => mockServerRepository.setReadingFile(
-            ReadingAidZhReadingModeEnum.taiwanZhuyin,
+            ReadingAidNotationEnum.taiwanZhuyin,
             '/readings/zhuyin.gz',
           ),
         ).called(1);
@@ -591,7 +591,7 @@ void main() {
         verifyNever(() => mockDataSource.send(zhuyinReady));
 
         repo.setReadingFile(
-          zhReadingMode: ReadingAidZhReadingModeEnum.taiwanZhuyin,
+          notation: ReadingAidNotationEnum.taiwanZhuyin,
           filePath: '/readings/zhuyin.gz',
         );
 

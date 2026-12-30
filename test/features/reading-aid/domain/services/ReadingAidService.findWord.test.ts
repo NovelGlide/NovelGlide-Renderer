@@ -399,12 +399,12 @@ describe('ReadingAidService.findWordAtAsync: a kuromoji dictionary that cannot b
         ['throws at once', () => {
             throw new Error('unexpected');
         }],
-    ])('a builder that %s: no word, one error', async (_label, build) => {
+    ])('a builder that %s: the character alone, one error', async (_label, build) => {
         buildKuromojiAs(build);
 
         const word = await makeReadingAidService('ja').findWordAtAsync('漢字', 0);
 
-        expect(word).toBeNull();
+        expect(word?.surface).toBe('漢');
         expect(countErrors()).toBe(1);
     });
 

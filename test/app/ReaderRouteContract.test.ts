@@ -765,7 +765,7 @@ describe('the reader behind Flutter\'s routes', () => {
 
             expect(listPostedOf('onWordTapped').map((message) => message.data.surface)).toEqual(['你']);
 
-            send('setReadingData', { zhReadingMode: 'taiwanZhuyin' });
+            send('setReadingData', { notation: 'taiwanZhuyin' });
             send('lookUpAgain');
             await settleAsync();
 

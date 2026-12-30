@@ -84,19 +84,20 @@ export function buildReadingAidWordFinder(): ReadingAidWordFinder {
     return new ReadingAidWordFinder(new ReadingAidFuriganaAligner());
 }
 
-/** The host of a reader who has both Chinese reading files when the book opens. */
+/** The host of a reader who has every reading file when the book opens. */
 class ReadingFilesHostRepository extends ReadingAidHostRepositoryImpl {
     listenReadingData(onNotation: (notation: ReadingAidNotationEnum) => void): void {
         super.listenReadingData(onNotation);
         onNotation(ReadingAidNotationEnum.Zhuyin);
         onNotation(ReadingAidNotationEnum.Pinyin);
+        onNotation(ReadingAidNotationEnum.Furigana);
     }
 }
 
 /**
  * A real `ReadingAidService` over [foliateReaderRepository], listening on
  * [flutterChannelDataSource], with its own dictionaries (one repository its
- * three Finders share, as the container's), drawing and documents. The host has both reading files
+ * three Finders share, as the container's), drawing and documents. The host has every reading file
  * from the start, unless [hostRepository] says otherwise.
  */
 export function buildReadingAidService(

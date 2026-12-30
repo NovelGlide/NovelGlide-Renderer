@@ -59,7 +59,8 @@ export class ReadingAidWordFinder {
      * headword keying; the surface form when kuromoji reports `'*'` (unknown
      * base form). The words beside it are the tokens there, up to
      * `NEIGHBOR_WORD_COUNT` on each side, none past punctuation or a space.
-     * Null when the Finder has no table or no token covers the offset.
+     * When the Finder has no table: the tapped character alone, with no
+     * reading, as in Chinese. Null when no token covers the offset.
      */
     findJapaneseWord(
         finder: ReadingAidFuriganaFinder,
@@ -81,6 +82,9 @@ export class ReadingAidWordFinder {
                 ));
             }
         }
+        if (words.length === 0) {
+            return this._buildUnsplitJapaneseWord(text, offset);
+        }
         const index = words.findIndex((word) => offset >= word.start
             && offset < word.start + word.text.length);
         if (index < 0) {
@@ -101,6 +105,22 @@ export class ReadingAidWordFinder {
             tokens[index],
             words.slice(first, last + 1),
             index - first,
+        );
+    }
+
+    /** The character at [offset] alone, from a text no dictionary has split. */
+    private _buildUnsplitJapaneseWord(text: string, offset: number): ReadingAidWordEntity {
+        const surface = text[offset];
+        return new ReadingAidWordEntity(
+            ReadingAidLookupLanguageEnum.Ja,
+            [new ReadingAidBookWordEntity(offset, surface, [])],
+            0,
+            surface,
+            '',
+            [],
+            [],
+            [],
+            [],
         );
     }
 

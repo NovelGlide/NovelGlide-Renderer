@@ -9,17 +9,23 @@ import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_ser
 import 'package:novel_glide_renderer/src/core/web_server/domain/entities/web_server_response_entity.dart';
 import 'package:novel_glide_renderer/src/core/web_server/domain/repositories/web_server_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
+import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_reading_archive_data_source.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_transfer_objects/reader_chapter_load_failure_dto.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
-import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 
 class ReaderServerRepositoryImpl implements ReaderServerRepository {
-  ReaderServerRepositoryImpl(this._webServerRepository, this._entryDataSource);
+  ReaderServerRepositoryImpl(
+    this._webServerRepository,
+    this._entryDataSource,
+    this._readingArchiveDataSource,
+  );
 
   final WebServerRepository _webServerRepository;
   final ReaderBookEntryDataSource _entryDataSource;
+  final ReaderReadingArchiveDataSource _readingArchiveDataSource;
 
   /// Where the renderer bundle sits in the asset bundle: this package's
   /// `renderer/` folder, under the key an app's bundle gives a package asset.
@@ -33,10 +39,9 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     HttpHeaders.contentTypeHeader: 'application/json; charset=utf-8',
   };
 
-  /// The kuromoji IPADIC dictionary files (gzipped) bundled under
-  /// `renderer/dict/`. Served same-origin to the WebView so the
-  /// reading-aid tokenizer can fetch them lazily (`connect-src 'self'`).
-  /// Fixed set — bumped only if the bundled dictionary changes.
+  /// The kuromoji IPADIC dictionary files (gzipped) the Japanese reading file
+  /// holds. Served same-origin to the WebView, whose reading-aid tokenizer
+  /// fetches them by these names (`connect-src 'self'`).
   static const List<String> _readingAidDictFiles = <String>[
     'base.dat.gz',
     'check.dat.gz',
@@ -54,23 +59,20 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
 
   /// The name the page asks for the reading file of each Chinese notation
   /// under. The files are the app's, not the bundle's.
-  static const Map<ReadingAidZhReadingModeEnum, String>
-  _readingFileNameByReadingMode = <ReadingAidZhReadingModeEnum, String>{
-    ReadingAidZhReadingModeEnum.taiwanZhuyin: 'taiwan-zhuyin.json',
-    ReadingAidZhReadingModeEnum.hanyuPinyin: 'hanyu-pinyin.json',
+  static const Map<ReadingAidNotationEnum, String>
+  _zhReadingFileNameByNotation = <ReadingAidNotationEnum, String>{
+    ReadingAidNotationEnum.taiwanZhuyin: 'taiwan-zhuyin.json',
+    ReadingAidNotationEnum.hanyuPinyin: 'hanyu-pinyin.json',
   };
 
   /// Where the app keeps the reading files it has; a notation without one has
   /// no entry.
-  final Map<ReadingAidZhReadingModeEnum, String> _readingFilePathByReadingMode =
-      <ReadingAidZhReadingModeEnum, String>{};
+  final Map<ReadingAidNotationEnum, String> _readingFilePathByNotation =
+      <ReadingAidNotationEnum, String>{};
 
   @override
-  void setReadingFile(
-    ReadingAidZhReadingModeEnum zhReadingMode,
-    String filePath,
-  ) {
-    _readingFilePathByReadingMode[zhReadingMode] = filePath;
+  void setReadingFile(ReadingAidNotationEnum notation, String filePath) {
+    _readingFilePathByNotation[notation] = filePath;
   }
 
   /// MathJax's font files under `renderer/formula/fonts/`, for the symbols the
@@ -147,12 +149,12 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
         };
 
     // Chinese reading files (`<token>/dict/<notation>.json`).
-    _readingFileNameByReadingMode.forEach((
-      ReadingAidZhReadingModeEnum zhReadingMode,
+    _zhReadingFileNameByNotation.forEach((
+      ReadingAidNotationEnum notation,
       String fileName,
     ) {
       routes['$token/dict/$fileName'] = (WebServerRequestEntity _) =>
-          _sendReadingFile(zhReadingMode);
+          _sendZhReadingFile(notation);
     });
 
     // Reading-aid tokenizer dictionary routes (`<token>/dict/<file>.dat.gz`).
@@ -172,46 +174,65 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     return WebServerAddressEnum.reader.uri.replace(path: '/$token/index.html');
   }
 
-  /// Send the reading file of [zhReadingMode] as it is stored, gzipped: the
-  /// WebView unpacks it. Not found when the app has given none, or when it is
-  /// gone from the disk.
-  Future<WebServerResponseEntity> _sendReadingFile(
-    ReadingAidZhReadingModeEnum zhReadingMode,
+  /// Send the reading file of the Chinese [notation] as it is stored, gzipped:
+  /// the WebView unpacks it.
+  Future<WebServerResponseEntity> _sendZhReadingFile(
+    ReadingAidNotationEnum notation,
+  ) {
+    return _answerReadingFileRead(
+      notation,
+      (String filePath) => File(filePath).readAsBytes(),
+      const <String, Object>{
+        ..._jsonHeaders,
+        HttpHeaders.contentEncodingHeader: 'gzip',
+      },
+    );
+  }
+
+  /// Send the dictionary file [fileName] out of the Japanese reading file, still
+  /// gzipped: the tokenizer unpacks it itself.
+  Future<WebServerResponseEntity> _sendReadingAidDict(String fileName) {
+    return _answerReadingFileRead(
+      ReadingAidNotationEnum.furigana,
+      (String filePath) =>
+          _readingArchiveDataSource.readFile(filePath, fileName),
+      const <String, Object>{HttpHeaders.contentTypeHeader: 'application/gzip'},
+    );
+  }
+
+  /// What [read] gives of the reading file of [notation], sent with [headers].
+  /// Not found when the app has given no file, or when it cannot be read.
+  Future<WebServerResponseEntity> _answerReadingFileRead(
+    ReadingAidNotationEnum notation,
+    Future<Uint8List?> Function(String filePath) read,
+    Map<String, Object> headers,
   ) async {
     const WebServerResponseEntity notFound = WebServerResponseEntity.failed(
       status: HttpStatus.notFound,
       body: '',
     );
-    final String? filePath = _readingFilePathByReadingMode[zhReadingMode];
+    final String? filePath = _readingFilePathByNotation[notation];
     if (filePath == null) {
       return notFound;
     }
     try {
-      return WebServerResponseEntity(
-        body: await File(filePath).readAsBytes(),
-        headers: const <String, Object>{
-          ..._jsonHeaders,
-          HttpHeaders.contentEncodingHeader: 'gzip',
-        },
-      );
+      final Uint8List? bytes = await read(filePath);
+      return bytes == null
+          ? notFound
+          : WebServerResponseEntity(body: bytes, headers: headers);
     } on FileSystemException catch (error, stackTrace) {
-      LogSystem.warning(
-        'Reader: a reading file could not be read',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return notFound;
+      _warnOfReadingFile(error, stackTrace);
+    } on FormatException catch (error, stackTrace) {
+      _warnOfReadingFile(error, stackTrace);
     }
+    return notFound;
   }
 
-  /// Send a bundled reading-aid dictionary file (gzipped bytes).
-  Future<WebServerResponseEntity> _sendReadingAidDict(String fileName) async {
-    final ByteData data = await rootBundle.load('$_assetPrefix/dict/$fileName');
-    return WebServerResponseEntity(
-      body: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-      headers: const <String, Object>{
-        HttpHeaders.contentTypeHeader: 'application/gzip',
-      },
+  static void _warnOfReadingFile(Exception error, StackTrace stackTrace) {
+    LogSystem.warning(
+      'Reader: a reading file could not be read',
+      error: error,
+      stackTrace: stackTrace,
     );
   }
 
@@ -345,6 +366,6 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   Future<void> stop() async {
     await _webServerRepository.stop(WebServerAddressEnum.reader);
     await _entryDataSource.stop();
-    _readingFilePathByReadingMode.clear();
+    _readingFilePathByNotation.clear();
   }
 }

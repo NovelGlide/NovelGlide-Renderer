@@ -143,7 +143,7 @@ options:
           - lib/src/core/bridge/{data,domain}/**
           - lib/src/core/{epub_cfi,web_server}/domain/**
           - lib/src/features/{column_layout,formula,reading_aid}/domain/**
-          - lib/src/features/reading_aid/data/data_transfer_objects/reading_aid_zh_reading_mode_converter.dart
+          - lib/src/features/reading_aid/data/data_transfer_objects/reading_aid_notation_converter.dart
       - from: lib/src/features/page_preload/data/repositories/*.dart
         to:
           - "<capsule>/{data,domain}/**"

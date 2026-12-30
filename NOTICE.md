@@ -2,15 +2,14 @@
 
 This repository is licensed under AGPL-3.0-only (see `LICENSE`). The
 components below are not: each keeps its own licence, and the AGPL does not
-apply to it. A build copies the notices of the data files into `dist/dict/`
-next to the data they cover, the licence texts of the bundled packages into
-`dist/licenses/`, and `LICENSE` and this file into `dist/`.
+apply to it. A build copies the licence texts and notices of the bundled
+packages into `dist/licenses/`, and `LICENSE` and this file into `dist/`.
 
 | Component | Where | Licence | Notice |
 |---|---|---|---|
 | foliate-js (John Factotum) | npm dependency installed from GitHub (our fork [NovelGlide/foliate-js](https://github.com/NovelGlide/foliate-js) of [johnfactotum/foliate-js](https://github.com/johnfactotum/foliate-js)), bundled into `dist/index.js` | MIT | `node_modules/foliate-js/LICENSE` |
-| kuromoji.js, as `@sglkc/kuromoji` | npm dependency; its dictionary is copied to `dist/dict/` | Apache-2.0 | `node_modules/@sglkc/kuromoji/LICENSE-2.0.txt`; copied to `dist/dict/LICENSE-2.0-kuromoji.txt` |
-| mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary in `dist/dict/` | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/dict/NOTICE-kuromoji.md` |
+| kuromoji.js, as `@sglkc/kuromoji` | npm dependency, bundled without its dictionary | Apache-2.0 | `node_modules/@sglkc/kuromoji/LICENSE-2.0.txt`; copied to `dist/licenses/LICENSE-2.0-kuromoji.txt` |
+| mecab-ipadic-2.7.0-20070801 | inside the kuromoji dictionary, which the host downloads; not in the build | The NAIST licence in kuromoji's notice (use, reproduction and distribution permitted; each copy must keep the copyright notice and licence text) | copied to `dist/licenses/NOTICE-kuromoji.md`; the downloaded file holds it too |
 | `zhuyin_reading_map.txt` | `test/fixtures/reading_map/`, for the tests only, not in the build | CC BY-SA 4.0 (derived from CC-CEDICT; pinyin-pro, MIT, used at build time) | `test/fixtures/reading_map/NOTICE-zhuyin_reading_map.md` |
 | `taiwan_reading_map.txt` | `test/fixtures/reading_map/`, for the tests only, not in the build | CC BY-ND 3.0 TW (three dictionaries of the Ministry of Education, R.O.C.; format conversion only) | `test/fixtures/reading_map/NOTICE-taiwan_reading_map.md` |
 | `taiwan_variant_map.txt` | `test/fixtures/reading_map/`, for the tests only, not in the build | CC BY-ND 3.0 TW (a dictionary of the Ministry of Education, R.O.C.; format conversion only) | `test/fixtures/reading_map/NOTICE-taiwan_variant_map.md` |
@@ -29,6 +28,6 @@ next to the data they cover, the licence texts of the bundled packages into
 
 The reading maps, the variant maps and the kuromoji dictionary are data files.
 Anyone who redistributes one must keep its notice with it. The page reads the
-Chinese data from files the host downloads, so the host credits their sources.
+readings from files the host downloads, so the host credits their sources.
 The build and test tools in `devDependencies` are not part of the bundle and keep
 their own licences.

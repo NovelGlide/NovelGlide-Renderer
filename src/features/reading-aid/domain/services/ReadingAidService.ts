@@ -89,7 +89,7 @@ const VERTICAL_EDGE_RESERVE = '0.6em';
  * This bounds the overlay — shared with highlights — to ~one page, so toggling the aid and editing
  * highlights stay fast even in a dense CJK chapter. Each notation's table
  * is loaded the first time it is needed, same-origin from the reader server.
- * The host downloads the Chinese ones: until it says one is there
+ * The host downloads them all: until it says one is there
  * (`setReadingData`), that notation draws nothing and a tap finds one character.
  * A failed table load surfaces a content-free `onReadingAidError` and leaves reading uninterrupted.
  *
@@ -109,7 +109,7 @@ export class ReadingAidService {
     // once and never tried again.
     private readonly _tableLoadByNotation = new Map<ReadingAidNotationEnum, Promise<void>>();
 
-    // The Chinese notations whose reading file the host has.
+    // The notations whose reading file the host has.
     private readonly _servedNotations = new Set<ReadingAidNotationEnum>();
 
     // The notations whose table is still loading.
@@ -299,7 +299,7 @@ export class ReadingAidService {
     /**
      * The word the character at [offset] of [text] falls in, in the language
      * it is looked up in; null when there is none (Japanese: no token covers
-     * the offset, or the kuromoji dictionary did not load). Awaits the load of
+     * the offset). Without its table, the character alone. Awaits the load of
      * the one table the lookup needs, the same load drawing awaits, so the
      * lookup works with the aid off and a failed load is reported once.
      */
@@ -529,9 +529,14 @@ export class ReadingAidService {
             return;
         }
         this._servedNotations.add(notation);
-        if (this._isEnabled && notation === this._zhReadingMode) {
+        if (this._isEnabled && this._isDrawnNotation(notation)) {
             this.redrawReadings();
         }
+    }
+
+    /** Whether a page can have readings in [notation]: kana is drawn over Japanese in any mode. */
+    private _isDrawnNotation(notation: ReadingAidNotationEnum): boolean {
+        return notation === this._zhReadingMode || notation === ReadingAidNotationEnum.Furigana;
     }
 
     /**
@@ -727,7 +732,7 @@ export class ReadingAidService {
      * when the one it had failed.
      */
     private _findTableLoad(notation: ReadingAidNotationEnum): Promise<void> {
-        if (notation !== ReadingAidNotationEnum.Furigana && !this._servedNotations.has(notation)) {
+        if (!this._servedNotations.has(notation)) {
             return Promise.resolve();
         }
         let load = this._tableLoadByNotation.get(notation);
@@ -750,11 +755,8 @@ export class ReadingAidService {
         try {
             await this._findFinder(notation).loadTableAsync();
         } catch {
-            // The kana dictionary ships with the page, so no other one comes.
-            if (notation !== ReadingAidNotationEnum.Furigana) {
-                this._servedNotations.delete(notation);
-                this._tableLoadByNotation.delete(notation);
-            }
+            this._servedNotations.delete(notation);
+            this._tableLoadByNotation.delete(notation);
             this._reportError();
         }
     }
