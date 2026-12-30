@@ -19,6 +19,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
    uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
    WebKit then drops `#top`'s grid template (no margins, a background 98 px wide,
    a column of the wrong height). Chromium does the same.
+   In vertical text foliate would stack two columns one above the other on a
+   tall screen. Vertical text always takes one: `FoliatePreloadDataSource` puts
+   a rule on `#top.vertical` in each paginator's shadow root, so a book that
+   mixes both keeps the asked count in its horizontal files. A fixed-layout file
+   has no paginator, and its spreads are not affected.
 10. **A page turn across sections fires `relocate` twice** (the old chapter's
     trailing page, then the new one). Run once-per-navigation side effects
     after the navigation `await`, never inside the `relocate` handler.
