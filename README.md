@@ -1,0 +1,91 @@
+# novel_glide_renderer
+
+A Flutter plugin that hosts the
+[NovelGlide renderer](https://github.com/NovelGlide/NovelGlide-Renderer) in a
+WebView and gives Dart a typed interface to it. The package owns everything
+between Dart and the page:
+
+- the bridge: the JSON messages (`{ route, data }`) to the page and back, the
+  route names and the codes on them;
+- a local server that serves the page and hands the book to it one archive
+  entry at a time;
+- the built page itself, as the package's assets.
+
+An app calls the Dart interfaces and never sees a route, a message or the
+server.
+
+## Using it
+
+Depend on a `dart-v<semver>` tag of the renderer repository:
+
+```yaml
+dependencies:
+  novel_glide_renderer:
+    git:
+      url: https://github.com/NovelGlide/NovelGlide-Renderer.git
+      ref: dart-v1.0.0
+```
+
+It needs Flutter 3.44 or later. Build one `ReaderBridgeFactory` for the life
+of the app, handing it your `ReaderBookEntryDataSource` (the one thing only the
+app can do: read one entry of the open book's archive), and call
+`createBundle()` each time a book opens. The bundle holds the
+`WebViewController` to put in a `WebViewWidget`, the core repository that opens
+the book, and one repository per feature (page navigation, search, highlights,
+read-aloud and so on) for that book. The package registers nothing in a
+service locator: you wire it.
+
+The readings of Chinese and Japanese text are data the app downloads: hand each file to
+`setReadingFile` on the core repository, before the book opens or when the
+download lands. Without the file of a notation the page draws no reading of it,
+and a tap finds one character instead of a word; `lookUpAgain` on the lookup
+repository repeats the last tap once the file is there.
+
+A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
+the same way and is shown page by page as its author drew it. One page or two
+side by side follows the column count the app asks for, as for a reflowed
+book, and a page is a spread: the page numbers `setState` reports count
+spreads within the chapter the table of contents marks, and always name a
+spread's first page. Highlights, text selection, word lookup, footnote
+sheets, search marks, image taps and read-aloud work on the pages that have
+text or images (a page with only pictures has no sentences). The font size,
+line height, colour and justification settings and the reading aid do
+nothing on such a book; the package does not report the layout.
+
+Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be
+selected, highlighted or looked up. `initialize` takes the text shown in place
+of a formula that can't be drawn (`formulaErrorText`), in your app's language.
+
+A tap on the text looks the word up, also inside a highlight; a tap on a reading,
+the book's or one the reading aid drew, looks nothing up. To let the
+reader change highlights, call `setHighlightEditing(isEditing: true)` on the
+highlight repository: lookup is then off, and a tap says which highlight it is
+on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
+`pickHighlight` frames one in the colour of `markOutlineColor`, which is on the
+text mark repository.
+
+The page comes with the package, so the app lists no assets of its own. To
+move to a newer renderer, change the tag.
+
+On both platforms a native plugin (`NovelGlideRendererPlugin`) has the web view
+take a picture of the page for page-turn animations. The picture waits by
+itself until the page is drawn, and until the app is back when it is out of
+sight; the events of the page (`onNavigationLanded` and the end of a load) don't
+wait for either. On Android it is written in Kotlin, reaches the
+`WebView` through `webview_flutter_android` 4.13 or later and needs API 24.
+
+`preloadPage` takes a picture of a page up to a few pages away before the
+reader turns to it. That page shows in the web view for a moment, so cover the
+web view with a picture of the page in view until the call answers.
+
+On iOS the plugin (Swift, Swift Package Manager only) adds two things WebKit
+needs: a switch that turns off the web view's own
+scrolling (it takes every drag while the keyboard is up), and a text selection menu without WebKit's "Copy
+Link with Highlight" (the link it copies from a book opens nothing). It reaches the `WKWebView` through
+`webview_flutter_wkwebview` 3.26 or later.
+
+## Licence
+
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). A
+commercial license is available for use in closed-source products; for
+inquiries, see https://novelglide.kai-wu.net.
