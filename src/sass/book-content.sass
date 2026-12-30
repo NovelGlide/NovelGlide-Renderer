@@ -33,7 +33,9 @@ html
 
 // Not where the section in view paints a page of its own, which TextStyleService
 // decides: the text keeps the book's colours there, those on `body` included.
-html:not(.reader-book-color) body
+// `:where` adds no specificity, so the rule outranks no more of a book's own
+// `!important` colours than plain `body` would.
+:where(html:not(.reader-book-color)) body
   color: var(--reader-font-color) !important
 
 body

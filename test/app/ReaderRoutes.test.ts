@@ -793,7 +793,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 ];
 
                 it.each<[string, string[]]>([
-                    ['html:not(.reader-book-color) body', ['color: var(--reader-font-color) !important']],
+                    [':where(html:not(.reader-book-color)) body', ['color: var(--reader-font-color) !important']],
                     ['body', [
                         'font-size: var(--reader-font-size) !important',
                         'line-height: var(--reader-line-height) !important',

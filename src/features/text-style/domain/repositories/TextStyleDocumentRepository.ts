@@ -3,7 +3,10 @@ import type { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEnt
 
 /** A section document's side of the text style: its root's variables and its background. */
 export interface TextStyleDocumentRepository {
-    /** Writes [variables] on [doc]'s root, where `book-content.sass` reads them. */
+    /**
+     * Writes [variables] on [doc]'s root, where `book-content.sass` reads them,
+     * with the class that turns the reader's text colour off for `inherit`.
+     */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
     /**
