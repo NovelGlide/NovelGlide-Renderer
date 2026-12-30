@@ -43,7 +43,7 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         text: string,
         offset: number,
     ): Promise<ReadingAidWordEntity> {
-        dictionaries.serveWords('道路', '窵遠', '機器', '一張', '什麼', '人臺上');
+        dictionaries.serveWords('道路', '窵遠', '機器', '一張', '什麼', '人臺上', '人臺', '臺上');
         const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
         await dictionaryRepository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hant);
         return buildReadingAidWordFinder(dictionaryRepository)

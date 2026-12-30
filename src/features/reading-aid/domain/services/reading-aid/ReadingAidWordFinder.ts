@@ -69,7 +69,7 @@ export class ReadingAidWordFinder {
             [],
             tapped.forms,
             finder.listInterchangeForms(tapped.text),
-            this._listInnerWords(finder, text, offset, tapped),
+            this._listInnerWords(finder, script, text, offset, tapped),
         );
     }
 
@@ -118,12 +118,13 @@ export class ReadingAidWordFinder {
     }
 
     /**
-     * Every shorter stretch of [word] that holds the character at [offset] of
-     * [text], the longest first and then the first in the text. Which of them are
-     * words is for the host's dictionary to say.
+     * The shorter words inside [word] that hold the character at [offset] of
+     * [text], the longest first and then the first in the text: the stretches the
+     * word list of [script] keeps whole, and the character itself.
      */
     private _listInnerWords(
         finder: ReadingAidZhReadingFinder,
+        script: ReadingAidBookScriptEnum,
         text: string,
         offset: number,
         word: ReadingAidBookWordEntity,
@@ -140,18 +141,22 @@ export class ReadingAidWordFinder {
         return stretches
             .filter((each) => each.characters.length < characters.length)
             .sort((a, b) => b.characters.length - a.characters.length)
-            .map((each) => {
+            .flatMap((each) => {
                 const inner = each.characters.join('');
                 const start = characters.slice(0, each.first).join('').length;
                 const textStart = word.start + start;
                 const spelling = standardText.slice(textStart, textStart + inner.length);
-                return new ReadingAidInnerWordEntity(
+                if (this._readingAidDictionaryRepository
+                    .cutChineseWords(script, spelling).length > 1) {
+                    return [];
+                }
+                return [new ReadingAidInnerWordEntity(
                     start,
                     inner,
                     finder.listStandardForms(inner, spelling),
                     finder.findWordReadings(text, textStart, inner.length),
                     finder.listInterchangeForms(inner),
-                );
+                )];
             });
     }
 

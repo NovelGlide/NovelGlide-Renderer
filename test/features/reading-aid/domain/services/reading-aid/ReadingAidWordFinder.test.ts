@@ -138,17 +138,23 @@ describe('ReadingAidWordFinder', () => {
                 [1, ['甲乙丙', '乙丙丁', '甲乙', '乙丙', '乙']],
                 [3, ['乙丙丁', '丙丁', '丁']],
             ])('甲乙丙丁 tapped at %i: the longest first, then the first in the text', async (offset, expected) => {
-                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), ['甲乙丙丁'], '，甲乙丙丁', offset + 1);
+                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), ['甲乙丙丁', '甲乙丙', '乙丙丁', '甲乙', '乙丙', '丙丁'], '，甲乙丙丁', offset + 1);
 
                 expect(word.innerWords.map((each) => each.text)).toEqual(expected);
                 expect(word.innerWords.map((each) => word.surface.slice(each.start, each.start + each.text.length)))
                     .toEqual(expected);
             });
 
+            it('a stretch the word list does not keep whole is no word', async () => {
+                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), ['甲乙丙丁', '丙丁'], '甲乙丙丁', 2);
+
+                expect(word.innerWords.map((each) => each.text)).toEqual(['丙丁', '丙']);
+            });
+
             it('each has the reading it has where it stands, and none is there for a word of one character', async () => {
                 const finder = await makePinyinFinder('行\txing2\n一\tyi1\n银行\tyin2 hang2\n');
 
-                const word = await findWordAsync(finder, ['一银行'], '一银行', 2);
+                const word = await findWordAsync(finder, ['一银行', '银行'], '一银行', 2);
 
                 expect(word.innerWords.map((each) => [each.text, each.readingPerChar]))
                     .toEqual([['银行', ['yín', 'háng']], ['行', ['háng']]]);
