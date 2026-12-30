@@ -191,9 +191,13 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             repository.listenLayout(doc, listener);
             registry.reportSizeIn(doc, new FakeLaidOutSize(0, 0));
+            const requestFrame = jest.spyOn(window, 'requestAnimationFrame');
             doc.documentElement.className = 'late';
             await Promise.resolve();
+            const frameRequests = requestFrame.mock.calls.length;
+            requestFrame.mockRestore();
 
+            expect(frameRequests).toBe(0);
             expect(listener.onDocumentLayoutChanged).not.toHaveBeenCalled();
             expect(registry.observers[0].disconnectCount).toBe(1);
         });
