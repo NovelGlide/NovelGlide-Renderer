@@ -55,7 +55,7 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         doc.documentElement.style.setProperty('--reader-book-font-color', bookColor);
         // Once all are read: a mark added between two reads computes the styles again.
         for (const block of blocks) {
-            block.setAttribute(BOOK_COLOR_BLOCK_ATTRIBUTE, '');
+            block.toggleAttribute(BOOK_COLOR_BLOCK_ATTRIBUTE, true);
         }
     }
 
