@@ -40,8 +40,9 @@ body
   -webkit-line-box-contain: block inline replaced !important
 
 // foliate's value again where the reader sets the lines so close that WebKit
-// would cut the accents off the first line of a page. The minimum line
-// height that readings need leaves room for them.
+// would cut the accents off the first line of a page; a title sized on an inline
+// element stands close to the next line there. The minimum line height that
+// readings need leaves room for them.
 html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin):not(.reader-ruby) body
   -webkit-line-box-contain: block glyphs replaced !important
 

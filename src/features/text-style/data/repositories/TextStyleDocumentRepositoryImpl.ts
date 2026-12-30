@@ -11,8 +11,8 @@ const MAX_EXCESS = 0.5;
 const RUBY_READING_SELECTOR = 'ruby > rt';
 
 /**
- * The least line height that leaves an accented capital uncut on a page's first
- * line: on iOS one stands 0.11em out of a line of 1.0 (gotcha #52).
+ * A line height that leaves an accented capital uncut on a page's first line:
+ * on iOS one stands 0.11em out of a line of 1.0, and 1.2 still cuts it (gotcha #52).
  */
 const MIN_UNCUT_LINE_HEIGHT = 1.3;
 
