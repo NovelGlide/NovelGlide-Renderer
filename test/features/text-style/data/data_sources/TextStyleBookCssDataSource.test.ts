@@ -80,6 +80,22 @@ describe('TextStyleBookCssDataSource', () => {
         expect(style.getPropertyValue('line-height')).toBe('1.4');
     });
 
+    it.each([
+        ['p::first-letter', true],
+        ['p:first-line', true],
+        ['p:first-child', false],
+    ])('a rule for %s: takes the multiple of its line height itself: %s', (selector, isScaled) => {
+        const doc = createBookDocument(`${selector} { font-size: 3em; line-height: 0.9 }`);
+
+        dataSource.exposeLineHeights(doc, 10);
+
+        const style = readFirstRule(doc);
+        expect(style.getPropertyValue('--reader-book-line-height')).toBe('0.9em');
+        expect([style.getPropertyValue('line-height'), style.getPropertyPriority('line-height')]).toEqual(isScaled
+            ? ['calc(var(--reader-book-line-height) * var(--reader-line-scale))', 'important']
+            : ['0.9', '']);
+    });
+
     it('a rule inside a media query and a style attribute are repeated too', () => {
         const doc = createBookDocument(
             '@media screen { p { line-height: 1.7 } }', '<p style="line-height: 2.2">字</p>',

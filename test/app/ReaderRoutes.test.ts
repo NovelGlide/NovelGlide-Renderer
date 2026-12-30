@@ -862,8 +862,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
-                // A drop cap would inherit the length of its paragraph otherwise.
-                it.each(['::first-letter', '::before', '::after'])('a %s takes every line height the text takes', (pseudo) => {
+                // A generated box would inherit the length of its element otherwise.
+                it.each(['::before', '::after'])('a %s takes every line height the text takes', (pseudo) => {
                     const textSelectors = parseCssRules(loadBookContentCss())
                         .filter(({ selector, declarations }) => (
                             /body \*$/.test(selector) && declarations.includes('line-height')
@@ -875,6 +875,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(`${selector}${pseudo}`))
                             .toEqual(findCssDeclarations(selector).filter((declaration) => declaration.startsWith('line-height')));
                     }
+                });
+
+                it('has no rule for ::first-letter, which splits the text of every paragraph it matches', () => {
+                    expect(removeCssComments(loadBookContentCss())).not.toContain('first-letter');
                 });
 
                 it('writes no font size, line height or colour of its own outside rt, a and a '

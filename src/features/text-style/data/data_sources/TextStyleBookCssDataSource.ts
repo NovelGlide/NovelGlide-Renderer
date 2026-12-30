@@ -12,6 +12,12 @@ const DEFAULT_LINE_HEIGHT = `${DEFAULT_LINE_HEIGHT_RATIO}em`;
 /** A variable only the reader's own stylesheet reads, by which it is told from the book's. */
 const READER_VARIABLE = 'var(--reader-font-size)';
 
+/** The line height `book-content.sass` gives the text. */
+const SCALED_LINE_HEIGHT = `calc(var(${BOOK_LINE_HEIGHT_PROPERTY}) * var(--reader-line-scale))`;
+
+/** A selector for a drop cap or a first line, which no rule of `book-content.sass` reaches. */
+const FIRST_TEXT_PATTERN = /:first-(letter|line)/;
+
 /** Elements whose `style` attribute may set a line height, `font` being its shorthand. */
 const INLINE_LINE_HEIGHT_SELECTOR = '[style*="line-height" i], [style*="font" i]';
 
@@ -98,11 +104,17 @@ export class TextStyleBookCssDataSource {
     private _exposeInRules(rules: CSSRuleList, rootFontSize: number): void {
         for (const rule of rules) {
             // Told by what a rule has: its class is another one in each frame.
-            const { style, cssRules, styleSheet } = rule as Partial<
+            const {
+                selectorText, style, cssRules, styleSheet,
+            } = rule as Partial<
                 CSSStyleRule & CSSGroupingRule & CSSImportRule
             >;
             if (style !== undefined) {
                 this._exposeInStyle(style, rootFontSize);
+                if (FIRST_TEXT_PATTERN.test(String(selectorText))) {
+                    // It would inherit the length its paragraph has, not take it by its own size.
+                    style.setProperty('line-height', SCALED_LINE_HEIGHT, 'important');
+                }
             }
             if (cssRules !== undefined) {
                 this._exposeInRules(cssRules, rootFontSize);

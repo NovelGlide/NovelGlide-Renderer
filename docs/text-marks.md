@@ -166,7 +166,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   body, which `readBookSizes` reads once with the reader's stylesheet out of force. A book
   that sets none has 1.5, and so does an element whose line height is a variable of the
   book's own. `book-content.sass` multiplies it on `body`, every element in it and their
-  generated boxes (a drop cap would inherit its paragraph's length otherwise). In a document
+  `::before` and `::after`. A book's own rule for a `::first-letter` or `::first-line` gets
+  the multiple in itself, or a drop cap would inherit its paragraph's length: a rule of ours
+  for every `::first-letter` would split the text of every paragraph. In a document
   with readings the book's counts as at least the room they need, and a multiple below
   1 as 1, so there the slider starts at 1: `TextStyleService` sends the host the least
   one that does anything (`setMinLineHeightScale`, 0.7 or 1) when it changes with the

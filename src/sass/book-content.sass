@@ -42,12 +42,13 @@ html
   --reader-font-scale: 1
   --reader-reading-room: 1
 
-// Every box a line height reaches. A generated one, a drop cap most of all, would
-// inherit the length its element has, not take it by its own size.
+// Every box a line height reaches. A generated one would inherit the length its element
+// has, not take it by its own size. `::first-letter` isn't here: a rule for it splits the
+// text of every paragraph, and WebKit then misplaces ranges in it. A book's own rule for
+// one gets the line height from TextStyleBookCssDataSource.
 =every-text-box
   body,
   body *,
-  body *::first-letter,
   body *::before,
   body *::after
     @content
