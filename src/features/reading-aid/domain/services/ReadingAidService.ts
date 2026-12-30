@@ -196,10 +196,12 @@ export class ReadingAidService {
      * column). Vertical always takes the line-height (`Above`) reserve. Decided
      * per doc (not the global active-view flag) so a horizontal→vertical page
      * turn in a mixed book drops the letter-spacing on the vertical section.
+     * No room is reserved while the host has no file of the book's notation: the text
+     * would stand apart with no reading to fill the gaps.
      * A disabled aid returns before the doc style is read: the read forces a layout.
      */
     findSpacingModeForDoc(doc: Document): ReadingAidSpacingModeEnum {
-        if (!this._isEnabled) {
+        if (!this._isEnabled || !this._isBookNotationServed) {
             return ReadingAidSpacingModeEnum.Off;
         }
         // The same expression is in `FoliateReaderRepository` and `TextMarkNegativeDrawDataSource`.
@@ -252,6 +254,15 @@ export class ReadingAidService {
      */
     addReadingsAddedListener(onReadingsAdded: (doc: Document) => void): void {
         this._readingsAddedListeners.push(onReadingsAdded);
+    }
+
+    /** Whether the host has the reading file of the notation the book's own text takes. */
+    private get _isBookNotationServed(): boolean {
+        const isJapanese = this._readingAidLanguageResolver.resolveLanguage()
+            === ReadingAidLookupLanguageEnum.Ja;
+        return this._servedNotations.has(
+            isJapanese ? ReadingAidNotationEnum.Furigana : this._zhReadingMode,
+        );
     }
 
     /**
@@ -520,8 +531,8 @@ export class ReadingAidService {
 
     /**
      * The host has the reading file of [notation] now: the first download
-     * landed, or the book opened with it. The readings the page lacked are
-     * drawn at once. Sent again, it changes nothing unless the file failed to
+     * landed, or the book opened with it. The readings the page lacked get their
+     * room and are drawn at once. Sent again, it changes nothing unless the file failed to
      * load: then the page tries the new one.
      */
     private _setReadingData(notation: ReadingAidNotationEnum): void {
@@ -530,6 +541,7 @@ export class ReadingAidService {
         }
         this._servedNotations.add(notation);
         if (this._isEnabled && this._isDrawnNotation(notation)) {
+            this._applySpacingToLoadedDocuments();
             this.redrawReadings();
         }
     }
@@ -683,7 +695,7 @@ export class ReadingAidService {
      * when the aid goes off.
      */
     private _reserveVerticalEdge(doc: Document, writingMode: string): void {
-        if (writingMode === 'vertical-rl') {
+        if (writingMode === 'vertical-rl' && this._isBookNotationServed) {
             this._readingAidDocumentRepository.reserveVerticalEdge(doc, VERTICAL_EDGE_RESERVE);
         }
     }
@@ -757,6 +769,7 @@ export class ReadingAidService {
         } catch {
             this._servedNotations.delete(notation);
             this._tableLoadByNotation.delete(notation);
+            this._applySpacingToLoadedDocuments();
             this._reportError();
         }
     }

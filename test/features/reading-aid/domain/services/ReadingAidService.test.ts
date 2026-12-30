@@ -56,6 +56,7 @@ import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/servi
 import { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { ReadingAidSpacingModeEnum } from '@src/features/reading-aid/domain/entities/ReadingAidSpacingModeEnum';
+import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
 import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
@@ -670,19 +671,14 @@ describe('ReadingAidService', () => {
             const doc = document.implementation.createHTMLDocument('test');
             doc.body.appendChild(doc.createTextNode('漢字'));
             const foliateReaderRepository = makeFoliateReaderRepository(doc, makeMockOverlayer());
-            foliateReaderRepository.isNodeOnCurrentPage = (): boolean => true;
-            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-            readBookLanguage = (): string => {
-                throw new Error('language failed');
+            foliateReaderRepository.isNodeOnCurrentPage = (): boolean => {
+                throw new Error('page failed');
             };
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
             buildReadingAidServiceOver(foliateReaderRepository);
 
-            try {
-                setReadingAid(new DartReadingAid({ enabled: true }));
-                await new Promise<void>((r) => setTimeout(r, 0));
-            } finally {
-                setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
-            }
+            setReadingAid(new DartReadingAid({ enabled: true }));
+            await new Promise<void>((r) => setTimeout(r, 0));
 
             expect(flutterChannelDataSource.sendMock).toHaveBeenCalledWith('onReadingAidError');
         });
@@ -3115,6 +3111,27 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             return content;
         }
 
+        it('reserves no room at the block start until the host has the reading file', async () => {
+            const section = layOut('<p>漢</p>', sheet);
+            section.doc.body.classList.add('vertical');
+            const content = new FakeLoadedContent<unknown>(section.doc, 0, makeMockOverlayer());
+            buildReadingAidService(
+                buildReaderRepositoryOver([content]) as never,
+                flutterChannelDataSource as never,
+                undefined,
+                new ReadingAidHostRepositoryImpl(flutterChannelDataSource as never),
+            );
+            const style = content.doc.documentElement.style;
+
+            setReadingAid(new DartReadingAid({ enabled: true }));
+            await settle();
+            expect(style.getPropertyValue('padding-block-start')).toBe('');
+
+            flutterChannelDataSource.receive('setReadingData', { notation: 'hanyuPinyin' });
+            await settle();
+            expect(style.getPropertyValue('padding-block-start')).toBe('0.6em');
+        });
+
         it('draws with room reserved at the block start, and turning the aid off gives it back', async () => {
             const content = await drawSection(true);
             const style = content.doc.documentElement.style;
@@ -3175,17 +3192,13 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
         it('a failed annotate pass logs "[ReadingAid] annotate pass failed" and tells Flutter', async () => {
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
             const foliateReaderRepository = buildReaderRepositoryOver([buildContent('<p>漢</p>', makeMockOverlayer())]);
-            readBookLanguage = (): string => {
-                throw new Error('language failed');
+            foliateReaderRepository.isNodeOnCurrentPage = (): boolean => {
+                throw new Error('page failed');
             };
             buildReadingAidServiceOver(foliateReaderRepository);
 
-            try {
-                setReadingAid(new DartReadingAid({ enabled: true }));
-                await settle();
-            } finally {
-                setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
-            }
+            setReadingAid(new DartReadingAid({ enabled: true }));
+            await settle();
 
             expect(warn).toHaveBeenCalledWith('[ReadingAid] annotate pass failed');
             expect(flutterChannelDataSource.sendMock).toHaveBeenCalledWith('onReadingAidError');

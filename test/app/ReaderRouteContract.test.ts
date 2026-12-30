@@ -481,8 +481,9 @@ describe('the reader behind Flutter\'s routes', () => {
     });
 
     describe('the reading aid', () => {
-        /** Flutter turns the aid on in [mode], or off. */
+        /** Flutter turns the aid on in [mode], whose reading file it has, or off. */
         function sendReadingAid(zhReadingMode: ReadingAidNotationEnum, enabled: boolean = true): void {
+            send('setReadingData', { notation: zhReadingMode });
             send('setReadingAid', { enabled, zhReadingMode, language: 'chinese' });
         }
 
