@@ -1301,9 +1301,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const { startContainer } = range;
         // A jump to another section may have landed with no room to report it.
-        const isInView = renderer.getContents()
-            .some(({ doc }) => doc === startContainer.ownerDocument);
-        if (isInView && startContainer.nodeType === Node.ELEMENT_NODE) {
+        const [active] = renderer.getContents();
+        if (active.doc === startContainer.ownerDocument
+            && startContainer.nodeType === Node.ELEMENT_NODE) {
             await renderer.scrollToAnchor(startContainer);
         }
     }
