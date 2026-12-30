@@ -42,6 +42,9 @@ const HOPELESS_OVERFLOW = 1.05;
  * All that lays the section out several times, too slow for a slider that is
  * dragged. Until the layout settles, what is shrunk or too wide only gets the
  * size its last measures ask for, each time the style or the size changes.
+ *
+ * What is shrunk opens on a tap (`WideContentTapService`), and gets a badge at its
+ * corner that says so.
  */
 export class WideContentShrinkService
 implements FoliateSectionLaidOutListener, WideContentLayoutListener {
@@ -78,13 +81,31 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         }
     }
 
-    /** Shrinks what is too wide in [doc], and has its pages counted again when that changed it. */
+    /**
+     * Shrinks what is too wide in [doc], and has its pages counted again when that
+     * changed it. Until the layout settles, the badges only move with it.
+     */
     private _fitDocument(doc: Document): void {
-        const isChanged = this._foliateReaderRepository.isLayoutSettling
+        const { isLayoutSettling } = this._foliateReaderRepository;
+        const isChanged = isLayoutSettling
             ? this._adjustContents(doc)
             : this._shrinkContents(doc);
         if (isChanged) {
             this._foliateReaderRepository.relayoutDocument(doc);
+        }
+        if (!isLayoutSettling) {
+            this._drawBadges(doc);
+        }
+    }
+
+    /** Marks what a tap opens in [doc]. */
+    private _drawBadges(doc: Document): void {
+        const overlayer = this._foliateReaderRepository.getAllLoadedContents()
+            .find((loaded) => loaded.doc === doc)?.overlayer;
+        // A section just laid out gets its overlayer only after this; `listenLayout`
+        // tells of its layout once more then.
+        if (overlayer !== undefined) {
+            this._wideContentDocumentRepository.drawBadges(doc, overlayer);
         }
     }
 

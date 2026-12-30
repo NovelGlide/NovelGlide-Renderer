@@ -1,4 +1,7 @@
+import type { Overlayer } from '@foliate/overlayer.js';
+
 import { BOOK_TEXT_DRAWN_FORMULA_SELECTOR } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
+import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/SharedSvgNamespace';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { WideContentKindEnum } from '../../domain/entities/WideContentKindEnum';
 import { WideContentPointerEntity } from '../../domain/entities/WideContentPointerEntity';
@@ -8,9 +11,13 @@ import type { WideContentSizeEntity } from '../../domain/entities/WideContentSiz
 import type { WideContentDocumentRepository } from '../../domain/repositories/WideContentDocumentRepository';
 import type { WideContentLayoutListener } from '../../domain/repositories/WideContentLayoutListener';
 import type { WideContentTapListener } from '../../domain/repositories/WideContentTapListener';
+import type { WideContentBadgeDataSource } from '../data_sources/WideContentBadgeDataSource';
 import type { WideContentLayoutDataSource } from '../data_sources/WideContentLayoutDataSource';
 import type { WideContentMarkupDataSource } from '../data_sources/WideContentMarkupDataSource';
 import type { WideContentStyleDataSource } from '../data_sources/WideContentStyleDataSource';
+
+/** The overlayer keys of the badges: this, then the content's place in the document. */
+const BADGE_KEY_PREFIX = 'wide-content-badge:';
 
 /** Finds, measures, shrinks and reads the tables and drawn formulas of a section document. */
 export class WideContentDocumentRepositoryImpl implements WideContentDocumentRepository {
@@ -18,6 +25,7 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource,
         private readonly _wideContentStyleDataSource: WideContentStyleDataSource,
         private readonly _wideContentMarkupDataSource: WideContentMarkupDataSource,
+        private readonly _wideContentBadgeDataSource: WideContentBadgeDataSource,
     ) {}
 
     findContents(doc: Document): Element[] {
@@ -60,7 +68,25 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         styleObserver.observe(doc.documentElement, { attributeFilter: ['class', 'style'] });
     }
 
+    drawBadges(doc: Document, overlayer: Overlayer): void {
+        this.findContents(doc).forEach((content, index) => {
+            const key = `${BADGE_KEY_PREFIX}${index}`;
+            if (!this._isOpenable(content)) {
+                overlayer.remove(key);
+                return;
+            }
+            // foliate hit-tests the boxes of a range, and one with nothing in it has none.
+            const range = doc.createRange();
+            range.setStartBefore(content);
+            // foliate draws again after each layout; by then it may have its own size back.
+            overlayer.add(key, range, () => (this._isOpenable(content)
+                ? this._wideContentBadgeDataSource.draw(content)
+                : document.createElementNS(SHARED_SVG_NAMESPACE, 'g')));
+        });
+    }
+
     listenTaps(doc: Document, listener: WideContentTapListener): void {
+        this._listenBadgeTaps(doc, listener);
         for (const content of this.findContents(doc)) {
             content.addEventListener('pointerdown', (event: Event) => {
                 listener.onContentPointerDown(this._readPointer(event));
@@ -69,10 +95,7 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
             // `click` on an element that isn't interactive (gotcha #18).
             // On its way down, or a picture in the table would take it first.
             content.addEventListener('pointerup', (event: Event) => {
-                if (listener.onContentPointerUp(this._readRelease(event, content))) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
+                this._reportRelease(event, content, listener);
             }, { capture: true });
             content.addEventListener('pointercancel', (event: Event) => {
                 listener.onContentPointerCancel(this._readPointer(event));
@@ -113,6 +136,52 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     readMarkupAsync(content: Element): Promise<string | null> {
         return this._wideContentMarkupDataSource
             .readMarkupAsync(content, this.readRatio(content));
+    }
+
+    /**
+     * Tells [listener] of the pointers on a badge. The overlay it's drawn on takes no
+     * pointers, so they reach whatever the document has under it, or its root. A
+     * finger that went down on a badge may let go a little beside it: how far still
+     * makes a tap is up to [listener].
+     */
+    private _listenBadgeTaps(doc: Document, listener: WideContentTapListener): void {
+        let pressedContent: Element | undefined;
+        doc.addEventListener('pointerdown', (event: PointerEvent) => {
+            pressedContent = this._findBadgedContent(doc, event);
+            if (pressedContent !== undefined) {
+                listener.onContentPointerDown(this._readPointer(event));
+            }
+        }, { capture: true });
+        doc.addEventListener('pointerup', (event: PointerEvent) => {
+            if (pressedContent !== undefined) {
+                this._reportRelease(event, pressedContent, listener);
+            }
+        }, { capture: true });
+    }
+
+    /** The content whose badge [event] is on. */
+    private _findBadgedContent(
+        doc: Document,
+        { clientX, clientY }: PointerEvent,
+    ): Element | undefined {
+        return this.findContents(doc).find((content) => (
+            this._isOpenable(content)
+            && this._wideContentBadgeDataSource.isAt(content, clientX, clientY)
+        ));
+    }
+
+    /** Tells [listener] of a pointer that let go of [content]; a tap it takes goes no further. */
+    private _reportRelease(event: Event, content: Element, listener: WideContentTapListener): void {
+        if (listener.onContentPointerUp(this._readRelease(event, content))) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    /** Whether a tap on [content] opens it: it's drawn smaller, and the host can show it. */
+    private _isOpenable(content: Element): boolean {
+        return this.readRatio(content) !== 1
+            && this._wideContentMarkupDataSource.isReadable(content);
     }
 
     private _isTable(content: Element): content is HTMLTableElement {

@@ -93,6 +93,7 @@ import { TextStyleHostRepositoryImpl } from '../features/text-style/data/reposit
 import { WideContentShrinkService } from '../features/wide-content/domain/services/WideContentShrinkService';
 import { WideContentTapService } from '../features/wide-content/domain/services/WideContentTapService';
 import { WideContentDocumentRepositoryImpl } from '../features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentBadgeDataSource } from '../features/wide-content/data/data_sources/WideContentBadgeDataSource';
 import { WideContentFormulaDataSource } from '../features/wide-content/data/data_sources/WideContentFormulaDataSource';
 import { WideContentHostRepositoryImpl } from '../features/wide-content/data/repositories/WideContentHostRepositoryImpl';
 import { WideContentLayoutDataSource } from '../features/wide-content/data/data_sources/WideContentLayoutDataSource';
@@ -184,6 +185,7 @@ export interface AppCradle {
     readonly wideContentShrinkService: WideContentShrinkService;
     readonly wideContentTapService: WideContentTapService;
     readonly wideContentDocumentRepository: WideContentDocumentRepositoryImpl;
+    readonly wideContentBadgeDataSource: WideContentBadgeDataSource;
     readonly wideContentFormulaDataSource: WideContentFormulaDataSource;
     readonly wideContentHostRepository: WideContentHostRepositoryImpl;
     readonly wideContentLayoutDataSource: WideContentLayoutDataSource;
@@ -582,10 +584,14 @@ export class AppContainer {
                     c.wideContentLayoutDataSource,
                     c.wideContentStyleDataSource,
                     c.wideContentMarkupDataSource,
+                    c.wideContentBadgeDataSource,
                 ),
             ).singleton(),
             wideContentHostRepository: asFunction(
                 (c: AppCradle) => new WideContentHostRepositoryImpl(c.flutterChannelDataSource),
+            ).singleton(),
+            wideContentBadgeDataSource: asFunction(
+                () => new WideContentBadgeDataSource(),
             ).singleton(),
             wideContentFormulaDataSource: asFunction(
                 () => new WideContentFormulaDataSource(),

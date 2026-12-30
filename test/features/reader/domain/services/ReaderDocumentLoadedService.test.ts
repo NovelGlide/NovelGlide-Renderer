@@ -61,6 +61,8 @@ describe('ReaderDocumentLoadedService', () => {
 
     const LISTENERS_IN_ORDER = [
         'image:pointerdown', 'image:pointerup', 'image:pointercancel',
+        // The badges of shrunk tables and formulas.
+        'doc:pointerdown', 'doc:pointerup',
         'doc:selectionchange', 'doc:click',
         'doc:pointerdown', 'doc:pointerup',
     ];

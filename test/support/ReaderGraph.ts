@@ -46,6 +46,7 @@ import type { ReadingAidService } from '@src/features/reading-aid/domain/service
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { TextStyleService } from '@src/features/text-style/domain/services/TextStyleService';
+import { WideContentBadgeDataSource } from '@src/features/wide-content/data/data_sources/WideContentBadgeDataSource';
 import { WideContentFormulaDataSource } from '@src/features/wide-content/data/data_sources/WideContentFormulaDataSource';
 import { WideContentLayoutDataSource } from '@src/features/wide-content/data/data_sources/WideContentLayoutDataSource';
 import { WideContentMarkupDataSource } from '@src/features/wide-content/data/data_sources/WideContentMarkupDataSource';
@@ -166,6 +167,7 @@ export class ReaderGraph {
             wideContentLayoutDataSource,
             new WideContentStyleDataSource(wideContentLayoutDataSource),
             new WideContentMarkupDataSource(foliateBlobDataSource, new WideContentFormulaDataSource()),
+            new WideContentBadgeDataSource(),
         );
         this.wideContentShrinkService = new WideContentShrinkService(wideContentDocumentRepository, foliateReaderRepository);
         this.wideContentTapService = new WideContentTapService(wideContentDocumentRepository, new WideContentHostRepositoryImpl(flutterChannelDataSource));
