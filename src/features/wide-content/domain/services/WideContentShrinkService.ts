@@ -40,12 +40,18 @@ const HOPELESS_OVERFLOW = 1.05;
  *
  * All that lays the section out several times, too slow for a slider that is
  * dragged. Until the layout settles, what is shrunk or too wide only gets the
- * size its last measure asks for, once a frame.
+ * size its last measure asks for, each time the style or the size changes.
  */
 export class WideContentShrinkService
 implements FoliateSectionLaidOutListener, WideContentLayoutListener {
     /** How long each piece of content was, and its room, once it was dealt with. */
     private readonly _settledSizes = new WeakMap<Element, WideContentSizeEntity>();
+
+    /** How long each piece of content was before its last adjustment, until the layout settles. */
+    private readonly _lengthsBeforeAdjusting = new WeakMap<Element, number>();
+
+    /** What is held to the page but drawn as large as the text around it asks for. */
+    private readonly _ownSizedContents = new WeakSet<Element>();
 
     constructor(
         private readonly _wideContentDocumentRepository: WideContentDocumentRepository,
@@ -57,26 +63,30 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         if (this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             return;
         }
-        this.onDocumentLayoutChanged(doc);
+        this._fitDocument(doc);
         this._wideContentDocumentRepository.listenLayout(doc, this);
     }
 
-    /** Shrinks what is too wide in [doc], and has its pages counted again when that changed it. */
     onDocumentLayoutChanged(doc: Document): void {
-        const isChanged = this._foliateReaderRepository.isLayoutSettling
-            ? this._adjustContents(doc)
-            : this._shrinkContents(doc);
-        if (isChanged) {
-            this._foliateReaderRepository.relayoutDocument(doc);
-        }
+        this._fitDocument(doc);
     }
 
     /** The layout settled: what was only adjusted meanwhile is shrunk from the book's sizes. */
     handleLayoutSettled(): void {
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
-                this.onDocumentLayoutChanged(doc);
+                this._fitDocument(doc);
             }
+        }
+    }
+
+    /** Shrinks what is too wide in [doc], and has its pages counted again when that changed it. */
+    private _fitDocument(doc: Document): void {
+        const isChanged = this._foliateReaderRepository.isLayoutSettling
+            ? this._adjustContents(doc)
+            : this._shrinkContents(doc);
+        if (isChanged) {
+            this._foliateReaderRepository.relayoutDocument(doc);
         }
     }
 
@@ -86,18 +96,81 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
      */
     private _adjustContents(doc: Document): boolean {
         const repository = this._wideContentDocumentRepository;
-        const shrinks = repository.findContents(doc).flatMap((content) => {
+        const contents = repository.findContents(doc)
+            .filter((content) => !this._isDealtWith(content) && !this._isHopeless(content));
+        const isScaled = this._scaleOwnSizedContents(contents);
+        const shrinks = contents.flatMap((content) => {
             const ratio = repository.readRatio(content);
             const size = repository.measure(content);
             const next = this._computeRatio(ratio, size, true, repository.readTextScale(content));
-            return next === ratio || this._isHopeless(content)
-                ? []
-                : [new WideContentShrinkEntity(content, next, size.available)];
+            if (next === ratio || this._isStuck(content, size)) {
+                return [];
+            }
+            this._lengthsBeforeAdjusting.set(content, size.length);
+            return [new WideContentShrinkEntity(content, next, size.available)];
         });
-        repository.applyRatios(shrinks);
-        // It isn't dealt with until the layout settles.
-        shrinks.forEach(({ content }) => this._settledSizes.delete(content));
+        this._applyAdjustments(shrinks);
+        return isScaled || shrinks.length > 0;
+    }
+
+    /**
+     * Has those of [contents] that are only held to the page follow the text around
+     * them. A table whose text wraps fills the page at any text size, so its
+     * length doesn't tell that it could be larger. Whether any changed.
+     */
+    private _scaleOwnSizedContents(contents: readonly Element[]): boolean {
+        const repository = this._wideContentDocumentRepository;
+        const shrinks = contents
+            .filter((content) => this._ownSizedContents.has(content)
+                && repository.readTextScale(content) !== repository.readRatio(content))
+            .map((content) => new WideContentShrinkEntity(
+                content,
+                repository.readTextScale(content),
+                repository.measure(content).available,
+            ));
+        this._applyAdjustments(shrinks);
         return shrinks.length > 0;
+    }
+
+    /** Applies [shrinks], none of which is dealt with until the layout settles. */
+    private _applyAdjustments(shrinks: readonly WideContentShrinkEntity[]): void {
+        this._wideContentDocumentRepository.applyRatios(shrinks);
+        shrinks.forEach(({ content }) => {
+            this._settledSizes.delete(content);
+            this._recordOwnSize(content);
+        });
+    }
+
+    /** Records whether [content], held to the page, is as large as the text around it asks for. */
+    private _recordOwnSize(content: Element): void {
+        const repository = this._wideContentDocumentRepository;
+        if (repository.isLimited(content)
+            && repository.readRatio(content) === repository.readTextScale(content)) {
+            this._ownSizedContents.add(content);
+        } else {
+            this._ownSizedContents.delete(content);
+        }
+    }
+
+    /**
+     * Whether [content] is as it was left once the layout settled, even if that is a
+     * little too long. Adjusting it would undo that, and the next settle would
+     * bring it back, over and over.
+     */
+    private _isDealtWith(content: Element): boolean {
+        return this._isSettled(content)
+            && !this._wideContentDocumentRepository.isOutdated(content);
+    }
+
+    /**
+     * Whether [content] of [size] is still too long and its last adjustment made it no
+     * shorter: what is left of it doesn't shrink, and would only get smaller and smaller.
+     */
+    private _isStuck(content: Element, size: WideContentSizeEntity): boolean {
+        const previousLength = this._lengthsBeforeAdjusting.get(content);
+        return previousLength !== undefined
+            && this._isTooLong(size)
+            && Math.abs(previousLength - size.length) <= OVERFLOW_TOLERANCE_PX;
     }
 
     /** Whether no size made [content] fit when it was last dealt with. */
@@ -124,6 +197,8 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         this._fitContents(unsettled);
         unsettled.forEach((content) => {
             this._settledSizes.set(content, repository.measure(content));
+            this._lengthsBeforeAdjusting.delete(content);
+            this._recordOwnSize(content);
         });
         return outdated.length > 0
             || unsettled.some((content, index) => (
