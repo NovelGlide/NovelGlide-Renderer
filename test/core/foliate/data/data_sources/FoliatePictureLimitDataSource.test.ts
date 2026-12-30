@@ -17,11 +17,15 @@ import { FakeLaidOutSize, FakeResizeObserver } from '../../../../support/FakeRes
 interface TestBox {
     start: number;
     length: number;
+    /** Whether the box stands in the middle of the page, however long it is. */
+    isCentered?: boolean;
     style?: Record<string, string>;
 }
 
 const PAGE = 1000;
 const GAP = 200;
+/** Where the section itself stands in the frame, on both sides. */
+const ROOT_START = -70;
 
 const observers: FakeResizeObserver[] = [];
 const nativeRender = Paginator.prototype.render;
@@ -59,7 +63,9 @@ function measure(element: HTMLElement): DOMRect {
     const limit = element.style.getPropertyValue(`max-${paginator.sideProp}`);
     const length = Math.min(box.length, limit.endsWith('px') ? parseFloat(limit) : Infinity);
     // A box shrinks towards the side its line starts on.
-    const start = box.style?.direction === 'rtl' ? box.start + box.length - length : box.start;
+    const shrinkage = box.length - length;
+    const shift = box.style?.direction === 'rtl' ? shrinkage : box.isCentered ? shrinkage / 2 : 0;
+    const start = box.start + shift + ROOT_START;
     return isVertical
         ? new DOMRect(0, start, 50, length)
         : new DOMRect(start, 0, length, 50);
@@ -90,11 +96,12 @@ beforeEach(() => {
     };
     frameWindow.Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
         return this === doc.documentElement
-            ? new DOMRect(0, 0, 3 * PAGE, 3 * PAGE)
+            ? new DOMRect(ROOT_START, ROOT_START, 3 * PAGE, 3 * PAGE)
             : measure(this as HTMLElement);
     };
     frameWindow.Element.prototype.getClientRects = function getClientRects() {
-        return [new DOMRect(), this.getBoundingClientRect()] as unknown as DOMRectList;
+        // Boxes with no area say nothing of where the element is.
+        return [new DOMRect(0, 0, 5, 0), new DOMRect(0, 0, 0, 5), this.getBoundingClientRect()] as unknown as DOMRectList;
     };
     layOutNatively = jest.fn();
     Paginator.prototype.render = layOutNatively;
@@ -130,6 +137,26 @@ describe('FoliatePictureLimitDataSource', () => {
         expect(doc.getElementById('p')!.style.getPropertyPriority(`max-${side}`)).toBe('important');
     });
 
+    it.each(['width', 'height'])('leaves a short picture on the second page as it is along its %s', (side) => {
+        paginator = buildPaginator(side);
+        show('<img id="p">', { p: { start: 1100, length: 200 } });
+
+        dataSource.limitPictures(paginator);
+
+        expect(doc.getElementById('p')!.style.cssText).toBe('');
+    });
+
+    it('leaves a picture that fits a page of a right-to-left section', () => {
+        show('<img id="p">', {
+            body: { start: 2100, length: 800, style: { direction: 'rtl' } },
+            p: { start: 2100, length: 800, style: { direction: 'rtl' } },
+        });
+
+        dataSource.limitPictures(paginator);
+
+        expect(doc.getElementById('p')!.style.cssText).toBe('');
+    });
+
     it.each([
         ['as long as the page', { start: 100, length: 800 }],
         ['on the second page', { start: 1100, length: 800 }],
@@ -157,22 +184,60 @@ describe('FoliatePictureLimitDataSource', () => {
         expect(readStyle('p', 'max-width')).toBe('800px');
     });
 
-    it('shortens a picture that starts further in to what is left of the page', () => {
+    it.each(['width', 'height'])('shortens a picture that starts further in along its %s to what is left of the page', (side) => {
+        paginator = buildPaginator(side);
         show('<img id="p">', { p: { start: 1300, length: 800 } });
 
         dataSource.limitPictures(paginator);
 
-        expect(readStyle('p', 'max-width')).toBe('600px');
+        expect(readStyle('p', `max-${side}`)).toBe('600px');
     });
 
-    it('counts the padding and border of a content box', () => {
+    it('leaves one alone that starts where its page has no room left', () => {
+        show('<img id="p">', { p: { start: 900, length: 500 } });
+
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('p', 'max-width')).toBe('');
+    });
+
+    it('gives a centered picture the whole page, since it moves as it shrinks', () => {
+        show('<img id="p">', { p: { start: -250, length: 1500, isCentered: true } });
+
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('p', 'max-width')).toBe('800px');
+    });
+
+    it('leaves a picture with no box, and shortens the one beside it', () => {
+        show('<img id="hidden"><span id="boxless"><img id="p"></span>', { p: { start: 100, length: 1500 } });
+
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('hidden', 'max-width')).toBe('');
+        expect(readStyle('boxless', 'max-width')).toBe('');
+        expect(readStyle('p', 'max-width')).toBe('800px');
+    });
+
+    it.each([
+        ['width', 'left', 'right'],
+        ['height', 'top', 'bottom'],
+    ])('counts the paddings and borders of a content box along its %s', (side, startEdge, endEdge) => {
+        paginator = buildPaginator(side);
         show('<img id="p">', {
-            p: { start: 100, length: 1500, style: { 'padding-left': '20px', 'border-right-width': '5px' } },
+            p: {
+                start: 100,
+                length: 1500,
+                style: {
+                    [`padding-${startEdge}`]: '20px',
+                    [`border-${endEdge}-width`]: '5px',
+                },
+            },
         });
 
         dataSource.limitPictures(paginator);
 
-        expect(readStyle('p', 'max-width')).toBe('775px');
+        expect(readStyle('p', `max-${side}`)).toBe('775px');
     });
 
     it('does not count them for a border box', () => {
@@ -197,7 +262,18 @@ describe('FoliatePictureLimitDataSource', () => {
     it('counts the pages from the right in a right-to-left section', () => {
         show('<img id="p">', {
             body: { start: 2100, length: 800, style: { direction: 'rtl' } },
-            p: { start: 1700, length: 1200, style: { direction: 'rtl' } },
+            p: { start: 1600, length: 1100, style: { direction: 'rtl' } },
+        });
+
+        dataSource.limitPictures(paginator);
+
+        // It starts 300 px from the section's right edge, so 600 px are left.
+        expect(readStyle('p', 'max-width')).toBe('600px');
+    });
+
+    it('shortens one with margins of 0', () => {
+        show('<img id="p">', {
+            p: { start: 100, length: 1200, style: { 'margin-left': '0px', 'margin-right': '0px' } },
         });
 
         dataSource.limitPictures(paginator);
@@ -205,9 +281,14 @@ describe('FoliatePictureLimitDataSource', () => {
         expect(readStyle('p', 'max-width')).toBe('800px');
     });
 
-    it('leaves what the book moves out with a negative margin', () => {
+    it.each([
+        ['width', 'left'],
+        ['width', 'right'],
+        ['height', 'top'],
+    ])('leaves what the book moves out along its %s with a negative margin at the %s', (side, edge) => {
+        paginator = buildPaginator(side);
         show('<div id="box"><img id="p"></div>', {
-            box: { start: -50, length: 1200, style: { 'margin-left': '-150px' } },
+            box: { start: -50, length: 1200, style: { [`margin-${edge}`]: '-150px' } },
             p: { start: -50, length: 1200 },
         });
 
@@ -247,6 +328,12 @@ describe('FoliatePictureLimitDataSource', () => {
         expect(() => dataSource.limitPictures(paginator)).not.toThrow();
         expect(() => paginator.render()).not.toThrow();
         expect(() => dataSource.watchPictures(paginator)).not.toThrow();
+
+        Object.assign(paginator, { getContents: () => [{ index: 0, doc: undefined }] });
+        expect(() => dataSource.watchPictures(paginator)).not.toThrow();
+
+        Object.assign(paginator, { getContents: () => [{ index: 0, doc: { body: null } }] });
+        expect(() => dataSource.watchPictures(paginator)).not.toThrow();
     });
 
     describe('at a new layout', () => {
@@ -268,6 +355,36 @@ describe('FoliatePictureLimitDataSource', () => {
                 'max-width: 500px !important; min-width: 0px !important;',
             ]);
             expect(readStyle('p', 'max-width')).toBe('500px');
+        });
+
+        it('gives back what the book wrote where it limited twice', () => {
+            show('<img id="p" style="max-width: 90%">', { p: { start: 1300, length: 1500 } });
+            dataSource.limitPictures(paginator);
+            expect(readStyle('p', 'max-width')).toBe('600px');
+            layOutNatively.mockImplementation(() => {
+                (paginator as { size: number }).size = 9000;
+            });
+
+            paginator.render();
+            paginator.render();
+
+            expect(doc.getElementById('p')!.style.cssText).toBe('max-width: 90%;');
+            // Twice to take the limits off, and once with none left.
+            expect(layOutNatively).toHaveBeenCalledTimes(3);
+        });
+
+        it('limits the body again, whose maximum foliate takes off', () => {
+            show('<img id="p">', {
+                body: { start: 100, length: 1500 },
+                p: { start: 100, length: 1500 },
+            });
+            layOutNatively.mockImplementation(() => {
+                doc.body.style.setProperty('max-width', 'none', 'important');
+            });
+
+            paginator.render();
+
+            expect(doc.body.style.maxWidth).toBe('800px');
         });
 
         it('lays out once when no picture is cut', () => {
@@ -294,6 +411,19 @@ describe('FoliatePictureLimitDataSource', () => {
             expect(limitsWhenTold).toEqual(['800px']);
         });
 
+        it('tells the place in a section that had no limits', () => {
+            show('<img id="p">', { p: { start: 100, length: 700 } });
+            const onRelocate = jest.fn();
+            paginator.addEventListener('relocate', onRelocate);
+            layOutNatively.mockImplementation(() => {
+                paginator.dispatchEvent(new Event('relocate'));
+            });
+
+            paginator.render();
+
+            expect(onRelocate).toHaveBeenCalledTimes(1);
+        });
+
         it('takes the limit off a picture that now fits', () => {
             show('<img id="p">', { p: { start: 100, length: 1500 } });
             dataSource.limitPictures(paginator);
@@ -315,8 +445,26 @@ describe('FoliatePictureLimitDataSource', () => {
         expect(Paginator.prototype.render).toBe(wrapped);
     });
 
+    it('measures a picture afresh when asked twice', () => {
+        show('<img id="p">', { p: { start: 100, length: 1500 } });
+        dataSource.limitPictures(paginator);
+        boxes.p.length = 700;
+
+        dataSource.limitPictures(paginator);
+
+        expect(readStyle('p', 'max-width')).toBe('');
+    });
+
     describe('watchPictures', () => {
-        it('limits at once, and again when the text changes size', () => {
+        it('limits at once', () => {
+            show('<img id="p">', { p: { start: 100, length: 1500 } });
+
+            dataSource.watchPictures(paginator);
+
+            expect(readStyle('p', 'max-width')).toBe('800px');
+        });
+
+        it('limits when the text changes size', () => {
             show('<img id="p">', { p: { start: 100, length: 700 } });
             dataSource.watchPictures(paginator);
             expect(readStyle('p', 'max-width')).toBe('');

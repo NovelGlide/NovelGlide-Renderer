@@ -20,8 +20,8 @@ type UndoLimit = () => void;
  * before the next layout, so they follow a page that grows.
  */
 export class FoliatePictureLimitDataSource {
-    /** Takes the limits off again, by document. */
-    private readonly _undoLimits = new WeakMap<Document, UndoLimit[]>();
+    /** Takes the limits off the section each paginator shows. */
+    private readonly _undoLimits = new WeakMap<Paginator, UndoLimit[]>();
     private _isInstalled: boolean = false;
 
     /** Wraps `render` of every `Paginator`. Must run before any book opens. */
@@ -46,10 +46,9 @@ export class FoliatePictureLimitDataSource {
      * limits put back as they were don't do.
      */
     private _layOut(paginator: Paginator, renderNative: () => void): void {
-        const doc = paginator.getContents()[0]?.doc;
-        const hadLimits = this._hasLimits(doc);
+        const hadLimits = this._undoLimits.has(paginator);
         // foliate keeps a maximum it finds, so it must not find ours.
-        this._removeLimits(doc);
+        this._removeLimits(paginator);
         if (hadLimits) {
             // The place in a layout without the limits is not where the reader is.
             function onRelocate(e: Event): void {
@@ -65,7 +64,7 @@ export class FoliatePictureLimitDataSource {
             renderNative();
         }
         this.limitPictures(paginator);
-        if (hadLimits || this._hasLimits(doc)) {
+        if (hadLimits || this._undoLimits.has(paginator)) {
             renderNative();
             // foliate takes the maximum off the body each time.
             this.limitPictures(paginator);
@@ -79,12 +78,13 @@ export class FoliatePictureLimitDataSource {
      */
     watchPictures(paginator: Paginator): void {
         this.limitPictures(paginator);
-        const doc = paginator.getContents()[0]?.doc;
-        if (doc?.body?.querySelector(PICTURE_SELECTOR)) {
+        const body = paginator.getContents()[0]?.doc?.body;
+        if (body?.querySelector(PICTURE_SELECTOR)) {
             const observer = new ResizeObserver(() => this.limitPictures(paginator));
-            observer.observe(doc.body);
+            observer.observe(body);
             // Chromium reports a loop in every frame for one left on a page that is gone.
-            doc.defaultView!.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+            body.ownerDocument.defaultView!
+                .addEventListener('pagehide', () => observer.disconnect());
         }
     }
 
@@ -94,7 +94,7 @@ export class FoliatePictureLimitDataSource {
         if (!doc?.body || paginator.scrolled) {
             return;
         }
-        this._removeLimits(doc);
+        this._removeLimits(paginator);
         const cutPictures = Array.from(doc.body.querySelectorAll<HTMLElement>(PICTURE_SELECTOR))
             .filter((picture) => !picture.parentElement!.closest('svg')
                 && this._measure(paginator, picture)?.isCut);
@@ -136,8 +136,11 @@ export class FoliatePictureLimitDataSource {
         const areHeldAtEnd = elements.map((element) => this._isHeldAtEnd(element));
         elements.forEach((element, i) => {
             const span = spans[i];
-            const room = areHeldAtEnd[i] ? span?.roomFromEnd : span?.roomFromStart;
-            if (span?.isCut && room !== undefined && room > 0) {
+            if (!span?.isCut) {
+                return;
+            }
+            const room = areHeldAtEnd[i] ? span.roomFromEnd : span.roomFromStart;
+            if (room > 0) {
                 this._writeLimit(paginator, element, room);
             }
         });
@@ -182,14 +185,10 @@ export class FoliatePictureLimitDataSource {
 
     /** Whether [element], when too long, runs over the start of its column, not the end. */
     private _isHeldAtEnd(element: HTMLElement): boolean {
-        const { body } = element.ownerDocument;
-        if (element === body) {
-            return false;
-        }
         const isRightToLeft = this._isRightToLeft(element.parentElement!);
         const { cssFloat } = this._readStyle(element);
         const isHeldRight = cssFloat === 'none' ? isRightToLeft : cssFloat === 'right';
-        return isHeldRight !== this._isRightToLeft(body);
+        return isHeldRight !== this._isRightToLeft(element.ownerDocument.body);
     }
 
     /** Whether a negative margin of the book moves [element] back over a column's start. */
@@ -215,33 +214,30 @@ export class FoliatePictureLimitDataSource {
         const edgeLength = style.boxSizing === 'border-box' ? 0 : edges
             .flatMap((edge) => [`padding-${edge}`, `border-${edge}-width`])
             .reduce((sum, name) => sum + (parseFloat(style.getPropertyValue(name)) || 0), 0);
-        this._write(element, `max-${sideProp}`, `${Math.max(0, length - edgeLength)}px`);
-        this._write(element, `min-${sideProp}`, '0px');
+        this._write(paginator, element, `max-${sideProp}`, `${Math.max(0, length - edgeLength)}px`);
+        this._write(paginator, element, `min-${sideProp}`, '0px');
     }
 
-    private _write(element: HTMLElement, name: string, value: string): void {
-        const { style, ownerDocument } = element;
+    private _write(
+        paginator: Paginator,
+        { style }: HTMLElement,
+        name: string,
+        value: string,
+    ): void {
         const oldValue = style.getPropertyValue(name);
         const oldPriority = style.getPropertyPriority(name);
-        const undoLimits = this._undoLimits.get(ownerDocument) ?? [];
+        const undoLimits = this._undoLimits.get(paginator) ?? [];
         undoLimits.push(() => style.setProperty(name, oldValue, oldPriority));
-        this._undoLimits.set(ownerDocument, undoLimits);
+        this._undoLimits.set(paginator, undoLimits);
         style.setProperty(name, value, 'important');
     }
 
-    private _hasLimits(doc: Document | undefined): boolean {
-        return doc !== undefined && this._undoLimits.has(doc);
-    }
-
-    /** Gives every element limited in [doc] back what it had, the last one written first. */
-    private _removeLimits(doc: Document | undefined): void {
-        if (!doc) {
-            return;
-        }
-        for (const undoLimit of (this._undoLimits.get(doc) ?? []).reverse()) {
+    /** Gives every element limited what it had, the last one written first. */
+    private _removeLimits(paginator: Paginator): void {
+        for (const undoLimit of (this._undoLimits.get(paginator) ?? []).reverse()) {
             undoLimit();
         }
-        this._undoLimits.delete(doc);
+        this._undoLimits.delete(paginator);
     }
 
     private _isRightToLeft(element: Element): boolean {

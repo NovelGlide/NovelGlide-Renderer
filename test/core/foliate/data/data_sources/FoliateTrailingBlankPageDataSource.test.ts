@@ -54,6 +54,7 @@ const nativeRender = Paginator.prototype.render;
 const scrollToAnchor = jest.fn(async (_anchor: unknown, _select?: boolean) => undefined);
 
 let frame: HTMLIFrameElement;
+let layOutNatively: jest.Mock<void, []>;
 let doc: Document;
 /** The boxes of an element or a text node. */
 let boxes: Map<Node, DOMRect[]>;
@@ -112,7 +113,8 @@ beforeEach(() => {
     })) as never;
     scrollToAnchor.mockClear();
     Paginator.prototype.scrollToAnchor = scrollToAnchor;
-    Paginator.prototype.render = jest.fn();
+    layOutNatively = jest.fn();
+    Paginator.prototype.render = layOutNatively;
     new FoliateTrailingBlankPageDataSource().install();
 });
 
@@ -397,6 +399,7 @@ describe('a count read again', () => {
 
         Paginator.prototype.render.call(paginator);
 
+        expect(layOutNatively).toHaveBeenCalledTimes(1);
         expect(countPages(paginator)).toBe(1);
     });
 
