@@ -1,5 +1,6 @@
 import { WideContentShrinkService } from '@src/features/wide-content/domain/services/WideContentShrinkService';
 import { WideContentKindEnum } from '@src/features/wide-content/domain/entities/WideContentKindEnum';
+import { WideContentOpenLabelsEntity } from '@src/features/wide-content/domain/entities/WideContentOpenLabelsEntity';
 import { FakeWideContentDocumentRepository, FakeWideTable } from '../../../../support/FakeWideContentDocumentRepository';
 
 /**
@@ -12,6 +13,10 @@ import { FakeWideContentDocumentRepository, FakeWideTable } from '../../../../su
  */
 describe('WideContentShrinkService', () => {
     const relayoutDocument = jest.fn<void, [Document]>();
+    const host = {
+        listenOpenLabels: jest.fn<void, [(labels: WideContentOpenLabelsEntity) => void]>(),
+        sendWideContentClick: jest.fn(),
+    };
     let isFixedLayout: boolean;
     let isLayoutSettling: boolean;
     let loadedDocuments: Document[];
@@ -22,7 +27,7 @@ describe('WideContentShrinkService', () => {
     /** Lays out a section that holds [tables]. */
     function layOut(...tables: FakeWideTable[]): void {
         repository = new FakeWideContentDocumentRepository(tables);
-        service = new WideContentShrinkService(repository, {
+        service = new WideContentShrinkService(repository, host, {
             isFixedLayoutDocument: () => isFixedLayout,
             get isLayoutSettling() { return isLayoutSettling; },
             getAllLoadedContents: () => loadedDocuments.map((doc) => ({ doc, overlayer })),
@@ -43,6 +48,7 @@ describe('WideContentShrinkService', () => {
         loadedDocuments = [document];
         overlayer = undefined;
         relayoutDocument.mockClear();
+        host.listenOpenLabels.mockClear();
     });
 
     describe('the badges of what is shrunk', () => {
@@ -58,7 +64,7 @@ describe('WideContentShrinkService', () => {
             table.scaled = 200;
             resize();
 
-            expect(repository.drawBadges.mock.calls).toEqual([[document, overlayer]]);
+            expect(repository.drawBadges.mock.calls).toEqual([[document, overlayer, null]]);
             expect(relayoutDocument.mock.invocationCallOrder[0])
                 .toBeLessThan(repository.drawBadges.mock.invocationCallOrder[0]);
         });
@@ -70,6 +76,17 @@ describe('WideContentShrinkService', () => {
 
             expect(repository.drawBadges).toHaveBeenCalledTimes(2);
             expect(relayoutDocument).not.toHaveBeenCalled();
+        });
+
+        it('go by the labels the host sent', () => {
+            overlayer = {};
+            layOut(new FakeWideTable(200));
+            const labels = new WideContentOpenLabelsEntity('a formula', 'a table');
+
+            host.listenOpenLabels.mock.calls[0][0](labels);
+            resize();
+
+            expect(repository.drawBadges.mock.lastCall).toEqual([document, overlayer, labels]);
         });
 
         it('wait until the layout settles', () => {
@@ -223,7 +240,7 @@ describe('WideContentShrinkService', () => {
 
         repository = new FakeWideContentDocumentRepository([new FakeWideTable(200)]);
         repository.available = 0;
-        new WideContentShrinkService(repository, {
+        new WideContentShrinkService(repository, host, {
             isFixedLayoutDocument: () => false,
             getAllLoadedContents: () => [],
             relayoutDocument,

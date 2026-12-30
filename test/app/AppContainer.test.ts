@@ -88,7 +88,7 @@ const ALL_ROUTES: readonly string[] = [
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent',
     'showPreloadedPage', 'hidePreloadedPage',
-    'setFormulaErrorText',
+    'setFormulaErrorText', 'setWideContentOpenLabels',
 ];
 
 /** The setter the bridge has for each of its nine moments. */

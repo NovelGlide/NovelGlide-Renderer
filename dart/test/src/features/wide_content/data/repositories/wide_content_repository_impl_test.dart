@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_entity.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_kind_enum.dart';
@@ -18,6 +20,19 @@ void main() {
   setUp(() {
     dataSource = MockBridgeWebViewDataSource();
     repository = WideContentRepositoryImpl(dataSource);
+  });
+
+  test('the names of the icons go to the page by the kind of content', () {
+    repository.setOpenLabels(formula: '放大方程式', table: '放大表格');
+
+    verify(
+      () => dataSource.send(
+        const BridgeMessageDto(
+          route: 'setWideContentOpenLabels',
+          data: <String, String>{'formula': '放大方程式', 'table': '放大表格'},
+        ),
+      ),
+    ).called(1);
   });
 
   test('a tapped table arrives with its kind and its HTML', () async {

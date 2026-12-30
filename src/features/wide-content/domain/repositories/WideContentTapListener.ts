@@ -12,4 +12,7 @@ export interface WideContentTapListener {
     onContentPointerUp(release: WideContentReleaseEntity): boolean;
 
     onContentPointerCancel(pointer: WideContentPointerEntity): void;
+
+    /** A screen reader pressed the badge of [content]. */
+    onBadgePressed(content: Element): void;
 }

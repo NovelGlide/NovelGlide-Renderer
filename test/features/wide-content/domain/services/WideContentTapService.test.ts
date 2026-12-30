@@ -39,10 +39,17 @@ describe('WideContentTapService', () => {
         table.ratio = 0.5;
         repository = new FakeWideContentDocumentRepository([table]);
         repository.readMarkupAsync.mockResolvedValue('<table></table>');
-        service = new WideContentTapService(repository, { sendWideContentClick });
+        service = new WideContentTapService(repository, { listenOpenLabels: jest.fn(), sendWideContentClick });
     });
 
     afterEach(() => jest.restoreAllMocks());
+
+    it('opens what a screen reader presses the badge of', async () => {
+        service.onBadgePressed(table.element);
+        await settleAsync();
+
+        expect(sendWideContentClick.mock.calls).toEqual([['table', '<table></table>']]);
+    });
 
     it('listens to a section document once, however often it is handed over', () => {
         const listener: WideContentTapListener = service;

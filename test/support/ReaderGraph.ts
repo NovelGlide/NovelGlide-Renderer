@@ -162,6 +162,7 @@ export class ReaderGraph {
             new ImageTapImageRepositoryImpl(foliateBlobDataSource),
             foliateReaderRepository,
         );
+        const wideContentHostRepository = new WideContentHostRepositoryImpl(flutterChannelDataSource);
         const wideContentLayoutDataSource = new WideContentLayoutDataSource();
         const wideContentDocumentRepository = new WideContentDocumentRepositoryImpl(
             wideContentLayoutDataSource,
@@ -169,8 +170,12 @@ export class ReaderGraph {
             new WideContentMarkupDataSource(foliateBlobDataSource, new WideContentFormulaDataSource()),
             new WideContentBadgeDataSource(),
         );
-        this.wideContentShrinkService = new WideContentShrinkService(wideContentDocumentRepository, foliateReaderRepository);
-        this.wideContentTapService = new WideContentTapService(wideContentDocumentRepository, new WideContentHostRepositoryImpl(flutterChannelDataSource));
+        this.wideContentShrinkService = new WideContentShrinkService(
+            wideContentDocumentRepository,
+            wideContentHostRepository,
+            foliateReaderRepository,
+        );
+        this.wideContentTapService = new WideContentTapService(wideContentDocumentRepository, wideContentHostRepository);
         this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
