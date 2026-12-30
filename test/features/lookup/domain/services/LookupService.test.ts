@@ -2584,6 +2584,40 @@ describe('LookupService: isLookingUp', () => {
         expect(listRoutesSentByLookup()).toEqual(['onWordTapped', 'onWordTapped']);
     });
 
+    it.each([
+        ['a tap', (page: PressableText) => page.tap()],
+        ['Flutter', () => flutterChannelDataSource.receive('clearLookupHighlight', undefined)],
+    ])('a word being looked up again is dropped when %s closes the popover', async (_closer, close) => {
+        const page = new PressableText('漢');
+        page.tap();
+        await settleLookupAsync();
+        const search = holdNextSearch();
+        flutterChannelDataSource.receive('lookUpAgain', undefined);
+
+        close(page);
+        search.find('漢');
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup().filter((route) => route === 'onWordTapped')).toHaveLength(1);
+        expect(page.service.isLookingUp).toBe(false);
+    });
+
+    it('Flutter\'s late clearLookupHighlight leaves the word of the next tap being found', async () => {
+        const page = new PressableText('漢');
+        page.tap();
+        await settleLookupAsync();
+        page.tap();
+        const search = holdNextSearch();
+        page.tap();
+
+        flutterChannelDataSource.receive('clearLookupHighlight', undefined);
+        search.find('漢');
+        await settleLookupAsync();
+
+        expect(listRoutesSentByLookup().filter((route) => route === 'onWordTapped')).toHaveLength(2);
+        expect(page.service.isLookingUp).toBe(true);
+    });
+
     it.each(['word', '漢'])('%s: false after a tap closes the popover', async (text: string) => {
         const page = new PressableText(text);
         page.tap();
