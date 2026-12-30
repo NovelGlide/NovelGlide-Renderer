@@ -196,6 +196,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * size it starts with, and that is not a change.
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
+    /** The window's last change of size. */
+    private _latestWindowResize: Event | null = null;
 
     /**
      * Runs from a re-layout's start until it settles, then the listener is
@@ -247,6 +249,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // once; views opened later get it from the preload data source's cache.
         // The content's comes first: its `@namespace` has to precede every rule.
         this._foliatePreloadDataSource.broadcastStyles(`${bookContentCss}\n${bookLinkCss}`);
+        window.addEventListener('resize', this._onWindowResize.bind(this));
     }
 
     /** Sets who prepares the text of each reflowed section before foliate loads it. */
@@ -1474,6 +1477,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             return null;
         }
         this._preloadedPageWaitEnd = null;
+        const latestResize = this._latestWindowResize;
         await this._pageMoveMutex.lockAsync();
         try {
             await this._foliatePreloadDataSource.raisePreloadedPageAsync(pageOffset);
@@ -1481,6 +1485,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             if (this._foliatePreloadDataSource.raisedView === null) {
                 this._pageMoveMutex.release();
             }
+        }
+        if (this._latestWindowResize !== latestResize) {
+            await this.hidePreloadedPageAsync();
         }
         const view = this._foliatePreloadDataSource.raisedView;
         return view === null ? null : this._buildPreloadedPage(view);
@@ -1497,6 +1504,20 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // voice still turns the pages.
         this._pageMoveMutex.release();
         await hidden;
+    }
+
+    /**
+     * The host's cover over a raised page has the old size, and the host drops
+     * it at once when the size changes, so the page can't wait for the host to
+     * put it away. The event comes before the browser paints, so the raised
+     * page is never drawn at the new size. `#container` won't do: its width is
+     * capped, so a wide window can change size without it.
+     */
+    private _onWindowResize(event: Event): void {
+        this._latestWindowResize = event;
+        this.hidePreloadedPageAsync().catch((err: unknown) => {
+            console.error('[PagePreload] putting it away failed:', err);
+        });
     }
 
     stopPreloadedPageWait(): void {
