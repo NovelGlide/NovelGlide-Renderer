@@ -31,8 +31,14 @@ html
   -webkit-text-size-adjust: 100% !important
   text-size-adjust: 100% !important
 
-body
+// Not where the section in view paints a page of its own, which TextStyleService
+// decides: the text keeps the book's colours there, those on `body` included.
+// `:where` adds no specificity, so the rule outranks no more of a book's own
+// `!important` colours than plain `body` would.
+:where(html:not(.reader-book-color)) body
   color: var(--reader-font-color) !important
+
+body
   font-size: var(--reader-font-size) !important
   line-height: var(--reader-line-height) !important
   // foliate leaves inline boxes out of WebKit's line boxes, from the root down;
