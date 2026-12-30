@@ -353,6 +353,7 @@ export class AppContainer {
                 c.readingAidService,
             )).singleton(),
             readerLayoutSettledService: asFunction((c: AppCradle) => new ReaderLayoutSettledService(
+                c.textStyleService,
                 c.wideContentShrinkService,
                 c.readingAidService,
                 c.bookTextDocumentRepository,

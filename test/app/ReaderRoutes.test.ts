@@ -1283,6 +1283,16 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
             ['setLineHeight', () => flutter.sendSetLineHeight(1.9)],
+        ])('%s reads no body style: the text colour judged when the section came into view still holds', (_name, change) => {
+            const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
+            reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
+            loadSectionInView(viewDoc);
+
+            expect(countBodyStyleReads(viewDoc, change)).toBe(0);
+            expect(readRootVariable(viewDoc, '--reader-font-color')).toBe('inherit');
+        });
+
+        it.each<[string, () => void]>([
             ['setFontColor', () => flutter.sendSetFontColor(FONT_COLOR)],
         ])('%s with three loaded documents reads the style of the body in view once', (_name, change) => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);

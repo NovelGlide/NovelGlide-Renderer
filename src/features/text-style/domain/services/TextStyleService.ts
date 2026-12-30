@@ -12,7 +12,9 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
  * The reader's text style: Flutter's `setFontColor`, `setFontSize`,
  * `setLineHeight` and `setJustified` routes. It keeps the values and writes
  * them where `book-content.sass` reads them: on the root of every loaded
- * document when one changes, and on a document when it loads.
+ * document when one changes, and on a document when it loads. A font size or
+ * line height being dragged is written on the section in view alone, and on the
+ * others once the layout settles.
  */
 export class TextStyleService {
     private _fontColor: string = 'unset';
@@ -83,6 +85,16 @@ export class TextStyleService {
         }
     }
 
+    /**
+     * The layout settled: the sections out of view take the font size and line
+     * height a drag left on the one in view. A value written again is no change,
+     * and lays nothing out. A turn into one of them before then has its own load
+     * write them ({@link applyStyleToLoadedDocuments}).
+     */
+    handleLayoutSettled(): void {
+        this.applyStyleToLoadedDocuments();
+    }
+
     private _applyFontColor(color: string): void {
         if (color !== this._fontColor) {
             this._fontColor = color;
@@ -136,18 +148,28 @@ export class TextStyleService {
     }
 
     /**
-     * A new font size or line height reflows the book: written on every loaded
-     * document, with the reading aid's overlays held back until the layout
-     * settles (no-op when the aid is off), so a live drag keeps the per-tick
-     * reflow cheap.
+     * A new font size or line height reflows the section in view at once, so the
+     * text follows the drag, and the page keeps the text in view. Each tick lays
+     * out every document it is written on, so the sections out of view wait for
+     * the drag to end ({@link handleLayoutSettled}), and the text colour, which
+     * no size changes, is not judged again: that recalculates the section's
+     * styles. The reading aid's overlays are held back until the layout settles
+     * too (no-op when the aid is off).
      */
     private _relayoutAfterDrag(): void {
-        this.applyStyleToLoadedDocuments();
         const { view, isFixedLayout } = this._foliateReaderRepository;
-        if (view.renderer && !isFixedLayout) {
-            this._readingAidService.handleBaseStyleChanging();
-            this._foliateReaderRepository.startLayoutSettleTimer();
+        if (!view.renderer || isFixedLayout) {
+            // No section in view to follow the drag, so no settle comes either.
+            this.applyStyleToLoadedDocuments();
+            return;
         }
+        this._foliateReaderRepository.anchorToTextInView();
+        const fontColor = this._writtenFontColor ?? this._chooseFontColor();
+        for (const { doc } of view.renderer.getContents()) {
+            this._writeVariablesOnDocument(doc, fontColor);
+        }
+        this._readingAidService.handleBaseStyleChanging();
+        this._foliateReaderRepository.startLayoutSettleTimer();
     }
 
     /**
