@@ -48,7 +48,7 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
     /** How long each piece of content was, and its room, once it was dealt with. */
     private readonly _settledSizes = new WeakMap<Element, WideContentSizeEntity>();
 
-    /** What each piece of content was measured at before its last shrink, until it's dealt with. */
+    /** What each piece of content was measured at before its last shrink. */
     private readonly _previousMeasures = new WeakMap<Element, WideContentMeasureEntity>();
 
     constructor(
@@ -167,7 +167,6 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         this._fitContents(unsettled);
         unsettled.forEach((content) => {
             this._settledSizes.set(content, repository.measure(content));
-            this._previousMeasures.delete(content);
         });
         return outdated.length > 0
             || unsettled.some((content, index) => (
@@ -283,7 +282,7 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         size: WideContentSizeEntity,
     ): number | null {
         const previous = this._previousMeasures.get(content);
-        // At the same ratio it was only held to the page.
+        // At its own size it has no earlier length to compare with.
         if (previous === undefined || previous.ratio <= ratio) {
             return this._scaleToRoom(ratio, size);
         }
@@ -292,12 +291,12 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
             return null;
         }
         const textScale = this._wideContentDocumentRepository.readTextScale(content);
-        if (gain < 0 || previous.textScale !== textScale) {
+        if (Math.sign(gain) === -1 || previous.textScale !== textScale) {
             return this._scaleToRoom(ratio, size);
         }
         const shrinkingLength = (gain * ratio) / (previous.ratio - ratio);
         const roomToShrink = size.available * TARGET_FILL - (size.length - shrinkingLength);
-        return roomToShrink > 0 ? (ratio * roomToShrink) / shrinkingLength : null;
+        return Math.sign(roomToShrink) === 1 ? (ratio * roomToShrink) / shrinkingLength : null;
     }
 
     /** The ratio at which content of [size], at [ratio] now, fills the page if all of it scales. */
@@ -323,12 +322,9 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         this._restore(hopeless);
     }
 
-    /** Gives [contents] the book's own size back, and forgets what they were measured at. */
+    /** Gives [contents] the book's own size back: none of them is dealt with any more. */
     private _restore(contents: readonly Element[]): void {
         this._wideContentDocumentRepository.restore(contents);
-        contents.forEach((content) => {
-            this._settledSizes.delete(content);
-            this._previousMeasures.delete(content);
-        });
+        contents.forEach((content) => this._settledSizes.delete(content));
     }
 }

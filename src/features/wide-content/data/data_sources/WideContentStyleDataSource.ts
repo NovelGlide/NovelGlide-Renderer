@@ -67,10 +67,8 @@ export class WideContentStyleDataSource {
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         // What was only held to the page followed the text around it since its sizes were read.
         this.restore(shrinks
-            .filter(({ content, ratio }) => (
-                ratio !== 1 && this.readRatio(content) === 1 && this.isOutdated(content)
-            ))
-            .map(({ content }) => content));
+            .map(({ content }) => content)
+            .filter((content) => this.readRatio(content) === 1 && this.isOutdated(content)));
         const ownStates = shrinks.map(({ content }) => this._shrunkStates.get(content) ?? {
             styles: this._readOwnStyles(content as HTMLElement | MathMLElement),
             parentTextStyle: this._readTextStyle(content.parentElement!),
