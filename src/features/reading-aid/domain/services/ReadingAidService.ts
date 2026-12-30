@@ -19,6 +19,7 @@ import { ReadingAidReadingEntity } from '../entities/ReadingAidReadingEntity';
 import type { ReadingAidReadingGroupEntity } from '../entities/ReadingAidReadingGroupEntity';
 import type { ReadingAidSettingsEntity } from '../entities/ReadingAidSettingsEntity';
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
+import type { ReadingAidDictionaryRepository } from '../repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidDrawingRepository } from '../repositories/ReadingAidDrawingRepository';
 import type { ReadingAidHostRepository } from '../repositories/ReadingAidHostRepository';
 import type { ReadingAidTextStyleEntity } from '../entities/ReadingAidTextStyleEntity';
@@ -115,6 +116,10 @@ export class ReadingAidService {
     // The notations whose table is still loading.
     private readonly _loadingNotations = new Set<ReadingAidNotationEnum>();
 
+    // The same for the Chinese word lists: those the host has, and the one load of each.
+    private readonly _servedWordLists = new Set<ReadingAidBookScriptEnum>();
+    private readonly _wordListLoadByScript = new Map<ReadingAidBookScriptEnum, Promise<void>>();
+
     private _isEnabled: boolean = false;
     // The Chinese notation in effect: `Pinyin` (大陸 pinyin, drawn above) or `Zhuyin`
     // (台灣 注音, drawn right). Set from `setReadingAid`; defaults to 大陸 pinyin until
@@ -167,6 +172,7 @@ export class ReadingAidService {
         private readonly _readingAidDrawingRepository: ReadingAidDrawingRepository,
         private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
         private readonly _readingAidLanguageResolver: ReadingAidLanguageResolver,
+        private readonly _readingAidDictionaryRepository: ReadingAidDictionaryRepository,
         private readonly _readingAidWordFinder: ReadingAidWordFinder,
         private readonly _readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder,
         private readonly _readingAidPinyinReadingFinder: ReadingAidZhReadingFinder,
@@ -174,6 +180,7 @@ export class ReadingAidService {
     ) {
         _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
         _readingAidHostRepository.listenReadingData(this._setReadingData.bind(this));
+        _readingAidHostRepository.listenWordList(this._setWordList.bind(this));
     }
 
     /**
@@ -324,8 +331,9 @@ export class ReadingAidService {
     /**
      * The word the character at [offset] of [text] falls in, in the language
      * it is looked up in; null when there is none (Japanese: no token covers
-     * the offset). Without its table, the character alone. Awaits the load of
-     * the one table the lookup needs, the same load drawing awaits, so the
+     * the offset). Without its table, the character alone; in Chinese also
+     * without the word list of the book's script. Awaits the load of what the
+     * lookup needs, the table by the same load drawing awaits, so the
      * lookup works with the aid off and a failed load is reported once.
      */
     async findWordAtAsync(text: string, offset: number): Promise<ReadingAidWordEntity | null> {
@@ -334,18 +342,15 @@ export class ReadingAidService {
             return this._readingAidWordFinder
                 .findJapaneseWord(this._readingAidFuriganaFinder, text, offset);
         }
-        // Segment with the table of the book's script (繁→教育部, 簡→CC-CEDICT),
+        // The table and the word list of the book's script (繁→教育部, 簡→CC-CEDICT),
         // whatever notation the aid draws in: traditional and simplified never
         // cross data sources.
-        // Limitation: the simplified (大陸 CC-CEDICT) map shipped to the renderer is
-        // pruned to the polyphonic-disambiguating set and lacks common words like
-        // 国家, so simplified segmentation under-segments to single characters.
-        const notation = this._reportedBookScript === ReadingAidBookScriptEnum.Hans
-            ? ReadingAidNotationEnum.Pinyin
-            : ReadingAidNotationEnum.Zhuyin;
-        await this._findTableLoad(notation);
+        const [notation, script] = this._reportedBookScript === ReadingAidBookScriptEnum.Hans
+            ? [ReadingAidNotationEnum.Pinyin, ReadingAidBookScriptEnum.Hans]
+            : [ReadingAidNotationEnum.Zhuyin, ReadingAidBookScriptEnum.Hant];
+        await Promise.all([this._findTableLoad(notation), this._findWordListLoad(script)]);
         return this._readingAidWordFinder
-            .findChineseWord(this._findZhFinder(notation), text, offset);
+            .findChineseWord(this._findZhFinder(notation), script, text, offset);
     }
 
     /**
@@ -560,6 +565,15 @@ export class ReadingAidService {
             this._applySpacingToLoadedDocuments();
             this.redrawReadings();
         }
+    }
+
+    /**
+     * The host has the Chinese word list of [script] now. Nothing on the page
+     * changes: only the taps from now on use it. Sent again, it changes nothing
+     * unless the list failed to load: then the next tap tries the new one.
+     */
+    private _setWordList(script: ReadingAidBookScriptEnum): void {
+        this._servedWordLists.add(script);
     }
 
     /** Whether a page can have readings in [notation]: kana is drawn over Japanese in any mode. */
@@ -811,6 +825,28 @@ export class ReadingAidService {
         return notation === ReadingAidNotationEnum.Furigana
             ? this._readingAidFuriganaFinder
             : this._findZhFinder(notation);
+    }
+
+    /** The one load of the word list of [script], as `_findTableLoad` is a table's. */
+    private _findWordListLoad(script: ReadingAidBookScriptEnum): Promise<void> {
+        if (!this._servedWordLists.has(script)) {
+            return Promise.resolve();
+        }
+        const load = this._wordListLoadByScript.get(script)
+            ?? this._loadWordListAndReportAsync(script);
+        this._wordListLoadByScript.set(script, load);
+        return load;
+    }
+
+    /** A failed load is reported once, and tried again only when the host sends the list again. */
+    private async _loadWordListAndReportAsync(script: ReadingAidBookScriptEnum): Promise<void> {
+        try {
+            await this._readingAidDictionaryRepository.loadChineseWordListAsync(script);
+        } catch {
+            this._servedWordLists.delete(script);
+            this._wordListLoadByScript.delete(script);
+            this._reportError();
+        }
     }
 
     private _findZhFinder(notation: ReadingAidNotationEnum): ReadingAidZhReadingFinder {

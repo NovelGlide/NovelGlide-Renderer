@@ -1,9 +1,10 @@
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
- * `setLookupHighlightExtent {cfi, wordsBefore, wordsAfter, isCompound}`: how
- * many words around the one tapped at [cfi] its highlight covers, and whether
- * it covers the whole hyphenated word.
+ * `setLookupHighlightExtent {cfi, wordsBefore, wordsAfter, isCompound,
+ * innerWordIndex}`: how many words around the one tapped at [cfi] its highlight
+ * covers, whether it covers the whole hyphenated word, and which of the word's
+ * `innerWords` it covers instead of the word, null or absent for none.
  */
 export class LookupHighlightExtentDto {
     constructor(
@@ -11,6 +12,7 @@ export class LookupHighlightExtentDto {
         readonly wordsBefore: number,
         readonly wordsAfter: number,
         readonly isCompound: boolean,
+        readonly innerWordIndex: number | null,
     ) {}
 
     /** The extent [data] holds; null when a field is missing or of another type. */
@@ -24,6 +26,8 @@ export class LookupHighlightExtentDto {
             || (!isCompound && !payload.isFalseAt('isCompound'))) {
             return null;
         }
-        return new LookupHighlightExtentDto(cfi, wordsBefore, wordsAfter, isCompound);
+        return new LookupHighlightExtentDto(
+            cfi, wordsBefore, wordsAfter, isCompound, payload.readNumberAt('innerWordIndex'),
+        );
     }
 }

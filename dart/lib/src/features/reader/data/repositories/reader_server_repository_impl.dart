@@ -14,7 +14,9 @@ import 'package:novel_glide_renderer/src/features/reader/data/data_transfer_obje
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_word_list_converter.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 
 class ReaderServerRepositoryImpl implements ReaderServerRepository {
   ReaderServerRepositoryImpl(
@@ -39,8 +41,8 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     HttpHeaders.contentTypeHeader: 'application/json; charset=utf-8',
   };
 
-  /// The kuromoji IPADIC dictionary files (gzipped) the Japanese reading file
-  /// holds. Served same-origin to the WebView, whose reading-aid tokenizer
+  /// The kuromoji dictionary files (gzipped) the Japanese reading file and each
+  /// Chinese word list hold. Served same-origin to the WebView, whose reading-aid tokenizer
   /// fetches them by these names (`connect-src 'self'`).
   static const List<String> _readingAidDictFiles = <String>[
     'base.dat.gz',
@@ -70,9 +72,18 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
   final Map<ReadingAidNotationEnum, String> _readingFilePathByNotation =
       <ReadingAidNotationEnum, String>{};
 
+  /// Where the app keeps the Chinese word lists it has.
+  final Map<ReadingAidWordListEnum, String> _filePathByWordList =
+      <ReadingAidWordListEnum, String>{};
+
   @override
   void setReadingFile(ReadingAidNotationEnum notation, String filePath) {
     _readingFilePathByNotation[notation] = filePath;
+  }
+
+  @override
+  void setWordListFile(ReadingAidWordListEnum wordList, String filePath) {
+    _filePathByWordList[wordList] = filePath;
   }
 
   /// MathJax's font files under `renderer/formula/fonts/`, for the symbols the
@@ -157,10 +168,22 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
           _sendZhReadingFile(notation);
     });
 
-    // Reading-aid tokenizer dictionary routes (`<token>/dict/<file>.dat.gz`).
+    // Reading-aid tokenizer dictionary routes: Japanese in `<token>/dict/`, a
+    // Chinese word list in the folder of its script (`<token>/dict/hant/`).
     for (final String fileName in _readingAidDictFiles) {
       routes['$token/dict/$fileName'] = (WebServerRequestEntity _) =>
-          _sendReadingAidDict(fileName);
+          _sendReadingAidDict(
+            _readingFilePathByNotation[ReadingAidNotationEnum.furigana],
+            fileName,
+          );
+      for (final ReadingAidWordListEnum wordList
+          in ReadingAidWordListEnum.values) {
+        final String folder = const ReadingAidWordListConverter().toJson(
+          wordList,
+        );
+        routes['$token/dict/$folder/$fileName'] = (WebServerRequestEntity _) =>
+            _sendReadingAidDict(_filePathByWordList[wordList], fileName);
+      }
     }
 
     // The formula worker's font files (`<token>/formula/fonts/<name>.js`).
@@ -180,7 +203,7 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     ReadingAidNotationEnum notation,
   ) {
     return _answerReadingFileRead(
-      notation,
+      _readingFilePathByNotation[notation],
       (String filePath) => File(filePath).readAsBytes(),
       const <String, Object>{
         ..._jsonHeaders,
@@ -189,21 +212,25 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     );
   }
 
-  /// Send the dictionary file [fileName] out of the Japanese reading file, still
-  /// gzipped: the tokenizer unpacks it itself.
-  Future<WebServerResponseEntity> _sendReadingAidDict(String fileName) {
+  /// Send the dictionary file [fileName] out of the archive at [archivePath], the
+  /// Japanese reading file or a Chinese word list, still gzipped: the tokenizer
+  /// unpacks it itself.
+  Future<WebServerResponseEntity> _sendReadingAidDict(
+    String? archivePath,
+    String fileName,
+  ) {
     return _answerReadingFileRead(
-      ReadingAidNotationEnum.furigana,
+      archivePath,
       (String filePath) =>
           _readingArchiveDataSource.readFile(filePath, fileName),
       const <String, Object>{HttpHeaders.contentTypeHeader: 'application/gzip'},
     );
   }
 
-  /// What [read] gives of the reading file of [notation], sent with [headers].
-  /// Not found when the app has given no file, or when it cannot be read.
+  /// What [read] gives of the file at [filePath], sent with [headers]. Not found
+  /// when the app has given no file (null), or when it cannot be read.
   Future<WebServerResponseEntity> _answerReadingFileRead(
-    ReadingAidNotationEnum notation,
+    String? filePath,
     Future<Uint8List?> Function(String filePath) read,
     Map<String, Object> headers,
   ) async {
@@ -211,7 +238,6 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
       status: HttpStatus.notFound,
       body: '',
     );
-    final String? filePath = _readingFilePathByNotation[notation];
     if (filePath == null) {
       return notFound;
     }
@@ -367,5 +393,6 @@ class ReaderServerRepositoryImpl implements ReaderServerRepository {
     await _webServerRepository.stop(WebServerAddressEnum.reader);
     await _entryDataSource.stop();
     _readingFilePathByNotation.clear();
+    _filePathByWordList.clear();
   }
 }

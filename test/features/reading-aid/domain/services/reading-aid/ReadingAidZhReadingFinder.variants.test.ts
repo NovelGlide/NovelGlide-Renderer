@@ -4,9 +4,16 @@
  * committed tables; the pinyin Finder leaves them as they are.
  */
 
+jest.mock('@sglkc/kuromoji', () => ({
+    builder: jest.fn(),
+}));
+
 import * as fs from 'fs';
 
 import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
+import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
+import type { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { ReadingAidReadingEntity } from '@src/features/reading-aid/domain/entities/ReadingAidReadingEntity';
 import {
     FakeReadingDictionaries, PINYIN_FILE_PATH, ZHUYIN_FILE_PATH,
@@ -23,12 +30,25 @@ function readMaps(...names: string[]): string {
 }
 
 /** The spellings [finder] gives to look [word], a whole word of a text, up by. */
-function listStandardFormsOf(finder: ReadingAidZhReadingFinder, word: string): string[] | undefined {
-    return finder.findToken(word, 0)?.tappedWord.forms;
+function listStandardFormsOf(finder: ReadingAidZhReadingFinder, word: string): string[] {
+    return finder.listStandardForms(word, finder.spellInStandard(word));
 }
 
 describe('ReadingAidZhReadingFinder: variant characters', () => {
     const dictionaries = new FakeReadingDictionaries();
+
+    /** The word at [offset] of [text], cut with a word list of a few words. */
+    async function findWordAsync(
+        finder: ReadingAidZhReadingFinder,
+        text: string,
+        offset: number,
+    ): Promise<ReadingAidWordEntity> {
+        dictionaries.serveWords('道路', '窵遠', '機器', '一張', '什麼');
+        const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
+        await dictionaryRepository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hant);
+        return buildReadingAidWordFinder(dictionaryRepository)
+            .findChineseWord(finder, ReadingAidBookScriptEnum.Hant, text, offset);
+    }
 
     beforeEach(() => {
         dictionaries.install();
@@ -102,18 +122,18 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
             expect(listReadingsOf(finder, char)).toEqual([reading]);
         });
 
-        it('a character of two UTF-16 units has one reading over both, and is one word to look up', () => {
+        it('a character of two UTF-16 units has one reading over both, and is one word to look up', async () => {
             const text = '大\u{20B9F}一聲';
             const group = finder.findReadingGroups(text, true)[1];
             expect(group.readings).toEqual([new ReadingAidReadingEntity(1, 2, 'ㄔˋ')]);
             for (const offset of [1, 2]) {
-                const word = buildReadingAidWordFinder().findChineseWord(finder, text, offset);
+                const word = await findWordAsync(finder, text, offset);
                 expect([word.words[word.tappedIndex].start, word.surface.length, word.surface]).toEqual([1, 2, '\u{20B9F}']);
             }
         });
 
-        it('a character of two units no table reads is still one word to look up', () => {
-            const word = buildReadingAidWordFinder().findChineseWord(finder, '大\u{3FFFD}', 2);
+        it('a character of two units no table reads is still one word to look up', async () => {
+            const word = await findWordAsync(finder, '大\u{3FFFD}', 2);
             expect([word.words[word.tappedIndex].start, word.surface.length, word.surface]).toEqual([1, 2, '\u{3FFFD}']);
         });
 
@@ -146,19 +166,20 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
 
         it.each([
             // 《鏡花緣》「道路窵遠」, and 偸寒送暖 with a variant character beside the tapped one.
-            ['道路窵遠', 2, ['道路', '窵', '遠']],
-            ['道路窵遠', 3, ['道路', '窵', '遠']],
+            ['道路窵遠', 2, ['道路', '窵遠']],
             ['偸寒送暖', 1, ['偸=偷', '寒', '送', '暖']],
             ['他搬了机器', 2, ['他', '搬', '了', '机器=機器']],
-        ])('a tap in %s at %i finds the words beside it, each with its standard spellings', (text, offset, expected) => {
-            const word = buildReadingAidWordFinder().findChineseWord(finder, text, offset);
+            // The reading table has no 一張, and 机 alone stands for two characters.
+            ['一張机', 2, ['一張', '机=几=機']],
+        ])('a tap in %s at %i finds the words beside it, each with its standard spellings', async (text, offset, expected) => {
+            const word = await findWordAsync(finder, text, offset);
 
             expect(word.words.map((each) => [each.text, ...each.forms].join('='))).toEqual(expected);
             expect(word.words.map((each) => each.text).join('')).toBe(text);
         });
 
-        it('a tapped word keeps the spelling of the book beside its standard one', () => {
-            const word = buildReadingAidWordFinder().findChineseWord(finder, '說什麽', 2);
+        it('a tapped word keeps the spelling of the book beside its standard one', async () => {
+            const word = await findWordAsync(finder, '說什麽', 2);
             expect(word.words.map((each) => [each.start, each.text, each.forms])).toEqual([[0, '說', []], [1, '什麽', ['什麼']]]);
             expect(word.tappedIndex).toBe(1);
             expect(word.surface).toBe('什麽');
@@ -185,18 +206,6 @@ describe('ReadingAidZhReadingFinder: variant characters', () => {
         const finder = buildReadingAidZhuyinReadingFinder();
         await finder.loadTableAsync();
         expect(listReadingsOf(finder, '甲乙丙戊')).toEqual(['ㄐㄧㄚˇ', 'ㄧˇ', 'ㄐㄧㄚˇ', 'ㄧˇ']);
-    });
-
-    it('考试, a word the pinyin table leaves out, is found as 考 and 试 side by side from either', async () => {
-        const finder = buildReadingAidPinyinReadingFinder();
-        await finder.loadTableAsync();
-
-        for (const offset of [0, 1]) {
-            const word = buildReadingAidWordFinder().findChineseWord(finder, '考试', offset);
-
-            expect(word.words.map((each) => each.text)).toEqual(['考', '试']);
-            expect(word.tappedIndex).toBe(offset);
-        }
     });
 
     it('the pinyin Finder loads no variants and names no other form', async () => {

@@ -4,8 +4,10 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import kuromoji, { type KuromojiLibraryTokenizer } from '@sglkc/kuromoji';
 
+import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
+import { FakeReadingDictionaries } from '../../../../support/FakeReadingDictionaries';
 
 /**
  * `ReadingAidDictionaryRepositoryImpl`'s Japanese tokenizer
@@ -47,6 +49,30 @@ async function buildRepositoryOverAsync(
     await repository.loadJapaneseTokenizerAsync();
     return repository;
 }
+
+describe('ReadingAidDictionaryRepositoryImpl.cutChineseWords', () => {
+    const dictionaries = new FakeReadingDictionaries();
+
+    it('cuts with the word list of the script asked for, and not at all before it was loaded', async () => {
+        dictionaries.serveWords('今天', '天氣');
+        const repository = new ReadingAidDictionaryRepositoryImpl();
+        await repository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hant);
+
+        expect(kuromoji.builder).toHaveBeenLastCalledWith({ dicPath: 'dict/hant' });
+        expect(repository.cutChineseWords(ReadingAidBookScriptEnum.Hant, '今天好')).toEqual(['今天', '好']);
+        expect(repository.cutChineseWords(ReadingAidBookScriptEnum.Hans, '今天好')).toEqual([]);
+    });
+
+    it('characters of two UTF-16 units in a row are words by themselves and never reach kuromoji, which would '
+        + 'drop what follows them', async () => {
+        dictionaries.serveWords('天氣');
+        const repository = new ReadingAidDictionaryRepositoryImpl();
+        await repository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hant);
+
+        expect(repository.cutChineseWords(ReadingAidBookScriptEnum.Hant, '大\u{20B9F}\u{20B9F}天氣'))
+            .toEqual(['大', '\u{20B9F}', '\u{20B9F}', '天氣']);
+    });
+});
 
 describe('ReadingAidDictionaryRepositoryImpl.tokenizeJapanese', () => {
     it('before the tokenizer was built there are no morphemes', () => {

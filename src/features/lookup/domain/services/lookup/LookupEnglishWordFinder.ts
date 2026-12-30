@@ -90,6 +90,7 @@ export class LookupEnglishWordFinder {
             before.length,
             [],
             [],
+            [],
         );
     }
 

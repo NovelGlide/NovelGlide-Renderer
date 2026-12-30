@@ -176,7 +176,7 @@ describe('ReadingAidFuriganaFinder', () => {
 
         await expect(buildReadingAidFuriganaFinder().loadTableAsync()).rejects.toMatchObject({
             name: 'ReadingAidTableLoadError',
-            message: 'The reading table kuromoji dictionary could not be loaded',
+            message: 'The reading table kuromoji files of dict could not be loaded',
         });
     });
 });

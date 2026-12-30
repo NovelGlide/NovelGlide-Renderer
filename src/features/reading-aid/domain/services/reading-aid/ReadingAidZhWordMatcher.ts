@@ -1,21 +1,10 @@
 import { NUMBER_SET } from './ReadingAidToneSandhiRule';
 import { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSandhiEntity';
 import { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
-import { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
-import { ReadingAidBookWordEntity } from '../../entities/ReadingAidBookWordEntity';
 import { READING_AID_HAN_PATTERN } from '../../entities/ReadingAidScriptPattern';
 import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 import type { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
 import type { ReadingAidZhVariantMapper } from './ReadingAidZhVariantMapper';
-
-/**
- * A character that can be part of a word, by its first UTF-16 unit: a Han one,
- * of two units too (planes 2 and 3), and no emoji (plane 1).
- */
-const WORD_START_PATTERN = /[\u3400-\uD7FF\uD840-\uD8BF\uE000-\uFAFF]/;
-
-/** How many words on each side of a tapped one go with it, to find a longer word in. */
-export const NEIGHBOR_WORD_COUNT = 7;
 
 /**
  * Longest-word matching of Chinese text against one reading table, shared by
@@ -219,7 +208,7 @@ export class ReadingAidZhWordMatcher {
     }
 
     /**
-     * The standard spellings [word], a word `findToken` gave, is looked up by
+     * The standard spellings [word], a word of the book, is looked up by
      * (什麽: 什麼; 机: 几, 機); none when it is looked up as the book spells it.
      * A lone variant whose standard characters [table] has no reading for still
      * gives them (蚦: 蚺): a dictionary may have them.
@@ -338,81 +327,5 @@ export class ReadingAidZhWordMatcher {
                 variantSyllables?.[k],
             ));
         }
-    }
-
-    /**
-     * The forward-maximum-matching WORD containing the character at `offset`,
-     * for tap-to-lookup word segmentation (whole-word lookup). Read-only: reuses the
-     * table's `readings` + `prefixes` — the same FMM data `match` walks —
-     * WITHOUT touching the reading path. Walks tokens from the start of `text`
-     * exactly as `match` does (a Han run takes the longest table key;
-     * everything else advances one code unit) up to the token whose span covers
-     * `offset`, and returns it with its neighbours, up to
-     * `NEIGHBOR_WORD_COUNT` on each side, none past a character that is
-     * not Han (punctuation, a letter, a space).
-     *
-     * Returns `null` when `offset` is out of range or not on a Han character
-     * (the caller resolves kana via kuromoji and ignores other taps). A Han
-     * character with no table entry resolves to itself: a single Han char is
-     * still a valid dictionary headword.
-     */
-    findToken(
-        table: ReadingAidZhTableEntity,
-        variants: ReadingAidZhVariantTableEntity,
-        text: string,
-        offset: number,
-    ): ReadingAidZhWordMatchEntity | null {
-        // Tap check: only a Han character resolves to a Chinese word.
-        // `charAt` is '' out of range, which is no Han character.
-        if (!READING_AID_HAN_PATTERN.test(text.charAt(offset))) {
-            return null;
-        }
-
-        // FMM from the start, token by token — the same longest-prefix walk
-        // `match` uses, so word boundaries match what the overlay segments.
-        // [starts] are those of the tokens a longer word can hold, up to the tapped one.
-        const starts: number[] = [];
-        let i = 0;
-        while (i <= offset) {
-            if (WORD_START_PATTERN.test(text[i])) {
-                starts.push(i);
-            } else {
-                starts.length = 0;
-            }
-            i += this._measureToken(table, variants, text, i);
-        }
-        if (starts.length === 0) {
-            return null;
-        }
-        const nearStarts = starts.slice(-1 - NEIGHBOR_WORD_COUNT);
-        const tappedIndex = nearStarts.length - 1;
-        while (nearStarts.length <= tappedIndex + NEIGHBOR_WORD_COUNT
-            && WORD_START_PATTERN.test(text.charAt(i))) {
-            nearStarts.push(i);
-            i += this._measureToken(table, variants, text, i);
-        }
-        const words = nearStarts.map((start, index) => {
-            const word = text.slice(start, nearStarts[index + 1] ?? i);
-            return new ReadingAidBookWordEntity(
-                start,
-                word,
-                this.listStandardForms(table, variants, word),
-            );
-        });
-        return new ReadingAidZhWordMatchEntity(words, tappedIndex);
-    }
-
-    /**
-     * How long the token at [i] is: a character with no table entry (no
-     * spelling) is a token of its own.
-     */
-    private _measureToken(
-        table: ReadingAidZhTableEntity,
-        variants: ReadingAidZhVariantTableEntity,
-        text: string,
-        i: number,
-    ): number {
-        return this._findMatchedSpelling(table, variants, text, i).length
-            || String.fromCodePoint(text.codePointAt(i) ?? 0).length;
     }
 }

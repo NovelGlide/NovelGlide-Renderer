@@ -9,6 +9,10 @@
       "codes": ["taiwanZhuyin", "hanyuPinyin", "furigana"],
       "neverSent": []
     },
+    "WordList": {
+      "codes": ["hant", "hans"],
+      "neverSent": []
+    },
     "ReadingAidLanguage": {
       "codes": ["auto", "japanese", "chinese"],
       "neverSent": []

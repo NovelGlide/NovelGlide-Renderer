@@ -6,8 +6,18 @@ import type { ReadingAidKuromojiTokenEntity } from '../../entities/ReadingAidKur
 import { ReadingAidLookupLanguageEnum } from '../../entities/ReadingAidLookupLanguageEnum';
 import { ReadingAidBookWordEntity } from '../../entities/ReadingAidBookWordEntity';
 import { ReadingAidWordEntity } from '../../entities/ReadingAidWordEntity';
-import { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
-import { NEIGHBOR_WORD_COUNT } from './ReadingAidZhWordMatcher';
+import { ReadingAidInnerWordEntity } from '../../entities/ReadingAidInnerWordEntity';
+import type { ReadingAidBookScriptEnum } from '../../entities/ReadingAidBookScriptEnum';
+import type { ReadingAidDictionaryRepository } from '../../repositories/ReadingAidDictionaryRepository';
+
+/** How many words on each side of a tapped one go with it, to find a longer word in. */
+export const NEIGHBOR_WORD_COUNT = 7;
+
+/**
+ * A stretch of characters that can be part of a Chinese word: Han ones, of two
+ * UTF-16 units too (planes 2 and 3), and no emoji (plane 1).
+ */
+const HAN_RUN_PATTERN = /[\u3400-\uD7FF\uE000-\uFAFF\u{20000}-\u{3FFFF}]+/gu;
 
 /** What a token that is more than punctuation or a space has. */
 const WORD_CHARACTER_PATTERN = /[\p{L}\p{N}]/u;
@@ -15,42 +25,128 @@ const WORD_CHARACTER_PATTERN = /[\p{L}\p{N}]/u;
 /**
  * Finds the word a tap falls in, from the tables the Finders were given: which
  * word of the text covers the tapped offset, its dictionary form and the
- * reading of that form, and which words stand beside it. It loads nothing;
- * `ReadingAidService` has each table loaded and chooses the Finder.
+ * reading of that form, and which words stand beside it. Chinese is cut with
+ * the word list of the book's script, which the dictionary repository keeps. It
+ * loads nothing; `ReadingAidService` has each table and word list loaded and
+ * chooses the Finder.
  */
 export class ReadingAidWordFinder {
-    constructor(private readonly _readingAidFuriganaAligner: ReadingAidFuriganaAligner) {}
+    constructor(
+        private readonly _readingAidDictionaryRepository: ReadingAidDictionaryRepository,
+        private readonly _readingAidFuriganaAligner: ReadingAidFuriganaAligner,
+    ) {}
 
     /**
-     * Chinese: the whole word of the table containing the tapped character
-     * (whole-word lookup), so 圖書館員 / 系統一致 look up as words, not single characters, with
-     * the reading each of its characters has in [text]. When the Finder has no table: the
-     * tapped character alone, with no reading. When the table covers no word
-     * there: the tapped character alone, with its own reading; a single Han
-     * character is still a valid dictionary headword. The words beside it are
-     * those `ReadingAidZhWordMatcher.findToken` gives.
+     * Chinese: the whole word the tapped character is in, of the most likely
+     * way to cut the text around it with the word list of [script], so 今天氣很好
+     * gives 天氣; with the reading each of its characters has in [text]. The words
+     * beside it are up to `NEIGHBOR_WORD_COUNT` on each side, none past a character
+     * that is not Han (punctuation, a letter, a space). Without the word list or the
+     * table of [finder]: the tapped character alone, with the reading the table
+     * gives it; a single Han character is still a valid dictionary headword.
      */
     findChineseWord(
         finder: ReadingAidZhReadingFinder,
+        script: ReadingAidBookScriptEnum,
         text: string,
         offset: number,
     ): ReadingAidWordEntity {
-        const match = finder.findToken(text, offset) ?? new ReadingAidZhWordMatchEntity(
-            [new ReadingAidBookWordEntity(offset, text[offset], [])],
-            0,
-        );
-        const { start, text: surface, forms } = match.tappedWord;
+        const cutWords = this._cutAround(finder, script, text, offset);
+        const found = cutWords.findIndex((each) => offset < each.start + each.text.length);
+        const index = Math.max(found, 0);
+        const first = Math.max(index - NEIGHBOR_WORD_COUNT, 0);
+        const words = found < 0
+            ? [this._buildChineseWord(finder, text, offset, this._readCharacterAt(text, offset))]
+            : cutWords.slice(first, index + NEIGHBOR_WORD_COUNT + 1);
+        const tapped = words[index - first];
         return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
-            match.words,
-            match.tappedIndex,
-            surface,
+            words,
+            index - first,
+            tapped.text,
             '',
-            finder.findWordReadings(text, start, surface.length),
+            finder.findWordReadings(text, tapped.start, tapped.text.length),
             [],
-            forms,
-            finder.hasTable ? finder.listInterchangeForms(surface) : [],
+            tapped.forms,
+            finder.listInterchangeForms(tapped.text),
+            this._listInnerWords(finder, text, offset, tapped),
         );
+    }
+
+    /**
+     * The words the Han characters around [offset] are cut into, as the book
+     * writes them. They are cut by their standard spelling, unit for unit as long,
+     * because the word list holds no variant characters. None without a word
+     * list or a table, or when no Han character is there.
+     */
+    private _cutAround(
+        finder: ReadingAidZhReadingFinder,
+        script: ReadingAidBookScriptEnum,
+        text: string,
+        offset: number,
+    ): ReadingAidBookWordEntity[] {
+        const run = [...text.matchAll(HAN_RUN_PATTERN)]
+            .find((each) => offset >= each.index && offset < each.index + each[0].length);
+        if (run === undefined || !finder.hasTable) {
+            return [];
+        }
+        let start = run.index;
+        const standardText = finder.spellInStandard(text).slice(start, start + run[0].length);
+        return this._readingAidDictionaryRepository.cutChineseWords(script, standardText)
+            .map((spelling) => {
+                const word = this._buildChineseWord(finder, text, start, spelling);
+                start += spelling.length;
+                return word;
+            });
+    }
+
+    /** The word at [start] of [text] that is written [spelling] in standard characters. */
+    private _buildChineseWord(
+        finder: ReadingAidZhReadingFinder,
+        text: string,
+        start: number,
+        spelling: string,
+    ): ReadingAidBookWordEntity {
+        const word = text.slice(start, start + spelling.length);
+        return new ReadingAidBookWordEntity(start, word, finder.listStandardForms(word, spelling));
+    }
+
+    /** The whole character at [offset] of [text], of two UTF-16 units too. */
+    private _readCharacterAt(text: string, offset: number): string {
+        return String.fromCodePoint(text.codePointAt(offset) ?? 0);
+    }
+
+    /**
+     * Every shorter stretch of [word] that holds the character at [offset] of
+     * [text], the longest first and then the first in the text. Which of them are
+     * words is for the host's dictionary to say.
+     */
+    private _listInnerWords(
+        finder: ReadingAidZhReadingFinder,
+        text: string,
+        offset: number,
+        word: ReadingAidBookWordEntity,
+    ): ReadingAidInnerWordEntity[] {
+        const standardText = finder.spellInStandard(text);
+        const characters = [...word.text];
+        const tapped = [...text.slice(word.start, offset)].length;
+        const innerWords: ReadingAidInnerWordEntity[] = [];
+        for (let length = characters.length - 1; length > 0; length -= 1) {
+            const last = Math.min(tapped, characters.length - length);
+            for (let first = Math.max(tapped - length + 1, 0); first <= last; first += 1) {
+                const inner = characters.slice(first, first + length).join('');
+                const start = characters.slice(0, first).join('').length;
+                const end = word.start + start + inner.length;
+                innerWords.push(new ReadingAidInnerWordEntity(
+                    start,
+                    inner,
+                    finder.listStandardForms(inner, standardText.slice(word.start + start, end)),
+                    finder.findWordReadings(text, word.start + start, inner.length),
+                    finder.listInterchangeForms(inner),
+                ));
+            }
+        }
+        return innerWords;
     }
 
     /**
@@ -121,6 +217,7 @@ export class ReadingAidWordFinder {
             [],
             [],
             [],
+            [],
         );
     }
 
@@ -178,6 +275,7 @@ export class ReadingAidWordFinder {
             reading,
             [],
             runs,
+            [],
             [],
             [],
         );

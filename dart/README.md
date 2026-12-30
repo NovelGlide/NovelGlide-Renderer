@@ -38,8 +38,12 @@ service locator: you wire it.
 The readings of Chinese and Japanese text are data the app downloads: hand each file to
 `setReadingFile` on the core repository, before the book opens or when the
 download lands. Without the file of a notation the page draws no reading of it,
-and a tap finds one character instead of a word; `lookUpAgain` on the lookup
-repository repeats the last tap once the file is there.
+and a tap finds one character instead of a word. Chinese needs one more file for
+a tap, the word list of the book's script: hand it to `setWordListFile` the same
+way. `lookUpAgain` on the lookup repository repeats the last tap once the files
+are there. When your dictionary lacks a tapped Chinese word, look up the first
+of its `innerWords` that it has, and pass that word's index to
+`setLookupHighlightExtent` so the highlight covers it.
 
 A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
 the same way and is shown page by page as its author drew it. One page or two

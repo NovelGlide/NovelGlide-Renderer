@@ -1,5 +1,6 @@
 import type { ReadingAidFuriganaRunEntity } from '../../../reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import type { LookupBookWordEntity } from './LookupBookWordEntity';
+import type { LookupInnerWordEntity } from './LookupInnerWordEntity';
 import type { LookupTextSpanEntity } from './LookupTextSpanEntity';
 import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
 
@@ -9,8 +10,8 @@ import type { LookupWordLanguageEnum } from './LookupWordLanguageEnum';
  * among its neighbours in the book. [compound] is the whole hyphenated English
  * word the tapped part belongs to (`well-known` for a tap on `known`), `''`
  * when there is none, and [compoundSpan] where that is in the text of the
- * block, the tapped word itself when there is none. The readings and the other
- * forms are those of `LookupTappedWordEntity`.
+ * block, the tapped word itself when there is none. The readings, the other
+ * forms and the inner words are those of `LookupTappedWordEntity`.
  */
 export class LookupFoundWordEntity {
     constructor(
@@ -25,6 +26,7 @@ export class LookupFoundWordEntity {
         readonly tappedIndex: number,
         readonly standardForms: readonly string[],
         readonly interchangeForms: readonly string[],
+        readonly innerWords: readonly LookupInnerWordEntity[],
     ) {}
 
     /** Where the tapped word is in the text of its block. */

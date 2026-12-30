@@ -32,6 +32,7 @@ import 'package:novel_glide_renderer/src/core/ruby/data/data_transfer_objects/ru
 import 'package:novel_glide_renderer/src/core/ruby/domain/entities/ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/data_transfer_objects/lookup_word_tapped_data_dto.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_inner_word_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_tapped_entity.dart';
@@ -347,6 +348,7 @@ void main() {
       expect(domain.sentence, isNull);
       expect(domain.standardForms, isEmpty);
       expect(domain.interchangeForms, isEmpty);
+      expect(domain.innerWords, isEmpty);
     });
 
     // TC-DTO-WT-11 (EP): a word the book prints with variant characters
@@ -369,6 +371,38 @@ void main() {
       expect(domain.surface, '机');
       expect(domain.standardForms, <String>['几', '機']);
       expect(domain.interchangeForms, <String>['抄']);
+    });
+
+    test('innerWords: the shorter words of a tapped word are forwarded in the '
+        'order sent', () {
+      final LookupWordTappedEntity domain = LookupWordTappedDataDto.fromJson(
+        <String, dynamic>{
+          'surface': '一張机',
+          'cfi': _cfiString,
+          'lang': 'zh',
+          'rect': _buildRectJson(),
+          'innerWords': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'start': 1,
+              'text': '張机',
+              'forms': <String>['張機'],
+              'readingPerChar': <String>['ㄓㄤ', 'ㄐㄧ'],
+              'interchangeForms': <String>[],
+            },
+            <String, dynamic>{'start': 2, 'text': '机'},
+          ],
+        },
+      ).toDomain()!;
+
+      expect(domain.innerWords, const <LookupInnerWordEntity>[
+        LookupInnerWordEntity(
+          start: 1,
+          text: '張机',
+          forms: <String>['張機'],
+          readingPerChar: <String>['ㄓㄤ', 'ㄐㄧ'],
+        ),
+        LookupInnerWordEntity(start: 2, text: '机'),
+      ]);
     });
 
     // TC-DTO-WT-07: every renderer-supplied field is forwarded to the domain

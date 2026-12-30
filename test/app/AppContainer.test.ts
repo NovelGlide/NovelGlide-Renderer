@@ -79,7 +79,7 @@ const ALL_ROUTES: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
     'setFontColor', 'setFontSize', 'setLineHeight', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
-    'setPageColor', 'setReadingAid', 'setReadingData',
+    'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
     'readAloudSpine', 'narrationFollowCfi',
