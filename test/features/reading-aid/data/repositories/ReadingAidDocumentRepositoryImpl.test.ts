@@ -92,7 +92,7 @@ function buildTextNode(body = '<p id="text">字</p>'): Text {
 }
 
 function buildStyle(fontFamily: string, language: string, fontSize = 20): ReadingAidTextStyleEntity {
-    return new ReadingAidTextStyleEntity(fontSize, 0, undefined, fontFamily, language);
+    return new ReadingAidTextStyleEntity(fontSize, 0, undefined, fontFamily, language, false);
 }
 
 /** Where the strokes of a 20 px character in [font] have their middle: 0.35 em above the baseline. */
@@ -158,7 +158,33 @@ describe('ReadingAidDocumentRepositoryImpl.readTextStyle', () => {
         const node = buildTextNode('<p id="text" lang="zh-Hant">字</p>');
 
         expect(new ReadingAidDocumentRepositoryImpl().readTextStyle(node))
-            .toEqual(new ReadingAidTextStyleEntity(0, 0, undefined, '', ''));
+            .toEqual(new ReadingAidTextStyleEntity(0, 0, undefined, '', '', false));
+    });
+});
+
+describe('ReadingAidDocumentRepositoryImpl.readTextStyle — emphasis marks where the readings stand', () => {
+    it.each([
+        ['none', 'none', 'over right', 'vertical-rl', false],
+        ['an engine that doesn\'t know them', '', '', 'vertical-rl', false],
+        ['right of a column', 'sesame', 'over right', 'vertical-rl', true],
+        ['left of a column', 'sesame', 'over left', 'vertical-rl', false],
+        ['right of a column, under horizontal text', 'sesame', 'under right', 'vertical-rl', true],
+        ['above horizontal text', 'filled dot', 'over', 'horizontal-tb', true],
+        ['above horizontal text, left of a column', 'sesame', 'over left', 'horizontal-tb', true],
+        ['under horizontal text', 'filled dot', 'under right', 'horizontal-tb', false],
+    ])('%s', (_name, marks, position, writingMode, isEmphasized) => {
+        document.body.innerHTML = '<p id="text">字</p>';
+        const element = document.getElementById('text')!;
+        // jsdom knows neither property.
+        const { style } = document.createElement('p');
+        Object.defineProperty(style, 'writingMode', { value: writingMode });
+        jest.spyOn(style, 'getPropertyValue').mockImplementation((name) => (
+            new Map([['text-emphasis-style', marks], ['text-emphasis-position', position]]).get(name) ?? ''
+        ));
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue(style);
+
+        expect(new ReadingAidDocumentRepositoryImpl().readTextStyle(element.firstChild as Text).isEmphasized)
+            .toBe(isEmphasized);
     });
 });
 
@@ -187,7 +213,7 @@ describe('ReadingAidDocumentRepositoryImpl.readTextStyle — the language of the
 
 describe('measureGlyphBox: the box of a character alone', () => {
     // 20 px characters, each followed by 13 px of letter spacing.
-    const STYLE = new ReadingAidTextStyleEntity(20, 13, undefined, '', '');
+    const STYLE = new ReadingAidTextStyleEntity(20, 13, undefined, '', '', false);
     const repository = new ReadingAidDocumentRepositoryImpl();
     let boxes: ReadonlyMap<string, DOMRect>;
 
@@ -311,7 +337,7 @@ describe('measureGlyphBox: the box of a character alone', () => {
         ['after a letter at the end of a line', '<p>Tom國人</p>', { 人: new DOMRect(150, 0, 29, 20) }, 110],
         ['after a letter in the column before', '<p>Tom國人</p>', { m: new DOMRect(250, 300, 29, 20), 人: new DOMRect(200, 150, 29, 20) }, 100],
     ])('vertical text, %s: the space is down the line', (_name, html, others, top) => {
-        const style = new ReadingAidTextStyleEntity(20, 2, undefined, '', '');
+        const style = new ReadingAidTextStyleEntity(20, 2, undefined, '', '', false);
         layCharactersOut(html, { m: new DOMRect(200, 60, 29, 40), 國: new DOMRect(200, 100, 29, 32), ...others });
 
         expect(measure(true, style)).toEqual([200, top, 29, 20]);
@@ -434,5 +460,50 @@ describe('measureGlyphBox: the box of a character alone', () => {
 
             expect(measure(true)).toEqual([100, 40, 45, 30]);
         });
+    });
+});
+
+describe('findRoomBeside', () => {
+    // The text node asked about is the one holding 志; the room is after and before that character.
+    it.each([
+        ['alone', '<p>志</p>', Infinity, Infinity],
+        ['kana to the ends of the paragraph', '<p>のは志はの</p>', Infinity, Infinity],
+        ['kanji in the elements beside it', '<p><b>山川</b>志<b>花鳥</b></p>', 0, 0],
+        ['kana before the kanji in the elements beside it', '<p><b>山は</b>志<b>いや花</b></p>', 0.5, 1],
+        ['kana of its own and of the elements beside it', '<p><b>山は</b>の志の<b>いや花</b></p>', 1, 1.5],
+        ['kanji around the element it is in', '<p>山<i><b>の志</b></i>川</p>', 0.5, 0],
+        ['kanji past an empty anchor', '<p>山<a id="x"></a>志<a id="y"></a>川</p>', 0, 0],
+        ['text the book reads itself', '<p><ruby>杜<rt>と</rt></ruby>の志<ruby>す<rt>x</rt></ruby></p>', 1, 0],
+        ['such text in an element', '<p><i><ruby>杜<rt>と</rt></ruby></i>志</p>', 0, Infinity],
+        ['a ruby without a reading', '<p>志<ruby>の杜</ruby></p>', Infinity, 0.5],
+        ['a line break', '<p>山<br/>志<br/>川</p>', Infinity, Infinity],
+        ['other paragraphs', '<p>山</p><p>志</p><p>川</p>', Infinity, Infinity],
+        ['white space and Latin letters, which count for nothing', '<p><b>山 a</b> 志 b<b> の川</b></p>', 0, 0.5],
+        ['a kanji past U+FFFF', '<p><b>𠮟</b>志<b>𠮟</b></p>', 0, 0],
+    ])('%s', (_, html, before, after) => {
+        document.body.innerHTML = html;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode() as Text;
+        while (!node.data.includes('志')) {
+            node = walker.nextNode() as Text;
+        }
+        const offset = node.data.indexOf('志');
+        const repository = new ReadingAidDocumentRepositoryImpl();
+
+        expect(repository.findRoomBeside(node, offset, false)).toBe(before);
+        expect(repository.findRoomBeside(node, offset + 1, true)).toBe(after);
+        document.body.innerHTML = '';
+    });
+
+    it('no block around the text, not even the root: the whole document is its line', () => {
+        document.body.innerHTML = '<b>山は</b><i>志</i>';
+        document.documentElement.style.display = 'inline';
+        document.body.style.display = 'inline';
+        const node = document.querySelector('i')!.firstChild as Text;
+
+        expect(new ReadingAidDocumentRepositoryImpl().findRoomBeside(node, 0, false)).toBe(0.5);
+        document.documentElement.style.display = '';
+        document.body.style.display = '';
+        document.body.innerHTML = '';
     });
 });

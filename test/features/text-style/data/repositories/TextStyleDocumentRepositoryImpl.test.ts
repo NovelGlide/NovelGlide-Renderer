@@ -1,0 +1,162 @@
+/**
+ * Unit tests for `TextStyleDocumentRepositoryImpl.alignRubyReadings`: the readings
+ * a book writes stand 5 px off their characters, whatever box the font gives
+ * either. jsdom lays nothing out, so a text's box is told by its content.
+ */
+import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
+
+/** Where a text is across its line: its box's edges, one for each line it is on. */
+type Boxes = ReadonlyMap<string, readonly DOMRect[]>;
+
+/** The character's box as iOS makes it: 17 px thick for 16 px, its middle at 108.5. */
+const BASE_BOX = new DOMRect(100, 0, 17, 16);
+
+/** The reading's box: 10 px thick for 8 px, right beside the character's, moved by the offset of 5. */
+const READING_BOX = new DOMRect(122, 0, 10, 16);
+
+// From middle to middle it is 18.5 px, where characters of 16 and 8 px, 5 apart, make 17.
+const ALIGNED_SHIFT = '3.5px';
+
+describe('alignRubyReadings', () => {
+    const repository = new TextStyleDocumentRepositoryImpl();
+    let frame: HTMLIFrameElement;
+    let shiftsWhenMeasured: string[];
+
+    beforeEach(() => {
+        shiftsWhenMeasured = [];
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        frame?.remove();
+    });
+
+    /** A vertical document holding [html], each text in its [boxes], right after it loaded. */
+    function loadVertical(html: string, boxes: Boxes): Document {
+        frame = document.createElement('iframe');
+        document.body.append(frame);
+        const doc = frame.contentDocument!;
+        doc.head.innerHTML = '<style>ruby { font-size: 16px } rt { font-size: 8px }</style>';
+        doc.body.innerHTML = html;
+        const view = doc.defaultView!;
+        const readStyle = view.getComputedStyle.bind(view);
+        // jsdom doesn't know writing-mode.
+        const writingSpy = jest.spyOn(view, 'getComputedStyle')
+            .mockImplementation((element) => Object.assign(readStyle(element), { writingMode: 'vertical-rl' }));
+        repository.writeRubyOffset(doc);
+        writingSpy.mockRestore();
+        const createRange = doc.createRange.bind(doc);
+        jest.spyOn(doc, 'createRange').mockImplementation(() => {
+            const range = createRange();
+            return Object.assign(range, {
+                getClientRects: () => {
+                    shiftsWhenMeasured.push(readShift(doc));
+                    return boxes.get(range.toString()) ?? [];
+                },
+            });
+        });
+        return doc;
+    }
+
+    function readShift(doc: Document): string {
+        return doc.documentElement.style.getPropertyValue('--reader-ruby-shift');
+    }
+
+    it.each([
+        ['right after its text', '<ruby>空<rt>そら</rt></ruby>'],
+        ['after its text in an element', '<ruby><rb>空</rb><rt>そら</rt></ruby>'],
+        ['after a bracket for browsers without ruby', '<ruby>空<rp>(</rp> <rt>そら</rt><rp>)</rp></ruby>'],
+    ])('a reading %s: moved by less than the offset, by what the boxes add', (_, html) => {
+        const doc = loadVertical(html, new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]));
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe(ALIGNED_SHIFT);
+    });
+
+    it('a reading half a character too far out, the most a font explains: moved back by that', () => {
+        const farBox = new DOMRect(128.5, 0, 10, 16);
+        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', new Map([['空', [BASE_BOX]], ['そら', [farBox]]]));
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('-3px');
+    });
+
+    it('measures from the offset again, not from the last shift', () => {
+        const doc = loadVertical(
+            '<ruby>空<rt>そら</rt></ruby>',
+            new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]),
+        );
+        doc.documentElement.style.setProperty('--reader-ruby-shift', '1px');
+
+        repository.alignRubyReadings(doc);
+
+        expect(shiftsWhenMeasured).toEqual(['5px', '5px']);
+    });
+
+    it.each([
+        ['not laid out', []],
+        ['broken over two lines', [READING_BOX, READING_BOX]],
+        ['the book puts under its characters', [new DOMRect(98, 0, 10, 16)]],
+        ['the book puts far out', [new DOMRect(140, 0, 10, 16)]],
+        ['with an empty box', [new DOMRect(122, 0, 0, 16)]],
+    ])('a first reading %s: the next one is measured', (_, boxes) => {
+        const doc = loadVertical(
+            '<ruby>眇<rt>すがめ</rt></ruby><ruby>空<rt>そら</rt></ruby>',
+            new Map([['眇', [BASE_BOX]], ['すがめ', boxes], ['空', [BASE_BOX]], ['そら', [READING_BOX]]]),
+        );
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe(ALIGNED_SHIFT);
+    });
+
+    it.each([
+        ['no reading is laid out', '<ruby>空<rt>そら</rt></ruby>'],
+        ['a reading stands over nothing', '<ruby><rt>そら</rt></ruby>'],
+        ['the book writes no reading', '<p>空</p>'],
+    ])('%s: the readings keep the offset', (_, html) => {
+        const doc = loadVertical(html, new Map());
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('5px');
+    });
+
+    it('a document whose frame is gone: left alone, its fonts not waited for', async () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.body.innerHTML = '<ruby>空<rt>そら</rt></ruby>';
+        repository.writeRubyOffset(doc);
+
+        await repository.waitForFontsAsync(doc);
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('0px');
+    });
+
+    it('horizontal text: nothing is measured, and the readings stay in place', () => {
+        const doc = loadVertical('<ruby>空<rt>そら</rt></ruby>', new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]));
+        repository.writeRubyOffset(doc);
+
+        repository.alignRubyReadings(doc);
+
+        expect(readShift(doc)).toBe('0px');
+    });
+
+    it('a sheet that sets the offset to 0, as in Chinese: nothing is measured', () => {
+        const doc = loadVertical(
+            '<ruby>空<rt>そら</rt></ruby>',
+            new Map([['空', [BASE_BOX]], ['そら', [READING_BOX]]]),
+        );
+        const view = doc.defaultView!;
+        const readStyle = view.getComputedStyle.bind(view);
+        // jsdom has the inline variable win over an `!important` one.
+        jest.spyOn(view, 'getComputedStyle')
+            .mockImplementation((element) => Object.assign(readStyle(element), { getPropertyValue: () => '0em' }));
+
+        repository.alignRubyReadings(doc);
+
+        expect(shiftsWhenMeasured).toEqual([]);
+    });
+});

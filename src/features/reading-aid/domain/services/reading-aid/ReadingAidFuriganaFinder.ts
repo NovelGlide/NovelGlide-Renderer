@@ -11,8 +11,7 @@ import { ReadingAidReadingGroupEntity } from '../../entities/ReadingAidReadingGr
  * which the repository keeps once loaded.
  *
  * One group per kanji-bearing word that has a reading, in text order: its
- * `readings` are one per kanji run (the whole word's when it does not split),
- * its `wholeReading` the reading of the whole word.
+ * `readings` are one per kanji run (the whole word's when it does not split).
  */
 export class ReadingAidFuriganaFinder {
     constructor(
@@ -54,7 +53,6 @@ export class ReadingAidFuriganaFinder {
         katakana: string,
     ): ReadingAidReadingGroupEntity {
         const reading = this._readingAidFuriganaAligner.convertKatakanaToHiragana(katakana);
-        const wholeReading = new ReadingAidReadingEntity(start, surface.length, reading);
         const readings: ReadingAidReadingEntity[] = [];
         let runStart = start;
         for (const run of this._readingAidFuriganaAligner.alignFuriganaRuns(surface, reading)) {
@@ -63,6 +61,6 @@ export class ReadingAidFuriganaFinder {
             }
             runStart += run.text.length;
         }
-        return new ReadingAidReadingGroupEntity(readings, wholeReading);
+        return new ReadingAidReadingGroupEntity(readings);
     }
 }

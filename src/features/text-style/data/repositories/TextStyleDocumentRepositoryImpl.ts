@@ -1,7 +1,11 @@
 import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
+import { SHARED_VERTICAL_LINE_ROOM } from '../../../../core/shared/domain/entities/SharedVerticalLineRoom';
 import { TextStyleBackgroundEntity } from '../../domain/entities/TextStyleBackgroundEntity';
 import type { TextStyleVariablesEntity } from '../../domain/entities/TextStyleVariablesEntity';
 import type { TextStyleDocumentRepository } from '../../domain/repositories/TextStyleDocumentRepository';
+
+/** The most a font's box puts a reading too far out, in em: 0.34 in Noto CJK's 1.45em box. */
+const MAX_EXCESS = 0.5;
 
 /**
  * Writes the text style as inline variables on each document's root and
@@ -13,6 +17,82 @@ export class TextStyleDocumentRepositoryImpl implements TextStyleDocumentReposit
         style.setProperty('--reader-font-size', `${variables.fontSize}px`);
         style.setProperty('--reader-line-height', `${variables.lineHeight}`);
         style.setProperty('--reader-font-color', variables.fontColor);
+    }
+
+    writeRubyOffset(doc: Document): void {
+        const writingMode = doc.defaultView?.getComputedStyle(doc.body).writingMode;
+        const isVertical = writingMode?.startsWith('vertical') ?? false;
+        const offset = isVertical ? SHARED_VERTICAL_LINE_ROOM : 0;
+        doc.documentElement.style.setProperty('--reader-ruby-offset', `${offset}px`);
+        doc.documentElement.style.setProperty('--reader-ruby-shift', `${offset}px`);
+        doc.documentElement.classList.toggle('reader-ruby-offset', isVertical);
+    }
+
+    alignRubyReadings(doc: Document): void {
+        const readings = doc.querySelectorAll('ruby > rt');
+        const view = doc.defaultView;
+        if (readings.length === 0 || view === null) {
+            return;
+        }
+        const rootStyle = doc.documentElement.style;
+        // Measured where the offset alone puts them, not where the last call did.
+        rootStyle.setProperty('--reader-ruby-shift', rootStyle.getPropertyValue('--reader-ruby-offset'));
+        // Read computed: the sheet sets it to 0 in Chinese.
+        const offset = parseFloat(view.getComputedStyle(doc.documentElement)
+            .getPropertyValue('--reader-ruby-offset'));
+        if (offset === 0) {
+            return;
+        }
+        for (const reading of readings) {
+            const excess = this._measureRubyExcess(view, reading, offset);
+            if (excess !== null) {
+                rootStyle.setProperty('--reader-ruby-shift', `${offset - excess}px`);
+                return;
+            }
+        }
+    }
+
+    async waitForFontsAsync(doc: Document): Promise<void> {
+        // A frame already gone has none.
+        await doc.fonts?.ready;
+    }
+
+    /**
+     * How much farther than [offset] past its character [reading] stands, both
+     * taken as one em wide; null when either isn't laid out as one box, or when it
+     * is farther than a font's box explains (a reading the book puts elsewhere).
+     */
+    private _measureRubyExcess(view: Window, reading: Element, offset: number): number | null {
+        const baseCenter = this._measureCenterX(this._findRubyBase(reading));
+        const readingCenter = this._measureCenterX(reading);
+        const baseSize = parseFloat(view.getComputedStyle(reading.parentElement!).fontSize);
+        const readingSize = parseFloat(view.getComputedStyle(reading).fontSize);
+        const excess = readingCenter - baseCenter - (baseSize + readingSize) / 2 - offset;
+        // False for NaN too, where either has no one box.
+        return Math.abs(excess) <= baseSize * MAX_EXCESS ? excess : null;
+    }
+
+    /** What [reading] is written over: the text or element before it, past an `rp`'s bracket. */
+    private _findRubyBase(reading: Element): Node | null {
+        let base = reading.previousSibling;
+        while (base !== null && (base.nodeName.toLowerCase() === 'rp' || !base.textContent!.trim())) {
+            base = base.previousSibling;
+        }
+        return base;
+    }
+
+    /** The middle of [node]'s text across a vertical line; NaN unless it is one box. */
+    private _measureCenterX(node: Node | null): number {
+        if (node === null) {
+            return NaN;
+        }
+        const range = node.ownerDocument!.createRange();
+        range.selectNodeContents(node);
+        const rects = range.getClientRects();
+        if (rects.length !== 1 || rects[0].width === 0) {
+            return NaN;
+        }
+        return (rects[0].left + rects[0].right) / 2;
     }
 
     readBackground(doc: Document): TextStyleBackgroundEntity | null {

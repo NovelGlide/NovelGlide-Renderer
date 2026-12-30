@@ -60,7 +60,10 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
+        this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
+        this._alignRubyReadingsOnLoadAsync(doc)
+            .catch((error: unknown) => console.error(error));
     }
 
     /**
@@ -89,10 +92,17 @@ export class TextStyleService {
      * The layout settled: the sections out of view take the font size and line
      * height a drag left on the one in view. A value written again is no change,
      * and lays nothing out. A turn into one of them before then has its own load
-     * write them ({@link applyStyleToLoadedDocuments}).
+     * write them ({@link applyStyleToLoadedDocuments}). Then the readings the book
+     * writes are aligned again in every document, as a new font size changes how
+     * far they stand: measured only once each document has its size.
      */
     handleLayoutSettled(): void {
         this.applyStyleToLoadedDocuments();
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+                this._textStyleDocumentRepository.alignRubyReadings(doc);
+            }
+        }
     }
 
     private _applyFontColor(color: string): void {
@@ -112,6 +122,17 @@ export class TextStyleService {
         }
         this._fontSize = fontSize;
         this._relayoutAfterDrag();
+    }
+
+    /**
+     * Aligns the readings once [doc] is laid out, which foliate does right after it tells
+     * of the load, and again once the book's own fonts are in: that layout asks for them.
+     */
+    private async _alignRubyReadingsOnLoadAsync(doc: Document): Promise<void> {
+        await this._textStyleDocumentRepository.waitForFontsAsync(doc);
+        this._textStyleDocumentRepository.alignRubyReadings(doc);
+        await this._textStyleDocumentRepository.waitForFontsAsync(doc);
+        this._textStyleDocumentRepository.alignRubyReadings(doc);
     }
 
     private _applyLineHeight(lineHeight: number): void {
