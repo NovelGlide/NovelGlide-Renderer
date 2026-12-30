@@ -88,6 +88,12 @@ rt
   margin-left: min(0em, var(--reader-ruby-shift))
   padding-right: var(--reader-ruby-offset)
 
+// WebKit takes the space a `ruby`'s own line height leaves beside its characters off
+// the room of its `rt`, and the readings ran into the line before. With no such space
+// the line grows by the whole room in both engines.
+html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby
+  line-height: 1 !important
+
 // While the reading aid is on, every line is high enough for the readings (above),
 // so an `rt` takes no room of its own and the lines keep the same distance.
 html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt

@@ -108,6 +108,6 @@ export class ReadingAidFuriganaAligner {
         const pattern = segments.map((segment) => (
             segment.isKana ? this.convertKatakanaToHiragana(segment.text) : kanjiPattern
         )).join('');
-        return new RegExp(`^${pattern}$`, 'u').exec(reading)?.slice(1) ?? [];
+        return new RegExp(`^${pattern}$`).exec(reading)?.slice(1) ?? [];
     }
 }

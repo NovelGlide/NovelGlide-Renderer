@@ -171,7 +171,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
   padding: both engines move its text by it and widen the line on that side. WebKit
   keeps every `rt` at `position: static`, and Chromium leaves a transform on one out,
-  so neither of those moves it in both. Measure both engines, and iOS itself, by the
+  so neither of those moves it in both. While the aid is off, the `ruby` itself has a line height
+  of 1 there: WebKit takes the space a larger one leaves beside the characters off the
+  `rt`'s room, and the reading ran into the line before. Measure both engines, and iOS itself, by the
   ink on a screenshot. In Chinese the line runs on the
   left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
   characters' edge, half a font size from the middle of their box, never from

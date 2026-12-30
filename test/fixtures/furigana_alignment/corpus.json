@@ -454,6 +454,14 @@
       "reading": "もののかず",
       "expected": [{ "text": "物の数", "reading": "もののかず" }],
       "note": "Two splits exist (も+のかず and もの+かず), so the reading stays over the whole word: never guess between them."
+    },
+    {
+      "id": "e17",
+      "bucket": "e",
+      "surface": "見る物の数",
+      "reading": "みるもののかず",
+      "expected": [{ "text": "見る物の数", "reading": "みるもののかず" }],
+      "note": "As e16, after a kanji whose reading is the same in both splits: one part that is certain doesn't make the split certain."
     }
   ]
 }

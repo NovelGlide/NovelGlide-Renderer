@@ -814,6 +814,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'margin-left: min(0em, var(--reader-ruby-shift))',
                         'padding-right: var(--reader-ruby-offset)',
                     ]],
+                    ['html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby', [
+                        'line-height: 1 !important',
+                    ]],
                     ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
                         'padding-right: 0',
                         'margin-right: -2em',
@@ -838,8 +841,11 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
-                it('writes no font size, line height or colour of its own outside rt and a, no length in px '
-                    + 'or pt, and no fallback', () => {
+                it('writes no font size, line height or colour of its own outside rt, a and the '
+                    + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
+                    const ownValueSelectors = [
+                        'rt', 'a', 'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
+                    ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-height)']],
@@ -849,7 +855,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         .flatMap((rule) => rule.declarations.split(';'))
                         .map((declaration) => declaration.trim());
                     const literalDeclarations = parseCssRules(loadBookContentCss())
-                        .filter((rule) => rule.selector !== 'rt' && rule.selector !== 'a')
+                        .filter((rule) => !ownValueSelectors.includes(rule.selector))
                         .flatMap((rule) => rule.declarations.split(';'))
                         .filter((declaration) => {
                             const [property, value] = declaration.split(':').map((part) => part.trim());
