@@ -155,6 +155,22 @@ describe('TextStyleService', () => {
         alignSpy.mockRestore();
     });
 
+    it('a settled layout aligns the readings of a section out of view only once it has the new font size', () => {
+        const doc = page.createSectionDocument();
+        reportLoadedDocuments([doc]);
+        page.graph.flutter.sendSetFontSize(21);
+        doc.documentElement.style.removeProperty('--reader-font-size');
+        const sizesAtAlign: string[] = [];
+        const alignSpy = jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'alignRubyReadings')
+            .mockImplementation((aligned) => { sizesAtAlign.push(readRootVariable(aligned, '--reader-font-size')); });
+
+        page.graph.textStyleService.handleLayoutSettled();
+
+        // The fake shows the same document in each of the three slots.
+        expect(new Set(sizesAtAlign)).toEqual(new Set(['21px']));
+        alignSpy.mockRestore();
+    });
+
     it('a document whose frame is already gone keeps the readings in place', () => {
         const doc = document.implementation.createHTMLDocument();
 
@@ -205,6 +221,19 @@ describe('TextStyleService', () => {
 
         expect(readRootVariable(doc, '--reader-font-size')).toBe('');
         expect(doc.documentElement.classList.contains('reader-justified')).toBe(false);
+    });
+
+    it('a size set while a fixed-layout page is in view goes to a reflowed neighbour at once', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const neighbour = page.createSectionDocument();
+        page.loadSectionIn(page.views[1], neighbour);
+        page.findActiveView().isFixedLayout = true;
+        reportLoadedDocuments([neighbour]);
+
+        page.graph.flutter.sendSetFontSize(21);
+
+        expect(readRootVariable(neighbour, '--reader-font-size')).toBe('21px');
+        expect(page.listSentOf('layoutSettled')).toHaveLength(0);
     });
 
     it('starts from 16px, line height 1.5 and the colour "unset"', async () => {

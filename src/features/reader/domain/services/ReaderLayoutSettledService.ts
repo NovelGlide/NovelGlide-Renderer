@@ -6,10 +6,11 @@ import type { ReadingPositionService } from '../../../reading-position/domain/se
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
 /**
- * What the reader does once a re-layout settled. The book's own readings are
- * aligned and the reading aid's drawn again. The read text is judged
- * again in the new layout, and the read-aloud sentence brought back into view
- * and measured again, before `layoutSettled`: Flutter captures the page again
+ * What the reader does once a re-layout settled. The sections out of view take
+ * the new text style, the book's own readings are aligned and the reading aid's
+ * are drawn again. The read text is judged again in the new layout, and the
+ * read-aloud sentence brought back into view and measured again, before
+ * `layoutSettled`: Flutter captures the page again
  * on it, and that capture must show the page the sentence was brought to.
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {

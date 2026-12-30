@@ -159,7 +159,8 @@ function findElementOf(anchor: unknown): Element | null {
  * `f` landing on page `round(f × (pages − 1)) + 1`; it fires `load` on its
  * view when it lays out a section from a new document, and `relocate` every
  * time it lands. A larger font or a single column lays a section out on more
- * pages, keeping the page number it was on, as foliate keeps its anchor.
+ * pages, and goes back to the fraction of the last move, or keeps the page
+ * number a place in the text was on, as foliate goes back to its anchor.
  *
  * Like foliate's, it has no inner view until its first section is laid out
  * (`paginator.js` `#view` is unset until `#display` reaches
@@ -176,6 +177,10 @@ export class FoliatePaginatorFake {
 
     readonly scrollToAnchor = jest.fn(async (anchor: unknown) => {
         await this._holdAsync();
+        if (typeof anchor === 'object' && this._isEveryPlaceHidden) {
+            this._lastFraction = null;
+            return;
+        }
         this._scrollTo(anchor);
     });
 
@@ -321,7 +326,8 @@ export class FoliatePaginatorFake {
      * From now on, the section hides every place an anchor function finds, so
      * it has no rects. Like foliate, the paginator then doesn't scroll: a
      * section it just laid out stays where the anchor of the last move puts
-     * it, and the one in view stays where it was.
+     * it, and the one in view stays where it was. The range of the page in
+     * view has no rects either, as on a page that holds only a picture.
      */
     hideEveryPlace(): void {
         this._isEveryPlaceHidden = true;
@@ -418,8 +424,26 @@ export class FoliatePaginatorFake {
         if (this.index === null) {
             return;
         }
-        this._page = Math.min(this._page, this.textPages);
+        // foliate goes back to its `#anchor`: a fraction of the section, or a
+        // place in the text, which stands on the page it was on here.
+        this._page = this._lastFraction === null
+            ? Math.min(this._page, this.textPages)
+            : this._findPageOf(this._lastFraction);
         this._relocate();
+    }
+
+    /** The text of the page in view; null on a page that holds no paragraph of its own. */
+    private _buildRangeInView(): Range | null {
+        const paragraph = this._doc!.getElementById(`p${this._page}`);
+        if (paragraph === null) {
+            return null;
+        }
+        const range = this._doc!.createRange();
+        range.selectNodeContents(paragraph);
+        // jsdom has no `Range.getClientRects`.
+        return Object.assign(range, {
+            getClientRects: () => (this._isEveryPlaceHidden ? [] : [new DOMRect(0, 0, 1, 1)]),
+        });
     }
 
     private _relocate(): void {
@@ -430,6 +454,7 @@ export class FoliatePaginatorFake {
             fraction: (index + (this._page - 1) / this.textPages) / total,
             section: { current: index, total },
             tocItem: { href: buildSectionIdOf(index) },
+            range: this._buildRangeInView(),
         };
         this._view.lastLocation = detail;
         this._view.dispatchEvent(new CustomEvent('relocate', { detail }));
