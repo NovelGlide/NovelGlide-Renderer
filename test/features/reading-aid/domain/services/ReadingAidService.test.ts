@@ -65,7 +65,7 @@ import {
 import { ReadingAidTextStyleEntity } from '@src/features/reading-aid/domain/entities/ReadingAidTextStyleEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
 import { readBridgeCodesOf } from '../../../../support/BridgeCodes';
-import { buildComputedStyle, buildRect, buildRectList, layOut, tearDownLayout, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
+import { buildComputedStyle, buildRect, buildRectList, layOut, tearDownLayout, type FakeLaidOutSection, type FakeSheet, FakeStyle, FakeBox, FakePageBox } from '../../../../support/FakeLayout';
 import { FakeTextMetrics } from '../../../../support/FakeTextMetrics';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 
@@ -2179,6 +2179,81 @@ describe('ReadingAidService', () => {
 
             expect(readingKeys).not.toEqual([]);
             expect(removeSpy.mock.calls.map((call) => call[0]).sort()).toEqual([...readingKeys].sort());
+        });
+
+        it('hasReadingAt: true within the box of a reading drawn above the text, its edges included, '
+            + 'false just past each of them', async () => {
+            dictionaries.serveEveryHanAs(PINYIN_TABLE_PATH, 'zi4');
+            const { section, service, overlayer } = await drawReadingsOn(layOut('<p>看字</p>'), 'hanyuPinyin');
+            // The second reading's box: x 20 to 30, y 100 to 105.
+            stubBoundingBoxes(overlayer, 100);
+            stubReadingFontFamily();
+            const isHit = (x: number, y: number): boolean => service.hasReadingAt(section.doc, x, y);
+
+            expect([isHit(20, 100), isHit(30, 105), isHit(25, 102)]).toEqual([true, true, true]);
+            expect([isHit(18, 102), isHit(32, 102), isHit(25, 98), isHit(25, 107)])
+                .toEqual([false, false, false, false]);
+        });
+
+        /** The place of the first symbol the aid drew in [overlayer]: its anchor's x and its baseline. */
+        function readFirstSymbolPlace(overlayer: FoliateOverlayer): { x: number; y: number } {
+            const text = overlayer.element.querySelector('text')!;
+            return { x: Number(text.getAttribute('x')), y: Number(text.getAttribute('y')) };
+        }
+
+        it('hasReadingAt: true in the whole column of a zhuyin of one symbol, false on its character and '
+            + 'above and below it', async () => {
+            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
+            const { section, service, overlayer } = await drawReadingsOn(layOut('<p>獅</p>'), 'taiwanZhuyin');
+            const range = section.doc.createRange();
+            range.selectNodeContents(section.doc.querySelector('p')!.firstChild!);
+            const character = range.getBoundingClientRect();
+            const { x } = readFirstSymbolPlace(overlayer);
+            const isHit = (atX: number, y: number): boolean => service.hasReadingAt(section.doc, atX, y);
+
+            expect([isHit(x, character.top), isHit(x, character.bottom)]).toEqual([true, true]);
+            expect([
+                isHit(x, character.top - 1),
+                isHit(x, character.bottom + 1),
+                isHit(character.left + 5, character.top + 5),
+            ]).toEqual([false, false, false]);
+        });
+
+        it('hasReadingAt: a zhuyin foliate draws again is where it is now, and nowhere once its character has no box',
+            async () => {
+                dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
+                const { section, service, overlayer } = await drawReadingsOn(layOut('<p>獅</p>'), 'taiwanZhuyin');
+                const character = section.doc.querySelector('p')!.firstChild!;
+                const before = readFirstSymbolPlace(overlayer);
+
+                section.placedBoxes.set(character, [new FakePageBox(200, 300, 210, 310)]);
+                overlayer.redraw();
+                const after = readFirstSymbolPlace(overlayer);
+
+                expect(after.y - before.y).toBeGreaterThan(100);
+                expect(service.hasReadingAt(section.doc, before.x, before.y)).toBe(false);
+                expect(service.hasReadingAt(section.doc, after.x, after.y)).toBe(true);
+
+                section.placedBoxes.set(character, []);
+                overlayer.redraw();
+
+                expect(service.hasReadingAt(section.doc, after.x, after.y)).toBe(false);
+            });
+
+        it('hasReadingAt: false where a zhuyin was once the page is turned, and once the aid is off', async () => {
+            dictionaries.serveEveryHanAs(ZHUYIN_TABLE_PATH, 'ㄕ');
+            const { section, service, overlayer, foliateReaderRepository } = await drawReadingsOn(layOut('<p>獅</p>'), 'taiwanZhuyin');
+            const { x, y } = readFirstSymbolPlace(overlayer);
+
+            foliateReaderRepository.view.renderer.page = 1;
+            service.redrawActivePage();
+            expect(service.hasReadingAt(section.doc, x, y)).toBe(false);
+
+            await settle();
+            expect(service.hasReadingAt(section.doc, x, y)).toBe(true);
+
+            setReadingAid(new DartReadingAid({ enabled: false, zhReadingMode: 'taiwanZhuyin' }));
+            expect(service.hasReadingAt(section.doc, x, y)).toBe(false);
         });
 
         it('another document, where the aid drew nothing: no box', async () => {

@@ -82,7 +82,7 @@ class LookupWordTappedEntity extends Equatable {
   final int tappedIndex;
 
   /// The sentence the word is in, without the readings beside its characters;
-  /// null when it can't be told, such as for a tap on a reading.
+  /// null when it can't be told.
   final LookupWordSentenceEntity? sentence;
 
   /// The spellings in standard characters (正字) to look a Chinese [surface]
