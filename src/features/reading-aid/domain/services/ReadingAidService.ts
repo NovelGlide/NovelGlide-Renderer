@@ -148,6 +148,9 @@ export class ReadingAidService {
     // never cleared here.
     private _drawRecordByDoc: WeakMap<Document, ReadingAidPageDrawRecordEntity> = new WeakMap();
 
+    // The text of the page each document's readings were last drawn for. Weak, as above.
+    private readonly _pageTextNodesByDoc = new WeakMap<Document, readonly Text[]>();
+
     // A live restyle (font size, line height, justification): while suspended the
     // readings are dropped so each per-tick reflow stays cheap; they are drawn
     // again when the layout settles (`handleLayoutSettled`).
@@ -493,13 +496,43 @@ export class ReadingAidService {
         this._clearAll();
     }
 
-    /** The layout settled: readings dropped for a live restyle are drawn again. */
+    /**
+     * The layout settled: readings dropped for a live restyle are drawn again,
+     * and so are those of a page that holds other text than when they were
+     * drawn. A table too wide for the page is one case: the aid's own reserve
+     * widens it, and it is brought back to the page only after the readings
+     * were drawn. A preloaded page is drawn again when it's next photographed
+     * or turned to, as it may hold other text too.
+     */
     handleLayoutSettled(): void {
-        if (!this._isSuspended) {
-            return;
+        this._forgetPreloadedPages();
+        if (this._isSuspended) {
+            this._isSuspended = false;
+            this.redrawActivePage();
+        } else if (this._isEnabled && this._isPageTextChanged) {
+            this.redrawReadings();
         }
-        this._isSuspended = false;
-        this.redrawActivePage();
+    }
+
+    /** Has every page but the one in view drawn afresh the next time it's asked for. */
+    private _forgetPreloadedPages(): void {
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            if (!this._isInView(doc)) {
+                this._pageKeyByDoc.delete(doc);
+            }
+        }
+    }
+
+    /** Whether the page in view holds other text than its readings were drawn for. */
+    private get _isPageTextChanged(): boolean {
+        const doc = this._foliateReaderRepository.view.renderer?.getContents()[0]?.doc;
+        const drawnNodes = doc && this._pageTextNodesByDoc.get(doc);
+        if (!drawnNodes) {
+            return false;
+        }
+        const nodes = this._collectVisibleTextNodes(doc);
+        return nodes.length !== drawnNodes.length
+            || nodes.some((node, index) => node !== drawnNodes[index]);
     }
 
     /**
@@ -704,6 +737,7 @@ export class ReadingAidService {
         // Collect text nodes up front so the (lazy) tables can be awaited once
         // before the synchronous draw pass — no await inside the per-node loop.
         const nodes = this._collectVisibleTextNodes(doc);
+        this._pageTextNodesByDoc.set(doc, nodes);
         const isDrawnLate = await this._loadTablesAsync(nodes);
         if (this._drawRecordByDoc.get(doc) !== record) {
             return;

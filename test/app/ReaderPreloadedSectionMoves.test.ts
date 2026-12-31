@@ -33,6 +33,10 @@ import type { FoliatePreloadSlotEntity } from '@src/core/foliate/domain/entities
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
+// The real one can't be registered as an element again after `resetModules`.
+jest.mock('@foliate/paginator.js', () => ({
+    Paginator: jest.fn(),
+}));
 
 const originalCreateElement = document.createElement.bind(document);
 /** Called with every `<foliate-view>` created while set; a test sets it and `afterEach` clears it. */

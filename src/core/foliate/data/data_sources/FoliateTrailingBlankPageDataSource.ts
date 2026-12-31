@@ -30,12 +30,17 @@ export class FoliateTrailingBlankPageDataSource {
     /**
      * Each paginator's count by the layout it was made for, kept only until
      * the task's microtasks run: foliate reads `pages` several times in one
-     * page turn, and a count can walk the whole section.
+     * page turn, and a count can walk the whole section. A new layout drops it:
+     * its boxes may end elsewhere under the same count of foliate's.
      */
     private readonly _filledPageCounts = new Map<Paginator, Map<string, number>>();
     private _isInstalled: boolean = false;
 
-    /** Wraps `pages` and `scrollToAnchor` of every `Paginator`. Must run before any book opens. */
+    /**
+     * Wraps `pages`, `scrollToAnchor` and `render` of every `Paginator`. Must
+     * run before any book opens, and before `FoliatePictureLimitDataSource`
+     * wraps `render`, which lays out twice in one call.
+     */
     install(): void {
         // Idempotence guard: the patch is global — installing twice would
         // wrap the wrapped members.
@@ -53,6 +58,13 @@ export class FoliateTrailingBlankPageDataSource {
                 return countPages(this, readNativePages.call(this));
             },
         });
+
+        const renderNative = Paginator.prototype.render;
+        const filledPageCounts = this._filledPageCounts;
+        Paginator.prototype.render = function render(this: Paginator): void {
+            filledPageCounts.delete(this);
+            renderNative.call(this);
+        };
 
         const scrollToNativeAnchorAsync = Paginator.prototype.scrollToAnchor;
         const isPastLastPage = this._isPastLastPage.bind(this);

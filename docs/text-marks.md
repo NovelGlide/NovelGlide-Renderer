@@ -9,7 +9,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`TextMarkStyleEnum`). A feature gives a layer, ranges and a style, never
   touches `CSS.highlights`, the overlayer or a class of its own.
   User highlights, search results, the reading aid and lookup still draw on
-  foliate's overlayer themselves.
+  foliate's overlayer themselves. So does the badge of a shrunk table or formula
+  (gotcha #55): it stands beside an element and marks no text.
 - `TextMarkStyleEnum` has two members: `Negative` (read-aloud) and `Outline`
   (the user highlight picked for editing, layer `PickedHighlight`), described
   at the end of this list. The negative is drawn one way
@@ -66,8 +67,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `display`, `findLaidOutBlock`), over the block's own background.
   - The layers are `!important` inline styles, not a rule of
     `book-content.sass`: that sheet does not reach a fixed-layout page (gotcha
-    #43). The block's `style` attribute is kept as the book wrote it and put
-    back when the last mark in the block goes.
+    #43). What the block's own `style` attribute says of the background is kept
+    and put back when the last mark in the block goes; the rest of the
+    attribute is not touched, as other code may change it meanwhile.
   - The colour is the nearest opaque background colour above the text, else
     the page colour, as long as the inverted text has a contrast of 7 with
     it, so on a plain page the mark is just the negative. Otherwise it is

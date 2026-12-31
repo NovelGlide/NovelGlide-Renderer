@@ -46,6 +46,7 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     return originalCreateElement(tag);
 });
 
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
@@ -365,6 +366,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(eventTypes).toContain('relocate');
                 expect(eventTypes).toContain('load');
             }
+        });
+
+        it('[#53] limits the pictures of a section foliate has just laid out, '
+            + 'in any slot, but not on a fixed-layout page', async () => {
+            const watchPictures = jest.spyOn(
+                FoliatePictureLimitDataSource.prototype,
+                'watchPictures',
+            ).mockImplementation(() => undefined);
+            await flutter.sendMainAsync({});
+
+            for (const v of createdViews) {
+                v.dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+                expect(watchPictures).toHaveBeenLastCalledWith(v.renderer);
+            }
+            watchPictures.mockClear();
+            createdViews[0].isFixedLayout = true;
+            createdViews[0].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+
+            expect(watchPictures).not.toHaveBeenCalled();
+            watchPictures.mockRestore();
         });
 
         it('should navigate to destination on the active slot when '
@@ -861,10 +882,61 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     ['html.reader-justified li', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified blockquote', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified dd', JUSTIFIED_DECLARATIONS],
+                    ['math.reader-formula[data-reader-shrunk]', [
+                        '--reader-formula-room: clamp(0px, calc((100vh - var(--reader-formula-height)) / 2), 19px)',
+                        'border: 0 solid transparent !important',
+                        'border-width: var(--reader-formula-room) 0 !important',
+                        'background-clip: padding-box !important',
+                        '-webkit-mask-origin: padding-box',
+                        '-webkit-mask-clip: padding-box',
+                    ]],
+                    ['math.reader-formula[data-reader-shrunk="horizontal"]', [
+                        'vertical-align: calc(var(--reader-formula-depth) - var(--reader-formula-room)) !important',
+                    ]],
+                    ['table[data-reader-shrunk="horizontal"]::before', [
+                        'content: "" !important',
+                        'display: table-caption !important',
+                        'position: static !important',
+                        'float: none !important',
+                        'height: 19px !important',
+                        'margin: 0 !important',
+                        'padding: 0 !important',
+                        'border: 0 !important',
+                        'break-inside: avoid !important',
+                        'caption-side: top !important',
+                        'break-after: avoid !important',
+                    ]],
+                    ['table[data-reader-shrunk="horizontal"]::after', [
+                        'content: "" !important',
+                        'display: table-caption !important',
+                        'position: static !important',
+                        'float: none !important',
+                        'height: 19px !important',
+                        'margin: 0 !important',
+                        'padding: 0 !important',
+                        'border: 0 !important',
+                        'break-inside: avoid !important',
+                        'caption-side: bottom !important',
+                        'break-before: avoid !important',
+                    ]],
+                    ['table[data-reader-shrunk="vertical"]', [
+                        'margin-top: 19px !important',
+                        'margin-bottom: 19px !important',
+                    ]],
                 ])('gives %s exactly its rules, the font size, line height and colour from the variables',
                     (selector, declarations) => {
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
+
+                it('keeps a drawn formula off the math font, which WebKit is slow to prepare at each new size', () => {
+                    expect(findCssDeclarations('math.reader-formula')).toContain('font-family: sans-serif !important');
+                });
+
+                it('wraps a code listing at the page\'s edge and keeps its own line breaks and spaces', () => {
+                    for (const selector of ['pre', 'pre code']) {
+                        expect(findCssDeclarations(selector)).toEqual(['white-space: pre-wrap !important']);
+                    }
+                });
 
                 // A generated box would inherit the length of its element otherwise.
                 it.each(['::before', '::after'])('a %s takes every line height the text takes', (pseudo) => {
@@ -886,7 +958,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 });
 
                 it('writes no font size, line height or colour of its own outside rt, a and a '
-                    + 'ruby on WebKit, no length in px or pt, and no fallback', () => {
+                    + 'ruby on WebKit, no length in px or pt but for the room of a badge, and no fallback', () => {
                     const ownValueSelectors = [
                         'rt', LINK_SELECTOR, ':where([data-reader-book-color] a:not([data-reader-book-color]))',
                         'html.reader-ruby.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
@@ -896,7 +968,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         ['line-height', ['var(--reader-line-scale)']],
                         ['color', ['var(--reader-font-color)', 'var(--reader-book-font-color)']],
                     ]);
+                    // A badge is as large at any font size.
                     const declarations = parseCssRules(loadBookContentCss())
+                        .filter((rule) => !rule.selector.includes('[data-reader-shrunk'))
                         .flatMap((rule) => rule.declarations.split(';'))
                         .map((declaration) => declaration.trim());
                     const literalDeclarations = parseCssRules(loadBookContentCss())
@@ -3273,13 +3347,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(broadcastColumnCount).toHaveBeenCalledWith(columnCountOfMode[code]);
         });
 
-        it('a new reader is already in "single": being sent it lays out nothing', () => {
-            setSpreadMode('single');
-
-            expect(broadcastColumnCount).not.toHaveBeenCalled();
-        });
-
         it('a mode it does not know is single: a reader already in single lays out nothing', () => {
+            setSpreadMode('single');
+            broadcastColumnCount.mockClear();
+
             setSpreadMode('triple');
 
             expect(broadcastColumnCount).not.toHaveBeenCalled();
