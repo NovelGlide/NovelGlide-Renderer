@@ -200,7 +200,12 @@ export class FoliatePaginatorFake extends EventTarget {
         }
     });
 
+    private readonly _attributes = new Map<string, string>();
+
+    readonly getAttribute = jest.fn((name: string): string | null => this._attributes.get(name) ?? null);
+
     readonly setAttribute = jest.fn((name: string, value: string) => {
+        this._attributes.set(name, value);
         if (name === 'max-column-count') {
             this._columns = Number(value);
         }

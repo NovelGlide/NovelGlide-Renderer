@@ -2,6 +2,7 @@ import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
 import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
+import type { FoliateMisplacedTextDataSource } from '../data_sources/FoliateMisplacedTextDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
@@ -267,6 +268,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
         private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
+        private readonly _foliateMisplacedTextDataSource: FoliateMisplacedTextDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -1076,8 +1078,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Lands on the page the browser scrolled to. It centers what it scrolls
-     * to, so that is the page most in view. Called under the page-move lock.
+     * Lands on the page the browser scrolled to. Called under the page-move
+     * lock.
      */
     private async _followScrollAsync(): Promise<void> {
         this._isFollowingScroll = false;
@@ -1087,12 +1089,34 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const { renderer } = this.view;
         const textPages = Math.max(renderer.pages - 2, 1);
-        const page = Math.min(renderer.page, textPages);
+        const page = Math.min(this._findScrolledPage(), textPages);
         // As a selection's move, which leaves the caret alone for a fraction:
         // moving it could take the screen reader along.
         await renderer.scrollToAnchor((page - 1) / Math.max(textPages - 1, 1), true);
         // The text in view, not the fraction, is what a re-layout returns to.
         renderer.snap(0, 0);
+    }
+
+    /**
+     * The page of what the browser scrolled to. It centers that, so it is the
+     * page most in view, unless the browser misplaced a text of the page last
+     * landed on (gotcha #58): then it is the page that text starts on.
+     */
+    private _findScrolledPage(): number {
+        const { renderer } = this.view;
+        const { page, size, sideProp } = renderer;
+        if (!this._shownRange || renderer.getAttribute('dir') === 'rtl') {
+            return page;
+        }
+        // The blank page 0 stands before the document.
+        const textStart = this._foliateMisplacedTextDataSource.findStart(
+            this._shownRange,
+            renderer.start - size / 2,
+            this._landedStart - size,
+            this._landedStart,
+            sideProp === 'height',
+        );
+        return textStart === null ? page : Math.floor((textStart + 1) / size) + 1;
     }
 
     /**

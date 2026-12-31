@@ -26,6 +26,7 @@ import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sourc
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
+import { FoliateMisplacedTextDataSource } from '../core/foliate/data/data_sources/FoliateMisplacedTextDataSource';
 import { FoliateFootnoteDataSource } from '../core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FormulaService } from '../features/formula/domain/services/FormulaService';
@@ -116,6 +117,7 @@ export interface AppCradle {
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
+    readonly foliateMisplacedTextDataSource: FoliateMisplacedTextDataSource;
     readonly foliateSectionHrefDataSource: FoliateSectionHrefDataSource;
     readonly foliateFootnoteDataSource: FoliateFootnoteDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
@@ -235,7 +237,11 @@ export class AppContainer {
                 c.foliateFixedLayoutDataSource,
                 c.foliateSectionHrefDataSource,
                 c.foliatePictureLimitDataSource,
+                c.foliateMisplacedTextDataSource,
             )).singleton(),
+            foliateMisplacedTextDataSource: asFunction(
+                () => new FoliateMisplacedTextDataSource(),
+            ).singleton(),
             foliateStaleColumnizeDataSource: asFunction(
                 () => new FoliateStaleColumnizeDataSource(),
             ).singleton(),

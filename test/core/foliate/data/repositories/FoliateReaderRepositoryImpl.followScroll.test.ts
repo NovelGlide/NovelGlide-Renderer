@@ -7,6 +7,7 @@ jest.mock('@foliate/view.js', () => ({
 }));
 
 import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
+import { FoliateMisplacedTextDataSource } from '@src/core/foliate/data/data_sources/FoliateMisplacedTextDataSource';
 import { FakeBookEntryLoader } from '../../../../support/FakeBookEntryLoader';
 import { FakeResizeObserverRegistry } from '../../../../support/FakeResizeObserver';
 import {
@@ -38,6 +39,7 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
             tag === 'foliate-view' ? createFoliateViewFake() : originalCreateElement(tag)
         ));
         Range.prototype.getBoundingClientRect = (): DOMRect => new DOMRect();
+        Range.prototype.getClientRects = (): DOMRectList => [] as unknown as DOMRectList;
         const app = originalCreateElement('div');
         app.id = 'app';
         document.body.appendChild(app);
@@ -46,6 +48,7 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
     afterEach(() => {
         document.getElementById('app')?.remove();
         delete (Range.prototype as Partial<Range>).getBoundingClientRect;
+        delete (Range.prototype as Partial<Range>).getClientRects;
         jest.restoreAllMocks();
         resizeObservers.uninstall();
     });
@@ -155,6 +158,62 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
 
         expect(findPaginator().scrollToAnchor).not.toHaveBeenCalled();
         expect(findSent('setState')).toEqual([]);
+    });
+
+    describe('to a text the browser misplaced (gotcha #58)', () => {
+        function setPageSize(size: number): void {
+            Object.defineProperty(findPaginator(), 'size', { configurable: true, value: size });
+        }
+
+        it.each([
+            { name: 'at its left edge', textStart: 1200, page: 4 },
+            { name: 'a fraction of a pixel before its left edge', textStart: 1199.5, page: 4 },
+            { name: 'within the page before', textStart: 1190, page: 3 },
+        ])('lands on the page the text starts on: $name', async ({ textStart, page }) => {
+            await openAtAsync(4, 4);
+            setPageSize(400);
+            jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(textStart);
+
+            findPaginator().scrollByBrowser(2);
+            await settleAsync();
+
+            expect(findPlace()).toEqual({ section: 4, page });
+            expect(findSent('navigationLanded')).toHaveLength(1);
+        });
+
+        it.each([
+            { sideProp: 'width', isVertical: false },
+            { sideProp: 'height', isVertical: true },
+        ])('is asked of the page last landed on, by the middle of the view: $sideProp', async ({ sideProp, isVertical }) => {
+            await openAtAsync(4, 3);
+            setPageSize(400);
+            Object.defineProperty(findPaginator(), 'sideProp', { configurable: true, value: sideProp });
+            const findStart = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(null);
+
+            findPaginator().scrollByBrowser(2);
+            await settleAsync();
+
+            expect(findStart).toHaveBeenCalledTimes(1);
+            const [shown, center, pageStart, pageEnd, isVerticalAsked] = findStart.mock.calls[0];
+            expect(shown.startContainer.ownerDocument).toBe(findPaginator().getContents()[0].doc);
+            // The scroll offset of the fake is its page.
+            expect([center, isVerticalAsked]).toEqual([2 - 200, isVertical]);
+            expect([pageStart, pageEnd]).toEqual([3 - 400, 3]);
+            expect(findPlace()).toEqual({ section: 4, page: 2 });
+        });
+
+        it('is not looked for in text that runs right to left', async () => {
+            await openAtAsync(4, 4);
+            setPageSize(400);
+            findPaginator().setAttribute('dir', 'rtl');
+            const findStart = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(1200);
+
+            findPaginator().scrollByBrowser(2);
+            await settleAsync();
+
+            expect(findStart).not.toHaveBeenCalled();
+            expect(findPlace()).toEqual({ section: 4, page: 2 });
+        });
     });
 
     it('counts as a page on its way until it is followed', async () => {

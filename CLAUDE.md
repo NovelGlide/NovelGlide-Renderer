@@ -326,3 +326,4 @@ the next number here and there, and delete both for code that's gone.
 55. A table or a formula wider than the page is shrunk by its styles, right after the first layout
 56. What stands off-screen to the right can be scrolled into view
 57. The browser scrolls the paginator to what a screen reader moves to
+58. Chromium scrolls to the wrong page for a piece of a split paragraph
