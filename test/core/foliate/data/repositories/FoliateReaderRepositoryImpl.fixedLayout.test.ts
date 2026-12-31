@@ -18,6 +18,7 @@ import { ReadingAidService } from '@src/features/reading-aid/domain/services/Rea
 import { SearchService } from '@src/features/search/domain/services/SearchService';
 import { buildSectionCfi } from '../../../../support/FoliateCfi';
 import { loadBookLinkCss } from '../../../../support/BookContentCss';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /**
  * A fixed-layout (pre-paginated) book through the reader (gotcha #43). foliate
@@ -332,7 +333,7 @@ describe('a fixed-layout book', () => {
             page.sent.mockClear();
             const doc = page.createSectionDocument();
             doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({
-                writingMode: 'vertical-rl', getPropertyValue: () => '',
+                writingMode: 'vertical-rl', backgroundImage: 'none', getPropertyValue: () => '',
             });
 
             page.loadSectionInView(doc, 0);
@@ -345,7 +346,7 @@ describe('a fixed-layout book', () => {
             page.sent.mockClear();
             const doc = page.createSectionDocument();
             doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({
-                writingMode: 'vertical-rl', getPropertyValue: () => '',
+                writingMode: 'vertical-rl', backgroundImage: 'none', getPropertyValue: () => '',
             });
 
             page.loadSectionInView(doc, 0);
@@ -666,6 +667,7 @@ describe('a fixed-layout book', () => {
             return new SearchService(
                 new SearchHostRepositoryImpl(page.graph.flutterChannelDataSource),
                 page.graph.foliateReaderRepository,
+                buildTextMarkColorRepository(),
             );
         }
 

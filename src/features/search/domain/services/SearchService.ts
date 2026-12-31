@@ -5,14 +5,18 @@ import type { SearchExcerpt, SearchResult, View } from '@foliate/view.js';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
 import type { FoliateSearchSubitem } from '../../../../core/foliate/types/FoliateSearchSubitem';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { TextMarkColorRepository } from '../../../text-mark/domain/repositories/TextMarkColorRepository';
 import { SearchPreloadedPageMarksEntity } from '../entities/SearchPreloadedPageMarksEntity';
 import { SearchResultEntity } from '../entities/SearchResultEntity';
 import type { SearchHostRepository } from '../repositories/SearchHostRepository';
 
 const SEARCH_PREFIX = 'foliate-search:';
 
-/** How the current match is filled. */
-const CURRENT_MATCH_OPTIONS = { color: 'orange' };
+/** The colour the current match is filled with: orange. */
+const CURRENT_MATCH_COLOR = '#ffa500';
+
+/** The colour of the frames round the other matches: red. */
+const OTHER_MATCH_COLOR = '#ff0000';
 
 const NO_CFIS: ReadonlySet<string> = new Set();
 
@@ -34,6 +38,7 @@ export class SearchService {
     constructor(
         private readonly _searchHostRepository: SearchHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
+        private readonly _textMarkColorRepository: TextMarkColorRepository,
     ) {
         this._searchHostRepository.listenSearchInWholeBook(this.searchInWholeBookAsync.bind(this));
         this._searchHostRepository.listenClearSearch(this.clearSearch.bind(this));
@@ -63,7 +68,15 @@ export class SearchService {
         this._markedCfis.set(view, markedCfis);
 
         try {
-            for await (const result of view.search({ query: q })) {
+            // foliate tells the frame it draws round a match nothing but its boxes. They are
+            // in the one section the view holds; of a fixed-layout spread, where they may
+            // be on either page, the first counts for both.
+            const draw = this._textMarkColorRepository.buildLineDrawFnAtBoxes(
+                () => view.renderer.getContents()[0].doc,
+                OTHER_MATCH_COLOR,
+                Overlayer.outline,
+            );
+            for await (const result of view.search({ query: q, draw })) {
                 if (signal.aborted) {
                     return;
                 }
@@ -119,16 +132,12 @@ export class SearchService {
         // Revert the previous current match back to outline.
         if (this._currentCfi) {
             console.log('[SearchService] Reverting previous highlight, cfi:', this._currentCfi);
-            this._redrawSearchAnnotation(
-                view, this._currentCfi, Overlayer.outline,
-            );
+            this._redrawSearchAnnotation(view, this._currentCfi, false);
         }
 
         // Draw the new current match with a filled highlight.
         this._currentCfi = cfi;
-        const isHighlightDrawn = this._redrawSearchAnnotation(
-            view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
-        );
+        const isHighlightDrawn = this._redrawSearchAnnotation(view, cfi, true);
 
         // If the highlight failed (chapter not loaded yet), retry with
         // a short delay. The goto async operation typically completes
@@ -156,9 +165,7 @@ export class SearchService {
                 return;
             }
             console.log('[SearchService] retry attempt', attempt + 1);
-            const isHighlightDrawn = this._redrawSearchAnnotation(
-                view, cfi, Overlayer.highlight, CURRENT_MATCH_OPTIONS,
-            );
+            const isHighlightDrawn = this._redrawSearchAnnotation(view, cfi, true);
             if (isHighlightDrawn) {
                 this._searchHostRepository.sendPageMarksRepainted();
             } else if (attempt + 1 < maxAttempts) {
@@ -178,15 +185,10 @@ export class SearchService {
     }
 
     /**
-     * Remove and re-add a search annotation with the given draw function.
+     * Remove and re-add a search annotation, as the current match or as another.
      * Returns true if the annotation was drawn, false if content was not ready.
      */
-    private _redrawSearchAnnotation(
-        view: View,
-        cfi: string,
-        drawFn: OverlayerDrawFn,
-        options: Record<string, unknown> = {},
-    ): boolean {
+    private _redrawSearchAnnotation(view: View, cfi: string, isCurrent: boolean): boolean {
         const key = `${SEARCH_PREFIX}${cfi}`;
         const resolved = view.resolveNavigation(cfi);
         if (!resolved) {
@@ -209,10 +211,18 @@ export class SearchService {
         const { overlayer, doc } = content;
         overlayer.remove(key);
         const range = doc ? (anchor as (doc: Document) => Range)(doc) : anchor as Range;
-        overlayer.add(key, range, drawFn, options);
+        overlayer.add(key, range, this._buildMatchDrawFn(range, isCurrent));
         this._noteMarked(view, cfi);
         console.log('[SearchService] redraw SUCCESS, cfi:', cfi);
         return true;
+    }
+
+    /** Draws the match at [range]: filled when it's the current one, else framed. */
+    private _buildMatchDrawFn(range: Range, isCurrent: boolean): OverlayerDrawFn {
+        return isCurrent
+            ? this._textMarkColorRepository.buildFillDrawFn(range, CURRENT_MATCH_COLOR)
+            : this._textMarkColorRepository
+                .buildLineDrawFn(range, OTHER_MATCH_COLOR, Overlayer.outline);
     }
 
     private _noteMarked(view: View, cfi: string): void {
@@ -276,12 +286,10 @@ export class SearchService {
             const resolved = view.resolveNavigation(cfi);
             if (resolved?.index === index) {
                 const range = (resolved.anchor as (d: Document) => Range)(doc);
-                const isCurrent = cfi === this._currentCfi;
                 overlayer.add(
                     `${SEARCH_PREFIX}${cfi}`,
                     range,
-                    isCurrent ? Overlayer.highlight : Overlayer.outline,
-                    isCurrent ? CURRENT_MATCH_OPTIONS : {},
+                    this._buildMatchDrawFn(range, cfi === this._currentCfi),
                 );
             }
         }

@@ -173,6 +173,8 @@ declare module '@foliate/view.js' {
         matchCase?: boolean;
         matchDiacritics?: boolean;
         matchWholeWords?: boolean;
+        /** Draws a match on the overlay; an outline when left out. */
+        draw?: import('@foliate/overlayer.js').OverlayerDrawFn;
     }
 
     export interface SearchResult {

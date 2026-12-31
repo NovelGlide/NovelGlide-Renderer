@@ -10,6 +10,7 @@ import type { FoliateCfiRangeEntity } from '../../../../core/foliate/domain/enti
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { SHARED_TAPPED_CONTROL_SELECTOR } from '../../../../core/shared/domain/entities/SharedTappedControlSelector';
 import { TextMarkRangeEntity } from '../../../text-mark/domain/entities/TextMarkRangeEntity';
+import type { TextMarkColorRepository } from '../../../text-mark/domain/repositories/TextMarkColorRepository';
 import type { HighlightEntity } from '../../domain/entities/HighlightEntity';
 import { HighlightSelectionEntity } from '../../domain/entities/HighlightSelectionEntity';
 import { HighlightTapEntity } from '../../domain/entities/HighlightTapEntity';
@@ -17,10 +18,10 @@ import type { HighlightAnnotationListener } from '../../domain/repositories/High
 import type { HighlightDocumentRepository } from '../../domain/repositories/HighlightDocumentRepository';
 
 /**
- * Maps highlight style names to Overlayer draw functions.
+ * Maps the names of the highlight styles that are lines to Overlayer draw functions;
+ * any other is filled.
  */
-const STYLE_MAP: Record<string, OverlayerDrawFn> = {
-    highlight: Overlayer.highlight,
+const LINE_STYLE_MAP: Record<string, OverlayerDrawFn> = {
     underline: Overlayer.underline,
     squiggly: Overlayer.squiggly,
     strikethrough: Overlayer.strikethrough,
@@ -45,6 +46,7 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     constructor(
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _bookTextBlockDataSource: BookTextBlockDataSource,
+        private readonly _textMarkColorRepository: TextMarkColorRepository,
     ) {}
 
     listenAnnotations(view: View, listener: HighlightAnnotationListener): void {
@@ -127,21 +129,22 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
         // foliate draws a line along the text only when told which way it runs.
         const writingMode = doc?.defaultView?.getComputedStyle(doc.body).writingMode;
         const drawFn = writingMode !== undefined && data.style in SIDE_LINE_WIDTHS
-            ? this._buildLineDrawFn(view, data.style, range, writingMode)
-            : this._buildAreaDrawFn(data.style, range);
+            ? this._buildSideLineDrawFn(view, data, range, writingMode)
+            : this._buildAreaDrawFn(data, range);
         draw(drawFn, { color: data.color, writingMode });
     }
 
     /**
-     * Draws [style] over the boxes of [range]. Not the boxes foliate hands
+     * Draws [highlight] over the boxes of [range]. Not the boxes foliate hands
      * over: those cover the formulas too. foliate draws again after a
      * re-layout, and the range still leads there.
      */
-    private _buildAreaDrawFn(style: string, range: Range): OverlayerDrawFn {
-        return (_, options) => (STYLE_MAP[style] ?? Overlayer.highlight)(
-            this._findHighlightableRects(range),
-            options,
-        );
+    private _buildAreaDrawFn({ style, color }: HighlightEntity, range: Range): OverlayerDrawFn {
+        const findBoxes = this._findHighlightableRects.bind(this);
+        return style in LINE_STYLE_MAP
+            ? this._textMarkColorRepository
+                .buildLineDrawFn(range, color, LINE_STYLE_MAP[style], findBoxes)
+            : this._textMarkColorRepository.buildFillDrawFn(range, color, findBoxes);
     }
 
     /**
@@ -182,28 +185,30 @@ export class HighlightDocumentRepositoryImpl implements HighlightDocumentReposit
     }
 
     /**
-     * Draws the line [style] along the text of [range]. A reading the book
+     * Draws the line of [highlight] along the text of [range]. A reading the book
      * writes over its text takes no line: it would run between the two. Reads
      * the boxes of the text itself on each draw, as the ones foliate hands
      * over hold the readings' too and don't tell the font size.
      */
-    private _buildLineDrawFn(
+    private _buildSideLineDrawFn(
         view: View,
-        style: string,
+        { style, color }: HighlightEntity,
         range: Range,
         writingMode: string,
     ): OverlayerDrawFn {
         const { lang } = range.startContainer.ownerDocument!.documentElement;
         const isVertical = writingMode.startsWith('vertical');
         const isVerticalChinese = isVertical && this._isChinese(view, lang);
-        return (_, options) => STYLE_MAP[style](
-            this._listTextNodes(range).flatMap((node) => {
-                const boxes = Array.from(this._buildRangeWithin(node, range).getClientRects());
+        return this._textMarkColorRepository.buildLineDrawFn(
+            range,
+            color,
+            LINE_STYLE_MAP[style],
+            (stretch) => this._listTextNodes(stretch).flatMap((node) => {
+                const boxes = Array.from(this._buildRangeWithin(node, stretch).getClientRects());
                 return isVertical
                     ? this._buildSideLineBoxes(boxes, style, node, isVerticalChinese)
                     : boxes;
             }),
-            options,
         );
     }
 

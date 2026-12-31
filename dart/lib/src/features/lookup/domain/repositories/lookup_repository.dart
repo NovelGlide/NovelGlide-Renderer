@@ -4,7 +4,8 @@ import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_
 /// Tells of the word the reader taps to look up, and highlights it.
 abstract class LookupRepository {
   /// Fill color (ARGB) for the transient tap-to-lookup selection highlight;
-  /// drawn at the overlayer's pale opacity so it reads as「選取中」.
+  /// drawn as a pale fill under the word, by what is behind it, so it reads as
+  /// 「選取中」.
   set lookupHighlightColor(int argb);
 
   /// Sets how far the highlight of the word tapped at [cfi] reaches

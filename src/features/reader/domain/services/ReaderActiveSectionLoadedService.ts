@@ -21,8 +21,7 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
     ) {}
 
     onActiveSectionLoaded(doc: Document, index: number): void {
-        // Every loaded document takes the text colour judged from the
-        // section now in view.
+        // A size dragged in another section may not have reached this one yet.
         this._textStyleService.applyStyleToLoadedDocuments();
         this._textStyleService.tellMinLineHeightScale();
         this._bookOpenService.reportChapterLoadFailure(index);

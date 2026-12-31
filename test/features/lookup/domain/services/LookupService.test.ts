@@ -66,6 +66,8 @@ import { buildLoneZhWord } from '../../../../support/ReadingAidWords';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
 import { firePointer } from '../../../../support/FirePointer';
+import { TextMarkColorRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkColorRepositoryImpl';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -79,7 +81,7 @@ const findWord = readingAid.findWord;
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder(), buildTextMarkColorRepository());
 }
 
 /** A Chinese word of [surface] the reading aid finds at [start], with the readings of its characters. */
@@ -759,7 +761,6 @@ describe('LookupService', () => {
                 'lookup-highlight',
                 expect.anything(),
                 expect.any(Function),
-                expect.objectContaining({ color: expect.any(String) }),
             );
         });
 
@@ -1337,6 +1338,7 @@ describe('LookupService: an English word', () => {
             buildLookupDocumentRepository(),
             options.finder ?? new LookupEnglishWordFinder(),
             new LookupSentenceFinder(),
+            buildTextMarkColorRepository(),
         );
         invokeHandlers(service, doc);
         await settleLookupAsync();
@@ -1858,6 +1860,7 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
     });
 
     it('the colour Flutter sets for the lookup highlight is the colour the tapped word is drawn in', async () => {
+        const buildFillDrawFn = jest.spyOn(TextMarkColorRepositoryImpl.prototype, 'buildFillDrawFn');
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const service = buildLookupService(foliateReaderRepository);
         const doc = document.implementation.createHTMLDocument('test');
@@ -1871,12 +1874,9 @@ describe('LookupService: what a tap does at the edge of what it can read', () =>
         invokeHandlers(service, doc);
         await new Promise<void>((r) => setTimeout(r, 0));
 
-        expect(add).toHaveBeenCalledWith(
-            'lookup-highlight',
-            expect.anything(),
-            expect.any(Function),
-            { color: 'rgb(1, 2, 3)' },
-        );
+        const [, range, draw] = add.mock.lastCall!;
+        expect(buildFillDrawFn).toHaveBeenLastCalledWith(range, 'rgb(1, 2, 3)', expect.any(Function));
+        expect(draw).toBe(buildFillDrawFn.mock.results[0].value);
     });
 });
 
@@ -1905,6 +1905,7 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
     }
 
     it('a tap before Flutter sets a colour draws the highlight in the neutral grey', async () => {
+        const buildFillDrawFn = jest.spyOn(TextMarkColorRepositoryImpl.prototype, 'buildFillDrawFn');
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const { doc } = buildTappableDoc('漢', 0);
         const { content, add } = new OverlayedContent(doc);
@@ -1914,12 +1915,9 @@ describe('LookupService: the start state, the tap slop, the range and the clean-
         invokeHandlers(service, doc);
         await settleAsync();
 
-        expect(add).toHaveBeenCalledWith(
-            'lookup-highlight',
-            expect.anything(),
-            expect.any(Function),
-            { color: 'rgb(127, 127, 127)' },
-        );
+        const [, range, draw] = add.mock.lastCall!;
+        expect(buildFillDrawFn).toHaveBeenLastCalledWith(range, 'rgb(127, 127, 127)', expect.any(Function));
+        expect(draw).toBe(buildFillDrawFn.mock.results[0].value);
     });
 
     it('a pointerup that no pointerdown came before is looked up, not read as the closing of a popover', async () => {
@@ -2324,7 +2322,8 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
         );
 
         expect(listDrawnLengths(call)).toEqual([2, 1]);
-        expect(drawHighlight(call).getAttribute('fill')).toBe('rgb(127, 127, 127)');
+        // The neutral grey at its usual strength, over the white page.
+        expect(drawHighlight(call).getAttribute('fill')).toBe('rgb(216.60, 216.60, 216.60)');
     });
 
     /** 寒 and the words beside it. */
@@ -2518,6 +2517,7 @@ class PressableText {
             buildLookupDocumentRepository(),
             finder,
             new LookupSentenceFinder(),
+            buildTextMarkColorRepository(),
         );
     }
 

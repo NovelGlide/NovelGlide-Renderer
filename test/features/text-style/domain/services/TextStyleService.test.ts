@@ -1,5 +1,8 @@
+import { BookTextBackdropDataSource } from '@src/core/book-text/data/data_sources/BookTextBackdropDataSource';
+import { SharedCssColorEntity } from '@src/core/shared/domain/entities/SharedCssColorEntity';
 import { TextStyleBookCssDataSource } from '@src/features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
+
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -47,7 +50,7 @@ describe('TextStyleService', () => {
         const channel = new FakeFlutterChannelDataSource();
 
         new TextStyleService(
-            new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()),
+            new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()),
             new TextStyleHostRepositoryImpl(channel),
             page.graph.foliateReaderRepository,
             page.graph.readingAidService,
@@ -189,7 +192,7 @@ describe('TextStyleService', () => {
     it('a document whose frame is already gone keeps the readings in place', () => {
         const doc = document.implementation.createHTMLDocument();
 
-        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()).writeRubyOffset(doc);
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()).writeRubyOffset(doc);
 
         expect(readRootVariable(doc, '--reader-ruby-offset')).toBe('0px');
         expect(doc.documentElement.classList.contains('reader-ruby-offset')).toBe(false);
@@ -207,6 +210,151 @@ describe('TextStyleService', () => {
         page.graph.flutter.sendSetFontSize(21);
 
         expect(colorsAtRedraw).toEqual([FONT_COLOR]);
+    });
+
+    describe('the colours of the texts', () => {
+        /** The colour each text of [doc] is shown in: that of its one group. */
+        function readTextColor(doc: Document): string {
+            return readRootVariable(doc, '--reader-text-color-0');
+        }
+
+        /** Has every document hold one group of texts, shown in [chooseColor]'s answer. */
+        function stubTextColors(chooseColor: (...colors: (string | undefined)[]) => string): jest.SpyInstance {
+            return jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'groupTextColors').mockImplementation(() => [{
+                chooseColor: (fontColor: SharedCssColorEntity, pageColor: SharedCssColorEntity | null) => (
+                    new SharedCssColorEntity(chooseColor(fontColor.value, pageColor?.value))
+                ),
+            } as never]);
+        }
+
+        beforeEach(async () => {
+            await page.graph.flutter.sendMainAsync({});
+        });
+
+        it('go by the reader\'s text and page of now, in every reflowed document, with the readings', () => {
+            stubTextColors((fontColor, pageColor) => `${fontColor} on ${pageColor}`);
+            const [doc, neighbour] = [page.createSectionDocument(), page.createSectionDocument()];
+            page.loadSectionIn(page.views[1], doc);
+            page.loadSectionIn(page.views[1], neighbour);
+            reportLoadedDocuments([doc, neighbour]);
+            const recolorReadings = jest.spyOn(page.graph.readingAidService, 'recolorReadings');
+            expect(readTextColor(doc)).toBe('unset on undefined');
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+            expect([doc, neighbour].map(readTextColor)).toEqual([`${FONT_COLOR} on undefined`, `${FONT_COLOR} on undefined`]);
+            expect(recolorReadings).toHaveBeenCalledTimes(1);
+
+            page.graph.flutter.sendSetPageColor('rgb(18, 18, 18)');
+            expect([doc, neighbour].map(readTextColor))
+                .toEqual([`${FONT_COLOR} on rgb(18, 18, 18)`, `${FONT_COLOR} on rgb(18, 18, 18)`]);
+            expect(recolorReadings).toHaveBeenCalledTimes(2);
+        });
+
+        it('pictures read since hold for the colours that come after', async () => {
+            let hasRead = false;
+            jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'finishBackdropsAsync').mockResolvedValue(true);
+            jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'groupTextColors').mockImplementation(() => {
+                const isOverPicture = hasRead;
+                hasRead = true;
+                return [{
+                    chooseColor: (fontColor: SharedCssColorEntity) => (
+                        new SharedCssColorEntity(`${fontColor.value}, ${isOverPicture ? 'the picture' : 'nothing'}`)
+                    ),
+                } as never];
+            });
+            const doc = page.createSectionDocument();
+            page.loadSectionIn(page.views[1], doc);
+            reportLoadedDocuments([doc]);
+            await jest.advanceTimersByTimeAsync(0);
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(readTextColor(doc)).toBe(`${FONT_COLOR}, the picture`);
+        });
+
+        it('a page laid out as one takes none, nor the reader\'s own', () => {
+            const doc = page.createSectionDocument();
+            reportLoadedDocuments([doc]);
+            jest.spyOn(page.graph.foliateReaderRepository, 'isFixedLayoutDocument').mockReturnValue(true);
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(doc.documentElement.style.cssText).toBe('');
+        });
+
+        it('a document whose load was not told of takes none, without error', () => {
+            const doc = page.createSectionDocument();
+            reportLoadedDocuments([doc]);
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(readTextColor(doc)).toBe('');
+        });
+
+        it('are read as a document loads, and not again on a colour', () => {
+            const groupTextColors = stubTextColors((fontColor) => fontColor!);
+            const doc = page.createSectionDocument();
+            page.loadSectionIn(page.views[1], doc);
+            reportLoadedDocuments([doc]);
+            groupTextColors.mockClear();
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+            page.graph.flutter.sendSetPageColor('rgb(18, 18, 18)');
+
+            expect(groupTextColors).not.toHaveBeenCalled();
+        });
+
+        it.each([[true, 'rgb(2, 2, 2)', 1], [false, 'rgb(1, 1, 1)', 0]])(
+            'pictures read since: %s; the texts are judged again and the marks and readings drawn again if so',
+            async (hasPictures, expected, times) => {
+                let color = 'rgb(1, 1, 1)';
+                stubTextColors(() => color);
+                let finishReading: (hadPictures: boolean) => void = () => undefined;
+                jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'finishBackdropsAsync')
+                    .mockReturnValue(new Promise((resolve) => { finishReading = resolve; }));
+                const redrawMarks = jest.spyOn(page.graph.textMarkService, 'redrawMarksInDocument');
+                const recolorReadings = jest.spyOn(page.graph.readingAidService, 'recolorReadings');
+                const doc = page.createSectionDocument();
+                page.loadSectionIn(page.views[1], doc);
+                expect(readTextColor(doc)).toBe('rgb(1, 1, 1)');
+                redrawMarks.mockClear();
+                recolorReadings.mockClear();
+
+                color = 'rgb(2, 2, 2)';
+                finishReading(hasPictures);
+                await jest.advanceTimersByTimeAsync(0);
+
+                expect(readTextColor(doc)).toBe(expected);
+                expect(recolorReadings).toHaveBeenCalledTimes(times);
+                expect(redrawMarks.mock.calls).toEqual(hasPictures ? [[doc]] : []);
+            },
+        );
+
+        it('a page laid out as one keeps its colours once its pictures are read: only its marks are drawn again', async () => {
+            const doc = page.createSectionDocument();
+            jest.spyOn(page.graph.foliateReaderRepository, 'isFixedLayoutDocument').mockReturnValue(true);
+            jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'finishBackdropsAsync').mockResolvedValue(true);
+            const redrawMarks = jest.spyOn(page.graph.textMarkService, 'redrawMarksInDocument');
+            const recolorReadings = jest.spyOn(page.graph.readingAidService, 'recolorReadings');
+
+            page.graph.textStyleService.applyStyleOnLoad(doc);
+            await jest.advanceTimersByTimeAsync(0);
+
+            expect(redrawMarks.mock.calls).toEqual([[doc]]);
+            expect(recolorReadings).not.toHaveBeenCalled();
+            expect(doc.documentElement.style.cssText).toBe('');
+        });
+
+        it('a failure to read the pictures is reported', async () => {
+            const error = new Error('no canvas');
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            jest.spyOn(TextStyleDocumentRepositoryImpl.prototype, 'finishBackdropsAsync').mockReturnValue(Promise.reject(error));
+
+            page.graph.textStyleService.applyStyleOnLoad(page.createSectionDocument());
+            await jest.advanceTimersByTimeAsync(0);
+
+            expect(consoleError).toHaveBeenCalledWith(error);
+        });
     });
 
     it('a document that loads after a change takes the reader\'s values before its first layout', async () => {
@@ -430,21 +578,6 @@ describe('TextStyleService', () => {
 
         expect(readRootVariable(doc, '--reader-font-size')).toBe('');
         expect(page.listSentOf('layoutSettled')).toHaveLength(0);
-    });
-
-    it('a section in view with a background of its own keeps its own text colour', async () => {
-        await page.graph.flutter.sendMainAsync({});
-        const inView = page.createSectionDocument();
-        const style = inView.createElement('style');
-        style.textContent = 'body { background-color: rgb(250, 240, 230); background-image: none; }';
-        inView.head.appendChild(style);
-        page.loadSectionInView(inView);
-        const other = page.createSectionDocument();
-        reportLoadedDocuments([inView, other]);
-
-        page.graph.flutter.sendSetFontColor(FONT_COLOR);
-
-        expect([inView, other].map((doc) => readRootVariable(doc, '--reader-font-color'))).toEqual(['inherit', 'inherit']);
     });
 
     it('a section in view with no window takes the reader\'s font colour, without error', async () => {
