@@ -558,3 +558,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     which opens the content as a finger's does, so a click right after a tap on the
     same content is dropped. The badges come after the section's text for a screen
     reader, as they stand outside its document.
+56. **What stands off-screen to the right can be scrolled into view.**
+    `overflow: hidden` keeps the reader from scrolling `#app`, not the browser: it
+    scrolls to what a screen reader or the Tab key moves to. A view at
+    `translateX(100%)` is room to scroll to, and all of them stood in the same
+    place, so the page showed two sections over each other until the book was opened
+    again. Nothing can be scrolled to on the left of a left-to-right page, so every
+    view out of viewport stands at `translateX(-100%)`. `overflow: clip` would do
+    too, but WebKit has it only from iOS 16. Every view but the one in viewport is
+    also `inert`, so its text is no stop for a screen reader or the Tab key. WebKit
+    has that from iOS 15.5; before it only the place helps.

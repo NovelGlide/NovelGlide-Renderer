@@ -32,26 +32,29 @@ foliate-view
   top: 0
   left: 0
 
+// Every view out of viewport stands to the left, the next section's too: what
+// stands to the right is room `#app` can be scrolled to, although it hides its
+// overflow, and nothing scrolls it back (gotcha #56).
 foliate-view[data-slot="prev"]
   transform: translateX(-100%)
 
 foliate-view[data-slot="next"]
-  transform: translateX(100%)
+  transform: translateX(-100%)
 
 // Moved off-screen only: hiding it would hide its text from the reads that
 // judge what is shown by its computed style.
 foliate-view[data-slot="temporary"]
-  transform: translateX(100%)
+  transform: translateX(-100%)
 
 // Off-screen, not hidden, for the same reason as a temporary view: the reads
 // of a voice's section judge what is shown by its computed style.
 foliate-view[data-slot="voice"]
-  transform: translateX(100%)
+  transform: translateX(-100%)
 
 // A second layout of the section in viewport, off-screen until one of its
 // pages is raised to be photographed.
 foliate-view[data-slot="preloaded-page"]
-  transform: translateX(100%)
+  transform: translateX(-100%)
 
 // The page being photographed, in viewport over the reader's own. The page is
 // transparent, so the reader's own is not drawn meanwhile; it still takes the

@@ -995,8 +995,28 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
 
             // Hidden text is not read: the reads judge what is shown by its computed style.
             expect(voice).toEqual(findSassDeclarations(sass, 'foliate-view[data-slot="next"]'));
-            expect(voice).toEqual(['transform: translateX(100%)']);
+            expect(voice).toEqual(['transform: translateX(-100%)']);
             expect(voice.filter((declaration) => /^(display|visibility)\s*:/.test(declaration))).toEqual([]);
+        });
+
+        it('no view out of viewport stands to the right, where the browser could scroll to it (gotcha #56)', () => {
+            const sass = fs.readFileSync(path.join(__dirname, '../../../../../src/sass/main.sass'), 'utf8');
+
+            for (const role of Object.values(FoliateSlotRoleEnum)) {
+                if (role !== FoliateSlotRoleEnum.Active) {
+                    expect(findSassDeclarations(sass, `foliate-view[data-slot="${role}"]`))
+                        .toEqual(['transform: translateX(-100%)']);
+                }
+            }
+        });
+
+        it('a view kept for the voice is inert', async () => {
+            await openFarFromVoiceAsync();
+            await readFirstLineAsync(4);
+
+            const [kept] = findVoiceViews();
+
+            expect(kept.hasAttribute('inert')).toBe(true);
         });
 
         // ── the view in viewport comes to hold the voice's section ──

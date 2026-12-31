@@ -4,17 +4,19 @@
  *
  *   data-slot="active" — transform: none (in viewport)
  *   data-slot="prev"   — transform: translateX(-100%) (off-screen left)
- *   data-slot="next"   — transform: translateX(100%)  (off-screen right)
- *   data-slot="temporary" — transform: translateX(100%) (off-screen right):
+ *   data-slot="next"   — transform: translateX(-100%) (off-screen left)
+ *   data-slot="temporary" — transform: translateX(-100%) (off-screen left):
  *                         a view laid out for one read and let go after it,
  *                         never one of the three slots
- *   data-slot="voice"  — transform: translateX(100%) (off-screen right):
+ *   data-slot="voice"  — transform: translateX(-100%) (off-screen left):
  *                         a view kept laid out for the section a read-aloud
  *                         voice reads, or the one after it, while none of
  *                         the three slots holds that section
- *   data-slot="preloaded-page" — transform: translateX(100%) (off-screen right):
+ *   data-slot="preloaded-page" — transform: translateX(-100%) (off-screen left):
  *                         a second layout of the section in viewport, whose
  *                         other pages are raised from it to be photographed
+ *
+ * All stand to the left, never the right (gotcha #56).
  *
  * The role is independent of `state`: a slot's role describes its physical
  * position; `state` describes whether it's loading, ready, or active.

@@ -115,6 +115,42 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
         jest.mocked(window.requestAnimationFrame).mockRestore?.();
     });
 
+    // What is inert is no stop for a screen reader or the Tab key (gotcha #56).
+    describe('only the view in viewport is not inert', () => {
+        function listNotInertViews(): Element[] {
+            return [...container.querySelectorAll('[data-slot]:not([inert])')];
+        }
+
+        it('with both neighbours and a second layout beside it', async () => {
+            await openAtAsync(4, 2);
+            await coordinator.waitForPreloadedPageSlotAsync(1);
+
+            expect(container.querySelectorAll('[data-slot]')).toHaveLength(4);
+            expect(listNotInertViews()).toEqual([findSlotView(FoliateSlotRoleEnum.Active)]);
+        });
+
+        it('while another page is raised over it', async () => {
+            await openAtAsync(4, 2);
+
+            await raiseAsync(1);
+
+            expect(listNotInertViews()).toEqual([findSlotView(FoliateSlotRoleEnum.Active)]);
+        });
+
+        it.each([
+            { section: 5, role: FoliateSlotRoleEnum.Next },
+            { section: 3, role: FoliateSlotRoleEnum.Prev },
+        ])('after the $role view has come into viewport', async ({ section, role }) => {
+            await openAtAsync(4, 2);
+            const neighbour = findSlotView(role);
+
+            await coordinator.swapToSectionAsync(section, () => 0);
+
+            expect(coordinator.activeView).toBe(neighbour);
+            expect(listNotInertViews()).toEqual([neighbour]);
+        });
+    });
+
     describe('raising a page', () => {
         it.each([
             { page: 1, pageOffset: 3, expected: 4 },
