@@ -762,6 +762,7 @@ export class FoliatePreloadDataSource {
         const oldActive = this._activeSlot;
         const newIndex = newActive.sectionIndex;
         const isTurnBack = newActive === this._prevSlot;
+        const hadFocus = this._listDocuments(oldActive.view).some((doc) => doc.hasFocus());
         const swappedOut = new FoliatePreloadSlotEntity(
             oldActive.view,
             FoliateSlotStateEnum.Ready,
@@ -803,6 +804,10 @@ export class FoliatePreloadDataSource {
             }
         }
 
+        // As foliate does when it shows another section itself: the focus left
+        // in the view swapped out would take the Tab key through its links.
+        if (hadFocus) this._listDocuments(newActive.view)[0]?.defaultView?.focus();
+
         // Promote the new active: replay a synthetic `load` for each of its
         // documents (so FoliateReaderRepositoryImpl's active-filtered listeners fire) and
         // its position as a `relocate`, which delivers the setState. The new
@@ -823,6 +828,10 @@ export class FoliatePreloadDataSource {
                 console.warn('[Preload] post-swap next spawn failed', e);
             });
         }
+    }
+
+    private _listDocuments(view: View): Document[] {
+        return view.renderer.getContents().map(({ doc }) => doc);
     }
 
     private _findReadySlot(

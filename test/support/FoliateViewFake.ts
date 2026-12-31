@@ -134,6 +134,7 @@ function findSectionDocumentOf(frame: HTMLElement, layout: FoliateBookLayout, in
         }
     }
     Object.defineProperty(doc, 'defaultView', {
+        configurable: true,
         value: new Proxy(childWindow, new SectionWindowProxyHandler(buildSectionWindowOverrides(frame, layout))),
     });
     appendPages(doc, layout, index);

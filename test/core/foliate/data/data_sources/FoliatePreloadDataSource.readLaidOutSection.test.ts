@@ -6,9 +6,9 @@ import { FoliateSectionHrefDataSource } from '@src/core/foliate/data/data_source
 // temporary off-screen view laid out for the read and let go after it.
 
 import * as fs from 'fs';
-import * as path from 'path';
 import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
+import { resolveRepoPath } from '../../../../support/RepoPath';
 import { FoliateSlotRoleEnum } from '@src/core/foliate/domain/entities/FoliateSlotRoleEnum';
 import { FoliateSlotStateEnum } from '@src/core/foliate/domain/entities/FoliateSlotStateEnum';
 import {
@@ -392,7 +392,7 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             const [temporary] = listTemporaryViews();
             expect(temporary.close).toHaveBeenCalledTimes(1);
             expect(temporary.isConnected).toBe(false);
-            const sass = fs.readFileSync(path.join(__dirname, '../../../../../src/sass/main.sass'), 'utf8');
+            const sass = fs.readFileSync(resolveRepoPath('src/sass/main.sass'), 'utf8');
             expect(sass).toContain(`foliate-view[data-slot="${seen[0].role}"]`);
         });
 
@@ -975,36 +975,28 @@ describe('FoliatePreloadDataSource.readLaidOutSectionAsync', () => {
             expect(findVoiceViews()).toEqual([]);
         });
 
-        /** The declarations of the sass rule [selector], one per indented line under it. */
-        function findSassDeclarations(sass: string, selector: string): Array<string> {
-            const lines = sass.split('\n');
-            const start = lines.indexOf(selector);
-            expect(start).toBeGreaterThanOrEqual(0);
-            const declarations: Array<string> = [];
-            for (const line of lines.slice(start + 1)) {
-                if (!/^\s+\S/.test(line)) break;
-                declarations.push(line.trim());
-            }
-            return declarations;
+        /** The declarations the page's stylesheet, compiled, gives [selector], which has no quotes. */
+        function findDeclarations(selector: string): Array<string> {
+            const css = (require('@src/sass/main.sass') as string).replaceAll('"', '');
+            return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+                .filter(([, selectors]) => selectors.split(',').some((listed) => listed.trim() === selector))
+                .flatMap(([, , body]) => body.split(';').map((declaration) => declaration.trim()))
+                .filter((declaration) => declaration !== '');
         }
 
         it('a view kept for the voice is in the page off-screen, laid out as the next slot is', () => {
-            const sass = fs.readFileSync(path.join(__dirname, '../../../../../src/sass/main.sass'), 'utf8');
-
-            const voice = findSassDeclarations(sass, `foliate-view[data-slot="${VOICE_SLOT_ROLE}"]`);
+            const voice = findDeclarations(`foliate-view[data-slot=${VOICE_SLOT_ROLE}]`);
 
             // Hidden text is not read: the reads judge what is shown by its computed style.
-            expect(voice).toEqual(findSassDeclarations(sass, 'foliate-view[data-slot="next"]'));
+            expect(voice).toEqual(findDeclarations('foliate-view[data-slot=next]'));
             expect(voice).toEqual(['transform: translateX(-100%)']);
             expect(voice.filter((declaration) => /^(display|visibility)\s*:/.test(declaration))).toEqual([]);
         });
 
         it('no view out of viewport stands to the right, where the browser could scroll to it (gotcha #56)', () => {
-            const sass = fs.readFileSync(path.join(__dirname, '../../../../../src/sass/main.sass'), 'utf8');
-
             for (const role of Object.values(FoliateSlotRoleEnum)) {
                 if (role !== FoliateSlotRoleEnum.Active) {
-                    expect(findSassDeclarations(sass, `foliate-view[data-slot="${role}"]`))
+                    expect(findDeclarations(`foliate-view[data-slot=${role}]`))
                         .toEqual(['transform: translateX(-100%)']);
                 }
             }

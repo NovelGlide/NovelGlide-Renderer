@@ -16,10 +16,10 @@
  *                         a second layout of the section in viewport, whose
  *                         other pages are raised from it to be photographed
  *
- * All stand to the left, never the right (gotcha #56).
+ * All but `active` stand to the left, never the right (gotcha #56).
  *
- * The role is independent of `state`: a slot's role describes its physical
- * position; `state` describes whether it's loading, ready, or active.
+ * The role is independent of `state`: a slot's role says what the view is
+ * kept for; `state` describes whether it's loading, ready, or active.
  */
 export enum FoliateSlotRoleEnum {
     Active = 'active',

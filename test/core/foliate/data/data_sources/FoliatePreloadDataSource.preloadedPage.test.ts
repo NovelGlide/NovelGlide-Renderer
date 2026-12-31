@@ -151,6 +151,30 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
         });
     });
 
+    describe('the focus, once another section has come into viewport', () => {
+        /** Stands in for the focus of the section document of [role]'s view. */
+        function spyOnFocus(role: FoliateSlotRoleEnum, hasFocus: boolean): jest.Mock {
+            const [{ doc }] = findSlotView(role)!.renderer!.getContents();
+            const focus = jest.fn();
+            jest.spyOn(doc, 'hasFocus').mockReturnValue(hasFocus);
+            Object.defineProperty(doc, 'defaultView', { value: { focus } });
+            return focus;
+        }
+
+        it.each([
+            { hasFocus: true, expected: 1 },
+            { hasFocus: false, expected: 0 },
+        ])('goes with it only from the page it was in (focused: $hasFocus)', async ({ hasFocus, expected }) => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, hasFocus);
+            const focusNext = spyOnFocus(FoliateSlotRoleEnum.Next, false);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(focusNext).toHaveBeenCalledTimes(expected);
+        });
+    });
+
     describe('raising a page', () => {
         it.each([
             { page: 1, pageOffset: 3, expected: 4 },
