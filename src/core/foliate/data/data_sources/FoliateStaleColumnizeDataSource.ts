@@ -27,6 +27,9 @@ import type { View } from '@foliate/view.js';
  *
  * ── TO REMOVE (when foliate fixes width-settle columnize) ──
  *   (delete this file LAST — step 2 reads the fallback from a method still in it.)
+ *   0. Move `recolumnizeIfResized` and its tests to a data source of their own,
+ *      registered in `app/AppContainer.ts`, and have FoliateReaderRepositoryImpl
+ *      ask that one: it is gotcha #54's, a page turn's, and has to stay.
  *   1. FoliateReaderRepositoryImpl._onRelocate — delete the `[gotcha-23]` recolumnizeActiveIfStale
  * line.
  *   2. FoliatePreloadDataSource._dispatchSyntheticActiveEvents — replace the `[gotcha-23]`
@@ -102,6 +105,36 @@ export class FoliateStaleColumnizeDataSource {
         if (Math.abs(stride - renderer.size) > 2) {
             renderer.render();
         }
+    }
+
+    /**
+     * Re-columnizes the section [renderer] holds when its container has had
+     * another width or height since the section was laid out, and tells whether
+     * it did: asked before a page turn, which measures the old layout with the
+     * new page size when it comes between a rotation and foliate's own
+     * re-layout (gotcha #54, not #23: it stays when the rest of this file goes).
+     *
+     * A container that was 0 wide or high and is back at its size has lost its
+     * scroll offset, and stands on the virtual page 0 before the section.
+     */
+    recolumnizeIfResized(renderer: Paginator): boolean {
+        const container = renderer.shadowRoot?.getElementById('container');
+        const root = renderer.getContents()[0]?.doc?.documentElement;
+        if (!container || !root) {
+            return false;
+        }
+        // foliate's `columnize()` and `expand()` write both on the root.
+        const { width, height } = container.getBoundingClientRect();
+        const isStale = renderer.page < 1
+            || Math.abs(parseFloat(root.style.width) - width) > 2
+            || Math.abs(parseFloat(root.style.height) - height) > 2;
+        if (isStale) {
+            // The first layout measures the text before it writes the page's
+            // length on the root, so its page count is that of the old size.
+            renderer.render();
+            renderer.render();
+        }
+        return isStale;
     }
 
     /**

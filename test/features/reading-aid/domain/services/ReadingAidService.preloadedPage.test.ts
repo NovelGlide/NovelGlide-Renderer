@@ -119,6 +119,26 @@ describe('ReadingAidService — a page near the one in view', () => {
         expect(preloadedPage.overlayer.add).not.toHaveBeenCalled();
     });
 
+    it('once a re-layout settles its readings are drawn afresh when asked for, and those of the page in view stay', async () => {
+        preloadedPage = new FakeView(layOut('<p>看字</p>').doc);
+        const shown = new FakeView(layOut('<p>好</p>').doc);
+        const reader = new FakeReader(shown);
+        reader.getAllLoadedContents.mockReturnValue([shown, preloadedPage].flatMap((view) => view.renderer.getContents()));
+        service = buildReadingAidService(reader as never, channel as never);
+        turnAidOn();
+        await service.annotatePreloadedPageAsync(preloadedPage as never);
+        const drawnShown = shown.overlayer.add.mock.calls.length;
+        expect(drawnShown).toBeGreaterThan(0);
+        preloadedPage.overlayer.add.mockClear();
+
+        service.handleLayoutSettled();
+        service.redrawActivePage();
+        await service.annotatePreloadedPageAsync(preloadedPage as never);
+
+        expect(preloadedPage.overlayer.add).toHaveBeenCalled();
+        expect(shown.overlayer.add).toHaveBeenCalledTimes(drawnShown);
+    });
+
     it.each([
         { writingMode: 'vertical-rl', reserve: '0.6em', reservesAtRedraw: ['0.6em'] },
         { writingMode: 'horizontal-tb', reserve: '', reservesAtRedraw: [] },

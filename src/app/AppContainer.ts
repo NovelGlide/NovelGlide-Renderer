@@ -6,6 +6,7 @@ import { FootnoteHandler } from '@foliate/footnotes.js';
 import { ReadingAidDocumentRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { TextStyleBookCssDataSource } from '../features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
@@ -19,6 +20,7 @@ import { FlutterLogDataSource } from '../core/flutter/data/data_sources/FlutterL
 import { FoliateReaderRepositoryImpl } from '../core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { FoliateBlobDataSource } from '../core/foliate/data/data_sources/FoliateBlobDataSource';
 import { FoliateTrailingBlankPageDataSource } from '../core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
+import { FoliatePictureLimitDataSource } from '../core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
@@ -89,6 +91,15 @@ import { TextMarkOutlineDrawDataSource } from '../features/text-mark/data/data_s
 import { TextMarkTextBoxDataSource } from '../features/text-mark/data/data_sources/TextMarkTextBoxDataSource';
 import { TextStyleService } from '../features/text-style/domain/services/TextStyleService';
 import { TextStyleHostRepositoryImpl } from '../features/text-style/data/repositories/TextStyleHostRepositoryImpl';
+import { WideContentShrinkService } from '../features/wide-content/domain/services/WideContentShrinkService';
+import { WideContentTapService } from '../features/wide-content/domain/services/WideContentTapService';
+import { WideContentDocumentRepositoryImpl } from '../features/wide-content/data/repositories/WideContentDocumentRepositoryImpl';
+import { WideContentBadgeDataSource } from '../features/wide-content/data/data_sources/WideContentBadgeDataSource';
+import { WideContentFormulaDataSource } from '../features/wide-content/data/data_sources/WideContentFormulaDataSource';
+import { WideContentHostRepositoryImpl } from '../features/wide-content/data/repositories/WideContentHostRepositoryImpl';
+import { WideContentLayoutDataSource } from '../features/wide-content/data/data_sources/WideContentLayoutDataSource';
+import { WideContentMarkupDataSource } from '../features/wide-content/data/data_sources/WideContentMarkupDataSource';
+import { WideContentStyleDataSource } from '../features/wide-content/data/data_sources/WideContentStyleDataSource';
 
 /** Every part of the page the container builds, by the class name in lowerCamelCase. */
 export interface AppCradle {
@@ -96,6 +107,7 @@ export interface AppCradle {
     readonly flutterLogDataSource: FlutterLogDataSource;
     readonly foliateReaderRepository: FoliateReaderRepositoryImpl;
     readonly foliateStaleColumnizeDataSource: FoliateStaleColumnizeDataSource;
+    readonly foliatePictureLimitDataSource: FoliatePictureLimitDataSource;
     readonly foliateBlobDataSource: FoliateBlobDataSource;
     readonly foliateTrailingBlankPageDataSource: FoliateTrailingBlankPageDataSource;
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
@@ -117,6 +129,7 @@ export interface AppCradle {
     readonly textStyleService: TextStyleService;
     readonly textStyleHostRepository: TextStyleHostRepositoryImpl;
     readonly textStyleDocumentRepository: TextStyleDocumentRepositoryImpl;
+    readonly textStyleBookCssDataSource: TextStyleBookCssDataSource;
     readonly columnLayoutService: ColumnLayoutService;
     readonly columnLayoutHostRepository: ColumnLayoutHostRepositoryImpl;
     readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
@@ -172,6 +185,15 @@ export interface AppCradle {
     readonly textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource;
     readonly textMarkOutlineDrawDataSource: TextMarkOutlineDrawDataSource;
     readonly textMarkTextBoxDataSource: TextMarkTextBoxDataSource;
+    readonly wideContentShrinkService: WideContentShrinkService;
+    readonly wideContentTapService: WideContentTapService;
+    readonly wideContentDocumentRepository: WideContentDocumentRepositoryImpl;
+    readonly wideContentBadgeDataSource: WideContentBadgeDataSource;
+    readonly wideContentFormulaDataSource: WideContentFormulaDataSource;
+    readonly wideContentHostRepository: WideContentHostRepositoryImpl;
+    readonly wideContentLayoutDataSource: WideContentLayoutDataSource;
+    readonly wideContentMarkupDataSource: WideContentMarkupDataSource;
+    readonly wideContentStyleDataSource: WideContentStyleDataSource;
     readonly readAloudService: ReadAloudService;
     readonly readAloudHostRepository: ReadAloudHostRepositoryImpl;
     readonly readAloudTextRepository: ReadAloudTextRepositoryImpl;
@@ -206,9 +228,13 @@ export class AppContainer {
                 c.foliateBookEntryDataSource,
                 c.foliateFixedLayoutDataSource,
                 c.foliateSectionHrefDataSource,
+                c.foliatePictureLimitDataSource,
             )).singleton(),
             foliateStaleColumnizeDataSource: asFunction(
                 () => new FoliateStaleColumnizeDataSource(),
+            ).singleton(),
+            foliatePictureLimitDataSource: asFunction(
+                () => new FoliatePictureLimitDataSource(),
             ).singleton(),
             foliateBlobDataSource: asFunction(() => new FoliateBlobDataSource()).singleton(),
             foliateTrailingBlankPageDataSource: asFunction(
@@ -298,7 +324,12 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             textStyleDocumentRepository: asFunction(
-                () => new TextStyleDocumentRepositoryImpl(),
+                (c: AppCradle) => new TextStyleDocumentRepositoryImpl(
+                    c.textStyleBookCssDataSource,
+                ),
+            ).singleton(),
+            textStyleBookCssDataSource: asFunction(
+                () => new TextStyleBookCssDataSource(),
             ).singleton(),
             columnLayoutService: asFunction((c: AppCradle) => new ColumnLayoutService(
                 c.columnLayoutHostRepository,
@@ -312,6 +343,7 @@ export class AppContainer {
             readerDocumentLoadedService: asFunction(
                 (c: AppCradle) => new ReaderDocumentLoadedService(
                     c.imageTapService,
+                    c.wideContentTapService,
                     c.highlightService,
                     c.lookupService,
                     c.textStyleService,
@@ -336,6 +368,7 @@ export class AppContainer {
             )).singleton(),
             readerLayoutSettledService: asFunction((c: AppCradle) => new ReaderLayoutSettledService(
                 c.textStyleService,
+                c.wideContentShrinkService,
                 c.readingAidService,
                 c.bookTextDocumentRepository,
                 c.readAloudService,
@@ -430,6 +463,7 @@ export class AppContainer {
                 c.readingAidDrawingRepository,
                 c.bookTextDocumentRepository,
                 c.readingAidLanguageResolver,
+                c.readingAidDictionaryRepository,
                 c.readingAidWordFinder,
                 c.readingAidZhuyinReadingFinder,
                 c.readingAidPinyinReadingFinder,
@@ -460,6 +494,7 @@ export class AppContainer {
                 c.foliateReaderRepository,
             )).singleton(),
             readingAidWordFinder: asFunction((c: AppCradle) => new ReadingAidWordFinder(
+                c.readingAidDictionaryRepository,
                 c.readingAidFuriganaAligner,
             )).singleton(),
             readingAidFuriganaFinder: asFunction((c: AppCradle) => new ReadingAidFuriganaFinder(
@@ -548,6 +583,45 @@ export class AppContainer {
             textMarkTextBoxDataSource: asFunction(
                 (c: AppCradle) => new TextMarkTextBoxDataSource(c.bookTextBlockDataSource),
             ).singleton(),
+            wideContentShrinkService: asFunction((c: AppCradle) => new WideContentShrinkService(
+                c.wideContentDocumentRepository,
+                c.wideContentHostRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            wideContentTapService: asFunction((c: AppCradle) => new WideContentTapService(
+                c.wideContentDocumentRepository,
+                c.wideContentHostRepository,
+                c.readingAidService,
+            )).singleton(),
+            wideContentDocumentRepository: asFunction(
+                (c: AppCradle) => new WideContentDocumentRepositoryImpl(
+                    c.wideContentLayoutDataSource,
+                    c.wideContentStyleDataSource,
+                    c.wideContentMarkupDataSource,
+                    c.wideContentBadgeDataSource,
+                ),
+            ).singleton(),
+            wideContentHostRepository: asFunction(
+                (c: AppCradle) => new WideContentHostRepositoryImpl(c.flutterChannelDataSource),
+            ).singleton(),
+            wideContentBadgeDataSource: asFunction(
+                () => new WideContentBadgeDataSource(),
+            ).singleton(),
+            wideContentFormulaDataSource: asFunction(
+                () => new WideContentFormulaDataSource(),
+            ).singleton(),
+            wideContentLayoutDataSource: asFunction(
+                () => new WideContentLayoutDataSource(),
+            ).singleton(),
+            wideContentMarkupDataSource: asFunction(
+                (c: AppCradle) => new WideContentMarkupDataSource(
+                    c.foliateBlobDataSource,
+                    c.wideContentFormulaDataSource,
+                ),
+            ).singleton(),
+            wideContentStyleDataSource: asFunction(
+                (c: AppCradle) => new WideContentStyleDataSource(c.wideContentLayoutDataSource),
+            ).singleton(),
             readAloudService: asFunction((c: AppCradle) => new ReadAloudService(
                 c.readAloudHostRepository,
                 c.readAloudTextRepository,
@@ -588,6 +662,7 @@ export class AppContainer {
         foliateBlobDataSource.install();
         foliateBlobDataSource.installIframeSrcdocPolyfill();
         container.resolve('foliateTrailingBlankPageDataSource').install();
+        container.resolve('foliatePictureLimitDataSource').install();
 
         // Every part that registers its own FlutterChannelDataSource routes is built before
         // Flutter sends, so each handler is ready.
@@ -613,6 +688,7 @@ export class AppContainer {
         // the page is ready.
         foliateReaderRepository.setSectionTextListener(container.resolve('formulaService'));
         foliateReaderRepository.setDocumentLoadedListener(container.resolve('readerDocumentLoadedService'));
+        foliateReaderRepository.setSectionLaidOutListener(container.resolve('wideContentShrinkService'));
         foliateReaderRepository.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
         foliateReaderRepository.setWritingModeListener(readingPositionService);
         foliateReaderRepository.setPositionListener(readingPositionService);

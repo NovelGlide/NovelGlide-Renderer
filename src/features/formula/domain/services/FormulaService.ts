@@ -51,10 +51,13 @@ export class FormulaService implements FoliateSectionTextListener {
             .map((formula) => this._formulaDocumentRepository.readSource(formula));
         const drawingsBySource = await this._findDrawingsAsync(new Set(sources));
         formulas.forEach((formula, index) => {
+            const drawing = drawingsBySource.get(sources[index]);
+            if (!drawing) {
+                this._formulaDocumentRepository.markFailed(formula);
+            }
             this._formulaDocumentRepository.applyDrawing(
                 formula,
-                drawingsBySource.get(sources[index])
-                    ?? this._formulaDocumentRepository.drawText(this._errorText),
+                drawing ?? this._formulaDocumentRepository.drawText(this._errorText),
             );
         });
         return this._formulaDocumentRepository.serializeDocument(doc);

@@ -27,29 +27,41 @@ export interface LookupDocumentRepository {
     findTappedText(tap: LookupTapEntity): LookupTextPointEntity | null;
 
     /**
-     * The text of the block [point] is in, read across its inline elements,
-     * with where [point] and its text node fall in it. A space stands where
-     * the text on the two sides is not one word: at a `<br>`, an image, a block
-     * or a reading (`<rt>`), and around the number of a footnote.
+     * The text of the block [point] is in, read across its inline elements
+     * and without the readings beside the characters (`<rt>`), with where
+     * [point], which is in no reading, and its text node fall in it. A space
+     * stands where the text on the two sides is not one word: at a `<br>`, an
+     * image or a block, and around the number of a footnote.
      */
     readBlockText(point: LookupTextPointEntity): LookupBlockTextEntity;
 
     /**
-     * The text of the block [point] is in, read across its inline elements,
-     * without the readings beside the characters (`<rt>`), and with a line
-     * break for each `<br>` and each block in it. Null when [point] is in a
-     * reading itself.
+     * The part of {@link readBlockText} around [point] with no such space in it:
+     * from the `<br>`, image, block or footnote number before [point] to the one
+     * after it. A chapter written as one block with a `<br>` for each line is
+     * read a line at a time.
      */
-    readBlockTextWithoutReadings(
-        doc: Document,
-        point: LookupTextPointEntity,
-    ): LookupBlockTextEntity | null;
+    readUnbrokenText(point: LookupTextPointEntity): LookupBlockTextEntity;
+
+    /**
+     * The text of the block [point] is in as the reader reads its lines: as
+     * {@link readBlockText}, but with a line break for each `<br>` and each
+     * block in it, and nothing around the number of a footnote. Null when
+     * [point] is in a reading itself.
+     */
+    readBlockLines(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity | null;
 
     /**
      * A range over [span] of the text of the block [point] is in, as
      * {@link readBlockText} reads it, across its inline elements.
      */
     buildBlockRange(doc: Document, point: LookupTextPointEntity, span: LookupTextSpanEntity): Range;
+
+    /**
+     * The boxes of the characters [range] covers, on each line, without those
+     * of the readings the book writes beside them.
+     */
+    listTextBoxes(range: Range): DOMRect[];
 
     /** Takes away the selection the platform made for the tap in [doc]. */
     clearSelection(doc: Document): void;

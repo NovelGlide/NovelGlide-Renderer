@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:mocktail/mocktail.dart';
+import 'package:novel_glide_renderer/src/core/android_web_view_settings/data/data_sources/android_web_view_settings_data_source.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_sources/bridge_web_view_data_source.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source.dart';
@@ -79,3 +80,6 @@ class MockWebViewSnapshotDataSource extends Mock
 
 class MockIosWebViewSettingsDataSource extends Mock
     implements IosWebViewSettingsDataSource {}
+
+class MockAndroidWebViewSettingsDataSource extends Mock
+    implements AndroidWebViewSettingsDataSource {}

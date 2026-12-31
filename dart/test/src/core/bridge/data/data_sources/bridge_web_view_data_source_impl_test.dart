@@ -46,6 +46,7 @@ class MockAndroidWebViewController extends Mock
 void main() {
   late MockWebViewController mockController;
   late MockIosWebViewSettingsDataSource mockWebViewSettingsDataSource;
+  late MockAndroidWebViewSettingsDataSource mockAndroidSettingsDataSource;
   late void Function(JavaScriptMessage) onMessageReceived;
 
   /// Every `runJavaScript` argument, in call order — a plain recorder rather
@@ -65,6 +66,12 @@ void main() {
   setUp(() {
     mockController = MockWebViewController();
     mockWebViewSettingsDataSource = MockIosWebViewSettingsDataSource();
+    mockAndroidSettingsDataSource = MockAndroidWebViewSettingsDataSource();
+    when(
+      () => mockAndroidSettingsDataSource.removeMinimumFontSize(
+        webViewIdentifier: any(named: 'webViewIdentifier'),
+      ),
+    ).thenAnswer((_) async {});
     when(
       () => mockWebViewSettingsDataSource.hideCopyLinkWithHighlight(
         webViewIdentifier: any(named: 'webViewIdentifier'),
@@ -110,6 +117,7 @@ void main() {
     final BridgeWebViewDataSourceImpl instance = BridgeWebViewDataSourceImpl(
       mockController,
       mockWebViewSettingsDataSource,
+      mockAndroidSettingsDataSource,
     );
     onMessageReceived =
         verify(
@@ -202,6 +210,7 @@ void main() {
         BridgeWebViewDataSourceImpl(
           mockController,
           mockWebViewSettingsDataSource,
+          mockAndroidSettingsDataSource,
           isInspectable: true,
         );
 
@@ -216,6 +225,11 @@ void main() {
           ),
         ).called(1);
         verify(() => webKit.setInspectable(true)).called(1);
+        verifyNever(
+          () => mockAndroidSettingsDataSource.removeMinimumFontSize(
+            webViewIdentifier: any(named: 'webViewIdentifier'),
+          ),
+        );
       });
 
       test('TC-WVDS-CFG-4b [Decision table]: any other build on iOS still '
@@ -226,6 +240,7 @@ void main() {
         BridgeWebViewDataSourceImpl(
           mockController,
           mockWebViewSettingsDataSource,
+          mockAndroidSettingsDataSource,
         );
 
         verify(
@@ -252,6 +267,7 @@ void main() {
           () => BridgeWebViewDataSourceImpl(
             mockController,
             mockWebViewSettingsDataSource,
+            mockAndroidSettingsDataSource,
             isInspectable: true,
           ),
           returnsNormally,
@@ -268,17 +284,26 @@ void main() {
         );
       });
 
-      test('TC-WVDS-CFG-6 [Decision table]: off iOS the platform controller '
-          'is never touched, even in a profile build', () {
+      test('TC-WVDS-CFG-6 [Decision table]: on Android only the minimum font '
+          'size is lifted, even in a profile build', () {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final MockAndroidWebViewController android =
+            MockAndroidWebViewController();
+        when(() => android.webViewIdentifier).thenReturn(8);
+        when(() => mockController.platform).thenReturn(android);
 
         BridgeWebViewDataSourceImpl(
           mockController,
           mockWebViewSettingsDataSource,
+          mockAndroidSettingsDataSource,
           isInspectable: true,
         );
 
-        verifyNever(() => mockController.platform);
+        verify(
+          () => mockAndroidSettingsDataSource.removeMinimumFontSize(
+            webViewIdentifier: 8,
+          ),
+        ).called(1);
         verifyNever(
           () => mockWebViewSettingsDataSource.disableScroll(
             webViewIdentifier: any(named: 'webViewIdentifier'),
@@ -286,6 +311,26 @@ void main() {
         );
         verifyNever(
           () => mockWebViewSettingsDataSource.hideCopyLinkWithHighlight(
+            webViewIdentifier: any(named: 'webViewIdentifier'),
+          ),
+        );
+      });
+
+      test('TC-WVDS-CFG-7 [Decision table]: on Android with a controller that '
+          'is not the Android one, nothing is set up', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        when(
+          () => mockController.platform,
+        ).thenReturn(MockPlatformWebViewController());
+
+        BridgeWebViewDataSourceImpl(
+          mockController,
+          mockWebViewSettingsDataSource,
+          mockAndroidSettingsDataSource,
+        );
+
+        verifyNever(
+          () => mockAndroidSettingsDataSource.removeMinimumFontSize(
             webViewIdentifier: any(named: 'webViewIdentifier'),
           ),
         );
@@ -490,12 +535,12 @@ void main() {
 
       dataSource.send(const BridgeMessageDto(route: 'setFontSize', data: 16));
       dataSource.send(
-        const BridgeMessageDto(route: 'setLineHeight', data: 1.5),
+        const BridgeMessageDto(route: 'setLineHeightScale', data: 1.5),
       );
 
       expect(runJavaScriptCalls, <String>[
         'window.communicationService.receive("setFontSize", 16)',
-        'window.communicationService.receive("setLineHeight", 1.5)',
+        'window.communicationService.receive("setLineHeightScale", 1.5)',
       ]);
 
       // A `channelReady` message afterwards must not replay/re-send

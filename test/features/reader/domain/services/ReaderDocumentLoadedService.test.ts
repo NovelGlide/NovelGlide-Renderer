@@ -5,12 +5,13 @@ jest.mock('@foliate/view.js', () => ({
 import { FormulaService } from '@src/features/formula/domain/services/FormulaService';
 import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTapService';
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { WideContentTapService } from '@src/features/wide-content/domain/services/WideContentTapService';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
 /**
  * `ReaderDocumentLoadedService`: what the reader does to every section document
  * as it loads (on screen, preloaded or kept for read-aloud). Written from the
- * service's design: the image tap first, then the text selection, the tap lookup, the text style before the first
+ * service's design: the image tap and the table tap first, then the text selection, the tap lookup, the text style before the first
  * layout, the reading aid's spacing last.
  */
 describe('ReaderDocumentLoadedService', () => {
@@ -60,6 +61,8 @@ describe('ReaderDocumentLoadedService', () => {
 
     const LISTENERS_IN_ORDER = [
         'image:pointerdown', 'image:pointerup', 'image:pointercancel',
+        // The badges of shrunk tables and formulas.
+        'doc:pointerdown', 'doc:pointerup',
         'doc:selectionchange', 'doc:click',
         'doc:pointerdown', 'doc:pointerup',
     ];
@@ -92,6 +95,16 @@ describe('ReaderDocumentLoadedService', () => {
         page.findActiveView().isFixedLayout = isFixedLayout;
         const attach = jest.spyOn(ImageTapService.prototype, 'attachToDoc');
         const { doc } = createDocumentWithImage();
+
+        page.loadSectionInView(doc);
+
+        expect(attach.mock.calls).toEqual([[doc]]);
+    });
+
+    it('a tap on a table is listened for in every document', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        const attach = jest.spyOn(WideContentTapService.prototype, 'attachToDoc');
+        const doc = page.createSectionDocument();
 
         page.loadSectionInView(doc);
 

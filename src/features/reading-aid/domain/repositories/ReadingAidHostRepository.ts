@@ -10,6 +10,9 @@ export interface ReadingAidHostRepository {
     /** Hands [onNotation] the notation of each reading file `setReadingData` says can be loaded. */
     listenReadingData(onNotation: (notation: ReadingAidNotationEnum) => void): void;
 
+    /** Hands [onScript] the script of each word list `setWordList` says can be loaded. */
+    listenWordList(onScript: (script: ReadingAidBookScriptEnum) => void): void;
+
     /** Tells Flutter which script the book is written in. */
     sendBookScript(script: ReadingAidBookScriptEnum): void;
 

@@ -7,6 +7,7 @@ import type { LookupHostRepository } from '../../domain/repositories/LookupHostR
 import { LookupBookWordDto } from '../data_transfer_objects/LookupBookWordDto';
 import { LookupHighlightColorDto } from '../data_transfer_objects/LookupHighlightColorDto';
 import { LookupHighlightExtentDto } from '../data_transfer_objects/LookupHighlightExtentDto';
+import { LookupInnerWordDto } from '../data_transfer_objects/LookupInnerWordDto';
 import { LookupRectDto } from '../data_transfer_objects/LookupRectDto';
 import { LookupSentenceDto } from '../data_transfer_objects/LookupSentenceDto';
 import { LookupWordTappedDto } from '../data_transfer_objects/LookupWordTappedDto';
@@ -36,6 +37,7 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
                 extent.wordsBefore,
                 extent.wordsAfter,
                 extent.isCompound,
+                extent.innerWordIndex,
             )),
         );
     }
@@ -64,6 +66,13 @@ export class LookupHostRepositoryImpl implements LookupHostRepository {
             this._toSentenceDto(word.sentence),
             word.standardForms,
             word.interchangeForms,
+            word.innerWords.map((each) => new LookupInnerWordDto(
+                each.start,
+                each.text,
+                each.forms,
+                each.readingPerChar,
+                each.interchangeForms,
+            )),
         ));
     }
 

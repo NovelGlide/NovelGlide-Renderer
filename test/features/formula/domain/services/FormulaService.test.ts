@@ -90,6 +90,10 @@ describe('FormulaService', () => {
         const second = await service.onSectionTextLoadedAsync(section, XHTML);
 
         expect(listShown(first)).toEqual(['text:無法顯示', 'a']);
+        expect(Array.from(
+            new DOMParser().parseFromString(first, XHTML).querySelectorAll('math'),
+            (formula) => formula.getAttribute('class'),
+        )).toEqual(['reader-formula-failed reader-formula', 'reader-formula']);
         expect(listShown(second)).toEqual(['text:Can’t show', 'a']);
         // Known to fail, so not asked for again.
         expect(drawAsync).toHaveBeenCalledTimes(1);

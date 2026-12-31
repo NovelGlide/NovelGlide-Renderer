@@ -10,6 +10,7 @@ import type { LookupBlockTextEntity } from '../entities/LookupBlockTextEntity';
 import { LookupBookWordEntity } from '../entities/LookupBookWordEntity';
 import { LookupFoundWordEntity } from '../entities/LookupFoundWordEntity';
 import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
+import { LookupInnerWordEntity } from '../entities/LookupInnerWordEntity';
 import { LookupMarkedWordEntity } from '../entities/LookupMarkedWordEntity';
 import { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
@@ -57,8 +58,8 @@ const LOOKUP_MAX_PRESS_MS = 300;
  * with a word the reader saves. The content
  * DOM is never mutated — the `Range` only selects characters to compute the
  * CFI + rect (CFI-safety). No new network access: tokenization
- * is the reading aid's (kuromoji for Japanese, the reading map of the book's
- * script for Chinese word segmentation; `connect-src 'self'`) and the
+ * is the reading aid's (kuromoji for Japanese, the same with the word list of
+ * the book's script for Chinese; `connect-src 'self'`) and the
  * browser's own for English. A tap also sends the words beside the tapped one
  * (up to four on each side in English, seven in Chinese and Japanese), for the
  * host to find a phrase or a longer word in.
@@ -300,11 +301,11 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
-     * The word under the tap, with the words beside it. The only step that
-     * differs by language is which finder splits the text: an English word is
-     * read across the inline elements of its [block], by the browser's own
-     * segmenter; a Chinese or Japanese one in the tapped text node, by the
-     * reading aid.
+     * The word under the tap, with the words beside it, read across the inline
+     * elements of its [block]. The only step that differs by language is which
+     * finder splits the text: the browser's own segmenter in English; in Chinese
+     * and Japanese the reading aid, which takes only the part up to the next
+     * break on each side, as splitting a whole chapter takes long.
      */
     private async _findTappedWordAsync(
         point: LookupTextPointEntity,
@@ -313,21 +314,22 @@ export class LookupService implements LookupTapListener {
         if (this._lookupEnglishWordFinder.isWordCharacter(point.text.charAt(point.offset))) {
             return this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
         }
-        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
-        return word && this._toFoundWord(word, block.nodeStart);
+        const part = this._lookupDocumentRepository.readUnbrokenText(point);
+        const word = await this._readingAidService.findWordAtAsync(part.text, part.offset);
+        return word && this._toFoundWord(word, block.nodeStart - part.nodeStart);
     }
 
     /**
-     * The Chinese or Japanese [word] of a text node that starts at [nodeStart]
-     * of its block. The surface is the one its dictionary is keyed on: the
+     * The Chinese or Japanese [word] of a text that starts at [textStart] of its
+     * block. The surface is the one its dictionary is keyed on: the
      * dictionary (基本) form in Japanese; in Chinese the whole segmented word,
      * or the single Han character when no word is found.
      */
-    private _toFoundWord(word: ReadingAidWordEntity, nodeStart: number): LookupFoundWordEntity {
+    private _toFoundWord(word: ReadingAidWordEntity, textStart: number): LookupFoundWordEntity {
         const words = word.words.map(({ start, text, forms }) => new LookupBookWordEntity(
             text,
             forms,
-            new LookupTextSpanEntity(nodeStart + start, text.length),
+            new LookupTextSpanEntity(textStart + start, text.length),
         ));
         return new LookupFoundWordEntity(
             word.language === ReadingAidLookupLanguageEnum.Ja
@@ -343,6 +345,13 @@ export class LookupService implements LookupTapListener {
             word.tappedIndex,
             word.standardForms,
             word.interchangeForms,
+            word.innerWords.map((each) => new LookupInnerWordEntity(
+                each.start,
+                each.text,
+                each.forms,
+                each.readingPerChar,
+                each.interchangeForms,
+            )),
         );
     }
 
@@ -372,7 +381,7 @@ export class LookupService implements LookupTapListener {
         point: LookupTextPointEntity,
         span: LookupTextSpanEntity,
     ): LookupSentenceEntity | null {
-        const block = this._lookupDocumentRepository.readBlockTextWithoutReadings(doc, point);
+        const block = this._lookupDocumentRepository.readBlockLines(doc, point);
         return block && this._lookupSentenceFinder.findSentenceAround(
             block.text,
             new LookupTextSpanEntity(block.nodeStart + span.start, span.length),
@@ -396,6 +405,7 @@ export class LookupService implements LookupTapListener {
             sentence,
             word.standardForms,
             word.interchangeForms,
+            word.innerWords,
         );
     }
 
@@ -405,17 +415,22 @@ export class LookupService implements LookupTapListener {
             || Math.abs(tap.y - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
 
-    /** Replace the transient selected highlight with one over [range] of [content]. */
+    /**
+     * Replace the transient selected highlight with one over the characters of
+     * [range] of [content]. Their boxes are read on each draw, not taken from
+     * foliate: a range that runs on past a reading of the book has its box too.
+     */
     private _paintHighlight(content: FoliateLoadedContent, range: Range): void {
         this._clearHighlight();
-        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
-            color: this._highlightColor,
-        });
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, (_rects, options) => (
+            Overlayer.highlight(this._lookupDocumentRepository.listTextBoxes(range), options)
+        ), { color: this._highlightColor });
     }
 
     /**
      * The `setLookupHighlightExtent` route: cover the phrase, the longer word or
-     * the hyphenated word Flutter found, or the word alone when it found none.
+     * the hyphenated word Flutter found, the shorter word inside it when only that
+     * was found, or the word alone.
      * An extent for a word no longer marked (closed, or another tapped since) is
      * dropped.
      */
@@ -432,12 +447,25 @@ export class LookupService implements LookupTapListener {
         this._markedWord = marked;
     }
 
-    /** The range [extent] covers around the [marked] word, from its first word to its last. */
+    /**
+     * The range [extent] covers around the [marked] word, from its first word to
+     * its last; a longer word goes before an inner one, which is part of it.
+     */
     private _buildExtentRange(
         marked: LookupMarkedWordEntity,
         extent: LookupHighlightExtentEntity,
     ): Range {
         const { word } = marked;
+        const inner = extent.wordsBefore + extent.wordsAfter > 0
+            ? undefined
+            : word.innerWords[extent.innerWordIndex ?? -1];
+        if (inner !== undefined) {
+            return this._lookupDocumentRepository.buildBlockRange(
+                marked.doc,
+                marked.point,
+                new LookupTextSpanEntity(word.span.start + inner.start, inner.text.length),
+            );
+        }
         const spans = [
             ...word.words.slice(
                 Math.max(0, word.tappedIndex - extent.wordsBefore),

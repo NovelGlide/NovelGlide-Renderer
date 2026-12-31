@@ -35,8 +35,15 @@ How a book's MathML becomes a picture. `CLAUDE.md` holds the short rule.
   `FormulaNotationDataSource` (`maction`, `mglyph`, `mlabeledtr` and so on) and
   `FormulaElementaryMathDataSource` (`mstack` and `mlongdiv`, laid out as tables). In a sum
   or a product, the operator stands one column to the left of the widest number it works on.
+- **Blank columns at the end** of a formula that is one table are left out of the drawing, and
+  so is the space after its last column. TeX converters write them where a label could go, and a
+  formula too wide for the page would be shrunk to make room for them.
 - **When it fails**, the host's text (`setFormulaErrorText`) is drawn in place of the
   formula. Content MathML with no form to show fails too.
 - **Not selectable.** A selection across a formula works, and the copied text has only
   the words around it. A highlight across one isn't drawn over it, and one saved inside it
   keeps its data without being drawn.
+- **Wider than the page**: `features/wide-content/` gives it a smaller `font-size`, and a
+  tap hands its pictures to the host (gotcha #55). It reads them from the variables in the
+  element's `style`, so drawing it again must leave everything else there alone. A formula
+  that shows the host's text has the class `reader-formula-failed`, and is not handed over.

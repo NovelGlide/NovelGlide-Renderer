@@ -72,6 +72,14 @@ code cannot tell you. Other docs:
   nothing, a tap finds one character, and no error is sent. A change to a file's
   shape is a new format number in that repo; `ReadingAidZhReadingFileDto` reads
   the Chinese one.
+- The words a tap on Chinese text is cut into come from a second download, one
+  word list per script (that repo again): kuromoji's twelve files in one archive,
+  served as `dict/hant/*.dat.gz` / `dict/hans/*.dat.gz`, and `setWordList` tells
+  the page it is there. A tap finds one character until both the script's reading
+  file and its word list are there; drawing the readings needs only the reading
+  file and never cuts words with the list. A wrongly cut word is fixed in the
+  data there, never by a rule here. kuromoji loses the characters after two
+  consecutive surrogate pairs, so `cutChineseWords` takes those out first.
 - A wrong Chinese reading is fixed in NovelGlide-CDN, never here: a reading that
   depends on the text around the word (換行 is ㄏㄤˊ) is a line of its
   `taiwan_context_rules.txt`, and no code names a character. The exceptions
@@ -93,10 +101,11 @@ code cannot tell you. Other docs:
   foliate-js"). Never edit it in `node_modules/`. Its tests are in
   `test/foliate-js/`. What works around the browser rather than foliate stays
   in our bundle (`FoliateBlobDataSource.ts`, the Babel plugins in `scripts/`).
-  Two foliate behaviours are changed from our side too, because a wrap of
+  Three foliate behaviours are changed from our side too, because a wrap of
   public members is enough and the fork stays closer to upstream: the page
-  count (`FoliateTrailingBlankPageDataSource.ts`, #51) and a section whose load
-  rejects (`FoliateBookEntryDataSource.ts`, #33).
+  count (`FoliateTrailingBlankPageDataSource.ts`, #51), a section whose load
+  rejects (`FoliateBookEntryDataSource.ts`, #33) and how long a picture may be
+  (`FoliatePictureLimitDataSource.ts`, #53).
 - Never change the section content DOM (no injected nodes, no `<ruby>`): it
   shifts foliate's CFIs and breaks highlights, search and TTS. Mark text
   through `TextMarkService` (§Marks over the text, `docs/text-marks.md`) instead.
@@ -141,7 +150,7 @@ container wires the page.
   bundle shortens. The names are string literals, never `Class.name`: the
   production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
-  register the routes, then the nine foliate listeners, then
+  register the routes, then the ten foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
 - A class takes its collaborators as constructor parameters, listed, each kept
   in a `private readonly _<name>` field named after its class; there is no
@@ -190,8 +199,8 @@ container wires the page.
   out only one kind, so a move across them opens a view afresh (#43): a
   Service asks `isFixedLayoutDocument(doc)` what a document is;
   `isFixedLayout` says only what the view in viewport shows.
-- The repository tells one listener per moment, nine setters
-  (`setSectionTextListener`, `setDocumentLoadedListener`,
+- The repository tells one listener per moment, ten setters
+  (`setSectionTextListener`, `setDocumentLoadedListener`, `setSectionLaidOutListener`,
   `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
   `setNavigationLandedListener`, `setLinkJumpListener`,
@@ -199,8 +208,9 @@ container wires the page.
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
   writing mode, position and landing, `PageNavigationService` for a link's
-  jump, and `FormulaService` for a section's text before foliate loads it). A
-  moment never gains a second listener.
+  jump, `FormulaService` for a section's text before foliate loads it, and
+  `WideContentShrinkService` for a section's first layout). A moment never
+  gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
   fixed-layout page does without, #43) belong to that feature's Service. A
@@ -224,8 +234,8 @@ The Flutter end is `dart/`. `dart/lib/src/features/` has one folder per
 feature, named as in `src/features/` (`book-open` is part of `reader/`).
 `dart/lib/src/core/` holds what they share: `bridge/`, the values `epub_cfi/`
 and `ruby/`, and the platform's side (`web_server/`, `web_view_snapshot/`,
-`ios_web_view_settings/`). `bridge/` only carries messages
-(`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
+`ios_web_view_settings/`, `android_web_view_settings/`). `bridge/` only carries
+messages (`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
 `<Feature>RepositoryImpl` reads its own routes off it (`watchSignal`,
 `watchPayload`) and gives them their shape with its own DTOs and converters,
 ending in `skipMalformed()` so a payload it cannot read reaches no listener.
@@ -255,7 +265,8 @@ in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a styl
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
 `src/sass/book-content.sass`, or in `book-link.sass` for a pressed link (#49); no
-code builds a rule. How the mark is drawn, backed, ordered with the reading aid and
+code builds a rule (`TextStyleBookCssDataSource` only repeats the book's line heights as a
+variable). How the mark is drawn, backed, ordered with the reading aid and
 repainted is in `docs/text-marks.md`: read it before you change any of them.
 
 ## Vertical writing mode
@@ -309,3 +320,7 @@ the next number here and there, and delete both for code that's gone.
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
 51. foliate counts a blank page after a box taller than the page
+52. foliate leaves inline boxes out of WebKit's line boxes
+53. A picture in a box longer than the page is cut at the page's edge
+54. A page turn can come before the layout of a new container size
+55. A table or a formula wider than the page is shrunk by its styles, right after the first layout

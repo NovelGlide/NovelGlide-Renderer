@@ -112,6 +112,8 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
         container.id = 'container';
         Object.defineProperty(container, 'scrollLeft', { value: 0, writable: true });
         Object.defineProperty(container, 'scrollTop', { value: 0, writable: true });
+        // Room for a page, without which a turn waits.
+        container.getBoundingClientRect = () => new DOMRect(0, 0, 400, 800);
         root.appendChild(container);
         return root;
     }

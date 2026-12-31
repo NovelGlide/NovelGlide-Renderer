@@ -10,7 +10,7 @@ describe('LookupHostRepositoryImpl.sendWordTapped', () => {
     it('sends no sentence for a word whose sentence was not found', () => {
         const channel = new FakeFlutterChannelDataSource();
         const word = new LookupTappedWordEntity(
-            LookupWordLanguageEnum.En, 'word', '', [], [], '', [], 0, null, [], [],
+            LookupWordLanguageEnum.En, 'word', '', [], [], '', [], 0, null, [], [], [],
         );
 
         new LookupHostRepositoryImpl(channel)

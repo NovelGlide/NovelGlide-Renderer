@@ -13,5 +13,8 @@ abstract class LookupHighlightExtentDto with _$LookupHighlightExtentDto {
     required int wordsBefore,
     required int wordsAfter,
     required bool isCompound,
+
+    /// Null when the highlight covers the whole tapped word.
+    required int? innerWordIndex,
   }) = _LookupHighlightExtentDto;
 }

@@ -182,6 +182,76 @@ describe('SearchService', () => {
         });
     });
 
+    it('clearSearch before any search only clears the marks', () => {
+        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+
+        new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).clearSearch();
+        jest.restoreAllMocks();
+
+        expect(foliateReaderRepository.view.clearSearch).toHaveBeenCalledTimes(1);
+        expect(mockSend.mock.calls).toEqual([['pageMarksRepainted']]);
+    });
+
+    describe('clearSearch, while a search is running', () => {
+        /** foliate's search generator, which marks a section's matches after it reports the section. */
+        function searchTwoSections(mark: (cfi: string) => void, secondSection: Promise<void>) {
+            return (async function* () {
+                yield { progress: 0.5 };
+                mark('cfi1');
+                yield { index: 0, subitems: [{ cfi: 'cfi1' }] };
+                await secondSection;
+                yield { progress: 1 };
+                mark('cfi2');
+                yield { index: 1, subitems: [{ cfi: 'cfi2' }] };
+                yield 'done';
+            })();
+        }
+
+        let service: SearchService;
+        let mark: jest.Mock;
+        let loadSecondSection: () => void;
+        let search: Promise<void>;
+
+        beforeEach(async () => {
+            jest.spyOn(console, 'log').mockImplementation(() => undefined);
+            mark = jest.fn();
+            const secondSection = new Promise<void>((resolve) => { loadSecondSection = resolve; });
+            foliateReaderRepository.view.search.mockReturnValueOnce(searchTwoSections(mark, secondSection));
+            service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            search = service.searchInWholeBookAsync('query');
+            await new Promise((resolve) => { setTimeout(resolve); });
+            mockSend.mockClear();
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('the search marks no more matches and sends no results', async () => {
+            expect(mark.mock.calls).toEqual([['cfi1']]);
+
+            service.clearSearch();
+            loadSecondSection();
+            await search;
+
+            expect(mark.mock.calls).toEqual([['cfi1']]);
+            expect(foliateReaderRepository.view.clearSearch).toHaveBeenCalledTimes(1);
+            expect(mockSend.mock.calls).toEqual([['pageMarksRepainted']]);
+        });
+
+        it('a search started after it runs to its end', async () => {
+            service.clearSearch();
+            foliateReaderRepository.view.search.mockReturnValueOnce(searchTwoSections(mark, Promise.resolve()));
+            const next = service.searchInWholeBookAsync('query');
+            loadSecondSection();
+            await Promise.all([search, next]);
+
+            expect(mockSend).toHaveBeenLastCalledWith('setSearchResultList', {
+                searchResultList: [{ cfi: 'cfi1', excerpt: '' }, { cfi: 'cfi2', excerpt: '' }],
+            });
+        });
+    });
+
     describe('setCurrentSearchResult, when the section is not laid out yet', () => {
         const CFI = 'epubcfi(/6/4!/4/2/1:0)';
         const KEY = `foliate-search:${CFI}`;

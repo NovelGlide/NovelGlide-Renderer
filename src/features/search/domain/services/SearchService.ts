@@ -49,7 +49,8 @@ export class SearchService {
      *
      * Every search that is still the current one ends in exactly one message
      * to Flutter: `setSearchResultList`, or `searchFailed` when anything
-     * inside the search throws (gotcha #37).
+     * inside the search throws (gotcha #37). One the host cleared
+     * ({@link clearSearch}) ends in none.
      */
     async searchInWholeBookAsync(q: string): Promise<void> {
         const { view } = this._foliateReaderRepository;
@@ -220,11 +221,15 @@ export class SearchService {
     }
 
     /**
-     * Clear all search highlights from the book.
+     * Clear all search highlights from the book, and end a search that is
+     * still running: foliate would go on marking the matches it finds. It
+     * reports each section before it marks it, so an aborted search marks no
+     * more.
      */
     clearSearch(): void {
         const { view } = this._foliateReaderRepository;
         console.log('[SearchService] clearSearch called');
+        this._searchController?.abort();
         this._cancelPendingRetry();
         this._currentCfi = null;
         this._markedCfis.delete(view);
