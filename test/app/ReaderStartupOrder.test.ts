@@ -18,7 +18,7 @@ import { FakeAppApi } from '../support/FakeAppApi';
 /** The routes the page answers from its first moment: the reader's and the eager services'. */
 const ROUTES_ANSWERED_AT_START: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
-    'setFontColor', 'setFontSize', 'setLineHeight', 'setJustified',
+    'setFontColor', 'setFontSize', 'setLineHeightScale', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
     'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
