@@ -46,6 +46,7 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     return originalCreateElement(tag);
 });
 
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
@@ -365,6 +366,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(eventTypes).toContain('relocate');
                 expect(eventTypes).toContain('load');
             }
+        });
+
+        it('[#53] limits the pictures of a section foliate has just laid out, '
+            + 'in any slot, but not on a fixed-layout page', async () => {
+            const watchPictures = jest.spyOn(
+                FoliatePictureLimitDataSource.prototype,
+                'watchPictures',
+            ).mockImplementation(() => undefined);
+            await flutter.sendMainAsync({});
+
+            for (const v of createdViews) {
+                v.dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+                expect(watchPictures).toHaveBeenLastCalledWith(v.renderer);
+            }
+            watchPictures.mockClear();
+            createdViews[0].isFixedLayout = true;
+            createdViews[0].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+
+            expect(watchPictures).not.toHaveBeenCalled();
+            watchPictures.mockRestore();
         });
 
         it('should navigate to destination on the active slot when '
@@ -3273,13 +3294,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(broadcastColumnCount).toHaveBeenCalledWith(columnCountOfMode[code]);
         });
 
-        it('a new reader is already in "single": being sent it lays out nothing', () => {
-            setSpreadMode('single');
-
-            expect(broadcastColumnCount).not.toHaveBeenCalled();
-        });
-
         it('a mode it does not know is single: a reader already in single lays out nothing', () => {
+            setSpreadMode('single');
+            broadcastColumnCount.mockClear();
+
             setSpreadMode('triple');
 
             expect(broadcastColumnCount).not.toHaveBeenCalled();

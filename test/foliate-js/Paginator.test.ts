@@ -1,4 +1,5 @@
 import { Paginator } from '@foliate/paginator.js';
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliateTrailingBlankPageDataSource } from '@src/core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
 import { FakeFontFaceSet } from '../support/FakeFontFaceSet';
 import { FakeResizeObserver } from '../support/FakeResizeObserver';
@@ -13,7 +14,8 @@ import { ShadowFrameLoader } from '../support/ShadowFrameLoader';
  * `no-selection-turn`, which keeps the page still under a selection dragged past
  * its end or start (gotcha #46), and the two callbacks `setStyles()` schedules, which do nothing once the view is gone
  * (gotcha #25). Also that foliate's own moves go by the page count and the
- * anchors we wrap from our side (gotcha #51).
+ * anchors we wrap from our side (gotcha #51), and that its layouts limit the
+ * pictures (gotcha #53).
  *
  * jsdom lays nothing out and loads no frame in a shadow root: `ShadowFrameLoader`
  * gives each frame a blank page, `Range` measures as an empty box, and the
@@ -393,6 +395,37 @@ describe('the foliate fork\'s Paginator', () => {
             await paginator.next();
 
             expect(paginator.getContents()[0].index).toBe(1);
+        });
+    });
+
+    describe('[#53] a picture longer than the page', () => {
+        const nativeRender = Paginator.prototype.render;
+
+        afterEach(() => {
+            Paginator.prototype.render = nativeRender;
+        });
+
+        it('is free in the first layout and limited in the one foliate ends with', async () => {
+            new FoliatePictureLimitDataSource().install();
+            await paginator.goTo({ index: 0 });
+            const [{ doc }] = paginator.getContents();
+            doc.body.innerHTML = '<img>';
+            const picture = doc.querySelector('img')!;
+            picture.getClientRects = () => [new DOMRect(0, 0, 500, 500)] as unknown as DOMRectList;
+            Object.defineProperty(paginator, 'size', { value: 300 });
+            // jsdom measures no page, so foliate works out no count.
+            Object.defineProperty(paginator, 'columnCount', { get: () => 1, set: () => undefined });
+            const minWidthsInLayout: string[] = [];
+            const measureText = Range.prototype.getBoundingClientRect;
+            jest.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
+                minWidthsInLayout.push(picture.style.minWidth);
+                return measureText.call(this);
+            });
+
+            paginator.render();
+
+            expect(picture.style.maxWidth).toBe('300px');
+            expect(minWidthsInLayout).toEqual(['', '0px']);
         });
     });
 

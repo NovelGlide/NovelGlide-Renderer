@@ -10,7 +10,11 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
  * and a pixel width.
  */
 export class ColumnLayoutService {
-    private _spreadMode: ColumnLayoutSpreadModeEnum = ColumnLayoutSpreadModeEnum.Single;
+    /**
+     * The mode last applied; null until the first one. The first `single` has
+     * to be applied too, as foliate lays out up to two columns by default.
+     */
+    private _spreadMode: ColumnLayoutSpreadModeEnum | null = null;
 
     /**
      * The pixel value last applied; null until the first one. The paginator
