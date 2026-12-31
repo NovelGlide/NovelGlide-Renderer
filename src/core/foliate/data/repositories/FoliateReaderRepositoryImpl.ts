@@ -849,7 +849,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         // The first report is told too: a window that changed size before the
         // channel was connected told nobody.
-        if (previous === null || previous.width !== width || previous.height !== height) {
+        if (previous?.width !== width || previous.height !== height) {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
