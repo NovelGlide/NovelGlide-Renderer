@@ -5,6 +5,7 @@ import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedL
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
+import { FoliateViewportSizeEntity } from '../../domain/entities/FoliateViewportSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
 import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreloadedPageEntity';
@@ -200,8 +201,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * The container size last seen by an observer callback; null until the
-     * first one. Kept across observers, since every new observer reports the
-     * size it starts with, and that is not a change.
+     * first one, which is a new size too. Kept across observers, since every
+     * new observer reports the size it starts with, and that is not a change.
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
     /** The window's last change of size. */
@@ -788,9 +789,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Why the container rather than `relocate`: the old check compared
      * `renderer.size`, which is only the PAGINATION axis, so it missed height
      * changes in horizontal writing and width changes in vertical. The
-     * container's box changes on both axes. Why not `window.resize`: the
-     * container can change while the window does not (spread toggle, writing
-     * mode). foliate watches the same element for the same reason
+     * container's box changes on both axes. Why not `window.resize` alone
+     * (`_onWindowResize`): the container can change while the window does not
+     * (spread toggle, writing mode). foliate watches the same element for the same reason
      * (`paginator.js` `#observer.observe(this.#container)`).
      *
      * Ordering: foliate's paginator observer is created during element
@@ -884,7 +885,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this._pageAreaSignal?.resolve();
             this._pageAreaSignal = null;
         }
-        if (previous !== null && (previous.width !== width || previous.height !== height)) {
+        // The first report is told too: a window that changed size before the
+        // channel was connected told nobody.
+        if (previous?.width !== width || previous.height !== height) {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
@@ -899,12 +902,18 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * a slider or divider drag re-lays out every frame, and the listener is
      * told once, after the last. A preloaded page still being laid out is called
      * off: the page in view must not stay covered while it changes.
+     *
+     * The window's size is read here, not when the timer ends: a new size is
+     * readable before its `resize` event, so the end could tell a size the
+     * page isn't laid out for yet.
      */
     public startLayoutSettleTimer(): void {
         this.stopPreloadedPageWait();
         clearTimeout(this._layoutSettleTimer ?? undefined);
         this._layoutSettleTimer = setTimeout(
-            this._onLayoutSettleTimerEnded.bind(this),
+            this._onLayoutSettleTimerEnded.bind(
+                this, new FoliateViewportSizeEntity(window.innerWidth, window.innerHeight),
+            ),
             FoliateReaderRepositoryImpl._layoutSettleDelayMs,
         );
     }
@@ -931,11 +940,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
-    private _onLayoutSettleTimerEnded(): void {
+    private _onLayoutSettleTimerEnded(viewportSize: FoliateViewportSizeEntity): void {
         this._layoutSettleTimer = null;
         // Nobody waits on a settle; only a programming error rejects, and it
         // is reported through the console as a failed link jump is.
-        this._notifyLayoutSettledAsync().catch((err: unknown) => {
+        this._notifyLayoutSettledAsync(viewportSize).catch((err: unknown) => {
             console.error('[LayoutSettled] settle failed:', err);
         });
     }
@@ -945,8 +954,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /** Tells the layout-settled listener a re-layout settled. */
-    private async _notifyLayoutSettledAsync(): Promise<void> {
-        await this._layoutSettledListener?.onLayoutSettledAsync();
+    private async _notifyLayoutSettledAsync(
+        viewportSize: FoliateViewportSizeEntity,
+    ): Promise<void> {
+        await this._layoutSettledListener?.onLayoutSettledAsync(viewportSize);
     }
 
     /**
@@ -1659,17 +1670,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
+     * Puts a raised page away and starts the layout settle timer, for every
+     * new window size. `#container` won't do for either: its width is capped,
+     * so a wide window can change size without it.
+     *
      * The host's cover over a raised page has the old size, and the host drops
      * it at once when the size changes, so the page can't wait for the host to
      * put it away. The event comes before the browser paints, so the raised
-     * page is never drawn at the new size. `#container` won't do: its width is
-     * capped, so a wide window can change size without it.
+     * page is never drawn at the new size.
+     *
+     * The timer's listener is told the size the page is laid out for, and the
+     * host waits for the size it has.
      */
     private _onWindowResize(event: Event): void {
         this._latestWindowResize = event;
         this.hidePreloadedPageAsync().catch((err: unknown) => {
             console.error('[PagePreload] putting it away failed:', err);
         });
+        this.startLayoutSettleTimer();
     }
 
     stopPreloadedPageWait(): void {

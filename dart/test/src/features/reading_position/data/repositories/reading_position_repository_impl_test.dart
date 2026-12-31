@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/data/repositories/reading_position_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_state_entity.dart';
+import 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_viewport_size_entity.dart';
 
 import '../../../../../helpers/reader_mocks.dart';
 
@@ -170,11 +171,18 @@ void main() {
     // fails only at runtime, silently disabling every post-resize cache
     // reseed — the failure this pair exists to convert into a red test.
     test('TC-WVDS-LS-1 [Scenario]: a `layoutSettled` message emits on '
-        'onLayoutSettled', () async {
-      final Future<void> received = repository.onLayoutSettled.first;
-      dataSource.addMessage('layoutSettled');
+        'onLayoutSettled, with the size the page is laid out for', () async {
+      final Future<ReadingPositionViewportSizeEntity> received =
+          repository.onLayoutSettled.first;
+      dataSource.addMessage('layoutSettled', <String, dynamic>{
+        'viewportWidth': 834,
+        'viewportHeight': 1100.5,
+      });
 
-      await expectLater(received, completes);
+      expect(
+        await received,
+        const ReadingPositionViewportSizeEntity(width: 834, height: 1100.5),
+      );
     });
 
     test('TC-WVDS-LS-2 [Mutation]: an unrelated message does NOT emit on '

@@ -725,11 +725,11 @@ describe('the reader behind Flutter\'s routes', () => {
             // the settle's promise, so each is caught as the settle makes it. The settle is a method
             // of `ReaderLayoutSettledService`, the one that sends `layoutSettled`.
             const { ReaderLayoutSettledService } = require('@src/features/reader/domain/services/ReaderLayoutSettledService');
-            const settleAsync = ReaderLayoutSettledService.prototype.onLayoutSettledAsync as () => Promise<void>;
+            const settleAsync = ReaderLayoutSettledService.prototype.onLayoutSettledAsync as (...told: unknown[]) => Promise<void>;
             const outcomes: Array<Promise<unknown>> = [];
             jest.spyOn(ReaderLayoutSettledService.prototype, 'onLayoutSettledAsync').mockImplementation(
-                function (this: unknown): Promise<void> {
-                    const settling = settleAsync.call(this);
+                function (this: unknown, ...told: unknown[]): Promise<void> {
+                    const settling = settleAsync.call(this, ...told);
                     outcomes.push(readRejectionAsync(settling));
                     return settling;
                 },
