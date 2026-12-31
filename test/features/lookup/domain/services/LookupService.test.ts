@@ -602,7 +602,7 @@ describe('LookupService', () => {
             }));
         });
 
-        it('the reading aid is asked for the text of the tapped node and '
+        it('the reading aid is asked for the text of the block and '
             + 'the offset of the tapped character', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const doc = document.implementation.createHTMLDocument('test');
@@ -2214,7 +2214,7 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
     function buildWordWithInnerWords(): ReadingAidWordEntity {
         return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
-            [new ReadingAidBookWordEntity(0, '偸寒送', []), new ReadingAidBookWordEntity(3, '暖', [])],
+            [new ReadingAidBookWordEntity(1, '偸寒送', []), new ReadingAidBookWordEntity(4, '暖', [])],
             0,
             '偸寒送',
             '',
@@ -2229,15 +2229,113 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
         );
     }
 
+    // jsdom has no `getClientRects` to give back.
+    afterEach(() => {
+        Reflect.deleteProperty(Range.prototype, 'getClientRects');
+    });
+
+    /** What the overlayer [call] draws, each box as far right as it has characters, whatever foliate's own boxes are. */
+    function drawHighlight([, , draw, options]: unknown[]): Element {
+        Range.prototype.getClientRects = function read(this: Range): DOMRectList {
+            return [new DOMRect(this.toString().length, 0, 5, 5)] as unknown as DOMRectList;
+        };
+        return (draw as (rects: DOMRect[], options: unknown) => Element)([new DOMRect(99, 0, 5, 5)], options);
+    }
+
+    /** How many characters each box the overlayer [call] draws covers. */
+    function listDrawnLengths(call: unknown[]): number[] {
+        return Array.from(drawHighlight(call).children, (box) => Number(box.getAttribute('x')));
+    }
+
+    /**
+     * Taps [offset] of the text of <[tag]>, for which the reading aid finds the
+     * [word], and returns the call that draws the highlight and the text of its CFI.
+     */
+    async function tapInsideAsync(html: string, tag: string, offset: number, word: ReadingAidWordEntity) {
+        findWord.mockResolvedValueOnce(word);
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        stubCaretRangeFromPoint(doc, p.querySelector(tag)!.firstChild as Text, offset);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        await settleAsync();
+        return { add, call: add.mock.lastCall!, cfiRange: foliateReaderRepository.view.getCFI.mock.lastCall![1] as Range };
+    }
+
+    it('a word that starts in a ruby and goes on after it is found, sent and marked whole', async () => {
+        const { add, call, cfiRange } = await tapInsideAsync(
+            '少し<ruby>面喰<rt>めんくら</rt></ruby>ったなあ。',
+            'ruby',
+            1,
+            new ReadingAidWordEntity(
+                ReadingAidLookupLanguageEnum.Ja,
+                [
+                    new ReadingAidBookWordEntity(2, '面', []),
+                    new ReadingAidBookWordEntity(3, '喰っ', ['喰う']),
+                    new ReadingAidBookWordEntity(5, 'た', []),
+                ],
+                1, '喰う', 'クッ', [], [], [], [], [],
+            ),
+        );
+
+        expect(findWord).toHaveBeenLastCalledWith('少し面喰ったなあ。', 3);
+        expect(cfiRange.toString()).toBe('喰');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: '喰う',
+            words: [
+                { text: '面', forms: [] }, { text: '喰っ', forms: ['喰う'] }, { text: 'た', forms: [] },
+            ],
+            tappedIndex: 1,
+            sentence: { text: '少し面喰ったなあ。', wordStart: 3, wordLength: 2 },
+        }));
+        const range = call[1] as Range;
+        expect([range.startOffset, range.endContainer.textContent, range.endOffset]).toEqual([1, 'ったなあ。', 1]);
+
+        // The host found 面喰う, which starts a word earlier.
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: 'epubcfi(/6/4!/4/2/1:0)', isCompound: false, wordsBefore: 1, wordsAfter: 0,
+        });
+
+        expect(listDrawnLengths(add.mock.lastCall!)).toEqual(['面喰'.length, 'っ'.length]);
+    });
+
+    it('a word that starts before the bold text the tap is in is marked whole', async () => {
+        const { call, cfiRange } = await tapInsideAsync('今天<b>氣</b>很好', 'b', 0, buildZhWord(1, '天氣'));
+
+        expect(findWord).toHaveBeenLastCalledWith('今天氣很好', 2);
+        expect((call[1] as Range).toString()).toBe('天氣');
+        expect(cfiRange.toString()).toBe('氣');
+    });
+
+    it('a word on a later line of a block is marked where it is, and only its line is split', async () => {
+        const { call } = await tapInsideAsync('春眠<br>不覺<b>曉</b>', 'b', 0, buildZhWord(1, '覺曉'));
+
+        expect(findWord).toHaveBeenLastCalledWith('不覺曉', 2);
+        expect((call[1] as Range).toString()).toBe('覺曉');
+    });
+
+    it('the highlight is drawn over the characters, not over the reading between them', async () => {
+        const { call } = await tapInsideAsync(
+            '<ruby>面喰<rt>めんくら</rt></ruby>った', 'ruby', 0, buildZhWord(0, '面喰っ'),
+        );
+
+        expect(listDrawnLengths(call)).toEqual([2, 1]);
+        expect(drawHighlight(call).getAttribute('fill')).toBe('rgb(127, 127, 127)');
+    });
+
     /** 寒 and the words beside it. */
     function buildWordAmongOthers(): ReadingAidWordEntity {
         return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
             [
-                new ReadingAidBookWordEntity(0, '偸', ['偷']),
-                new ReadingAidBookWordEntity(1, '寒', []),
-                new ReadingAidBookWordEntity(2, '送', []),
-                new ReadingAidBookWordEntity(3, '暖', []),
+                new ReadingAidBookWordEntity(1, '偸', ['偷']),
+                new ReadingAidBookWordEntity(2, '寒', []),
+                new ReadingAidBookWordEntity(3, '送', []),
+                new ReadingAidBookWordEntity(4, '暖', []),
             ],
             1,
             '寒',
@@ -2252,7 +2350,7 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
 
     /**
      * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
-     * [word] in the tapped text node, and returns what draws the highlight.
+     * [word] in the paragraph, and returns what draws the highlight.
      */
     async function tapInsideLongerWordAsync(
         word: ReadingAidWordEntity = buildWordAmongOthers(),

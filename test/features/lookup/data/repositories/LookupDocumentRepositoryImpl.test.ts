@@ -77,13 +77,6 @@ describe('LookupDocumentRepositoryImpl.readBlockText', () => {
         expect(block.offset).toBe(11);
     });
 
-    it.each(['rp', 'rt'])('[S1] puts a space on each side of the text of <%s>', (tag) => {
-        const block = readInside(tag, 2);
-        expect(block.text).toBe('Then she  gave  up.');
-        expect(block.nodeStart).toBe(10);
-        expect(block.offset).toBe(12);
-    });
-
     it.each(['div', 'li', 'h1', 'blockquote', 'section'])('stops at <%s>, a block', (tag) => {
         const block = readInside(tag, 1);
         expect(block.text).toBe('gave');
@@ -142,11 +135,11 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
         expect(block).toEqual(new LookupBlockTextEntity('Then she gave up.', 9, 9));
     });
 
-    it.each(['big', 'strike', 'label'])('[S9] readBlockTextWithoutReadings reads across <%s>', (tag) => {
+    it.each(['big', 'strike', 'label'])('[S9] readBlockLines reads across <%s>', (tag) => {
         const p = buildParagraph(`Then she <${tag}>gave</${tag}> up.`);
 
         const block = buildLookupDocumentRepository()
-            .readBlockTextWithoutReadings(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
+            .readBlockLines(p.ownerDocument, buildPointAt(p.querySelector(tag)!.firstChild!));
 
         expect(block).toEqual(new LookupBlockTextEntity('Then she gave up.', 9, 9));
     });
@@ -163,15 +156,6 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
         expect(range.toString()).toBe('gave');
     });
 
-    it.each(['rt', 'rtc'])('[S9] text directly inside <%s> finds the paragraph around its ruby', (tag) => {
-        const p = buildParagraph(`前<ruby>漢字<${tag}>かんじ</${tag}></ruby>後`);
-
-        const block = buildLookupDocumentRepository()
-            .readBlockText(buildPointAt(p.querySelector(tag)!.firstChild!));
-
-        expect(block).toEqual(new LookupBlockTextEntity('前漢字 かんじ 後', 4, 4));
-    });
-
     it.each(['big', 'strike', 'label'])('[S9] a block around a <%s> still ends the block', (tag) => {
         const p = buildParagraph(`before <span><${tag}>gave</${tag}></span>`);
         const div = p.ownerDocument.createElement('div');
@@ -185,7 +169,7 @@ describe('LookupDocumentRepositoryImpl: the elements the block is read across', 
     });
 });
 
-describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
+describe('LookupDocumentRepositoryImpl.readBlockLines', () => {
     /** Reads the paragraph [html] for a tap at [offset] of the text of its first <[tag]>. */
     function readAround(html: string, tag: string, offset: number) {
         const doc = document.implementation.createHTMLDocument('test');
@@ -193,7 +177,7 @@ describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
         p.innerHTML = html;
         doc.body.appendChild(p);
         const node = p.querySelector(tag)!.firstChild as Text;
-        return buildLookupDocumentRepository().readBlockTextWithoutReadings(
+        return buildLookupDocumentRepository().readBlockLines(
             doc,
             new LookupTextPointEntity(node, offset, node.data),
         );
@@ -215,8 +199,85 @@ describe('LookupDocumentRepositoryImpl.readBlockTextWithoutReadings', () => {
         );
     });
 
+    it('goes on past a <wbr>, where a line may break', () => {
+        expect(readAround('超<wbr><b>巨大</b>な猫', 'b', 0)).toEqual(new LookupBlockTextEntity('超巨大な猫', 1, 1));
+    });
+
     it('reads nothing for a tap on a reading', () => {
         expect(readAround('<ruby>日<rt>にち</rt></ruby>', 'rt', 0)).toBeNull();
+    });
+});
+
+describe('LookupDocumentRepositoryImpl.readUnbrokenText', () => {
+    /** Reads around [offset] of the text node numbered [index] of the paragraph [html]. */
+    function readAround(html: string, index: number, offset: number): LookupBlockTextEntity {
+        const node = listTextNodes(buildParagraph(html))[index];
+        return buildLookupDocumentRepository()
+            .readUnbrokenText(new LookupTextPointEntity(node, offset, node.data));
+    }
+
+    it.each([
+        ['the whole block when nothing breaks it', '前<ruby>面喰<rt>めんくら</rt></ruby>っ<b>た</b>。', 1, 1, '前面喰った。', 2, 1],
+        ['the first line', '一<b>二</b><br>三四<br>五', 1, 0, '一二', 1, 1],
+        ['a line between two others', '一二<br><b>三</b>四<br>五', 2, 0, '三四', 1, 1],
+        ['the last line', '一二<br>三四<br>五<b>六</b>', 3, 0, '五六', 1, 1],
+        ['up to an image', '一二<img src="a.png">三四', 0, 1, '一二', 1, 0],
+        ['up to the number of a footnote', '一二<sup><a href="#n">1</a></sup>三四', 2, 0, '三四', 0, 0],
+        ['a space the book writes as text', '一 二<br>三', 0, 2, '一 二', 2, 0],
+    ])('reads %s', (_what, html, index, offset, text, textOffset, nodeStart) => {
+        expect(readAround(html, index, offset)).toEqual(new LookupBlockTextEntity(text, textOffset, nodeStart));
+    });
+});
+
+describe('LookupDocumentRepositoryImpl.listTextBoxes', () => {
+    // jsdom has no `getClientRects` to give back.
+    afterEach(() => {
+        Reflect.deleteProperty(Range.prototype, 'getClientRects');
+    });
+
+    /** The characters each box of [range] is of, in the order of the boxes. */
+    function listBoxedTexts(range: Range): string[] {
+        const boxedTexts: string[] = [];
+        Range.prototype.getClientRects = function read(this: Range): DOMRectList {
+            boxedTexts.push(this.toString());
+            return [new DOMRect(boxedTexts.length, 0, 1, 1)] as unknown as DOMRectList;
+        };
+        const boxes = buildLookupDocumentRepository().listTextBoxes(range);
+        expect(boxes.map((box) => box.x)).toEqual(boxedTexts.map((_text, index) => index + 1));
+        return boxedTexts;
+    }
+
+    /** The range from [start] of the text node numbered [first] of [p] to [end] of the one numbered [last]. */
+    function buildRange(p: Element, first: number, start: number, last: number, end: number): Range {
+        const nodes = listTextNodes(p);
+        const range = p.ownerDocument.createRange();
+        range.setStart(nodes[first], start);
+        range.setEnd(nodes[last], end);
+        return range;
+    }
+
+    it('gives the characters of a word that runs on past a reading, not the reading', () => {
+        const p = buildParagraph('前<ruby>面喰<rt>めんくら</rt></ruby>ったなあ');
+
+        expect(listBoxedTexts(buildRange(p, 1, 0, 3, 1))).toEqual(['面喰', 'っ']);
+    });
+
+    it('gives the part of the first and the last text the range covers, and all between', () => {
+        const p = buildParagraph('一二<b>三四</b><ruby>五<rt>ご</rt></ruby>六七<i>八</i>');
+
+        expect(listBoxedTexts(buildRange(p, 0, 1, 4, 1))).toEqual(['二', '三四', '五', '六']);
+    });
+
+    it('gives the characters of a range in one text', () => {
+        const p = buildParagraph('一二三四');
+
+        expect(listBoxedTexts(buildRange(p, 0, 1, 0, 3))).toEqual(['二三']);
+    });
+
+    it('gives nothing for the space at a <br>', () => {
+        const p = buildParagraph('one<br>two');
+
+        expect(listBoxedTexts(buildRange(p, 0, 0, 1, 3))).toEqual(['one', 'two']);
     });
 });
 
@@ -257,11 +318,17 @@ describe('LookupDocumentRepositoryImpl: the space where two texts are not one wo
         ['an image', 'roses<img src="a.png">are', 'roses  are'],
         ['a <div>', 'roses<div>and</div>are', 'roses and are'],
         ['a list', 'one<ul><li>two</li></ul>three', 'one  two  three'],
-        ['a reading outside its ruby', 'Then she <rt>gave</rt> up.', 'Then she  gave  up.'],
-        ['a reading in its ruby', '前<ruby>漢字<rt>かんじ</rt></ruby>後', '前漢字 かんじ 後'],
-        ['a reading in a container', '前<ruby>漢<rtc>かん</rtc></ruby>後', '前漢 かん 後'],
-        ['the brackets of a reading', '<ruby>日<rp>(</rp><rt>にち</rt><rp>)</rp></ruby>', '日 (  にち  ) '],
     ])('[S1] reads %s as one space before and one after', (_what, html, text) => {
+        expect(readParagraph(buildParagraph(html))).toBe(text);
+    });
+
+    it.each([
+        ['a reading', '前<ruby>漢字<rt>かんじ</rt></ruby>後', '前漢字後'],
+        ['a reading for each character', '<ruby>面<rt>めん</rt>喰<rt>くら</rt></ruby>った', '面喰った'],
+        ['a reading in a container', '前<ruby>漢<rtc><rt>かん</rt></rtc></ruby>後', '前漢後'],
+        ['the brackets of a reading', '<ruby>日<rp>(</rp><rt>にち</rt><rp>)</rp></ruby>本', '日本'],
+        ['a <br> in a reading', '<ruby>日<rt>に<br>ち</rt></ruby>本', '日本'],
+    ])('leaves out %s, and no space in its place', (_what, html, text) => {
         expect(readParagraph(buildParagraph(html))).toBe(text);
     });
 

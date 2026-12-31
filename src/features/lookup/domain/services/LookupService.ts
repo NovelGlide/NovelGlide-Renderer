@@ -301,11 +301,11 @@ export class LookupService implements LookupTapListener {
     }
 
     /**
-     * The word under the tap, with the words beside it. The only step that
-     * differs by language is which finder splits the text: an English word is
-     * read across the inline elements of its [block], by the browser's own
-     * segmenter; a Chinese or Japanese one in the tapped text node, by the
-     * reading aid.
+     * The word under the tap, with the words beside it, read across the inline
+     * elements of its [block]. The only step that differs by language is which
+     * finder splits the text: the browser's own segmenter in English; in Chinese
+     * and Japanese the reading aid, which takes only the part up to the next
+     * break on each side, as splitting a whole chapter takes long.
      */
     private async _findTappedWordAsync(
         point: LookupTextPointEntity,
@@ -314,21 +314,22 @@ export class LookupService implements LookupTapListener {
         if (this._lookupEnglishWordFinder.isWordCharacter(point.text.charAt(point.offset))) {
             return this._lookupEnglishWordFinder.findWordAt(block.text, block.offset);
         }
-        const word = await this._readingAidService.findWordAtAsync(point.text, point.offset);
-        return word && this._toFoundWord(word, block.nodeStart);
+        const part = this._lookupDocumentRepository.readUnbrokenText(point);
+        const word = await this._readingAidService.findWordAtAsync(part.text, part.offset);
+        return word && this._toFoundWord(word, block.nodeStart - part.nodeStart);
     }
 
     /**
-     * The Chinese or Japanese [word] of a text node that starts at [nodeStart]
-     * of its block. The surface is the one its dictionary is keyed on: the
+     * The Chinese or Japanese [word] of a text that starts at [textStart] of its
+     * block. The surface is the one its dictionary is keyed on: the
      * dictionary (基本) form in Japanese; in Chinese the whole segmented word,
      * or the single Han character when no word is found.
      */
-    private _toFoundWord(word: ReadingAidWordEntity, nodeStart: number): LookupFoundWordEntity {
+    private _toFoundWord(word: ReadingAidWordEntity, textStart: number): LookupFoundWordEntity {
         const words = word.words.map(({ start, text, forms }) => new LookupBookWordEntity(
             text,
             forms,
-            new LookupTextSpanEntity(nodeStart + start, text.length),
+            new LookupTextSpanEntity(textStart + start, text.length),
         ));
         return new LookupFoundWordEntity(
             word.language === ReadingAidLookupLanguageEnum.Ja
@@ -380,7 +381,7 @@ export class LookupService implements LookupTapListener {
         point: LookupTextPointEntity,
         span: LookupTextSpanEntity,
     ): LookupSentenceEntity | null {
-        const block = this._lookupDocumentRepository.readBlockTextWithoutReadings(doc, point);
+        const block = this._lookupDocumentRepository.readBlockLines(doc, point);
         return block && this._lookupSentenceFinder.findSentenceAround(
             block.text,
             new LookupTextSpanEntity(block.nodeStart + span.start, span.length),
@@ -414,12 +415,16 @@ export class LookupService implements LookupTapListener {
             || Math.abs(tap.y - this._pointerDownY) * scale > TAP_SLOP_PX;
     }
 
-    /** Replace the transient selected highlight with one over [range] of [content]. */
+    /**
+     * Replace the transient selected highlight with one over the characters of
+     * [range] of [content]. Their boxes are read on each draw, not taken from
+     * foliate: a range that runs on past a reading of the book has its box too.
+     */
     private _paintHighlight(content: FoliateLoadedContent, range: Range): void {
         this._clearHighlight();
-        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, Overlayer.highlight, {
-            color: this._highlightColor,
-        });
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, (_rects, options) => (
+            Overlayer.highlight(this._lookupDocumentRepository.listTextBoxes(range), options)
+        ), { color: this._highlightColor });
     }
 
     /**
