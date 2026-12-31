@@ -83,6 +83,7 @@ export class TextStyleService {
         this._foliateReaderRepository.applyRootClass(doc, RUBY_ROOT_CLASS, hasRubyReadings);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._textStyleDocumentRepository.exposeBookLineHeights(doc);
+        this._textStyleDocumentRepository.keepBookColorOnPaintedBlocks(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
         this._alignRubyReadingsOnLoadAsync(doc)
             .catch((error: unknown) => console.error(error));

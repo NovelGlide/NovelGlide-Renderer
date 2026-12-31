@@ -50,9 +50,11 @@ class PaginatorStub {
 
 const nativePages = Object.getOwnPropertyDescriptor(Paginator.prototype, 'pages')!;
 const nativeScrollToAnchor = Paginator.prototype.scrollToAnchor;
+const nativeRender = Paginator.prototype.render;
 const scrollToAnchor = jest.fn(async (_anchor: unknown, _select?: boolean) => undefined);
 
 let frame: HTMLIFrameElement;
+let layOutNatively: jest.Mock<void, []>;
 let doc: Document;
 /** The boxes of an element or a text node. */
 let boxes: Map<Node, DOMRect[]>;
@@ -111,12 +113,15 @@ beforeEach(() => {
     })) as never;
     scrollToAnchor.mockClear();
     Paginator.prototype.scrollToAnchor = scrollToAnchor;
+    layOutNatively = jest.fn();
+    Paginator.prototype.render = layOutNatively;
     new FoliateTrailingBlankPageDataSource().install();
 });
 
 afterEach(() => {
     Object.defineProperty(Paginator.prototype, 'pages', nativePages);
     Paginator.prototype.scrollToAnchor = nativeScrollToAnchor;
+    Paginator.prototype.render = nativeRender;
     frame.remove();
 });
 
@@ -381,6 +386,21 @@ describe('a count read again', () => {
         place(findById('picture'), 110, 120);
 
         expect(countPages(paginator)).toBe(2);
+    });
+
+    it('in the same task is counted again once foliate lays out again', () => {
+        setBody('<div id="box"></div><img id="picture">');
+        place(findById('picture'), 110, 190);
+        const paginator = buildPaginator(2);
+        countPages(paginator);
+        boxes.clear();
+        place(findById('box'), 0, 150);
+        place(findById('picture'), 10, 90);
+
+        Paginator.prototype.render.call(paginator);
+
+        expect(layOutNatively).toHaveBeenCalledTimes(1);
+        expect(countPages(paginator)).toBe(1);
     });
 
     it('of another view is its own', () => {

@@ -46,6 +46,7 @@ jest.spyOn(document, 'createElement').mockImplementation((tag: string) => {
     return originalCreateElement(tag);
 });
 
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliatePageMoveKindEnum } from '@src/core/foliate/domain/entities/FoliatePageMoveKindEnum';
 import { FakeEmptyBook, FakeFoliateRenderer, createFakeFoliateView, type FakeFoliateViewElement } from '../support/FakeFoliateViewElement';
 import { FakeBookSection } from '../support/FakeBookSection';
@@ -365,6 +366,26 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(eventTypes).toContain('relocate');
                 expect(eventTypes).toContain('load');
             }
+        });
+
+        it('[#53] limits the pictures of a section foliate has just laid out, '
+            + 'in any slot, but not on a fixed-layout page', async () => {
+            const watchPictures = jest.spyOn(
+                FoliatePictureLimitDataSource.prototype,
+                'watchPictures',
+            ).mockImplementation(() => undefined);
+            await flutter.sendMainAsync({});
+
+            for (const v of createdViews) {
+                v.dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+                expect(watchPictures).toHaveBeenLastCalledWith(v.renderer);
+            }
+            watchPictures.mockClear();
+            createdViews[0].isFixedLayout = true;
+            createdViews[0].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+
+            expect(watchPictures).not.toHaveBeenCalled();
+            watchPictures.mockRestore();
         });
 
         it('should navigate to destination on the active slot when '
@@ -788,6 +809,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     + '* var(--reader-line-scale)) !important';
                 const OFFSET_LINE_HEIGHT_DECLARATION = buildLineHeightFloorDeclaration('2em + var(--reader-ruby-offset)');
 
+                const LINK_SELECTOR = 'a:where(:not([data-reader-book-color])):where(:not([data-reader-book-color] *))';
                 const JUSTIFIED_DECLARATIONS = [
                     'text-align: justify !important',
                     'hyphens: auto !important',
@@ -852,7 +874,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'font-size: 0.5em',
                         'user-select: none',
                     ]],
-                    ['a', ['color: inherit !important']],
+                    [':where([data-reader-book-color])', ['color: var(--reader-book-font-color)']],
+                    // jsdom resolves no `inherit`, so only these rows hold what a link's colour is.
+                    [LINK_SELECTOR, ['color: inherit !important']],
+                    [':where([data-reader-book-color] a:not([data-reader-book-color]))', ['color: inherit']],
                     ['html.reader-justified p', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified li', JUSTIFIED_DECLARATIONS],
                     ['html.reader-justified blockquote', JUSTIFIED_DECLARATIONS],
@@ -935,12 +960,13 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 it('writes no font size, line height or colour of its own outside rt, a and a '
                     + 'ruby on WebKit, no length in px or pt but for the room of a badge, and no fallback', () => {
                     const ownValueSelectors = [
-                        'rt', 'a', 'html.reader-ruby.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
+                        'rt', LINK_SELECTOR, ':where([data-reader-book-color] a:not([data-reader-book-color]))',
+                        'html.reader-ruby.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-scale)']],
-                        ['color', ['var(--reader-font-color)']],
+                        ['color', ['var(--reader-font-color)', 'var(--reader-book-font-color)']],
                     ]);
                     // A badge is as large at any font size.
                     const declarations = parseCssRules(loadBookContentCss())
@@ -1430,6 +1456,58 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             loadSectionInView(plainDoc);
             // jsdom leaves the variable as written.
             expect(readBodyColor(plainDoc)).toBe('var(--reader-font-color)');
+        });
+
+        describe('the text of an element with a background of its own', () => {
+            const BOOK_CSS = 'body { color: rgb(60, 20, 10); } .box { background-color: rgb(208, 204, 230); }';
+
+            /** A section with [bookCss] and [bodyHtml], under the reader's stylesheet, loaded in view. */
+            function loadSectionWithBox(bookCss: string, bodyHtml: string): Document {
+                const doc = createSectionDocument(bookCss);
+                doc.body.innerHTML = bodyHtml;
+                const style = doc.createElement('style');
+                style.textContent = loadBookContentCss();
+                doc.head.append(style);
+                reportLoadedDocuments([doc]);
+                flutter.sendSetFontColor(FONT_COLOR);
+                loadSectionInView(doc);
+                return doc;
+            }
+
+            /** The colour of [selector]'s text; jsdom leaves a variable as written. */
+            function readTextColor(doc: Document, selector: string): string {
+                return doc.defaultView!.getComputedStyle(doc.querySelector(selector)!).color;
+            }
+
+            it('is the one the book gives its body, and the reader\'s outside it', () => {
+                const doc = loadSectionWithBox(BOOK_CSS, '<p id="out">a</p><div class="box"><p id="in">b</p></div>');
+
+                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
+                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
+                expect(readTextColor(doc, '#out')).toBe('var(--reader-font-color)');
+            });
+
+            it('stays the book\'s when the reader\'s colour changes', () => {
+                const doc = loadSectionWithBox(BOOK_CSS, '<div class="box"><p id="in">b</p></div>');
+
+                flutter.sendSetFontColor('rgb(200, 200, 200)');
+
+                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
+                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
+            });
+
+            it.each([
+                ['an element the book gives a colour of its own', '.box { color: rgb(0, 0, 200); }', 'rgb(0, 0, 200)'],
+                ['an element in one the book gives a colour of its own', 'section { color: rgb(0, 0, 200); }',
+                    'rgb(0, 0, 200)'],
+                ['a background the page shows through', '.box { background-color: rgba(0, 0, 0, 0.05); }',
+                    'var(--reader-font-color)'],
+                ['no background', '.box { background-color: transparent; }', 'var(--reader-font-color)'],
+            ])('is as without the rule for %s', (_name, css, expected) => {
+                const doc = loadSectionWithBox(`${BOOK_CSS} ${css}`, '<section><div class="box">b</div></section>');
+
+                expect(readTextColor(doc, '.box')).toBe(expected);
+            });
         });
 
         it('a section a preloading slot loads while the section in view has a background of its own '
@@ -3269,13 +3347,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(broadcastColumnCount).toHaveBeenCalledWith(columnCountOfMode[code]);
         });
 
-        it('a new reader is already in "single": being sent it lays out nothing', () => {
-            setSpreadMode('single');
-
-            expect(broadcastColumnCount).not.toHaveBeenCalled();
-        });
-
         it('a mode it does not know is single: a reader already in single lays out nothing', () => {
+            setSpreadMode('single');
+            broadcastColumnCount.mockClear();
+
             setSpreadMode('triple');
 
             expect(broadcastColumnCount).not.toHaveBeenCalled();

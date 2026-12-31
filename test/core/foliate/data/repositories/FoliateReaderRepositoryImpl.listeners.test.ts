@@ -2,6 +2,7 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
@@ -223,6 +224,21 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
         expect(laidOut.heard).toEqual([[second]]);
         expect(laidOut.heard[0][0]).toBe(second);
+    });
+
+    it('[#53] the pictures of a section laid out are limited before its listener measures the tables they are in', () => {
+        const order: string[] = [];
+        const watchPictures = jest.spyOn(FoliatePictureLimitDataSource.prototype, 'watchPictures')
+            .mockImplementation(() => { order.push('pictures'); });
+        page.graph.foliateReaderRepository.setSectionLaidOutListener({
+            onSectionLaidOut: () => { order.push('listener'); },
+        });
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc: page.createSectionDocument() }]);
+
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 1 } }));
+        watchPictures.mockRestore();
+
+        expect(order).toEqual(['pictures', 'listener']);
     });
 
     it('relayoutDocument lays out the view the document is in', () => {

@@ -11,6 +11,7 @@ import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreload
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
+import type { FoliatePictureLimitDataSource } from '../data_sources/FoliatePictureLimitDataSource';
 import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
@@ -245,6 +246,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateBookEntryDataSource: FoliateBookEntryDataSource,
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
+        private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -615,8 +617,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     private _onSectionLaidOut(e: Event): void {
         const { index } = (e as CustomEvent<FoliateOverlayDetail>).detail;
-        const { renderer } = e.currentTarget as View;
-        for (const content of renderer.getContents()) {
+        const view = e.currentTarget as View;
+        // Before the listener: a table is measured with its pictures as large as they'll be.
+        if (!view.isFixedLayout) {
+            this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+        }
+        for (const content of view.renderer.getContents()) {
             if (content.index === index) {
                 this._sectionLaidOutListener?.onSectionLaidOut(content.doc);
             }
