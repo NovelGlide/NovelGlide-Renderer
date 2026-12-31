@@ -204,6 +204,23 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
             expect(findPlace()).toEqual({ section: 4, page: 2 });
         });
 
+        it.each([
+            { sideProp: 'width', isVertical: false },
+            { sideProp: 'height', isVertical: true },
+        ])('starts where the side the pages follow one another on says: $sideProp', async ({ sideProp, isVertical }) => {
+            await openAtAsync(4, 4);
+            setPageSize(400);
+            Object.defineProperty(findPaginator(), 'sideProp', { configurable: true, value: sideProp });
+            const text = document.createTextNode('x');
+            jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findText').mockReturnValue(text);
+            const findStart = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(1200);
+
+            findPaginator().scrollByBrowser(2);
+            await settleAsync();
+
+            expect(findStart).toHaveBeenCalledWith(text, isVertical);
+        });
+
         describe('the last texts found', () => {
             const texts = ['a', 'b', 'c'].map((data) => document.createTextNode(data));
             let findText: jest.SpyInstance;

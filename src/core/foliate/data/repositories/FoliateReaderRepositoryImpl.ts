@@ -135,8 +135,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** The scroll offset the page in view last landed at (the paginator's `start`). */
     private _landedStart: number = 0;
-    /** The last two texts the browser misplaced, the last first, until the page moves otherwise. */
-    private _misplacedTexts: Text[] = [];
+    /**
+     * The last two texts the browser misplaced, the last first, until the page
+     * moves otherwise. Every landing sets it, and it is read only after one.
+     */
+    private _misplacedTexts!: Text[];
 
     /** Whether a move after a scroll of the browser's waits for its turn. */
     private _isFollowingScroll: boolean = false;
