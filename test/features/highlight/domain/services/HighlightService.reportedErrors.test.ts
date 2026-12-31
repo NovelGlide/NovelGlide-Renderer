@@ -7,6 +7,7 @@ import { ReportedErrors } from '../../../../support/ReportedErrors';
 import { FakeLookupState } from '../../../../support/FakeLookupState';
 import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 import { FakeAnnotationReaderRepository, FakeAnnotationView } from '../../../../support/FakeAnnotationView';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /**
  * `HighlightService`: what foliate's `addAnnotation` / `deleteAnnotation`
@@ -35,7 +36,7 @@ describe('HighlightService — errors foliate rejects with', () => {
     beforeEach(() => {
         reported.install();
         view = makeView();
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource()), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource(), buildTextMarkColorRepository()), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(view) as any, new FakeLookupState() as any, new FakeTextMarkService());
     });
 
     afterEach(() => {

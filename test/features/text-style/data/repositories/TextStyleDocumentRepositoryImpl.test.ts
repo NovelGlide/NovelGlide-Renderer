@@ -1,3 +1,5 @@
+import { BookTextBackdropDataSource } from '@src/core/book-text/data/data_sources/BookTextBackdropDataSource';
+
 /**
  * Unit tests for `TextStyleDocumentRepositoryImpl`: `writeVariables` marks a document
  * whose lines stand close, and `alignRubyReadings` aligns the readings: those
@@ -47,7 +49,7 @@ describe('writeVariables', () => {
     ])('a book with "%s" at %d times its line height: marks the lines as close: %s', (css, scale, isClose) => {
         const doc = createBookDocument(css);
         doc.documentElement.classList.toggle('reader-close-lines', !isClose);
-        const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource());
+        const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource());
 
         repository.exposeBookLineHeights(doc);
         repository.writeVariables(doc, new TextStyleVariablesEntity(16, scale, '#000'));
@@ -61,7 +63,7 @@ describe('writeVariables', () => {
     ])('a book with "%s": writes that the font size is %s times the body\'s', (css, expected) => {
         const doc = createBookDocument(css);
 
-        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource())
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource())
             .writeVariables(doc, new TextStyleVariablesEntity(24, 1, '#000'));
 
         expect(doc.documentElement.style.getPropertyValue('--reader-font-scale')).toBe(expected);
@@ -70,7 +72,7 @@ describe('writeVariables', () => {
     it('a rem in the line heights of a book goes by the size of its root', () => {
         const doc = createBookDocument('html { font-size: 10px } p { line-height: 2.4rem }');
 
-        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()).exposeBookLineHeights(doc);
+        new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()).exposeBookLineHeights(doc);
 
         expect((doc.styleSheets[0].cssRules[1] as CSSStyleRule).style.getPropertyValue('--reader-book-line-height'))
             .toBe('calc(24px * var(--reader-font-scale))');
@@ -80,7 +82,7 @@ describe('writeVariables', () => {
         const doc = createBookDocument('');
         const dataSource = new TextStyleBookCssDataSource();
         const readBookSizes = jest.spyOn(dataSource, 'readBookSizes');
-        const repository = new TextStyleDocumentRepositoryImpl(dataSource);
+        const repository = new TextStyleDocumentRepositoryImpl(dataSource, new BookTextBackdropDataSource());
 
         repository.exposeBookLineHeights(doc);
         repository.writeVariables(doc, new TextStyleVariablesEntity(24, 1, '#000'));
@@ -91,7 +93,7 @@ describe('writeVariables', () => {
 });
 
 describe('alignRubyReadings', () => {
-    const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource());
+    const repository = new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource());
     let frame: HTMLIFrameElement;
     let shiftsWhenMeasured: string[];
 

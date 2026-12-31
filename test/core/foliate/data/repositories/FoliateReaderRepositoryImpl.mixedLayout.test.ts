@@ -545,20 +545,18 @@ describe('a book that mixes fixed-layout and reflowed files', () => {
             expect(textDoc.documentElement.style.getPropertyValue('--reader-font-color')).toBe(FONT_COLOR);
         });
 
-        it('keeps the judgement of the text before a page while the page is in view', async () => {
+        it('is changed in the text of a file held while a page is in view, and never in the page', async () => {
             await openAsync();
-            const textDoc = createBackgroundDocument();
+            const textDoc = createStyledDocument('');
             const pageDoc = page.createSectionDocument();
             loadInView(textDoc, 0, [{ doc: textDoc, index: 0 }]);
-            page.graph.flutter.sendSetFontColor(FONT_COLOR);
             loadInView(pageDoc, 1, [{ doc: textDoc, index: 0 }, { doc: pageDoc, index: 1 }]);
 
-            page.graph.flutter.sendSetFontColor('rgb(1, 2, 3)');
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
 
-            expect([
-                textDoc.documentElement.style.getPropertyValue('--reader-font-color'),
-                pageDoc.documentElement.style.getPropertyValue('--reader-font-color'),
-            ]).toEqual(['inherit', '']);
+            expect(textDoc.documentElement.style.getPropertyValue('--reader-font-color')).toBe(FONT_COLOR);
+            expect(textDoc.documentElement.style.getPropertyValue('--reader-text-color-0')).not.toBe('');
+            expect(pageDoc.documentElement.style.cssText).toBe('');
         });
 
         it('justifies the text and leaves a page as the book drew it', async () => {

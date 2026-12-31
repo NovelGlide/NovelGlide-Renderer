@@ -14,7 +14,7 @@ import { FakeTextMarkService } from './FakeTextMarkService';
 import {
     buildBookTextBlockDataSource, buildBookTextDocumentRepository, buildFoliateSectionHrefDataSource,
 } from './CoreParts';
-import { buildTextMarkDrawingRepository } from './TextMarkParts';
+import { buildTextMarkDrawingRepository, buildTextMarkColorRepository } from './TextMarkParts';
 
 /** A `ReadAloudSectionTextDataSource` built as the container builds it. */
 export function buildReadAloudSectionTextDataSource(): ReadAloudSectionTextDataSource {
@@ -35,6 +35,7 @@ export function buildTextMarkServiceOver(
         foliateReaderRepository,
         buildReadingAidService(foliateReaderRepository, flutterChannelDataSource),
         buildTextMarkDrawingRepository(),
+        buildTextMarkColorRepository(),
     );
 }
 

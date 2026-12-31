@@ -3,7 +3,9 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
+import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 import { ReadingAidSpacingModeEnum } from '../../../reading-aid/domain/entities/ReadingAidSpacingModeEnum';
+import type { TextStyleTextColorEntity } from '../entities/TextStyleTextColorEntity';
 import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
 /** The class every document's root takes while text is justified. */
@@ -38,16 +40,11 @@ export class TextStyleService {
     /** The least line height scale last told to Flutter; null before the first section in view. */
     private _toldMinLineHeightScale: number | null = null;
 
-    /**
-     * Whether the last reflowed file in view painted a solid background of
-     * its own and no image; false before one was in view. A page laid out as one is
-     * no text to judge (an SVG page has no `body`), so the file before it
-     * decides while it is in view.
-     */
-    private _hasOwnBackground: boolean = false;
-
-    /** The text colour last written on every loaded document; null before the first time. */
-    private _writtenFontColor: string | null = null;
+    /** The colours the book gives the texts of each document and paints behind them. */
+    private readonly _textColorsByDoc = new WeakMap<
+        Document,
+        readonly TextStyleTextColorEntity[]
+    >();
 
     constructor(
         private readonly _textStyleDocumentRepository: TextStyleDocumentRepository,
@@ -60,6 +57,7 @@ export class TextStyleService {
         this._textStyleHostRepository.listenFontSize(this._applyFontSize.bind(this));
         this._textStyleHostRepository.listenLineHeightScale(this._applyLineHeightScale.bind(this));
         this._textStyleHostRepository.listenJustified(this._applyJustified.bind(this));
+        this._textMarkService.addPageColorListener(() => this._writeTextColors());
     }
 
     /**
@@ -69,10 +67,11 @@ export class TextStyleService {
      * state, read live here. Before the document's first layout, so the
      * section never lays out in the book's own font size first. A
      * fixed-layout page is shown as the book drew it, and takes nothing
-     * (gotcha #43).
+     * (gotcha #43); only the marks on it go by the pictures behind its text.
      */
     applyStyleOnLoad(doc: Document): void {
         if (this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+            this._recolorOverBackdrops(doc, false);
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
@@ -83,36 +82,75 @@ export class TextStyleService {
         this._foliateReaderRepository.applyRootClass(doc, RUBY_ROOT_CLASS, hasRubyReadings);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
         this._textStyleDocumentRepository.exposeBookLineHeights(doc);
-        this._textStyleDocumentRepository.keepBookColorOnPaintedBlocks(doc);
-        this._writeVariablesOnDocument(doc, this._chooseFontColor());
+        this._textColorsByDoc.set(doc, this._textStyleDocumentRepository.groupTextColors(doc));
+        this._writeVariablesOnDocument(doc);
+        this._writeTextColorsOnDocument(doc);
+        this._recolorOverBackdrops(doc, true);
         this._alignRubyReadingsOnLoadAsync(doc)
             .catch((error: unknown) => console.error(error));
     }
 
     /**
-     * Writes the variables on every loaded document again, so each takes the
-     * text colour judged from the section now in view. Judges the font colour
-     * once for the whole round: judging reads a computed style, which
-     * recalculates styles early when it runs between two writes. A page laid
-     * out as one is shown as the book drew it: no stylesheet reads these
-     * variables there (gotcha #43). A new text colour draws the marks again:
-     * the solid colour behind the marked text is chosen to stand out from it.
+     * Writes the variables on every loaded document again. A page laid out as one is
+     * shown as the book drew it: no stylesheet reads these variables there (gotcha #43).
      */
     applyStyleToLoadedDocuments(): void {
-        this._writeStyleOnLoadedDocuments(this._chooseFontColor());
+        for (const doc of this._listReflowedDocuments()) {
+            this._writeVariablesOnDocument(doc);
+        }
     }
 
-    /** Writes the variables, [fontColor] the text colour, on every loaded document. */
-    private _writeStyleOnLoadedDocuments(fontColor: string): void {
-        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
-            if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
-                this._writeVariablesOnDocument(doc, fontColor);
-            }
+    private _listReflowedDocuments(): Document[] {
+        return this._foliateReaderRepository.getAllLoadedContents()
+            .map(({ doc }) => doc)
+            .filter((doc) => !this._foliateReaderRepository.isFixedLayoutDocument(doc));
+    }
+
+    /**
+     * Shows the texts of every loaded document in the colours the reader's text and page
+     * give them now, each by what the book paints behind it, and the readings beside
+     * them with it. What the book paints is not read again: a theme change fades,
+     * so a colour comes on every frame, and reading recalculates the styles of a chapter.
+     */
+    private _writeTextColors(): void {
+        for (const doc of this._listReflowedDocuments()) {
+            this._writeTextColorsOnDocument(doc);
         }
-        if (fontColor !== this._writtenFontColor) {
-            this._writtenFontColor = fontColor;
-            this._textMarkService.redrawLayers();
-        }
+        // The readings capture the glyph color at annotate time, so without
+        // this a dark-mode toggle leaves them in the old (now-invisible) color.
+        // A colour lays nothing out again.
+        this._readingAidService.recolorReadings();
+    }
+
+    private _writeTextColorsOnDocument(doc: Document): void {
+        const fontColor = new SharedCssColorEntity(this._fontColor);
+        const { pageColor } = this._textMarkService;
+        this._textStyleDocumentRepository.writeTextColors(
+            doc,
+            (this._textColorsByDoc.get(doc) ?? [])
+                .map((textColor) => textColor.chooseColor(fontColor, pageColor)),
+        );
+    }
+
+    /**
+     * Chooses the colours of the marks on [doc], and of its texts when it [isReflowed], again
+     * once the pictures the book paints behind them are read and measured.
+     */
+    private _recolorOverBackdrops(doc: Document, isReflowed: boolean): void {
+        this._textStyleDocumentRepository.finishBackdropsAsync(doc)
+            .then((hasChanged) => {
+                if (!hasChanged) {
+                    return;
+                }
+                if (isReflowed) {
+                    this._textColorsByDoc
+                        .set(doc, this._textStyleDocumentRepository.groupTextColors(doc));
+                    this._writeTextColorsOnDocument(doc);
+                    this._readingAidService.recolorReadings();
+                }
+                this._textMarkService.redrawMarksInDocument(doc);
+            })
+            .catch((error: unknown) => console.error(error));
     }
 
     /**
@@ -162,14 +200,10 @@ export class TextStyleService {
     private _applyFontColor(color: string): void {
         if (color !== this._fontColor) {
             this._fontColor = color;
-            // A theme change fades, so a colour comes on every frame. What the
-            // section paints behind its text is not judged again for each: that
-            // recalculates the styles of a whole chapter.
-            this._writeStyleOnLoadedDocuments(this._findFontColor());
-            // The readings capture the glyph color at annotate time, so without
-            // this a dark-mode toggle leaves them in the old (now-invisible) color.
-            // A colour lays nothing out again.
-            this._readingAidService.recolorReadings();
+            this.applyStyleToLoadedDocuments();
+            this._writeTextColors();
+            // The solid colour behind the marked text is chosen to stand out from it.
+            this._textMarkService.redrawLayers();
         }
     }
 
@@ -229,10 +263,8 @@ export class TextStyleService {
      * A new font size or line height reflows the section in view at once, so the
      * text follows the drag, and the page keeps the text in view. Each tick lays
      * out every document it is written on, so the sections out of view wait for
-     * the drag to end ({@link handleLayoutSettled}), and the text colour, which
-     * no size changes, is not judged again: that recalculates the section's
-     * styles. The reading aid's overlays are held back until the layout settles
-     * too (no-op when the aid is off).
+     * the drag to end ({@link handleLayoutSettled}). The reading aid's overlays
+     * are held back until the layout settles too (no-op when the aid is off).
      */
     private _relayoutAfterDrag(): void {
         const { view, isFixedLayout } = this._foliateReaderRepository;
@@ -242,51 +274,22 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.anchorToTextInView();
-        const fontColor = this._writtenFontColor ?? this._chooseFontColor();
         for (const { doc } of view.renderer.getContents()) {
-            this._writeVariablesOnDocument(doc, fontColor);
+            this._writeVariablesOnDocument(doc);
         }
         this._readingAidService.handleBaseStyleChanging();
         this._foliateReaderRepository.startLayoutSettleTimer();
     }
 
     /**
-     * Writes the reader's font size, line height and [fontColor] on the root
+     * Writes the reader's font size, line height and text colour on the root
      * of [doc], where `book-content.sass` reads them.
      */
-    private _writeVariablesOnDocument(doc: Document, fontColor: string): void {
+    private _writeVariablesOnDocument(doc: Document): void {
         this._textStyleDocumentRepository.writeVariables(doc, new TextStyleVariablesEntity(
             this._fontSize,
             this._lineHeightScale,
-            fontColor,
+            this._fontColor,
         ));
-    }
-
-    /**
-     * The text colour every section takes: the reader's, unless the section in
-     * view paints a solid background of its own and no image, where the book's
-     * own text colour stays (`inherit`). A page laid out as one keeps the
-     * judgement of the reflowed file before it.
-     */
-    private _chooseFontColor(): string {
-        const doc = this._foliateReaderRepository.currentContentDoc;
-        // Before the first file is in view there is nothing to judge.
-        if (doc !== null && !this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
-            this._hasOwnBackground = this._readHasOwnBackground(doc);
-        }
-        return this._findFontColor();
-    }
-
-    /** The text colour, by what was last judged of the section in view. */
-    private _findFontColor(): string {
-        return this._hasOwnBackground ? 'inherit' : this._fontColor;
-    }
-
-    /** Whether [doc] paints a solid background of its own and no image. */
-    private _readHasOwnBackground(doc: Document): boolean {
-        const background = this._textStyleDocumentRepository.readBackground(doc);
-        return background !== null
-            && !background.color.isFullyTransparent
-            && !background.hasImage;
     }
 }

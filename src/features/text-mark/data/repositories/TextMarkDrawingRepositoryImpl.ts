@@ -6,6 +6,7 @@ import type { TextMarkRangeEntity } from '../../domain/entities/TextMarkRangeEnt
 import { TextMarkStyleEnum } from '../../domain/entities/TextMarkStyleEnum';
 import type { TextMarkDrawingRepository } from '../../domain/repositories/TextMarkDrawingRepository';
 import type { TextMarkBackingDataSource } from '../data_sources/TextMarkBackingDataSource';
+import type { TextMarkColorDataSource } from '../data_sources/TextMarkColorDataSource';
 import type { TextMarkNegativeDrawDataSource } from '../data_sources/TextMarkNegativeDrawDataSource';
 import type { TextMarkOutlineDrawDataSource } from '../data_sources/TextMarkOutlineDrawDataSource';
 
@@ -58,6 +59,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
         private readonly _textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource,
         private readonly _textMarkBackingDataSource: TextMarkBackingDataSource,
         private readonly _textMarkOutlineDrawDataSource: TextMarkOutlineDrawDataSource,
+        private readonly _textMarkColorDataSource: TextMarkColorDataSource,
     ) {}
 
     /** Paints [layer], [ranges] in [style], in [doc] through its [overlayer]. */
@@ -80,11 +82,7 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
             start.collapse(true);
             const key = this._buildOverlayerKey(layer, index);
             overlayer.add(key, start, () => (style === TextMarkStyleEnum.Outline
-                ? this._textMarkOutlineDrawDataSource.draw(
-                    range,
-                    readingAidAreas,
-                    TEXT_MARK_OUTLINE_COLOR_VARIABLE,
-                )
+                ? this._drawOutline(range, readingAidAreas)
                 : this._drawNegative(range, key, doc, readingAidAreas)));
             hasMark = true;
         });
@@ -121,6 +119,19 @@ export class TextMarkDrawingRepositoryImpl implements TextMarkDrawingRepository 
 
     writePageColorOnDocument(doc: Document, color: string): void {
         doc.documentElement.style.setProperty(TEXT_MARK_PAGE_COLOR_VARIABLE, color);
+    }
+
+    /** The frames of [range]'s text, in the outline's colour. */
+    private _drawOutline(
+        range: Range,
+        readingAidAreas: TextMarkReadingAidAreasEntity,
+    ): SVGElement {
+        const { style } = document.documentElement;
+        return this._textMarkColorDataSource.drawLines(
+            range,
+            () => style.getPropertyValue(TEXT_MARK_OUTLINE_COLOR_VARIABLE),
+            (stretch) => this._textMarkOutlineDrawDataSource.draw(stretch, readingAidAreas),
+        );
     }
 
     /** The negative of [range]'s text in [doc], over the solid colour painted behind it. */

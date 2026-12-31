@@ -13,6 +13,7 @@ import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReader
 import { layOut, tearDownLayout, buildTextNode, type FakeSheet, FakeStyle, FakeBox } from '../../../../support/FakeLayout';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -22,7 +23,7 @@ const readingAid = new LookupReadingAid(flutterChannelDataSource);
 
 /** A `LookupService` over [foliateReaderRepository], the fake channel and the reading aid. */
 function buildLookupService(foliateReaderRepository: FakeLookupReaderRepository): LookupService {
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder(), buildTextMarkColorRepository());
 }
 
 /**

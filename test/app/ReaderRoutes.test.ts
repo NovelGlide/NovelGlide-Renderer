@@ -874,7 +874,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         'font-size: 0.5em',
                         'user-select: none',
                     ]],
-                    [':where([data-reader-book-color])', ['color: var(--reader-book-font-color)']],
+                    [':where(html.reader-book-color)', ['color: var(--reader-unset-color)']],
                     // jsdom resolves no `inherit`, so only these rows hold what a link's colour is.
                     [LINK_SELECTOR, ['color: inherit !important']],
                     [':where([data-reader-book-color] a:not([data-reader-book-color]))', ['color: inherit']],
@@ -966,7 +966,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
                         ['line-height', ['var(--reader-line-scale)']],
-                        ['color', ['var(--reader-font-color)', 'var(--reader-book-font-color)']],
+                        ['color', ['var(--reader-font-color)', 'var(--reader-unset-color)']],
                     ]);
                     // A badge is as large at any font size.
                     const declarations = parseCssRules(loadBookContentCss())
@@ -1379,176 +1379,125 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(docs.map((doc) => readRootVariable(doc, variable))).toEqual([value, value]);
         });
 
-        it('a section in view with a background of its own keeps its own text colour after a colour change',
-            () => {
-                const doc = createSectionDocument(OWN_BACKGROUND_CSS);
-                reportLoadedDocuments([doc]);
-                loadSectionInView(doc);
+        describe('the colour a text is shown in', () => {
+            const DARK_PAGE = 'rgb(18, 18, 18)';
+            const LIGHT_TEXT = 'rgb(230, 230, 230)';
+            const LIGHT_BACKGROUND = 'background-color: rgb(250, 240, 230); background-image: none;';
 
-                flutter.sendSetFontColor(FONT_COLOR);
-
-                expect(readRootVariable(doc, '--reader-font-color')).toBe('inherit');
-            });
-
-        it('a section with a background of its own, put in view after a colour change, keeps its own text colour',
-            () => {
-                flutter.sendSetFontColor(FONT_COLOR);
-                const doc = createSectionDocument(OWN_BACKGROUND_CSS);
-                reportLoadedDocuments([doc]);
-
-                loadSectionInView(doc);
-
-                expect(readRootVariable(doc, '--reader-font-color')).toBe('inherit');
-            });
-
-        // Whether the book paints a background is the alpha of its colour, the one
-        // test of a fully transparent colour the read-aloud mark shares: red,
-        // green and blue do not matter.
-        it.each([
-            ['rgba(0, 0, 0, 0)', FONT_COLOR],
-            ['rgba(200, 0, 0, 0)', FONT_COLOR],
-            ['rgba(200, 0, 0, 0.5)', 'inherit'],
-            ['rgb(200, 0, 0)', 'inherit'],
-        ])('a section in view with a background of %s has --reader-font-color %s', (background, expected) => {
-            const doc = createSectionDocument(`body { background-color: ${background}; background-image: none; }`);
-            reportLoadedDocuments([doc]);
-            loadSectionInView(doc);
-
-            flutter.sendSetFontColor(FONT_COLOR);
-
-            expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
-        });
-
-        // foliate paints the page with the root's background where the body has none.
-        it.each([
-            ['the root alone', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
-                + 'body { background-image: none; }', 'inherit'],
-            ['the root, with an image', 'html { background: rgb(250, 240, 230) url("paper.png"); }'
-                + 'body { background-image: none; }', FONT_COLOR],
-            ['the root, under an image on the body', 'html { background-color: rgb(250, 240, 230); background-image: none; }'
-                + 'body { background-image: url("paper.png"); }', FONT_COLOR],
-        ])('a section in view with its background on %s has the right text colour', (_name, bookCss, expected) => {
-            const doc = createSectionDocument(bookCss);
-            reportLoadedDocuments([doc]);
-            loadSectionInView(doc);
-
-            flutter.sendSetFontColor(FONT_COLOR);
-
-            expect(readRootVariable(doc, '--reader-font-color')).toBe(expected);
-        });
-
-        it('the text colour the book gives its body holds only while the section in view has a background of its own', () => {
-            const bodyCss = 'body { color: rgb(250, 250, 210); }';
-            const plainDoc = createSectionDocument(bodyCss);
-            const paintedDoc = createSectionDocument(`${OWN_BACKGROUND_CSS} ${bodyCss}`);
-            for (const doc of [plainDoc, paintedDoc]) {
-                const style = doc.createElement('style');
-                style.textContent = loadBookContentCss();
-                doc.head.append(style);
-            }
-            reportLoadedDocuments([plainDoc, paintedDoc]);
-            const readBodyColor = (doc: Document): string => doc.defaultView!.getComputedStyle(doc.body).color;
-
-            flutter.sendSetFontColor(FONT_COLOR);
-            loadSectionInView(paintedDoc);
-            expect(readBodyColor(paintedDoc)).toBe('rgb(250, 250, 210)');
-
-            loadSectionInView(plainDoc);
-            // jsdom leaves the variable as written.
-            expect(readBodyColor(plainDoc)).toBe('var(--reader-font-color)');
-        });
-
-        describe('the text of an element with a background of its own', () => {
-            const BOOK_CSS = 'body { color: rgb(60, 20, 10); } .box { background-color: rgb(208, 204, 230); }';
-
-            /** A section with [bookCss] and [bodyHtml], under the reader's stylesheet, loaded in view. */
-            function loadSectionWithBox(bookCss: string, bodyHtml: string): Document {
+            /** A section with [bookCss] and [bodyHtml], under the reader's stylesheet. */
+            function createStyledSection(bookCss: string, bodyHtml: string): Document {
                 const doc = createSectionDocument(bookCss);
                 doc.body.innerHTML = bodyHtml;
                 const style = doc.createElement('style');
-                style.textContent = loadBookContentCss();
+                // jsdom resolves no variable, and this one holds what the page looks for.
+                style.textContent = loadBookContentCss().replace('var(--reader-unset-color)', 'rgb(1, 2, 3)');
                 doc.head.append(style);
+                return doc;
+            }
+
+            /** That section in view, in the reader's dark theme. */
+            function loadInDarkTheme(bookCss: string, bodyHtml: string): Document {
+                const doc = createStyledSection(bookCss, bodyHtml);
                 reportLoadedDocuments([doc]);
-                flutter.sendSetFontColor(FONT_COLOR);
+                flutter.sendSetFontColor(LIGHT_TEXT);
+                flutter.sendSetPageColor(DARK_PAGE);
                 loadSectionInView(doc);
                 return doc;
             }
 
-            /** The colour of [selector]'s text; jsdom leaves a variable as written. */
+            /** The colour the text of [selector] is shown in; jsdom leaves a variable as written. */
             function readTextColor(doc: Document, selector: string): string {
-                return doc.defaultView!.getComputedStyle(doc.querySelector(selector)!).color;
+                let color = doc.defaultView!.getComputedStyle(doc.querySelector(selector)!).color;
+                for (let name = /^var\((.*)\)$/.exec(color); name !== null; name = /^var\((.*)\)$/.exec(color)) {
+                    color = readRootVariable(doc, name[1]);
+                }
+                return color;
             }
 
-            it('is the one the book gives its body, and the reader\'s outside it', () => {
-                const doc = loadSectionWithBox(BOOK_CSS, '<p id="out">a</p><div class="box"><p id="in">b</p></div>');
-
-                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
-                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
-                expect(readTextColor(doc, '#out')).toBe('var(--reader-font-color)');
-            });
-
-            it('stays the book\'s when the reader\'s colour changes', () => {
-                const doc = loadSectionWithBox(BOOK_CSS, '<div class="box"><p id="in">b</p></div>');
-
-                flutter.sendSetFontColor('rgb(200, 200, 200)');
-
-                expect(readRootVariable(doc, '--reader-book-font-color')).toBe('rgb(60, 20, 10)');
-                expect(readTextColor(doc, '#in')).toBe('var(--reader-book-font-color)');
-            });
-
             it.each([
-                ['an element the book gives a colour of its own', '.box { color: rgb(0, 0, 200); }', 'rgb(0, 0, 200)'],
-                ['an element in one the book gives a colour of its own', 'section { color: rgb(0, 0, 200); }',
-                    'rgb(0, 0, 200)'],
-                ['a background the page shows through', '.box { background-color: rgba(0, 0, 0, 0.05); }',
-                    'var(--reader-font-color)'],
-                ['no background', '.box { background-color: transparent; }', 'var(--reader-font-color)'],
-            ])('is as without the rule for %s', (_name, css, expected) => {
-                const doc = loadSectionWithBox(`${BOOK_CSS} ${css}`, '<section><div class="box">b</div></section>');
+                ['the reader\'s, where the book sets none and paints nothing', '', LIGHT_TEXT],
+                ['the reader\'s, on a fully transparent background', 'body { background-color: rgba(200, 0, 0, 0); }',
+                    LIGHT_TEXT],
+                ['the book\'s, on a solid background of its own',
+                    `body { ${LIGHT_BACKGROUND} color: rgb(60, 20, 10); }`, 'rgb(60, 20, 10)'],
+                ['the book\'s, on a solid background on the root alone',
+                    `html { ${LIGHT_BACKGROUND} } body { color: rgb(60, 20, 10); }`, 'rgb(60, 20, 10)'],
+                ['black, on a light background where the book sets none', `body { ${LIGHT_BACKGROUND} }`, 'rgb(0, 0, 0)'],
+                ['the reader\'s, for black on the reader\'s dark page', 'p { color: rgb(0, 0, 0); }', LIGHT_TEXT],
+                ['the book\'s, for one that is readable on the reader\'s page', 'p { color: rgb(255, 170, 120); }',
+                    'rgb(255, 170, 120)'],
+                ['black, on a gradient of light colours',
+                    'body { background-image: linear-gradient(rgb(250, 240, 230), rgb(240, 230, 220)); }', 'rgb(0, 0, 0)'],
+            ])('is %s', (_name, bookCss, expected) => {
+                expect(readTextColor(loadInDarkTheme(bookCss, '<p>a</p>'), 'p')).toBe(expected);
+            });
 
-                expect(readTextColor(doc, '.box')).toBe(expected);
+            it('is a lighter one of the same hue, for a dark colour of the book\'s on the reader\'s dark page', () => {
+                const doc = loadInDarkTheme('p { color: rgb(0, 0, 140); }', '<p>a</p>');
+
+                const [red, green, blue] = readTextColor(doc, 'p').match(/[\d.]+/g)!.map(Number);
+
+                expect(blue).toBeGreaterThan(140);
+                expect(red).toBe(green);
+                expect(blue).toBeGreaterThan(red);
+            });
+
+            it('goes by what is behind each text, not by the section', () => {
+                const doc = loadInDarkTheme(
+                    '.box { background-color: rgb(208, 204, 230); }',
+                    '<p id="out">a</p><div class="box"><p id="in">b</p></div>',
+                );
+
+                expect([readTextColor(doc, '#out'), readTextColor(doc, '#in')]).toEqual([LIGHT_TEXT, 'rgb(0, 0, 0)']);
+            });
+
+            it('changes with the theme', () => {
+                const doc = loadInDarkTheme('p { color: rgb(0, 0, 0); }', '<p>a</p>');
+
+                flutter.sendSetPageColor('rgb(251, 249, 248)');
+                flutter.sendSetFontColor(FONT_COLOR);
+
+                expect(readTextColor(doc, 'p')).toBe('rgb(0, 0, 0)');
+            });
+
+            it('is each section\'s own: a preloaded one does not take that of the section in view', () => {
+                const viewDoc = loadInDarkTheme(`body { ${LIGHT_BACKGROUND} }`, '<p>a</p>');
+                const preloadedDoc = createStyledSection('', '<p>b</p>');
+
+                loadSectionInPreloadSlot(preloadedDoc);
+
+                expect([viewDoc, preloadedDoc].map((doc) => readTextColor(doc, 'p'))).toEqual(['rgb(0, 0, 0)', LIGHT_TEXT]);
+            });
+
+            it('is the book\'s in a picture', () => {
+                const doc = loadInDarkTheme('text { color: rgb(0, 0, 0); }', '<p>a<svg><text>y</text></svg></p>');
+
+                expect(readTextColor(doc, 'text')).toBe('rgb(0, 0, 0)');
+            });
+
+            it('leaves nothing on the root of what reading the colours of the book took', () => {
+                const { documentElement } = loadInDarkTheme('p { color: rgb(0, 0, 0); }', '<p>a</p>');
+
+                expect(documentElement.classList.contains('reader-book-color')).toBe(false);
+                expect(documentElement.style.getPropertyValue('--reader-unset-color')).toBe('');
+            });
+
+            it('is the book\'s for transparent text, which stays so', () => {
+                const doc = loadInDarkTheme('b { color: rgba(0, 0, 0, 0); }', '<p>a<b>c</b></p>');
+
+                expect(readTextColor(doc, 'b')).toBe('rgba(0, 0, 0, 0)');
             });
         });
 
-        it('a section a preloading slot loads while the section in view has a background of its own '
-            + 'keeps its own text colour', () => {
-            flutter.sendSetFontColor(FONT_COLOR);
-            const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
-            reportLoadedDocuments([viewDoc]);
-            loadSectionInView(viewDoc);
-            const preloadedDoc = createSectionDocument();
-
-            loadSectionInPreloadSlot(preloadedDoc);
-
-            expect(readRootVariable(preloadedDoc, '--reader-font-color')).toBe('inherit');
-        });
-
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
             ['setLineHeightScale', () => flutter.sendSetLineHeightScale(1.9)],
-        ])('after %s every loaded document keeps its own text colour while the section in view has '
-            + 'a background of its own', (_name, change) => {
-            flutter.sendSetFontColor(FONT_COLOR);
-            const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
-            const docs = [viewDoc, createSectionDocument()];
-            reportLoadedDocuments(docs);
-            loadSectionInView(viewDoc);
-
-            change();
-
-            expect(docs.map((doc) => readRootVariable(doc, '--reader-font-color'))).toEqual(['inherit', 'inherit']);
-        });
-
-        it.each<[string, () => void]>([
-            ['setFontSize', () => flutter.sendSetFontSize(21)],
-            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(1.9)],
-        ])('%s reads no body style: the text colour judged when the section came into view still holds', (_name, change) => {
+        ])('%s reads no body style: the text colours read as the section loaded still hold', (_name, change) => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
             reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
             loadSectionInView(viewDoc);
 
             expect(countBodyStyleReads(viewDoc, change)).toBe(0);
-            expect(readRootVariable(viewDoc, '--reader-font-color')).toBe('inherit');
         });
 
         // A theme change fades, so a colour comes on every frame, and each read
@@ -3424,7 +3373,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             frame = document.createElement('iframe');
             document.body.appendChild(frame);
             doc = frame.contentDocument as Document;
-            getComputedStyleSpy = jest.fn().mockReturnValue({ writingMode, getPropertyValue: () => '' });
+            getComputedStyleSpy = jest.fn().mockReturnValue({ writingMode, backgroundImage: 'none', getPropertyValue: () => '' });
             (frame.contentWindow as any).getComputedStyle = getComputedStyleSpy;
         }
 
