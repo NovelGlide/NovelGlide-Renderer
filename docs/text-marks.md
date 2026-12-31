@@ -149,8 +149,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `TextMarkService` writes `--reader-page-color` (below,
   through `TextMarkDrawingRepository`). The
   font colour is `inherit` while the section in view paints a solid
-  background of its own and no image, judged again on each change and each
-  load in view.
+  background of its own and no image, judged again on each load in view and
+  each settled layout, but not on a new font colour: a theme change fades, so
+  one comes on every frame, and judging recalculates a whole chapter's styles.
 - In vertical text a highlight's underline and squiggly line run on the right
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
@@ -189,9 +190,11 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   behind it, and a blend never reaches past the WebView, so without it a book
   with no background of its own is inverted to white. The service handles
   Flutter's `setPageColor` and writes `--reader-page-color` on the outer
-  page's root once per new value, and on the root of each loaded section
-  document then, at every page change, and on each document a mark is drawn
-  in (a preloaded or voice document loaded since the last page change). No
+  page's root once per new value, on the root of each loaded section
+  document at every page change, and on a document each time a mark is drawn
+  in it. A new value alone is not written on a document without marks: every
+  frame of a theme change brings one, and each write there recalculates the
+  chapter's styles. No
   record of which roots hold it: the root itself does, and writing the same
   value again costs WebKit no style work. The frame reads
   the outer root's; the colour behind the marked text is chosen from its own

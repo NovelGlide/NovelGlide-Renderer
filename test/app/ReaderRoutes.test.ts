@@ -1353,14 +1353,14 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(readRootVariable(viewDoc, '--reader-font-color')).toBe('inherit');
         });
 
-        it.each<[string, () => void]>([
-            ['setFontColor', () => flutter.sendSetFontColor(FONT_COLOR)],
-        ])('%s with three loaded documents reads the style of the body in view once', (_name, change) => {
+        // A theme change fades, so a colour comes on every frame, and each read
+        // recalculates the styles of the whole chapter.
+        it('setFontColor reads no style of the body in view', () => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
             reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
             loadSectionInView(viewDoc);
 
-            expect(countBodyStyleReads(viewDoc, change)).toBe(1);
+            expect(countBodyStyleReads(viewDoc, () => flutter.sendSetFontColor(FONT_COLOR))).toBe(0);
         });
 
         // Putting a section in view also reads the body's writing mode, so the
