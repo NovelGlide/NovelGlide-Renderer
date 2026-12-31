@@ -2611,8 +2611,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         );
 
         it(
-            'the first callback of an observer only records the size — '
-            + 'opening a book sends no layoutSettled',
+            'the first callback sends layoutSettled once: the window may have '
+            + 'changed size before the channel was connected',
             async () => {
                 attachContainer();
                 (bridge as any)._observeContainer();
@@ -2620,7 +2620,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 resizeTo(400, 800);
 
                 await jest.advanceTimersByTimeAsync(1000);
-                expect(layoutSettledCalls()).toHaveLength(0);
+                expect(layoutSettledCalls()).toHaveLength(1);
             }
         );
 
@@ -2645,6 +2645,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 attachContainer();
                 (bridge as any)._observeContainer();
                 resizeTo(400, 800);
+                await jest.advanceTimersByTimeAsync(1000);
+                mockSend.mockClear();
 
                 resizeTo(400, 800);
 
@@ -2678,6 +2680,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 attachContainer();
                 (bridge as any)._observeContainer();
                 resizeTo(400, 800);
+                await jest.advanceTimersByTimeAsync(1000);
+                mockSend.mockClear();
 
                 relocate();
 

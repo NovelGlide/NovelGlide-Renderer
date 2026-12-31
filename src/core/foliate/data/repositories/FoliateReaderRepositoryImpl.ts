@@ -197,8 +197,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * The container size last seen by an observer callback; null until the
-     * first one. Kept across observers, since every new observer reports the
-     * size it starts with, and that is not a change.
+     * first one, which is a new size too. Kept across observers, since every
+     * new observer reports the size it starts with, and that is not a change.
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
 
@@ -847,7 +847,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this._pageAreaSignal?.resolve();
             this._pageAreaSignal = null;
         }
-        if (previous !== null && (previous.width !== width || previous.height !== height)) {
+        // The first report is told too: a window that changed size before the
+        // channel was connected told nobody.
+        if (previous === null || previous.width !== width || previous.height !== height) {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
@@ -861,8 +863,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Starts the layout settle timer for every new window size, the ones
      * `#container` keeps its size through included (its width is capped, and
      * the page only moves then): the listener is told the size the page is laid
-     * out for, and the host waits for the size it has. A size that comes while
-     * a book is opening is told too, since `#container`'s first report isn't.
+     * out for, and the host waits for the size it has.
      */
     private _onWindowResize(): void {
         this.startLayoutSettleTimer();

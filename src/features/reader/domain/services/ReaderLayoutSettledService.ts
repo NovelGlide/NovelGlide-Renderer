@@ -28,15 +28,15 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
     ) {}
 
     async onLayoutSettledAsync(viewportSize: FoliateViewportSizeEntity): Promise<void> {
-        this._textStyleService.handleLayoutSettled();
-        this._wideContentShrinkService.handleLayoutSettled();
-        this._readingAidService.handleLayoutSettled();
-        this._bookTextDocumentRepository.forgetJudgements();
         try {
+            this._textStyleService.handleLayoutSettled();
+            this._wideContentShrinkService.handleLayoutSettled();
+            this._readingAidService.handleLayoutSettled();
+            this._bookTextDocumentRepository.forgetJudgements();
             await this._readAloudService.remeasureAsync();
         } finally {
-            // Sent even when the measurement fails, or the page-turn
-            // animation keeps the capture of the old layout.
+            // Sent even when one of them fails, or the host keeps the capture
+            // of the old layout, or its cover over the page.
             this._readingPositionService.tellLayoutSettled(viewportSize);
         }
     }
