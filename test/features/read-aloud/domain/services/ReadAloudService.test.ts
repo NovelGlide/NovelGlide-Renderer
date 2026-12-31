@@ -11,7 +11,7 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 /**
  * `ReadAloudService` (`src/features/read-aloud/domain/services/ReadAloudService.ts`): the one
  * class of `read-aloud/` that Flutter's routes reach and that sends to
- * Flutter. It takes the 8 read-aloud routes and sends the 6 read-aloud
+ * Flutter. It takes the 10 read-aloud routes and sends the 6 read-aloud
  * messages; the repositories it is handed (`ReadAloudTextRepositoryImpl`,
  * `ReadAloudHighlightRepositoryImpl`, `ReadAloudBookRepositoryImpl`) only
  * hand it what to send. What each route
@@ -20,7 +20,7 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 
 const SECTION_HREF = 'OEBPS/ch0.xhtml';
 
-/** The 8 routes Flutter sends to read-aloud. */
+/** The 10 routes Flutter sends to read-aloud. */
 const READ_ALOUD_ROUTES: readonly string[] = [
     'narrationFollowCfi',
     'pageTurnEnded',

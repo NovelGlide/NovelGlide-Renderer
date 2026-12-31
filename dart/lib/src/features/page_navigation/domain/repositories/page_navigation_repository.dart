@@ -14,8 +14,8 @@ abstract class PageNavigationRepository {
 
   /// Tells whether the reader is turning a page: a finger holds it, or its
   /// animation still plays. A read-aloud voice moves no page meanwhile, or the one
-  /// the turn leads to would be swapped; it brings the reader back with the next
-  /// sentence after the turn. Call it only when [isTurning] changes.
+  /// the turn leads to would be swapped; it brings the reader back at the next
+  /// sentence or page break after the turn. Call it only when [isTurning] changes.
   void setPageTurning({required bool isTurning});
 
   /// Emits when a place can't be found: the target of a [goTo] or of a tapped

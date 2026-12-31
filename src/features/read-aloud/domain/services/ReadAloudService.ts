@@ -60,7 +60,8 @@ export class ReadAloudService {
     /**
      * Whether the reader is turning a page, held by a finger or still
      * animating. The page the turn leads to would be swapped under it, so the
-     * voice brings the page back only with the next sentence after the turn.
+     * voice brings the page back only at the next sentence or page break after
+     * the turn.
      */
     private _isPageTurning = false;
 
@@ -196,7 +197,10 @@ export class ReadAloudService {
         this._foliateReaderRepository.releaseVoiceSections();
     }
 
-    /** A voice's move that waits, or is asked for again, would land under the turn. */
+    /**
+     * Drops the voice's move that still waits, or would be asked for again: it
+     * would land under the turn. One already on its way lands before the turn.
+     */
     private _handlePageTurnStarted(): void {
         this._isPageTurning = true;
         this._readAloudHighlightRepository.stopFollowing();

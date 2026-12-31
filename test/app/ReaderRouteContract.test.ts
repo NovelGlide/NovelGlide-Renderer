@@ -494,7 +494,7 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(findPlaceInView()).toEqual({ section: 6, page: 2 });
         });
 
-        it('drops a move still waiting when the reader starts to turn a page', async () => {
+        it('drops the moves still waiting when the reader starts to turn a page', async () => {
             startPage();
             await openAtAsync(4, 2);
 
@@ -503,7 +503,7 @@ describe('the reader behind Flutter\'s routes', () => {
             send('pageTurnStarted');
             await settleAsync();
 
-            expect(findPlaceInView().section).not.toBe(8);
+            expect(findPlaceInView()).toEqual({ section: 4, page: 2 });
         });
 
         it('a page turn of the reader\'s own tells of its landing', async () => {
