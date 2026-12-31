@@ -171,7 +171,7 @@ function findElementOf(anchor: unknown): Element | null {
  * or failed to load — and on a second call, it throws the `TypeError`
  * foliate throws.
  */
-export class FoliatePaginatorFake {
+export class FoliatePaginatorFake extends EventTarget {
     /** The sections laid out from a new document, in order: a reload is a second entry. */
     readonly loads: Array<number> = [];
 
@@ -224,8 +224,6 @@ export class FoliatePaginatorFake {
 
     readonly size = 0;
 
-    readonly start = 0;
-
     readonly atStart = false;
 
     /** The side of the container a page is measured along: its height in a vertical-rl book. */
@@ -270,11 +268,33 @@ export class FoliatePaginatorFake {
     constructor(
         private readonly _view: FoliateViewFake,
         private readonly _layout: FoliateBookLayout,
-    ) {}
+    ) {
+        super();
+    }
 
     get page(): number {
         return this._page;
     }
+
+    /** The scroll offset, counted in pages: a page here has no size. */
+    get start(): number {
+        return this._page;
+    }
+
+    /**
+     * The browser scrolls to [page] by itself, as it does for a screen reader:
+     * foliate reports no move, and the page's only word of it is the event.
+     */
+    scrollByBrowser(page: number): void {
+        this._page = page;
+        this.dispatchEvent(new Event('scroll'));
+    }
+
+    /** foliate's own: the page most in view, reported as a new landing. */
+    readonly snap = jest.fn(() => {
+        this._lastFraction = null;
+        this._relocate();
+    });
 
     /** foliate's page count: the pages of text and a blank page either side. */
     get pages(): number {

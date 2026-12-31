@@ -100,7 +100,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     page before.
 30. **`Paginator.goTo` is not serialized.** Overlapping calls land out of
     order. Every move of the view in viewport through `FoliateReaderRepositoryImpl` — page
-    turns, and jumps, voice follows and opening (`gotoAsync`) — runs in
+    turns, jumps, voice follows and opening (`gotoAsync`), and the follow of a
+    browser's scroll (#57) — runs in
     its page-move lock, released once the view lands. Every move a voice
     makes to follow what it reads goes through `FoliateReaderRepositoryImpl.followVoiceAsync`:
     one at a time, a later one taking over, and turned again only when the
@@ -568,3 +569,18 @@ entry, give a new one the next number, and delete entries for code that's gone.
     too, but WebKit has it only from iOS 16. Every view but the one in viewport is
     also `inert`, so its text is no stop for a screen reader or the Tab key. WebKit
     has that from iOS 15.5; before it only the place helps.
+57. **The browser scrolls the paginator to what a screen reader moves to.** The
+    pages of a section stand side by side in `#container`, and moving to text on
+    another one scrolls it there. Chromium centers the text it moved to, so the
+    page could stop between two. foliate ignores a scroll on paginated text, so
+    the host still told the old page number, and the next turn went on from a
+    page it had never heard of. `FoliateReaderRepositoryImpl` listens to the
+    paginator's `scroll` event: an offset other than the one foliate last
+    reported is the browser's, and the page most in view is landed on as any other
+    move (gotcha #30). The blank page 0 is the exception and is never followed:
+    the offset drops there when the container loses its size for a frame (#54) or
+    a section goes before the next one is laid out, and following it took the
+    reader to the chapter's first page, or told the host of a second landing.
+    Nor is anything followed while the container has no size. A selection drag
+    scrolls it too (#2); that one is undone, not followed. Checked in Chromium
+    with a scroll like the screen reader's; WebKit is not checked.

@@ -316,7 +316,9 @@ describe('FoliateReaderRepositoryImpl: a page near the one in view', () => {
     describe('whether a node is on the page, judged by the view its document is in', () => {
         /** The visible page spans [start - size, start). */
         function setVisiblePage(view: unknown, start: number, size: number): void {
-            Object.assign((view as FoliateViewFake).renderer!, { start, size });
+            const { renderer } = view as FoliateViewFake;
+            Object.defineProperty(renderer!, 'start', { configurable: true, value: start });
+            Object.assign(renderer!, { size });
         }
 
         function findFirstText(view: unknown): Node {
