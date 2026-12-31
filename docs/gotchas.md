@@ -473,3 +473,19 @@ entry, give a new one the next number, and delete entries for code that's gone.
     first layout is dropped. Left alone: what the book moves over the edge with
     a negative margin, and a second picture pushed past the edge by the one
     beside it.
+54. **A page turn can come before the layout of a new container size.** The
+    container has its new size before foliate's `ResizeObserver` lays the
+    section out again, so a turn in between measures the old layout with the
+    new page size and lands on another page. With no room for a page (a side
+    of `#container` at 0), no text is in view: foliate then anchors to the
+    `body`, and every later layout goes to the section's first page. So
+    `_turnPageAsync` waits until the container has a size and has the section
+    laid out for it (`recolumnizeIfResized`) before it turns. That takes two
+    `render()` calls in a row: `expand()` measures the text before it writes
+    the page's new length on the root, so the first call counts the pages of
+    the old size, and near the section's end a turn would skip pages (foliate
+    makes up for it a frame later, when its `ResizeObserver` sees the root). A
+    picture alone on its page has no rects to return to (#13), so the turn
+    anchors to its element; a rotation with no turn still loses such a page. A
+    page inside an empty box taller than the page is lost either way: the
+    `body` is all foliate finds there.

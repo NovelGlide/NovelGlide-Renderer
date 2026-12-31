@@ -48,9 +48,13 @@ export class FakeResizeObserverEntry implements ResizeObserverEntry {
     }
 }
 
-/** A `ResizeObserver` that keeps what it watches and reports only when the test says so. */
+/**
+ * A `ResizeObserver` that keeps what it watches and reports only when the test
+ * says so. As in a browser, a target's size is left out when it is the one
+ * reported last, or 0 by 0 before the first report.
+ */
 export class FakeResizeObserver implements ResizeObserver {
-    private readonly _targets = new Set<Element>();
+    private readonly _targets = new Map<Element, FakeLaidOutSize>();
     private _disconnectCount = 0;
 
     constructor(private readonly _callback: ResizeObserverCallback, registry: FakeResizeObserver[]) {
@@ -58,7 +62,7 @@ export class FakeResizeObserver implements ResizeObserver {
     }
 
     observe(target: Element): void {
-        this._targets.add(target);
+        this._targets.set(target, new FakeLaidOutSize(0, 0));
     }
 
     unobserve(target: Element): void {
@@ -75,11 +79,14 @@ export class FakeResizeObserver implements ResizeObserver {
         return this._disconnectCount;
     }
 
-    /** Reports [size] for every node of [doc] it watches; nothing when it watches none. */
+    /** Reports [size] for every node of [doc] it watches that has changed to it. */
     reportSizeIn(doc: Document, size: FakeLaidOutSize): void {
-        const entries = [...this._targets]
-            .filter((target) => target.ownerDocument === doc)
-            .map((target) => new FakeResizeObserverEntry(target, size));
+        const targets = [...this._targets]
+            .filter(([target, last]) => target.ownerDocument === doc
+                && (last.inlineSize !== size.inlineSize || last.blockSize !== size.blockSize))
+            .map(([target]) => target);
+        targets.forEach((target) => this._targets.set(target, size));
+        const entries = targets.map((target) => new FakeResizeObserverEntry(target, size));
         if (entries.length > 0) {
             this._callback(entries, this);
         }
