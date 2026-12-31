@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -62,17 +63,36 @@ void main() {
     });
 
     test(
-      'TC-RCWV-31 [EP]: the lineHeight setter forwards the double as-is',
+      'TC-RCWV-31 [EP]: the lineHeightScale setter forwards the double as-is',
       () {
-        repository.lineHeight = 1.75;
+        repository.lineHeightScale = 1.75;
 
         verify(
           () => dataSource.send(
-            const BridgeMessageDto(route: 'setLineHeight', data: 1.75),
+            const BridgeMessageDto(route: 'setLineHeightScale', data: 1.75),
           ),
         ).called(1);
       },
     );
+
+    // The bridge's JSON gives a whole number back as an int.
+    test('onSetMinLineHeightScale gives the least scale of the section in '
+        'view as a double, a whole number too', () async {
+      final List<double> received = <double>[];
+      final StreamSubscription<double> sub = repository.onSetMinLineHeightScale
+          .listen(received.add);
+
+      dataSource.addMessage('setMinLineHeightScale', <String, dynamic>{
+        'minLineHeightScale': 0.7,
+      });
+      dataSource.addMessage('setMinLineHeightScale', <String, dynamic>{
+        'minLineHeightScale': 1,
+      });
+      await pumpEventQueue();
+
+      expect(received, <double>[0.7, 1.0]);
+      await sub.cancel();
+    });
 
     test('TC-RCWV-32 [Decision table]: the justified setter forwards true and '
         'false as distinct payloads', () {
