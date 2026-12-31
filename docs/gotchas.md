@@ -132,8 +132,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `LookupService` samples "popover open" at `pointerdown` and sends
     `onLookupDismissRequested` instead of looking up.
 37. **A whole-book search always ends in a message**: `setSearchResultList`
-    or `searchFailed`. `FoliateBookEntryDataSource` aborts requests after 30 s with an
-    `AbortController` (`AbortSignal.timeout` needs iOS 16).
+    or `searchFailed`, unless a newer search or `clearSearch` ended it first.
+    `FoliateBookEntryDataSource` aborts requests after 30 s with an `AbortController` (`AbortSignal.timeout` needs iOS 16).
 38. **iOS text autosizing inflates the font**; `book-content.sass` sets
     `-webkit-text-size-adjust: 100% !important` on `html`.
 39. **The read text depends on the layout, as a screen reader's does.**
