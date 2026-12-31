@@ -255,7 +255,8 @@ in the cradle): a feature gives a layer (`TextMarkLayerEnum`), ranges and a styl
 (`TextMarkStyleEnum`), and never touches `CSS.highlights`, the overlayer or a class
 of its own. Every rule for the book's own documents lives in
 `src/sass/book-content.sass`, or in `book-link.sass` for a pressed link (#49); no
-code builds a rule. How the mark is drawn, backed, ordered with the reading aid and
+code builds a rule (`TextStyleBookCssDataSource` only repeats the book's line heights as a
+variable). How the mark is drawn, backed, ordered with the reading aid and
 repainted is in `docs/text-marks.md`: read it before you change any of them.
 
 ## Vertical writing mode
@@ -309,4 +310,5 @@ the next number here and there, and delete both for code that's gone.
 49. iOS draws its tap highlight over the WebView, not in the page
 50. On WebKit a prefixed MathML element (`m:math`) is an unknown element
 51. foliate counts a blank page after a box taller than the page
+52. foliate leaves inline boxes out of WebKit's line boxes
 54. A page turn can come before the layout of a new container size

@@ -24,6 +24,7 @@ export class ReaderActiveSectionLoadedService implements FoliateActiveSectionLoa
         // Every loaded document takes the text colour judged from the
         // section now in view.
         this._textStyleService.applyStyleToLoadedDocuments();
+        this._textStyleService.tellMinLineHeightScale();
         this._bookOpenService.reportChapterLoadFailure(index);
 
         // Attach the highlight + footnote listeners to the active view

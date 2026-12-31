@@ -41,8 +41,8 @@ export class FlutterRouteCaller {
         this._call('setFontSize', size);
     }
 
-    sendSetLineHeight(lineHeight: number): void {
-        this._call('setLineHeight', lineHeight);
+    sendSetLineHeightScale(lineHeightScale: number): void {
+        this._call('setLineHeightScale', lineHeightScale);
     }
 
     sendSetJustified(value: boolean): void {
