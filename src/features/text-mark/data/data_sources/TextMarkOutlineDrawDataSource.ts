@@ -3,8 +3,12 @@ import { SHARED_SVG_NAMESPACE } from '../../../../core/shared/domain/entities/Sh
 import type { TextMarkReadingAidAreasEntity } from '../../domain/entities/TextMarkReadingAidAreasEntity';
 import type { TextMarkTextBoxDataSource } from './TextMarkTextBoxDataSource';
 
-/** How far a frame's line runs outside the text, how thick it is and how round its corners. */
-const FRAME_OUTSET_PX = 1;
+/**
+ * How far outside the text the middle of a frame's line runs, how thick that
+ * line is and how round its corners. This leaves 2 px free between the two, so
+ * the line doesn't touch the characters.
+ */
+const FRAME_OUTSET_PX = 3;
 const FRAME_STROKE_PX = 2;
 const FRAME_RADIUS_PX = 4;
 

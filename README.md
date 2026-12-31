@@ -51,11 +51,12 @@ page with hot reload. Details on the tests and mutation testing are in
 `docs/architecture.md`.
 
 The build output is `dist/index.html`, `dist/index.js`, `dist/main.css`,
-`dist/formula/` and `dist/licenses/`. The reading files are not part of the build:
+`dist/formula/` and `dist/licenses/`. The reading files and word lists are not part of the build:
 [NovelGlide-CDN](https://github.com/NovelGlide/NovelGlide-CDN) makes them, and
 the host downloads them and serves them as `dict/taiwan-zhuyin.json`,
 `dict/hanyu-pinyin.json` and, for Japanese, the kuromoji dictionary's
-`dict/*.dat.gz`.
+`dict/*.dat.gz`. The word lists a tap on Chinese text is cut with come the same
+way, as `dict/hant/*.dat.gz` and `dict/hans/*.dat.gz`.
 
 The Dart package needs Flutter 3.44 or newer (CI runs 3.50.3). Its tests serve
 the real page, so build it into the package first:

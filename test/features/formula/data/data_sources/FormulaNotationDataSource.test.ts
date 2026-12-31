@@ -92,4 +92,83 @@ describe('FormulaNotationDataSource', () => {
 
         expect(rewrite(table)).toBe(table);
     });
+
+    describe('a formula that is one table', () => {
+        const SPACE = '<mspace width="2em"/>';
+
+        it('loses the blank columns at its end, and the space after its last one', () => {
+            const row = (name: string): string => (
+                `<mtr><mtd><mi>${name}</mi></mtd><mtd columnalign="left"><mn>1</mn>${SPACE}${SPACE}</mtd><mtd/><mtd><mrow>${SPACE}</mrow> </mtd></mtr>`
+            );
+
+            expect(rewrite(`<mstyle><mtable>${row('a')}${row('b')}</mtable></mstyle>`)).toBe(
+                '<mstyle><mtable>'
+                + '<mtr><mtd><mi>a</mi></mtd><mtd columnalign="left"><mn>1</mn></mtd></mtr>'
+                + '<mtr><mtd><mi>b</mi></mtd><mtd columnalign="left"><mn>1</mn></mtd></mtr>'
+                + '</mtable></mstyle>',
+            );
+        });
+
+        it.each(['mrow', 'mstyle', 'semantics'])('loses them inside %s too', (wrapper) => {
+            expect(rewrite(`<${wrapper}><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mstyle>${SPACE}</mstyle></mtd></mtr></mtable></${wrapper}>`))
+                .toBe(`<${wrapper}><mtable><mtr><mtd><mi>a</mi></mtd></mtr></mtable></${wrapper}>`);
+        });
+
+        it('keeps a column that shows something in any row, and the blank ones before it', () => {
+            expect(rewrite('<mtable><mtr><mtd><mi>a</mi></mtd><mtd/><mtd/></mtr><mtr><mtd/><mtd/><mtd><mtext>(1)</mtext></mtd><mtd/></mtr><mtr><mtd/></mtr></mtable>'))
+                .toBe('<mtable><mtr><mtd><mi>a</mi></mtd><mtd/><mtd/></mtr><mtr><mtd/><mtd/><mtd><mtext>(1)</mtext></mtd></mtr><mtr><mtd/></mtr></mtable>');
+        });
+
+        it.each([
+            ['<mtable columnalign="left">', '<mtr><mtd>', ''],
+            ['<mtable columnalign="left">', '<mtr><mtd columnalign="right">', SPACE],
+            ['<mtable>', '<mtr><mtd>', SPACE],
+        ])('%s%s of several rows ends in "%s"', (table, start, end) => {
+            const rows = `${start}<mi>a</mi>`;
+
+            expect(rewrite(`${table}${rows}${SPACE}</mtd></mtr>${rows}${SPACE}</mtd></mtr></mtable>`))
+                .toBe(`${table}${rows}${end}</mtd></mtr>${rows}${end}</mtd></mtr></mtable>`);
+        });
+
+        it('may end in a cell of nothing but space, or of text', () => {
+            const row = (cell: string): string => `<mtr><mtd columnalign="left">${cell}</mtd></mtr>`;
+
+            expect(rewrite(`<mtable>${row('<mi>a</mi>')}${row(SPACE)}${row('b')}</mtable>`))
+                .toBe(`<mtable>${row('<mi>a</mi>')}<mtr><mtd columnalign="left"/></mtr>${row('b')}</mtable>`);
+        });
+
+        it('of one row ends in no space, however it is set', () => {
+            expect(rewrite(`<mtable><mtr><mtd>${SPACE}<mi>a</mi>${SPACE}</mtd></mtr></mtable>`))
+                .toBe(`<mtable><mtr><mtd>${SPACE}<mi>a</mi></mtd></mtr></mtable>`);
+        });
+
+        it.each([
+            ['frame="solid"', ''],
+            ['columnlines="none solid"', ''],
+            ['columnlines="dashed"', ''],
+            ['mathbackground="red"', ''],
+            ['style="background: red"', ''],
+            ['', 'columnspan="2"'],
+            ['', 'rowspan="2"'],
+        ])('stays as it is where its blank parts show: %s %s', (table, cell) => {
+            const content = `<mtable${table && ` ${table}`}><mtr><mtd${cell && ` ${cell}`}><mi>a</mi></mtd><mtd/></mtr></mtable>`;
+
+            expect(rewrite(content)).toBe(content);
+        });
+
+        it.each([
+            ['a table among other things', '<mi>A</mi><mo>=</mo><mtable><mtr><mtd><mi>a</mi></mtd><mtd/></mtr></mtable>'],
+            ['a table before other things', '<mtable><mtr><mtd><mi>a</mi></mtd><mtd/></mtr></mtable><mo>=</mo>'],
+            ['a table in brackets', '<mfenced><mtable><mtr><mtd><mi>a</mi></mtd><mtd/></mtr></mtable></mfenced>'],
+            ['a root with nothing in it', '<mtable><mtr><mtd><msqrt/></mtd></mtr></mtable>'],
+            ['an empty table', '<mtable/>'],
+        ])('%s stays as it is', (_, content) => {
+            expect(rewrite(content)).toBe(content);
+        });
+
+        it('that is blank all over is left with no columns', () => {
+            expect(rewrite('<mtable frame="none" columnlines="none"><mtr><mtd/></mtr></mtable>'))
+                .toBe('<mtable frame="none" columnlines="none"><mtr/></mtable>');
+        });
+    });
 });

@@ -63,10 +63,21 @@ describe('ColumnLayoutService', () => {
         expect(listAttributeWrites('max-column-count')).toEqual([]);
     });
 
-    it('the first single changes nothing: single is the mode the reader starts in', () => {
+    it('the first single sets one column on every slot, and a second one is not sent again', () => {
         page.graph.flutter.sendSetSpreadMode({ mode: 'single' });
+        expect(listAttributeWrites('max-column-count')).toEqual(['1', '1', '1']);
 
-        expect(listAttributeWrites('max-column-count')).toEqual([]);
+        page.graph.flutter.sendSetSpreadMode({ mode: 'single' });
+        expect(listAttributeWrites('max-column-count')).toEqual(['1', '1', '1']);
+    });
+
+    it('a single sent before main reaches the slot the book opens in', async () => {
+        page.graph.flutter.sendSetSpreadMode({ mode: 'single' });
+        page.renderer.setAttribute.mockClear();
+
+        await page.graph.flutter.sendMainAsync({});
+
+        expect(listAttributeWrites('max-column-count')).toContain('1');
     });
 
     it('a pixel size sets the column width limit on every slot', () => {
@@ -102,9 +113,10 @@ describe('ColumnLayoutService', () => {
         expect(jest.mocked(console.warn).mock.calls).toEqual([['setMaxInlineSize: malformed payload']]);
     });
 
-    it.each([['an unknown mode', { mode: 'triple' }], ['no mode', {}]])('%s is a single-column layout: it changes nothing from single and returns spread to one column', (_label, payload) => {
+    it.each([['an unknown mode', { mode: 'triple' }], ['no mode', {}]])('%s is a single-column layout: it sets one column at first and returns spread to one column', (_label, payload) => {
         page.graph.flutter.sendSetSpreadMode(payload);
-        expect(listAttributeWrites('max-column-count')).toEqual([]);
+        expect(listAttributeWrites('max-column-count')).toEqual(['1', '1', '1']);
+        page.renderer.setAttribute.mockClear();
 
         page.graph.flutter.sendSetSpreadMode({ mode: 'spread' });
         page.graph.flutter.sendSetSpreadMode(payload);

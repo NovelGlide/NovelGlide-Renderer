@@ -2,6 +2,7 @@ import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_
 import 'package:novel_glide_renderer/src/features/column_layout/domain/entities/column_layout_spread_mode_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 
 /// Opens a book in the renderer and closes it again. Each feature of the open
 /// book has a repository of its own.
@@ -15,11 +16,15 @@ abstract class ReaderCoreRepository {
   /// both.
   ///
   /// [formulaErrorText] stands in for a formula the renderer can't draw, in the
-  /// app's language.
+  /// app's language. [openFormulaLabel] and [openTableLabel] are what a screen
+  /// reader calls the icon that opens a formula, and a table, too wide for the
+  /// page.
   Future<void> initialize({
     required String bookPath,
     required ColumnLayoutSpreadModeEnum spreadMode,
     required String formulaErrorText,
+    required String openFormulaLabel,
+    required String openTableLabel,
     String? pageIdentifier,
     EpubCfiEntity? cfi,
   });
@@ -39,6 +44,16 @@ abstract class ReaderCoreRepository {
   /// opened again.
   void setReadingFile({
     required ReadingAidNotationEnum notation,
+    required String filePath,
+  });
+
+  /// Hands the page the Chinese [wordList], which the app keeps at [filePath] as
+  /// it was downloaded, for the rest of this book. A tap on Chinese text of that
+  /// script finds one character until the page has both this and the reading file
+  /// of the script. Drawing the readings does not need it. Call it at the same
+  /// times as [setReadingFile].
+  void setWordListFile({
+    required ReadingAidWordListEnum wordList,
     required String filePath,
   });
 

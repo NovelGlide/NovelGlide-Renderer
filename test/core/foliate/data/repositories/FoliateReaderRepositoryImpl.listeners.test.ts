@@ -2,6 +2,7 @@ jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
 
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import type { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
 import { ReaderPage } from '../../../../support/ReaderPage';
 
@@ -12,6 +13,10 @@ abstract class RecordingListener {
 
 class RecordingDocumentLoadedListener extends RecordingListener {
     onDocumentLoaded(...told: unknown[]): void { this.heard.push(told); }
+}
+
+class RecordingSectionLaidOutListener extends RecordingListener {
+    onSectionLaidOut(...told: unknown[]): void { this.heard.push(told); }
 }
 
 class RecordingActiveSectionLoadedListener extends RecordingListener {
@@ -98,6 +103,15 @@ const MOMENTS: readonly MomentCase[] = [
             await jest.advanceTimersByTimeAsync(1000);
         },
     ),
+    new MomentCase(
+        'a section laid out',
+        (bridge, listener) => bridge.setSectionLaidOutListener(listener),
+        () => new RecordingSectionLaidOutListener(),
+        async (page) => {
+            page.renderer.getContents.mockReturnValue([{ index: 0, doc: page.createSectionDocument() }]);
+            page.findActiveView().dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+        },
+    ),
 ];
 
 /**
@@ -141,6 +155,23 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
         expect(second.heard.length).toBeGreaterThan(0);
     });
 
+    it('the layout is settling from the change on, and no longer once the listener is told', async () => {
+        const repository = page.graph.foliateReaderRepository;
+        const heard: boolean[] = [];
+        repository.setLayoutSettledListener({
+            onLayoutSettledAsync: async () => { heard.push(repository.isLayoutSettling); },
+        });
+        await jest.advanceTimersByTimeAsync(1000);
+        heard.length = 0;
+        expect(repository.isLayoutSettling).toBe(false);
+
+        repository.startLayoutSettleTimer();
+        expect(repository.isLayoutSettling).toBe(true);
+        await jest.advanceTimersByTimeAsync(1000);
+
+        expect(heard).toEqual([false]);
+    });
+
     it('a writing-mode listener is told whether the section is vertical-rl', async () => {
         const listener = new RecordingWritingModeListener();
         page.graph.foliateReaderRepository.setWritingModeListener(listener);
@@ -181,6 +212,43 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
 
         expect(documentLoaded.heard).toHaveLength(1);
         expect(activeSectionLoaded.heard).toEqual([]);
+    });
+
+    it('a section laid out tells the section-laid-out listener of its own document only', () => {
+        const laidOut = new RecordingSectionLaidOutListener();
+        const [first, second] = [page.createSectionDocument(), page.createSectionDocument()];
+        page.graph.foliateReaderRepository.setSectionLaidOutListener(laidOut);
+        page.renderer.getContents.mockReturnValue([{ index: 0, doc: first }, { index: 1, doc: second }]);
+
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 1 } }));
+
+        expect(laidOut.heard).toEqual([[second]]);
+        expect(laidOut.heard[0][0]).toBe(second);
+    });
+
+    it('[#53] the pictures of a section laid out are limited before its listener measures the tables they are in', () => {
+        const order: string[] = [];
+        const watchPictures = jest.spyOn(FoliatePictureLimitDataSource.prototype, 'watchPictures')
+            .mockImplementation(() => { order.push('pictures'); });
+        page.graph.foliateReaderRepository.setSectionLaidOutListener({
+            onSectionLaidOut: () => { order.push('listener'); },
+        });
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc: page.createSectionDocument() }]);
+
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 1 } }));
+        watchPictures.mockRestore();
+
+        expect(order).toEqual(['pictures', 'listener']);
+    });
+
+    it('relayoutDocument lays out the view the document is in', () => {
+        const doc = page.createSectionDocument();
+        page.loadSectionIn(page.views[1], doc, 1);
+        page.renderer.render!.mockClear();
+
+        page.graph.foliateReaderRepository.relayoutDocument(doc);
+
+        expect(page.renderer.render).toHaveBeenCalledTimes(1);
     });
 
     it('the bridge keeps no list of listeners to add to', () => {

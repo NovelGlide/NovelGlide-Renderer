@@ -14,6 +14,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
 8. **Column count:** foliate's `divisor = min(--_max-column-count-spread,
    ceil(containerWidth / --_max-inline-size))`, readable from the paginator's
    shadow `#top` via `getComputedStyle`. Below 720 px it is one column.
+   In vertical text the height takes the place of the width, and the columns
+   stand one above the other. The count is two until the page sets it, so
+   `ColumnLayoutService` applies the first mode the host sends, `single` too.
    `max-inline-size` is a CSS length and goes with its unit
    (`FoliateReaderRepositoryImpl.setMaxInlineSize` sends `720px`): the paginator
    uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
@@ -42,8 +45,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     document, the last page after a turn back into a section).
     `_goToResolvedPlaceAsync` goes to the section's start first.
 14. **The host's local server stays up for the whole reading session**: the reading
-    aid can be turned on after `loadDone`, and a reading file can arrive
-    then; the page fetches it from `dict/` on it.
+    aid can be turned on after `loadDone`, and a reading file or word list can
+    arrive then; the page fetches it from `dict/` on it.
     iOS may take the listening socket of a suspended app away without telling it
     (Apple TN2277), so `WebServerRepositoryImpl` binds the server again, on the
     same port with the same routes, whenever the app comes back to the
@@ -454,3 +457,101 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the body's line height, the book's times the reader's. A line in it that the
     book sets to 1.2 or less can still lose the tops of its accents at the top of a horizontal page
     (0.11em at 1.0, a trace at 1.2).
+53. **A picture in a box longer than the page is cut at the page's edge.** On
+    the side pages follow one another (the height in vertical text, else the
+    width), foliate caps a picture to `100%` of the box around it, or to the
+    maximum the book gives it. Either may be longer than the page: a box of
+    `height: 100vh` or `width: 1500px`, a `max-width: 1100px`. The other side
+    has a cap in px. `FoliatePictureLimitDataSource` measures the section once
+    it is laid out, and gives a maximum in px only to a picture that the edge of
+    a page runs through, and to the boxes around it that are too long; every
+    other picture stays as the book has it. It measures instead of reading the
+    styles beforehand because a frame that is still hidden answers wrong:
+    WebKit gives `0px` for `auto` and for a percentage, and `vh` is 0. It runs
+    after a section's first layout (`create-overlay`, before foliate goes to
+    the place asked for), after each `Paginator.render`, and when the text
+    changes size. The limits come off before foliate lays out again, or foliate
+    would keep them as the book's own maximum. foliate counts the pages and
+    goes to the reader's place within `render`, and again when the body changes
+    size. Limits put back as they were change no size, so a section with limits
+    is laid out a second time with them in place, and the `relocate` of the
+    first layout is dropped. Left alone: what the book moves over the edge with
+    a negative margin, and a second picture pushed past the edge by the one
+    beside it.
+54. **A page turn can come before the layout of a new container size.** The
+    container has its new size before foliate's `ResizeObserver` lays the
+    section out again, so a turn in between measures the old layout with the
+    new page size and lands on another page. With no room for a page (a side
+    of `#container` at 0), no text is in view: foliate then anchors to the
+    `body`, and every later layout goes to the section's first page. So
+    `_turnPageAsync` waits until the container has a size and has the section
+    laid out for it (`recolumnizeIfResized`) before it turns. That takes two
+    `render()` calls in a row: `expand()` measures the text before it writes
+    the page's new length on the root, so the first call counts the pages of
+    the old size, and near the section's end a turn would skip pages (foliate
+    makes up for it a frame later, when its `ResizeObserver` sees the root). A
+    picture alone on its page has no rects to return to (#13), so the turn
+    anchors to its element; a rotation with no turn still loses such a page. A
+    page inside an empty box taller than the page is lost either way: the
+    `body` is all foliate finds there.
+55. **A table or a formula wider than the page is shrunk by its styles, right after
+    the first layout.** A page is a CSS column, so what is wider is painted over the
+    next page. `WideContentShrinkService` first lifts the widths the book set and
+    holds the table to the page, at the size of its own text. Only when that is not
+    enough does it write a smaller `font-size` and smaller white space for
+    everything in the table, all in `style` attributes. `zoom` and `transform` are
+    no way out: the rects read inside such an element don't match the page, and
+    every mark over the text is drawn from those. The white space is read while the
+    table is `display: none`, as a laid-out page answers `auto` and percentages in
+    used pixels. It runs on foliate's `create-overlay`, which comes after a
+    section's first layout and before foliate works out the page to go to, so a jump
+    lands on the right page. After that a `ResizeObserver` on `body` and a
+    `MutationObserver` on the root's style tell of a new layout. A re-layout writes
+    the root's style too, so a table that measures as it did last time is left
+    alone, or the two would go round forever. Starting over from the book's sizes
+    lays the section out several times, which froze a font size drag for many
+    seconds in a chapter full of formulas (WebKit runs every queued step before it
+    draws). So a new style is dealt with once a frame, and until the layout settles
+    a table only gets the size its last measures ask for; `handleLayoutSettled` then
+    does the full work. A formula that fills a whole line, and is longer at its own
+    size, doesn't start over even then: all of it shrinks by one ratio, so
+    `rebaseRatios` counts that from the new text size and nothing is laid out. Any
+    other does, as at its own size it may go to the next line. WebKit prepares a
+    font again for every new size, and for the `math` font a browser gives a formula
+    that takes about 50 ms: a drag stood still for more than a second when many
+    formulas got too wide at once. A drawn formula shows no letter, so
+    `book-content.sass` gives it `sans-serif`. A table that is only held to the page
+    keeps the book's own sizes, so it follows a dragged font size by itself; a
+    shrunk one has its sizes in px and doesn't. What the settle left a little too
+    long must not be adjusted again: the settle would undo that, which is a new
+    layout, and so on forever. Code that writes a `style` attribute for a while must
+    put back only the properties it wrote (as `TextMarkBackingDataSource` does), not
+    the whole attribute: the table may have changed size in between. WebKit splits a
+    table written across a vertical page between two pages, and only its first part
+    has the first rect; hence the sum of a row's rects and `break-inside: avoid`. An
+    Android WebView draws no text under 8 px unless told to, so the Dart package
+    lifts that limit (`removeMinimumFontSize`); in a plain Chromium window the limit
+    doesn't exist. A drawn formula (`docs/formulas.md`) is all in `em`, so it needs
+    only the `font-size`, and only what is inside its side padding has to fit, but
+    for a vertical book, where the whole box must stay on one page. An engine with
+    no `style` object on MathML (an Android WebView before 109) leaves a wide
+    formula as it is. What is shrunk opens on a tap, and a badge at its top right
+    corner says so (`WideContentBadgeDataSource`). The badge is on foliate's
+    overlayer, so foliate draws it again after every layout; it takes the colour of
+    the text around, and the page shows through its arrows, as a book may paint a
+    light page in a dark theme. `book-content.sass` keeps 19 px of room for it above
+    what is drawn smaller, and as much below, so that a formula of one line is tall
+    enough to tap. It can't be a margin, which a page break drops, nor padding,
+    which a table with collapsed borders ignores: a formula has a transparent border
+    and a table empty captions from `::before` and `::after`. WebKit may leave that
+    caption behind at the end of a page, and a formula nearly as tall as the page
+    gets less room; then the badge moves into the margin beside the content. The
+    overlay takes no pointers, so the section document listens for taps on a badge.
+    The badge is 18 px, too small for a finger, so the blank within 48 px around it
+    takes the tap too; a word, a picture or other content there keeps its own tap,
+    and the area ends where the page does. The host names the badges for screen
+    readers (`setWideContentOpenLabels`, sent before `main`). A screen reader
+    presses one with a `click`. VoiceOver first sends a touch at the badge's middle,
+    which opens the content as a finger's does, so a click right after a tap on the
+    same content is dropped. The badges come after the section's text for a screen
+    reader, as they stand outside its document.

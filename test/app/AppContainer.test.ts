@@ -52,6 +52,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
     'flutterLogDataSource',
     'foliateReaderRepository',
     'foliateStaleColumnizeDataSource',
+    'foliatePictureLimitDataSource',
     'foliateBlobDataSource',
     'foliateTrailingBlankPageDataSource',
     'bookTextDocumentRepository',
@@ -79,7 +80,7 @@ const ALL_ROUTES: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
     'setFontColor', 'setFontSize', 'setLineHeightScale', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
-    'setPageColor', 'setReadingAid', 'setReadingData',
+    'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
     'readAloudSpine', 'narrationFollowCfi',
@@ -88,7 +89,7 @@ const ALL_ROUTES: readonly string[] = [
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent', 'lookUpAgain',
     'showPreloadedPage', 'hidePreloadedPage',
-    'setFormulaErrorText',
+    'setFormulaErrorText', 'setWideContentOpenLabels',
 ];
 
 /** The setter the bridge has for each of its nine moments. */
@@ -102,6 +103,7 @@ const LISTENER_SETTERS: readonly string[] = [
     'setNavigationLandedListener',
     'setLinkJumpListener',
     'setLayoutSettledListener',
+    'setSectionLaidOutListener',
 ];
 
 const BUNDLE_PATH = 'dist/index.js';
@@ -194,6 +196,12 @@ function startPage(isBlobRegistryReal = false): StartedPage {
             mockStartupOrder.push('foliateBlobDataSource.installIframeSrcdocPolyfill');
         });
     }
+    const { FoliatePictureLimitDataSource } = require('@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource');
+    const installPictureLimit = FoliatePictureLimitDataSource.prototype.install;
+    jest.spyOn(FoliatePictureLimitDataSource.prototype, 'install').mockImplementation(function (this: unknown) {
+        mockStartupOrder.push('foliatePictureLimitDataSource.install');
+        installPictureLimit.call(this);
+    });
     const appApi = new FakeAppApi();
     const { postMessage } = appApi;
     window.appApi = appApi;
@@ -410,6 +418,7 @@ describe('AppContainer', () => {
         expect(mockStartupOrder.slice(0, bridgeAt)).toEqual(expect.arrayContaining([
             'foliateBlobDataSource.install',
             'foliateBlobDataSource.installIframeSrcdocPolyfill',
+            'foliatePictureLimitDataSource.install',
         ]));
     });
 

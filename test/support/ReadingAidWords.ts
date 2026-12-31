@@ -19,5 +19,6 @@ export function buildLoneZhWord(
         [],
         standardForms,
         interchangeForms,
+        [],
     );
 }

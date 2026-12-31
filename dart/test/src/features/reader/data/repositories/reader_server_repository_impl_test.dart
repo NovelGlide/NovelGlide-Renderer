@@ -14,6 +14,7 @@ import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_read_exception.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_book_entry_unavailable_exception.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 
 import '../../../../../helpers/web_server_mocks.dart';
 
@@ -218,6 +219,8 @@ void main() {
           for (final String f in coreFiles) '$token/$f',
           for (final String f in readingFiles) '$token/dict/$f',
           for (final String f in dictFiles) '$token/dict/$f',
+          for (final String f in dictFiles) '$token/dict/hant/$f',
+          for (final String f in dictFiles) '$token/dict/hans/$f',
           for (final String f in formulaFontFiles) '$token/formula/fonts/$f.js',
         };
 
@@ -584,6 +587,36 @@ void main() {
           expect(response.headers, <String, Object>{
             HttpHeaders.contentTypeHeader: 'application/gzip',
           });
+        });
+
+        test('each Chinese word list is served in the folder of its script, '
+            'until the book closes', () async {
+          final Uint8List bytes = Uint8List.fromList(<int>[1, 2, 3]);
+          when(
+            () =>
+                mockArchiveDataSource.readFile('/words/hant.tar', 'cc.dat.gz'),
+          ).thenAnswer((_) async => bytes);
+          when(
+            () => mockWebServerRepository.stop(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockEntryDataSource.stop()).thenAnswer((_) async {});
+
+          repository.setWordListFile(
+            ReadingAidWordListEnum.traditionalChinese,
+            '/words/hant.tar',
+          );
+
+          expect((await request('hant/cc.dat.gz')).body, bytes);
+          for (final String fileName in <String>[
+            'hans/cc.dat.gz',
+            'cc.dat.gz',
+          ]) {
+            expect((await request(fileName)).status, HttpStatus.notFound);
+          }
+
+          await repository.stop();
+
+          expect((await request('hant/cc.dat.gz')).status, HttpStatus.notFound);
         });
 
         test(

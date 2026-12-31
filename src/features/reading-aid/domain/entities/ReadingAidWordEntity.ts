@@ -1,5 +1,6 @@
 import type { ReadingAidBookWordEntity } from './ReadingAidBookWordEntity';
 import type { ReadingAidFuriganaRunEntity } from './ReadingAidFuriganaRunEntity';
+import type { ReadingAidInnerWordEntity } from './ReadingAidInnerWordEntity';
 import type { ReadingAidLookupLanguageEnum } from './ReadingAidLookupLanguageEnum';
 
 /**
@@ -13,7 +14,9 @@ import type { ReadingAidLookupLanguageEnum } from './ReadingAidLookupLanguageEnu
  * Japanese [surface] with its own reading. For Chinese, [standardForms] are the
  * spellings in standard characters to look a [surface] with variant ones up by
  * (什麽: 什麼), and [interchangeForms] the characters it also stands for (鈔:
- * 抄); `[]` for Japanese and when there is none.
+ * 抄); `[]` for Japanese and when there is none. [innerWords] are the shorter
+ * words of the Chinese [surface] that hold the tapped character, the longest
+ * first; `[]` for Japanese and for a word of one character.
  */
 export class ReadingAidWordEntity {
     constructor(
@@ -26,5 +29,6 @@ export class ReadingAidWordEntity {
         readonly runs: ReadingAidFuriganaRunEntity[],
         readonly standardForms: string[],
         readonly interchangeForms: string[],
+        readonly innerWords: ReadingAidInnerWordEntity[],
     ) {}
 }

@@ -23,6 +23,9 @@ export interface FormulaDocumentRepository {
     /** Has [formula] shown as [drawing]. Only its attributes change. */
     applyDrawing(formula: Element, drawing: FormulaDrawingEntity): void;
 
+    /** Says on [formula] that what it shows is only a text in place of it. */
+    markFailed(formula: Element): void;
+
     /** [text] drawn the way a formula is, on one line. */
     drawText(text: string): FormulaDrawingEntity;
 
