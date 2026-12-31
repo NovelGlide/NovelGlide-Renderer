@@ -24,6 +24,7 @@ import { BookOpenService } from '@src/features/book-open/domain/services/BookOpe
 import { ColumnLayoutHostRepositoryImpl } from '@src/features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
 import { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
+import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '@src/core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
@@ -135,6 +136,7 @@ export class ReaderGraph {
             foliateBookEntryDataSource,
             this.foliateFixedLayoutDataSource,
             this.foliateSectionHrefDataSource,
+            new FoliatePictureLimitDataSource(),
         );
         this.foliateReaderRepository = foliateReaderRepository;
         this.readingAidService = buildReadingAidService(foliateReaderRepository, flutterChannelDataSource, bookTextDocumentRepository);

@@ -11,6 +11,7 @@ import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreload
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
 import type { FoliateVoiceMoveEntity } from '../../domain/entities/FoliateVoiceMoveEntity';
+import type { FoliatePictureLimitDataSource } from '../data_sources/FoliatePictureLimitDataSource';
 import type { FoliateSectionHrefDataSource } from '../data_sources/FoliateSectionHrefDataSource';
 import type { FoliateBookEntryDataSource } from '../data_sources/FoliateBookEntryDataSource';
 import type { FoliatePreloadDataSource } from '../data_sources/FoliatePreloadDataSource';
@@ -251,6 +252,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateBookEntryDataSource: FoliateBookEntryDataSource,
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
+        private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -609,6 +611,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _onSlotCreated(view: View): void {
         view.addEventListener('relocate', this._onRelocate.bind(this));
         view.addEventListener('load', this._onLoad.bind(this));
+        // foliate sends this between a section's first layout and its move to
+        // the place it was asked for.
+        view.addEventListener('create-overlay', this._onSectionLaidOut.bind(this));
+    }
+
+    private _onSectionLaidOut(e: Event): void {
+        const view = e.currentTarget as View;
+        if (!view.isFixedLayout) {
+            this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+        }
     }
 
     private _onRelocate(e: Event): void {
