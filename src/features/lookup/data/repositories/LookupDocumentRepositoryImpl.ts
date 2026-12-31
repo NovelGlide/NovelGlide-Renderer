@@ -70,23 +70,22 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     readBlockText(point: LookupTextPointEntity): LookupBlockTextEntity {
-        const nodes = this._listBlockTextNodes(this._findBlock(point));
-        const texts = nodes.map((node) => node?.data ?? GAP);
-        const nodeStart = texts.slice(0, nodes.indexOf(point.node)).join('').length;
-        return new LookupBlockTextEntity(texts.join(''), nodeStart + point.offset, nodeStart);
+        return this._joinTexts(this._listBlockTextNodes(this._findBlock(point)), point);
     }
 
-    readBlockTextWithoutReadings(
-        doc: Document,
-        point: LookupTextPointEntity,
-    ): LookupBlockTextEntity | null {
-        const walker = doc.createTreeWalker(
-            this._findBlock(point),
-            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION | NodeFilter.SHOW_ELEMENT,
-            (node) => (READING_TAGS.has(this._readTagOf(node))
-                ? NodeFilter.FILTER_REJECT
-                : NodeFilter.FILTER_ACCEPT),
-        );
+    readUnbrokenText(point: LookupTextPointEntity): LookupBlockTextEntity {
+        const nodes = this._listBlockTextNodes(this._findBlock(point));
+        const index = nodes.indexOf(point.node);
+        const before = nodes.slice(0, index);
+        const after = nodes.slice(index);
+        return this._joinTexts([
+            ...before.slice(before.lastIndexOf(null) + 1),
+            ...after.slice(0, [...after, null].indexOf(null)),
+        ], point);
+    }
+
+    readBlockLines(doc: Document, point: LookupTextPointEntity): LookupBlockTextEntity | null {
+        const walker = this._buildWalkerPastReadings(doc, this._findBlock(point));
         let text = '';
         let nodeStart: number | null = null;
         while (walker.nextNode()) {
@@ -96,7 +95,7 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
             }
             if (node.nodeType !== Node.ELEMENT_NODE) {
                 text += (node as Text).data;
-            } else if (!BOOK_TEXT_INLINE_TAGS.has(this._readTagOf(node))) {
+            } else if (!this._isInsideLine(node)) {
                 text += '\n';
             }
         }
@@ -117,6 +116,29 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         range.setStart(first.node, first.offset);
         range.setEnd(last.node, last.offset + 1);
         return range;
+    }
+
+    listTextBoxes(range: Range): DOMRect[] {
+        const root = range.commonAncestorContainer;
+        if (root.nodeType !== Node.ELEMENT_NODE) {
+            return Array.from(range.getClientRects());
+        }
+        const walker = this._buildWalkerPastReadings(root.ownerDocument!, root as Element);
+        const boxes: DOMRect[] = [];
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (node.nodeType !== Node.ELEMENT_NODE && range.intersectsNode(node)) {
+                const part = range.cloneRange();
+                if (node !== range.startContainer) {
+                    part.setStart(node, 0);
+                }
+                if (node !== range.endContainer) {
+                    part.setEnd(node, (node as Text).length);
+                }
+                boxes.push(...part.getClientRects());
+            }
+        }
+        return boxes;
     }
 
     clearSelection(doc: Document): void {
@@ -140,6 +162,16 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
         return new LookupWordPlaceEntity(range, this._convertToTopLevelRect(doc, domRect, scale));
     }
 
+    /** The text of [nodes], null being a gap, with where [point], in one of them, falls. */
+    private _joinTexts(
+        nodes: readonly (Text | null)[],
+        point: LookupTextPointEntity,
+    ): LookupBlockTextEntity {
+        const texts = nodes.map((node) => node?.data ?? GAP);
+        const nodeStart = texts.slice(0, nodes.indexOf(point.node)).join('').length;
+        return new LookupBlockTextEntity(texts.join(''), nodeStart + point.offset, nodeStart);
+    }
+
     /** Where the character at [index] of [block]'s text is, in the text node that holds it. */
     private _findBlockCharacter(block: Element, index: number): LookupTextPointEntity {
         const nodes = this._listBlockTextNodes(block);
@@ -155,11 +187,13 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
     }
 
     /**
-     * The text nodes under [parent] in order, with null for a gap: where the
-     * text on the two sides is not one word. There is one on each side of
-     * every element that is not inside a line of text (`<br>`, an image, a
-     * block, a reading), except `<wbr>`, which only allows a line to break, and
-     * of every link to a footnote, whose number follows the word it is about.
+     * The text nodes under [parent] in order, but for those of the readings
+     * the book writes, with null for a gap: where the text on the two sides is
+     * not one word. There is one on each side of every element that is not
+     * inside a line of text (`<br>`, an image, a block), except `<wbr>`, which
+     * only allows a line to break, and of every link to a footnote, whose number
+     * follows the word it is about. A reading leaves none: the word it is
+     * written beside goes on after it (<ruby>面喰<rt>めんくら</rt></ruby>った).
      */
     private _listBlockTextNodes(parent: Element): readonly (Text | null)[] {
         return Array.from(parent.childNodes).flatMap((child) => {
@@ -170,9 +204,11 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
                 return [];
             }
             const element = child as Element;
-            const tag = this._readTagOf(element);
+            if (READING_TAGS.has(this._readTagOf(element))) {
+                return [];
+            }
             const nodes = this._listBlockTextNodes(element);
-            if (tag !== 'wbr' && !BOOK_TEXT_INLINE_TAGS.has(tag)) {
+            if (!this._isInsideLine(element)) {
                 return [null, ...nodes, null];
             }
             return element.matches('a[href]')
@@ -180,6 +216,26 @@ export class LookupDocumentRepositoryImpl implements LookupDocumentRepository {
                 ? [null, ...nodes, null]
                 : nodes;
         });
+    }
+
+    /** Walks the elements and the text under [root], but for the readings the book writes. */
+    private _buildWalkerPastReadings(doc: Document, root: Element): TreeWalker {
+        return doc.createTreeWalker(
+            root,
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION | NodeFilter.SHOW_ELEMENT,
+            (node) => (READING_TAGS.has(this._readTagOf(node))
+                ? NodeFilter.FILTER_REJECT
+                : NodeFilter.FILTER_ACCEPT),
+        );
+    }
+
+    /**
+     * Whether the text goes on past the element [node] on the same line:
+     * `<wbr>` too, which only allows a line to break.
+     */
+    private _isInsideLine(node: Node): boolean {
+        const tag = this._readTagOf(node);
+        return tag === 'wbr' || BOOK_TEXT_INLINE_TAGS.has(tag);
     }
 
     /** Whether [element] is, or sits in, a reading the book writes beside its characters. */
