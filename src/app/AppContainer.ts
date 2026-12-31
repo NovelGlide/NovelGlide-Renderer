@@ -77,6 +77,9 @@ import { ReadingAidZhWordMatcher } from '../features/reading-aid/domain/services
 import { ReadingAidToneSandhiRule } from '../features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
 import { ReadingAidZhuyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhuyinToneReader';
 import { ReadingAidPinyinToneReader } from '../features/reading-aid/domain/services/reading-aid/ReadingAidPinyinToneReader';
+import { PageNumberService } from '../features/page-number/domain/services/PageNumberService';
+import { PageNumberHostRepositoryImpl } from '../features/page-number/data/repositories/PageNumberHostRepositoryImpl';
+import { PageNumberMarginRepositoryImpl } from '../features/page-number/data/repositories/PageNumberMarginRepositoryImpl';
 import { PagePreloadService } from '../features/page-preload/domain/services/PagePreloadService';
 import { PagePreloadHostRepositoryImpl } from '../features/page-preload/data/repositories/PagePreloadHostRepositoryImpl';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
@@ -126,6 +129,9 @@ export interface AppCradle {
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
     readonly pageNavigationService: PageNavigationService;
     readonly pageNavigationHostRepository: PageNavigationHostRepositoryImpl;
+    readonly pageNumberService: PageNumberService;
+    readonly pageNumberHostRepository: PageNumberHostRepositoryImpl;
+    readonly pageNumberMarginRepository: PageNumberMarginRepositoryImpl;
     readonly pagePreloadService: PagePreloadService;
     readonly pagePreloadHostRepository: PagePreloadHostRepositoryImpl;
     readonly readingPositionService: ReadingPositionService;
@@ -300,6 +306,20 @@ export class AppContainer {
                     c.flutterChannelDataSource,
                 ),
             ).singleton(),
+            pageNumberService: asFunction((c: AppCradle) => new PageNumberService(
+                c.pageNumberHostRepository,
+                c.pageNumberMarginRepository,
+            )).singleton(),
+            pageNumberHostRepository: asFunction(
+                (c: AppCradle) => new PageNumberHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            pageNumberMarginRepository: asFunction(
+                (c: AppCradle) => new PageNumberMarginRepositoryImpl(
+                    c.foliateTrailingBlankPageDataSource,
+                ),
+            ).singleton(),
             pagePreloadService: asFunction((c: AppCradle) => new PagePreloadService(
                 c.pagePreloadHostRepository,
                 c.foliateReaderRepository,
@@ -328,6 +348,7 @@ export class AppContainer {
                 c.foliateReaderRepository,
                 c.readingAidService,
                 c.textMarkService,
+                c.pageNumberService,
             )).singleton(),
             textStyleHostRepository: asFunction((c: AppCradle) => new TextStyleHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -712,6 +733,7 @@ export class AppContainer {
         foliateReaderRepository.setSectionLaidOutListener(container.resolve('wideContentShrinkService'));
         foliateReaderRepository.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
         foliateReaderRepository.setWritingModeListener(readingPositionService);
+        foliateReaderRepository.setPageLandedListener(container.resolve('pageNumberService'));
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(container.resolve('readerPageChangedService'));
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);

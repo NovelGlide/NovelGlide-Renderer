@@ -79,7 +79,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
 const ALL_ROUTES: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
     'setFontColor', 'setFontSize', 'setLineHeightScale', 'setJustified',
-    'setSpreadMode', 'setMaxInlineSize',
+    'setSpreadMode', 'setMaxInlineSize', 'setPageNumberFontSize',
     'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
@@ -98,6 +98,7 @@ const LISTENER_SETTERS: readonly string[] = [
     'setDocumentLoadedListener',
     'setActiveSectionLoadedListener',
     'setWritingModeListener',
+    'setPageLandedListener',
     'setPositionListener',
     'setPageChangedListener',
     'setNavigationLandedListener',

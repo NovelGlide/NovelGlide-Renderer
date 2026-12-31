@@ -11,6 +11,7 @@ import 'package:novel_glide_renderer/src/features/highlight/data/repositories/hi
 import 'package:novel_glide_renderer/src/features/image_tap/data/repositories/image_tap_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/lookup/data/repositories/lookup_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/page_navigation/data/repositories/page_navigation_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/page_number/data/repositories/page_number_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/page_preload/data/repositories/page_preload_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/data/repositories/read_aloud_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reader/data/data_sources/reader_book_entry_data_source.dart';
@@ -78,6 +79,7 @@ class ReaderBridgeFactory {
       ),
       columnLayoutRepository: columnLayoutRepository,
       pageNavigationRepository: PageNavigationRepositoryImpl(dataSource),
+      pageNumberRepository: PageNumberRepositoryImpl(dataSource),
       readingPositionRepository: ReadingPositionRepositoryImpl(dataSource),
       textStyleRepository: TextStyleRepositoryImpl(dataSource),
       textMarkRepository: TextMarkRepositoryImpl(dataSource),

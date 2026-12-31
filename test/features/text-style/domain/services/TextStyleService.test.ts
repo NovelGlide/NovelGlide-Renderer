@@ -55,6 +55,7 @@ describe('TextStyleService', () => {
             page.graph.foliateReaderRepository,
             page.graph.readingAidService,
             page.graph.textMarkService,
+            page.graph.pageNumberService,
         );
 
         expect(channel.registerMock.mock.calls.map((call: unknown[]) => call[0]).sort())
@@ -224,11 +225,41 @@ describe('TextStyleService', () => {
                 chooseColor: (fontColor: SharedCssColorEntity, pageColor: SharedCssColorEntity | null) => (
                     new SharedCssColorEntity(chooseColor(fontColor.value, pageColor?.value))
                 ),
+                findShownBackdrop: (pageColor: SharedCssColorEntity | null) => (
+                    new SharedCssColorEntity(`under it ${pageColor?.value}`)
+                ),
             } as never]);
         }
 
         beforeEach(async () => {
             await page.graph.flutter.sendMainAsync({});
+        });
+
+        it('go to the page numbers, with what is behind the body', () => {
+            const recolorNumbers = jest.spyOn(page.graph.pageNumberService, 'recolorNumbers');
+            stubTextColors(() => 'rgb(1, 1, 1)');
+            const doc = page.createSectionDocument();
+            page.loadSectionIn(page.views[1], doc);
+            reportLoadedDocuments([doc]);
+            recolorNumbers.mockClear();
+
+            page.graph.flutter.sendSetPageColor('rgb(18, 18, 18)');
+
+            expect(recolorNumbers.mock.calls.map(([target, text, behind]) => [target === doc, text.value, behind?.value]))
+                .toContainEqual([true, 'rgb(1, 1, 1)', 'under it rgb(18, 18, 18)']);
+        });
+
+        it('the page numbers go by the reader\'s own where the book sets none, or has no text', () => {
+            const recolorNumbers = jest.spyOn(page.graph.pageNumberService, 'recolorNumbers');
+            const doc = page.createSectionDocument();
+            reportLoadedDocuments([doc]);
+            page.graph.flutter.sendSetPageColor('rgb(18, 18, 18)');
+            recolorNumbers.mockClear();
+
+            page.graph.flutter.sendSetFontColor(FONT_COLOR);
+
+            expect(recolorNumbers.mock.calls.map(([target, text, behind]) => [target === doc, text.value, behind?.value]))
+                .toContainEqual([true, FONT_COLOR, 'rgb(18, 18, 18)']);
         });
 
         it('go by the reader\'s text and page of now, in every reflowed document, with the readings', () => {
@@ -260,6 +291,7 @@ describe('TextStyleService', () => {
                     chooseColor: (fontColor: SharedCssColorEntity) => (
                         new SharedCssColorEntity(`${fontColor.value}, ${isOverPicture ? 'the picture' : 'nothing'}`)
                     ),
+                    findShownBackdrop: () => null,
                 } as never];
             });
             const doc = page.createSectionDocument();

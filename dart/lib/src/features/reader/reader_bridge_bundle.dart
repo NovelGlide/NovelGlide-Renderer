@@ -4,6 +4,7 @@ import 'package:novel_glide_renderer/src/features/highlight/domain/repositories/
 import 'package:novel_glide_renderer/src/features/image_tap/domain/repositories/image_tap_repository.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/repositories/lookup_repository.dart';
 import 'package:novel_glide_renderer/src/features/page_navigation/domain/repositories/page_navigation_repository.dart';
+import 'package:novel_glide_renderer/src/features/page_number/domain/repositories/page_number_repository.dart';
 import 'package:novel_glide_renderer/src/features/page_preload/domain/repositories/page_preload_repository.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/repositories/read_aloud_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
@@ -27,6 +28,7 @@ class ReaderBridgeBundle {
     required this.webViewController,
     required this.coreRepository,
     required this.pageNavigationRepository,
+    required this.pageNumberRepository,
     required this.readingPositionRepository,
     required this.columnLayoutRepository,
     required this.textStyleRepository,
@@ -50,6 +52,9 @@ class ReaderBridgeBundle {
 
   /// Turning pages and jumping to a place.
   final PageNavigationRepository pageNavigationRepository;
+
+  /// The size of the numbers printed under the pages.
+  final PageNumberRepository pageNumberRepository;
 
   /// Where in the book the reader is.
   final ReadingPositionRepository readingPositionRepository;

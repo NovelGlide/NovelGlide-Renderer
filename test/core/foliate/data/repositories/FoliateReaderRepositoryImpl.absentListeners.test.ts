@@ -44,6 +44,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setDocumentLoadedListener(null as never);
         bridge.setActiveSectionLoadedListener(null as never);
         bridge.setWritingModeListener(null as never);
+        bridge.setPageLandedListener(null as never);
         bridge.setPositionListener(null as never);
         bridge.setPageChangedListener(null as never);
         bridge.setNavigationLandedListener(null as never);
