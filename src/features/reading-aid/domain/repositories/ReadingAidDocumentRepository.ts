@@ -27,6 +27,9 @@ export interface ReadingAidDocumentRepository {
      */
     findRoomBeside(node: Text, offset: number, isAfter: boolean): number;
 
+    /** The colour each of [nodes] is shown in, in their order; none where no style is computed. */
+    readTextColors(nodes: readonly Text[]): (string | undefined)[];
+
     /** How [node]'s parent computes its text. */
     readTextStyle(node: Text): ReadingAidTextStyleEntity;
 

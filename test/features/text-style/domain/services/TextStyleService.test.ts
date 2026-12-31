@@ -353,26 +353,28 @@ describe('TextStyleService', () => {
         expect(docs.map((doc) => doc.documentElement.classList.contains('reader-justified'))).toEqual([false, false]);
     });
 
-    it('a new font colour redraws the readings and lays nothing out again', async () => {
+    it('a new font colour recolours the readings where they stand and lays nothing out again', async () => {
         const redraw = jest.spyOn(ReadingAidService.prototype, 'redrawReadings');
+        const recolor = jest.spyOn(ReadingAidService.prototype, 'recolorReadings');
 
         page.graph.flutter.sendSetFontColor(FONT_COLOR);
         await jest.advanceTimersByTimeAsync(1000);
 
-        expect(redraw).toHaveBeenCalledTimes(1);
+        expect(recolor).toHaveBeenCalledTimes(1);
+        expect(redraw).not.toHaveBeenCalled();
         expect(page.listSentOf('layoutSettled')).toHaveLength(0);
     });
 
     it('a font colour the reader has already changes nothing', () => {
         page.graph.flutter.sendSetFontColor(FONT_COLOR);
-        const redraw = jest.spyOn(ReadingAidService.prototype, 'redrawReadings');
+        const recolor = jest.spyOn(ReadingAidService.prototype, 'recolorReadings');
         const doc = page.createSectionDocument();
         reportLoadedDocuments([doc]);
         doc.documentElement.style.removeProperty('--reader-font-color');
 
         page.graph.flutter.sendSetFontColor(FONT_COLOR);
 
-        expect(redraw).not.toHaveBeenCalled();
+        expect(recolor).not.toHaveBeenCalled();
         expect(readRootVariable(doc, '--reader-font-color')).toBe('');
     });
 

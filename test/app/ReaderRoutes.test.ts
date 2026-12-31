@@ -1551,14 +1551,14 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(readRootVariable(viewDoc, '--reader-font-color')).toBe('inherit');
         });
 
-        it.each<[string, () => void]>([
-            ['setFontColor', () => flutter.sendSetFontColor(FONT_COLOR)],
-        ])('%s with three loaded documents reads the style of the body in view once', (_name, change) => {
+        // A theme change fades, so a colour comes on every frame, and each read
+        // recalculates the styles of the whole chapter.
+        it('setFontColor reads no style of the body in view', () => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
             reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
             loadSectionInView(viewDoc);
 
-            expect(countBodyStyleReads(viewDoc, change)).toBe(1);
+            expect(countBodyStyleReads(viewDoc, () => flutter.sendSetFontColor(FONT_COLOR))).toBe(0);
         });
 
         // Putting a section in view also reads the body's writing mode, so the
@@ -3457,7 +3457,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         // The reading aid's part in a layout change: spacing mode decides the
         // settle signal; the redraw waits for the settle point; a colour
-        // change repaints at once and never pauses the aid.
+        // change draws nothing again and never pauses the aid.
         describe('layoutSettled and the reading aid', () => {
             function layoutSettledCalls(): unknown[][] {
                 return mockSend.mock.calls.filter((c: unknown[]) => c[0] === 'layoutSettled');
@@ -3510,8 +3510,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 }
             );
 
-            it('setFontColor does not pause the aid: it repaints the '
-                + 'current page and never goes through handleBaseStyleChanging',
+            it('setFontColor does not pause the aid: it draws no page again '
+                + 'and never goes through handleBaseStyleChanging',
                 async () => {
                     await startAid('horizontal-tb', 'hanyuPinyin');
                     const service = graph.readingAidService;
@@ -3525,56 +3525,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
                     expect(pause).not.toHaveBeenCalled();
                     expect((service as any)._isSuspended).toBe(false);
-                    expect(draw).toHaveBeenCalled();
+                    expect(draw).not.toHaveBeenCalled();
                     expect(layoutSettledCalls()).toHaveLength(0);
                     draw.mockRestore();
-                }
-            );
-
-            it('setFontColor clears every slot\'s readings and forgets '
-                + 'the pages already drawn',
-                async () => {
-                    await startAid('horizontal-tb', 'hanyuPinyin');
-                    const service = graph.readingAidService as any;
-                    jest.spyOn(service, '_drawVisible').mockImplementation(() => undefined);
-                    const preloaded = document.implementation.createHTMLDocument('preloaded');
-                    service._pageKeyByDoc.set(preloaded, 'page-3');
-                    service._drawRecordByDoc.set(preloaded, { keys: ['reading:0'], aboveReadingMap: new Map() });
-                    const allSlots = jest.spyOn(bridge, 'getAllLoadedContents');
-
-                    flutter.sendSetFontColor('rgba(10, 20, 30, 1)');
-                    await jest.advanceTimersByTimeAsync(20);
-
-                    expect(allSlots).toHaveBeenCalled();
-                    expect(service._pageKeyByDoc.has(preloaded)).toBe(false);
-                    expect(service._drawRecordByDoc.has(preloaded)).toBe(false);
-                }
-            );
-
-            it('turning back to a preloaded chapter after a colour change '
-                + 'draws its readings again',
-                async () => {
-                    await startAid('horizontal-tb', 'hanyuPinyin');
-                    const service = graph.readingAidService as any;
-                    const annotate = jest.spyOn(service, '_annotateDocAsync')
-                        .mockResolvedValue(undefined);
-                    const preloaded = document.implementation.createHTMLDocument('preloaded');
-                    mockRenderer.getContents.mockReturnValue([
-                        { doc, index: 0, overlayer },
-                        { doc: preloaded, index: 1, overlayer },
-                    ]);
-                    service.annotateActive(bridge.view, preloaded);
-                    expect(annotate).toHaveBeenCalledTimes(1);
-                    service.annotateActive(bridge.view, preloaded);
-                    // Drawn once for this page: the repeat is skipped.
-                    expect(annotate).toHaveBeenCalledTimes(1);
-
-                    flutter.sendSetFontColor('rgba(10, 20, 30, 1)');
-                    await jest.advanceTimersByTimeAsync(100);
-                    annotate.mockClear();
-                    service.annotateActive(bridge.view, preloaded);
-
-                    expect(annotate).toHaveBeenCalledWith(preloaded, overlayer, expect.anything());
                 }
             );
 
