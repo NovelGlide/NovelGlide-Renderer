@@ -155,6 +155,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view.
+  An element on the page with an opaque background of its own keeps the colour
+  the book gives its `body` (attribute `data-reader-book-color`,
+  `--reader-book-font-color`), both written once, when the document loads; one
+  the book gives another colour is left alone, and so is a coloured link in it.
 - Line height: the reader sets a multiple of the book's own line height (1 is the
   book's), so a rule has to read what the book set. When a document loads,
   `TextStyleBookCssDataSource.exposeLineHeights` repeats each `line-height` of the book's
