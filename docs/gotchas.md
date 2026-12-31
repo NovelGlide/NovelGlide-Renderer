@@ -585,23 +585,27 @@ entry, give a new one the next number, and delete entries for code that's gone.
     scrolls it too (#2); that one is undone, not followed. Checked in Chromium
     with a scroll like the screen reader's; WebKit is not checked.
 58. **Chromium scrolls to the wrong page for a piece of a split paragraph.** A
-    screen reader takes a paragraph whole, unless it has a link, a ruby, an
+    screen reader takes a block whole, unless it has a link, a ruby, a `br`, an
     `abbr` or the like in it: then it takes the text between them piece by piece.
-    Where such a paragraph goes on over a page break, Chromium takes the place of
-    a line in its own part of the paragraph for the same place in the first part
+    Where such a block goes on over a page break, Chromium takes the place of a
+    line in its own part of the block for the same place in the first part
     (`LayoutText::QuadsInAncestorInternal`; `getClientRects()` is right). So
-    moving to a piece on the second page scrolled back to the first, and moving
-    on to the next link scrolled forward again. The page can't ask what the
-    screen reader is on, but the scroll centers the wrong place to within a pixel
-    or two, so `FoliateMisplacedTextDataSource` works out that place for each such
-    text on the page last landed on, and the reader lands on the page the matching
-    text starts on. That page is measured, not taken from foliate's visible range:
-    a `br` is misplaced in the same way, and the range can run on for pages after
-    one. What this doesn't cover: where the wrong place could be a text of the
-    first page as well, the page stays, so reading backwards may follow a few
-    pieces late; where the wrong place is already in view, nothing scrolls, and
-    the page follows at the next link; a text on a page not landed on yet, in a
-    block longer than a page (a chapter cut by `br` alone), can still move the
-    reader back. Text that runs right to left is not looked at. The focus box of
-    the screen reader is drawn by Chromium and stays in the wrong place. The CDP
-    command `DOM.scrollIntoViewIfNeeded` on a text node scrolls the same way.
+    moving to a piece on a later page scrolled to the block's first page, and
+    moving on to the next link scrolled forward again. In a chapter cut by `br`
+    alone, as Aozora Bunko writes them, that is the chapter's first page. The page
+    can't ask what the screen reader is on, but the scroll centers the wrong place
+    to within a pixel or two, so `FoliateMisplacedTextDataSource` works out that
+    place for each text of the page last landed on and of the two beside it, and
+    the reader lands on the page the matching text starts on. Full lines all have
+    the same middle, so several texts may match; the nearest to the one found last
+    wins, in the direction the last two give. That can take the reader one page
+    too far or leave it one page behind, for a few pieces: after a tap on another
+    text of the page, or before two texts have been found. What this doesn't
+    cover: where the wrong place is already in view, nothing scrolls. The page
+    then follows at the next link or ruby, and in a chapter cut by `br` alone with
+    neither, it never leaves the first page. A jump of more than a page (from the
+    host's page number into the end of the chapter) still lands on the block's
+    first page. Text that runs right to left is not looked at. The focus box of
+    the screen reader is drawn by Chromium and stays in the wrong place, so it is
+    mostly out of view. The CDP command `DOM.scrollIntoViewIfNeeded` on a text
+    node scrolls the same way.

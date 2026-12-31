@@ -51,8 +51,17 @@ describe('FoliateMisplacedTextDataSource', () => {
         return shown;
     }
 
-    function find(shown: Range, center: number, page: Side = SECOND_PAGE, isVerticalText = false): number | null {
-        return dataSource.findStart(shown, center, page[0], page[1], isVerticalText);
+    /** Where the text found starts. */
+    function find(
+        shown: Range,
+        center: number,
+        page: Side = SECOND_PAGE,
+        isVerticalText = false,
+        lastTexts: Text[] = [],
+    ): number | null {
+        const { startContainer } = shown;
+        const text = dataSource.findText(startContainer, lastTexts, center, page[0], page[1], isVerticalText);
+        return text && dataSource.findStart(text, isVerticalText);
     }
 
     // jsdom shows an `abbr` as a block unless told otherwise.
@@ -104,30 +113,10 @@ describe('FoliateMisplacedTextDataSource', () => {
         expect(find(shown, 20)).toBe(410);
     });
 
-    it('the last text that fits wins', () => {
-        const shown = show(SPLIT, [[[20, 380]], [[820, 1180]], [[1220, 1580]]], [
-            [20, 380], [420, 780], [820, 1180], [1220, 1580],
-        ]);
-
-        expect(find(shown, 200, [800, 1600])).toBe(1220);
-    });
-
     it('a text that does not fit leaves the one before it', () => {
         const shown = show(SPLIT, [[[20, 380]], [[420, 780]], [[420, 440]]]);
 
         expect(find(shown, 200)).toBe(420);
-    });
-
-    it.each([
-        { name: 'ends where the page starts', page: [700, 1100] as Side, found: null },
-        { name: 'has its middle where the page starts', page: [600, 1000] as Side, found: null },
-        { name: 'has its middle just after the page starts', page: [599, 999] as Side, found: 500 },
-        { name: 'has its middle where the page ends', page: [200, 600] as Side, found: null },
-        { name: 'has its middle just before the page ends', page: [201, 601] as Side, found: 500 },
-    ])('asks only the text on the page, however far the range runs: a line that $name', ({ page, found }) => {
-        const shown = show(SPLIT, [[[20, 380]], [[420, 450]], [[500, 700]]]);
-
-        expect(find(shown, 200, page)).toBe(found);
     });
 
     it('takes a text with one of its lines on the page', () => {
@@ -149,6 +138,127 @@ describe('FoliateMisplacedTextDataSource', () => {
         const shown = show(`<p>One <span style="${style}"></span>Two</p>`, [[[20, 380]], [[500, 700]]]);
 
         expect(find(shown, 200)).toBe(500);
+    });
+
+    it.each([
+        { name: 'on the page before', page: [800, 1200] as Side, found: 500 },
+        { name: 'on the page after', page: [0, 400] as Side, found: 500 },
+        { name: 'with its middle at the end of the page after', page: [-200, 200] as Side, found: 500 },
+        { name: 'with its middle past the page after', page: [-201, 199] as Side, found: null },
+    ])('asks the texts of the page and of the ones beside it: one $name', ({ page, found }) => {
+        const shown = show(SPLIT, [[[20, 380]], [[420, 450]], [[500, 700]]]);
+
+        expect(find(shown, 200, page)).toBe(found);
+    });
+
+    it.each([
+        { name: 'on the page before', page: [800, 1200] as Side, found: 420 },
+        { name: 'with its middle at the start of the page before', page: [1000, 1400] as Side, found: 420 },
+        { name: 'with its middle before the page before', page: [1001, 1401] as Side, found: null },
+    ])('goes back from the text the page begins with: one $name', ({ page, found }) => {
+        show(SPLIT, [[[20, 380]], [[420, 780]], [[830, 850]]], [...PARAGRAPH, [820, 1180]]);
+        const shown = document.createRange();
+        shown.selectNodeContents(document.querySelector('p')!.lastChild!);
+
+        expect(find(shown, 200, page)).toBe(found);
+    });
+
+    it('asks no text beyond one that is all past the page after', () => {
+        const shown = show(
+            SPLIT,
+            [[[20, 380]], [[1300, 1500]], [[500, 700]]],
+            [...PARAGRAPH, [820, 1180], [1220, 1580]],
+        );
+
+        expect(find(shown, 200)).toBeNull();
+    });
+
+    it('goes on past a text that is only partly past the page after', () => {
+        const shown = show(
+            SPLIT,
+            [[[20, 380]], [[1100, 1150], [1220, 1300]], [[500, 700]]],
+            [...PARAGRAPH, [820, 1180], [1220, 1580]],
+        );
+
+        expect(find(shown, 200)).toBe(500);
+    });
+
+    describe('of several texts that fit', () => {
+        // Four pages of one block; every text is a full line of its own page's side.
+        const PAGES: Side[] = [[20, 380], [420, 780], [820, 1180], [1220, 1580]];
+        const HTML = `<p>First line${'<br style="display: inline"/>x'.repeat(6)}</p>`;
+        const THIRD_PAGE: Side = [800, 1200];
+        // The starts tell the texts apart; each has the same middle once misplaced.
+        const FULL_LINES: Side[][] = [[[421, 779]], [[422, 778]], [[821, 1179]], [[822, 1178]], [[1221, 1579]], [[1222, 1578]]];
+
+        function showFullLines(): { shown: Range, texts: Text[] } {
+            const shown = show(HTML, [[[20, 380]], ...FULL_LINES], PAGES);
+            const texts = Array.from(document.querySelector('p')!.childNodes)
+                .filter((node): node is Text => node.nodeType === Node.TEXT_NODE)
+                .slice(1);
+            return { shown, texts };
+        }
+
+        it('the first that starts on the page wins, without a last one', () => {
+            const { shown } = showFullLines();
+
+            expect(find(shown, 200, THIRD_PAGE)).toBe(821);
+        });
+
+        it('a text that starts right at the page counts as on it', () => {
+            const { shown } = showFullLines();
+
+            expect(find(shown, 200, [821, 1221])).toBe(821);
+        });
+
+        it('then the nearest after the page, then the nearest before it', () => {
+            const { shown, texts } = showFullLines();
+            const moveAway = (index: number): void => {
+                boxes.set(texts[index], [[FULL_LINES[index][0][0], FULL_LINES[index][0][0] + 20]]);
+            };
+            moveAway(2);
+            moveAway(3);
+
+            expect(find(shown, 200, THIRD_PAGE)).toBe(1221);
+            moveAway(4);
+            moveAway(5);
+            expect(find(shown, 200, THIRD_PAGE)).toBe(422);
+        });
+
+        it('all of them before the page: the nearest wins', () => {
+            const { shown } = showFullLines();
+
+            expect(find(shown, 200, [1590, 2400])).toBe(1222);
+        });
+
+        it.each([
+            { name: 'the one after the last', last: [2], found: 822 },
+            { name: 'the one after the last, over the page break', last: [3], found: 1221 },
+            { name: 'the one after, when reading on', last: [3, 2], found: 1221 },
+            { name: 'the one before, when reading back', last: [2, 3], found: 422 },
+            { name: 'the one before, at the end of the texts', last: [5, 4], found: 1221 },
+            { name: 'the one after, when the one before the last is out of reach', last: [2, -1], found: 822 },
+            { name: 'the first on the page, when the last one is out of reach', last: [-1, 3], found: 821 },
+        ])('$name wins', ({ last, found }) => {
+            const { shown, texts } = showFullLines();
+            const lastTexts = last.map((index) => texts[index] ?? document.createTextNode(''));
+
+            expect(find(shown, 200, THIRD_PAGE, false, lastTexts)).toBe(found);
+        });
+
+        it('a nearer one behind wins over a farther one ahead', () => {
+            const { shown, texts } = showFullLines();
+            boxes.set(texts[4], [[1221, 1240]]);
+
+            expect(find(shown, 200, THIRD_PAGE, false, [texts[3], texts[2]])).toBe(821);
+        });
+
+        it('the last one itself wins only when no other fits', () => {
+            const shown = show(SPLIT, [[[20, 380]], [[420, 450]], [[500, 700]]]);
+            const last = document.querySelector('p')!.lastChild as Text;
+
+            expect(find(shown, 200, SECOND_PAGE, false, [last])).toBe(500);
+        });
     });
 
     describe('lines beside a block', () => {
@@ -185,13 +295,6 @@ describe('FoliateMisplacedTextDataSource', () => {
 
             expect(find(shown, 600, THIRD_PAGE)).toBe(900);
         });
-    });
-
-    it('asks only the text shown', () => {
-        const shown = show(SPLIT, [[[20, 380]], [[420, 450]], [[500, 700]]]);
-        shown.setEnd(document.querySelector('abbr')!.firstChild!, 1);
-
-        expect(find(shown, 200)).toBeNull();
     });
 
     it('finds the text when all that is shown is in it', () => {

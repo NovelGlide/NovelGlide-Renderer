@@ -15,55 +15,98 @@ const TEXT_IN_PARENT_DISPLAY = /(inline|contents|ruby|ruby-text)$/;
 
 /**
  * Text Chromium scrolls to the wrong page for (gotcha #58). A screen reader
- * takes a paragraph with a link, a ruby or an `abbr` in it piece by piece.
- * When the paragraph goes on over a page break, Chromium takes the place of a
- * piece in the part after the break for the same place in the part before it,
- * and scrolls there. What it scrolls to can be worked out from the boxes, and
- * so can the piece it meant.
+ * takes a block with a link, a ruby, a `br` or an `abbr` in it piece by piece.
+ * When the block goes on over a page break, Chromium takes the place of a piece
+ * on a later page for the same place on the block's first page, and scrolls
+ * there. What it scrolls to can be worked out from the boxes, and so can the
+ * piece it meant.
  */
 export class FoliateMisplacedTextDataSource {
     /**
-     * Where the text the browser meant starts in its document, along the side
-     * pages follow one another on, when [center], the middle of what it
-     * scrolled to, is where it misplaces a text of [shown] that has a line
-     * between [pageStart] and [pageEnd]. The last such text wins: the page may
-     * start with one from the page before. Null when the scroll went where it
-     * should. [shown] alone doesn't tell the page: it may run on for pages
-     * after a `br` the browser misplaces in the same way.
+     * The text the browser meant when [center], the middle of what it scrolled
+     * to, is where it misplaces a text of the page from [pageStart] to
+     * [pageEnd], or of the page before or after it. Null when the scroll went
+     * where it should. Several texts may fit, as full lines all have the same
+     * middle. A screen reader moves from one text to the one beside it, so the
+     * nearest to the last one found wins. [lastTexts] are the last one and the
+     * one before it, which tell the way it moves. Without them it is the first
+     * that starts on the page. The page's text begins at or in [firstNode].
      */
-    findStart(
-        shown: Range,
+    findText(
+        firstNode: Node,
+        lastTexts: Text[],
         center: number,
         pageStart: number,
         pageEnd: number,
         isVertical: boolean,
-    ): number | null {
-        const { startContainer } = shown;
-        const { body } = startContainer.ownerDocument!;
-        const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-        walker.currentNode = startContainer;
-        let start: number | null = null;
-        let node = startContainer.nodeType === Node.TEXT_NODE ? startContainer : walker.nextNode();
-        for (; node && shown.comparePoint(node, 0) <= 0; node = walker.nextNode()) {
-            const lines = this._listSidesOfContents(node, isVertical);
-            const isOnPage = lines.some(([lineStart, lineEnd]) => {
-                const middle = (lineStart + lineEnd) / 2;
-                return middle > pageStart && middle < pageEnd;
-            });
-            if (isOnPage && this._isMisplacedAt(node as Text, lines, center, isVertical)) {
-                [[start]] = lines;
-            }
-        }
-        return start;
+    ): Text | null {
+        const size = pageEnd - pageStart;
+        const texts = this._listTexts(firstNode, pageStart - size, pageEnd + size, isVertical);
+        const [lastIndex, indexBeforeIt] = [0, 1].map((i) => texts.indexOf(lastTexts[i]));
+        const firstOnPage = texts.findIndex(
+            (text) => this.findStart(text, isVertical) >= pageStart,
+        );
+        const nearestFirst = lastIndex === -1
+            ? [...texts.slice(firstOnPage), ...texts.slice(0, firstOnPage).reverse()]
+            : this._sortByDistance(texts, lastIndex, indexBeforeIt > lastIndex);
+        return nearestFirst.find((text) => this._isMisplacedAt(text, center, isVertical)) ?? null;
     }
 
-    /** Whether [center] is the middle of where the browser misplaces [text], which has [lines]. */
-    private _isMisplacedAt(
-        text: Text,
-        lines: [number, number][],
-        center: number,
+    /** Where [text] starts, along the side pages follow one another on. */
+    findStart(text: Text, isVertical: boolean): number {
+        return this._listSidesOfContents(text, isVertical)[0][0];
+    }
+
+    /** [texts] from the ones beside the one at [index] outward, that one last. */
+    private _sortByDistance(texts: Text[], index: number, isBackward: boolean): Text[] {
+        const before = texts.slice(0, index).reverse();
+        const after = texts.slice(index + 1);
+        const [ahead, behind] = isBackward ? [before, after] : [after, before];
+        const beside = texts.flatMap((_, i) => [ahead[i], behind[i]]).filter(Boolean);
+        return [...beside, texts[index]];
+    }
+
+    /** The texts around [firstNode] with a line between [start] and [end], in reading order. */
+    private _listTexts(firstNode: Node, start: number, end: number, isVertical: boolean): Text[] {
+        const { body } = firstNode.ownerDocument!;
+        const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+        walker.currentNode = firstNode;
+        const before = this._listTextsUntil(
+            () => walker.previousNode(), (middle) => middle < start, isVertical,
+        );
+        // One step back and one on comes to [firstNode] itself when it is a text.
+        walker.currentNode = firstNode;
+        if (!walker.previousNode()) {
+            walker.currentNode = body;
+        }
+        const after = this._listTextsUntil(
+            () => walker.nextNode(), (middle) => middle > end, isVertical,
+        );
+        return [...before.reverse(), ...after];
+    }
+
+    /** The texts with a box that [step] comes to, up to the first that is all past the end. */
+    private _listTextsUntil(
+        step: () => Node | null,
+        isPastEnd: (middle: number) => boolean,
         isVertical: boolean,
-    ): boolean {
+    ): Text[] {
+        const texts: Text[] = [];
+        for (let node = step(); node; node = step()) {
+            const lines = this._listSidesOfContents(node, isVertical);
+            if (lines.length > 0) {
+                if (lines.every(([start, end]) => isPastEnd((start + end) / 2))) {
+                    break;
+                }
+                texts.push(node as Text);
+            }
+        }
+        return texts;
+    }
+
+    /** Whether [center] is the middle of where the browser misplaces [text]. */
+    private _isMisplacedAt(text: Text, center: number, isVertical: boolean): boolean {
+        const lines = this._listSidesOfContents(text, isVertical);
         const parts = this._listParts(text, isVertical);
         const shifts = lines.map(([start, end]) => {
             const passed = parts.filter((partStart) => partStart <= (start + end) / 2);

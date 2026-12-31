@@ -172,6 +172,7 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
         ])('lands on the page the text starts on: $name', async ({ textStart, page }) => {
             await openAtAsync(4, 4);
             setPageSize(400);
+            jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findText').mockReturnValue(document.createTextNode('x'));
             jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(textStart);
 
             findPaginator().scrollByBrowser(2);
@@ -188,30 +189,81 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
             await openAtAsync(4, 3);
             setPageSize(400);
             Object.defineProperty(findPaginator(), 'sideProp', { configurable: true, value: sideProp });
-            const findStart = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(null);
+            const findText = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findText').mockReturnValue(null);
 
             findPaginator().scrollByBrowser(2);
             await settleAsync();
 
-            expect(findStart).toHaveBeenCalledTimes(1);
-            const [shown, center, pageStart, pageEnd, isVerticalAsked] = findStart.mock.calls[0];
-            expect(shown.startContainer.ownerDocument).toBe(findPaginator().getContents()[0].doc);
+            expect(findText).toHaveBeenCalledTimes(1);
+            const [firstNode, lastTexts, center, pageStart, pageEnd, isVerticalAsked] = findText.mock.calls[0];
+            expect(lastTexts).toEqual([]);
+            expect(firstNode.ownerDocument).toBe(findPaginator().getContents()[0].doc);
             // The scroll offset of the fake is its page.
             expect([center, isVerticalAsked]).toEqual([2 - 200, isVertical]);
             expect([pageStart, pageEnd]).toEqual([3 - 400, 3]);
             expect(findPlace()).toEqual({ section: 4, page: 2 });
         });
 
+        describe('the last texts found', () => {
+            const texts = ['a', 'b', 'c'].map((data) => document.createTextNode(data));
+            let findText: jest.SpyInstance;
+
+            async function scrollToAsync(text: Text | null): Promise<void> {
+                findText.mockReturnValue(text);
+                findPaginator().scrollByBrowser(2);
+                await settleAsync();
+            }
+
+            function findLastTextsAsked(): Text[] {
+                return findText.mock.lastCall[1];
+            }
+
+            beforeEach(async () => {
+                await openAtAsync(4, 4);
+                setPageSize(400);
+                findText = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findText');
+                jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(1200);
+            });
+
+            it('are the last two, the last first', async () => {
+                await scrollToAsync(texts[0]);
+                await scrollToAsync(texts[1]);
+                expect(findLastTextsAsked()).toEqual([texts[0]]);
+                await scrollToAsync(texts[2]);
+                expect(findLastTextsAsked()).toEqual([texts[1], texts[0]]);
+                await scrollToAsync(null);
+
+                expect(findLastTextsAsked()).toEqual([texts[2], texts[1]]);
+            });
+
+            it('are forgotten when the browser scrolls where it should', async () => {
+                await scrollToAsync(texts[0]);
+                await scrollToAsync(null);
+                findPaginator().scrollByBrowser(4);
+                await settleAsync();
+
+                expect(findLastTextsAsked()).toEqual([]);
+            });
+
+            it('are forgotten when the page is turned', async () => {
+                await scrollToAsync(texts[0]);
+                await graph.foliateReaderRepository.turnPageBackwardAsync();
+                await scrollToAsync(null);
+
+                expect(findLastTextsAsked()).toEqual([]);
+            });
+        });
+
         it('is not looked for in text that runs right to left', async () => {
             await openAtAsync(4, 4);
             setPageSize(400);
             findPaginator().setAttribute('dir', 'rtl');
-            const findStart = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findStart').mockReturnValue(1200);
+            const findText = jest.spyOn(FoliateMisplacedTextDataSource.prototype, 'findText').mockReturnValue(document.createTextNode('x'));
 
             findPaginator().scrollByBrowser(2);
             await settleAsync();
 
-            expect(findStart).not.toHaveBeenCalled();
+            expect(findText).not.toHaveBeenCalled();
             expect(findPlace()).toEqual({ section: 4, page: 2 });
         });
     });

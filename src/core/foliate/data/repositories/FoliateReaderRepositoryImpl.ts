@@ -130,6 +130,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** The scroll offset the page in view last landed at (the paginator's `start`). */
     private _landedStart: number = 0;
+    /** The last two texts the browser misplaced, the last first, until the page moves otherwise. */
+    private _misplacedTexts: Text[] = [];
 
     /** Whether a move after a scroll of the browser's waits for its turn. */
     private _isFollowingScroll: boolean = false;
@@ -660,6 +662,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
         this._landedStart = this.view.renderer.start;
+        this._misplacedTexts = [];
         if (!this.isFixedLayout && this._hasPageArea) {
             this._shownRange = detail.range;
         }
@@ -1089,34 +1092,50 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const { renderer } = this.view;
         const textPages = Math.max(renderer.pages - 2, 1);
-        const page = Math.min(this._findScrolledPage(), textPages);
+        const misplacedText = this._findMisplacedText();
+        const misplacedTexts = misplacedText
+            ? [misplacedText, ...this._misplacedTexts.slice(0, 1)]
+            : [];
+        const page = Math.min(this._findScrolledPage(misplacedText), textPages);
         // As a selection's move, which leaves the caret alone for a fraction:
         // moving it could take the screen reader along.
         await renderer.scrollToAnchor((page - 1) / Math.max(textPages - 1, 1), true);
         // The text in view, not the fraction, is what a re-layout returns to.
         renderer.snap(0, 0);
+        // The landing itself cleared them.
+        this._misplacedTexts = misplacedTexts;
     }
 
     /**
      * The page of what the browser scrolled to. It centers that, so it is the
-     * page most in view, unless the browser misplaced a text of the page last
-     * landed on (gotcha #58): then it is the page that text starts on.
+     * page most in view, unless it meant [misplacedText] (gotcha #58): then it
+     * is the page that text starts on.
      */
-    private _findScrolledPage(): number {
-        const { renderer } = this.view;
-        const { page, size, sideProp } = renderer;
-        if (!this._shownRange || renderer.getAttribute('dir') === 'rtl') {
+    private _findScrolledPage(misplacedText: Text | null): number {
+        const { page, size, sideProp } = this.view.renderer;
+        if (!misplacedText) {
             return page;
         }
+        const textStart = this._foliateMisplacedTextDataSource.findStart(misplacedText, sideProp === 'height');
+        return Math.floor((textStart + 1) / size) + 1;
+    }
+
+    /** The text the browser meant, when it scrolled to the wrong place for one. */
+    private _findMisplacedText(): Text | null {
+        const { renderer } = this.view;
+        const { size, sideProp } = renderer;
+        if (!this._shownRange || renderer.getAttribute('dir') === 'rtl') {
+            return null;
+        }
         // The blank page 0 stands before the document.
-        const textStart = this._foliateMisplacedTextDataSource.findStart(
-            this._shownRange,
+        return this._foliateMisplacedTextDataSource.findText(
+            this._shownRange.startContainer,
+            this._misplacedTexts,
             renderer.start - size / 2,
             this._landedStart - size,
             this._landedStart,
             sideProp === 'height',
         );
-        return textStart === null ? page : Math.floor((textStart + 1) / size) + 1;
     }
 
     /**
