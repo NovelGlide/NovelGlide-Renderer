@@ -10,7 +10,7 @@ export class WideContentLayoutDataSource {
     measureTable(table: HTMLTableElement): WideContentSizeEntity {
         const doc = table.ownerDocument;
         const style = doc.defaultView!.getComputedStyle(table);
-        const isVertical = this._isVertical(table);
+        const isVertical = this.isVertical(table);
         const isAcrossPage = this.isAcrossPage(table);
         let widest = new WideContentSizeEntity(0, 1);
         for (const row of Array.from(table.rows)) {
@@ -40,7 +40,7 @@ export class WideContentLayoutDataSource {
         if (rects.length === 0) {
             return new WideContentSizeEntity(0, 1);
         }
-        if (this._isVertical(doc.body)) {
+        if (this.isVertical(doc.body)) {
             return this._measureAcross(doc, rects, false);
         }
         const style = view.getComputedStyle(formula);
@@ -56,12 +56,13 @@ export class WideContentLayoutDataSource {
         return this._measureAlong(doc, drawing, false, direction === 'rtl');
     }
 
-    /** Whether one of [table] and the page's text is written across and the other down. */
-    isAcrossPage(table: HTMLTableElement): boolean {
-        return this._isVertical(table) !== this._isVertical(table.ownerDocument.body);
+    /** Whether one of [content] and the page's text is written across and the other down. */
+    isAcrossPage(content: Element): boolean {
+        return this.isVertical(content) !== this.isVertical(content.ownerDocument.body);
     }
 
-    private _isVertical(element: Element): boolean {
+    /** Whether the text of [element] is written down the page. */
+    isVertical(element: Element): boolean {
         return element.ownerDocument.defaultView!
             .getComputedStyle(element).writingMode.startsWith('vertical');
     }

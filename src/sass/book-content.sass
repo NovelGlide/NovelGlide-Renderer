@@ -181,6 +181,51 @@ math.reader-formula[display="block"]
   display: block !important
   margin: 1em auto !important
 
+// Room for the badge of a formula drawn smaller (WideContentBadgeDataSource: 18px, and 1px
+// to the formula), and as much below, so that one line of a formula is tall enough
+// to tap. The border is part of the box, as a page break would drop a margin at the top of a
+// page. A formula nearly as tall as the page gets only what is left, or it would run over the
+// page. In horizontal text the baseline is the box's bottom edge, which the border moves.
+math.reader-formula[data-reader-shrunk]
+  --reader-formula-room: clamp(0px, calc((100vh - var(--reader-formula-height)) / 2), 19px)
+  border: 0 solid transparent !important
+  border-width: var(--reader-formula-room) 0 !important
+  background-clip: padding-box !important
+  -webkit-mask-origin: padding-box
+  -webkit-mask-clip: padding-box
+
+math.reader-formula[data-reader-shrunk="horizontal"]
+  vertical-align: calc(var(--reader-formula-depth) - var(--reader-formula-room)) !important
+
+// The same for a table drawn smaller: empty captions, which stand outside its
+// borders and which a page break leaves alone too. WebKit may leave the one above
+// behind at the end of a page; the badge stays with the first row then. A table
+// written down the page has its captions to the right and left. It's marked only in a
+// vertical book, where no page break meets its margins above and below.
+table[data-reader-shrunk="horizontal"]::before,
+table[data-reader-shrunk="horizontal"]::after
+  content: "" !important
+  display: table-caption !important
+  position: static !important
+  float: none !important
+  height: 19px !important
+  margin: 0 !important
+  padding: 0 !important
+  border: 0 !important
+  break-inside: avoid !important
+
+table[data-reader-shrunk="horizontal"]::before
+  caption-side: top !important
+  break-after: avoid !important
+
+table[data-reader-shrunk="horizontal"]::after
+  caption-side: bottom !important
+  break-before: avoid !important
+
+table[data-reader-shrunk="vertical"]
+  margin-top: 19px !important
+  margin-bottom: 19px !important
+
 math.reader-formula > *
   position: absolute !important
   opacity: 0 !important

@@ -25,6 +25,13 @@ const SELF_SCALED_SELECTOR = 'math *, svg *';
 const TABLE_SELECTOR = 'table';
 
 /**
+ * Marks what is drawn smaller: `vertical` where its text is written down the page, else
+ * `horizontal`. `book-content.sass` keeps room for the badge above it, and as much below.
+ * A table written down a page of horizontal text isn't marked: it fills the page's height.
+ */
+const SHRUNK_ATTRIBUTE = 'data-reader-shrunk';
+
+/**
  * Holds a table or a formula to the page and draws it smaller by the `style` attribute of its
  * elements: the widths the book asked for give way, so the table is no wider
  * than the page unless its text is, and every font size and white space in it
@@ -73,6 +80,7 @@ export class WideContentStyleDataSource {
             styles: this._readOwnStyles(content as HTMLElement | MathMLElement),
             parentTextStyle: this._readTextStyle(content.parentElement!),
         });
+        const marks = shrinks.map(({ content }) => this._chooseMark(content));
         shrinks.forEach((shrink, index) => {
             const { content, ratio } = shrink;
             const { styles, parentTextStyle } = ownStates[index];
@@ -82,7 +90,9 @@ export class WideContentStyleDataSource {
             limits.forEach((style) => this._writeStyle(style, shrink));
             if (ratio === 1) {
                 this._restoreStyles(sizes);
+                content.removeAttribute(SHRUNK_ATTRIBUTE);
             } else {
+                this._mark(content, marks[index]);
                 sizes.forEach((style) => this._writeStyle(style, shrink));
             }
             this._shrunkStates.set(
@@ -96,6 +106,7 @@ export class WideContentStyleDataSource {
     restore(contents: readonly Element[]): void {
         contents.forEach((content) => {
             this._restoreStyles(this._shrunkStates.get(content)!.styles);
+            content.removeAttribute(SHRUNK_ATTRIBUTE);
             this._shrunkStates.delete(content);
         });
     }
@@ -189,6 +200,20 @@ export class WideContentStyleDataSource {
 
     private _readFontSize(element: Element): number {
         return parseFloat(element.ownerDocument.defaultView!.getComputedStyle(element).fontSize);
+    }
+
+    /** What marks [content] once it's drawn smaller; null for nothing. */
+    private _chooseMark(content: Element): string | null {
+        if (!this._wideContentLayoutDataSource.isVertical(content)) {
+            return 'horizontal';
+        }
+        return this._wideContentLayoutDataSource.isAcrossPage(content) ? null : 'vertical';
+    }
+
+    private _mark(content: Element, mark: string | null): void {
+        if (mark !== null) {
+            content.setAttribute(SHRUNK_ATTRIBUTE, mark);
+        }
     }
 
     /** Gives a style the value the shrink asks for, over the book's. */

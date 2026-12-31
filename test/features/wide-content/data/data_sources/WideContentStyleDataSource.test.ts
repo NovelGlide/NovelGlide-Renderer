@@ -14,6 +14,7 @@ import { buildDrawnFormula } from '../../../../support/BuildDrawnFormula';
  */
 describe('WideContentStyleDataSource', () => {
     let isAcrossPage: boolean;
+    let isVertical: boolean;
     let dataSource: WideContentStyleDataSource;
 
     function find<E extends HTMLElement>(selector: string): E {
@@ -32,8 +33,9 @@ describe('WideContentStyleDataSource', () => {
 
     beforeEach(() => {
         isAcrossPage = false;
+        isVertical = false;
         dataSource = new WideContentStyleDataSource(
-            { isAcrossPage: () => isAcrossPage } as unknown as WideContentLayoutDataSource,
+            { isAcrossPage: () => isAcrossPage, isVertical: () => isVertical } as unknown as WideContentLayoutDataSource,
         );
         document.body.innerHTML = `
             <div id="around" style="font-size: 16px">
@@ -135,6 +137,44 @@ describe('WideContentStyleDataSource', () => {
 
         expect(restore.mock.calls).toEqual([[[]]]);
         expect(readStyle('table', 'font-size')).toBe('10px !important');
+    });
+
+    it.each([[false, 'horizontal'], [true, 'vertical']])('what is drawn smaller is marked with how it is written (down the page: %s)', (isDown, expected) => {
+        isVertical = isDown;
+
+        shrink(0.5);
+
+        expect(find('table').getAttribute('data-reader-shrunk')).toBe(expected);
+    });
+
+    it('a table written down a page of horizontal text is not marked', () => {
+        isVertical = true;
+        isAcrossPage = true;
+
+        shrink(0.5);
+
+        expect(find('table').hasAttribute('data-reader-shrunk')).toBe(false);
+    });
+
+    it('a table written across a vertical page is marked as one', () => {
+        isAcrossPage = true;
+
+        shrink(0.5);
+
+        expect(find('table').getAttribute('data-reader-shrunk')).toBe('horizontal');
+    });
+
+    it('what is only held to the page, or given back, is not marked', () => {
+        shrink(1);
+        expect(find('table').hasAttribute('data-reader-shrunk')).toBe(false);
+
+        shrink(0.5);
+        shrink(1);
+        expect(find('table').hasAttribute('data-reader-shrunk')).toBe(false);
+
+        shrink(0.5);
+        dataSource.restore([find('table')]);
+        expect(find('table').hasAttribute('data-reader-shrunk')).toBe(false);
     });
 
     it('a table written across the page is kept on one page', () => {

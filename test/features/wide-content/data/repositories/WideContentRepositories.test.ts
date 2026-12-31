@@ -82,7 +82,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
         document.body.style.fontSize = '16px';
         document.documentElement.style.columnGap = '60px';
         repository.applyRatios([new WideContentShrinkEntity(content, 0.5, 100)]);
-        content.getClientRects = () => [new DOMRect(0, 100, 100, 50)] as never;
+        content.getClientRects = () => [new DOMRect(0, 81, 100, 69)] as never;
     }
 
     beforeEach(() => {
@@ -293,7 +293,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             find('#second').getClientRects = () => [new DOMRect(0, 300, 100, 50)] as never;
             overlayer.redraw();
-            expect(overlayer.element.querySelector('path')!.getAttribute('transform')).toBe('translate(82 281)');
+            expect(overlayer.element.querySelector('path')!.getAttribute('transform')).toBe('translate(82 300)');
 
             repository.restore([find('#second')]);
             overlayer.redraw();

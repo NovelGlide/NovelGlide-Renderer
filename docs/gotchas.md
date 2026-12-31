@@ -489,9 +489,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     What is shrunk opens on a tap, and a badge at its top right corner says so
     (`WideContentBadgeDataSource`). The badge is on foliate's overlayer, so foliate
     draws it again after every layout; it takes the colour of the text around, and the page
-    shows through its arrows, as a book may paint a light page in a dark theme. At the top of
-    a page there is no room above, and the frame would cut the badge off, so it moves
-    into the margin beside the content. The overlay takes no pointers, so the section
+    shows through its arrows, as a book may paint a light page in a dark theme.
+    `book-content.sass` keeps 19 px of room for it above what is drawn smaller, and as much
+    below, so that a formula of one line is tall enough to tap. It can't be a margin, which a page
+    break drops, nor padding, which a table with collapsed borders ignores: a formula has a
+    transparent border and a table empty captions from `::before` and `::after`. WebKit may
+    leave that caption behind at the end of a page, and a formula nearly as tall as the page gets
+    less room; then the badge moves into the margin beside the content. The overlay takes no pointers, so the section
     document listens for taps on a badge. The badge is 18 px, too small for a finger, so
     the blank within 48 px around it takes the tap too; a word, a picture or other
     content there keeps its own tap, and the area ends where the page does. The host names

@@ -20,9 +20,9 @@ const BADGE_PATH = 'M5 0h8a5 5 0 0 1 5 5v8a5 5 0 0 1 -5 5h-8a5 5 0 0 1 -5 -5v-8a
 
 /**
  * The badge at the top right corner of a table or a formula, which says that a tap opens it.
- * It stands above the content, its right edge on the content's. At the top of a
- * page, where a frame would cut it off, it moves into the margin beside the content as far
- * as that has room.
+ * It stands above the content, its right edge on the content's, in the room that
+ * `book-content.sass` keeps there. Where there is none at the top of a page, it moves into
+ * the margin beside the content as far as that has room.
  */
 export class WideContentBadgeDataSource {
     /**
@@ -84,11 +84,11 @@ export class WideContentBadgeDataSource {
      * or in a vertical book the one before.
      */
     private _findTapArea(content: Element, box: DOMRect): DOMRect {
-        const [{ top, right }] = Array.from(content.getClientRects());
+        const [right] = this._findCorner(content, content.getClientRects()[0]);
         const margin = this._readPageMargin(content);
         const reach = (TAP_AREA_SIZE_PX - BADGE_SIZE_PX) / 2;
         const areaTop = this._isVertical(content)
-            ? Math.max(box.top - reach, top - margin)
+            ? box.top - Math.min(reach, margin)
             : box.top - reach;
         const areaRight = this._isVertical(content)
             ? box.right + reach
@@ -114,18 +114,42 @@ export class WideContentBadgeDataSource {
             return null;
         }
         // One split over pages has the badge where it starts.
-        const [{ top, right }] = rects;
-        const isVertical = this._isVertical(content);
-        const margin = this._readPageMargin(content);
+        const [right, top] = this._findCorner(content, rects[0]);
         const reach = BADGE_SIZE_PX + BADGE_GAP_PX;
-        const rise = Math.min(reach, isVertical ? margin : top);
-        const shift = rise === reach || isVertical ? 0 : Math.min(reach, margin);
+        // Only what a page has no more room for stands closer to the top than that.
+        const rise = this._isVertical(content) ? reach : Math.min(reach, top);
+        const shift = rise === reach ? 0 : Math.min(reach, this._readPageMargin(content));
         return new DOMRect(
-            right - this._readSideRoom(content) - BADGE_SIZE_PX + shift,
+            right - BADGE_SIZE_PX + shift,
             top - rise,
             BADGE_SIZE_PX,
             BADGE_SIZE_PX,
         );
+    }
+
+    /**
+     * The right and the top of what [content] shows, below the room kept for the badge;
+     * [start] is the box it starts with.
+     */
+    private _findCorner(content: Element, start: DOMRect): [number, number] {
+        const style = this._readStyle(content);
+        if (content.matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR)) {
+            return [
+                // A drawn formula has room beside its ink.
+                start.right - parseFloat(style.paddingRight),
+                start.top + parseFloat(style.borderTopWidth),
+            ];
+        }
+        // The room above a table written down the page is a margin, outside its box.
+        if (style.writingMode.startsWith('vertical')) {
+            return [start.right, start.top];
+        }
+        const [row = start] = Array.from((content as HTMLTableElement).rows)
+            .flatMap((candidate) => Array.from(candidate.getClientRects()));
+        // WebKit may break the page between the room, an empty caption, and the rows.
+        return Math.abs(row.left - start.left) > start.width
+            ? [row.right, row.top]
+            : [start.right, start.top + BADGE_SIZE_PX + BADGE_GAP_PX];
     }
 
     private _isVertical(content: Element): boolean {
@@ -138,13 +162,6 @@ export class WideContentBadgeDataSource {
      */
     private _readPageMargin(content: Element): number {
         return parseFloat(this._readStyle(content.ownerDocument.documentElement).columnGap) / 2;
-    }
-
-    /** The room a drawn formula has beside its ink. */
-    private _readSideRoom(content: Element): number {
-        return content.matches(BOOK_TEXT_DRAWN_FORMULA_SELECTOR)
-            ? parseFloat(this._readStyle(content).paddingRight)
-            : 0;
     }
 
     private _readStyle(element: Element): CSSStyleDeclaration {
