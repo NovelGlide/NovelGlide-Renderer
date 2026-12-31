@@ -5,6 +5,7 @@ import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedL
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
+import { FoliateViewportSizeEntity } from '../../domain/entities/FoliateViewportSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
 import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreloadedPageEntity';
@@ -261,6 +262,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // once; views opened later get it from the preload data source's cache.
         // The content's comes first: its `@namespace` has to precede every rule.
         this._foliatePreloadDataSource.broadcastStyles(`${bookContentCss}\n${bookLinkCss}`);
+        window.addEventListener('resize', this._onWindowResize.bind(this));
     }
 
     /** Sets who prepares the text of each reflowed section before foliate loads it. */
@@ -749,9 +751,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Why the container rather than `relocate`: the old check compared
      * `renderer.size`, which is only the PAGINATION axis, so it missed height
      * changes in horizontal writing and width changes in vertical. The
-     * container's box changes on both axes. Why not `window.resize`: the
-     * container can change while the window does not (spread toggle, writing
-     * mode). foliate watches the same element for the same reason
+     * container's box changes on both axes. Why not `window.resize` alone
+     * (`_onWindowResize`): the container can change while the window does not
+     * (spread toggle, writing mode). foliate watches the same element for the same reason
      * (`paginator.js` `#observer.observe(this.#container)`).
      *
      * Ordering: foliate's paginator observer is created during element
@@ -856,16 +858,33 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
+     * Starts the layout settle timer for every new window size, the ones
+     * `#container` keeps its size through included (its width is capped, and
+     * the page only moves then): the listener is told the size the page is laid
+     * out for, and the host waits for the size it has. A size that comes while
+     * a book is opening is told too, since `#container`'s first report isn't.
+     */
+    private _onWindowResize(): void {
+        this.startLayoutSettleTimer();
+    }
+
+    /**
      * Starts the window a re-layout settles in, or restarts it while one runs:
      * a slider or divider drag re-lays out every frame, and the listener is
      * told once, after the last. A preloaded page still being laid out is called
      * off: the page in view must not stay covered while it changes.
+     *
+     * The window's size is read here, not when the timer ends: a new size is
+     * readable before its `resize` event, so the end could tell a size the
+     * page isn't laid out for yet.
      */
     public startLayoutSettleTimer(): void {
         this.stopPreloadedPageWait();
         clearTimeout(this._layoutSettleTimer ?? undefined);
         this._layoutSettleTimer = setTimeout(
-            this._onLayoutSettleTimerEnded.bind(this),
+            this._onLayoutSettleTimerEnded.bind(
+                this, new FoliateViewportSizeEntity(window.innerWidth, window.innerHeight),
+            ),
             FoliateReaderRepositoryImpl._layoutSettleDelayMs,
         );
     }
@@ -892,11 +911,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
-    private _onLayoutSettleTimerEnded(): void {
+    private _onLayoutSettleTimerEnded(viewportSize: FoliateViewportSizeEntity): void {
         this._layoutSettleTimer = null;
         // Nobody waits on a settle; only a programming error rejects, and it
         // is reported through the console as a failed link jump is.
-        this._notifyLayoutSettledAsync().catch((err: unknown) => {
+        this._notifyLayoutSettledAsync(viewportSize).catch((err: unknown) => {
             console.error('[LayoutSettled] settle failed:', err);
         });
     }
@@ -906,8 +925,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /** Tells the layout-settled listener a re-layout settled. */
-    private async _notifyLayoutSettledAsync(): Promise<void> {
-        await this._layoutSettledListener?.onLayoutSettledAsync();
+    private async _notifyLayoutSettledAsync(
+        viewportSize: FoliateViewportSizeEntity,
+    ): Promise<void> {
+        await this._layoutSettledListener?.onLayoutSettledAsync(viewportSize);
     }
 
     /**

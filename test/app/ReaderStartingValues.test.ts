@@ -39,6 +39,7 @@ import { FoliatePreloadDataSource } from '@src/core/foliate/data/data_sources/Fo
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReaderGraph } from '../support/ReaderGraph';
 import { FakeBookEntryLoader } from '../support/FakeBookEntryLoader';
+import { FoliateViewportSizeEntity } from '@src/core/foliate/domain/entities/FoliateViewportSizeEntity';
 import { FakeResizeObserverRegistry } from '../support/FakeResizeObserver';
 import { tearDownLayout } from '../support/FakeLayout';
 
@@ -704,10 +705,10 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
         it('logs that it is sending, then sends it', async () => {
             const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
 
-            await graph.readerLayoutSettledService.onLayoutSettledAsync();
+            await graph.readerLayoutSettledService.onLayoutSettledAsync(new FoliateViewportSizeEntity(640, 480));
 
             expect(log).toHaveBeenCalledWith('[LayoutSettled] sending');
-            expect(listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
+            expect(listSentOf('layoutSettled')).toEqual([['layoutSettled', { viewportWidth: 640, viewportHeight: 480 }]]);
         });
     });
 

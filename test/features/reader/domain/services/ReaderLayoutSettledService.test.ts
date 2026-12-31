@@ -67,7 +67,7 @@ describe('ReaderLayoutSettledService', () => {
 
         await settleLayoutAsync();
 
-        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
+        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled', { viewportWidth: 1024, viewportHeight: 768 }]]);
     });
 
     it('a settle that fails to measure again still drops the judgements first', async () => {

@@ -1,5 +1,6 @@
 import type { BookTextDocumentRepository } from '../../../../core/book-text/domain/repositories/BookTextDocumentRepository';
 import type { FoliateLayoutSettledListener } from '../../../../core/foliate/domain/repositories/FoliateLayoutSettledListener';
+import type { FoliateViewportSizeEntity } from '../../../../core/foliate/domain/entities/FoliateViewportSizeEntity';
 import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadAloudService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { WideContentShrinkService } from '../../../wide-content/domain/services/WideContentShrinkService';
@@ -26,7 +27,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
         private readonly _readingPositionService: ReadingPositionService,
     ) {}
 
-    async onLayoutSettledAsync(): Promise<void> {
+    async onLayoutSettledAsync(viewportSize: FoliateViewportSizeEntity): Promise<void> {
         this._textStyleService.handleLayoutSettled();
         this._wideContentShrinkService.handleLayoutSettled();
         this._readingAidService.handleLayoutSettled();
@@ -36,7 +37,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
         } finally {
             // Sent even when the measurement fails, or the page-turn
             // animation keeps the capture of the old layout.
-            this._readingPositionService.tellLayoutSettled();
+            this._readingPositionService.tellLayoutSettled(viewportSize);
         }
     }
 }

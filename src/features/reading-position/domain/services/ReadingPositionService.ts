@@ -5,6 +5,7 @@ import type { FoliatePositionEntity } from '../../../../core/foliate/domain/enti
 import type { FoliateNavigationLandedListener } from '../../../../core/foliate/domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../../../core/foliate/domain/repositories/FoliatePositionListener';
 import type { FoliateTocItem } from '../../../../core/foliate/types/FoliateBook';
+import type { FoliateViewportSizeEntity } from '../../../../core/foliate/domain/entities/FoliateViewportSizeEntity';
 import type { FoliateWritingModeListener } from '../../../../core/foliate/domain/repositories/FoliateWritingModeListener';
 
 /**
@@ -93,14 +94,15 @@ export class ReadingPositionService implements
     }
 
     /**
-     * Tells Flutter a re-layout settled. Deliberately NOT `navigationLanded`: that
-     * route means "a navigation is over" and its consumers must not clobber a
-     * fresher cached frame, whereas after a re-layout the cached frame is stale
-     * by definition and must be replaced. Two meanings, two routes — a shared
-     * route with a discriminator would push that fork into every consumer.
+     * Tells Flutter a re-layout for a window of [viewportSize] settled.
+     * Deliberately NOT `navigationLanded`: that route means "a navigation is
+     * over" and its consumers must not clobber a fresher cached frame, whereas
+     * after a re-layout the cached frame is stale by definition and must be
+     * replaced. Two meanings, two routes — a shared route with a discriminator
+     * would push that fork into every consumer.
      */
-    tellLayoutSettled(): void {
+    tellLayoutSettled(viewportSize: FoliateViewportSizeEntity): void {
         console.log('[LayoutSettled] sending');
-        this._readingPositionHostRepository.sendLayoutSettled();
+        this._readingPositionHostRepository.sendLayoutSettled(viewportSize);
     }
 }

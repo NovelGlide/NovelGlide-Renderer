@@ -1651,7 +1651,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(findLayoutSettledCalls()).toHaveLength(0);
                 await jest.advanceTimersByTimeAsync(500);
                 expect(findLayoutSettledCalls()).toHaveLength(1);
-                expect(mockSend).toHaveBeenCalledWith('layoutSettled');
+                expect(mockSend).toHaveBeenCalledWith('layoutSettled', { viewportWidth: 1024, viewportHeight: 768 });
             });
 
     });
@@ -2545,7 +2545,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 await jest.advanceTimersByTimeAsync(500);
 
                 expect(layoutSettledCalls()).toHaveLength(1);
-                expect(mockSend).toHaveBeenCalledWith('layoutSettled');
+                expect(mockSend).toHaveBeenCalledWith('layoutSettled', { viewportWidth: 1024, viewportHeight: 768 });
             }
         );
 
@@ -2761,7 +2761,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 expect(layoutSettledCalls()).toHaveLength(0);
                 await waitUntilSettledAsync();
                 expect(layoutSettledCalls()).toHaveLength(1);
-                expect(mockSend).toHaveBeenCalledWith('layoutSettled');
+                expect(mockSend).toHaveBeenCalledWith('layoutSettled', { viewportWidth: 1024, viewportHeight: 768 });
             }
         );
 
@@ -3057,8 +3057,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     // The timer drops the settle's promise, so its outcome is
                     // read off it here, as soon as it is made.
                     const send = jest.spyOn(ReaderLayoutSettledService.prototype as any, 'onLayoutSettledAsync')
-                        .mockImplementation(function (this: ReaderLayoutSettledService): Promise<void> {
-                            const settling: Promise<void> = sendAsync.call(this);
+                        .mockImplementation(function (this: ReaderLayoutSettledService, ...told: unknown[]): Promise<void> {
+                            const settling: Promise<void> = sendAsync.call(this, ...told);
                             outcomes.push(readRejectionAsync(settling));
                             return settling;
                         });
@@ -3198,7 +3198,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(layoutSettledCalls()).toHaveLength(0);
                     await waitUntilSettledAsync();
                     expect(layoutSettledCalls()).toHaveLength(1);
-                    expect(mockSend).toHaveBeenCalledWith('layoutSettled');
+                    expect(mockSend).toHaveBeenCalledWith('layoutSettled', { viewportWidth: 1024, viewportHeight: 768 });
 
                     await waitUntilSettledAsync();
                     expect(layoutSettledCalls()).toHaveLength(1);

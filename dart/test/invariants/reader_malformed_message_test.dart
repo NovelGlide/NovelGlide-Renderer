@@ -28,6 +28,8 @@ void main() {
             ReadingPositionRepositoryImpl(dataSource).onSetWritingMode,
         'navigationLanded': () =>
             ReadingPositionRepositoryImpl(dataSource).onNavigationLanded,
+        'layoutSettled': () =>
+            ReadingPositionRepositoryImpl(dataSource).onLayoutSettled,
         'setBookScript': () =>
             ReadingAidRepositoryImpl(dataSource).onSetBookScript,
         'setSearchResultList': () =>

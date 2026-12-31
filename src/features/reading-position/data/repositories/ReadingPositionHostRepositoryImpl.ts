@@ -1,6 +1,8 @@
 import type { FlutterChannelDataSource } from '../../../../core/flutter/data/data_sources/FlutterChannelDataSource';
+import type { FoliateViewportSizeEntity } from '../../../../core/foliate/domain/entities/FoliateViewportSizeEntity';
 import type { ReadingPositionStateEntity } from '../../domain/entities/ReadingPositionStateEntity';
 import type { ReadingPositionHostRepository } from '../../domain/repositories/ReadingPositionHostRepository';
+import { ReadingPositionLayoutSettledDto } from '../data_transfer_objects/ReadingPositionLayoutSettledDto';
 import { ReadingPositionNavigationLandedDto } from '../data_transfer_objects/ReadingPositionNavigationLandedDto';
 import { ReadingPositionStateDto } from '../data_transfer_objects/ReadingPositionStateDto';
 import { ReadingPositionWritingModeDto } from '../data_transfer_objects/ReadingPositionWritingModeDto';
@@ -35,7 +37,9 @@ export class ReadingPositionHostRepositoryImpl implements ReadingPositionHostRep
         this._flutterChannelDataSource.send('navigationLanded', new ReadingPositionNavigationLandedDto(cfi));
     }
 
-    sendLayoutSettled(): void {
-        this._flutterChannelDataSource.send('layoutSettled');
+    sendLayoutSettled(viewportSize: FoliateViewportSizeEntity): void {
+        this._flutterChannelDataSource.send(
+            'layoutSettled', new ReadingPositionLayoutSettledDto(viewportSize.width, viewportSize.height),
+        );
     }
 }
