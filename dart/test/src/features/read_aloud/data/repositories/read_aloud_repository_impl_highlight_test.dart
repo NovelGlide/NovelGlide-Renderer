@@ -4,8 +4,8 @@
 //
 // A tag in a test name names the behaviour it pins:
 // - [D1] readAloudHighlight sends the sentence's two positions under the
-//   keys startCfi and endCfi, and an element's id under elementId only when
-//   there is one.
+//   keys startCfi and endCfi, and an element's id under elementId and the
+//   place a voice starts inside it under readFromCfi only when there is one.
 // - [D2] readAloudClearHighlight sends the route with no payload.
 // - [D3] onReadAloudPageTurns gives each message as
 //   ReadAloudPageTurnsEntity.
@@ -65,6 +65,7 @@ void main() {
       startCfi: 'epubcfi(/6/4!/4/2/1:4)',
       endCfi: 'epubcfi(/6/4!/4/2/1:8)',
       elementId: null,
+      readFromCfi: null,
     );
 
     verify(
@@ -86,6 +87,7 @@ void main() {
       startCfi: 'epubcfi(/6/4!/4/2/1:4)',
       endCfi: 'epubcfi(/6/4!/4/2/1:8)',
       elementId: 'p1',
+      readFromCfi: null,
     );
 
     verify(
@@ -96,6 +98,29 @@ void main() {
             'startCfi': 'epubcfi(/6/4!/4/2/1:4)',
             'endCfi': 'epubcfi(/6/4!/4/2/1:8)',
             'elementId': 'p1',
+          },
+        ),
+      ),
+    ).called(1);
+  });
+
+  test('[D1] where a voice that reads the rest of a sentence starts goes to '
+      'the renderer beside the sentence positions', () {
+    repository.readAloudHighlight(
+      startCfi: 'epubcfi(/6/4!/4/2/1:4)',
+      endCfi: 'epubcfi(/6/4!/4/2/1:8)',
+      elementId: null,
+      readFromCfi: 'epubcfi(/6/4!/4/2/1:6)',
+    );
+
+    verify(
+      () => dataSource.send(
+        const BridgeMessageDto(
+          route: 'readAloudHighlight',
+          data: <String, dynamic>{
+            'startCfi': 'epubcfi(/6/4!/4/2/1:4)',
+            'endCfi': 'epubcfi(/6/4!/4/2/1:8)',
+            'readFromCfi': 'epubcfi(/6/4!/4/2/1:6)',
           },
         ),
       ),

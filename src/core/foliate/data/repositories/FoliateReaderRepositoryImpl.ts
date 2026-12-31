@@ -2159,4 +2159,32 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const page = Math.floor((pos - pageStart) / size);
         return Number.isFinite(page) ? page : 0;
     }
+
+    /**
+     * The pages of its section [range] is on, from 1. A section's document is
+     * as long as all its pages, so its boxes tell the page whichever one is
+     * shown. A pair of fixed-layout sections counts as one page of the
+     * chapter, and text running right to left counts its pages from the far
+     * end, so neither is told.
+     */
+    listPagesOfRange(range: Range): number[] | null {
+        const view = this._documentViews.get(range.startContainer.ownerDocument!);
+        if (view === undefined || view.isFixedLayout) {
+            return null;
+        }
+        const { size, sideProp } = view.renderer;
+        if (!(size > 0) || view.renderer.getAttribute('dir') === 'rtl') {
+            return null;
+        }
+        const pages = new Set<number>();
+        for (const rect of Array.from(range.getClientRects())) {
+            const [start, end] = sideProp === 'height'
+                ? [rect.top, rect.bottom]
+                : [rect.left, rect.right];
+            for (let page = Math.floor(start / size) + 1; page <= Math.ceil(end / size); page++) {
+                pages.add(page);
+            }
+        }
+        return [...pages];
+    }
 }

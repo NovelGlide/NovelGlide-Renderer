@@ -23,7 +23,7 @@ const ROUTES_ANSWERED_AT_START: readonly string[] = [
     'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
-    'readAloudSpine', 'narrationFollowCfi',
+    'readAloudSpine', 'narrationFollowCfi', 'pageTurnStarted', 'pageTurnEnded',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
     'setFormulaErrorText', 'setWideContentOpenLabels',
 ];

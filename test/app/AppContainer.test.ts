@@ -83,7 +83,7 @@ const ALL_ROUTES: readonly string[] = [
     'setPageColor', 'setReadingAid', 'setReadingData', 'setWordList',
     'readAloudHighlight', 'readAloudClearHighlight',
     'readAloudSentences', 'readAloudSentenceBefore', 'readAloudElementRanges', 'readAloudOffsetInRange',
-    'readAloudSpine', 'narrationFollowCfi',
+    'readAloudSpine', 'narrationFollowCfi', 'pageTurnStarted', 'pageTurnEnded',
     'searchInWholeBook', 'clearSearch', 'setCurrentSearchResult',
     'loadHighlights', 'addHighlight', 'removeHighlight', 'updateHighlight', 'clearSelection',
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',

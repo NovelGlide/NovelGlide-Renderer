@@ -42,6 +42,17 @@ void main() {
       ).called(1);
     });
 
+    test('setPageTurning sends the start and the end of a turn', () {
+      repository
+        ..setPageTurning(isTurning: true)
+        ..setPageTurning(isTurning: false);
+
+      verifyInOrder(<void Function()>[
+        () => dataSource.send(const BridgeMessageDto(route: 'pageTurnStarted')),
+        () => dataSource.send(const BridgeMessageDto(route: 'pageTurnEnded')),
+      ]);
+    });
+
     test('goto should send goto message with cfi', () async {
       when(() => dataSource.send(any())).thenReturn(null);
 
