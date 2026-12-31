@@ -11,6 +11,7 @@ import 'package:novel_glide_renderer/src/features/read_aloud/data/repositories/r
 import 'package:novel_glide_renderer/src/features/reading_aid/data/repositories/reading_aid_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/data/repositories/reading_position_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/search/data/repositories/search_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/text_style/data/repositories/text_style_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 
 import '../helpers/reader_mocks.dart';
@@ -45,6 +46,8 @@ void main() {
             ReadAloudRepositoryImpl(dataSource).onReadAloudPageTurns,
         'narrationCurrentSection': () =>
             ReadAloudRepositoryImpl(dataSource).onCurrentSection,
+        'setMinLineHeightScale': () =>
+            TextStyleRepositoryImpl(dataSource).onSetMinLineHeightScale,
       };
 
   /// Every field that may be missing, as a type it never has. The other
@@ -54,6 +57,7 @@ void main() {
     'cfi': 1,
     'id': 1,
     'isVerticalRl': 'yes',
+    'minLineHeightScale': '1',
     'script': 1,
     'sectionHref': 1,
     'src': 1,

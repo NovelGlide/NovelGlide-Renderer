@@ -98,6 +98,7 @@ function buildSectionWindowOverrides(frame: HTMLElement, layout: FoliateBookLayo
     if (layout.isVerticalRl) {
         overrides.getComputedStyle = () => ({
             writingMode: 'vertical-rl', backgroundColor: 'rgba(0, 0, 0, 0)', backgroundImage: 'none',
+            getPropertyValue: () => '',
         });
     }
     return overrides;

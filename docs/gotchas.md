@@ -440,15 +440,14 @@ entry, give a new one the next number, and delete entries for code that's gone.
     that hold a superscript or larger inline text are therefore about as wide
     on iOS as on Android. WebKit also takes the half-leading of a `ruby`'s own
     line height off the room of its reading, so on WebKit a `ruby` has a line
-    height of 1, in a `@supports` rule that Chromium skips, unless the reading
-    aid reserves room above the text (`reader-reading-aid`).
+    height of 1, in a `@supports` rule that Chromium skips.
     foliate's value guards the first line of a page: without it iOS cuts the
     accents off capitals there at line heights up to 1.2. Below 1.3 the root
     has the class `reader-close-lines`, which brings foliate's value back
-    unless the reading aid sets a larger line height. A title sized on an
+    unless the document has readings, whose own minimum is larger. A title sized on an
     inline element stands close to the next line again there. The class goes by
-    the reader's line height alone. A line that the book itself sets to 1.2 or
-    less can still lose the tops of its accents at the top of a horizontal page
+    the body's line height, the book's times the reader's. A line in it that the
+    book sets to 1.2 or less can still lose the tops of its accents at the top of a horizontal page
     (0.11em at 1.0, a trace at 1.2).
 55. **A table or a formula wider than the page is shrunk by its styles, right
     after the first layout.** A page is a CSS column, so what is wider is painted
