@@ -37,6 +37,10 @@ export class FlutterRouteCaller {
         this._call('setFontColor', color);
     }
 
+    sendSetPageColor(color: string): void {
+        this._call('setPageColor', color);
+    }
+
     sendSetFontSize(size: number): void {
         this._call('setFontSize', size);
     }

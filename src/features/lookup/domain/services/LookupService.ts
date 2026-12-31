@@ -1,7 +1,6 @@
-import { Overlayer } from '@foliate/overlayer.js';
-
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import type { FoliateLoadedContent } from '../../../../core/foliate/types/FoliateLoadedContent';
+import type { TextMarkColorRepository } from '../../../text-mark/domain/repositories/TextMarkColorRepository';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { ReadingAidWordEntity } from '../../../reading-aid/domain/entities/ReadingAidWordEntity';
 import type { LookupEnglishWordFinder } from './lookup/LookupEnglishWordFinder';
@@ -80,7 +79,7 @@ export class LookupService implements LookupTapListener {
 
     // Fill color (CSS) for the transient selection highlight, pushed from Flutter
     // (the theme's primary) so it tracks light/dark; the neutral grey is only a
-    // pre-push fallback. Rendered at the overlayer's ~0.3 opacity → a pale fill.
+    // pre-push fallback. `TextMarkColorRepository` makes a pale fill of it.
     private _highlightColor: string = 'rgb(127, 127, 127)';
 
     // The newest committed tap's controller. A tap aborts the one before it, and
@@ -120,6 +119,7 @@ export class LookupService implements LookupTapListener {
         private readonly _lookupDocumentRepository: LookupDocumentRepository,
         private readonly _lookupEnglishWordFinder: LookupEnglishWordFinder,
         private readonly _lookupSentenceFinder: LookupSentenceFinder,
+        private readonly _textMarkColorRepository: TextMarkColorRepository,
     ) {
         this._lookupHostRepository.listenClearLookupHighlight(this._closeLookup.bind(this));
         this._lookupHostRepository.listenLookupHighlightColor(this._setHighlightColor.bind(this));
@@ -422,9 +422,12 @@ export class LookupService implements LookupTapListener {
      */
     private _paintHighlight(content: FoliateLoadedContent, range: Range): void {
         this._clearHighlight();
-        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, (_rects, options) => (
-            Overlayer.highlight(this._lookupDocumentRepository.listTextBoxes(range), options)
-        ), { color: this._highlightColor });
+        content.overlayer?.add(LOOKUP_HIGHLIGHT_KEY, range, this._textMarkColorRepository
+            .buildFillDrawFn(
+                range,
+                this._highlightColor,
+                (stretch) => this._lookupDocumentRepository.listTextBoxes(stretch),
+            ));
     }
 
     /**

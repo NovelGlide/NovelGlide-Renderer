@@ -37,11 +37,10 @@ describe('TextMarkOutlineDrawDataSource', () => {
         const range = doc.createRange();
         range.selectNodeContents(doc.querySelector('#a')!);
 
-        const group = dataSource.draw(range, readingAid as never, '--outline');
+        const group = dataSource.draw(range, readingAid as never);
 
         expect(group.getAttribute('fill')).toBe('none');
         expect(group.getAttribute('stroke-width')).toBe('2');
-        expect(group.style.getPropertyValue('stroke')).toBe('var(--outline, currentColor)');
         return Array.from(group.children).map((frame) => {
             expect(frame.getAttribute('rx')).toBe('4');
             const [x, y, width, height] = ['x', 'y', 'width', 'height']

@@ -11,8 +11,8 @@ part 'highlight_dto.g.dart';
 /// Encode-only: the app never receives these messages, so the type has no
 /// `fromJson`.
 ///
-/// The renderer keys a highlight by [cfi] and passes [color] straight to the
-/// overlay as a CSS colour, so both leave here already as strings.
+/// The renderer keys a highlight by [cfi] and reads [color] as a CSS colour, so
+/// both leave here already as strings.
 @Freezed(fromJson: false, toJson: true)
 abstract class HighlightDto with _$HighlightDto {
   const factory HighlightDto({

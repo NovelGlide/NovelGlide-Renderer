@@ -1,7 +1,7 @@
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 
-import { buildTextMarkDrawingRepository } from './TextMarkParts';
+import { buildTextMarkColorRepository, buildTextMarkDrawingRepository } from './TextMarkParts';
 import { FakeBooklessFoliateReaderRepository } from './FakeBooklessFoliateReaderRepository';
 import { FakeFlutterChannelDataSource } from './FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from './PlainReadingAidService';
@@ -18,6 +18,7 @@ export class FakeTextMarkService extends TextMarkService {
             new FakeBooklessFoliateReaderRepository() as never,
             createPlainReadingAidService(),
             buildTextMarkDrawingRepository(),
+            buildTextMarkColorRepository(),
         );
         jest.spyOn(this, 'setLayerRanges').mockImplementation(() => undefined);
         jest.spyOn(this, 'clearLayer').mockImplementation(() => undefined);

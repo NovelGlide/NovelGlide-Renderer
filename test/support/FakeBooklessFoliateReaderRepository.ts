@@ -9,4 +9,8 @@ class FakeBooklessView {
  */
 export class FakeBooklessFoliateReaderRepository {
     readonly view = new FakeBooklessView();
+
+    getAllLoadedContents(): readonly [] {
+        return [];
+    }
 }

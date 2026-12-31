@@ -66,7 +66,8 @@ reader change highlights, call `setHighlightEditing(isEditing: true)` on the
 highlight repository: lookup is then off, and a tap says which highlight it is
 on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
 `pickHighlight` frames one in the colour of `markOutlineColor`, which is on the
-text mark repository.
+text mark repository. Every mark is drawn by what is behind the text: a line or
+a frame gets darker or lighter where its own colour can't be made out there.
 
 A table or a formula wider than the page is shrunk to the page's width. A tap on
 one that was shrunk hands it to the app as HTML that stands on its own

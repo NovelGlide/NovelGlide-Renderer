@@ -4,7 +4,7 @@ import { TextMarkService } from '@src/features/text-mark/domain/services/TextMar
 import { FakeBooklessFoliateReaderRepository } from '../../../../support/FakeBooklessFoliateReaderRepository';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
-import { buildTextMarkDrawingRepository } from '../../../../support/TextMarkParts';
+import { buildTextMarkDrawingRepository, buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /** `setMarkOutlineColor`: the colour every outline is drawn in, held on the outer page's root. */
 describe('setMarkOutlineColor', () => {
@@ -17,6 +17,7 @@ describe('setMarkOutlineColor', () => {
             new FakeBooklessFoliateReaderRepository() as never,
             createPlainReadingAidService(),
             buildTextMarkDrawingRepository(),
+            buildTextMarkColorRepository(),
         );
     });
 

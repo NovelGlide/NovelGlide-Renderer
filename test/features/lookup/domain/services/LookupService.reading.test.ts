@@ -13,6 +13,7 @@ import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReader
 import { layOut, tearDownLayout, buildTextNode } from '../../../../support/FakeLayout';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -23,7 +24,7 @@ const readingAid = new LookupReadingAid(flutterChannelDataSource);
 /** A `LookupService` over the one section [doc], the fake channel and the reading aid. */
 function buildServiceOver(doc: Document): LookupService {
     const foliateReaderRepository = new FakeLookupReaderRepository([new FakeLoadedContent(doc, 0, new SpyOverlayer())]);
-    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder());
+    return new LookupService(new LookupHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, readingAid.service, buildLookupDocumentRepository(), new LookupEnglishWordFinder(), new LookupSentenceFinder(), buildTextMarkColorRepository());
 }
 
 /** A laid-out section holding [html] after a line of plain text. */
