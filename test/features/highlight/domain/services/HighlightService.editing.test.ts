@@ -14,6 +14,7 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { FakeLookupState } from '../../../../support/FakeLookupState';
 import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 import { readWireOf } from '../../../../support/WireJson';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /**
  * `HighlightService` while the reader edits highlights: which highlight a tap
@@ -55,7 +56,7 @@ describe('HighlightService: editing highlights', () => {
         lookup = new FakeLookupState();
         textMarkService = new FakeTextMarkService();
         service = new HighlightService(
-            new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource()),
+            new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource(), buildTextMarkColorRepository()),
             new HighlightHostRepositoryImpl(channel),
             new FakeAnnotationReaderRepository(view) as never,
             lookup as never,

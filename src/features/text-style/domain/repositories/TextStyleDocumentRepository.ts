@@ -1,21 +1,34 @@
-import type { TextStyleBackgroundEntity } from '../entities/TextStyleBackgroundEntity';
+import type { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
+import type { TextStyleTextColorEntity } from '../entities/TextStyleTextColorEntity';
 import type { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
-/** A section document's side of the text style: its root's variables and its background. */
+/** A section document's side of the text style: its root's variables and its texts' colours. */
 export interface TextStyleDocumentRepository {
     /**
-     * Writes [variables] on [doc]'s root, where `book-content.sass` reads them,
-     * with the class that turns the reader's text colour off for `inherit`.
+     * Writes [variables] on [doc]'s root, where `book-content.sass` reads them.
      */
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
     /**
-     * Has each element of [doc] with a solid background of its own keep the text
-     * colour the book gives it, whatever the reader's is: a box the book painted
-     * for that colour. One the book gives a colour of its own needs nothing.
-     * Leaves the reader's colour off, so {@link writeVariables} comes after it.
+     * The colours the book gives the texts of [doc] and paints behind them, in groups
+     * of texts that share both. Has every text of a group take the colour
+     * {@link writeTextColors} gives that group. The styles are read once, the first
+     * time, which is to be when [doc] loads; a later call groups the texts again by what
+     * is known of the pictures and the layout since. None once [doc]'s frame is gone (no window).
      */
-    keepBookColorOnPaintedBlocks(doc: Document): void;
+    groupTextColors(doc: Document): TextStyleTextColorEntity[];
+
+    /**
+     * Writes the colour each group {@link groupTextColors} last gave for [doc] is shown
+     * in, in the same order; null for the reader's own.
+     */
+    writeTextColors(doc: Document, colors: readonly (SharedCssColorEntity | null)[]): void;
+
+    /**
+     * Completes once the background pictures of [doc] are read and it is laid out, with
+     * whether what is behind its texts may have changed by that.
+     */
+    finishBackdropsAsync(doc: Document): Promise<boolean>;
 
     /**
      * Has `book-content.sass` read the line heights the book sets in [doc], which
@@ -44,10 +57,4 @@ export interface TextStyleDocumentRepository {
 
     /** Completes once the fonts [doc]'s text is laid out in have loaded. */
     waitForFontsAsync(doc: Document): Promise<void>;
-
-    /**
-     * What [doc] paints behind its text: its body's computed background, or its
-     * root's where the body has none; null once its frame is gone (no window).
-     */
-    readBackground(doc: Document): TextStyleBackgroundEntity | null;
 }

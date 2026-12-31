@@ -11,6 +11,7 @@ import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/rep
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
 import { BookTextDocumentRepositoryImpl } from '../core/book-text/data/repositories/BookTextDocumentRepositoryImpl';
+import { BookTextBackdropDataSource } from '../core/book-text/data/data_sources/BookTextBackdropDataSource';
 import { BookTextBlockDataSource } from '../core/book-text/data/data_sources/BookTextBlockDataSource';
 import { BookTextEpubMarkerDataSource } from '../core/book-text/data/data_sources/BookTextEpubMarkerDataSource';
 import { ColumnLayoutService } from '../features/column-layout/domain/services/ColumnLayoutService';
@@ -83,8 +84,10 @@ import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/
 import { SearchService } from '../features/search/domain/services/SearchService';
 import { SearchHostRepositoryImpl } from '../features/search/data/repositories/SearchHostRepositoryImpl';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
+import { TextMarkColorRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkColorRepositoryImpl';
 import { TextMarkDrawingRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkDrawingRepositoryImpl';
 import { TextMarkHostRepositoryImpl } from '../features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import { TextMarkColorDataSource } from '../features/text-mark/data/data_sources/TextMarkColorDataSource';
 import { TextMarkBackingDataSource } from '../features/text-mark/data/data_sources/TextMarkBackingDataSource';
 import { TextMarkNegativeDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkNegativeDrawDataSource';
 import { TextMarkOutlineDrawDataSource } from '../features/text-mark/data/data_sources/TextMarkOutlineDrawDataSource';
@@ -117,6 +120,7 @@ export interface AppCradle {
     readonly foliateFootnoteDataSource: FoliateFootnoteDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
     readonly bookTextBlockDataSource: BookTextBlockDataSource;
+    readonly bookTextBackdropDataSource: BookTextBackdropDataSource;
     readonly bookTextEpubMarkerDataSource: BookTextEpubMarkerDataSource;
     readonly bookOpenService: BookOpenService;
     readonly bookOpenHostRepository: BookOpenHostRepositoryImpl;
@@ -181,6 +185,8 @@ export interface AppCradle {
     readonly textMarkService: TextMarkService;
     readonly textMarkHostRepository: TextMarkHostRepositoryImpl;
     readonly textMarkDrawingRepository: TextMarkDrawingRepositoryImpl;
+    readonly textMarkColorRepository: TextMarkColorRepositoryImpl;
+    readonly textMarkColorDataSource: TextMarkColorDataSource;
     readonly textMarkBackingDataSource: TextMarkBackingDataSource;
     readonly textMarkNegativeDrawDataSource: TextMarkNegativeDrawDataSource;
     readonly textMarkOutlineDrawDataSource: TextMarkOutlineDrawDataSource;
@@ -270,6 +276,9 @@ export class AppContainer {
             bookTextBlockDataSource: asFunction((c: AppCradle) => new BookTextBlockDataSource(
                 c.bookTextEpubMarkerDataSource,
             )).singleton(),
+            bookTextBackdropDataSource: asFunction(
+                () => new BookTextBackdropDataSource(),
+            ).singleton(),
             bookTextEpubMarkerDataSource: asFunction(
                 () => new BookTextEpubMarkerDataSource(),
             ).singleton(),
@@ -326,6 +335,7 @@ export class AppContainer {
             textStyleDocumentRepository: asFunction(
                 (c: AppCradle) => new TextStyleDocumentRepositoryImpl(
                     c.textStyleBookCssDataSource,
+                    c.bookTextBackdropDataSource,
                 ),
             ).singleton(),
             textStyleBookCssDataSource: asFunction(
@@ -426,6 +436,7 @@ export class AppContainer {
                 (c: AppCradle) => new HighlightDocumentRepositoryImpl(
                     c.foliateReaderRepository,
                     c.bookTextBlockDataSource,
+                    c.textMarkColorRepository,
                 ),
             ).singleton(),
             imageTapService: asFunction((c: AppCradle) => new ImageTapService(
@@ -446,6 +457,7 @@ export class AppContainer {
                 c.lookupDocumentRepository,
                 c.lookupEnglishWordFinder,
                 c.lookupSentenceFinder,
+                c.textMarkColorRepository,
             )).singleton(),
             lookupEnglishWordFinder: asFunction(() => new LookupEnglishWordFinder()).singleton(),
             lookupSentenceFinder: asFunction(() => new LookupSentenceFinder()).singleton(),
@@ -548,6 +560,7 @@ export class AppContainer {
             searchService: asFunction((c: AppCradle) => new SearchService(
                 c.searchHostRepository,
                 c.foliateReaderRepository,
+                c.textMarkColorRepository,
             )).singleton(),
             searchHostRepository: asFunction((c: AppCradle) => new SearchHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -557,6 +570,7 @@ export class AppContainer {
                 c.foliateReaderRepository,
                 c.readingAidService,
                 c.textMarkDrawingRepository,
+                c.textMarkColorRepository,
             )).singleton(),
             textMarkHostRepository: asFunction((c: AppCradle) => new TextMarkHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -566,8 +580,15 @@ export class AppContainer {
                     c.textMarkNegativeDrawDataSource,
                     c.textMarkBackingDataSource,
                     c.textMarkOutlineDrawDataSource,
+                    c.textMarkColorDataSource,
                 ),
             ).singleton(),
+            textMarkColorRepository: asFunction((c: AppCradle) => new TextMarkColorRepositoryImpl(
+                c.textMarkColorDataSource,
+            )).singleton(),
+            textMarkColorDataSource: asFunction((c: AppCradle) => new TextMarkColorDataSource(
+                c.bookTextBackdropDataSource,
+            )).singleton(),
             textMarkBackingDataSource: asFunction(
                 (c: AppCradle) => new TextMarkBackingDataSource(c.bookTextBlockDataSource),
             ).singleton(),

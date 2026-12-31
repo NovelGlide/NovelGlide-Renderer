@@ -96,6 +96,10 @@ abstract class ReadAloudRepository {
   /// it when that is not in view. Where it then goes on to a following page
   /// arrives on [onReadAloudPageTurns].
   ///
+  /// With a [readFromCfi], the voice reads only the rest of it from there on,
+  /// so the page is brought there instead of to the start. Null when it is read
+  /// from the start.
+  ///
   /// With an [elementId], the element of that id in the sentence's section is
   /// highlighted whole instead, and its page turns are measured over the
   /// element's text; an id the section does not have leaves the sentence
@@ -104,6 +108,7 @@ abstract class ReadAloudRepository {
     required String startCfi,
     required String endCfi,
     required String? elementId,
+    required String? readFromCfi,
   });
 
   /// Removes the highlight [readAloudHighlight] drew.

@@ -3,7 +3,7 @@
 //
 // A tag in a test name names the behaviour it pins:
 // - [D1] readAloudHighlight is written with the keys startCfi and endCfi,
-//   and elementId only when there is one.
+//   and elementId and readFromCfi only when there is one.
 //
 // Technique: contract (one literal wire object per message).
 
@@ -40,6 +40,21 @@ void main() {
         'startCfi': _startCfi,
         'endCfi': _endCfi,
         'elementId': 'p1',
+      });
+    });
+
+    test('[D1] writes the readFromCfi beside the two positions when there is '
+        'one', () {
+      const ReadAloudHighlightDto highlight = ReadAloudHighlightDto(
+        startCfi: _startCfi,
+        endCfi: _endCfi,
+        readFromCfi: 'epubcfi(/6/4!/4/2/1:6)',
+      );
+
+      expect(highlight.toJson(), <String, dynamic>{
+        'startCfi': _startCfi,
+        'endCfi': _endCfi,
+        'readFromCfi': 'epubcfi(/6/4!/4/2/1:6)',
       });
     });
   });

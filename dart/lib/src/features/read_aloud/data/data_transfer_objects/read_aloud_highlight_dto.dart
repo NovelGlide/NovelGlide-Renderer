@@ -17,5 +17,9 @@ abstract class ReadAloudHighlightDto with _$ReadAloudHighlightDto {
     /// place of the sentence; left out when null, which the renderer reads as
     /// no element.
     @JsonKey(includeIfNull: false) String? elementId,
+
+    /// Where the voice starts when it reads only the rest of it; left out when
+    /// null, which the renderer reads as from the start.
+    @JsonKey(includeIfNull: false) String? readFromCfi,
   }) = _ReadAloudHighlightDto;
 }

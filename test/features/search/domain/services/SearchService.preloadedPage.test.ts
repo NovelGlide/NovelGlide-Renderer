@@ -5,6 +5,7 @@ import { SearchService } from '@src/features/search/domain/services/SearchServic
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 import { SpyOverlayer } from '../../../../support/SpyOverlayer';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /** foliate's renderer of a view that shows [_content]. */
 class FakeRenderer {
@@ -75,15 +76,20 @@ describe('SearchService — a view off-screen', () => {
         preloadedPage.overlayer.remove.mockClear();
     }
 
-    const outlineOf = (cfi: string): unknown[] => [`foliate-search:${cfi}`, `${cfi} in true`, Overlayer.outline, {}];
-    const fillOf = (cfi: string): unknown[] => [`foliate-search:${cfi}`, `${cfi} in true`, Overlayer.highlight, { color: 'orange' }];
+    const outlineOf = (cfi: string): unknown[] => [`foliate-search:${cfi}`, `${cfi} in true`, { line: `${cfi} in true`, color: '#ff0000', drawShape: Overlayer.outline }];
+    const fillOf = (cfi: string): unknown[] => [`foliate-search:${cfi}`, `${cfi} in true`, { fill: `${cfi} in true`, color: '#ffa500' }];
 
     beforeEach(() => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         channel = new FakeFlutterChannelDataSource();
         reader = { view: new FakeSearchView(4) };
         preloadedPage = new FakeSearchView(4);
-        service = new SearchService(new SearchHostRepositoryImpl(channel), reader as never);
+        const textMarkColorRepository = buildTextMarkColorRepository();
+        jest.spyOn(textMarkColorRepository, 'buildFillDrawFn')
+            .mockImplementation((fill, color) => ({ fill, color }) as never);
+        jest.spyOn(textMarkColorRepository, 'buildLineDrawFn')
+            .mockImplementation((line, color, drawShape) => ({ line, color, drawShape }) as never);
+        service = new SearchService(new SearchHostRepositoryImpl(channel), reader as never, textMarkColorRepository);
     });
 
     afterEach(() => {
@@ -97,6 +103,23 @@ describe('SearchService — a view off-screen', () => {
         drawOnPreloadedPage();
 
         expect(preloadedPage.overlayer.add.mock.calls).toEqual([outlineOf('4/a'), fillOf('4/b')]);
+    });
+
+    it('in viewport, the match picked is filled, at once or when it is laid out, and the one before outlined again', async () => {
+        const { overlayer } = reader.view;
+        await pickAsync('4/a');
+        await pickAsync('4/b');
+        expect(overlayer.add.mock.calls).toEqual([fillOf('4/a'), outlineOf('4/a'), fillOf('4/b')]);
+
+        overlayer.add.mockClear();
+        jest.useFakeTimers();
+        const resolveNavigation = jest.spyOn(reader.view, 'resolveNavigation').mockReturnValue(null);
+        channel.receive('setCurrentSearchResult', '4/c');
+        await jest.advanceTimersByTimeAsync(0);
+        resolveNavigation.mockRestore();
+        await jest.advanceTimersByTimeAsync(50);
+        jest.useRealTimers();
+        expect(overlayer.add.mock.calls).toEqual([fillOf('4/c')]);
     });
 
     it('is drawn once while nothing of the search changes', async () => {

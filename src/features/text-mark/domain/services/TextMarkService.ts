@@ -1,6 +1,8 @@
 import type { Overlayer } from '@foliate/overlayer.js';
 
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
+import type { TextMarkColorRepository } from '../repositories/TextMarkColorRepository';
 import type { TextMarkHostRepository } from '../repositories/TextMarkHostRepository';
 import type { TextMarkLayerEnum } from '../entities/TextMarkLayerEnum';
 import { TextMarkReadingAidAreasEntity } from '../entities/TextMarkReadingAidAreasEntity';
@@ -28,7 +30,7 @@ import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingR
  *   marked text is chosen from the section document's own: a frame's document
  *   inherits no variable of the outer page.
  * - `setMarkOutlineColor` (a CSS colour): the colour of every mark drawn as an
- *   outline.
+ *   outline, darker or lighter where it can't be made out on the page.
  */
 export class TextMarkService {
     /** What the reading aid draws beside the text, read on every draw. */
@@ -46,11 +48,17 @@ export class TextMarkService {
     /** The page colour last written; null until Flutter sends one. */
     private _pageColor: string | null = null;
 
+    private readonly _pageColorListeners: (() => void)[] = [];
+
+    /** Whether the marks are about to be coloured again. */
+    private _isRecolorPending: boolean = false;
+
     constructor(
         private readonly _textMarkHostRepository: TextMarkHostRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
         private readonly _textMarkDrawingRepository: TextMarkDrawingRepository,
+        private readonly _textMarkColorRepository: TextMarkColorRepository,
     ) {
         this._readingAidAreas = new TextMarkReadingAidAreasEntity(
             () => this._readingAidService.isDrawingZhuyinInDocument,
@@ -60,9 +68,20 @@ export class TextMarkService {
         );
         this._readingAidService.addReadingsAddedListener((doc) => this.redrawLayersInDocument(doc));
         this._textMarkHostRepository.listenPageColor(this._applyPageColor.bind(this));
-        this._textMarkHostRepository.listenOutlineColor(
-            (color) => this._textMarkDrawingRepository.writeOutlineColorOnPage(color),
-        );
+        this._textMarkHostRepository.listenOutlineColor((color) => {
+            this._textMarkDrawingRepository.writeOutlineColorOnPage(color);
+            this._recolorMarks();
+        });
+    }
+
+    /** The page colour Flutter paints; null until it sends one. */
+    get pageColor(): SharedCssColorEntity | null {
+        return this._pageColor === null ? null : new SharedCssColorEntity(this._pageColor);
+    }
+
+    /** Has [listener] called on each new page colour, before the marks are drawn again by it. */
+    addPageColorListener(listener: () => void): void {
+        this._pageColorListeners.push(listener);
     }
 
     /**
@@ -80,6 +99,9 @@ export class TextMarkService {
         }
         this._pageColor = color;
         this._textMarkDrawingRepository.writePageColorOnPage(color);
+        for (const listener of this._pageColorListeners) {
+            listener();
+        }
         this.redrawLayers();
     }
 
@@ -108,6 +130,7 @@ export class TextMarkService {
         for (const { index, doc, overlayer } of contents) {
             this._paintLayerInDocument(layer, marks, index, doc, overlayer);
         }
+        this._recolorMarks();
     }
 
     /** Erases [layer] from every loaded document. */
@@ -129,6 +152,7 @@ export class TextMarkService {
                 overlayer,
             );
         }
+        this._recolorMarks();
     }
 
     /**
@@ -172,13 +196,46 @@ export class TextMarkService {
     }
 
     /**
-     * Draws every layer again in every loaded document: the solid colour
-     * behind the marked text depends on the page's and the text's colours.
+     * Draws every mark in [doc] again, those of the other features too, in the same
+     * order: what is behind the text has changed, and a mark is drawn apart over each
+     * background.
+     */
+    redrawMarksInDocument(doc: Document): void {
+        this._foliateReaderRepository.getAllLoadedContents()
+            .find((loaded) => loaded.doc === doc)
+            ?.overlayer?.redraw();
+    }
+
+    /**
+     * Draws every layer again in every loaded document, and colours the marks the other
+     * features draw again: the solid colour behind the marked text, a fill and
+     * a line depend on the page's and the text's colours.
      */
     redrawLayers(): void {
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             this.redrawLayersInDocument(doc);
         }
+        this._recolorMarks();
+    }
+
+    /**
+     * Colours the fills and lines on every loaded page again, each where it stands. Once
+     * just before the next paint, however many colours come until then, as
+     * `ReadingAidService.recolorReadings` does and for the same reason. A layer set or
+     * cleared asks for it too: a negative has the frame paint the page the fills blend with.
+     */
+    private _recolorMarks(): void {
+        if (this._isRecolorPending) {
+            return;
+        }
+        this._isRecolorPending = true;
+        this._textMarkColorRepository.recolorBeforeNextPaint(() => {
+            this._isRecolorPending = false;
+            this._textMarkColorRepository.recolorMarks(
+                this._foliateReaderRepository.getAllLoadedContents()
+                    .flatMap(({ overlayer }) => overlayer ?? []),
+            );
+        });
     }
 
     private _paintLayerInDocument(

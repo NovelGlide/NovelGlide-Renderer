@@ -1,4 +1,5 @@
 import type { ReadAloudHighlightEntity } from '../../domain/entities/ReadAloudHighlightEntity';
+import { ReadAloudMarkedPagesEntity } from '../../domain/entities/ReadAloudMarkedPagesEntity';
 import { ReadAloudPageTurnEntity } from '../../domain/entities/ReadAloudPageTurnEntity';
 import { ReadAloudPageTurnsEntity } from '../../domain/entities/ReadAloudPageTurnsEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
@@ -16,10 +17,10 @@ import type { BookTextPositionEntity } from '../../../../core/book-text/domain/e
 /**
  * The page side of what a read-aloud voice reads: the sentence a highlight
  * names, resolved in the book; the range its mark covers (the element the
- * recorded voice reads, when it names one); the page brought to its first
- * character; and where it goes on to a later page, measured over the read
- * characters of the laid-out section. It keeps no state:
- * `ReadAloudService` decides what is marked and when.
+ * recorded voice reads, when it names one) and the pages that is on; the
+ * page brought to where the voice is in it; and where it goes on to a later
+ * page, measured over the read characters of the laid-out section. It keeps
+ * no state: `ReadAloudService` decides what is marked and when.
  *
  * It brings the page to what the voice reads: the first character of a CFI
  * or of an anchor, navigating only when it is not on the page in view. It is
@@ -60,12 +61,36 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
             : this._buildElementRange(highlight.elementId, range);
     }
 
-    async followSentenceAsync(sentence: ReadAloudHighlightedSentenceEntity): Promise<void> {
+    findMarkedPages(
+        sentence: ReadAloudHighlightedSentenceEntity,
+    ): ReadAloudMarkedPagesEntity | null {
+        const { sectionIndex } = sentence.range;
+        const doc = this._findLaidOutDocument(sectionIndex);
+        if (doc === null) {
+            return null;
+        }
+        const markedRange = this.findMarkedRange(sentence);
+        const range = markedRange.resolveStartInDocument(doc);
+        const end = markedRange.resolveEndInDocument(doc);
+        range.setEnd(end.startContainer, end.startOffset);
+        const pages = this._foliateReaderRepository.listPagesOfRange(range);
+        return pages === null
+            ? null
+            : new ReadAloudMarkedPagesEntity(
+                this._foliateReaderRepository.view.getCFI(sectionIndex),
+                pages,
+            );
+    }
+
+    async followSentenceAsync(
+        sentence: ReadAloudHighlightedSentenceEntity,
+        voiceCfi: string | null,
+    ): Promise<void> {
         const { highlight, range } = sentence;
         const { elementId } = highlight;
         try {
-            await (elementId === null
-                ? this.followCfiAsync(highlight.startCfi)
+            await (voiceCfi !== null || elementId === null
+                ? this.followCfiAsync(voiceCfi ?? highlight.startCfi)
                 : this._followAnchorAsync(
                     range.sectionIndex,
                     (doc: Document) => this._findElementFirstCharacter(doc, elementId, range),
@@ -228,17 +253,25 @@ export class ReadAloudHighlightRepositoryImpl implements ReadAloudHighlightRepos
 
     /**
      * Whether the first character at [anchor] has no place on any page of
-     * section [index], judged in a document of it laid out in viewport or a
-     * slot. False when none is: one whose frame left the page (foliate
-     * replaced the view) has no layout to judge by.
+     * section [index]. False when no document of it is laid out to judge by.
      */
     private _isAnchorPlacedOffEveryPage(index: number, anchor: (doc: Document) => Range): boolean {
-        const laidOut = this._foliateReaderRepository.getAllLoadedContents()
-            .find((content) => content.index === index && content.doc.defaultView !== null);
-        return laidOut !== undefined
+        const doc = this._findLaidOutDocument(index);
+        return doc !== null
             && this._bookTextBlockDataSource.isPlacedOffEveryPage(
-                this._findFirstCharacter(anchor(laidOut.doc)),
+                this._findFirstCharacter(anchor(doc)),
             );
+    }
+
+    /**
+     * A document of section [index] laid out in viewport or a slot; null when
+     * none is. One whose frame left the page (foliate replaced the view) has
+     * no layout.
+     */
+    private _findLaidOutDocument(index: number): Document | null {
+        return this._foliateReaderRepository.getAllLoadedContents()
+            .find((content) => content.index === index && content.doc.defaultView !== null)
+            ?.doc ?? null;
     }
 
     /**

@@ -9,6 +9,7 @@ import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLa
 import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
+import { ReadAloudMarkedPagesEntity } from '../entities/ReadAloudMarkedPagesEntity';
 import { ReadAloudPageTurnsEntity } from '../entities/ReadAloudPageTurnsEntity';
 import type { ReadAloudBookRepository } from '../repositories/ReadAloudBookRepository';
 import type { ReadAloudHighlightRepository } from '../repositories/ReadAloudHighlightRepository';
@@ -16,8 +17,8 @@ import type { ReadAloudHostRepository } from '../repositories/ReadAloudHostRepos
 import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepository';
 
 /**
- * Read-aloud's one entrance for Flutter: it takes the 8 routes and sends the
- * 5 messages, and its repositories work out what each carries.
+ * Read-aloud's one entrance for Flutter: it takes the 10 routes and sends the
+ * 6 messages, and its repositories work out what each carries.
  *
  * Inbound (Flutter → renderer):
  * - `readAloudSentences`, `readAloudSentenceBefore`, `readAloudElementRanges`,
@@ -30,9 +31,12 @@ import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepos
  * - `readAloudSpine` — answered with `readAloudSpine {sections}`.
  * - `narrationFollowCfi {cfi}` — `ReadAloudHighlightRepository` shows `cfi` when it is
  *   not on screen already.
+ * - `pageTurnStarted`, `pageTurnEnded`: the reader is turning a page. Until the
+ *   turn is over the voice moves no page; the mark still moves.
  *
  * Outbound (renderer → Flutter): `readAloudSentencesFailed`,
- * `readAloudPageTurns`, `readAloudSpine`, `narrationToc` (once per book open)
+ * `readAloudPageTurns`, `pageMarksRepainted` (the mark moved or went, and on
+ * which pages), `readAloudSpine`, `narrationToc` (once per book open)
  * and `narrationCurrentSection` (when the section in view changes), the
  * last two from {@link reportToc} and {@link reportCurrentSection}.
  */
@@ -41,11 +45,25 @@ export class ReadAloudService {
     private _sentence: ReadAloudHighlightedSentenceEntity | null = null;
 
     /**
+     * The place in what {@link _sentence} marks that the voice was last known
+     * to have reached; null while that is its start.
+     */
+    private _voiceCfi: string | null = null;
+
+    /**
      * The latest page move bringing what {@link _sentence} marks into view;
      * resolved once it has landed. A highlight marking the same thing waits
      * for it rather than moving the page again.
      */
     private _markArrival: Promise<void> = Promise.resolve();
+
+    /**
+     * Whether the reader is turning a page, held by a finger or still
+     * animating. The page the turn leads to would be swapped under it, so the
+     * voice brings the page back only at the next sentence or page break after
+     * the turn.
+     */
+    private _isPageTurning = false;
 
     constructor(
         private readonly _readAloudHostRepository: ReadAloudHostRepository,
@@ -64,6 +82,10 @@ export class ReadAloudService {
         host.listenClearHighlight(this._handleClearHighlight.bind(this));
         host.listenSpine(this._sendSpine.bind(this));
         host.listenFollowCfi(this._followCfi.bind(this));
+        host.listenPageTurn(
+            this._handlePageTurnStarted.bind(this),
+            this._handlePageTurnEnded.bind(this),
+        );
     }
 
     /**
@@ -169,18 +191,36 @@ export class ReadAloudService {
      * this; only an end lets the voice sections go (gotcha #41).
      */
     private _handleClearHighlight(): void {
+        const clearedPages = this._listMarkedPages();
         this._clearMark();
+        this._sendPageMarksRepainted(clearedPages);
         this._foliateReaderRepository.releaseVoiceSections();
     }
 
     /**
-     * Marks [highlight] and brings the page to it: a sentence, or the
+     * Drops the voice's move that still waits, or would be asked for again: it
+     * would land under the turn. One already on its way lands before the turn.
+     */
+    private _handlePageTurnStarted(): void {
+        this._isPageTurning = true;
+        this._readAloudHighlightRepository.stopFollowing();
+    }
+
+    private _handlePageTurnEnded(): void {
+        this._isPageTurning = false;
+    }
+
+    /**
+     * Marks [highlight] and brings the page to where the voice starts in it:
+     * its start, unless it reads only the rest. While the reader turns a page,
+     * it only marks. It marks a sentence, or the
      * element the recorded voice reads, marked as the read-aloud layer of
      * `TextMarkService`. Resolves to where it turns a page, once the page
      * moved; to null when it was replaced or cleared meanwhile, or is
      * unreadable. One that names the element marked already leaves the mark
-     * and the page as they are and is only answered; a sentence sent again
-     * is marked and followed again, which brings the page back to its start.
+     * and the page as they are and is only answered, but the voice is where
+     * the new one says; a sentence sent again
+     * is marked and followed again, which brings the page back to there.
      * Each one marked anew tells the preload coordinator the section the
      * voice reads, which it keeps laid out (gotcha #41).
      */
@@ -190,27 +230,36 @@ export class ReadAloudService {
         const sentence = this._readAloudHighlightRepository.resolveSentence(highlight);
         if (sentence !== null && this._isElementMarkedAlready(sentence)) {
             this._sentence = sentence;
+            this._voiceCfi = highlight.readFromCfi;
             return this._answerOnArrivalAsync(sentence);
         }
+        const clearedPages = this._listMarkedPages();
         this._clearMark();
         if (sentence === null) {
+            this._sendPageMarksRepainted(clearedPages);
             console.warn('readAloudHighlight: unreadable position');
             return null;
         }
         this._sentence = sentence;
+        this._voiceCfi = highlight.readFromCfi;
         this._foliateReaderRepository.followVoiceSection(sentence.range.sectionIndex);
         this._textMarkService.setLayerRanges(
             TextMarkLayerEnum.ReadAloud,
             [this._readAloudHighlightRepository.findMarkedRange(sentence)],
             TextMarkStyleEnum.Negative,
         );
-        this._markArrival = this._readAloudHighlightRepository.followSentenceAsync(sentence);
+        this._sendPageMarksRepainted([...clearedPages, ...this._listMarkedPages()]);
+        if (!this._isPageTurning) {
+            this._markArrival = this._readAloudHighlightRepository
+                .followSentenceAsync(sentence, this._voiceCfi);
+        }
         return this._answerOnArrivalAsync(sentence);
     }
 
     /**
      * The layout settled: the mark moves with it by itself, but the pages
-     * the text spans do not. Brings the page back to the marked sentence and
+     * the text spans do not. Brings the page back to where the voice is in the
+     * marked sentence, never by way of its start on an earlier page, and
      * measures where it turns a page now; null once it is settled that none
      * is wanted, or when it was not brought back into view (Dart keeps the
      * turns it was given, which an answer of no turns would wipe out).
@@ -220,7 +269,8 @@ export class ReadAloudService {
         if (sentence === null) {
             return null;
         }
-        this._markArrival = this._readAloudHighlightRepository.followSentenceAsync(sentence);
+        this._markArrival = this._readAloudHighlightRepository
+            .followSentenceAsync(sentence, this._voiceCfi);
         await this._markArrival;
         return this._measureIfCurrentAsync(sentence);
     }
@@ -256,7 +306,7 @@ export class ReadAloudService {
     /**
      * Whether [sentence] names the element marked now, in the same section.
      * A sentence without an element never is: sent again, it brings the page
-     * back to its start.
+     * back to where the voice starts in it.
      */
     private _isElementMarkedAlready(sentence: ReadAloudHighlightedSentenceEntity): boolean {
         const current = this._sentence;
@@ -272,7 +322,45 @@ export class ReadAloudService {
 
     private _clearMark(): void {
         this._sentence = null;
+        this._voiceCfi = null;
         this._textMarkService.clearLayer(TextMarkLayerEnum.ReadAloud);
+    }
+
+    /**
+     * The pages of the mark shown now: none without a mark, one entry with
+     * one, which is null when its pages aren't known.
+     */
+    private _listMarkedPages(): (ReadAloudMarkedPagesEntity | null)[] {
+        return this._sentence === null
+            ? []
+            : [this._readAloudHighlightRepository.findMarkedPages(this._sentence)];
+    }
+
+    /**
+     * Tells Flutter which pages look different now: those a mark went from and
+     * those it came to, [markedPages]. It keeps pictures of the pages for the
+     * page-turn animation, which would go on showing the old mark. Names the
+     * pages so that the others keep their pictures, as the mark moves with
+     * every sentence; no page is named when some aren't known, or when the
+     * mark went to another section.
+     */
+    private _sendPageMarksRepainted(
+        markedPages: readonly (ReadAloudMarkedPagesEntity | null)[],
+    ): void {
+        if (markedPages.length === 0) {
+            return;
+        }
+        const known = markedPages.filter((marked) => marked !== null);
+        const [first] = known;
+        if (known.length < markedPages.length
+            || known.some((marked) => marked.sectionCfi !== first.sectionCfi)) {
+            this._readAloudHostRepository.sendPageMarksRepainted(null);
+            return;
+        }
+        const pages = new Set(known.flatMap((marked) => marked.pages));
+        this._readAloudHostRepository.sendPageMarksRepainted(
+            new ReadAloudMarkedPagesEntity(first.sectionCfi, [...pages]),
+        );
     }
 
     /** Sends [pageTurns] once measured, unless it came to nothing. */
@@ -289,7 +377,15 @@ export class ReadAloudService {
         this._readAloudHostRepository.sendSpine(this._readAloudBookRepository.buildSpine());
     }
 
+    /**
+     * The voice reached [cfi]: shows it, unless the reader is turning a page, and
+     * keeps it for the next re-layout.
+     */
     private _followCfi(cfi: string): void {
+        this._voiceCfi = cfi;
+        if (this._isPageTurning) {
+            return;
+        }
         // The try/catch sees only the synchronous throw of an unresolvable CFI. The
         // returned promise is not awaited: a programming error rejecting it goes
         // to `console.error`, which `FlutterLogDataSource` reports with its stack.
