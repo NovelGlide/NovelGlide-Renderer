@@ -11,6 +11,7 @@ import type { FoliateActiveSectionLoadedListener } from './FoliateActiveSectionL
 import type { FoliateDocumentLoadedListener } from './FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from './FoliateLayoutSettledListener';
 import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
+import type { FoliatePageLandedListener } from './FoliatePageLandedListener';
 import type { FoliateLinkJumpListener } from './FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from './FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from './FoliatePositionListener';
@@ -50,6 +51,9 @@ export interface FoliateReaderRepository {
 
     /** Sets who is told that the section in view changed its writing direction. */
     setWritingModeListener(listener: FoliateWritingModeListener): void;
+
+    /** Sets who is told that a view, in viewport or not, landed on a page of text. */
+    setPageLandedListener(listener: FoliatePageLandedListener): void;
 
     /** Sets who is told that the view in viewport relocated. */
     setPositionListener(listener: FoliatePositionListener): void;

@@ -2,7 +2,7 @@ declare module '@foliate/paginator.js' {
     export class Paginator extends HTMLElement {
         static observedAttributes: string[];
 
-        sections: unknown[];
+        sections: import('./FoliateSection').FoliateSection[];
 
         bookDir: string;
 
@@ -44,6 +44,12 @@ declare module '@foliate/paginator.js' {
         start: number;
 
         scrolled: boolean;
+
+        /**
+         * The elements under the columns that foliate leaves to its host, made
+         * anew at each layout; null before the first and in a scrolled view.
+         */
+        feet?: HTMLElement[] | null;
 
         atStart: boolean;
 

@@ -221,8 +221,13 @@ export class HighlightService implements HighlightAnnotationListener {
         }
     }
 
-    /** Tells Flutter of a tap in the page margins, where no highlight is. */
+    /**
+     * Takes the selection away on a tap in the page margins, which the platform
+     * does only for a tap on the text, and tells Flutter no highlight is there.
+     */
     private _handleMarginTap(): void {
+        this._takeSelectionAway();
+        this._dismissActiveSelection();
         if (this._isEditing) {
             this._highlightHostRepository.sendTappedOutsideHighlights();
         }
@@ -368,6 +373,10 @@ export class HighlightService implements HighlightAnnotationListener {
      */
     private _clearSelection(): void {
         this._hasActiveSelection = false;
+        this._takeSelectionAway();
+    }
+
+    private _takeSelectionAway(): void {
         const { view } = this._foliateReaderRepository;
         for (const { doc } of view.renderer.getContents()) {
             if (doc) {

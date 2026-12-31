@@ -150,7 +150,7 @@ container wires the page.
   bundle shortens. The names are string literals, never `Class.name`: the
   production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
-  register the routes, then the ten foliate listeners, then
+  register the routes, then the eleven foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
 - A class takes its collaborators as constructor parameters, listed, each kept
   in a `private readonly _<name>` field named after its class; there is no
@@ -199,17 +199,19 @@ container wires the page.
   out only one kind, so a move across them opens a view afresh (#43): a
   Service asks `isFixedLayoutDocument(doc)` what a document is;
   `isFixedLayout` says only what the view in viewport shows.
-- The repository tells one listener per moment, ten setters
+- The repository tells one listener per moment, eleven setters
   (`setSectionTextListener`, `setDocumentLoadedListener`, `setSectionLaidOutListener`,
   `setActiveSectionLoadedListener`,
-  `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
+  `setWritingModeListener`, `setPageLandedListener`, `setPositionListener`,
+  `setPageChangedListener`,
   `setNavigationLandedListener`, `setLinkJumpListener`,
   `setLayoutSettledListener`); each moment has
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
   writing mode, position and landing, `PageNavigationService` for a link's
-  jump, `FormulaService` for a section's text before foliate loads it, and
-  `WideContentShrinkService` for a section's first layout). A moment never
+  jump, `FormulaService` for a section's text before foliate loads it,
+  `WideContentShrinkService` for a section's first layout, and
+  `PageNumberService` for a landing of any view, in viewport or not). A moment never
   gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
@@ -324,3 +326,4 @@ the next number here and there, and delete both for code that's gone.
 53. A picture in a box longer than the page is cut at the page's edge
 54. A page turn can come before the layout of a new container size
 55. A table or a formula wider than the page is shrunk by its styles, right after the first layout
+58. The page numbers stand in the feet foliate makes anew at each layout

@@ -44,6 +44,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setDocumentLoadedListener(null as never);
         bridge.setActiveSectionLoadedListener(null as never);
         bridge.setWritingModeListener(null as never);
+        bridge.setPageLandedListener(null as never);
         bridge.setPositionListener(null as never);
         bridge.setPageChangedListener(null as never);
         bridge.setNavigationLandedListener(null as never);
@@ -110,6 +111,18 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
 
         page.findActiveView().dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
 
+        expect(uncaught).toEqual([]);
+    });
+
+    it('a landing with no page-landed listener still tells the page-changed listener', () => {
+        const pageChanged = new CountingListener();
+        page.graph.foliateReaderRepository.setPageLandedListener(null as never);
+        page.graph.foliateReaderRepository.setPageChangedListener(pageChanged);
+        page.renderer.getContents.mockReturnValue([{ index: 0, doc: page.createSectionDocument() }]);
+
+        page.relocate({});
+
+        expect(pageChanged.count).toBe(1);
         expect(uncaught).toEqual([]);
     });
 
