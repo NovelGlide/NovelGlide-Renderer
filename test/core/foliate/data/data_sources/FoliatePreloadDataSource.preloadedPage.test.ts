@@ -173,6 +173,42 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
 
             expect(focusNext).toHaveBeenCalledTimes(expected);
         });
+
+        it('goes with it from either page of a spread', async () => {
+            await openAtAsync(4, 4);
+            const { renderer } = findSlotView(FoliateSlotRoleEnum.Active)!;
+            const [content] = renderer!.getContents();
+            const focusedDoc = document.implementation.createHTMLDocument();
+            jest.spyOn(focusedDoc, 'hasFocus').mockReturnValue(true);
+            jest.spyOn(renderer!, 'getContents').mockReturnValue([content, { ...content, doc: focusedDoc }]);
+            const focusNext = spyOnFocus(FoliateSlotRoleEnum.Next, false);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(focusNext).toHaveBeenCalledTimes(1);
+        });
+
+        it('stays where it is, without error, when that section has no document', async () => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, true);
+            const next = findSlotView(FoliateSlotRoleEnum.Next)!;
+            jest.spyOn(next.renderer!, 'getContents').mockReturnValue([]);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(findSlotView(FoliateSlotRoleEnum.Active)).toBe(next);
+        });
+
+        it('stays where it is, without error, when the document of that section has no window', async () => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, true);
+            const next = findSlotView(FoliateSlotRoleEnum.Next)!;
+            Object.defineProperty(next.renderer!.getContents()[0].doc, 'defaultView', { value: null });
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(findSlotView(FoliateSlotRoleEnum.Active)).toBe(next);
+        });
     });
 
     describe('raising a page', () => {
