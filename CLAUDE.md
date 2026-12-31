@@ -72,6 +72,14 @@ code cannot tell you. Other docs:
   nothing, a tap finds one character, and no error is sent. A change to a file's
   shape is a new format number in that repo; `ReadingAidZhReadingFileDto` reads
   the Chinese one.
+- The words a tap on Chinese text is cut into come from a second download, one
+  word list per script (that repo again): kuromoji's twelve files in one archive,
+  served as `dict/hant/*.dat.gz` / `dict/hans/*.dat.gz`, and `setWordList` tells
+  the page it is there. A tap finds one character until both the script's reading
+  file and its word list are there; drawing the readings needs only the reading
+  file and never cuts words with the list. A wrongly cut word is fixed in the
+  data there, never by a rule here. kuromoji loses the characters after two
+  consecutive surrogate pairs, so `cutChineseWords` takes those out first.
 - A wrong Chinese reading is fixed in NovelGlide-CDN, never here: a reading that
   depends on the text around the word (換行 is ㄏㄤˊ) is a line of its
   `taiwan_context_rules.txt`, and no code names a character. The exceptions

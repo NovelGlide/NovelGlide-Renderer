@@ -783,10 +783,6 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
             expect(buildReadingAidZhuyinReadingFinder().findWordReadings('換行', 1, 1)).toEqual([]);
         });
 
-        it('a tap still finds the words the table cuts: 換行 is 換 and 行', () => {
-            expect(realFinder.findToken('換行', 1)?.tappedWord.text).toBe('行');
-        });
-
         // ── 成語典-gap idiom overrides ─────────────────────────────────────
 
         it('獨一無二 ON → ㄉㄨˊ ㄧ ㄨˊ ㄦˋ '
@@ -898,10 +894,6 @@ describe('ReadingAidZhReadingFinder: the zhuyin Finder', () => {
 
             expect(lines.length).toBeGreaterThan(10000);
             expect(misread).toEqual([]);
-        });
-
-        it('a tap still finds the words the table cuts: 嘮嘮叨叨 is 嘮, 嘮叨 and 叨', () => {
-            expect(realFinder.findToken('嘮嘮叨叨', 1)?.tappedWord.text).toBe('嘮叨');
         });
     });
 });

@@ -124,9 +124,10 @@ describe('ReadingAidService.isLookupCharacter: the characters a lookup can start
 describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
     beforeEach(() => {
         dictionaries.serveReadings(ZHUYIN_FILE_PATH, ZHUYIN_MAP);
+        dictionaries.serveWords('銀行');
     });
 
-    it('the tap falls in the longest word of the table: its start, length, surface '
+    it('the tap falls in the word the word list cuts the text into: its start, length, surface '
         + 'and the reading of each character, and no whole-word reading', async () => {
         const word = await makeReadingAidService('zh-Hant').findWordAtAsync('銀行', 0);
 
@@ -220,10 +221,19 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
         expect(dictionaries.fetchedPaths).toEqual([ZHUYIN_FILE_PATH]);
     });
 
-    it('a Chinese book builds no kuromoji dictionary', async () => {
-        await makeReadingAidService('zh-Hant').findWordAtAsync('銀行', 0);
+    it.each([
+        ['zh-Hant', '故事', 'dict/hant'],
+        ['zh-Hans', '说得好', 'dict/hans'],
+    ])('a %s book loads the word list of its script once, and no kana dictionary', async (language, sectionText, folder) => {
+        dictionaries.serveReadings(PINYIN_FILE_PATH, '行\txing2\n');
+        const readingAidService = makeReadingAidService(language);
+        readingAidService.reportBookScript(makeSection(sectionText));
 
-        expect(kuromoji.builder).not.toHaveBeenCalled();
+        await Promise.all([readingAidService.findWordAtAsync('銀行', 0), readingAidService.findWordAtAsync('銀行', 1)]);
+        await readingAidService.findWordAtAsync('銀行', 0);
+
+        expect(jest.mocked(kuromoji.builder).mock.calls).toEqual([[{ dicPath: folder }]]);
+        expect(countErrors()).toBe(0);
     });
 
     it('with the aid off, a lookup downloads only the table its book needs, never the other', async () => {
@@ -238,6 +248,22 @@ describe('ReadingAidService.findWordAtAsync: a Chinese word', () => {
 });
 
 describe('ReadingAidService.findWordAtAsync: a Chinese table that cannot be loaded', () => {
+    beforeEach(() => {
+        dictionaries.serveWords();
+    });
+
+    it('a word list that cannot be loaded: the tapped character alone with its reading, one error for two taps', async () => {
+        dictionaries.serveReadings(ZHUYIN_FILE_PATH, ZHUYIN_MAP);
+        dictionaries.failKuromoji();
+        const readingAidService = makeReadingAidService('zh-Hant');
+
+        await readingAidService.findWordAtAsync('銀行', 0);
+        const word = await readingAidService.findWordAtAsync('銀行', 1);
+
+        expect(word).toMatchObject({ words: [{ start: 1, text: '行' }], surface: '行', readingPerChar: ['ㄏㄤˊ'] });
+        expect(countErrors()).toBe(1);
+    });
+
     it('a table the server refuses: the tapped character alone, no reading, one error', async () => {
         const word = await makeReadingAidService('zh-Hant').findWordAtAsync('甲乙', 1);
 

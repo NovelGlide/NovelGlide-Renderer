@@ -26,8 +26,10 @@ packages into `dist/licenses/`, and `LICENSE` and this file into `dist/`.
 | doublearray | npm dependency of kuromoji, bundled | MIT | `node_modules/doublearray/LICENSE.txt` |
 | fflate | npm dependency of kuromoji, bundled | MIT | `node_modules/fflate/LICENSE` |
 
-The reading maps, the variant maps and the kuromoji dictionary are data files.
+The reading maps, the variant maps, the kuromoji dictionary and the Chinese word
+lists are data files.
 Anyone who redistributes one must keep its notice with it. The page reads the
-readings from files the host downloads, so the host credits their sources.
+readings and the word lists from files the host downloads, so the host credits
+their sources.
 The build and test tools in `devDependencies` are not part of the bundle and keep
 their own licences.

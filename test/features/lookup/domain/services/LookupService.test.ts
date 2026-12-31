@@ -58,6 +58,7 @@ import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/e
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
+import { ReadingAidInnerWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidInnerWordEntity';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
@@ -95,7 +96,7 @@ function buildJaWord(
     runs: ReadingAidWordEntity['runs'] = [],
 ): ReadingAidWordEntity {
     const word = new ReadingAidBookWordEntity(start, surface.slice(0, length), []);
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, [word], 0, surface, reading, [], runs, [], []);
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, [word], 0, surface, reading, [], runs, [], [], []);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -1470,6 +1471,7 @@ describe('LookupService: an English word', () => {
             runs: [],
             standardForms: [],
             interchangeForms: [],
+            innerWords: [],
         }));
     });
 
@@ -2182,12 +2184,54 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
         expect(listBoundaries(highlight)).toEqual(listBoundaries(cfiRange));
     });
 
-    /**
-     * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
-     * words of the tapped text node, and returns what draws the highlight.
-     */
-    async function tapInsideLongerWordAsync(): Promise<jest.Mock> {
-        findWord.mockResolvedValueOnce(new ReadingAidWordEntity(
+    it.each([
+        [{ innerWordIndex: 0 }, '寒送'],
+        [{ innerWordIndex: 1 }, '寒'],
+        // A longer word was found, so the whole tapped word is part of it.
+        [{ innerWordIndex: 1, wordsAfter: 1 }, '偸寒送暖'],
+        [{ innerWordIndex: null }, '偸寒送'],
+        [{ innerWordIndex: 9 }, '偸寒送'],
+        [{}, '偸寒送'],
+    ])('covers the shorter word the host found inside the tapped one: %p covers %s', async (extent, marked) => {
+        const add = await tapInsideLongerWordAsync(buildWordWithInnerWords());
+        expect((add.mock.lastCall![1] as Range).toString()).toBe('偸寒送');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: '偸寒送',
+            innerWords: [
+                { start: 1, text: '寒送', forms: ['寒宋'], readingPerChar: ['ㄏㄢˊ', 'ㄙㄨㄥˋ'], interchangeForms: [] },
+                { start: 1, text: '寒', forms: [], readingPerChar: ['ㄏㄢˊ'], interchangeForms: ['汗'] },
+            ],
+        }));
+
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: 'epubcfi(/6/4!/4/2/1:0)', isCompound: false, wordsBefore: 0, wordsAfter: 0, ...extent,
+        });
+
+        expect((add.mock.lastCall![1] as Range).toString()).toBe(marked);
+    });
+
+    /** 偸寒送 of 「偸寒送暖」, with two shorter words around 寒. */
+    function buildWordWithInnerWords(): ReadingAidWordEntity {
+        return new ReadingAidWordEntity(
+            ReadingAidLookupLanguageEnum.Zh,
+            [new ReadingAidBookWordEntity(0, '偸寒送', []), new ReadingAidBookWordEntity(3, '暖', [])],
+            0,
+            '偸寒送',
+            '',
+            [],
+            [],
+            [],
+            [],
+            [
+                new ReadingAidInnerWordEntity(1, '寒送', ['寒宋'], ['ㄏㄢˊ', 'ㄙㄨㄥˋ'], []),
+                new ReadingAidInnerWordEntity(1, '寒', [], ['ㄏㄢˊ'], ['汗']),
+            ],
+        );
+    }
+
+    /** 寒 and the words beside it. */
+    function buildWordAmongOthers(): ReadingAidWordEntity {
+        return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
             [
                 new ReadingAidBookWordEntity(0, '偸', ['偷']),
@@ -2202,7 +2246,18 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
             [],
             [],
             [],
-        ));
+            [],
+        );
+    }
+
+    /**
+     * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
+     * [word] in the tapped text node, and returns what draws the highlight.
+     */
+    async function tapInsideLongerWordAsync(
+        word: ReadingAidWordEntity = buildWordAmongOthers(),
+    ): Promise<jest.Mock> {
+        findWord.mockResolvedValueOnce(word);
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const doc = document.implementation.createHTMLDocument('test');
         const p = doc.createElement('p');

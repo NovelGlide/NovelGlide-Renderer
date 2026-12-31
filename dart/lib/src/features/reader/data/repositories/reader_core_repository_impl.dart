@@ -15,7 +15,9 @@ import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reade
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_notation_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_word_list_converter.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/domain/repositories/wide_content_repository.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -81,6 +83,11 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   /// on every `channelReady`.
   final Set<ReadingAidNotationEnum> _servedNotations =
       <ReadingAidNotationEnum>{};
+
+  /// The Chinese word lists the server has, told to the page on every
+  /// `channelReady`.
+  final Set<ReadingAidWordListEnum> _servedWordLists =
+      <ReadingAidWordListEnum>{};
 
   /// Whether the page is ready to receive messages: from its `channelReady`
   /// until it is loaded again.
@@ -187,6 +194,30 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     );
   }
 
+  @override
+  void setWordListFile({
+    required ReadingAidWordListEnum wordList,
+    required String filePath,
+  }) {
+    _serverRepository.setWordListFile(wordList, filePath);
+    _servedWordLists.add(wordList);
+    if (_isPageReady) {
+      _sendWordList(wordList);
+    }
+  }
+
+  /// Tells the page that the server has the Chinese [wordList].
+  void _sendWordList(ReadingAidWordListEnum wordList) {
+    _dataSource.send(
+      BridgeMessageDto(
+        route: 'setWordList',
+        data: <String, String>{
+          'script': const ReadingAidWordListConverter().toJson(wordList),
+        },
+      ),
+    );
+  }
+
   void _onRendererReady(void _) {
     _isPageReady = true;
 
@@ -215,6 +246,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     }
 
     _servedNotations.forEach(_sendReadingData);
+    _servedWordLists.forEach(_sendWordList);
 
     // Renderer's `communicationService` is up and connected → deliver the
     // initial book/page. Guaranteed to reach a live receiver, so the send can

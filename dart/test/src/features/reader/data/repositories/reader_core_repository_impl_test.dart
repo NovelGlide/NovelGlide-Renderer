@@ -11,6 +11,7 @@ import 'package:novel_glide_renderer/src/features/reader/data/repositories/reade
 import 'package:novel_glide_renderer/src/features/reader/domain/entities/reader_chapter_load_failure_cause_enum.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reader_render_failed_exception.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -630,6 +631,70 @@ void main() {
         );
 
         verify(() => mockDataSource.send(zhuyinReady)).called(1);
+      });
+    });
+
+    group('setWordListFile', () {
+      const BridgeMessageDto wordListReady = BridgeMessageDto(
+        route: 'setWordList',
+        data: <String, String>{'script': 'hant'},
+      );
+
+      setUp(() {
+        when(
+          () => mockServerRepository.start(any()),
+        ).thenAnswer((_) async => Uri.parse('http://localhost:8080'));
+        when(() => mockDataSource.send(any())).thenReturn(null);
+        when(
+          () => mockController.setNavigationDelegate(any()),
+        ).thenAnswer((_) async {});
+        stubLoadedPage();
+      });
+
+      Future<void> openBook(ReaderCoreRepositoryImpl repo) async {
+        await repo.initialize(
+          bookPath: 'book-1',
+          spreadMode: ColumnLayoutSpreadModeEnum.single,
+          formulaErrorText: '',
+          openFormulaLabel: '放大方程式',
+          openTableLabel: '放大表格',
+        );
+        mockDataSource.addMessage('channelReady');
+        await pumpEventQueue();
+      }
+
+      test('a list given before the page is ready is served at once and told '
+          'to the page when it is', () async {
+        final ReaderCoreRepositoryImpl repo = buildRepo()
+          ..setWordListFile(
+            wordList: ReadingAidWordListEnum.traditionalChinese,
+            filePath: '/words/hant.tar',
+          );
+        verify(
+          () => mockServerRepository.setWordListFile(
+            ReadingAidWordListEnum.traditionalChinese,
+            '/words/hant.tar',
+          ),
+        ).called(1);
+        verifyNever(() => mockDataSource.send(wordListReady));
+
+        await openBook(repo);
+
+        verify(() => mockDataSource.send(wordListReady)).called(1);
+      });
+
+      test('a list that arrives in an open book is told to the page at '
+          'once', () async {
+        final ReaderCoreRepositoryImpl repo = buildRepo();
+        await openBook(repo);
+        verifyNever(() => mockDataSource.send(wordListReady));
+
+        repo.setWordListFile(
+          wordList: ReadingAidWordListEnum.traditionalChinese,
+          filePath: '/words/hant.tar',
+        );
+
+        verify(() => mockDataSource.send(wordListReady)).called(1);
       });
     });
 

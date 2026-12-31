@@ -2559,6 +2559,7 @@ describe('ReadingAidService: a dictionary table that fails to load while drawing
         setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
         dictionaries.install();
         dictionaries.clearFiles();
+        dictionaries.serveWords('漢字');
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
             .mockImplementation(() => NaN);

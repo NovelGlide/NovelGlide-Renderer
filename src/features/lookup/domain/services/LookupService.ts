@@ -10,6 +10,7 @@ import type { LookupBlockTextEntity } from '../entities/LookupBlockTextEntity';
 import { LookupBookWordEntity } from '../entities/LookupBookWordEntity';
 import { LookupFoundWordEntity } from '../entities/LookupFoundWordEntity';
 import type { LookupHighlightExtentEntity } from '../entities/LookupHighlightExtentEntity';
+import { LookupInnerWordEntity } from '../entities/LookupInnerWordEntity';
 import { LookupMarkedWordEntity } from '../entities/LookupMarkedWordEntity';
 import { LookupTappedWordEntity } from '../entities/LookupTappedWordEntity';
 import { LookupWordLanguageEnum } from '../entities/LookupWordLanguageEnum';
@@ -57,8 +58,8 @@ const LOOKUP_MAX_PRESS_MS = 300;
  * with a word the reader saves. The content
  * DOM is never mutated — the `Range` only selects characters to compute the
  * CFI + rect (CFI-safety). No new network access: tokenization
- * is the reading aid's (kuromoji for Japanese, the reading map of the book's
- * script for Chinese word segmentation; `connect-src 'self'`) and the
+ * is the reading aid's (kuromoji for Japanese, the same with the word list of
+ * the book's script for Chinese; `connect-src 'self'`) and the
  * browser's own for English. A tap also sends the words beside the tapped one
  * (up to four on each side in English, seven in Chinese and Japanese), for the
  * host to find a phrase or a longer word in.
@@ -343,6 +344,13 @@ export class LookupService implements LookupTapListener {
             word.tappedIndex,
             word.standardForms,
             word.interchangeForms,
+            word.innerWords.map((each) => new LookupInnerWordEntity(
+                each.start,
+                each.text,
+                each.forms,
+                each.readingPerChar,
+                each.interchangeForms,
+            )),
         );
     }
 
@@ -396,6 +404,7 @@ export class LookupService implements LookupTapListener {
             sentence,
             word.standardForms,
             word.interchangeForms,
+            word.innerWords,
         );
     }
 
@@ -415,7 +424,8 @@ export class LookupService implements LookupTapListener {
 
     /**
      * The `setLookupHighlightExtent` route: cover the phrase, the longer word or
-     * the hyphenated word Flutter found, or the word alone when it found none.
+     * the hyphenated word Flutter found, the shorter word inside it when only that
+     * was found, or the word alone.
      * An extent for a word no longer marked (closed, or another tapped since) is
      * dropped.
      */
@@ -432,12 +442,25 @@ export class LookupService implements LookupTapListener {
         this._markedWord = marked;
     }
 
-    /** The range [extent] covers around the [marked] word, from its first word to its last. */
+    /**
+     * The range [extent] covers around the [marked] word, from its first word to
+     * its last; a longer word goes before an inner one, which is part of it.
+     */
     private _buildExtentRange(
         marked: LookupMarkedWordEntity,
         extent: LookupHighlightExtentEntity,
     ): Range {
         const { word } = marked;
+        const inner = extent.wordsBefore + extent.wordsAfter > 0
+            ? undefined
+            : word.innerWords[extent.innerWordIndex ?? -1];
+        if (inner !== undefined) {
+            return this._lookupDocumentRepository.buildBlockRange(
+                marked.doc,
+                marked.point,
+                new LookupTextSpanEntity(word.span.start + inner.start, inner.text.length),
+            );
+        }
         const spans = [
             ...word.words.slice(
                 Math.max(0, word.tappedIndex - extent.wordsBefore),

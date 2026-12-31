@@ -463,6 +463,7 @@ export class AppContainer {
                 c.readingAidDrawingRepository,
                 c.bookTextDocumentRepository,
                 c.readingAidLanguageResolver,
+                c.readingAidDictionaryRepository,
                 c.readingAidWordFinder,
                 c.readingAidZhuyinReadingFinder,
                 c.readingAidPinyinReadingFinder,
@@ -493,6 +494,7 @@ export class AppContainer {
                 c.foliateReaderRepository,
             )).singleton(),
             readingAidWordFinder: asFunction((c: AppCradle) => new ReadingAidWordFinder(
+                c.readingAidDictionaryRepository,
                 c.readingAidFuriganaAligner,
             )).singleton(),
             readingAidFuriganaFinder: asFunction((c: AppCradle) => new ReadingAidFuriganaFinder(

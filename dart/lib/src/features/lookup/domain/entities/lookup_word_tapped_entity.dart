@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:novel_glide_renderer/src/core/epub_cfi/domain/entities/epub_cfi_entity.dart';
 import 'package:novel_glide_renderer/src/core/ruby/domain/entities/ruby_run_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_book_word_entity.dart';
+import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_inner_word_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_rect_entity.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_sentence_entity.dart';
@@ -44,6 +45,7 @@ class LookupWordTappedEntity extends Equatable {
     this.sentence,
     this.standardForms = const <String>[],
     this.interchangeForms = const <String>[],
+    this.innerWords = const <LookupInnerWordEntity>[],
   });
 
   /// The resolved lookup surface (ja: dictionary form; zh: the word).
@@ -94,6 +96,11 @@ class LookupWordTappedEntity extends Equatable {
   /// meanings (鈔: 抄); empty when none.
   final List<String> interchangeForms;
 
+  /// The shorter words inside a Chinese [surface] that cover the tapped
+  /// character, longest first, for when the dictionary lacks [surface]; empty
+  /// when there are none.
+  final List<LookupInnerWordEntity> innerWords;
+
   @override
   List<Object?> get props => <Object?>[
     surface,
@@ -109,5 +116,6 @@ class LookupWordTappedEntity extends Equatable {
     sentence,
     standardForms,
     interchangeForms,
+    innerWords,
   ];
 }

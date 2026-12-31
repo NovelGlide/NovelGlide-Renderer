@@ -65,7 +65,8 @@ void main() {
       );
       repository
         ..setLookupHighlightExtent(cfi: cfi, wordsBefore: 1, wordsAfter: 2)
-        ..setLookupHighlightExtent(cfi: cfi, isCompound: true);
+        ..setLookupHighlightExtent(cfi: cfi, isCompound: true)
+        ..setLookupHighlightExtent(cfi: cfi, innerWordIndex: 0);
 
       verifyInOrder(<void Function()>[
         () => dataSource.send(
@@ -76,6 +77,7 @@ void main() {
               'wordsBefore': 1,
               'wordsAfter': 2,
               'isCompound': false,
+              'innerWordIndex': null,
             },
           ),
         ),
@@ -87,6 +89,19 @@ void main() {
               'wordsBefore': 0,
               'wordsAfter': 0,
               'isCompound': true,
+              'innerWordIndex': null,
+            },
+          ),
+        ),
+        () => dataSource.send(
+          const BridgeMessageDto(
+            route: 'setLookupHighlightExtent',
+            data: <String, dynamic>{
+              'cfi': 'epubcfi(/6/4!/4/2/1:0)',
+              'wordsBefore': 0,
+              'wordsAfter': 0,
+              'isCompound': false,
+              'innerWordIndex': 0,
             },
           ),
         ),
