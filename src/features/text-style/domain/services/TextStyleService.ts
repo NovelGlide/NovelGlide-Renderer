@@ -3,14 +3,24 @@ import type { FoliateReaderRepository } from '../../../../core/foliate/domain/re
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
+import { ReadingAidSpacingModeEnum } from '../../../reading-aid/domain/entities/ReadingAidSpacingModeEnum';
 import { TextStyleVariablesEntity } from '../entities/TextStyleVariablesEntity';
 
 /** The class every document's root takes while text is justified. */
 const JUSTIFIED_ROOT_CLASS = 'reader-justified';
 
+/** The class of a document the book writes readings in: all its lines get the room for them. */
+const RUBY_ROOT_CLASS = 'reader-ruby';
+
+/** The least multiple of the book's line height a reader may set. */
+const MIN_LINE_HEIGHT_SCALE = 0.7;
+
+/** The least where the lines keep room for readings: closer ones would run into them. */
+const MIN_LINE_HEIGHT_SCALE_WITH_READINGS = 1;
+
 /**
  * The reader's text style: Flutter's `setFontColor`, `setFontSize`,
- * `setLineHeight` and `setJustified` routes. It keeps the values and writes
+ * `setLineHeightScale` and `setJustified` routes. It keeps the values and writes
  * them where `book-content.sass` reads them: on the root of every loaded
  * document when one changes, and on a document when it loads. A font size or
  * line height being dragged is written on the section in view alone, and on the
@@ -19,8 +29,14 @@ const JUSTIFIED_ROOT_CLASS = 'reader-justified';
 export class TextStyleService {
     private _fontColor: string = 'unset';
     private _fontSize: number = 16;
-    private _lineHeight: number = 1.5;
+    private _lineHeightScale: number = 1;
     private _isJustified: boolean = false;
+
+    /** The documents the book writes readings in, told as each loads. */
+    private readonly _docsWithRuby = new WeakSet<Document>();
+
+    /** The least line height scale last told to Flutter; null before the first section in view. */
+    private _toldMinLineHeightScale: number | null = null;
 
     /**
      * Whether the last reflowed file in view painted a solid background of
@@ -42,7 +58,7 @@ export class TextStyleService {
     ) {
         this._textStyleHostRepository.listenFontColor(this._applyFontColor.bind(this));
         this._textStyleHostRepository.listenFontSize(this._applyFontSize.bind(this));
-        this._textStyleHostRepository.listenLineHeight(this._applyLineHeight.bind(this));
+        this._textStyleHostRepository.listenLineHeightScale(this._applyLineHeightScale.bind(this));
         this._textStyleHostRepository.listenJustified(this._applyJustified.bind(this));
     }
 
@@ -60,7 +76,13 @@ export class TextStyleService {
             return;
         }
         this._foliateReaderRepository.applyRootClass(doc, JUSTIFIED_ROOT_CLASS, this._isJustified);
+        const hasRubyReadings = this._textStyleDocumentRepository.hasRubyReadings(doc);
+        if (hasRubyReadings) {
+            this._docsWithRuby.add(doc);
+        }
+        this._foliateReaderRepository.applyRootClass(doc, RUBY_ROOT_CLASS, hasRubyReadings);
         this._textStyleDocumentRepository.writeRubyOffset(doc);
+        this._textStyleDocumentRepository.exposeBookLineHeights(doc);
         this._writeVariablesOnDocument(doc, this._chooseFontColor());
         this._alignRubyReadingsOnLoadAsync(doc)
             .catch((error: unknown) => console.error(error));
@@ -98,15 +120,42 @@ export class TextStyleService {
      * and lays nothing out. A turn into one of them before then has its own load
      * write them ({@link applyStyleToLoadedDocuments}). Then the readings the book
      * writes are aligned again in every document, as a new font size changes how
-     * far they stand: measured only once each document has its size.
+     * far they stand: measured only once each document has its size. Turning the
+     * reading aid on or off settles too, and changes the least line height.
      */
     handleLayoutSettled(): void {
         this.applyStyleToLoadedDocuments();
+        this.tellMinLineHeightScale();
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
                 this._textStyleDocumentRepository.alignRubyReadings(doc);
             }
         }
+    }
+
+    /**
+     * Tells Flutter how close the lines of the section in view may be set, when that
+     * isn't what it was told last. A page laid out as one has no lines to set, and
+     * changes nothing.
+     */
+    tellMinLineHeightScale(): void {
+        const doc = this._foliateReaderRepository.currentContentDoc;
+        if (doc === null || this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
+            return;
+        }
+        const minLineHeightScale = this._keepsReadingRoom(doc)
+            ? MIN_LINE_HEIGHT_SCALE_WITH_READINGS
+            : MIN_LINE_HEIGHT_SCALE;
+        if (minLineHeightScale !== this._toldMinLineHeightScale) {
+            this._toldMinLineHeightScale = minLineHeightScale;
+            this._textStyleHostRepository.sendMinLineHeightScale(minLineHeightScale);
+        }
+    }
+
+    /** Whether the lines of [doc] keep room for readings, the book's own or the reading aid's. */
+    private _keepsReadingRoom(doc: Document): boolean {
+        return this._docsWithRuby.has(doc)
+            || this._readingAidService.findSpacingModeForDoc(doc) !== ReadingAidSpacingModeEnum.Off;
     }
 
     private _applyFontColor(color: string): void {
@@ -142,18 +191,18 @@ export class TextStyleService {
         this._textStyleDocumentRepository.alignRubyReadings(doc);
     }
 
-    private _applyLineHeight(lineHeight: number): void {
-        if (lineHeight === this._lineHeight) {
+    private _applyLineHeightScale(lineHeightScale: number): void {
+        if (lineHeightScale === this._lineHeightScale) {
             return;
         }
-        this._lineHeight = lineHeight;
+        this._lineHeightScale = lineHeightScale;
         this._relayoutAfterDrag();
     }
 
     /**
      * Toggles full justification + automatic hyphenation. Stores
      * `_isJustified` FIRST (the single source of truth, alongside
-     * `_fontSize` / `_lineHeight`), then asks the bridge to toggle
+     * `_fontSize` / `_lineHeightScale`), then asks the bridge to toggle
      * the `reader-justified` class on every loaded doc. Docs that load
      * later re-read this state in `applyStyleOnLoad`. The rule in
      * `book-content.sass` only matches when the class is present, so
@@ -207,7 +256,7 @@ export class TextStyleService {
     private _writeVariablesOnDocument(doc: Document, fontColor: string): void {
         this._textStyleDocumentRepository.writeVariables(doc, new TextStyleVariablesEntity(
             this._fontSize,
-            this._lineHeight,
+            this._lineHeightScale,
             fontColor,
         ));
     }

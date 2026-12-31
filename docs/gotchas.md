@@ -433,3 +433,24 @@ entry, give a new one the next number, and delete entries for code that's gone.
     break. It wraps `scrollToAnchor` too, so an anchor on such a page lands on
     the last page left. A right-to-left section keeps foliate's count, because foliate places
     its pages from the section's end by that same count, in private code.
+52. **foliate leaves inline boxes out of WebKit's line boxes.** Its `columnize`
+    sets `-webkit-line-box-contain: block glyphs replaced` on a section's root
+    against clipped glyphs. WebKit then counts the line height of the block
+    and the ink of the glyphs, never the line height of an inline element: a
+    title sized on a `span` in its paragraph stood against the subtitle, with
+    0.08 of its own size between them instead of 0.40 (iOS 27.3). Chromium
+    doesn't know the property. `book-content.sass` gives `body` the initial
+    value, `block inline replaced`, and every element inherits it. Adding
+    `inline` next to `glyphs` doesn't bring a title's line height back. Lines
+    that hold a superscript or larger inline text are therefore about as wide
+    on iOS as on Android. WebKit also takes the half-leading of a `ruby`'s own
+    line height off the room of its reading, so on WebKit a `ruby` has a line
+    height of 1, in a `@supports` rule that Chromium skips.
+    foliate's value guards the first line of a page: without it iOS cuts the
+    accents off capitals there at line heights up to 1.2. Below 1.3 the root
+    has the class `reader-close-lines`, which brings foliate's value back
+    unless the document has readings, whose own minimum is larger. A title sized on an
+    inline element stands close to the next line again there. The class goes by
+    the body's line height, the book's times the reader's. A line in it that the
+    book sets to 1.2 or less can still lose the tops of its accents at the top of a horizontal page
+    (0.11em at 1.0, a trace at 1.2).

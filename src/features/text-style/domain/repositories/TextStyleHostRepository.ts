@@ -6,9 +6,15 @@ export interface TextStyleHostRepository {
     /** Hands [onFontSize] each size in CSS pixels `setFontSize` sends. */
     listenFontSize(onFontSize: (fontSize: number) => void): void;
 
-    /** Hands [onLineHeight] each line height `setLineHeight` sends. */
-    listenLineHeight(onLineHeight: (lineHeight: number) => void): void;
+    /**
+     * Hands [onLineHeightScale] each multiple of the book's line height
+     * `setLineHeightScale` sends.
+     */
+    listenLineHeightScale(onLineHeightScale: (lineHeightScale: number) => void): void;
 
     /** Hands [onJustified] each `setJustified` switch. */
     listenJustified(onJustified: (isJustified: boolean) => void): void;
+
+    /** Tells Flutter the least [minLineHeightScale] that changes the section in view. */
+    sendMinLineHeightScale(minLineHeightScale: number): void;
 }
