@@ -201,6 +201,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * new observer reports the size it starts with, and that is not a change.
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
+    /** The window's last change of size. */
+    private _latestWindowResize: Event | null = null;
 
     /**
      * What the page last shown holds. foliate's own `lastLocation` also takes
@@ -857,16 +859,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     public relayoutDocument(doc: Document): void {
         this._documentViews.get(doc)!.renderer.render();
-    }
-
-    /**
-     * Starts the layout settle timer for every new window size, the ones
-     * `#container` keeps its size through included (its width is capped, and
-     * the page only moves then): the listener is told the size the page is laid
-     * out for, and the host waits for the size it has.
-     */
-    private _onWindowResize(): void {
-        this.startLayoutSettleTimer();
     }
 
     /**
@@ -1612,6 +1604,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             return null;
         }
         this._preloadedPageWaitEnd = null;
+        const latestResize = this._latestWindowResize;
         await this._pageMoveMutex.lockAsync();
         try {
             await this._foliatePreloadDataSource.raisePreloadedPageAsync(pageOffset);
@@ -1619,6 +1612,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             if (this._foliatePreloadDataSource.raisedView === null) {
                 this._pageMoveMutex.release();
             }
+        }
+        if (this._latestWindowResize !== latestResize) {
+            await this.hidePreloadedPageAsync();
         }
         const view = this._foliatePreloadDataSource.raisedView;
         return view === null ? null : this._buildPreloadedPage(view);
@@ -1635,6 +1631,27 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // voice still turns the pages.
         this._pageMoveMutex.release();
         await hidden;
+    }
+
+    /**
+     * Puts a raised page away and starts the layout settle timer, for every
+     * new window size. `#container` won't do for either: its width is capped,
+     * so a wide window can change size without it.
+     *
+     * The host's cover over a raised page has the old size, and the host drops
+     * it at once when the size changes, so the page can't wait for the host to
+     * put it away. The event comes before the browser paints, so the raised
+     * page is never drawn at the new size.
+     *
+     * The timer's listener is told the size the page is laid out for, and the
+     * host waits for the size it has.
+     */
+    private _onWindowResize(event: Event): void {
+        this._latestWindowResize = event;
+        this.hidePreloadedPageAsync().catch((err: unknown) => {
+            console.error('[PagePreload] putting it away failed:', err);
+        });
+        this.startLayoutSettleTimer();
     }
 
     stopPreloadedPageWait(): void {

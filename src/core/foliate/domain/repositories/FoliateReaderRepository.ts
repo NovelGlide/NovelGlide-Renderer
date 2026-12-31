@@ -207,11 +207,13 @@ export interface FoliateReaderRepository {
     /**
      * Raises the page [pageOffset] pages on from the one in view (negative:
      * back) over it, for the host to photograph, and holds every page move
-     * until {@link hidePreloadedPageAsync}. The page in view does not move, and
-     * no listener is told of anything.
+     * until {@link hidePreloadedPageAsync}, or until the window changes size,
+     * which puts it away too. The page in view does not move, and no listener
+     * is told of anything.
      *
      * Null, with nothing raised, when there is no such page laid out, or once a
      * page move is asked for: where it lands is another page's neighbourhood.
+     * Null as well when the window changes size meanwhile.
      */
     showPreloadedPageAsync(pageOffset: number): Promise<FoliatePreloadedPageEntity | null>;
 

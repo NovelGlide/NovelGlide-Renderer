@@ -20,6 +20,16 @@ export class ReadingAidDrawingRepositoryImpl implements ReadingAidDrawingReposit
         return this._readingAidZhuyinDrawDataSource.drawReading(rects, options);
     }
 
+    drawBeforeNextPaint(draw: () => void): void {
+        requestAnimationFrame(() => draw());
+    }
+
+    recolorReading(drawing: SVGElement, color: string): void {
+        for (const text of drawing.children) {
+            text.setAttribute('fill', color);
+        }
+    }
+
     findAboveReadingBoxesOf(groups: readonly SVGElement[]): DOMRect[] {
         return this._readingAidAboveDrawDataSource.findAboveReadingBoxesOf(groups);
     }

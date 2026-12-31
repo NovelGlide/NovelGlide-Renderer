@@ -19,10 +19,10 @@ import type { TextMarkDrawingRepository } from '../repositories/TextMarkDrawingR
  * Inbound (Flutter → renderer):
  * - `setPageColor` (a CSS colour): the page colour Flutter paints behind the
  *   transparent WebView, written as `--reader-page-color` on the outer page's
- *   root and on the root of each loaded section document. A mark that
- *   inverts what is under it needs the page colour inside the WebView: a
- *   blend there never reaches what Flutter paints. Only
- *   the frame of a document a mark is drawn in reads the outer root's
+ *   root and on the root of each section document a mark is drawn in or a
+ *   page change finds loaded. A mark that inverts what is under it needs the
+ *   page colour inside the WebView: a blend there never reaches what Flutter
+ *   paints. Only the frame of a document a mark is drawn in reads the outer root's
  *   variable (`TextMarkDrawingRepository`), so the WebView stays transparent elsewhere
  *   and a theme change leaves no seam there. The solid colour behind the
  *   marked text is chosen from the section document's own: a frame's document
@@ -68,7 +68,10 @@ export class TextMarkService {
     /**
      * Takes [color] as the page colour. The frame of a marked document reads
      * the variable, but the solid colour behind the marked text is chosen when
-     * it's drawn, so every layer is drawn again.
+     * it's drawn, so every layer is drawn again, which writes the colour on the
+     * documents that have one. The others get it when a mark is drawn in them:
+     * a theme change fades, so a colour comes on every frame, and writing it on
+     * a root recalculates the styles of the whole chapter.
      */
     private _applyPageColor(color: string): void {
         // Flutter sends the theme again on every window size change.
@@ -77,9 +80,6 @@ export class TextMarkService {
         }
         this._pageColor = color;
         this._textMarkDrawingRepository.writePageColorOnPage(color);
-        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
-            this._writePageColorOnDocument(doc);
-        }
         this.redrawLayers();
     }
 

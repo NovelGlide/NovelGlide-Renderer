@@ -162,12 +162,12 @@ describe('the reader — behaviour the other suites leave unpinned', () => {
             expect(define).not.toHaveBeenCalled();
         });
 
-        it('has the page colour the theme sets already: setting "unset" redraws nothing', () => {
-            const redraw = jest.spyOn(ReadingAidService.prototype, 'redrawReadings');
+        it('has the page colour the theme sets already: setting "unset" recolours nothing', () => {
+            const recolor = jest.spyOn(ReadingAidService.prototype, 'recolorReadings');
 
             flutter.sendSetFontColor('unset');
 
-            expect(redraw).not.toHaveBeenCalled();
+            expect(recolor).not.toHaveBeenCalled();
         });
 
         it('writes the text colour "unset" on a section loaded before Flutter set one', async () => {

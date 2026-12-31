@@ -1,6 +1,6 @@
 /**
  * Unit tests for `ReadingAidDocumentRepositoryImpl`: the style and language of a
- * text (`readTextStyle`), the box of a character alone in a justified line
+ * text (`readTextStyle`), the colours of many (`readTextColors`), the box of a character alone in a justified line
  * (`measureGlyphBox`), and where a character has the middle of its strokes in
  * the font its text is laid out in (`measureGlyphMiddle`).
  *
@@ -505,5 +505,36 @@ describe('findRoomBeside', () => {
         document.documentElement.style.display = '';
         document.body.style.display = '';
         document.body.innerHTML = '';
+    });
+});
+
+describe('ReadingAidDocumentRepositoryImpl.readTextColors', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+        jest.restoreAllMocks();
+    });
+
+    it('gives each text its own colour, in order, reading the style of one element once', () => {
+        document.body.innerHTML = '<p style="color: rgb(1, 2, 3)">山<br>川</p><p style="color: rgb(4, 5, 6)">海</p>';
+        const [first, second] = document.querySelectorAll('p');
+        const nodes = [first.firstChild, second.firstChild, first.lastChild] as Text[];
+        const getComputedStyle = jest.spyOn(window, 'getComputedStyle');
+
+        expect(new ReadingAidDocumentRepositoryImpl().readTextColors(nodes))
+            .toEqual(['rgb(1, 2, 3)', 'rgb(4, 5, 6)', 'rgb(1, 2, 3)']);
+        expect(getComputedStyle).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives none for a text that is in no element', () => {
+        expect(new ReadingAidDocumentRepositoryImpl().readTextColors([document.createTextNode('山')]))
+            .toEqual([undefined]);
+    });
+
+    it('gives none for a text in a document with no window', () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.body.textContent = '山';
+
+        expect(new ReadingAidDocumentRepositoryImpl().readTextColors([doc.body.firstChild as Text]))
+            .toEqual([undefined]);
     });
 });

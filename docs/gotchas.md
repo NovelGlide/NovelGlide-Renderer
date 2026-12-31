@@ -22,6 +22,11 @@ entry, give a new one the next number, and delete entries for code that's gone.
    uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
    WebKit then drops `#top`'s grid template (no margins, a background 98 px wide,
    a column of the wrong height). Chromium does the same.
+   In vertical text foliate would stack two columns one above the other on a
+   tall screen. Vertical text always takes one: `FoliatePreloadDataSource` puts
+   a rule on `#top.vertical` in each paginator's shadow root, so a book that
+   mixes both keeps the asked count in its horizontal files. A fixed-layout file
+   has no paginator, and its spreads are not affected.
 10. **A page turn across sections fires `relocate` twice** (the old chapter's
     trailing page, then the new one). Run once-per-navigation side effects
     after the navigation `await`, never inside the `relocate` handler.
@@ -135,8 +140,8 @@ entry, give a new one the next number, and delete entries for code that's gone.
     `LookupService` samples "popover open" at `pointerdown` and sends
     `onLookupDismissRequested` instead of looking up.
 37. **A whole-book search always ends in a message**: `setSearchResultList`
-    or `searchFailed`. `FoliateBookEntryDataSource` aborts requests after 30 s with an
-    `AbortController` (`AbortSignal.timeout` needs iOS 16).
+    or `searchFailed`, unless a newer search or `clearSearch` ended it first.
+    `FoliateBookEntryDataSource` aborts requests after 30 s with an `AbortController` (`AbortSignal.timeout` needs iOS 16).
 38. **iOS text autosizing inflates the font**; `book-content.sass` sets
     `-webkit-text-size-adjust: 100% !important` on `html`.
 39. **The read text depends on the layout, as a screen reader's does.**
@@ -402,7 +407,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     covers the page in view meanwhile, so there is no picture while text is
     selected, and the wait for the second layout ends once text is selected or
     the page in view is laid out again. A fixed-layout book has no second
-    layout, so only the pages one spread away can be shown.
+    layout, so only the pages one spread away can be shown. When the window
+    changes size the renderer puts the raised page away itself, before the
+    next paint: the host's cover has the old size, so the host drops it at
+    once, and the raised page would show.
 49. **iOS draws its tap highlight over the WebView, not in the page.** The grey
     on a tapped link is a native view at a fixed place, which fades out after
     the tap. A link jump is faster, so the grey stayed over the page jumped to,

@@ -803,7 +803,7 @@ describe('TextMarkService', () => {
             expect(countOverlayerChanges(content)).toBe(0);
         });
 
-        it('a new page colour is written on the root of each loaded section document too, '
+        it('a new page colour is written on the root of each section document a mark is drawn in too, '
             + 'and the marks are drawn again after that, as the colour behind them is chosen from it', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const preloaded = createOverlayerContent(SECTION_INDEX);
@@ -865,8 +865,8 @@ describe('TextMarkService', () => {
             document.documentElement.style.removeProperty(PAGE_COLOUR_VARIABLE);
         });
 
-        it('writes the colour on the outer page\'s root and on the root of every loaded section '
-            + 'document, and never on a frame no mark is drawn in', () => {
+        it('writes the colour on the outer page\'s root, and on no section document or frame no '
+            + 'mark is drawn in', () => {
             const active = createOverlayerContent(SECTION_INDEX);
             const preloaded = createOverlayerContent(OTHER_SECTION_INDEX);
             buildTextMarkService(new FakeTextMarkReader([active, preloaded]));
@@ -874,8 +874,7 @@ describe('TextMarkService', () => {
             pushPageColour(DARK_PAGE_COLOUR);
 
             expect(readPageColour()).toBe(DARK_PAGE_COLOUR);
-            expect([active, preloaded].map((content) => readDocumentPageColour(content.doc)))
-                .toEqual([DARK_PAGE_COLOUR, DARK_PAGE_COLOUR]);
+            expect([active, preloaded].map((content) => readDocumentPageColour(content.doc))).toEqual(['', '']);
             expect([active, preloaded].map((content) => readFrameBackground(content.doc))).toEqual(['', '']);
         });
 
@@ -982,7 +981,8 @@ describe('TextMarkService', () => {
         it('the same colour sent twice is not written on a section document again: the second leaves '
             + 'its root as it is', () => {
             const content = createOverlayerContent(SECTION_INDEX);
-            buildTextMarkService(new FakeTextMarkReader([content]));
+            const service = buildTextMarkService(new FakeTextMarkReader([content]));
+            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
             pushPageColour(LIGHT_PAGE_COLOUR);
             const writtenFirst = readDocumentPageColour(content.doc);
             // Stands in for anything that set the root since: a second write

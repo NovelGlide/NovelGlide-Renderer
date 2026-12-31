@@ -104,6 +104,21 @@ export class ReadingAidDocumentRepositoryImpl implements ReadingAidDocumentRepos
         return Infinity;
     }
 
+    readTextColors(nodes: readonly Text[]): (string | undefined)[] {
+        const colorMap = new Map<Element, string | undefined>();
+        return nodes.map((node) => {
+            const parent = node.parentElement;
+            if (parent === null) {
+                return undefined;
+            }
+            if (!colorMap.has(parent)) {
+                const style = node.ownerDocument.defaultView?.getComputedStyle(parent);
+                colorMap.set(parent, style?.color);
+            }
+            return colorMap.get(parent);
+        });
+    }
+
     readTextStyle(node: Text): ReadingAidTextStyleEntity {
         const parent = node.parentElement;
         const style = parent
