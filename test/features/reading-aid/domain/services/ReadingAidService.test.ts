@@ -364,11 +364,11 @@ describe('ReadingAidService', () => {
             + '(state-transition: hanyuPinyin → taiwanZhuyin; '
             + 'mutation pin A: removing _pageKeyByDoc = new WeakMap() reset '
             + 'blocks re-annotation of the active doc already visited; '
-            + 'mutation pin B: removing getAllLoadedContents from _clearAll '
+            + 'mutation pin B: removing getAllLoadedContents from _clearReadings '
             + 'leaves preloaded slot B eviction-skipped (stale overlays stay); '
             + 'jsdom limit: getClientRects() always empty so _drawToken bails '
             + 'before overlayer.add — pin on getAllLoadedContents call count '
-            + 'growth, which directly witnesses _clearAll ran across all slots)', async () => {
+            + 'growth, which shows that the change went over all slots)', async () => {
             // Two independent loaded slots (active + preloaded sibling).
             const docA = document.implementation.createHTMLDocument('active');
             docA.body.appendChild(docA.createTextNode('漢字'));
@@ -405,11 +405,10 @@ describe('ReadingAidService', () => {
 
             const getAllAfter = (foliateReaderRepository.getAllLoadedContents as jest.Mock).mock.calls.length;
 
-            // _clearAll called getAllLoadedContents at least once more, proving the
-            // eviction pass ran across all slots (not just the active slot).
+            // The change went over all loaded slots again, not just the active one.
             // Mutation pin A: without _pageKeyByDoc reset, the active doc's page key
             // would still match and _drawVisible would short-circuit.
-            // Mutation pin B: without getAllLoadedContents in _clearAll, slot B would
+            // Mutation pin B: without getAllLoadedContents in _clearReadings, slot B would
             // retain stale overlays after a toggle/style change.
             expect(getAllAfter).toBeGreaterThan(getAllBefore);
         });
@@ -418,7 +417,7 @@ describe('ReadingAidService', () => {
             + 'slots and the service redraws nothing by itself afterwards — '
             + 'the redraw is the bridge\'s, at the settle point '
             + '(state-transition: unsuspended → suspended; mutation pin: '
-            + '_clearAll must use getAllLoadedContents so preloaded slot '
+            + '_clearReadings must use getAllLoadedContents so preloaded slot '
             + 'overlays are evicted; a timer of the service\'s own would grow '
             + 'the getContents count with no bridge call)', async () => {
             jest.useFakeTimers();
@@ -3206,13 +3205,28 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
     describe('a section in vertical writing (直書)', () => {
         const sheet: FakeSheet = { vertical: new FakeStyle({ writingMode: 'vertical-rl' }) };
 
+        /** The service, the overlayer it draws on and the section loaded beside it, of the last [drawSection]. */
+        let service: ReadingAidService;
+        let overlayer: SpyOverlayer;
+        let preloaded: FakeLoadedContent<unknown>;
+
+        function findRoom(content: FakeLoadedContent<unknown>): string {
+            return content.doc.documentElement.style.getPropertyValue('padding-block-start');
+        }
+
         async function drawSection(isVertical: boolean): Promise<FakeLoadedContent<unknown>> {
             const section = layOut('<p>漢</p>', sheet);
             if (isVertical) {
                 section.doc.body.classList.add('vertical');
             }
-            const content = new FakeLoadedContent<unknown>(section.doc, 0, makeMockOverlayer());
-            buildReadingAidServiceOver(buildReaderRepositoryOver([content]));
+            overlayer = makeMockOverlayer();
+            const content = new FakeLoadedContent<unknown>(section.doc, 0, overlayer);
+            preloaded = new FakeLoadedContent<unknown>(
+                document.implementation.createHTMLDocument('preloaded'), 1, makeMockOverlayer(),
+            );
+            const foliateReaderRepository = buildReaderRepositoryOver([content]);
+            foliateReaderRepository.getAllLoadedContents = jest.fn().mockReturnValue([content, preloaded]);
+            service = buildReadingAidServiceOver(foliateReaderRepository);
             setReadingAid(new DartReadingAid({ enabled: true }));
             await settle();
             return content;
@@ -3249,6 +3263,49 @@ describe('ReadingAidService: the draw of one page, case by case', () => {
             setReadingAid(new DartReadingAid({ enabled: false }));
 
             expect(style.getPropertyValue('padding-block-start')).toBe('');
+        });
+
+        it('a live restyle drops the readings and keeps the room in every loaded section', async () => {
+            const content = await drawSection(true);
+            // A page of it was photographed, which took the room there.
+            preloaded.doc.documentElement.style.setProperty('padding-block-start', '0.6em', 'important');
+            overlayer.add.mockClear();
+
+            service.handleBaseStyleChanging();
+
+            expect(overlayer.remove).toHaveBeenCalled();
+            expect(findRoom(content)).toBe('0.6em');
+            expect(findRoom(preloaded)).toBe('0.6em');
+
+            service.handleLayoutSettled();
+            await settle();
+
+            expect(overlayer.add).toHaveBeenCalled();
+            expect(findRoom(content)).toBe('0.6em');
+        });
+
+        it('turning the aid off during a live restyle gives the room back in every loaded section', async () => {
+            const content = await drawSection(true);
+            preloaded.doc.documentElement.style.setProperty('padding-block-start', '0.6em', 'important');
+
+            service.handleBaseStyleChanging();
+            setReadingAid(new DartReadingAid({ enabled: false }));
+
+            expect(findRoom(content)).toBe('');
+            expect(findRoom(preloaded)).toBe('');
+        });
+
+        it('a live restyle gives the room back once the reading table failed to load', async () => {
+            const loadTableAsync = jest.spyOn(ReadingAidZhReadingFinder.prototype, 'loadTableAsync')
+                .mockRejectedValue(new Error('load failed'));
+            const content = await drawSection(true);
+            loadTableAsync.mockRestore();
+
+            service.handleBaseStyleChanging();
+            service.handleLayoutSettled();
+            await settle();
+
+            expect(findRoom(content)).toBe('');
         });
 
         it('a horizontal section reserves no room at the block start', async () => {

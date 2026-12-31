@@ -134,6 +134,9 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   ranges, or a cleared layer, start from an empty record. Painting again
   replaces what was there (one overlayer drawing per key), so a repaint is
   safe.
+- A host may keep pictures of the pages, so it is told when the marks on them
+  change (`pageMarksRepainted`). Read-aloud says which pages changed, because
+  its mark moves at every sentence; no payload means any page may have.
 - Every rule for the book's own documents lives in `src/sass/book-content.sass`,
   but for a pressed link's, which are in `book-link.sass` (gotcha #49);
   no code builds a rule. `TextStyleBookCssDataSource` adds one variable to the book's

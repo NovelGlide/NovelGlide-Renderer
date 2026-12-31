@@ -62,6 +62,7 @@ export 'package:novel_glide_renderer/src/features/reading_position/domain/entiti
 export 'package:novel_glide_renderer/src/features/reading_position/domain/repositories/reading_position_repository.dart';
 export 'package:novel_glide_renderer/src/features/search/domain/entities/search_result_entity.dart';
 export 'package:novel_glide_renderer/src/features/search/domain/repositories/search_repository.dart';
+export 'package:novel_glide_renderer/src/features/text_mark/domain/entities/text_mark_repainted_pages_entity.dart';
 export 'package:novel_glide_renderer/src/features/text_mark/domain/repositories/text_mark_repository.dart';
 export 'package:novel_glide_renderer/src/features/text_style/domain/repositories/text_style_repository.dart';
 export 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_entity.dart';

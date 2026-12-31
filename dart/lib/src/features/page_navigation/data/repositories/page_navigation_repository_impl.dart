@@ -44,6 +44,13 @@ class PageNavigationRepositoryImpl implements PageNavigationRepository {
   }
 
   @override
+  void setPageTurning({required bool isTurning}) {
+    _dataSource.send(
+      BridgeMessageDto(route: isTurning ? 'pageTurnStarted' : 'pageTurnEnded'),
+    );
+  }
+
+  @override
   Stream<void> get onNavigationFailed =>
       _dataSource.watchSignal('navigationFailed');
 

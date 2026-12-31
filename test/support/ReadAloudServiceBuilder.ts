@@ -42,7 +42,7 @@ export function buildTextMarkServiceOver(
 /**
  * A `ReadAloudService` built the way the container builds it, with every
  * part handed in positionally, over a `FakeTextMarkService` and a new
- * `BookTextDocumentRepositoryImpl`. It registers its 8 routes when built.
+ * `BookTextDocumentRepositoryImpl`. It registers its 10 routes when built.
  */
 export function buildReadAloudService(
     flutterChannelDataSource: FlutterChannelDataSource,
