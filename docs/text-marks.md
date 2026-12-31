@@ -91,7 +91,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
 - Each box of the negative reaches 3 px past its text on every side, a margin
   round the glyphs; a box too slim to hold a character is dropped before it
   reaches out, or it would invert a band of empty page. Reaching out must not
-  invert a ruby reading or a picture beside the text (`BookTextBlockDataSource.isPicture`;
+  invert a ruby reading (each cut out one em thick, as its font's box reaches over its
+  characters) or a picture beside the text (`BookTextBlockDataSource.isPicture`;
   an `svg`'s own text is a part of its picture, `isUnderSvg`, and is not
   drawn), so their boxes are cut out of each box
   (`BookTextViewportRectEntity.splitAroundInRows`, or `splitAroundInColumns` in a
@@ -132,7 +133,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   safe.
 - Every rule for the book's own documents lives in `src/sass/book-content.sass`,
   but for a pressed link's, which are in `book-link.sass` (gotcha #49);
-  no code builds a rule. `main.sass` styles only the outer page and cannot
+  no code builds a rule. `TextStyleBookCssDataSource` adds one variable to the book's
+  own rules ("Line height" below). `main.sass` styles only the outer page and cannot
   reach the section iframes, so webpack hands both files over as CSS text
   (`asset/source`, kept out of `main.css`). Their text never changes:
   `FoliateReaderRepositoryImpl` hands it to foliate once, through
@@ -140,9 +142,10 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   later. What changes is a variable on each document's root, as an inline
   style, with no fallback in the rules: `TextStyleService` writes (through
   `TextStyleDocumentRepository`)
-  `--reader-font-size` (e.g. `21px`), `--reader-line-height` (e.g. `1.9`),
-  and `--reader-font-color`, with the class `reader-close-lines` for a line
-  height below 1.3 (gotcha #52), on every loaded
+  `--reader-font-size` (e.g. `21px`), `--reader-font-scale` (that size
+  over the one the book gives its body), `--reader-line-scale` (e.g. `1.2`),
+  and `--reader-font-color`, with the class `reader-close-lines` where that makes the
+  body's line height less than 1.3 (gotcha #52), on every loaded
   document when one changes and on a document when it loads, before its
   first layout, `--reader-ruby-offset` once, when the document loads, and
   `--reader-ruby-shift` once it is laid out, when its fonts are in and when a new
@@ -152,14 +155,40 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   font colour is `inherit` while the section in view paints a solid
   background of its own and no image, judged again on each change and each
   load in view.
+  An element on the page with an opaque background of its own keeps the colour
+  the book gives its `body` (attribute `data-reader-book-color`,
+  `--reader-book-font-color`), both written once, when the document loads; one
+  the book gives another colour is left alone, and so is a coloured link in it.
+- Line height: the reader sets a multiple of the book's own line height (1 is the
+  book's), so a rule has to read what the book set. When a document loads,
+  `TextStyleBookCssDataSource.exposeLineHeights` repeats each `line-height` of the book's
+  stylesheets and `style` attributes in the same rule as `--reader-book-line-height`,
+  in em, so it reaches the elements the book's rule does. Each element inside takes that
+  em by its own size, as it does a bare number, also where the book wrote `em` or `%`,
+  which CSS would hand down as a length. One in px goes by the font size of its rule; where
+  the rule has none, it grows with the reader's font size over the one the book gives its
+  body, which `readBookSizes` reads once with the reader's stylesheet out of force. A book
+  that sets none has 1.5, and so does an element whose line height is a variable of the
+  book's own. `book-content.sass` multiplies it on `body`, every element in it and their
+  `::before` and `::after`. A book's own rule for a `::first-letter` or `::first-line` gets
+  the multiple in itself, or a drop cap would inherit its paragraph's length: a rule of ours
+  for every `::first-letter` would split the text of every paragraph. In a document
+  with readings the book's counts as at least the room they need, and a multiple below
+  1 as 1, so there the slider starts at 1: `TextStyleService` sends the host the least
+  one that does anything (`setMinLineHeightScale`, 0.7 or 1) when it changes with the
+  section in view or with the reading aid. A `sup` or `sub` there has no line height of its
+  own (`--reader-reading-room`), or it would make its line higher than the others.
 - In vertical text a highlight's underline and squiggly line run on the right
   edge of the characters, where the readings are, so the readings stand
   `SHARED_VERTICAL_LINE_ROOM` further out: the kana the reading aid draws
   (`ReadingAidAboveDrawDataSource.drawReading`) and the book's own `rt`
-  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), which gets as
-  much room on both sides (root class `reader-ruby-offset`; while the reading aid is
-  on, every line is widened by one offset instead, and an `rt` takes no room of its
-  own). Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the
+  (`--reader-ruby-offset`, 0 in horizontal text and in Chinese), whose
+  root class is `reader-ruby-offset`. Neither takes room of its own: in a document with
+  readings, drawn (`reader-reading-aid`) or the book's (`reader-ruby`), every line is at
+  least twice its characters high (more where the book or the reader sets more), and one offset more in vertical text, so all lines
+  stand the same distance apart. In vertical text the readings of a page's first line
+  would then reach past the page's edge, so the text moves back by half the offset;
+  while the reading aid is on, `ReadingAidService` insets the page instead. Where the book sets emphasis marks (`text-emphasis`, 傍点) on that side, the
   aid's kana stands outside them, 0.5em off the characters, as it does over
   horizontal text. The aid's kana is
   0.5em in vertical text, as the book's `rt` is, and 0.55em in horizontal text. In a column each kana is held to 1em of its own
@@ -168,15 +197,19 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   characters, and the boxes are thicker than the characters by an amount that depends
   on the font and its size (on iOS 1.6 px at 16 px, 0.7 px at 28 px), so
   `TextStyleDocumentRepositoryImpl.alignRubyReadings` measures one laid-out `rt` and
-  moves them all by the offset less that (`--reader-ruby-shift`). One amount serves the
-  whole document: an `rt` in a heading, whose size differs, can be off by a fraction of a px. The `rt` is moved by its
-  padding: both engines move its text by it and widen the line on that side. WebKit
+  moves them all by the offset less that (`--reader-ruby-shift`). What the boxes add is
+  written in em of the `rt`, so a heading's readings move by more than the text's. iOS's
+  Japanese font isn't quite proportional, and there a heading's can be off by 1 to 2 px. The `rt` is moved by its
+  padding: both engines move its text by it. WebKit
   keeps every `rt` at `position: static`, and Chromium leaves a transform on one out,
-  so neither of those moves it in both. While the aid is off, the `ruby` itself has a line height
-  of 1 there: WebKit takes the space a larger one leaves beside the characters off the
+  so neither of those moves it in both. On WebKit the `ruby` itself has a line height
+  of 1, and its `rt` a negative margin that keeps it from widening the line: WebKit takes the space a larger one leaves beside the characters off the
   `rt`'s room, and the reading ran into the line before. Measure both engines, and iOS itself, by the
   ink on a screenshot. In Chinese the line runs on the
-  left edge, so pinyin and the book's `rt` keep to the characters. Both count from the
+  left edge, so pinyin and the book's `rt` keep to the characters, as they do in
+  horizontal text. The `rt` is moved there too, with an offset of 0 (in horizontal text
+  only on WebKit: Chromium sets it close by itself, and any padding or margin moves it out): in iOS's Chinese
+  font the boxes add 5 px at 18 px, and the readings of a page's first line were cut off. Both count from the
   characters' edge, half a font size from the middle of their box, never from
   the box's own edge: a box is about 1em thick in some fonts and 1.45em in
   others. The line leaves out the book's own readings

@@ -78,7 +78,7 @@ const EXPECTED_REGISTRATIONS: readonly string[] = [
 
 const ALL_ROUTES: readonly string[] = [
     'main', 'prevPage', 'nextPage', 'goto',
-    'setFontColor', 'setFontSize', 'setLineHeight', 'setJustified',
+    'setFontColor', 'setFontSize', 'setLineHeightScale', 'setJustified',
     'setSpreadMode', 'setMaxInlineSize',
     'setPageColor', 'setReadingAid', 'setReadingData',
     'readAloudHighlight', 'readAloudClearHighlight',

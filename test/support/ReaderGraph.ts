@@ -7,6 +7,7 @@ import { FormulaRenderingRepositoryImpl } from '@src/features/formula/data/repos
 import { FormulaService } from '@src/features/formula/domain/services/FormulaService';
 import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '@src/features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { TextStyleBookCssDataSource } from '@src/features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '@src/features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 import { FootnoteNoteRepositoryImpl } from '@src/features/footnote/data/repositories/FootnoteNoteRepositoryImpl';
 import { LookupHostRepositoryImpl } from '@src/features/lookup/data/repositories/LookupHostRepositoryImpl';
@@ -165,7 +166,7 @@ export class ReaderGraph {
         const { bookOpenService } = this;
         this.readingPositionService = new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { readingPositionService } = this;
-        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService);
+        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService);
         const { textStyleService } = this;
         this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
 

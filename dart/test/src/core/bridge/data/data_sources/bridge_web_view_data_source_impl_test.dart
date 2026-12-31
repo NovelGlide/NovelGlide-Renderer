@@ -490,12 +490,12 @@ void main() {
 
       dataSource.send(const BridgeMessageDto(route: 'setFontSize', data: 16));
       dataSource.send(
-        const BridgeMessageDto(route: 'setLineHeight', data: 1.5),
+        const BridgeMessageDto(route: 'setLineHeightScale', data: 1.5),
       );
 
       expect(runJavaScriptCalls, <String>[
         'window.communicationService.receive("setFontSize", 16)',
-        'window.communicationService.receive("setLineHeight", 1.5)',
+        'window.communicationService.receive("setLineHeightScale", 1.5)',
       ]);
 
       // A `channelReady` message afterwards must not replay/re-send

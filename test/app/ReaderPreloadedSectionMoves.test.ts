@@ -500,7 +500,7 @@ describe('the reader page moves with preloaded sections', () => {
         const { range } = view.lastLocation as { range: Range };
         view.renderer!.scrollToAnchor.mockClear();
 
-        flutter.sendSetLineHeight(2.4);
+        flutter.sendSetLineHeightScale(2.4);
 
         expect(view.renderer!.scrollToAnchor.mock.calls).toEqual([[range]]);
     });
@@ -570,7 +570,7 @@ describe('the reader page moves with preloaded sections', () => {
 
     it.each<[string, string, string[], (value: number) => void]>([
         ['font size', '--reader-font-size', ['20px', '24px'], (size) => flutter.sendSetFontSize(size)],
-        ['line height', '--reader-line-height', ['2', '2.4'], (size) => flutter.sendSetLineHeight(size / 10)],
+        ['line height', '--reader-line-scale', ['2', '2.4'], (size) => flutter.sendSetLineHeightScale(size / 10)],
     ])('a dragged %s is on the section in view at each step, and on its neighbours once the layout settles', async (
         _name, variable, [first, last], drag,
     ) => {

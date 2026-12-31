@@ -6,6 +6,7 @@ import { FootnoteHandler } from '@foliate/footnotes.js';
 import { ReadingAidDocumentRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { HighlightDocumentRepositoryImpl } from '../features/highlight/data/repositories/HighlightDocumentRepositoryImpl';
 import { LookupDocumentRepositoryImpl } from '../features/lookup/data/repositories/LookupDocumentRepositoryImpl';
+import { TextStyleBookCssDataSource } from '../features/text-style/data/data_sources/TextStyleBookCssDataSource';
 import { TextStyleDocumentRepositoryImpl } from '../features/text-style/data/repositories/TextStyleDocumentRepositoryImpl';
 import { BookOpenService } from '../features/book-open/domain/services/BookOpenService';
 import { BookOpenHostRepositoryImpl } from '../features/book-open/data/repositories/BookOpenHostRepositoryImpl';
@@ -119,6 +120,7 @@ export interface AppCradle {
     readonly textStyleService: TextStyleService;
     readonly textStyleHostRepository: TextStyleHostRepositoryImpl;
     readonly textStyleDocumentRepository: TextStyleDocumentRepositoryImpl;
+    readonly textStyleBookCssDataSource: TextStyleBookCssDataSource;
     readonly columnLayoutService: ColumnLayoutService;
     readonly columnLayoutHostRepository: ColumnLayoutHostRepositoryImpl;
     readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
@@ -304,7 +306,12 @@ export class AppContainer {
                 c.flutterChannelDataSource,
             )).singleton(),
             textStyleDocumentRepository: asFunction(
-                () => new TextStyleDocumentRepositoryImpl(),
+                (c: AppCradle) => new TextStyleDocumentRepositoryImpl(
+                    c.textStyleBookCssDataSource,
+                ),
+            ).singleton(),
+            textStyleBookCssDataSource: asFunction(
+                () => new TextStyleBookCssDataSource(),
             ).singleton(),
             columnLayoutService: asFunction((c: AppCradle) => new ColumnLayoutService(
                 c.columnLayoutHostRepository,

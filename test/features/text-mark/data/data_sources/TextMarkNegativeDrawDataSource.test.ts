@@ -529,6 +529,37 @@ describe('TextMarkNegativeDrawDataSource', () => {
             expect(isCoveredByShapes(shapes, range.getBoundingClientRect())).toBe(true);
         });
 
+        // A reading right beside its characters, 10 px as they are, in a font
+        // whose boxes are thicker: 漢's box (y 100 to 114) holds its characters
+        // from 102 to 112, and かん's (y 90 to 104) its own from 92 to 102.
+        it('a reading whose box reaches over its characters\' box: cut out by its characters alone', () => {
+            const section = layOutFlowing('<p><ruby>漢<rt>かん</rt></ruby></p>');
+            const node = buildTextNode(section.doc, '漢');
+            placeBox(section, node, [50, 100, 70, 114]);
+            const reading = buildTextNode(section.doc, 'かん');
+            placeBox(section, reading, [50, 90, 70, 104]);
+            placeBox(section, reading.parentElement!, [50, 90, 70, 104]);
+
+            const shapes = drawShapes(createTextRange(node, 0, node, 1));
+
+            expect(measureOverlapArea(shapes, createPageBox([50, 92, 70, 102]))).toBe(0);
+            expect(isCoveredByShapes(shapes, new FakePageBox(50, 102, 70, 114))).toBe(true);
+        });
+
+        it('the same in a vertical book, the reading on the right: cut out by its characters alone', () => {
+            const section = layOutVerticalBook('<p><ruby>漢<rt>かん</rt></ruby></p>');
+            const node = buildTextNode(section.doc, '漢');
+            placeBox(section, node, [100, 50, 114, 70]);
+            const reading = buildTextNode(section.doc, 'かん');
+            placeBox(section, reading, [110, 50, 124, 70]);
+            placeBox(section, reading.parentElement!, [110, 50, 124, 70]);
+
+            const shapes = drawShapes(createTextRange(node, 0, node, 1));
+
+            expect(measureOverlapArea(shapes, createPageBox([112, 50, 122, 70]))).toBe(0);
+            expect(isCoveredByShapes(shapes, new FakePageBox(100, 50, 112, 70))).toBe(true);
+        });
+
         // The base of a ruby is text, not a reading: the characters of 乙
         // beside 甲 in the one ruby are not cut out of the box, so the 3 px
         // the margin reaches into 乙 are inverted with 甲.
