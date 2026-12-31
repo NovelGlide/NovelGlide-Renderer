@@ -149,6 +149,9 @@ a
 // fixed-layout page, where formulas stay as the book has them.
 math.reader-formula
   display: inline-block !important
+  // No letter of it is seen, but WebKit prepares its math font again for every new size,
+  // about 50 ms each time, and each formula shrinks to a size of its own.
+  font-family: sans-serif !important
   position: relative !important
   box-sizing: content-box !important
   width: var(--reader-formula-width) !important

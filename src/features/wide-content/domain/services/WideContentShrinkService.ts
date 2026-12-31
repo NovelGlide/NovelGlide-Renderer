@@ -37,9 +37,10 @@ const HOPELESS_OVERFLOW = 1.05;
  * a turned device, a font that came in late). What is shrunk already keeps its
  * size and is only corrected, as setting every one back first would lay the
  * section out twice each time. Only another text style around it, or another
- * room for it, starts it over from the size the book has. What measures as it
- * did after the last time is left alone, or a table that no size makes fit would
- * be worked on forever.
+ * room for it, starts it over from the size the book has. A formula that fills a
+ * whole line and would be longer at that size goes on from the one it's drawn at even
+ * then, as all of it shrinks by one ratio. What measures as it did after the last time
+ * is left alone, or a table that no size makes fit would be worked on forever.
  *
  * All that lays the section out several times, too slow for a slider that is
  * dragged. Until the layout settles, what is shrunk or too wide only gets the
@@ -186,9 +187,12 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
     private _shrinkContents(doc: Document): boolean {
         const repository = this._wideContentDocumentRepository;
         const contents = repository.findContents(doc);
+        const longFormulas = new Set(contents.filter((content) => this._isLongFormula(content)));
+        repository.rebaseRatios([...longFormulas]);
         const outdated = contents.filter((content) => (
             repository.isLimited(content)
-            && (repository.isOutdated(content) || this._hasOtherRoom(content))
+            && (repository.isOutdated(content)
+                || (!longFormulas.has(content) && this._hasOtherRoom(content)))
         ));
         this._restore(outdated);
 
@@ -313,8 +317,8 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
         size: WideContentSizeEntity,
     ): number | null {
         const previous = this._previousMeasures.get(content);
-        // At its own size it has no earlier length to compare with.
-        if (previous === undefined || previous.ratio <= ratio) {
+        // At its own size it has no earlier length to compare with, and all of a formula shrinks.
+        if (previous === undefined || previous.ratio <= ratio || this._isFormula(content)) {
             return this._scaleToRoom(ratio, size);
         }
         const gain = previous.length - size.length;
@@ -333,6 +337,28 @@ implements FoliateSectionLaidOutListener, WideContentLayoutListener {
     /** The ratio at which content of [size], at [ratio] now, fills the page if all of it scales. */
     private _scaleToRoom(ratio: number, { length, available }: WideContentSizeEntity): number {
         return (ratio * available * TARGET_FILL) / length;
+    }
+
+    /**
+     * Whether [content] is a formula that fills a whole line, and is too long for it at the
+     * size the text around it asks for. Any other may stand elsewhere at that size, with more
+     * room, which only shows once it has it: on a line of its own, or further to the left
+     * when it's centred.
+     */
+    private _isLongFormula(content: Element): boolean {
+        const repository = this._wideContentDocumentRepository;
+        if (!this._isFormula(content) || !repository.isLimited(content)) {
+            return false;
+        }
+        const { length, lineLength } = repository.measure(content);
+        const scale = repository.readTextScale(content) / repository.readRatio(content);
+        return length >= lineLength * LOOSE_FILL
+            && length * scale > lineLength + OVERFLOW_TOLERANCE_PX;
+    }
+
+    private _isFormula(content: Element): boolean {
+        return this._wideContentDocumentRepository.readKind(content)
+            === WideContentKindEnum.Formula;
     }
 
     private _isTooLong({ length, available }: WideContentSizeEntity): boolean {

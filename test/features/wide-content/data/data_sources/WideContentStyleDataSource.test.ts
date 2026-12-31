@@ -313,6 +313,97 @@ describe('WideContentStyleDataSource', () => {
         expect(dataSource.readTextScale(find('table'))).toBe(1.5);
     });
 
+    describe('rebaseRatios', () => {
+        let formula: MathMLElement;
+        let ownPixels: number | null;
+
+        function readAround(): number {
+            return parseFloat(find('#around').style.fontSize);
+        }
+
+        /** Draws the formula at half the size of the 16 px text around it. */
+        beforeEach(() => {
+            ownPixels = null;
+            formula = buildDrawnFormula();
+            find('#around').append(formula);
+            const readComputedStyle = window.getComputedStyle.bind(window);
+            jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => (
+                element === formula
+                    ? { fontSize: `${ownPixels ?? readAround()}px` } as CSSStyleDeclaration
+                    : readComputedStyle(element)
+            ));
+        });
+
+        it('the ratio is counted from the new text size, and nothing is drawn at another size', () => {
+            shrink(0.5, 300, formula);
+            find('#around').style.fontSize = '10px';
+
+            dataSource.rebaseRatios([formula]);
+
+            expect(dataSource.readRatio(formula)).toBe(0.8);
+            expect(dataSource.isOutdated(formula)).toBe(false);
+            expect(dataSource.readTextScale(formula)).toBe(1);
+            expect(formula.style.getPropertyValue('font-size')).toBe('8px');
+        });
+
+        it('it shrinks on from the new text size, and gets the book\'s style back', () => {
+            const own = formula.style.cssText;
+            shrink(0.5, 300, formula);
+            find('#around').style.fontSize = '10px';
+            dataSource.rebaseRatios([formula]);
+
+            shrink(0.6, 300, formula);
+            expect(formula.style.getPropertyValue('font-size')).toBe('6px');
+
+            dataSource.restore([formula]);
+            expect(formula.style.cssText).toBe(own);
+        });
+
+        it('one as large as the text now is, or larger, stays outdated', () => {
+            shrink(0.5, 300, formula);
+            find('#around').style.fontSize = '8px';
+            dataSource.rebaseRatios([formula]);
+            expect(dataSource.readRatio(formula)).toBe(0.5);
+            expect(dataSource.isOutdated(formula)).toBe(true);
+
+            find('#around').style.fontSize = '3px';
+            dataSource.rebaseRatios([formula]);
+            expect(dataSource.readRatio(formula)).toBe(0.5);
+            expect(dataSource.isOutdated(formula)).toBe(true);
+        });
+
+        it('one at its own size follows the text by itself', () => {
+            shrink(1, 300, formula);
+            find('#around').style.fontSize = '32px';
+
+            dataSource.rebaseRatios([formula]);
+
+            expect(dataSource.readRatio(formula)).toBe(1);
+            shrink(0.5, 300, formula);
+            expect(formula.style.getPropertyValue('font-size')).toBe('16px');
+        });
+
+        it('one the book gives a size of its own stays outdated', () => {
+            ownPixels = 20;
+            shrink(0.5, 300, formula);
+            find('#around').style.fontSize = '32px';
+
+            dataSource.rebaseRatios([formula]);
+
+            expect(dataSource.isOutdated(formula)).toBe(true);
+            expect(dataSource.readRatio(formula)).toBe(0.5);
+        });
+
+        it('one that is up to date, or not held to the page, is left alone', () => {
+            dataSource.rebaseRatios([formula]);
+            expect(dataSource.isLimited(formula)).toBe(false);
+
+            shrink(0.5, 300, formula);
+            dataSource.rebaseRatios([formula]);
+            expect(dataSource.readRatio(formula)).toBe(0.5);
+        });
+    });
+
     it('the white space of everything in a cell shrinks too, inwards and outwards', () => {
         find('#cell').innerHTML = '<ul style="padding-left: 40px; margin-top: 12px; margin-right: 10px; margin-bottom: 8px; margin-left: -6px"></ul>';
 

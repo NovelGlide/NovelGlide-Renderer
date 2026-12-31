@@ -786,6 +786,128 @@ describe('WideContentShrinkService', () => {
             expect(repository.appliedRatios).toEqual([[1], [expect.closeTo(0.4975, 6)]]);
         });
 
+        describe('once it settled, a formula', () => {
+            function layOutFormula(scaled: number): FakeWideTable {
+                const formula = new FakeWideTable(scaled);
+                formula.kind = WideContentKindEnum.Formula;
+                layOut(formula);
+                return formula;
+            }
+
+            it('longer than a line goes on from the size it is drawn at, and nothing is laid out again', () => {
+                const formula = layOutFormula(200);
+                formula.setTextSize(2);
+                drag();
+
+                settle();
+
+                expect(repository.rebasedFormulas.at(-1)).toEqual([formula.element]);
+                expect(formula.ratio).toBeCloseTo(0.24875, 6);
+                expect(repository.restoredTables).toEqual([]);
+                expect(repository.appliedRatios).toEqual([]);
+                expect(relayoutDocument).not.toHaveBeenCalled();
+            });
+
+            it('that got too long on the way keeps the size it got then', () => {
+                const formula = layOutFormula(90);
+                formula.setTextSize(2);
+                drag();
+                expect(formula.contentLength).toBeCloseTo(99.5, 6);
+
+                settle();
+
+                expect(repository.restoredTables).toEqual([]);
+                expect(repository.appliedRatios).toEqual([]);
+                expect(relayoutDocument).not.toHaveBeenCalled();
+            });
+
+            it('that would fit on a line of its own starts over from the size the book has', () => {
+                const formula = layOutFormula(100.6);
+                repository.lineLength = 101;
+
+                formula.setTextSize(1.0001);
+                settle();
+                expect(repository.restoredTables).toEqual([formula]);
+                expect(repository.rebasedFormulas).toEqual([]);
+                expect(formula.contentLength).toBeCloseTo(99.5, 6);
+            });
+
+            /** One 64 px long at half its size, in text [textSize] as large as it was, on a line of [lineLength]. */
+            function settleHalved(textSize: number, lineLength: number): FakeWideTable {
+                const formula = layOutFormula(128);
+                formula.ratio = 0.5;
+                repository.available = 64;
+                repository.lineLength = lineLength;
+                formula.setTextSize(textSize);
+                settle();
+                return formula;
+            }
+
+            it('half a pixel longer than a line may still fit on one; any longer does not', () => {
+                const fitting = settleHalved(64.5 / 128, 64);
+                expect(repository.restoredTables).toEqual([fitting]);
+                expect(repository.rebasedFormulas).toEqual([]);
+
+                const long = settleHalved(65 / 128, 64);
+                expect(repository.restoredTables).toEqual([]);
+                expect(repository.rebasedFormulas).toEqual([[long.element]]);
+            });
+
+            it('that fills less than 98 % of its line starts over, as it may get more room elsewhere', () => {
+                const filling = settleHalved(2, 64 / 0.98);
+                expect(repository.restoredTables).toEqual([]);
+                expect(repository.rebasedFormulas).toEqual([[filling.element]]);
+
+                const loose = settleHalved(2, 65.4);
+                expect(repository.restoredTables).toEqual([loose]);
+                expect(repository.rebasedFormulas).toEqual([]);
+            });
+
+            it('on a longer line than before, as on a turned device, starts over', () => {
+                const formula = layOutFormula(300);
+                // It still stands behind the words before it, with some of the line left.
+                repository.available = 120;
+                repository.lineLength = 200;
+
+                settle();
+
+                expect(repository.restoredTables).toEqual([formula]);
+            });
+
+            it('that is not drawn smaller is not worked on, however long', () => {
+                const formula = layOutFormula(80);
+                formula.scaled = 100.4;
+
+                settle();
+
+                expect(repository.rebasedFormulas).toEqual([]);
+                expect(repository.appliedRatios).toEqual([]);
+            });
+
+            it('with other room than before is brought to it from the size it has', () => {
+                const formula = layOutFormula(200);
+                repository.available = 80;
+
+                settle();
+
+                expect(repository.restoredTables).toEqual([]);
+                expect(repository.appliedRatios).toEqual([[expect.closeTo(0.398, 6)]]);
+                expect(formula.contentLength).toBeCloseTo(79.6, 6);
+                expect(relayoutDocument).toHaveBeenCalledTimes(1);
+            });
+
+            it('shrinks by one ratio whatever its lengths were before', () => {
+                const formula = layOutFormula(200);
+                formula.scaled = 100;
+                formula.fixed = 100;
+
+                settle();
+
+                // A table would count the part that doesn't shrink out.
+                expect(repository.appliedRatios[0]).toEqual([expect.closeTo(0.4975 * 99.5 / 149.75, 6)]);
+            });
+        });
+
         it('once it settled, every loaded section is shrunk, and has its pages counted again', () => {
             const other = document.implementation.createHTMLDocument('');
             layOut(new FakeWideTable(90));

@@ -137,6 +137,10 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         return this._wideContentStyleDataSource.readTextScale(content);
     }
 
+    rebaseRatios(formulas: readonly Element[]): void {
+        this._wideContentStyleDataSource.rebaseRatios(formulas);
+    }
+
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         this._wideContentStyleDataSource.applyRatios(shrinks);
     }

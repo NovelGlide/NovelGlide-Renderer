@@ -124,7 +124,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
     });
 
     it('measures a formula as one', () => {
-        const size = new WideContentSizeEntity(200, 100);
+        const size = new WideContentSizeEntity(200, 100, 100);
         const measureFormula = jest.spyOn(layout, 'measureFormula').mockReturnValue(size);
         const formula = buildDrawnFormula();
 
@@ -132,9 +132,18 @@ describe('WideContentDocumentRepositoryImpl', () => {
         expect(measureFormula.mock.calls).toEqual([[formula]]);
     });
 
+    it('counts the ratio of a formula from another text size', () => {
+        const rebaseRatios = jest.spyOn(WideContentStyleDataSource.prototype, 'rebaseRatios');
+        const formula = buildDrawnFormula();
+
+        repository.rebaseRatios([formula]);
+
+        expect(rebaseRatios.mock.calls).toEqual([[[formula]]]);
+    });
+
     it('measures, shrinks and reads a table', async () => {
         const table = find('#second');
-        const size = new WideContentSizeEntity(200, 100);
+        const size = new WideContentSizeEntity(200, 100, 100);
         // jsdom has no font size of its own to compute.
         document.body.style.fontSize = '16px';
         jest.spyOn(layout, 'measureTable').mockReturnValue(size);

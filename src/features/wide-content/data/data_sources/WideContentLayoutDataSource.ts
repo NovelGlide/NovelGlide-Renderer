@@ -12,7 +12,7 @@ export class WideContentLayoutDataSource {
         const style = doc.defaultView!.getComputedStyle(table);
         const isVertical = this.isVertical(table);
         const isAcrossPage = this.isAcrossPage(table);
-        let widest = new WideContentSizeEntity(0, 1);
+        let widest = new WideContentSizeEntity(0, 1, 1);
         for (const row of Array.from(table.rows)) {
             const rects = Array.from(row.getClientRects());
             if (rects.length > 0) {
@@ -38,7 +38,7 @@ export class WideContentLayoutDataSource {
         const view = doc.defaultView!;
         const rects = Array.from(formula.getClientRects());
         if (rects.length === 0) {
-            return new WideContentSizeEntity(0, 1);
+            return new WideContentSizeEntity(0, 1, 1);
         }
         if (this.isVertical(doc.body)) {
             return this._measureAcross(doc, rects, false);
@@ -104,6 +104,7 @@ export class WideContentLayoutDataSource {
         return new WideContentSizeEntity(
             isVertical ? rect.height : rect.width,
             offset < columnLength ? columnLength - offset : columnLength,
+            columnLength,
         );
     }
 
@@ -119,14 +120,12 @@ export class WideContentLayoutDataSource {
     ): WideContentSizeEntity {
         const rootRect = doc.documentElement.getBoundingClientRect();
         const style = doc.defaultView!.getComputedStyle(doc.body);
-        return isVertical
-            ? new WideContentSizeEntity(
-                rects.reduce((sum, { height }) => sum + height, 0),
-                rootRect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
-            )
-            : new WideContentSizeEntity(
-                rects.reduce((sum, { width }) => sum + width, 0),
-                rootRect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-            );
+        const length = rects.reduce((sum, { width, height }) => (
+            sum + (isVertical ? height : width)
+        ), 0);
+        const pageLength = isVertical
+            ? rootRect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+            : rootRect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return new WideContentSizeEntity(length, pageLength, pageLength);
     }
 }

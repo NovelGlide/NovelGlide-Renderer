@@ -58,6 +58,12 @@ export class FakeWideTable {
 export class FakeWideContentDocumentRepository implements WideContentDocumentRepository {
     available = 100;
 
+    /** How long a whole line is; as long as the room there is unless a test says otherwise. */
+    lineLength: number | null = null;
+
+    /** The formulas each `rebaseRatios` call was given, but for the calls that got none. */
+    readonly rebasedFormulas: Element[][] = [];
+
     /** The ratios each `applyRatios` call asked for, but for the calls that asked for none. */
     readonly appliedRatios: number[][] = [];
 
@@ -96,6 +102,7 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
         return new WideContentSizeEntity(
             Math.max(width, contentLength),
             this.available,
+            this.lineLength ?? this.available,
         );
     }
 
@@ -113,6 +120,18 @@ export class FakeWideContentDocumentRepository implements WideContentDocumentRep
 
     readTextScale(content: Element): number {
         return this._find(content).textScale;
+    }
+
+    rebaseRatios(formulas: readonly Element[]): void {
+        if (formulas.length > 0) {
+            this.rebasedFormulas.push([...formulas]);
+        }
+        for (const formula of formulas.map((content) => this._find(content))) {
+            const isRead = formula.isOutdated && formula.ratio !== 1;
+            formula.ratio /= isRead ? formula.textScale : 1;
+            formula.readTextSize = formula.textSize;
+            formula.isOutdated = false;
+        }
     }
 
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {

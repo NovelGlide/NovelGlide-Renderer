@@ -70,6 +70,36 @@ export class WideContentStyleDataSource {
             : this._readFontSize(content.parentElement!) / parseFloat(state.parentTextStyle);
     }
 
+    /**
+     * Counts the ratio of each of [formulas], held to the page and drawn as large as it is,
+     * from the size the text around it asks for now. All of a formula is measured in its font
+     * size, so that is known without giving it back its own size first, which would lay the
+     * page out again.
+     */
+    rebaseRatios(formulas: readonly Element[]): void {
+        for (const formula of formulas.filter((candidate) => this.isOutdated(candidate))) {
+            const { ratio, styles, parentTextStyle } = this._shrunkStates.get(formula)!;
+            const [style] = styles;
+            const parentPixels = this._readFontSize(formula.parentElement!);
+            const nextRatio = (ratio * style.ownPixels) / parentPixels;
+            const followsText = style.ownPixels === parseFloat(parentTextStyle);
+            // At its own size it is as large as the text is by itself.
+            if (ratio !== 1 && followsText && nextRatio < 1) {
+                this._shrunkStates.set(formula, new WideContentShrunkStateEntity(
+                    nextRatio,
+                    [new WideContentStyleEntity(
+                        style.element,
+                        style.property,
+                        style.ownValue,
+                        style.ownPriority,
+                        parentPixels,
+                    )],
+                    this._readTextStyle(formula.parentElement!),
+                ));
+            }
+        }
+    }
+
     /** Every read comes before the first write, which would lay the page out again. */
     applyRatios(shrinks: readonly WideContentShrinkEntity[]): void {
         // What was only held to the page followed the text around it since its sizes were read.

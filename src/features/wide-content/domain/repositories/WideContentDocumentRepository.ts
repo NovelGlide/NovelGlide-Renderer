@@ -66,6 +66,13 @@ export interface WideContentDocumentRepository {
     readTextScale(content: Element): number;
 
     /**
+     * Counts the ratio of each of [formulas], held to the page, from the size the text around
+     * it asks for now. Nothing is drawn at another size. One the book gives
+     * a size of its own, or that is at least as large as the text asks for, stays outdated.
+     */
+    rebaseRatios(formulas: readonly Element[]): void;
+
+    /**
      * Holds each piece of content to the room it has and draws it at its ratio
      * of the book's own size; at 1 it is only held to the page, and its text and
      * white space are the book's.

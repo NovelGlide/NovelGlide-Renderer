@@ -469,7 +469,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     font size drag for many seconds in a chapter full of formulas (WebKit runs
     every queued step before it draws). So a new style is dealt with once a
     frame, and until the layout settles a table only gets the size its last
-    measures ask for; `handleLayoutSettled` then does the full work. A table that is
+    measures ask for; `handleLayoutSettled` then does the full work. A formula that
+    fills a whole line, and is longer at its own size, doesn't start over even then: all of
+    it shrinks by one ratio, so `rebaseRatios` counts that from the new text size and nothing
+    is laid out. Any other does, as at its own size it may go to the next line. WebKit prepares a font again
+    for every new size, and for the `math` font a browser gives a formula that takes about
+    50 ms: a drag stood still for more than a second when many formulas got too wide at
+    once. A drawn formula shows no letter, so `book-content.sass` gives it `sans-serif`. A table that is
     only held to the page keeps the book's own sizes, so it follows a dragged
     font size by itself; a shrunk one has its sizes in px and doesn't. What the settle
     left a little too long must not be adjusted again: the settle would undo

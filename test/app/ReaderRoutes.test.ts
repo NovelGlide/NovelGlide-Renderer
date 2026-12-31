@@ -888,6 +888,10 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
+                it('keeps a drawn formula off the math font, which WebKit is slow to prepare at each new size', () => {
+                    expect(findCssDeclarations('math.reader-formula')).toContain('font-family: sans-serif !important');
+                });
+
                 it('wraps a code listing at the page\'s edge and keeps its own line breaks and spaces', () => {
                     for (const selector of ['pre', 'pre code']) {
                         expect(findCssDeclarations(selector)).toEqual(['white-space: pre-wrap !important']);
