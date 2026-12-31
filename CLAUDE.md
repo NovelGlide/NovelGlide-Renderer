@@ -314,4 +314,5 @@ the next number here and there, and delete both for code that's gone.
 51. foliate counts a blank page after a box taller than the page
 52. foliate leaves inline boxes out of WebKit's line boxes
 53. A picture in a box longer than the page is cut at the page's edge
+54. A page turn can come before the layout of a new container size
 55. A table or a formula wider than the page is shrunk by its styles, right after the first layout

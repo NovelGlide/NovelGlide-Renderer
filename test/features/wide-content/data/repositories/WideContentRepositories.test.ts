@@ -239,7 +239,7 @@ describe('WideContentDocumentRepositoryImpl', () => {
             const doc = document.implementation.createHTMLDocument('');
 
             repository.listenLayout(doc, listener);
-            registry.reportSizeIn(doc, new FakeLaidOutSize(0, 0));
+            registry.reportSizeIn(doc, new FakeLaidOutSize(100, 200));
             const requestFrame = jest.spyOn(window, 'requestAnimationFrame');
             doc.documentElement.className = 'late';
             await Promise.resolve();

@@ -202,6 +202,55 @@ describe('FoliateStaleColumnizeDataSource', () => {
         });
     });
 
+    describe('recolumnizeIfResized: the root as foliate laid it out against the container now', () => {
+        /** A paginator whose container is 400 by 800, holding a section laid out for [width] by [height]. */
+        function buildLaidOutRenderer(width: string, height: string): HTMLElement & { render: jest.Mock } {
+            const host = document.createElement('div');
+            const container = document.createElement('div');
+            container.id = 'container';
+            host.attachShadow({ mode: 'open' }).appendChild(container);
+            jest.spyOn(container, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
+            const doc = document.implementation.createHTMLDocument();
+            Object.assign(doc.documentElement.style, { width, height });
+            return Object.assign(host, { page: 1, render: jest.fn(), getContents: () => [{ index: 0, doc }] });
+        }
+
+        it.each([
+            ['the same size', '400px', '800px', 0],
+            ['2 px off, within the tolerance', '402px', '798px', 0],
+            ['3 px narrower', '397px', '800px', 2],
+            ['3 px wider', '403px', '800px', 2],
+            ['3 px lower', '400px', '797px', 2],
+            ['3 px higher', '400px', '803px', 2],
+            ['not laid out yet', '', '', 0],
+        ])('a section laid out at %s', (_name, width, height, renders) => {
+            const renderer = buildLaidOutRenderer(width, height);
+
+            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 2);
+
+            expect(renderer.render).toHaveBeenCalledTimes(renders);
+        });
+
+        it.each([[0, 2], [1, 0]])('a section on page %i at the size of its container renders %i times', (at, renders) => {
+            const renderer = Object.assign(buildLaidOutRenderer('400px', '800px'), { page: at });
+
+            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(renders === 2);
+
+            expect(renderer.render).toHaveBeenCalledTimes(renders);
+        });
+
+        it.each([
+            ['no section', []],
+            ['a section with no document yet', [{ index: 0, doc: null }]],
+        ])('leaves a paginator that holds %s alone', (_name, contents) => {
+            const renderer = Object.assign(buildLaidOutRenderer('1px', '1px'), { getContents: () => contents });
+
+            expect(columnizePatcher.recolumnizeIfResized(renderer as never)).toBe(false);
+
+            expect(renderer.render).not.toHaveBeenCalled();
+        });
+    });
+
     describe('recolumnizeActiveIfStale: a section document with no window', () => {
         it('measures nothing and renders nothing, without throwing', () => {
             const detached = { documentElement: new StrideRoot(), defaultView: null };
