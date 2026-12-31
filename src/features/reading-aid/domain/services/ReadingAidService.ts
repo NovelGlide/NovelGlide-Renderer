@@ -421,7 +421,7 @@ export class ReadingAidService {
      * before it: after a page turn, and after a toggle, a style change or a
      * settled drag. No-op when the aid is off or suspended, or when the page's
      * readings are already drawn; a caller that changed how they look on the
-     * same page clears them first (`_clearAll`). Only the active view:
+     * same page clears them first (`_clearReadings`). Only the active view:
      * preloaded siblings are off-screen, and are drawn when they become active.
      */
     redrawActivePage(): void {
@@ -490,14 +490,22 @@ export class ReadingAidService {
      * Called when the base font size or line height is changing live (a slider
      * drag), or justification is turned on or off. Drops the readings so each
      * per-tick reflow stays cheap (no large per-section redraw) until
-     * {@link handleLayoutSettled}. No-op while the aid is off.
+     * {@link handleLayoutSettled}. Vertical text keeps the room at the page's
+     * edge meanwhile: without it one more line can fit a page, and every page
+     * break would move and then move back. Where the notation has no reading
+     * file any more, as after a failed load, no reading needs the room, so it
+     * goes too. No-op while the aid is off.
      */
     handleBaseStyleChanging(): void {
         if (!this._isEnabled || this._isSuspended) {
             return;
         }
         this._isSuspended = true;
-        this._clearAll();
+        if (this._isBookNotationServed) {
+            this._clearReadings();
+        } else {
+            this._clearAll();
+        }
     }
 
     /**
@@ -736,10 +744,23 @@ export class ReadingAidService {
     }
 
     /**
+     * Drops every reading ({@link _clearReadings}) and gives back the room vertical
+     * text keeps for them at the page's edge. The draw pass takes the room again
+     * when the aid is on.
+     */
+    private _clearAll(): void {
+        this._clearReadings();
+        for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
+            // Harmless where it was never set.
+            this._readingAidDocumentRepository.releaseVerticalEdge(doc);
+        }
+    }
+
+    /**
      * Remove every reading overlay this service has drawn and forget which
      * pages were drawn, so each is drawn afresh.
      */
-    private _clearAll(): void {
+    private _clearReadings(): void {
         // Clear across ALL slots (active + preloaded prev/next), not just the
         // active section: a preloaded sibling chapter keeps its overlay
         // otherwise and shows stale readings when navigated back to after a
@@ -748,10 +769,6 @@ export class ReadingAidService {
             if (overlayer) {
                 this._clearDoc(doc, overlayer);
             }
-
-            // Release the vertical edge reserve (the draw pass re-applies it when
-            // the aid is on + vertical). Harmless no-op where it was never set.
-            this._readingAidDocumentRepository.releaseVerticalEdge(doc);
         }
         this._pageKeyByDoc = new WeakMap();
         this._drawRecordByDoc = new WeakMap();
