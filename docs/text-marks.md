@@ -9,7 +9,8 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   (`TextMarkStyleEnum`). A feature gives a layer, ranges and a style, never
   touches `CSS.highlights`, the overlayer or a class of its own.
   User highlights, search results, the reading aid and lookup still draw on
-  foliate's overlayer themselves. So does the badge of a shrunk table or formula
+  foliate's overlayer themselves; all but the aid take their colours from
+  `TextMarkColorRepository` ("Colours" below). So does the badge of a shrunk table or formula
   (gotcha #55): it stands beside an element and marks no text.
 - `TextMarkStyleEnum` has two members: `Negative` (read-aloud) and `Outline`
   (the user highlight picked for editing, layer `PickedHighlight`), described
@@ -156,15 +157,42 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   `--reader-ruby-shift` once it is laid out, when its fonts are in and when a new
   layout settles;
   `TextMarkService` writes `--reader-page-color` (below,
-  through `TextMarkDrawingRepository`). The
-  font colour is `inherit` while the section in view paints a solid
-  background of its own and no image, judged again on each load in view and
-  each settled layout, but not on a new font colour: a theme change fades, so
-  one comes on every frame, and judging recalculates a whole chapter's styles.
-  An element on the page with an opaque background of its own keeps the colour
-  the book gives its `body` (attribute `data-reader-book-color`,
-  `--reader-book-font-color`), both written once, when the document loads; one
-  the book gives another colour is left alone, and so is a coloured link in it.
+  through `TextMarkDrawingRepository`).
+- Colours: a text, a fill and a line are each judged by what is behind them, not by the
+  theme or the section in view.
+  - What is behind an element is every background from it up to the root, one over
+    another, over the reader's page (`BookTextBackdropDataSource`). A picture counts as
+    its average colour once it is read, and a gradient as the average of its stops. One
+    that neither repeats nor covers half its box is an ornament beside the text, and
+    doesn't count. A mark also goes by an `img` or an `image` the text is placed over, as
+    on most fixed-layout pages (`findBackdropAt`); the text itself, judged before the
+    layout, doesn't. foliate tells of a load before it shows the frame, so an image that may be
+    an ornament counts only after the layout. Then, and when the pictures of a document
+    are read (`finishBackdropsAsync`), its texts are judged again
+    and every mark on it is drawn again (`TextMarkService.redrawMarksInDocument`).
+  - Text (`TextStyleTextColorEntity`): a book that sets both a solid background and a
+    text colour is left as it is. Other text has the book's colour, else the reader's,
+    and only one with a contrast under 4.5 is changed: a grey one to the reader's, or to
+    black or white where that can't be read either, and one with a hue darker or lighter.
+    `TextStyleDocumentRepositoryImpl.groupTextColors` reads the texts once, when the
+    document loads, with the reader's colour off (class `reader-book-color`), and groups
+    them by colour and background. Each element takes its group's variable
+    (`--reader-text-color-<n>`) as an inline `color`, but for those that show the body's
+    colour anyway. So does one with a background, or with nothing but a formula or a
+    drawing in it: a `::before`, a border and a formula show the colour around them. A new reader's colour or page colour writes the variables alone: a
+    theme change fades, so one comes on every frame, and reading recalculates a
+    chapter's styles. What is in an `svg` or a `math` keeps the book's colours. A solid
+    box is marked `data-reader-book-color`: a link in it keeps the colour the book gives it.
+  - Fills (`TextMarkBackdropEntity.chooseFill`): blended with the page (`multiply` or
+    `color-dodge` under dark text, `screen` or `color-burn` under light), so the text is
+    never painted over. The mark's colour is taken at three tenths, and at another
+    strength or shade only where the marked text would fall under 4.5 or the mark couldn't
+    be told from the page.
+  - Lines and frames (`chooseLineColor`): the mark's own colour, darker or lighter only
+    where its contrast is under 3. The colour that was saved doesn't change.
+  - A mark across several backgrounds is drawn in a stretch for each. Its shapes carry
+    `data-reader-mark`, and `TextMarkService` has them coloured again, where they
+    stand, before the next paint after a new page, text or outline colour.
 - Line height: the reader sets a multiple of the book's own line height (1 is the
   book's), so a rule has to read what the book set. When a document loads,
   `TextStyleBookCssDataSource.exposeLineHeights` repeats each `line-height` of the book's
@@ -255,7 +283,6 @@ frame of a picked user highlight). `CLAUDE.md` holds the short rule; this is the
   same shown text as the negative (`TextMarkTextBoxDataSource`), the zhuyin
   column included, and joins the boxes of one line; the same line of the next
   column is a frame of its own. Its colour is `--reader-mark-outline-color` on
-  the outer page's root, which the host sets with `setMarkOutlineColor`: the
-  overlay is part of that page, so a new colour shows with nothing drawn
-  again. It blends with nothing, so it needs no page colour on the iframe
+  the outer page's root, which the host sets with `setMarkOutlineColor`, darker or
+  lighter where it can't be made out ("Colours" above). It blends with nothing, so it needs no page colour on the iframe
   element and no backing.

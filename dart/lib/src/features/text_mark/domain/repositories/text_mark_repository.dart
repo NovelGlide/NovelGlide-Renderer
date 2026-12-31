@@ -8,11 +8,13 @@ abstract class TextMarkRepository {
   /// frame reads it only while a read-aloud mark is drawn there, so the mark
   /// that inverts what is under it has the page to invert. The renderer also
   /// writes it on every chapter document's root, where the stroke around the
-  /// read-aloud text takes its colour from it.
+  /// read-aloud text takes its colour from it. The colours of the text, of the
+  /// highlights and of the other marks are chosen to stand out from it too.
   set pageColor(int argb);
 
   /// The colour, as ARGB, of the frame `HighlightRepository.pickHighlight`
-  /// draws.
+  /// draws. The renderer draws it darker or lighter where it can't be made out
+  /// on the page.
   set markOutlineColor(int argb);
 
   /// Emits once a change to what is drawn over the page's text is on the page:

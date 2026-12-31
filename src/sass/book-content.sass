@@ -57,18 +57,18 @@ html
 +every-text-box
   line-height: calc(var(--reader-book-line-height) * var(--reader-line-scale)) !important
 
-// Not where the section in view paints a page of its own, which TextStyleService
-// decides: the text keeps the book's colours there, those on `body` included.
+// The reader's text colour. TextStyleDocumentRepositoryImpl writes another on the
+// elements whose text takes one, and turns this off with the class while it reads the
+// colours of the book.
 // `:where` adds no specificity, so the rule outranks no more of a book's own
 // `!important` colours than plain `body` would.
 :where(html:not(.reader-book-color)) body
   color: var(--reader-font-color) !important
 
-// A box on the page with a solid background of its own, marked by
-// TextStyleDocumentRepositoryImpl as the section loads: its text keeps the colour
-// the book gives its `body`. No specificity, so any colour of the book's wins.
-:where([data-reader-book-color])
-  color: var(--reader-book-font-color)
+// What text the book gives no colour reads as meanwhile. No specificity, so any
+// colour of the book's wins.
+:where(html.reader-book-color)
+  color: var(--reader-unset-color)
 
 body
   font-size: var(--reader-font-size) !important
@@ -188,12 +188,14 @@ html.reader-ruby.reader-ruby-offset:not(.reader-reading-aid) body
 html:lang(zh)
   --reader-ruby-offset: 0em !important
 
-// A link takes the colour of the text around it, whatever colour the book gives it.
+// A link takes the colour of the text around it, whatever colour the book gives it, but
+// in a box with a solid background of its own (the attribute), marked by
+// TextStyleDocumentRepositoryImpl as the section loads.
 a:where(:not([data-reader-book-color])):where(:not([data-reader-book-color] *))
   color: inherit !important
 
-// In a box with the book's text colour only a link the book gives no colour does: one
-// it colours may be readable on that box in no other.
+// In such a box only a link the book gives no colour does: one it colours may be
+// readable on that box in no other.
 :where([data-reader-book-color] a:not([data-reader-book-color]))
   color: inherit
 

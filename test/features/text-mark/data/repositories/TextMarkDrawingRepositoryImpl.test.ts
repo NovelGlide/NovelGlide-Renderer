@@ -177,6 +177,7 @@ function findClassedElements(doc: Document): Element[] {
 }
 
 afterEach(() => {
+    document.documentElement.removeAttribute('style');
     tearDownLayout();
 });
 
@@ -190,12 +191,14 @@ describe('TextMarkDrawingRepositoryImpl', () => {
         const content = createContent();
         const overlayer = content.overlayer!;
         const frameStyle = (content.doc.defaultView!.frameElement as HTMLElement).style;
+        document.documentElement.style.setProperty('--reader-mark-outline-color', 'rgb(200, 0, 0)');
 
         painter.paintLayerInDocument(TextMarkLayerEnum.PickedHighlight, TextMarkStyleEnum.Outline, [createFirstSentenceRange()], content.doc, overlayer as any);
 
         expect(overlayer.marks.map(({ key }) => key)).toEqual(['ng-picked-highlight:0']);
         const frames = drawMark(overlayer.marks[0]);
         expect(frames.querySelectorAll('rect')).toHaveLength(1);
+        expect(frames.getAttribute('stroke')).toBe('rgb(200, 0, 0)');
         expect(frames.querySelector('path')).toBeNull();
         expect(frameStyle.getPropertyValue('background-color')).toBe('');
 

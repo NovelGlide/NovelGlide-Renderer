@@ -1,8 +1,10 @@
-import { SearchHostRepositoryImpl } from '@src/features/search/data/repositories/SearchHostRepositoryImpl';
 import { Overlayer } from '@foliate/overlayer.js';
+
+import { SearchHostRepositoryImpl } from '@src/features/search/data/repositories/SearchHostRepositoryImpl';
 
 import { SearchService } from '@src/features/search/domain/services/SearchService';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const mockSend = flutterChannelDataSource.sendMock;
@@ -38,7 +40,7 @@ describe('SearchService', () => {
 
     describe('constructor', () => {
         it('should register searchInWholeBook, clearSearch, and setCurrentSearchResult routes', () => {
-            new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
 
             expect(flutterChannelDataSource.registerMock).toHaveBeenCalledWith(
                 'searchInWholeBook',
@@ -75,7 +77,7 @@ describe('SearchService', () => {
 
             foliateReaderRepository.view.search.mockReturnValue(mockSearchResults);
 
-            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
             await service.searchInWholeBookAsync('query');
 
             expect(mockSend).toHaveBeenCalledWith('setSearchResultList', {
@@ -89,9 +91,22 @@ describe('SearchService', () => {
         it('asks foliate for the query it was given', async () => {
             foliateReaderRepository.view.search.mockReturnValue((async function* () { yield 'done'; })());
 
-            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).searchInWholeBookAsync('鯨');
+            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository()).searchInWholeBookAsync('鯨');
 
-            expect(foliateReaderRepository.view.search).toHaveBeenCalledWith({ query: '鯨' });
+            expect(foliateReaderRepository.view.search).toHaveBeenCalledWith({ query: '鯨', draw: expect.any(Function) });
+        });
+
+        it('has the frames round the matches go by the section in view', async () => {
+            const doc = document.implementation.createHTMLDocument();
+            foliateReaderRepository.view.search.mockReturnValue((async function* () { yield 'done'; })());
+            foliateReaderRepository.view.renderer.getContents.mockReturnValue([{ index: 0, doc }]);
+            const textMarkColorRepository = buildTextMarkColorRepository();
+            const build = jest.spyOn(textMarkColorRepository, 'buildLineDrawFnAtBoxes');
+
+            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, textMarkColorRepository).searchInWholeBookAsync('鯨');
+
+            expect(build.mock.calls).toEqual([[expect.any(Function), '#ff0000', Overlayer.outline]]);
+            expect(build.mock.calls[0][0]()).toBe(doc);
         });
 
         it('keeps only section hits: skips progress reports and non-objects, '
@@ -105,7 +120,7 @@ describe('SearchService', () => {
                 yield { index: 4, subitems: [{ cfi: 'after-done', excerpt: { pre: '', match: 'x', post: '' } }] };
             })());
 
-            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).searchInWholeBookAsync('query');
+            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository()).searchInWholeBookAsync('query');
 
             expect(mockSend.mock.calls).toEqual([
                 ['pageMarksRepainted'],
@@ -124,7 +139,7 @@ describe('SearchService', () => {
                 })())
                 .mockReturnValueOnce((async function* () { yield 'done'; })());
 
-            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
             const stale = service.searchInWholeBookAsync('old');
             await service.searchInWholeBookAsync('new');
             releaseOld();
@@ -156,7 +171,7 @@ describe('SearchService', () => {
                 const cause = new TypeError('Load failed');
                 foliateReaderRepository.view.search.mockReturnValue(searchThatThrows(cause));
 
-                const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+                const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
                 await expect(service.searchInWholeBookAsync('query')).resolves.toBeUndefined();
 
                 expect(mockSend.mock.calls).toEqual([['pageMarksRepainted'], ['searchFailed']]);
@@ -170,7 +185,7 @@ describe('SearchService', () => {
                     .mockReturnValueOnce((async function* () { await pending; })())
                     .mockReturnValueOnce((async function* () { yield 'done'; })());
 
-                const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+                const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
                 const stale = service.searchInWholeBookAsync('old');
                 await service.searchInWholeBookAsync('new');
                 failSearch(new TypeError('Load failed'));
@@ -185,7 +200,7 @@ describe('SearchService', () => {
     it('clearSearch before any search only clears the marks', () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
 
-        new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).clearSearch();
+        new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository()).clearSearch();
         jest.restoreAllMocks();
 
         expect(foliateReaderRepository.view.clearSearch).toHaveBeenCalledTimes(1);
@@ -217,7 +232,7 @@ describe('SearchService', () => {
             mark = jest.fn();
             const secondSection = new Promise<void>((resolve) => { loadSecondSection = resolve; });
             foliateReaderRepository.view.search.mockReturnValueOnce(searchTwoSections(mark, secondSection));
-            service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
             search = service.searchInWholeBookAsync('query');
             await new Promise((resolve) => { setTimeout(resolve); });
             mockSend.mockClear();
@@ -286,17 +301,17 @@ describe('SearchService', () => {
         it('a section that is laid out is marked at once, and nothing tries again later', async () => {
             layOutSection();
 
-            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).setCurrentSearchResultAsync(CFI);
+            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository()).setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(10_000);
 
-            expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, Overlayer.highlight, { color: 'orange' }]]);
+            expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, expect.any(Function)]]);
             expect(foliateReaderRepository.view.resolveNavigation).toHaveBeenCalledTimes(1);
             expect(mockSend.mock.calls).toEqual([['pageMarksRepainted']]);
         });
 
         it('a section that is laid out a little later is marked then, and no try follows', async () => {
             foliateReaderRepository.view.resolveNavigation.mockReturnValue(null);
-            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never);
+            const service = new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository());
 
             await service.setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(50);
@@ -305,7 +320,7 @@ describe('SearchService', () => {
 
             layOutSection();
             jest.advanceTimersByTime(100);
-            expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, Overlayer.highlight, { color: 'orange' }]]);
+            expect(overlayer.add.mock.calls).toEqual([[KEY, ANCHOR, expect.any(Function)]]);
 
             jest.advanceTimersByTime(10_000);
             expect(overlayer.add).toHaveBeenCalledTimes(1);
@@ -316,7 +331,7 @@ describe('SearchService', () => {
         it('a section that never lays out is tried again ten times and then given up on', async () => {
             foliateReaderRepository.view.resolveNavigation.mockReturnValue(null);
 
-            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never).setCurrentSearchResultAsync(CFI);
+            await new SearchService(new SearchHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository as never, buildTextMarkColorRepository()).setCurrentSearchResultAsync(CFI);
             jest.advanceTimersByTime(100_000);
 
             // The first try, then ten retries.

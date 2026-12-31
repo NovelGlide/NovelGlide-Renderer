@@ -8,6 +8,7 @@ import { FakeLookupState } from '../../../../support/FakeLookupState';
 import { FakeTextMarkService } from '../../../../support/FakeTextMarkService';
 import { HeldPromise } from '../../../../support/HeldPromise';
 import { ReportedErrors } from '../../../../support/ReportedErrors';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 /**
  * The highlights of an off-screen view a page of which is photographed: a
@@ -76,7 +77,7 @@ describe('HighlightService — a view off-screen', () => {
         reported.install();
         shown = makeViewOf(4);
         preloadedPage = makeViewOf(4);
-        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource()), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(shown) as any, new FakeLookupState() as any, new FakeTextMarkService());
+        service = new HighlightService(new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource(), buildTextMarkColorRepository()), new HighlightHostRepositoryImpl(reported.flutterChannelDataSource), new FakeAnnotationReaderRepository(shown) as any, new FakeLookupState() as any, new FakeTextMarkService());
         receive('loadHighlights', { highlights: [inFour, inFive, alsoInFour] });
     });
 
