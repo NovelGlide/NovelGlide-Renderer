@@ -14,6 +14,9 @@ entry, give a new one the next number, and delete entries for code that's gone.
 8. **Column count:** foliate's `divisor = min(--_max-column-count-spread,
    ceil(containerWidth / --_max-inline-size))`, readable from the paginator's
    shadow `#top` via `getComputedStyle`. Below 720 px it is one column.
+   In vertical text the height takes the place of the width, and the columns
+   stand one above the other. The count is two until the page sets it, so
+   `ColumnLayoutService` applies the first mode the host sends, `single` too.
    `max-inline-size` is a CSS length and goes with its unit
    (`FoliateReaderRepositoryImpl.setMaxInlineSize` sends `720px`): the paginator
    uses it inside `calc()`, where a bare `720` minus a percentage is invalid, and
@@ -449,3 +452,24 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the body's line height, the book's times the reader's. A line in it that the
     book sets to 1.2 or less can still lose the tops of its accents at the top of a horizontal page
     (0.11em at 1.0, a trace at 1.2).
+53. **A picture in a box longer than the page is cut at the page's edge.** On
+    the side pages follow one another (the height in vertical text, else the
+    width), foliate caps a picture to `100%` of the box around it, or to the
+    maximum the book gives it. Either may be longer than the page: a box of
+    `height: 100vh` or `width: 1500px`, a `max-width: 1100px`. The other side
+    has a cap in px. `FoliatePictureLimitDataSource` measures the section once
+    it is laid out, and gives a maximum in px only to a picture that the edge of
+    a page runs through, and to the boxes around it that are too long; every
+    other picture stays as the book has it. It measures instead of reading the
+    styles beforehand because a frame that is still hidden answers wrong:
+    WebKit gives `0px` for `auto` and for a percentage, and `vh` is 0. It runs
+    after a section's first layout (`create-overlay`, before foliate goes to
+    the place asked for), after each `Paginator.render`, and when the text
+    changes size. The limits come off before foliate lays out again, or foliate
+    would keep them as the book's own maximum. foliate counts the pages and
+    goes to the reader's place within `render`, and again when the body changes
+    size. Limits put back as they were change no size, so a section with limits
+    is laid out a second time with them in place, and the `relocate` of the
+    first layout is dropped. Left alone: what the book moves over the edge with
+    a negative margin, and a second picture pushed past the edge by the one
+    beside it.
