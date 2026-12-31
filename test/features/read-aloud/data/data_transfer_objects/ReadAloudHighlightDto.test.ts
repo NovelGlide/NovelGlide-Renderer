@@ -9,7 +9,8 @@ import { ReadAloudHighlightDto } from '@src/features/read-aloud/data/data_transf
  *   with an empty one is malformed: `parse` gives null and logs nothing (the
  *   service logs).
  * - `elementId` is optional: left out or null, there is no element; a
- *   non-empty string names one; anything else is malformed.
+ *   non-empty string names one; anything else is malformed. `readFromCfi`
+ *   is the same.
  */
 
 /** The payload `parse` accepts, as Dart encodes it; each rejected row changes one thing. */
@@ -77,6 +78,27 @@ describe('ReadAloudHighlightDto.parse', () => {
         expect(highlight?.elementId).toBe('par12');
         expect(highlight?.startCfi).toBe('epubcfi(/6/4!/4/2/1:4)');
         expect(highlight?.endCfi).toBe('epubcfi(/6/4!/4/2/1:8)');
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+        ['left out', buildGoodPayload()],
+        ['null', { ...buildGoodPayload(), readFromCfi: null }],
+    ])('reads from the start when readFromCfi is %s', (_, payload) => {
+        expect(ReadAloudHighlightDto.parse(payload)?.toEntity().readFromCfi).toBeNull();
+    });
+
+    it('reads the place a non-empty readFromCfi names', () => {
+        const highlight = ReadAloudHighlightDto.parse({ ...buildGoodPayload(), readFromCfi: 'epubcfi(/6/4!/4/2/1:6)' });
+
+        expect(highlight?.toEntity().readFromCfi).toBe('epubcfi(/6/4!/4/2/1:6)');
+    });
+
+    it.each<[string, unknown]>([
+        ['an empty readFromCfi', ''],
+        ['a numeric readFromCfi', 6],
+    ])('rejects %s, and logs nothing', (_, readFromCfi) => {
+        expect(ReadAloudHighlightDto.parse({ ...buildGoodPayload(), readFromCfi })).toBeNull();
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it.each<[string, unknown]>([

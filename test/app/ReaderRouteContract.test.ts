@@ -472,6 +472,40 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(listPostedOf('navigationLanded').map((message) => message.data.cfi)).toEqual([buildCfiOf(8, 3)]);
         });
 
+        it('moves no page while the reader is turning one, and does with the next sentence after that', async () => {
+            startPage();
+            await openAtAsync(4, 2);
+            send('pageTurnStarted');
+            send('nextPage');
+            await settleAsync();
+            const turnedTo = findPlaceInView();
+
+            send('readAloudHighlight', { startCfi: buildCfiOf(6, 1), endCfi: buildCfiOf(6, 2) });
+            send('narrationFollowCfi', { cfi: buildCfiOf(8, 3) });
+            await settleAsync();
+            expect(findPlaceInView()).toEqual(turnedTo);
+
+            send('pageTurnEnded');
+            await settleAsync();
+            expect(findPlaceInView()).toEqual(turnedTo);
+
+            send('readAloudHighlight', { startCfi: buildCfiOf(6, 2), endCfi: buildCfiOf(6, 3) });
+            await settleAsync();
+            expect(findPlaceInView()).toEqual({ section: 6, page: 2 });
+        });
+
+        it('drops the moves still waiting when the reader starts to turn a page', async () => {
+            startPage();
+            await openAtAsync(4, 2);
+
+            send('narrationFollowCfi', { cfi: buildCfiOf(6, 1) });
+            send('narrationFollowCfi', { cfi: buildCfiOf(8, 3) });
+            send('pageTurnStarted');
+            await settleAsync();
+
+            expect(findPlaceInView()).toEqual({ section: 4, page: 2 });
+        });
+
         it('a page turn of the reader\'s own tells of its landing', async () => {
             startPage();
             await openAtAsync(4, 2);

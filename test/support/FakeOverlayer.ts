@@ -9,6 +9,9 @@ import { FakeOverlayerMark, type FakeOverlayerOptions } from './FakeOverlayerMar
  * what the page shows is read from {@link marks}.
  */
 export class FakeOverlayer {
+    /** What foliate draws the marks in; empty here. */
+    readonly element = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
     private readonly _markMap = new Map<string, FakeOverlayerMark>();
 
     // jest.fn, so a test can also see the calls that reached the overlayer.
@@ -17,6 +20,8 @@ export class FakeOverlayer {
         this._markMap.delete(key);
         this._markMap.set(key, new FakeOverlayerMark(key, range, draw, options));
     });
+
+    readonly redraw = jest.fn();
 
     readonly remove = jest.fn((key: string) => {
         this._markMap.delete(key);

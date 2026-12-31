@@ -6,6 +6,7 @@ import { HighlightDocumentRepositoryImpl } from '@src/features/highlight/data/re
 import { HighlightEntity } from '@src/features/highlight/domain/entities/HighlightEntity';
 import type { HighlightAnnotationListener } from '@src/features/highlight/domain/repositories/HighlightAnnotationListener';
 import { FakeAnnotationView } from '../../../../support/FakeAnnotationView';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const CFI = 'epubcfi(/6/4!/4/2/1:0)';
 const END_CFI = 'epubcfi(/6/4!/4/2/1:9)';
@@ -36,7 +37,7 @@ function buildListener(highlight: HighlightEntity | null): HighlightAnnotationLi
 }
 
 describe('HighlightDocumentRepositoryImpl', () => {
-    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource());
+    const repository = new HighlightDocumentRepositoryImpl(new FakeCfiReaderRepository() as never, buildBookTextBlockDataSource(), buildTextMarkColorRepository());
 
     afterEach(() => {
         document.body.replaceChildren();
@@ -298,7 +299,10 @@ describe('HighlightDocumentRepositoryImpl', () => {
                     return [BOX] as unknown as DOMRectList;
                 };
                 jest.spyOn(doc.defaultView!, 'getComputedStyle')
-                    .mockReturnValue({ writingMode, fontSize: '20px' } as CSSStyleDeclaration);
+                    .mockReturnValue({
+                        writingMode, fontSize: '20px', color: 'rgb(0, 0, 0)',
+                        backgroundColor: 'rgba(0, 0, 0, 0)', backgroundImage: 'none',
+                    } as CSSStyleDeclaration);
                 return doc;
             }
 
@@ -401,6 +405,9 @@ describe('HighlightDocumentRepositoryImpl', () => {
         /** Draws a highlight over [range] of [doc]: the text of each piece it covers. */
         function drawPieces(doc: Document, range: Range): string[] {
             const texts = layOutText(doc);
+            // jsdom can't compute the styles of a `math` element.
+            jest.spyOn(doc.defaultView!, 'getComputedStyle')
+                .mockReturnValue({ backgroundImage: 'none' } as CSSStyleDeclaration);
             const view = new FakeAnnotationView(null);
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
             repository.listenAnnotations(view as unknown as View, buildListener(highlight));

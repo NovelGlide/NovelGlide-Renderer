@@ -9,7 +9,7 @@ import { TextMarkLayerEnum } from '@src/features/text-mark/domain/entities/TextM
 import { TextMarkRangeEntity, type TextMarkPositionResolver } from '@src/features/text-mark/domain/entities/TextMarkRangeEntity';
 import { TextMarkStyleEnum } from '@src/features/text-mark/domain/entities/TextMarkStyleEnum';
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
-import { buildTextMarkDrawingRepository } from '../../../../support/TextMarkParts';
+import { buildTextMarkDrawingRepository, buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { installHighlightApi } from '../../../../support/FakeHighlightApi';
 import { layOut, tearDownLayout, FakeLayoutOptions } from '../../../../support/FakeLayout';
@@ -90,6 +90,7 @@ function buildTextMarkService(reader: FakeTextMarkReader): TextMarkService {
         reader as any,
         readingAidService,
         buildTextMarkDrawingRepository(),
+        buildTextMarkColorRepository(),
     );
 }
 
@@ -218,6 +219,7 @@ describe('TextMarkService', () => {
                 reader as any,
                 createReadingAidService(reader),
                 drawing,
+                buildTextMarkColorRepository(),
             );
 
             markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
@@ -785,6 +787,116 @@ describe('TextMarkService', () => {
                 .toBe('rgba(18.0, 18.0, 18.0, 1.0)');
             expect([active, preloaded].map((content) => content.overlayer!.add.mock.calls.length)).toEqual([1, 1]);
             expect([active, preloaded].map(readMarkedTexts)).toEqual([['丁戊己。'], ['丁戊己。']]);
+        });
+
+        it('the outline colour is kept on the page', () => {
+            buildTextMarkService(new FakeTextMarkReader([]));
+
+            flutterChannelDataSource.receive('setMarkOutlineColor', 'rgb(1, 2, 3)');
+
+            expect(document.documentElement.style.getPropertyValue('--reader-mark-outline-color')).toBe('rgb(1, 2, 3)');
+        });
+
+        it('a new page colour is told to its listeners once, before the marks are drawn again by it', () => {
+            const content = createOverlayerContent(SECTION_INDEX);
+            const service = buildTextMarkService(new FakeTextMarkReader([content]));
+            markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
+            clearOverlayerCalls([content]);
+            const told: unknown[] = [];
+            const noteColor = (): void => {
+                told.push([service.pageColor?.value, content.overlayer!.add.mock.calls.length]);
+            };
+            service.addPageColorListener(noteColor);
+            service.addPageColorListener(noteColor);
+
+            expect(service.pageColor).toBeNull();
+            pushPageColour('rgba(18.0, 18.0, 18.0, 1.0)');
+            pushPageColour('rgba(18.0, 18.0, 18.0, 1.0)');
+
+            expect(told).toEqual([['rgba(18.0, 18.0, 18.0, 1.0)', 0], ['rgba(18.0, 18.0, 18.0, 1.0)', 0]]);
+        });
+
+        describe('the fills and lines', () => {
+            /** The service over [contents], what it colours again, and the frame it waits for. */
+            function buildRecoloringService(contents: FakeLoadedContent<FakeOverlayer>[]): {
+                service: TextMarkService; recolorMarks: jest.SpyInstance; showFrame: () => void;
+            } {
+                const repository = buildTextMarkColorRepository();
+                const recolorMarks = jest.spyOn(repository, 'recolorMarks');
+                const recolors: (() => void)[] = [];
+                jest.spyOn(repository, 'recolorBeforeNextPaint').mockImplementation((recolor) => { recolors.push(recolor); });
+                const reader = new FakeTextMarkReader(contents);
+                return {
+                    service: new TextMarkService(
+                        new TextMarkHostRepositoryImpl(flutterChannelDataSource),
+                        reader as any,
+                        createReadingAidService(reader),
+                        buildTextMarkDrawingRepository(),
+                        repository,
+                    ),
+                    recolorMarks,
+                    showFrame: () => recolors.splice(0).forEach((recolor) => recolor()),
+                };
+            }
+
+            it.each<[string, (service: TextMarkService) => void]>([
+                ['a page colour', () => pushPageColour('rgb(18, 18, 18)')],
+                ['an outline colour', () => flutterChannelDataSource.receive('setMarkOutlineColor', 'rgb(1, 2, 3)')],
+                ['every layer drawn again', (service) => service.redrawLayers()],
+                ['a layer set', (service) => markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)])],
+            ])('%s has them coloured again before the next paint, on every page with an overlayer', (_name, change) => {
+                const content = createOverlayerContent(SECTION_INDEX);
+                const preloaded = createOverlayerContent(OTHER_SECTION_INDEX);
+                const bare = createOverlayerContent(OTHER_SECTION_INDEX);
+                bare.overlayer = undefined;
+                const { service, recolorMarks, showFrame } = buildRecoloringService([content, preloaded, bare]);
+
+                change(service);
+
+                expect(recolorMarks).not.toHaveBeenCalled();
+                showFrame();
+                expect(recolorMarks.mock.calls).toEqual([[[content.overlayer, preloaded.overlayer]]]);
+            });
+
+            it('a layer cleared has them coloured again, and one that shows nothing does not', () => {
+                const { service, recolorMarks, showFrame } = buildRecoloringService([createOverlayerContent(SECTION_INDEX)]);
+                markReadAloud(service, [createSecondSentenceRange(SECTION_INDEX)]);
+                showFrame();
+                recolorMarks.mockClear();
+
+                service.clearLayer(TextMarkLayerEnum.ReadAloud);
+                showFrame();
+                service.clearLayer(TextMarkLayerEnum.ReadAloud);
+                showFrame();
+
+                expect(recolorMarks).toHaveBeenCalledTimes(1);
+            });
+
+            it('every mark of one document is drawn again, and of no other', () => {
+                const [content, other, bare] = [SECTION_INDEX, OTHER_SECTION_INDEX, OTHER_SECTION_INDEX].map(createOverlayerContent);
+                bare.overlayer = undefined;
+                const { service } = buildRecoloringService([content, other, bare]);
+                const redraws = [content, other].map(({ overlayer }) => jest.spyOn(overlayer!, 'redraw').mockReturnValue());
+
+                service.redrawMarksInDocument(content.doc);
+                service.redrawMarksInDocument(bare.doc);
+                service.redrawMarksInDocument(document.implementation.createHTMLDocument());
+
+                expect(redraws.map(({ mock }) => mock.calls.length)).toEqual([1, 0]);
+            });
+
+            it('changes in one frame colour them once, and a later one again', () => {
+                const { service, recolorMarks, showFrame } = buildRecoloringService([createOverlayerContent(SECTION_INDEX)]);
+
+                service.redrawLayers();
+                service.redrawLayers();
+                showFrame();
+                expect(recolorMarks).toHaveBeenCalledTimes(1);
+
+                service.redrawLayers();
+                showFrame();
+                expect(recolorMarks).toHaveBeenCalledTimes(2);
+            });
         });
 
         it('the same page colour again: nothing written, nothing drawn again', () => {

@@ -22,6 +22,7 @@ import { FakeReadingDictionaries, ZHUYIN_FILE_PATH } from '../../../../support/F
 import { createPlainReadingAidService } from '../../../../support/PlainReadingAidService';
 import { FakeLookupReaderRepository } from '../../../../support/FakeLookupReaderRepository';
 import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
+import { buildTextMarkColorRepository } from '../../../../support/TextMarkParts';
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
 const dictionaries = new FakeReadingDictionaries();
@@ -66,6 +67,7 @@ class TappableText {
             buildLookupDocumentRepository(),
             new LookupEnglishWordFinder(),
             new LookupSentenceFinder(),
+            buildTextMarkColorRepository(),
         );
     }
 

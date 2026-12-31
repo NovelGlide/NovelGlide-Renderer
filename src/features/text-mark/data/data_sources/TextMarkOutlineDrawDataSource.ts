@@ -23,19 +23,17 @@ export class TextMarkOutlineDrawDataSource {
     constructor(private readonly _textMarkTextBoxDataSource: TextMarkTextBoxDataSource) {}
 
     /**
-     * The frames of [range]'s text, from the layout now, in the colour
-     * [colorVariable] holds on the outer page: the overlay is part of that
-     * page, so a new colour shows with nothing drawn again.
+     * The frames of [range]'s text, from the layout now. `TextMarkColorDataSource`
+     * gives them their colour.
      */
     draw(
         range: Range,
         readingAidAreas: TextMarkReadingAidAreasEntity,
-        colorVariable: string,
     ): SVGGElement {
         const group = document.createElementNS(SHARED_SVG_NAMESPACE, 'g');
         group.setAttribute('fill', 'none');
         group.setAttribute('stroke-width', `${FRAME_STROKE_PX}`);
-        group.style.setProperty('stroke', `var(${colorVariable}, ${FRAME_FALLBACK_COLOR})`);
+        group.setAttribute('stroke', FRAME_FALLBACK_COLOR);
         group.append(...this._findLineBoxes(range, readingAidAreas)
             .map((box) => this._drawFrame(box)));
         return group;
