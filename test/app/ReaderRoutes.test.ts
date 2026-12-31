@@ -282,7 +282,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(routes).toContain('goto');
             expect(routes).toContain('setFontColor');
             expect(routes).toContain('setFontSize');
-            expect(routes).toContain('setLineHeight');
+            expect(routes).toContain('setLineHeightScale');
         });
 
         // The page colour is there for the negative mark alone, so it is the
@@ -778,13 +778,15 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         .sort();
                 }
 
-                /** A line height of at least [floor], and of the reader's line height when that is more. */
-                function buildLineHeightFloorDeclaration(floor: number): string {
-                    return `line-height: max(var(--reader-line-height), ${floor}) !important`;
+                /** The reader's multiple, no less than 1, of the book's line height or of [floor] when that is more. */
+                function buildLineHeightFloorDeclaration(floor: string): string {
+                    return `line-height: calc(max(var(--reader-book-line-height), ${floor}) `
+                        + '* max(var(--reader-line-scale), 1) * var(--reader-reading-room)) !important';
                 }
 
-                const OFFSET_LINE_HEIGHT_DECLARATION = 'line-height: max(var(--reader-line-height) * 1em, '
-                    + '2em + var(--reader-ruby-offset)) !important';
+                const LINE_HEIGHT_DECLARATION = 'line-height: calc(var(--reader-book-line-height) '
+                    + '* var(--reader-line-scale)) !important';
+                const OFFSET_LINE_HEIGHT_DECLARATION = buildLineHeightFloorDeclaration('2em + var(--reader-ruby-offset)');
 
                 const LINK_SELECTOR = 'a:where(:not([data-reader-book-color])):where(:not([data-reader-book-color] *))';
                 const JUSTIFIED_DECLARATIONS = [
@@ -794,48 +796,61 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 ];
 
                 it.each<[string, string[]]>([
+                    // Of no weight, so any rule of the book's wins.
+                    [':where(html)', [
+                        '--reader-book-line-height: 1.5em', '--reader-font-scale: 1', '--reader-reading-room: 1',
+                    ]],
+                    ['sup', ['--reader-reading-room: 0']],
+                    ['sub', ['--reader-reading-room: 0']],
+                    ['body *', [LINE_HEIGHT_DECLARATION]],
                     [':where(html:not(.reader-book-color)) body', ['color: var(--reader-font-color) !important']],
                     ['body', [
                         'font-size: var(--reader-font-size) !important',
-                        'line-height: var(--reader-line-height) !important',
+                        LINE_HEIGHT_DECLARATION,
                         // WebKit's own initial value, over foliate's on the root (gotcha #52).
                         '-webkit-line-box-contain: block inline replaced !important',
                     ]],
-                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin) body', [
+                    ['html.reader-close-lines:not(.reader-reading-aid):not(.reader-reading-aid-zhuyin):not(.reader-ruby) body', [
                         '-webkit-line-box-contain: block glyphs replaced !important',
                     ]],
-                    ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration(2.0)]],
-                    ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration(2.0)]],
+                    ['html.reader-reading-aid body', [buildLineHeightFloorDeclaration('2em')]],
+                    ['html.reader-reading-aid body *', [buildLineHeightFloorDeclaration('2em')]],
                     ['html.reader-reading-aid-zhuyin', ['--reader-zhuyin-character-scale: 1.65']],
                     ['html.reader-reading-aid.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
                     ['html.reader-reading-aid-zhuyin body', [
-                        buildLineHeightFloorDeclaration(1.8),
+                        buildLineHeightFloorDeclaration('1.8em'),
                         'letter-spacing: 0.65em !important',
                     ]],
-                    ['html.reader-reading-aid-zhuyin body *', ['letter-spacing: 0.65em !important']],
-                    ['ruby', [buildLineHeightFloorDeclaration(2.0)]],
-                    ['.reader-ruby-offset rt', [
+                    ['html.reader-reading-aid-zhuyin body *', [
+                        buildLineHeightFloorDeclaration('1.8em'),
+                        'letter-spacing: 0.65em !important',
+                    ]],
+                    ['html.reader-ruby body', [buildLineHeightFloorDeclaration('2em')]],
+                    ['html.reader-ruby body *', [buildLineHeightFloorDeclaration('2em')]],
+                    ['html.reader-ruby.reader-ruby-offset body', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    ['html.reader-ruby.reader-ruby-offset body *', [OFFSET_LINE_HEIGHT_DECLARATION]],
+                    // Only for WebKit, as the test of -webkit-line-box-contain below checks.
+                    ['html.reader-ruby:not(.reader-ruby-offset) body rt', [
+                        'padding-bottom: max(0em, var(--reader-ruby-shift))',
+                        'margin-bottom: min(0em, var(--reader-ruby-shift))',
+                        'margin-top: -2em',
+                    ]],
+                    ['html.reader-ruby.reader-ruby-offset body rt', [
+                        'margin-right: -2em',
                         'padding-left: max(0em, var(--reader-ruby-shift))',
                         'margin-left: min(0em, var(--reader-ruby-shift))',
-                        'padding-right: var(--reader-ruby-offset)',
                     ]],
-                    ['html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby', [
-                        'line-height: 1 !important',
-                    ]],
-                    ['html:not(.reader-reading-aid) ruby', ['line-height: 1 !important']],
-                    ['html.reader-reading-aid.reader-ruby-offset:not(:lang(zh)) rt', [
-                        'padding-right: 0',
-                        'margin-right: -2em',
+                    ['html.reader-ruby.reader-ruby-offset:not(.reader-reading-aid) body', [
+                        'position: relative',
+                        'right: calc(var(--reader-ruby-offset) / 2)',
                     ]],
                     ['html:lang(zh)', [
                         '--reader-ruby-offset: 0em !important',
-                        '--reader-ruby-shift: 0em !important',
                     ]],
                     ['html', ['-webkit-text-size-adjust: 100% !important', 'text-size-adjust: 100% !important']],
                     ['rt', [
                         'font-size: 0.5em',
-                        'line-height: 1.2',
                         'user-select: none',
                     ]],
                     [':where([data-reader-book-color])', ['color: var(--reader-book-font-color)']],
@@ -851,16 +866,34 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                         expect(findCssDeclarations(selector)).toEqual([...declarations].sort());
                     });
 
-                it('writes no font size, line height or colour of its own outside rt, a and the '
-                    + 'ruby beside a line\'s room, no length in px or pt, and no fallback', () => {
+                // A generated box would inherit the length of its element otherwise.
+                it.each(['::before', '::after'])('a %s takes every line height the text takes', (pseudo) => {
+                    const textSelectors = parseCssRules(loadBookContentCss())
+                        .filter(({ selector, declarations }) => (
+                            /body \*$/.test(selector) && declarations.includes('line-height')
+                        ))
+                        .map(({ selector }) => selector);
+
+                    expect(textSelectors.length).toBeGreaterThan(5);
+                    for (const selector of textSelectors) {
+                        expect(findCssDeclarations(`${selector}${pseudo}`))
+                            .toEqual(findCssDeclarations(selector).filter((declaration) => declaration.startsWith('line-height')));
+                    }
+                });
+
+                it('has no rule for ::first-letter, which splits the text of every paragraph it matches', () => {
+                    expect(removeCssComments(loadBookContentCss())).not.toContain('first-letter');
+                });
+
+                it('writes no font size, line height or colour of its own outside rt, a and a '
+                    + 'ruby on WebKit, no length in px or pt, and no fallback', () => {
                     const ownValueSelectors = [
-                        'html:not(.reader-reading-aid) ruby',
                         'rt', LINK_SELECTOR, ':where([data-reader-book-color] a:not([data-reader-book-color]))',
-                        'html.reader-ruby-offset:not(.reader-reading-aid):not(:lang(zh)) ruby',
+                        'html.reader-ruby.reader-ruby body rt', 'html.reader-ruby.reader-ruby body ruby',
                     ];
                     const propertyVariablesMap = new Map<string, string[]>([
                         ['font-size', ['var(--reader-font-size)']],
-                        ['line-height', ['var(--reader-line-height)']],
+                        ['line-height', ['var(--reader-line-scale)']],
                         ['color', ['var(--reader-font-color)', 'var(--reader-book-font-color)']],
                     ]);
                     const declarations = parseCssRules(loadBookContentCss())
@@ -881,11 +914,31 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     expect(pixelDeclarations).toEqual([]);
                 });
 
-                it('takes the line height of a ruby away outside vertical Japanese only where '
+                it('the line height of a reading outweighs the one of the text around it, in vertical text too', () => {
+                    /** How many classes and how many elements [selector] names: enough to rank these selectors. */
+                    function countSelectorParts(selector: string): [number, number] {
+                        return [selector.match(/\./g)?.length ?? 0, selector.match(/(?:^|\s)[a-z]+/g)?.length ?? 0];
+                    }
+                    const [readingRule] = parseCssRules(loadBookContentCss()).filter(({ selector, declarations }) => (
+                        / rt$/.test(selector) && declarations.includes('line-height: 1.2 !important')
+                    ));
+                    const [readingClasses, readingElements] = countSelectorParts(readingRule.selector);
+                    const [textClasses, textElements] = countSelectorParts('html.reader-ruby.reader-ruby-offset body *');
+
+                    expect(readingClasses).toBe(textClasses);
+                    expect(readingElements).toBeGreaterThan(textElements);
+                });
+
+                it('takes the line height of a ruby and the room of its rt away only where '
                     + 'the engine knows -webkit-line-box-contain, which Chromium does not', () => {
-                    expect(removeCssComments(loadBookContentCss())).toMatch(
-                        /@supports \(-webkit-line-box-contain: inline\)\s*\{\s*html:not\(\.reader-reading-aid\) ruby\s*\{/,
-                    );
+                    const css = removeCssComments(loadBookContentCss());
+                    const [webKitRules] = css.match(
+                        /@supports \(-webkit-line-box-contain: inline\)\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/,
+                    )!;
+
+                    expect(webKitRules).toMatch(/html\.reader-ruby\.reader-ruby body ruby\s*\{\s*line-height: 1 !important/);
+                    expect(webKitRules).toMatch(/html\.reader-ruby:not\(\.reader-ruby-offset\) body rt\s*\{\s*margin-top: -2em/);
+                    expect(css.replace(webKitRules, '')).not.toMatch(/body ruby|margin-top: -2em|margin-bottom: min/);
                 });
 
                 it('opens with the OPS namespace declaration and hides footnote content', () => {
@@ -913,7 +966,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     const handedCount = mockRenderer.setStyles.mock.calls.length;
 
                     flutter.sendSetFontSize(21);
-                    flutter.sendSetLineHeight(1.9);
+                    flutter.sendSetLineHeightScale(1.9);
                     flutter.sendSetFontColor('rgb(10, 20, 30)');
 
                     expect(mockRenderer.setStyles.mock.calls).toHaveLength(handedCount);
@@ -1193,7 +1246,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         // The background image is written out: jsdom computes one no rule sets
         // as '' where a browser gives 'none'.
         const OWN_BACKGROUND_CSS = 'body { background-color: rgb(250, 240, 230); background-image: none; }';
-        const READER_VARIABLES = ['--reader-font-size', '--reader-line-height', '--reader-font-color'];
+        const READER_VARIABLES = ['--reader-font-size', '--reader-line-scale', '--reader-font-color'];
 
         /** Every `layoutSettled` message sent to Flutter. */
         function findLayoutSettledCalls(): unknown[][] {
@@ -1241,7 +1294,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, string, string, () => void]>([
             ['setFontSize', '--reader-font-size', '21px', () => flutter.sendSetFontSize(21)],
-            ['setLineHeight', '--reader-line-height', '1.9', () => flutter.sendSetLineHeight(1.9)],
+            ['setLineHeightScale', '--reader-line-scale', '1.9', () => flutter.sendSetLineHeightScale(1.9)],
             ['setFontColor', '--reader-font-color', FONT_COLOR, () => flutter.sendSetFontColor(FONT_COLOR)],
         ])('%s puts %s: %s on the root of every loaded document', (_name, variable, value, change) => {
             const docs = [createSectionDocument(), createSectionDocument()];
@@ -1398,7 +1451,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
-            ['setLineHeight', () => flutter.sendSetLineHeight(1.9)],
+            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(1.9)],
         ])('after %s every loaded document keeps its own text colour while the section in view has '
             + 'a background of its own', (_name, change) => {
             flutter.sendSetFontColor(FONT_COLOR);
@@ -1414,7 +1467,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
-            ['setLineHeight', () => flutter.sendSetLineHeight(1.9)],
+            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(1.9)],
         ])('%s reads no body style: the text colour judged when the section came into view still holds', (_name, change) => {
             const viewDoc = createSectionDocument(OWN_BACKGROUND_CSS);
             reportLoadedDocuments([viewDoc, createSectionDocument(), createSectionDocument()]);
@@ -1479,7 +1532,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         ])('a section %s loads after the changes has the three current values once its load is handled',
             (_name, loadSection) => {
                 flutter.sendSetFontSize(21);
-                flutter.sendSetLineHeight(1.9);
+                flutter.sendSetLineHeightScale(1.9);
                 flutter.sendSetFontColor(FONT_COLOR);
                 const doc = createSectionDocument();
                 reportLoadedDocuments([doc]);
@@ -1492,7 +1545,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(21)],
-            ['setLineHeight', () => flutter.sendSetLineHeight(1.9)],
+            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(1.9)],
             ['setFontColor', () => flutter.sendSetFontColor(FONT_COLOR)],
         ])('%s sent again with the value it has writes nothing', (_name, change) => {
             const doc = createSectionDocument();
@@ -1511,7 +1564,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, string, string, () => void]>([
             ['setFontSize', '--reader-font-size', '23px', () => flutter.sendSetFontSize(23)],
-            ['setLineHeight', '--reader-line-height', '2.2', () => flutter.sendSetLineHeight(2.2)],
+            ['setLineHeightScale', '--reader-line-scale', '2.2', () => flutter.sendSetLineHeightScale(2.2)],
         ])('%s puts %s: %s on the loaded documents at once and sends layoutSettled once, after the layout stopped',
             async (_name, variable, value, change) => {
                 const doc = createSectionDocument();
@@ -2622,7 +2675,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(23)],
-            ['setLineHeight', () => flutter.sendSetLineHeight(2.2)],
+            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(2.2)],
             ['setJustified', () => flutter.sendSetJustified(true)],
             ['setSpreadMode', () => flutter.sendSetSpreadMode({ mode: 'spread' })],
             ['setMaxInlineSize', () => flutter.sendSetMaxInlineSize({ pixels: 640 })],
@@ -2653,7 +2706,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         );
         it.each<[string, () => void]>([
             ['setFontSize', () => flutter.sendSetFontSize(23)],
-            ['setLineHeight', () => flutter.sendSetLineHeight(2.2)],
+            ['setLineHeightScale', () => flutter.sendSetLineHeightScale(2.2)],
             ['setJustified', () => flutter.sendSetJustified(true)],
             ['setSpreadMode', () => flutter.sendSetSpreadMode({ mode: 'spread' })],
             ['setMaxInlineSize', () => flutter.sendSetMaxInlineSize({ pixels: 640 })],
@@ -2802,7 +2855,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
             it.each<[string, () => void]>([
                 ['setFontSize', () => flutter.sendSetFontSize(23)],
-                ['setLineHeight', () => flutter.sendSetLineHeight(2.2)],
+                ['setLineHeightScale', () => flutter.sendSetLineHeightScale(2.2)],
                 ['setJustified', () => flutter.sendSetJustified(true)],
                 ['setSpreadMode', () => flutter.sendSetSpreadMode({ mode: 'spread' })],
                 ['setMaxInlineSize', () => flutter.sendSetMaxInlineSize({ pixels: 640 })],
@@ -2815,7 +2868,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
 
             it.each<[string, () => void]>([
                 ['setFontSize', () => flutter.sendSetFontSize(23)],
-                ['setLineHeight', () => flutter.sendSetLineHeight(2.2)],
+                ['setLineHeightScale', () => flutter.sendSetLineHeightScale(2.2)],
                 ['setJustified', () => flutter.sendSetJustified(true)],
             ])('%s does not pause the reading aid', (_name, change) => {
                 const pause = jest.spyOn(ReadingAidService.prototype, 'handleBaseStyleChanging');
@@ -2827,17 +2880,17 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
         });
 
-        it('setFontSize, setLineHeight and setJustified with the same value do not '
+        it('setFontSize, setLineHeightScale and setJustified with the same value do not '
             + 'pause the reading aid',
             async () => {
                 flutter.sendSetFontSize(23);
-                flutter.sendSetLineHeight(2.2);
+                flutter.sendSetLineHeightScale(2.2);
                 flutter.sendSetJustified(true);
                 await waitUntilSettledAsync();
                 const pause = jest.spyOn(ReadingAidService.prototype, 'handleBaseStyleChanging');
 
                 flutter.sendSetFontSize(23);
-                flutter.sendSetLineHeight(2.2);
+                flutter.sendSetLineHeightScale(2.2);
                 flutter.sendSetJustified(true);
 
                 expect(pause).not.toHaveBeenCalled();
@@ -3300,7 +3353,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             frame = document.createElement('iframe');
             document.body.appendChild(frame);
             doc = frame.contentDocument as Document;
-            getComputedStyleSpy = jest.fn().mockReturnValue({ writingMode });
+            getComputedStyleSpy = jest.fn().mockReturnValue({ writingMode, getPropertyValue: () => '' });
             (frame.contentWindow as any).getComputedStyle = getComputedStyleSpy;
         }
 
@@ -3482,7 +3535,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                     await startAid('horizontal-tb', 'hanyuPinyin');
                     const service = graph.readingAidService as any;
 
-                    flutter.sendSetLineHeight(2.4);
+                    flutter.sendSetLineHeightScale(2.4);
 
                     expect(service._isSuspended).toBe(true);
                     await jest.advanceTimersByTimeAsync(500);

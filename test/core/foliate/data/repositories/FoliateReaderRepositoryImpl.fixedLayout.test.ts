@@ -331,7 +331,9 @@ describe('a fixed-layout book', () => {
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
             const doc = page.createSectionDocument();
-            doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({ writingMode: 'vertical-rl' });
+            doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({
+                writingMode: 'vertical-rl', getPropertyValue: () => '',
+            });
 
             page.loadSectionInView(doc, 0);
 
@@ -342,7 +344,9 @@ describe('a fixed-layout book', () => {
             await page.graph.flutter.sendMainAsync({});
             page.sent.mockClear();
             const doc = page.createSectionDocument();
-            doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({ writingMode: 'vertical-rl' });
+            doc.defaultView!.getComputedStyle = jest.fn().mockReturnValue({
+                writingMode: 'vertical-rl', getPropertyValue: () => '',
+            });
 
             page.loadSectionInView(doc, 0);
 
@@ -609,7 +613,7 @@ describe('a fixed-layout book', () => {
             page.findActiveView().renderer!.getContents.mockReturnValue([{ doc, index: 0 }]);
 
             page.graph.flutter.sendSetFontSize(24);
-            page.graph.flutter.sendSetLineHeight(2);
+            page.graph.flutter.sendSetLineHeightScale(2);
             page.graph.flutter.sendSetFontColor('#ff0000');
 
             expect(doc.documentElement.getAttribute('style')).toBeNull();
