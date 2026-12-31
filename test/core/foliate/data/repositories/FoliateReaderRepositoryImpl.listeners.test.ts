@@ -27,6 +27,10 @@ class RecordingWritingModeListener extends RecordingListener {
     onWritingModeChanged(...told: unknown[]): void { this.heard.push(told); }
 }
 
+class RecordingPageLandedListener extends RecordingListener {
+    onPageLanded(...told: unknown[]): void { this.heard.push(told); }
+}
+
 class RecordingPositionListener extends RecordingListener {
     onPositionChanged(...told: unknown[]): void { this.heard.push(told); }
 }
@@ -74,6 +78,15 @@ const MOMENTS: readonly MomentCase[] = [
             const doc = page.createSectionDocument();
             doc.body.style.writingMode = 'vertical-rl';
             page.loadSectionInView(doc);
+        },
+    ),
+    new MomentCase(
+        'a view landed on a page',
+        (bridge, listener) => bridge.setPageLandedListener(listener),
+        () => new RecordingPageLandedListener(),
+        async (page) => {
+            page.renderer.getContents.mockReturnValue([{ index: 0, doc: page.createSectionDocument() }]);
+            page.relocate({});
         },
     ),
     new MomentCase(
@@ -239,6 +252,51 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
         watchPictures.mockRestore();
 
         expect(order).toEqual(['pictures', 'listener']);
+    });
+
+    it('a landing of a view out of viewport reaches the page-landed listener, and not the position one', () => {
+        const pageLanded = new RecordingPageLandedListener();
+        const position = new RecordingPositionListener();
+        page.graph.foliateReaderRepository.setPageLandedListener(pageLanded);
+        page.graph.foliateReaderRepository.setPositionListener(position);
+        const doc = page.createSectionDocument();
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc }]);
+
+        page.views[1].dispatchEvent(new CustomEvent('relocate', { detail: {} }));
+
+        expect(pageLanded.heard).toEqual([[doc]]);
+        expect(position.heard).toEqual([]);
+    });
+
+    it('a layout that sends no relocate is a landing too, told once', async () => {
+        const pageLanded = new RecordingPageLandedListener();
+        page.graph.foliateReaderRepository.setPageLandedListener(pageLanded);
+        const doc = page.createSectionDocument();
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc }]);
+        const footer = document.createElement('div');
+        Object.defineProperty(page.renderer, 'shadowRoot', {
+            configurable: true,
+            value: { getElementById: (id: string) => (id === 'footer' ? footer : null) },
+        });
+        const laidOut = { detail: { index: 1 } };
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', laidOut));
+        page.views[1].dispatchEvent(new CustomEvent('create-overlay', laidOut));
+
+        footer.replaceChildren(document.createElement('div'));
+        await Promise.resolve();
+
+        expect(pageLanded.heard.map(([told]) => told === doc)).toEqual([true]);
+    });
+
+    it('a page laid out as one lands on no page of text', () => {
+        const pageLanded = new RecordingPageLandedListener();
+        page.graph.foliateReaderRepository.setPageLandedListener(pageLanded);
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc: page.createSectionDocument() }]);
+        Object.assign(page.views[1], { isFixedLayout: true });
+
+        page.views[1].dispatchEvent(new CustomEvent('relocate', { detail: {} }));
+
+        expect(pageLanded.heard).toEqual([]);
     });
 
     it('relayoutDocument lays out the view the document is in', () => {

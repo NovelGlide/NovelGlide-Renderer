@@ -32,6 +32,7 @@ import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKi
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from '../../domain/repositories/FoliateLayoutSettledListener';
+import type { FoliatePageLandedListener } from '../../domain/repositories/FoliatePageLandedListener';
 import type { FoliatePageChangedListener } from '../../domain/repositories/FoliatePageChangedListener';
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
@@ -77,11 +78,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _sectionLaidOutListener: FoliateSectionLaidOutListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
+    private _pageLandedListener: FoliatePageLandedListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
     private _pageChangedListener: FoliatePageChangedListener | null = null;
     private _navigationLandedListener: FoliateNavigationLandedListener | null = null;
     private _linkJumpListener: FoliateLinkJumpListener | null = null;
     private _layoutSettledListener: FoliateLayoutSettledListener | null = null;
+    /** The footers whose feet are watched ({@link _watchNewFeet}). */
+    private readonly _watchedFooters = new WeakSet<HTMLElement>();
 
     /**
      * Serializes every move of the view in viewport: the page turns, a voice's
@@ -290,6 +294,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that the section in view changed its writing direction. */
     public setWritingModeListener(listener: FoliateWritingModeListener): void {
         this._writingModeListener = listener;
+    }
+
+    /** Sets who is told that a view, in viewport or not, landed on a page of text. */
+    public setPageLandedListener(listener: FoliatePageLandedListener): void {
+        this._pageLandedListener = listener;
     }
 
     /** Sets who is told that the view in viewport relocated. */
@@ -634,6 +643,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // Before the listener: a table is measured with its pictures as large as they'll be.
         if (!view.isFixedLayout) {
             this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+            this._watchNewFeet(view);
         }
         for (const content of view.renderer.getContents()) {
             if (content.index === index) {
@@ -642,7 +652,23 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
     }
 
+    /**
+     * Has every later layout of [view] count as a landing. foliate sends no
+     * `relocate` after one that keeps a page with only a picture on it (gotcha
+     * #13), but each replaces the feet, and this hears of it before the paint.
+     */
+    private _watchNewFeet(view: View): void {
+        const footer = view.renderer.shadowRoot?.getElementById('footer');
+        if (!footer || this._watchedFooters.has(footer)) {
+            return;
+        }
+        this._watchedFooters.add(footer);
+        new MutationObserver(this._tellPageLanded.bind(this, view))
+            .observe(footer, { childList: true });
+    }
+
     private _onRelocate(e: Event): void {
+        this._tellPageLanded(e.currentTarget as View);
         // Filter: only the active slot's relocate is told on. Prev / next
         // slots fire their own relocates during preload — those would leak
         // the wrong CFI / page count.
@@ -673,6 +699,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
 
         this._pageChangedListener?.onPageChanged();
+    }
+
+    /** Tells of the page [view], in viewport or not, landed on, unless it was laid out as one. */
+    private _tellPageLanded(view: View): void {
+        if (view.isFixedLayout) {
+            return;
+        }
+        for (const { doc } of view.renderer.getContents()) {
+            this._pageLandedListener?.onPageLanded(doc);
+        }
     }
 
     /**

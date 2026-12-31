@@ -31,6 +31,7 @@ export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_
 export 'package:novel_glide_renderer/src/features/lookup/domain/entities/lookup_word_tapped_entity.dart';
 export 'package:novel_glide_renderer/src/features/lookup/domain/repositories/lookup_repository.dart';
 export 'package:novel_glide_renderer/src/features/page_navigation/domain/repositories/page_navigation_repository.dart';
+export 'package:novel_glide_renderer/src/features/page_number/domain/repositories/page_number_repository.dart';
 export 'package:novel_glide_renderer/src/features/page_preload/domain/entities/page_preload_picture_entity.dart';
 export 'package:novel_glide_renderer/src/features/page_preload/domain/repositories/page_preload_repository.dart';
 export 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_element_range_entity.dart';

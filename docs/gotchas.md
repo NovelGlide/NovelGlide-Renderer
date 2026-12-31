@@ -558,3 +558,19 @@ entry, give a new one the next number, and delete entries for code that's gone.
     which opens the content as a finger's does, so a click right after a tap on the
     same content is dropped. The badges come after the section's text for a screen
     reader, as they stand outside its document.
+58. **The page numbers stand in the feet foliate makes anew at each layout.**
+    `Paginator.feet` holds an element under each column, in the 48 px margin and
+    over the book's background. Every layout replaces them with empty ones,
+    and none may be painted empty, so `PageNumberService` writes the numbers on
+    the `relocate` of every view and whenever its feet are replaced. The second
+    is for a layout with no `relocate`: one that keeps a page with only a
+    picture on it (#13). A view
+    out of viewport needs them too: a page is photographed for a page turn
+    before it is in view. A wide page of vertical text gets two feet, though it is
+    one page. `page` and `pages` count spreads, so a side's number comes from
+    the column count, less a blank column at either end of the section. A WebView
+    may draw all text larger by the system's font size, as Android's does, and the
+    size the host sends has that in it already, so `PageNumberMarginRepositoryImpl`
+    measures the zoom against a canvas, which has none. A long press in a margin
+    selected the whole frame of the book on iOS, so nothing in the page itself
+    is selectable (`main.sass`); a section's own document still is.

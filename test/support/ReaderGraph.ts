@@ -38,6 +38,10 @@ import { ImageTapService } from '@src/features/image-tap/domain/services/ImageTa
 import { LookupService } from '@src/features/lookup/domain/services/LookupService';
 import { LookupEnglishWordFinder } from '@src/features/lookup/domain/services/lookup/LookupEnglishWordFinder';
 import { LookupSentenceFinder } from '@src/features/lookup/domain/services/lookup/LookupSentenceFinder';
+import { FoliateTrailingBlankPageDataSource } from '@src/core/foliate/data/data_sources/FoliateTrailingBlankPageDataSource';
+import { PageNumberHostRepositoryImpl } from '@src/features/page-number/data/repositories/PageNumberHostRepositoryImpl';
+import { PageNumberMarginRepositoryImpl } from '@src/features/page-number/data/repositories/PageNumberMarginRepositoryImpl';
+import { PageNumberService } from '@src/features/page-number/domain/services/PageNumberService';
 import { PageNavigationService } from '@src/features/page-navigation/domain/services/PageNavigationService';
 import type { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { buildReadAloudServiceMarking } from './ReadAloudServiceBuilder';
@@ -69,7 +73,7 @@ import { buildReadingAidService } from './ReadingAidParts';
  * The reader's parts built by hand, each given positionally the collaborators
  * the container hands it, over a `FakeFlutterChannelDataSource` and a
  * `FakeFoliateBlobDataSource`: the five reader services, the four
- * `reader/` runners, and the services they call, one of each, with no Awilix in between. The nine foliate listeners are set the way `AppContainer.start()`
+ * `reader/` runners, and the services they call, one of each, with no Awilix in between. The foliate listeners but the section text's are set the way `AppContainer.start()`
  * sets them, before anything connects. Build it in `beforeEach`, after the
  * test's `jest.mock` calls and a `document.getElementById('app')` exist: the
  * bridge reads `#app` when built.
@@ -117,6 +121,8 @@ export class ReaderGraph {
     readonly bookOpenService: BookOpenService;
 
     readonly readingPositionService: ReadingPositionService;
+
+    readonly pageNumberService: PageNumberService;
 
     readonly textStyleService: TextStyleService;
 
@@ -194,7 +200,9 @@ export class ReaderGraph {
         const { bookOpenService } = this;
         this.readingPositionService = new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
         const { readingPositionService } = this;
-        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService);
+        this.pageNumberService = new PageNumberService(new PageNumberHostRepositoryImpl(flutterChannelDataSource), new PageNumberMarginRepositoryImpl(new FoliateTrailingBlankPageDataSource()));
+        const { pageNumberService } = this;
+        this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService, pageNumberService);
         const { textStyleService } = this;
         this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
 
@@ -232,6 +240,7 @@ export class ReaderGraph {
         foliateReaderRepository.setDocumentLoadedListener(this.readerDocumentLoadedService);
         foliateReaderRepository.setActiveSectionLoadedListener(this.readerActiveSectionLoadedService);
         foliateReaderRepository.setWritingModeListener(readingPositionService);
+        foliateReaderRepository.setPageLandedListener(pageNumberService);
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(this.readerPageChangedService);
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);
@@ -242,12 +251,12 @@ export class ReaderGraph {
 
     /** The five services Flutter's routes were once one class, built again over [flutterChannelDataSource], so a test reads the routes they alone register. */
     buildRouteServices(flutterChannelDataSource: FakeFlutterChannelDataSource): object[] {
-        const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService, textMarkService } = this;
+        const { foliateReaderRepository, readAloudService, pageNavigationService, readingAidService, textMarkService, pageNumberService } = this;
         return [
             new BookOpenService(new BookOpenHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readAloudService, pageNavigationService),
             new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
             new ReadingPositionService(new ReadingPositionHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
-            new TextStyleService(new TextStyleDocumentRepositoryImpl(new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService),
+            new TextStyleService(new TextStyleDocumentRepositoryImpl(new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService, pageNumberService),
             new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository),
         ];
     }

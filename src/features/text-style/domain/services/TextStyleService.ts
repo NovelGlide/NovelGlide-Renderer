@@ -1,5 +1,6 @@
 import type { TextStyleDocumentRepository } from '../repositories/TextStyleDocumentRepository';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
+import type { PageNumberService } from '../../../page-number/domain/services/PageNumberService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { TextStyleHostRepository } from '../repositories/TextStyleHostRepository';
@@ -52,6 +53,7 @@ export class TextStyleService {
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _readingAidService: ReadingAidService,
         private readonly _textMarkService: TextMarkService,
+        private readonly _pageNumberService: PageNumberService,
     ) {
         this._textStyleHostRepository.listenFontColor(this._applyFontColor.bind(this));
         this._textStyleHostRepository.listenFontSize(this._applyFontSize.bind(this));
@@ -125,10 +127,15 @@ export class TextStyleService {
     private _writeTextColorsOnDocument(doc: Document): void {
         const fontColor = new SharedCssColorEntity(this._fontColor);
         const { pageColor } = this._textMarkService;
-        this._textStyleDocumentRepository.writeTextColors(
+        const textColors = this._textColorsByDoc.get(doc) ?? [];
+        const shownColors = textColors
+            .map((textColor) => textColor.chooseColor(fontColor, pageColor));
+        this._textStyleDocumentRepository.writeTextColors(doc, shownColors);
+        // The body's come first, and the margin under the page has its background.
+        this._pageNumberService.recolorNumbers(
             doc,
-            (this._textColorsByDoc.get(doc) ?? [])
-                .map((textColor) => textColor.chooseColor(fontColor, pageColor)),
+            shownColors[0] ?? fontColor,
+            textColors.length === 0 ? pageColor : textColors[0].findShownBackdrop(pageColor),
         );
     }
 
