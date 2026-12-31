@@ -5,6 +5,7 @@ import type { ImageTapService } from '../../../image-tap/domain/services/ImageTa
 import type { LookupService } from '../../../lookup/domain/services/LookupService';
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
+import type { WideContentTapService } from '../../../wide-content/domain/services/WideContentTapService';
 
 /**
  * What the reader does to every section document as it loads, on screen,
@@ -15,6 +16,7 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
 export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListener {
     constructor(
         private readonly _imageTapService: ImageTapService,
+        private readonly _wideContentTapService: WideContentTapService,
         private readonly _highlightService: HighlightService,
         private readonly _lookupService: LookupService,
         private readonly _textStyleService: TextStyleService,
@@ -24,6 +26,7 @@ export class ReaderDocumentLoadedService implements FoliateDocumentLoadedListene
 
     onDocumentLoaded(doc: Document): void {
         this._imageTapService.attachToDoc(doc);
+        this._wideContentTapService.attachToDoc(doc);
         this._highlightService.attachSelectionListener(doc);
         this._highlightService.attachTapListener(doc);
         this._lookupService.attachTapListener(doc);

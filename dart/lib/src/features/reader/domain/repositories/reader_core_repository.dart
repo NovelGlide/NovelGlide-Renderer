@@ -16,11 +16,15 @@ abstract class ReaderCoreRepository {
   /// both.
   ///
   /// [formulaErrorText] stands in for a formula the renderer can't draw, in the
-  /// app's language.
+  /// app's language. [openFormulaLabel] and [openTableLabel] are what a screen
+  /// reader calls the icon that opens a formula, and a table, too wide for the
+  /// page.
   Future<void> initialize({
     required String bookPath,
     required ColumnLayoutSpreadModeEnum spreadMode,
     required String formulaErrorText,
+    required String openFormulaLabel,
+    required String openTableLabel,
     String? pageIdentifier,
     EpubCfiEntity? cfi,
   });

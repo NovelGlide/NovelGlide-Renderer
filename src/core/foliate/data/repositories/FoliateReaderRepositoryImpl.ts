@@ -25,6 +25,7 @@ import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignal
 import bookContentCss from '../../../../sass/book-content.sass';
 import bookLinkCss from '../../../../sass/book-link.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
+import type { FoliateOverlayDetail } from '../../types/FoliateOverlayDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
@@ -34,6 +35,7 @@ import type { FoliatePageChangedListener } from '../../domain/repositories/Folia
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
+import type { FoliateSectionLaidOutListener } from '../../domain/repositories/FoliateSectionLaidOutListener';
 import type { FoliateSectionTextListener } from '../../domain/repositories/FoliateSectionTextListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
@@ -64,13 +66,14 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of nine moments, in the order foliate gives them. Each
+ * listener for each of ten moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
 export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _sectionTextListener: FoliateSectionTextListener | null = null;
     private _documentLoadedListener: FoliateDocumentLoadedListener | null = null;
+    private _sectionLaidOutListener: FoliateSectionLaidOutListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
@@ -199,6 +202,15 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _containerSize: FoliateContainerSizeEntity | null = null;
 
     /**
+     * What the page last shown holds. foliate's own `lastLocation` also takes
+     * the `body` it reports while the container has no room for a page.
+     */
+    private _shownRange: Range | null | undefined = null;
+
+    /** Ends a page turn's wait for a container with room for a page; null while none waits. */
+    private _pageAreaSignal: SharedSignalEntity | null = null;
+
+    /**
      * Runs from a re-layout's start until it settles, then the listener is
      * told. Not the observer's: a chapter swap re-points the observer while a
      * re-layout a setter started is still settling. Never cleared, since the
@@ -259,6 +271,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that a section document loaded in any slot. */
     public setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void {
         this._documentLoadedListener = listener;
+    }
+
+    /** Sets who is told that a section was laid out for the first time in any slot. */
+    public setSectionLaidOutListener(listener: FoliateSectionLaidOutListener): void {
+        this._sectionLaidOutListener = listener;
     }
 
     /** Sets who is told that the view in viewport loaded a section. */
@@ -608,9 +625,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     private _onSectionLaidOut(e: Event): void {
+        const { index } = (e as CustomEvent<FoliateOverlayDetail>).detail;
         const view = e.currentTarget as View;
+        // Before the listener: a table is measured with its pictures as large as they'll be.
         if (!view.isFixedLayout) {
             this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+        }
+        for (const content of view.renderer.getContents()) {
+            if (content.index === index) {
+                this._sectionLaidOutListener?.onSectionLaidOut(content.doc);
+            }
         }
     }
 
@@ -621,6 +645,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (e.currentTarget !== this._foliatePreloadDataSource.activeView) return;
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
+        if (!this.isFixedLayout && this._hasPageArea) {
+            this._shownRange = detail.range;
+        }
         this._positionListener?.onPositionChanged(position);
 
         // A re-layout still settling moved the page again: the settle waits
@@ -735,11 +762,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _observeContainer(): void {
         this._disconnectContainerObserver();
 
-        // A fixed-layout renderer has no `#container`: its pages sit straight
-        // in its own box, which `:host` sizes to the whole view.
-        const container = this.isFixedLayout
-            ? this.view.renderer
-            : this.view.renderer.shadowRoot?.getElementById('container');
+        const container = this._findContainer();
         if (!container) {
             // Permanent failure, not a transient miss: without the container we
             // can never emit `layoutSettled`, so every post-resize cache reseed
@@ -751,6 +774,17 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
         this._containerObserver = new ResizeObserver(this._onContainerResize.bind(this));
         this._containerObserver.observe(container);
+    }
+
+    /**
+     * The box the pages of the view in viewport are laid out in. A
+     * fixed-layout renderer has no `#container`: its pages sit straight in its
+     * own box, which `:host` sizes to the whole view.
+     */
+    private _findContainer(): HTMLElement | null | undefined {
+        return this.isFixedLayout
+            ? this.view.renderer
+            : this.view.renderer.shadowRoot?.getElementById('container');
     }
 
     /**
@@ -807,10 +841,18 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { width, height } = entries[entries.length - 1].contentRect;
         const previous = this._containerSize;
         this._containerSize = new FoliateContainerSizeEntity(width, height);
+        if (width > 0 && height > 0) {
+            this._pageAreaSignal?.resolve();
+            this._pageAreaSignal = null;
+        }
         if (previous !== null && (previous.width !== width || previous.height !== height)) {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
+    }
+
+    public relayoutDocument(doc: Document): void {
+        this._documentViews.get(doc)!.renderer.render();
     }
 
     /**
@@ -857,6 +899,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._notifyLayoutSettledAsync().catch((err: unknown) => {
             console.error('[LayoutSettled] settle failed:', err);
         });
+    }
+
+    public get isLayoutSettling(): boolean {
+        return this._layoutSettleTimer !== null;
     }
 
     /** Tells the layout-settled listener a re-layout settled. */
@@ -1222,6 +1268,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     ): Promise<void> {
         const isForward = turn === FoliatePageMoveKindEnum.TurnForward;
         if (!this.isFixedLayout) {
+            await this._layOutForContainerAsync();
             const isAtEdge = isForward
                 ? this._chapterCurrentPage >= this._chapterTotalPage
                 : this._chapterCurrentPage <= 1;
@@ -1248,6 +1295,59 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             return;
         }
         await this._turnInViewAsync(turn);
+    }
+
+    /** Whether the container has room for a page; true when there is no container to ask. */
+    private get _hasPageArea(): boolean {
+        const box = this._findContainer()?.getBoundingClientRect();
+        return box === undefined || (box.width > 0 && box.height > 0);
+    }
+
+    /**
+     * Waits until the container has room for a page. A rotation can leave it
+     * none for a while, and a turn taken then loses the reader's place: no
+     * text is in view, so foliate anchors to the section's start (gotcha #54).
+     */
+    private async _waitForPageAreaAsync(): Promise<void> {
+        if (this._hasPageArea) {
+            return;
+        }
+        this._pageAreaSignal = new SharedSignalEntity();
+        const { promise } = this._pageAreaSignal;
+        // The observer stays silent when the container is back at the size it
+        // last reported; a new one reports any size but 0 by 0.
+        this._observeContainer();
+        await promise;
+    }
+
+    /**
+     * Has the section in view laid out for the size its container has now, on
+     * the page the reader is on; waits first while the container has no room.
+     * foliate can't return to a page with only a picture (gotcha #13: its
+     * range has no client rects), so the element that range starts in stands
+     * in for it.
+     */
+    private async _layOutForContainerAsync(): Promise<void> {
+        const { renderer } = this.view;
+        const range = this._shownRange;
+        const hasWaited = !this._hasPageArea;
+        await this._waitForPageAreaAsync();
+        const hasLaidOut = this._foliateStaleColumnizeDataSource.recolumnizeIfResized(renderer);
+        if (hasWaited && !hasLaidOut) {
+            // foliate's own observer ran first. Its one layout counts the pages
+            // of the size before (`recolumnizeIfResized`).
+            renderer.render();
+        }
+        if ((!hasWaited && !hasLaidOut) || range?.getClientRects().length !== 0) {
+            return;
+        }
+        const { startContainer } = range;
+        // Another section may have come into view with no room to report it.
+        const [active] = renderer.getContents();
+        if (active.doc === startContainer.ownerDocument
+            && startContainer.nodeType === Node.ELEMENT_NODE) {
+            await renderer.scrollToAnchor(startContainer);
+        }
     }
 
     /** Foliate's own turn of the view in viewport, the way [turn] says. */
@@ -1457,6 +1557,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 }
             } else {
                 hasReached = await this._reachDestinationAsync(kind, destination);
+                if (hasReached && !this._hasPageArea) {
+                    // The page shown before the jump is no place to return to.
+                    this._shownRange = null;
+                }
             }
             isTold = true;
             return hasReached;
