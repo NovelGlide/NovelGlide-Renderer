@@ -58,16 +58,21 @@ class FakeKuromojiBuilder {
 
 /**
  * The dictionaries the reading aid fetches, served from memory: the two
- * Chinese reading files over `fetch`, the kana dictionary over kuromoji's builder.
- * A path nobody served answers like a failed download.
+ * Chinese reading files over `fetch`, the kana dictionary and the Chinese word lists over
+ * kuromoji's builder. A path nobody served answers like a failed download.
  *
- * `serveKuromoji` needs the test file to `jest.mock('@sglkc/kuromoji')`.
+ * `serveKuromoji` and `serveWords` need the test file to `jest.mock('@sglkc/kuromoji')`.
  */
 export class FakeReadingDictionaries {
     /** Called with the path of every `fetch`. */
     readonly fetchMock = jest.fn();
 
     private readonly _fileByPath = new Map<string, unknown>();
+
+    // What kuromoji's builder makes of the kana dictionary and of a Chinese word list; null: it fails.
+    private _japaneseLibrary: FakeKuromojiLibrary | null = null;
+
+    private _chineseLibrary: FakeKuromojiLibrary | null = null;
 
     private _originalFetch: typeof fetch | null = null;
 
@@ -126,12 +131,40 @@ export class FakeReadingDictionaries {
 
     /** Makes kuromoji's builder hand back a tokenizer that splits text as [tokenize] says. */
     serveKuromoji(tokenize: (text: string) => ReadingAidKuromojiTokenEntity[]): void {
-        const library = new FakeKuromojiLibrary(tokenize);
-        jest.mocked(kuromoji.builder).mockImplementation(() => new FakeKuromojiBuilder(null, library) as never);
+        this._japaneseLibrary = new FakeKuromojiLibrary(tokenize);
+        this._installBuilder();
     }
 
-    /** Makes kuromoji's builder fail to load its dictionary. */
+    /**
+     * Makes kuromoji's builder hand back, for the word list of either Chinese
+     * script, a tokenizer that knows [words]: it takes the longest at each place,
+     * and any other character alone.
+     */
+    serveWords(...words: string[]): void {
+        this._chineseLibrary = new FakeKuromojiLibrary((text) => {
+            const tokens: ReadingAidKuromojiTokenEntity[] = [];
+            for (let start = 0; start < text.length; start += tokens[tokens.length - 1].surfaceForm.length) {
+                const [longest = text[start]] = words.filter((word) => text.startsWith(word, start))
+                    .sort((a, b) => b.length - a.length);
+                tokens.push(new ReadingAidKuromojiTokenEntity(longest, null, null));
+            }
+            return tokens;
+        });
+        this._installBuilder();
+    }
+
+    /** The builder of the dictionary folder it is given: `dict` for kana, `dict/<script>` for Chinese. */
+    private _installBuilder(): void {
+        jest.mocked(kuromoji.builder).mockImplementation(({ dicPath }) => {
+            const library = dicPath === 'dict' ? this._japaneseLibrary : this._chineseLibrary;
+            return new FakeKuromojiBuilder(library === null ? new Error('dict') : null, library) as never;
+        });
+    }
+
+    /** Makes kuromoji's builder fail to load the kana dictionary and the word lists. */
     failKuromoji(): void {
-        jest.mocked(kuromoji.builder).mockImplementation(() => new FakeKuromojiBuilder(new Error('dict'), null) as never);
+        this._japaneseLibrary = null;
+        this._chineseLibrary = null;
+        this._installBuilder();
     }
 }

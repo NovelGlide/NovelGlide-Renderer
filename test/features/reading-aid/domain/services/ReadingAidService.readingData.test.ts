@@ -1,7 +1,8 @@
 /**
- * `ReadingAidService` while the host downloads the reading files: a
- * notation draws nothing and finds single characters until `setReadingData`
- * says its file is there.
+ * `ReadingAidService` while the host downloads the reading files and the
+ * Chinese word lists: a notation draws nothing until `setReadingData` says its
+ * file is there, and a tap finds single characters until `setWordList` says the
+ * word list is there too.
  */
 
 jest.mock('@sglkc/kuromoji', () => ({
@@ -30,6 +31,7 @@ describe('ReadingAidService: the reading files the host has', () => {
         dictionaries.install();
         dictionaries.serveReadings(ZHUYIN_FILE_PATH, '漢字\tㄏㄢˋ ㄗˋ\n');
         dictionaries.serveReadings(PINYIN_FILE_PATH, '漢字\than4 zi4\n');
+        dictionaries.serveWords('漢字');
         channel = new FakeFlutterChannelDataSource();
         service = buildReadingAidService(
             Object.assign(new FakeBooklessFoliateReaderRepository(), { getAllLoadedContents: () => [] }) as never,
@@ -43,6 +45,7 @@ describe('ReadingAidService: the reading files the host has', () => {
         dictionaries.restore();
         dictionaries.clearFiles();
         dictionaries.fetchMock.mockClear();
+        jest.mocked(kuromoji.builder).mockClear();
         jest.restoreAllMocks();
     });
 
@@ -54,8 +57,55 @@ describe('ReadingAidService: the reading files the host has', () => {
         expect(channel.sendMock).not.toHaveBeenCalledWith('onReadingAidError', expect.anything());
     });
 
-    it('the file arrives: the same tap finds the word, and the file is fetched once', async () => {
+    it('the reading file arrives without the word list: the character alone, with its reading in the text', async () => {
+        channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
+
+        const word = await service.findWordAtAsync('漢字', 1);
+
+        expect([word?.surface, word?.readingPerChar]).toEqual(['字', ['ㄗˋ']]);
+        expect(kuromoji.builder).not.toHaveBeenCalled();
+        expect(channel.sendMock).not.toHaveBeenCalledWith('onReadingAidError', expect.anything());
+    });
+
+    it('the word list arrives without the reading file: the character alone', async () => {
+        channel.receive('setWordList', { script: 'hant' });
+
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢');
+        expect(dictionaries.fetchedPaths).toEqual([]);
+    });
+
+    it('the word list of the other script leaves the tap as it was', async () => {
+        channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
+        channel.receive('setWordList', { script: 'hans' });
+
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢');
+        expect(kuromoji.builder).not.toHaveBeenCalled();
+    });
+
+    it('a word list that failed to load is tried again only once the host sends it again', async () => {
+        dictionaries.failKuromoji();
+        channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
+        channel.receive('setWordList', { script: 'hant' });
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢');
+        dictionaries.serveWords('漢字');
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢');
+
+        channel.receive('setWordList', { script: 'hant' });
+
+        expect((await service.findWordAtAsync('漢字', 0))?.surface).toBe('漢字');
+    });
+
+    it.each(['unknown', 'taiwanZhuyin', '', undefined])('%p names no word list: it is warned of and dropped', async (script) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+        channel.receive('setWordList', { script });
+
+        expect(warn).toHaveBeenCalledWith('setWordList: malformed payload');
+    });
+
+    it('the files arrive: the same tap finds the word, and the reading file is fetched once', async () => {
         await service.findWordAtAsync('漢字', 0);
+        channel.receive('setWordList', { script: 'hant' });
 
         channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
         channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
@@ -66,6 +116,7 @@ describe('ReadingAidService: the reading files the host has', () => {
     });
 
     it('a file that failed to load is tried again only once the host sends it again', async () => {
+        channel.receive('setWordList', { script: 'hant' });
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         dictionaries.clearFiles();
         channel.receive('setReadingData', { notation: 'taiwanZhuyin' });
@@ -101,6 +152,14 @@ describe('ReadingAidService: the reading files the host has', () => {
 
     it('takes every notation the host can send, and no other', () => {
         expect(readBridgeCodesOf('ReadingNotation').sent.sort()).toEqual(Object.values(ReadingAidNotationEnum).sort());
+    });
+
+    it.each(readBridgeCodesOf('WordList').sent)('takes the word list %p the host can send', (script) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+        channel.receive('setWordList', { script });
+
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it.each(['japanese', 'auto', '', undefined])('%p names no reading file: it is warned of and dropped', async (notation) => {

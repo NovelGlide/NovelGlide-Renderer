@@ -8,8 +8,8 @@
  * The blocks below that read readings (table parsing, the guard of a number
  * word before 一, the sandhi switch, the mode contract) are the ones that use
  * both notations; each runs through the zhuyin and the pinyin Finder.
- * `findToken` is the tap-to-lookup word boundary; the matcher keeps no table
- * and knows no reading mode: each call is handed the table.
+ * The matcher keeps no table and knows no reading mode: each call is handed
+ * the table.
  *
  * Shapes these tests assume: see `ReadingAidZhReadingFinder.zhuyin.test.ts`; a
  * table is built with `wordMatcher.buildTable(map)` or parsed with
@@ -23,8 +23,6 @@ import { ReadingAidZhVariantMapper } from '@src/features/reading-aid/domain/serv
 import { ReadingAidZhWordMatcher } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhWordMatcher';
 import { ReadingAidToneSandhiEntity } from '@src/features/reading-aid/domain/entities/ReadingAidToneSandhiEntity';
 import { ReadingAidZhVariantTableEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhVariantTableEntity';
-import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
-import { ReadingAidZhWordMatchEntity } from '@src/features/reading-aid/domain/entities/ReadingAidZhWordMatchEntity';
 
 const NO_VARIANTS = new ReadingAidZhVariantTableEntity(new Map());
 
@@ -242,170 +240,6 @@ describe('ReadingAidZhWordMatcher', () => {
         });
     });
 
-    // ── findToken: word-boundary lookup for tap-to-lookup (whole-word lookup) ──────
-    //
-    // `findToken(table, variants, text, offset)` is the read-only forward-maximum-matching word-
-    // boundary API added for tap-to-lookup. It reuses the same `readings` +
-    // `prefixes` of the table the overlay's `match` walks, so word boundaries are
-    // identical between the two paths.
-    //
-    // Contract (from source, ReadingAidZhWordMatcher.ts §findToken):
-    //   - Returns null when: offset < 0 OR offset >= text.length OR
-    //     text[offset] is not Han (per HAN_CHAR regex).
-    //   - Walks FMM from text start, finds the token whose span covers offset.
-    //   - A Han char with no map entry → {start, length:1, surface:char}
-    //     (a single char is still a valid dictionary headword).
-    //   - The surface field always equals text.slice(start, start + length).
-    //
-    // Test design techniques:
-    //   - **Boundary value analysis** — offset −1, 0, mid-word last-word-char,
-    //     past-end; empty string.
-    //   - **Decision-table** — (Han/non-Han at offset) × (in-map word / lone char
-    //     / unknown Han) × (offset in range / out of range).
-    //   - **Equivalence partitioning** — 4 input classes: Han in a multi-char
-    //     word (first or mid), Han lone char (in map, no longer prefix), Han
-    //     unknown (not in map), non-Han / OOB.
-    //   - **Error guessing** — offset < 0, offset = text.length (past end),
-    //     empty text, non-Han at valid offset, multiple consecutive words.
-    //   - **Mutation sensitivity** — surface must equal text.slice(start, start+length)
-    //     (a wrong-start or wrong-length bug shifts the popover anchor and
-    //     sends the wrong headword).
-
-    describe('findToken — word-boundary lookup for tap-to-lookup '
-        + '(boundary value + decision-table + error guessing)', () => {
-
-        const table = wordMatcher.buildTable(makePolyMap());
-
-        // ── Null / out-of-range cases ────────────────────────────────────────
-
-        it('offset < 0 → null '
-            + '(boundary: below-range guard)', () => {
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '銀行', -1)).toBeNull();
-        });
-
-        it('offset === text.length → null '
-            + '(boundary: past-end; offset=2 on a 2-char string)', () => {
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '銀行', 2)).toBeNull();
-        });
-
-        it('empty string, offset 0 → null '
-            + '(boundary: empty text; offset >= length fires)', () => {
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '', 0)).toBeNull();
-        });
-
-        it('non-Han char at valid offset → null '
-            + '(equivalence: non-Han guard; mutation pin: skipping the Han '
-            + 'guard would walk the FMM and may return a spurious token)', () => {
-            // Offset 0 is "A" — non-Han, even though Han chars follow.
-            expect(wordMatcher.findToken(table, NO_VARIANTS, 'A銀行', 0)).toBeNull();
-        });
-
-        // ── In-map word: offset at first character ────────────────────────────
-
-        it('offset 0 of a 2-char map word → returns the whole token '
-            + '{start:0, length:2, surface:"銀行"} '
-            + '(happy path; mutation pin: returning per-char gives length:1 '
-            + 'and sends the wrong single-char headword to the popover)', () => {
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '銀行', 0);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(0);
-            expect(result!.tappedWord.text.length).toBe(2);
-            expect(result!.tappedWord.text).toBe('銀行');
-        });
-
-        // ── In-map word: offset mid-word (second char) ────────────────────────
-
-        it('offset at the second char of a 2-char word → still returns '
-            + 'the whole token {start:0, length:2, surface:"銀行"} '
-            + '(boundary: mid-word; mutation pin: using offset as start would '
-            + 'give start:1 instead of the word boundary start:0)', () => {
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '銀行', 1);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(0);
-            expect(result!.tappedWord.text.length).toBe(2);
-            expect(result!.tappedWord.text).toBe('銀行');
-        });
-
-        // ── Lone Han char: in map but no longer word covers offset ────────────
-
-        it('Han char in the map with no following char that forms '
-            + 'a multi-char entry → single-char token {start:0, length:1} '
-            + '(equivalence: single-char FMM match)', () => {
-            // '音' is in makePolyMap() as a single-char entry.
-            // '音A' has no 2-char map key → matchLen=1.
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '音A', 0);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(0);
-            expect(result!.tappedWord.text.length).toBe(1);
-            expect(result!.tappedWord.text).toBe('音');
-        });
-
-        // ── Han char not in the map at all ───────────────────────────────────
-
-        it('Han char with no map entry → single-char token '
-            + '(equivalence: unknown Han is still a valid dictionary headword; '
-            + 'mutation pin: returning null would silently suppress the lookup '
-            + 'for rare / domain-specific characters)', () => {
-            // '龰' is not in makePolyMap().
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '龰', 0);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(0);
-            expect(result!.tappedWord.text.length).toBe(1);
-            expect(result!.tappedWord.text).toBe('龰');
-        });
-
-        // ── Non-Han prefix + Han word: correct start (FMM skips non-Han) ──────
-
-        it('non-Han prefix "A" then 2-char Han word; '
-            + 'offset 1 (first Han char) → {start:1, length:2, surface:"銀行"} '
-            + '(boundary: FMM skips the non-Han code unit; start must be 1, '
-            + 'not 0)', () => {
-            const result = wordMatcher.findToken(table, NO_VARIANTS, 'A銀行', 1);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(1);
-            expect(result!.tappedWord.text.length).toBe(2);
-            expect(result!.tappedWord.text).toBe('銀行');
-        });
-
-        // ── Multi-word text: offset in second word ────────────────────────────
-
-        it('two consecutive 2-char words "音樂銀行"; offset 2 → '
-            + 'second word {start:2, length:2, surface:"銀行"} '
-            + '(equivalence: FMM walk correctly advances past the first word)', () => {
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '音樂銀行', 2);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(2);
-            expect(result!.tappedWord.text.length).toBe(2);
-            expect(result!.tappedWord.text).toBe('銀行');
-        });
-
-        // ── Offset at last index of the string ───────────────────────────────
-
-        it('offset at last index of "音樂銀行" (index 3, second '
-            + 'char of "銀行") → {start:2, length:2, surface:"銀行"}; '
-            + 'no off-by-one at string end '
-            + '(boundary: last index; mutation pin: step overflow would '
-            + 'give OOB array access)', () => {
-            const result = wordMatcher.findToken(table, NO_VARIANTS, '音樂銀行', 3);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.start).toBe(2);
-            expect(result!.tappedWord.text.length).toBe(2);
-            expect(result!.tappedWord.text).toBe('銀行');
-        });
-
-        // ── surface === text.slice(start, start + length) ─────────────────────
-
-        it('surface always equals text.slice(start, start+length) '
-            + '(mutation sensitivity: an independent-derivation bug in surface '
-            + 'would send the wrong headword to the dictionary popover)', () => {
-            const text = '因為還有';
-            // '因為' is in makePolyMap() — FMM picks it at offset 0.
-            const result = wordMatcher.findToken(table, NO_VARIANTS, text, 0);
-            expect(result).not.toBeNull();
-            expect(result!.tappedWord.text).toBe(text.slice(result!.tappedWord.start, result!.tappedWord.start + result!.tappedWord.text.length));
-        });
-    });
-
     describe('match — a table word with fewer syllables than characters', () => {
         it('the characters past the last syllable read as nothing', () => {
             const table = wordMatcher.buildTable(new Map([['銀行', 'yin2']]));
@@ -503,71 +337,6 @@ describe('ReadingAidZhWordMatcher', () => {
             const table = wordMatcher.buildTable(new Map([['a', 'x']]));
 
             expect(wordMatcher.match(table, NO_VARIANTS, 'a').syllables).toEqual(['']);
-            expect(wordMatcher.findToken(table, NO_VARIANTS, 'a', 0)).toBeNull();
-        });
-    });
-
-    describe('findToken — the words beside the tapped one', () => {
-        const table = wordMatcher.buildTable(new Map([['甲乙', 'a b']]));
-
-        /** The texts of the words found at [offset] of [text], the tapped one in brackets. */
-        function listWordsAt(text: string, offset: number): string[] {
-            const match = wordMatcher.findToken(table, NO_VARIANTS, text, offset)!;
-            return match.words.map((word, i) => (i === match.tappedIndex ? `[${word.text}]` : word.text));
-        }
-
-        it('are seven on each side at most, the nearest', () => {
-            const text = '一二三四五六七八丙九十百千萬億兆京';
-
-            expect(listWordsAt(text, 8)).toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
-            expect(listWordsAt(text, 7)).toEqual([...'一二三四五六七', '[八]', ...'丙九十百千萬億']);
-        });
-
-        it.each(['，', '。', '「', 'a', '1', ' ', 'の', '々', '😀'])('stop at %p, on both sides', (mark) => {
-            expect(listWordsAt(`丁${mark}丙甲乙戊${mark}己`, 2 + mark.length)).toEqual(['丙', '[甲乙]', '戊']);
-        });
-
-        it.each([1, 2])('a tap on unit %i of a Han character of two finds the whole character', (offset) => {
-            expect(listWordsAt('丙𠮷丁', offset)).toEqual(['丙', '[𠮷]', '丁']);
-        });
-
-        it.each([1, 2])('a tap on unit %i of an emoji finds no word', (offset) => {
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙😀丙', offset)).toBeNull();
-        });
-
-        it('are split as the text is read from its start, and know where they start', () => {
-            const match = wordMatcher.findToken(table, NO_VARIANTS, '，丙甲乙', 1)!;
-
-            expect(match.words).toEqual([
-                new ReadingAidBookWordEntity(1, '丙', []),
-                new ReadingAidBookWordEntity(2, '甲乙', []),
-            ]);
-        });
-    });
-
-    describe('findToken — the walk to the tapped offset', () => {
-        it('a tap on a character that is not Han finds no word, in the middle of Han text too', () => {
-            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
-
-            expect(wordMatcher.findToken(table, NO_VARIANTS, 'a行', 0)).toBeNull();
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '行a行', 1)).toBeNull();
-        });
-
-        it('a tap before the text or at its end finds no word', () => {
-            const table = wordMatcher.buildTable(new Map([['行', 'xing2']]));
-
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '行', -1)).toBeNull();
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '行', 1)).toBeNull();
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '行', 2)).toBeNull();
-        });
-
-        it('the last character after an unknown one is the one-character word, not a longer one cut short by the end', () => {
-            const table = wordMatcher.buildTable(new Map([['乙', 'b'], ['甲乙', 'ab']]));
-
-            expect(wordMatcher.findToken(table, NO_VARIANTS, '丙乙', 1)).toEqual(new ReadingAidZhWordMatchEntity([
-                new ReadingAidBookWordEntity(0, '丙', []),
-                new ReadingAidBookWordEntity(1, '乙', []),
-            ], 1));
         });
     });
 

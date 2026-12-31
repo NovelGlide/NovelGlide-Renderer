@@ -49,10 +49,11 @@ const BOX_OUTSET_PX = 3;
  * text), its own line's and the next line's alike: the aid answers their
  * boxes for the whole page, read from what it drew, and a box is compared
  * with each only once it meets their bounds. The aid's zhuyin is not cut
- * out: it is inverted with the text. Down a vertical page the readings the
- * book writes near the text, the next column's too, are cut out as the aid's
- * are: they stand aside for a highlight's line there, close to the column
- * before. Readings sit side by side along a line
+ * out: it is inverted with the text. The readings the book writes near the
+ * text, the next line's too, are cut out as the aid's are: a font's box is
+ * thicker than its characters, and a reading right beside its characters has
+ * its box over theirs. So each is cut out by its own characters, one em
+ * thick. Readings sit side by side along a line
  * with sub-pixel gaps between them, so a box is cut keeping its
  * whole-length bands along the line, in rows across and in columns down a
  * vertical page: cut the other way, a gap becomes a band too slim to keep
@@ -121,8 +122,7 @@ export class TextMarkNegativeDrawDataSource {
             ?.getComputedStyle(doc.body).writingMode === 'vertical-rl';
         const aboveReadingBoxes = [
             ...readingAidAreas.findAboveReadingBoxes(doc),
-            // Down a vertical page the book's own stand aside, near the next column.
-            ...(isVertical ? this._findBookReadingBoxesNear(range, doc) : []),
+            ...this._findBookReadingBoxesNear(range, doc, isVertical),
         ];
         const aboveReadingBounds = this._buildBoundingBox(aboveReadingBoxes);
         // Each block's floated pictures, found once in this draw.
@@ -255,17 +255,34 @@ export class TextMarkNegativeDrawDataSource {
 
     /**
      * The boxes of the readings the book writes in [doc] that a box of
-     * [range]'s text may meet. Every `rt` is asked its bounding box, and
-     * only those near [range] have their text measured: a chapter may hold
-     * thousands, and this runs on each draw.
+     * [range]'s text may meet, each as thick as its characters. Every `rt` is
+     * asked its bounding box, and only those near [range] have their text
+     * measured: a chapter may hold thousands, and this runs on each draw.
      */
-    private _findBookReadingBoxesNear(range: Range, doc: Document): DOMRect[] {
+    private _findBookReadingBoxesNear(
+        range: Range, doc: Document, isVertical: boolean,
+    ): DOMRect[] {
         const reach = this._buildViewportRect(
             this._buildOutsetBox(range.getBoundingClientRect()),
         );
         return Array.from(doc.querySelectorAll('rt'))
             .filter((reading) => reach.hasOverlapWith(reading.getBoundingClientRect()))
-            .flatMap((reading) => [...this._findReadingBoxesIn(reading)]);
+            .flatMap((reading) => {
+                // A section document that is drawn over sits in a frame.
+                const style = doc.defaultView!.getComputedStyle(reading);
+                return Array.from(this._findReadingBoxesIn(reading))
+                    .map((box) => this._cutToOneEm(box, parseFloat(style.fontSize), isVertical));
+            });
+    }
+
+    /** The middle of [box] across its line, no thicker than [fontSize]: a font's box is thicker. */
+    private _cutToOneEm(box: DOMRect, fontSize: number, isVertical: boolean): DOMRect {
+        if (isVertical) {
+            const width = Math.min(box.width, fontSize);
+            return new DOMRect(box.x + (box.width - width) / 2, box.y, width, box.height);
+        }
+        const height = Math.min(box.height, fontSize);
+        return new DOMRect(box.x, box.y + (box.height - height) / 2, box.width, height);
     }
 
     /** The boxes of the readings of the ruby [node] sits in; none when it sits in no ruby. */

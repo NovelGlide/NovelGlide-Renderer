@@ -58,6 +58,7 @@ import { ReadingAidLookupLanguageEnum } from '@src/features/reading-aid/domain/e
 import { FakeFlutterChannelDataSource } from '../../../../support/FakeFlutterChannelDataSource';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidBookWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidBookWordEntity';
+import { ReadingAidInnerWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidInnerWordEntity';
 import { ReadingAidWordEntity } from '@src/features/reading-aid/domain/entities/ReadingAidWordEntity';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { LookupReadingAid } from '../../../../support/LookupReadingAid';
@@ -95,7 +96,7 @@ function buildJaWord(
     runs: ReadingAidWordEntity['runs'] = [],
 ): ReadingAidWordEntity {
     const word = new ReadingAidBookWordEntity(start, surface.slice(0, length), []);
-    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, [word], 0, surface, reading, [], runs, [], []);
+    return new ReadingAidWordEntity(ReadingAidLookupLanguageEnum.Ja, [word], 0, surface, reading, [], runs, [], [], []);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -601,7 +602,7 @@ describe('LookupService', () => {
             }));
         });
 
-        it('the reading aid is asked for the text of the tapped node and '
+        it('the reading aid is asked for the text of the block and '
             + 'the offset of the tapped character', async () => {
             const foliateReaderRepository = makeMinimalFoliateReaderRepository();
             const doc = document.implementation.createHTMLDocument('test');
@@ -1470,6 +1471,7 @@ describe('LookupService: an English word', () => {
             runs: [],
             standardForms: [],
             interchangeForms: [],
+            innerWords: [],
         }));
     });
 
@@ -2182,18 +2184,158 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
         expect(listBoundaries(highlight)).toEqual(listBoundaries(cfiRange));
     });
 
+    it.each([
+        [{ innerWordIndex: 0 }, '寒送'],
+        [{ innerWordIndex: 1 }, '寒'],
+        // A longer word was found, so the whole tapped word is part of it.
+        [{ innerWordIndex: 1, wordsAfter: 1 }, '偸寒送暖'],
+        [{ innerWordIndex: null }, '偸寒送'],
+        [{ innerWordIndex: 9 }, '偸寒送'],
+        [{}, '偸寒送'],
+    ])('covers the shorter word the host found inside the tapped one: %p covers %s', async (extent, marked) => {
+        const add = await tapInsideLongerWordAsync(buildWordWithInnerWords());
+        expect((add.mock.lastCall![1] as Range).toString()).toBe('偸寒送');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: '偸寒送',
+            innerWords: [
+                { start: 1, text: '寒送', forms: ['寒宋'], readingPerChar: ['ㄏㄢˊ', 'ㄙㄨㄥˋ'], interchangeForms: [] },
+                { start: 1, text: '寒', forms: [], readingPerChar: ['ㄏㄢˊ'], interchangeForms: ['汗'] },
+            ],
+        }));
+
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: 'epubcfi(/6/4!/4/2/1:0)', isCompound: false, wordsBefore: 0, wordsAfter: 0, ...extent,
+        });
+
+        expect((add.mock.lastCall![1] as Range).toString()).toBe(marked);
+    });
+
+    /** 偸寒送 of 「偸寒送暖」, with two shorter words around 寒. */
+    function buildWordWithInnerWords(): ReadingAidWordEntity {
+        return new ReadingAidWordEntity(
+            ReadingAidLookupLanguageEnum.Zh,
+            [new ReadingAidBookWordEntity(1, '偸寒送', []), new ReadingAidBookWordEntity(4, '暖', [])],
+            0,
+            '偸寒送',
+            '',
+            [],
+            [],
+            [],
+            [],
+            [
+                new ReadingAidInnerWordEntity(1, '寒送', ['寒宋'], ['ㄏㄢˊ', 'ㄙㄨㄥˋ'], []),
+                new ReadingAidInnerWordEntity(1, '寒', [], ['ㄏㄢˊ'], ['汗']),
+            ],
+        );
+    }
+
+    // jsdom has no `getClientRects` to give back.
+    afterEach(() => {
+        Reflect.deleteProperty(Range.prototype, 'getClientRects');
+    });
+
+    /** What the overlayer [call] draws, each box as far right as it has characters, whatever foliate's own boxes are. */
+    function drawHighlight([, , draw, options]: unknown[]): Element {
+        Range.prototype.getClientRects = function read(this: Range): DOMRectList {
+            return [new DOMRect(this.toString().length, 0, 5, 5)] as unknown as DOMRectList;
+        };
+        return (draw as (rects: DOMRect[], options: unknown) => Element)([new DOMRect(99, 0, 5, 5)], options);
+    }
+
+    /** How many characters each box the overlayer [call] draws covers. */
+    function listDrawnLengths(call: unknown[]): number[] {
+        return Array.from(drawHighlight(call).children, (box) => Number(box.getAttribute('x')));
+    }
+
     /**
-     * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
-     * words of the tapped text node, and returns what draws the highlight.
+     * Taps [offset] of the text of <[tag]>, for which the reading aid finds the
+     * [word], and returns the call that draws the highlight and the text of its CFI.
      */
-    async function tapInsideLongerWordAsync(): Promise<jest.Mock> {
-        findWord.mockResolvedValueOnce(new ReadingAidWordEntity(
+    async function tapInsideAsync(html: string, tag: string, offset: number, word: ReadingAidWordEntity) {
+        findWord.mockResolvedValueOnce(word);
+        const foliateReaderRepository = makeMinimalFoliateReaderRepository();
+        const doc = document.implementation.createHTMLDocument('test');
+        const p = doc.createElement('p');
+        p.innerHTML = html;
+        doc.body.appendChild(p);
+        stubCaretRangeFromPoint(doc, p.querySelector(tag)!.firstChild as Text, offset);
+        const { content, add } = new OverlayedContent(doc);
+        foliateReaderRepository.view.renderer.getContents.mockReturnValue([content]);
+        invokeHandlers(buildLookupService(foliateReaderRepository), doc);
+        await settleAsync();
+        return { add, call: add.mock.lastCall!, cfiRange: foliateReaderRepository.view.getCFI.mock.lastCall![1] as Range };
+    }
+
+    it('a word that starts in a ruby and goes on after it is found, sent and marked whole', async () => {
+        const { add, call, cfiRange } = await tapInsideAsync(
+            '少し<ruby>面喰<rt>めんくら</rt></ruby>ったなあ。',
+            'ruby',
+            1,
+            new ReadingAidWordEntity(
+                ReadingAidLookupLanguageEnum.Ja,
+                [
+                    new ReadingAidBookWordEntity(2, '面', []),
+                    new ReadingAidBookWordEntity(3, '喰っ', ['喰う']),
+                    new ReadingAidBookWordEntity(5, 'た', []),
+                ],
+                1, '喰う', 'クッ', [], [], [], [], [],
+            ),
+        );
+
+        expect(findWord).toHaveBeenLastCalledWith('少し面喰ったなあ。', 3);
+        expect(cfiRange.toString()).toBe('喰');
+        expect(mockSend).toHaveBeenCalledWith('onWordTapped', expect.objectContaining({
+            surface: '喰う',
+            words: [
+                { text: '面', forms: [] }, { text: '喰っ', forms: ['喰う'] }, { text: 'た', forms: [] },
+            ],
+            tappedIndex: 1,
+            sentence: { text: '少し面喰ったなあ。', wordStart: 3, wordLength: 2 },
+        }));
+        const range = call[1] as Range;
+        expect([range.startOffset, range.endContainer.textContent, range.endOffset]).toEqual([1, 'ったなあ。', 1]);
+
+        // The host found 面喰う, which starts a word earlier.
+        flutterChannelDataSource.receive('setLookupHighlightExtent', {
+            cfi: 'epubcfi(/6/4!/4/2/1:0)', isCompound: false, wordsBefore: 1, wordsAfter: 0,
+        });
+
+        expect(listDrawnLengths(add.mock.lastCall!)).toEqual(['面喰'.length, 'っ'.length]);
+    });
+
+    it('a word that starts before the bold text the tap is in is marked whole', async () => {
+        const { call, cfiRange } = await tapInsideAsync('今天<b>氣</b>很好', 'b', 0, buildZhWord(1, '天氣'));
+
+        expect(findWord).toHaveBeenLastCalledWith('今天氣很好', 2);
+        expect((call[1] as Range).toString()).toBe('天氣');
+        expect(cfiRange.toString()).toBe('氣');
+    });
+
+    it('a word on a later line of a block is marked where it is, and only its line is split', async () => {
+        const { call } = await tapInsideAsync('春眠<br>不覺<b>曉</b>', 'b', 0, buildZhWord(1, '覺曉'));
+
+        expect(findWord).toHaveBeenLastCalledWith('不覺曉', 2);
+        expect((call[1] as Range).toString()).toBe('覺曉');
+    });
+
+    it('the highlight is drawn over the characters, not over the reading between them', async () => {
+        const { call } = await tapInsideAsync(
+            '<ruby>面喰<rt>めんくら</rt></ruby>った', 'ruby', 0, buildZhWord(0, '面喰っ'),
+        );
+
+        expect(listDrawnLengths(call)).toEqual([2, 1]);
+        expect(drawHighlight(call).getAttribute('fill')).toBe('rgb(127, 127, 127)');
+    });
+
+    /** 寒 and the words beside it. */
+    function buildWordAmongOthers(): ReadingAidWordEntity {
+        return new ReadingAidWordEntity(
             ReadingAidLookupLanguageEnum.Zh,
             [
-                new ReadingAidBookWordEntity(0, '偸', ['偷']),
-                new ReadingAidBookWordEntity(1, '寒', []),
-                new ReadingAidBookWordEntity(2, '送', []),
-                new ReadingAidBookWordEntity(3, '暖', []),
+                new ReadingAidBookWordEntity(1, '偸', ['偷']),
+                new ReadingAidBookWordEntity(2, '寒', []),
+                new ReadingAidBookWordEntity(3, '送', []),
+                new ReadingAidBookWordEntity(4, '暖', []),
             ],
             1,
             '寒',
@@ -2202,7 +2344,18 @@ describe('LookupService: the highlight of a Chinese or Japanese word', () => {
             [],
             [],
             [],
-        ));
+            [],
+        );
+    }
+
+    /**
+     * Taps 寒 of 「<b>他</b>偸寒送暖，」, for which the reading aid finds the
+     * [word] in the paragraph, and returns what draws the highlight.
+     */
+    async function tapInsideLongerWordAsync(
+        word: ReadingAidWordEntity = buildWordAmongOthers(),
+    ): Promise<jest.Mock> {
+        findWord.mockResolvedValueOnce(word);
         const foliateReaderRepository = makeMinimalFoliateReaderRepository();
         const doc = document.implementation.createHTMLDocument('test');
         const p = doc.createElement('p');

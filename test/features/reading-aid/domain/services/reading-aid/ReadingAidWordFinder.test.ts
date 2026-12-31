@@ -12,6 +12,9 @@ jest.mock('@sglkc/kuromoji', () => ({
 
 import kuromoji from '@sglkc/kuromoji';
 
+import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
+import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
+import type { ReadingAidZhReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhReadingFinder';
 import type { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
 import { ReadingAidFuriganaRunEntity } from '@src/features/reading-aid/domain/entities/ReadingAidFuriganaRunEntity';
 import { ReadingAidKuromojiTokenEntity } from '@src/features/reading-aid/domain/entities/ReadingAidKuromojiTokenEntity';
@@ -49,31 +52,121 @@ describe('ReadingAidWordFinder', () => {
     });
 
     describe('findChineseWord', () => {
-        it('a tap on a character that is not Han, with a table, is that character alone with no reading', async () => {
+        /** The word at [offset] of [text], cut with a word list of [words], in a book read with [finder]. */
+        async function findWordAsync(
+            finder: ReadingAidZhReadingFinder,
+            words: string[],
+            text: string,
+            offset: number,
+        ): Promise<ReadingAidWordEntity> {
+            dictionaries.serveWords(...words);
+            const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
+            await dictionaryRepository.loadChineseWordListAsync(ReadingAidBookScriptEnum.Hans);
+            return buildReadingAidWordFinder(dictionaryRepository)
+                .findChineseWord(finder, ReadingAidBookScriptEnum.Hans, text, offset);
+        }
+
+        /** The words of [word]; the tapped one in brackets. */
+        function listWordsOf(word: ReadingAidWordEntity): string[] {
+            return word.words.map((each, i) => (i === word.tappedIndex ? `[${each.text}]` : each.text));
+        }
+
+        it('a tap on a character that is not Han is that character alone with no reading', async () => {
             const finder = await makePinyinFinder('行\txing2\n');
 
-            const word = buildReadingAidWordFinder().findChineseWord(finder, 'a行', 0);
-
-            expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(0, 'a', [])], 0, 'a', '', [''], [], [], [],
+            expect(await findWordAsync(finder, [], 'a行', 0)).toEqual(new ReadingAidWordEntity(
+                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(0, 'a', [])], 0, 'a', '', [''], [], [], [], [],
             ));
         });
 
-        it('with no table, the tapped character alone, with no reading at all', () => {
-            const word = buildReadingAidWordFinder().findChineseWord(buildReadingAidPinyinReadingFinder(), '行a', 1);
+        it('with no table, the tapped character alone, with no reading at all', async () => {
+            const word = await findWordAsync(buildReadingAidPinyinReadingFinder(), ['行人'], '行人', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(1, 'a', [])], 0, 'a', '', [], [], [], [],
+                ReadingAidLookupLanguageEnum.Zh, [new ReadingAidBookWordEntity(1, '人', [])], 0, '人', '', [], [], [], [], [],
             ));
+        });
+
+        it('with no word list, the tapped character alone, with the reading the text gives it', async () => {
+            const finder = await makePinyinFinder('行\txing2\n银行\tyin2 hang2\n');
+
+            const word = buildReadingAidWordFinder()
+                .findChineseWord(finder, ReadingAidBookScriptEnum.Hans, '银行', 1);
+
+            expect(listWordsOf(word)).toEqual(['[行]']);
+            expect(word.words[0].start).toBe(1);
+            expect(word.readingPerChar).toEqual(['háng']);
+            expect(word.innerWords).toEqual([]);
+        });
+
+        it('a tap on what is not Han after a word is that character alone', async () => {
+            const word = await findWordAsync(await makePinyinFinder('行\txing2\n'), ['行人'], '行人，行', 2);
+
+            expect(listWordsOf(word)).toEqual(['[，]']);
+        });
+
+        it('the word list cuts the text, not the reading table: 天气, though the table has 今天', async () => {
+            const finder = await makePinyinFinder('今天\tjin1 tian1\n');
+
+            const word = await findWordAsync(finder, ['天气'], '今天气很好', 1);
+
+            expect(listWordsOf(word)).toEqual(['今', '[天气]', '很', '好']);
+            expect(word.words.map((each) => each.start)).toEqual([0, 1, 3, 4]);
+        });
+
+        it('the words beside it stop at what is not Han, and are seven on each side at most', async () => {
+            const finder = await makePinyinFinder('行\txing2\n');
+
+            expect(listWordsOf(await findWordAsync(finder, [], '甲，乙丙a丁', 3))).toEqual(['乙', '[丙]']);
+            const word = await findWordAsync(finder, [], '一二三四五六七八丙九十百千萬億兆京', 8);
+            expect(listWordsOf(word)).toEqual([...'二三四五六七八', '[丙]', ...'九十百千萬億兆']);
+            expect(word.surface).toBe('丙');
         });
 
         it('the readings of a word are the ones the tone sandhi gives (一定: yí dìng, not yī dìng)', async () => {
             const finder = await makePinyinFinder('一\tyi1\n定\tding4\n一定\tyi1 ding4\n');
 
-            const word = buildReadingAidWordFinder().findChineseWord(finder, '一定', 0);
+            const word = await findWordAsync(finder, ['一定'], '一定', 0);
 
             expect(word.surface).toBe('一定');
             expect(word.readingPerChar).toEqual(['yí', 'dìng']);
+        });
+
+        describe('the shorter words inside it that hold the tapped character', () => {
+            it.each([
+                [0, ['甲乙丙', '甲乙', '甲']],
+                [1, ['甲乙丙', '乙丙丁', '甲乙', '乙丙', '乙']],
+                [3, ['乙丙丁', '丙丁', '丁']],
+            ])('甲乙丙丁 tapped at %i: the longest first, then the first in the text', async (offset, expected) => {
+                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), ['甲乙丙丁', '甲乙丙', '乙丙丁', '甲乙', '乙丙', '丙丁'], '，甲乙丙丁', offset + 1);
+
+                expect(word.innerWords.map((each) => each.text)).toEqual(expected);
+                expect(word.innerWords.map((each) => word.surface.slice(each.start, each.start + each.text.length)))
+                    .toEqual(expected);
+            });
+
+            it('a stretch the word list does not keep whole is no word', async () => {
+                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), ['甲乙丙丁', '丙丁'], '甲乙丙丁', 2);
+
+                expect(word.innerWords.map((each) => each.text)).toEqual(['丙丁', '丙']);
+            });
+
+            it('each has the reading it has where it stands, and none is there for a word of one character', async () => {
+                const finder = await makePinyinFinder('行\txing2\n一\tyi1\n银行\tyin2 hang2\n');
+
+                const word = await findWordAsync(finder, ['一银行', '银行'], '一银行', 2);
+
+                expect(word.innerWords.map((each) => [each.text, each.readingPerChar]))
+                    .toEqual([['银行', ['yín', 'háng']], ['行', ['háng']]]);
+                expect((await findWordAsync(finder, [], '一行', 0)).innerWords).toEqual([]);
+            });
+
+            it('a character of two UTF-16 units is never cut in half', async () => {
+                const word = await findWordAsync(await makePinyinFinder('甲\tjia3\n'), [], '\u{20B9F}\u{20B9F}甲乙', 4);
+
+                expect(listWordsOf(word)).toEqual(['\u{20B9F}', '\u{20B9F}', '[甲]', '乙']);
+                expect(word.words.map((each) => each.start)).toEqual([0, 2, 4, 5]);
+            });
         });
     });
 
@@ -82,7 +175,7 @@ describe('ReadingAidWordFinder', () => {
             const word = buildReadingAidWordFinder().findJapaneseWord(buildReadingAidFuriganaFinder(), '漢字', 1);
 
             expect(word).toEqual(new ReadingAidWordEntity(
-                ReadingAidLookupLanguageEnum.Ja, [new ReadingAidBookWordEntity(1, '字', [])], 0, '字', '', [], [], [], [],
+                ReadingAidLookupLanguageEnum.Ja, [new ReadingAidBookWordEntity(1, '字', [])], 0, '字', '', [], [], [], [], [],
             ));
         });
 
@@ -101,6 +194,7 @@ describe('ReadingAidWordFinder', () => {
             expect(word?.surface).toBe('漢字');
             expect(word?.standardForms).toEqual([]);
             expect(word?.interchangeForms).toEqual([]);
+            expect(word?.innerWords).toEqual([]);
         });
 
         it('a tap finds the token it falls in: the end of one token is the start of the next', async () => {

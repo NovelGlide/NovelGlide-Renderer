@@ -33,6 +33,7 @@ class LookupRepositoryImpl implements LookupRepository {
     int wordsBefore = 0,
     int wordsAfter = 0,
     bool isCompound = false,
+    int? innerWordIndex,
   }) {
     _dataSource.send(
       BridgeMessageDto(
@@ -42,6 +43,7 @@ class LookupRepositoryImpl implements LookupRepository {
           wordsBefore: wordsBefore,
           wordsAfter: wordsAfter,
           isCompound: isCompound,
+          innerWordIndex: innerWordIndex,
         ).toJson(),
       ),
     );

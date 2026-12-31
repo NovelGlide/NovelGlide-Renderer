@@ -6,6 +6,7 @@ import type { ReadingAidHostRepository } from '../../domain/repositories/Reading
 import { ReadingAidBookScriptDto } from '../data_transfer_objects/ReadingAidBookScriptDto';
 import { ReadingAidDataDto } from '../data_transfer_objects/ReadingAidDataDto';
 import { ReadingAidSettingsDto } from '../data_transfer_objects/ReadingAidSettingsDto';
+import { ReadingAidWordListDto } from '../data_transfer_objects/ReadingAidWordListDto';
 
 /** The reading aid's routes on Flutter's channel. */
 export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
@@ -28,6 +29,14 @@ export class ReadingAidHostRepositoryImpl implements ReadingAidHostRepository {
             'setReadingData',
             (data) => ReadingAidDataDto.parse(data),
             (message) => onNotation(message.notation),
+        );
+    }
+
+    listenWordList(onScript: (script: ReadingAidBookScriptEnum) => void): void {
+        this._flutterChannelDataSource.registerParsed(
+            'setWordList',
+            (data) => ReadingAidWordListDto.parse(data),
+            (message) => onScript(message.script),
         );
     }
 

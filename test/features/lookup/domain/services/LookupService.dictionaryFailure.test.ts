@@ -103,6 +103,7 @@ afterEach(() => {
 describe('LookupService: a tap whose dictionary fails to load', () => {
     it('the 教育部 table fails: one error is sent before onWordTapped, which names the tapped '
         + 'character alone; a second tap sends no second error, and the table is fetched once', async () => {
+        dictionaries.serveWords();
         const text = new TappableText('漢字');
 
         await text.tapAsync();
