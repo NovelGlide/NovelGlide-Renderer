@@ -407,7 +407,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     covers the page in view meanwhile, so there is no picture while text is
     selected, and the wait for the second layout ends once text is selected or
     the page in view is laid out again. A fixed-layout book has no second
-    layout, so only the pages one spread away can be shown.
+    layout, so only the pages one spread away can be shown. When the window
+    changes size the renderer puts the raised page away itself, before the
+    next paint: the host's cover has the old size, so the host drops it at
+    once, and the raised page would show.
 49. **iOS draws its tap highlight over the WebView, not in the page.** The grey
     on a tapped link is a native view at a fixed place, which fades out after
     the tap. A link jump is faster, so the grey stayed over the page jumped to,
