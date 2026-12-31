@@ -349,9 +349,7 @@ export class ReadAloudService {
 
     /** The voice reached [cfi]: shows it, and keeps it for the next re-layout. */
     private _followCfi(cfi: string): void {
-        if (this._sentence !== null) {
-            this._voiceCfi = cfi;
-        }
+        this._voiceCfi = cfi;
         // The try/catch sees only the synchronous throw of an unresolvable CFI. The
         // returned promise is not awaited: a programming error rejecting it goes
         // to `console.error`, which `FlutterLogDataSource` reports with its stack.

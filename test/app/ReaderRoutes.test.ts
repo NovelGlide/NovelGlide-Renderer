@@ -3428,7 +3428,9 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             });
 
             it('are not told for text that runs right to left', () => {
-                Object.assign(mockRenderer, { getAttribute: jest.fn(() => 'rtl') });
+                Object.assign(mockRenderer, {
+                    getAttribute: jest.fn((name: string) => (name === 'dir' ? 'rtl' : null)),
+                });
 
                 expect(bridge.listPagesOfRange(buildRange([buildRect(0, 0)]))).toBeNull();
             });
