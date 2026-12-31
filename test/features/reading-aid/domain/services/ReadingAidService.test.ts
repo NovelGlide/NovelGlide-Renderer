@@ -50,6 +50,7 @@ import kuromoji from '@sglkc/kuromoji';
 import { BookTextBlockDataSource } from '@src/core/book-text/data/data_sources/BookTextBlockDataSource';
 import { ReadingAidAboveDrawDataSource } from '@src/features/reading-aid/data/data_sources/ReadingAidAboveDrawDataSource';
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
+import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { buildReadingAidService } from '../../../../support/ReadingAidParts';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
@@ -2550,6 +2551,165 @@ describe('ReadingAidService: a new font colour redraws the readings only', () =>
         expect(overlayer.add.mock.calls.map((call) => [call[3].reading, call[3].color]))
             .toEqual([['zì', 'rgb(250, 250, 250)'], ['zì', 'rgb(250, 250, 250)']]);
         expect(foliateReaderRepository.startLayoutSettleTimer).not.toHaveBeenCalled();
+    });
+});
+
+describe('ReadingAidService: a new text colour', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setBookLanguage(ReadingAidLookupLanguageEnum.Zh);
+        dictionaries.install();
+        dictionaries.serveEveryHanAs(PINYIN_FILE_PATH, 'zi4');
+        jest.spyOn(ReadingAidAboveDrawDataSource.prototype, 'measureReadingWidth')
+            .mockImplementation(() => NaN);
+    });
+
+    afterEach(() => {
+        tearDownLayout();
+        dictionaries.restore();
+        jest.restoreAllMocks();
+    });
+
+    async function waitForFrame(): Promise<void> {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    /** The fill of every symbol drawn on [overlayer], in the order drawn. */
+    function listFills(overlayer: FoliateOverlayer): (string | null)[] {
+        return Array.from(overlayer.element.querySelectorAll('text'), (text) => text.getAttribute('fill'));
+    }
+
+    it.each(['hanyuPinyin', 'taiwanZhuyin'])('%s: each reading takes the colour its own text now has, where it '
+        + 'stands, and keeps it when foliate draws it again', async (zhReadingMode) => {
+        dictionaries.serveEveryHanAs(ZHUYIN_FILE_PATH, 'ㄗˋ');
+        const sheet: FakeSheet = {
+            ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }),
+            red: new FakeStyle({ color: 'rgb(200, 0, 0)' }),
+        };
+        const section = layOut('<p class="ink">看</p><p class="red">字</p>', sheet);
+        const overlayer = new FoliateOverlayer();
+        const foliateReaderRepository = makeFoliateReaderRepository(section.doc, overlayer);
+        foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
+        setReadingAid(new DartReadingAid({ enabled: true, zhReadingMode }));
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const drawn = [...overlayer.element.children];
+        const before = listFills(overlayer);
+        sheet.ink.color = 'rgb(250, 250, 250)';
+        const expected = before.map((fill) => (fill === 'rgb(1, 2, 3)' ? 'rgb(250, 250, 250)' : fill));
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(new Set(before)).toEqual(new Set(['rgb(1, 2, 3)', 'rgb(200, 0, 0)']));
+        expect([...overlayer.element.children]).toEqual(drawn);
+        expect(listFills(overlayer)).toEqual(expected);
+
+        overlayer.redraw();
+
+        expect(listFills(overlayer)).toEqual(expected);
+    });
+
+    it('a chapter loaded beside the one in view takes the colour too, so turning to it shows no old one', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const overlayer = new FoliateOverlayer();
+        const foliateReaderRepository = makeFoliateReaderRepository(layOut('<p class="ink">看</p>', sheet).doc, overlayer);
+        foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
+        setReadingAid(new DartReadingAid({ enabled: true }));
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const [content] = foliateReaderRepository.getAllLoadedContents();
+        foliateReaderRepository.view.renderer.getContents = jest.fn().mockReturnValue([]);
+        foliateReaderRepository.getAllLoadedContents = jest.fn().mockReturnValue([content]);
+        sheet.ink.color = 'rgb(250, 250, 250)';
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(listFills(overlayer)).toEqual(['rgb(250, 250, 250)']);
+    });
+
+    /** A page of [html] in [sheet] with its readings drawn on [overlayer]. */
+    async function drawPage(
+        html: string, sheet: FakeSheet, overlayer: FoliateOverlayer | SpyOverlayer,
+    ): Promise<{ service: ReadingAidService; doc: Document }> {
+        const { doc } = layOut(html, sheet);
+        const foliateReaderRepository = makeFoliateReaderRepository(doc, overlayer);
+        foliateReaderRepository.isNodeOnCurrentPage = jest.fn().mockReturnValue(true);
+        const service = buildReadingAidServiceOver(foliateReaderRepository);
+        setReadingAid(new DartReadingAid({ enabled: true }));
+        await new Promise<void>((r) => setTimeout(r, 0));
+        return { service, doc };
+    }
+
+    it('reads the colours once a frame however many come, and again for the next one', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const overlayer = new FoliateOverlayer();
+        const { service } = await drawPage('<p class="ink">看</p>', sheet, overlayer);
+        const readTextColors = jest.spyOn(ReadingAidDocumentRepositoryImpl.prototype, 'readTextColors');
+
+        sheet.ink.color = 'rgb(4, 5, 6)';
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+        expect(readTextColors).toHaveBeenCalledTimes(1);
+
+        sheet.ink.color = 'rgb(7, 8, 9)';
+        service.recolorReadings();
+        await waitForFrame();
+        expect(readTextColors).toHaveBeenCalledTimes(2);
+        expect(listFills(overlayer)).toEqual(['rgb(7, 8, 9)']);
+    });
+
+    it('writes nothing to a reading whose text kept its colour', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const { service } = await drawPage('<p class="ink">看</p>', sheet, new FoliateOverlayer());
+        const recolorReading = jest.spyOn(ReadingAidDrawingRepositoryImpl.prototype, 'recolorReading');
+
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(recolorReading).not.toHaveBeenCalled();
+    });
+
+    it('a reading whose text has left the chapter keeps its colour', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const overlayer = new FoliateOverlayer();
+        const { service, doc } = await drawPage('<p class="ink">看</p>', sheet, overlayer);
+        doc.querySelector('p')!.firstChild!.remove();
+        sheet.ink.color = 'rgb(250, 250, 250)';
+
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(listFills(overlayer)).toEqual(['rgb(1, 2, 3)']);
+    });
+
+    it('a reading foliate has not drawn yet is drawn in the new colour', async () => {
+        const sheet: FakeSheet = { ink: new FakeStyle({ color: 'rgb(1, 2, 3)' }) };
+        const overlayer = new SpyOverlayer();
+        const { service } = await drawPage('<p class="ink">看</p>', sheet, overlayer);
+        const recolorReading = jest.spyOn(ReadingAidDrawingRepositoryImpl.prototype, 'recolorReading');
+        sheet.ink.color = 'rgb(250, 250, 250)';
+
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(recolorReading).not.toHaveBeenCalled();
+        expect(overlayer.add.mock.calls[0][3]).toMatchObject({ color: 'rgb(250, 250, 250)' });
+    });
+
+    it('does nothing on a page with no reading', async () => {
+        const overlayer = new FoliateOverlayer();
+        const service = buildReadingAidServiceOver(makeFoliateReaderRepository(layOut('<p>字</p>').doc, overlayer));
+
+        service.recolorReadings();
+        service.recolorReadings();
+        await waitForFrame();
+
+        expect(overlayer.element.children).toHaveLength(0);
     });
 });
 

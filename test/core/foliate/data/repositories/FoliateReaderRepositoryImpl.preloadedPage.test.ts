@@ -254,6 +254,65 @@ describe('FoliateReaderRepositoryImpl: a page near the one in view', () => {
         });
     });
 
+    describe('when the window changes size', () => {
+        function resizeWindow(): void {
+            window.dispatchEvent(new Event('resize'));
+        }
+
+        it.each([
+            ['a page of the same section', 2, { section: 4, page: 3 }],
+            ['the first page of the next section', 4, { section: 5, page: 1 }],
+        ])('%s that is raised is put away in the same step, and page moves go on', async (_case, page, nextPlace) => {
+            await openAtAsync(4, page);
+            await showAsync(1);
+            expect(isAnyRaised()).toBe(true);
+
+            resizeWindow();
+
+            expect(isAnyRaised()).toBe(false);
+            await hideAsync();
+            await graph.foliateReaderRepository.turnPageForwardAsync();
+            expect(findPlace()).toEqual(nextPlace);
+        });
+
+        it('a page on its way up is not shown, and page moves go on', async () => {
+            await openAtAsync(4, 2);
+            const { foliatePreloadDataSource } = graph;
+            const raiseAsync = foliatePreloadDataSource.raisePreloadedPageAsync.bind(foliatePreloadDataSource);
+            jest.spyOn(foliatePreloadDataSource, 'raisePreloadedPageAsync').mockImplementation(async (pageOffset) => {
+                resizeWindow();
+                await raiseAsync(pageOffset);
+            });
+
+            await expect(showAsync(1)).resolves.toBeNull();
+
+            expect(isAnyRaised()).toBe(false);
+            await graph.foliateReaderRepository.turnPageForwardAsync();
+            expect(findPlace()).toEqual({ section: 4, page: 3 });
+        });
+
+        it('a page asked for after it is shown', async () => {
+            await openAtAsync(4, 2);
+            resizeWindow();
+
+            await expect(showAsync(1)).resolves.not.toBeNull();
+
+            expect(isAnyRaised()).toBe(true);
+        });
+
+        it('a page that can\'t be put away is reported', async () => {
+            await openAtAsync(4, 2);
+            await showAsync(1);
+            const failure = new Error('gone');
+            jest.spyOn(graph.foliatePreloadDataSource, 'hidePreloadedPageAsync').mockRejectedValue(failure);
+
+            resizeWindow();
+            await settleAsync();
+
+            expect(console.error).toHaveBeenCalledWith('[PagePreload] putting it away failed:', failure);
+        });
+    });
+
     describe('whether a node is on the page, judged by the view its document is in', () => {
         /** The visible page spans [start - size, start). */
         function setVisiblePage(view: unknown, start: number, size: number): void {

@@ -14,6 +14,13 @@ import type { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/dat
 import { SharedSignalEntity } from '@src/core/shared/domain/entities/SharedSignalEntity';
 
 /**
+ * Lays vertical text out in one column whatever `max-column-count` asks for
+ * (gotcha #8). The attribute is an inline style on `#top`, so only an
+ * `!important` rule wins over it.
+ */
+const VERTICAL_COLUMN_RULE = '#top.vertical { --_max-column-count: 1 !important; }';
+
+/**
  * Owns the sibling `<foliate-view>` instances under `#app`: `active` (in
  * viewport), `prev` and `next` (off-screen left and right, preloading the
  * sections beside it), up to two voice slots (off-screen, the section a
@@ -295,6 +302,9 @@ export class FoliatePreloadDataSource {
         if (this._latestColumnCount !== null) {
             renderer.setAttribute('max-column-count', String(this._latestColumnCount));
         }
+        const style = document.createElement('style');
+        style.textContent = VERTICAL_COLUMN_RULE;
+        renderer.shadowRoot?.append(style);
     }
 
     /**

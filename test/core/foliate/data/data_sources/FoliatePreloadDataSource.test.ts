@@ -65,6 +65,8 @@ class MockRenderer {
     // backward swaps on the first page of the previous chapter — the
     // bug pinned by the backward-swap test.
     goTo = jest.fn().mockResolvedValue(undefined);
+
+    readonly shadowRoot = document.createElement('div').attachShadow({ mode: 'open' });
 }
 
 /** A `<foliate-view>` the coordinator creates, with a spy for each thing it asks of it. */
@@ -270,6 +272,17 @@ describe('FoliatePreloadDataSource', () => {
             coordinator.applyCachedSettingsToActiveView();
 
             expect(activeRenderer.toggleAttribute.mock.calls).toContainEqual(['no-selection-turn', true]);
+        });
+
+        it('[#8] a slot that opens keeps vertical text in one column, whatever count is asked for', () => {
+            coordinator.broadcastColumnCount(2);
+            const activeRenderer = buildMockRenderer();
+            createdViews[0].renderer = activeRenderer;
+
+            coordinator.applyCachedSettingsToActiveView();
+
+            expect(activeRenderer.shadowRoot.querySelector('style')?.textContent)
+                .toBe('#top.vertical { --_max-column-count: 1 !important; }');
         });
 
         it('`applyCachedSettingsToActiveView` applies the cached '

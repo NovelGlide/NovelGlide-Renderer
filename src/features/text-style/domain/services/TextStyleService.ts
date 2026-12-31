@@ -99,7 +99,11 @@ export class TextStyleService {
      * the solid colour behind the marked text is chosen to stand out from it.
      */
     applyStyleToLoadedDocuments(): void {
-        const fontColor = this._chooseFontColor();
+        this._writeStyleOnLoadedDocuments(this._chooseFontColor());
+    }
+
+    /** Writes the variables, [fontColor] the text colour, on every loaded document. */
+    private _writeStyleOnLoadedDocuments(fontColor: string): void {
         for (const { doc } of this._foliateReaderRepository.getAllLoadedContents()) {
             if (!this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
                 this._writeVariablesOnDocument(doc, fontColor);
@@ -158,11 +162,14 @@ export class TextStyleService {
     private _applyFontColor(color: string): void {
         if (color !== this._fontColor) {
             this._fontColor = color;
-            this.applyStyleToLoadedDocuments();
-            // Re-color the reading overlays: they capture the glyph color at
-            // annotate time, so a dark-mode toggle must redraw them or they keep
-            // the old (now-invisible) color. A colour lays nothing out again.
-            this._readingAidService.redrawReadings();
+            // A theme change fades, so a colour comes on every frame. What the
+            // section paints behind its text is not judged again for each: that
+            // recalculates the styles of a whole chapter.
+            this._writeStyleOnLoadedDocuments(this._findFontColor());
+            // The readings capture the glyph color at annotate time, so without
+            // this a dark-mode toggle leaves them in the old (now-invisible) color.
+            // A colour lays nothing out again.
+            this._readingAidService.recolorReadings();
         }
     }
 
@@ -267,6 +274,11 @@ export class TextStyleService {
         if (doc !== null && !this._foliateReaderRepository.isFixedLayoutDocument(doc)) {
             this._hasOwnBackground = this._readHasOwnBackground(doc);
         }
+        return this._findFontColor();
+    }
+
+    /** The text colour, by what was last judged of the section in view. */
+    private _findFontColor(): string {
         return this._hasOwnBackground ? 'inherit' : this._fontColor;
     }
 
