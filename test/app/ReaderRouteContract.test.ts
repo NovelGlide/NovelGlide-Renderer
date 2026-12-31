@@ -9,6 +9,10 @@
 //
 // The order the page starts its parts in is pinned in `ReaderStartupOrder.test.ts`.
 
+jest.mock('@sglkc/kuromoji', () => ({
+    builder: jest.fn(),
+}));
+
 jest.mock('@foliate/view.js', () => ({
     View: jest.fn(),
 }));
@@ -736,13 +740,14 @@ describe('the reader behind Flutter\'s routes', () => {
             );
         });
 
-        it('a tap on a Han character finds it alone, then its word once the reading file arrives', async () => {
+        it('a tap on a Han character finds it alone, then its word once the reading file and the word list arrive', async () => {
             startPage();
             const { BookTextBlockDataSource } = require('@src/core/book-text/data/data_sources/BookTextBlockDataSource');
             const { FakeReadingDictionaries, ZHUYIN_FILE_PATH } = require('../support/FakeReadingDictionaries');
             const dictionaries = new FakeReadingDictionaries();
             dictionaries.install();
             dictionaries.serveReadings(ZHUYIN_FILE_PATH, '你好\tㄋㄧˇ ㄏㄠˇ\n');
+            dictionaries.serveWords('你好');
             jest.spyOn(BookTextBlockDataSource.prototype, 'isVisibleOnPage').mockReturnValue(true);
             await openAtAsync(4, 2);
             const doc = findDocInView();
@@ -767,6 +772,7 @@ describe('the reader behind Flutter\'s routes', () => {
             expect(listPostedOf('onWordTapped').map((message) => message.data.surface)).toEqual(['你']);
 
             send('setReadingData', { notation: 'taiwanZhuyin' });
+            send('setWordList', { script: 'hant' });
             send('lookUpAgain');
             await settleAsync();
 

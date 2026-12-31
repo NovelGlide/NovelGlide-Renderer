@@ -10,6 +10,14 @@ export interface TextStyleDocumentRepository {
     writeVariables(doc: Document, variables: TextStyleVariablesEntity): void;
 
     /**
+     * Has each element of [doc] with a solid background of its own keep the text
+     * colour the book gives it, whatever the reader's is: a box the book painted
+     * for that colour. One the book gives a colour of its own needs nothing.
+     * Leaves the reader's colour off, so {@link writeVariables} comes after it.
+     */
+    keepBookColorOnPaintedBlocks(doc: Document): void;
+
+    /**
      * Has `book-content.sass` read the line heights the book sets in [doc], which
      * the reader's is a multiple of. Call it once, when [doc] loads.
      */

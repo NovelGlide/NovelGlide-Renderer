@@ -1,6 +1,7 @@
 import {
     BOOK_TEXT_DRAWN_FORMULA_CLASS, BOOK_TEXT_DRAWN_FORMULA_SELECTOR,
 } from '../../../../core/book-text/domain/entities/BookTextDrawnFormulaClass';
+import { BOOK_TEXT_FAILED_FORMULA_CLASS } from '../../../../core/book-text/domain/entities/BookTextFailedFormulaClass';
 import { FORMULA_DRAWING_BLEED, FormulaDrawingEntity } from '../../domain/entities/FormulaDrawingEntity';
 import type { FormulaElementaryMathDataSource } from '../data_sources/FormulaElementaryMathDataSource';
 import type { FormulaNotationDataSource } from '../data_sources/FormulaNotationDataSource';
@@ -12,8 +13,11 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** What the page's own rules make of a `math` element: its text colour, size and boxes. */
 const PAGE_ATTRIBUTES = ['class', 'style', 'mathsize'];
 
-/** The variables a drawing sets, at the end of an element's style. */
-const DRAWING_VARIABLES = /; --reader-formula-image:[^]*/;
+/**
+ * The variables a drawing sets in an element's style. No value holds a `;`, and
+ * what others wrote after them (a size to fit the page) has to stay.
+ */
+const DRAWING_VARIABLES = /(?:; )?--reader-formula-[\w-]+:[^;]*/g;
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
@@ -86,6 +90,10 @@ export class FormulaDocumentRepositoryImpl implements FormulaDocumentRepository 
             `--reader-formula-depth: ${-drawing.depth}em`,
             `--reader-formula-bleed: ${FORMULA_DRAWING_BLEED}em`,
         ].join('; '));
+    }
+
+    markFailed(formula: Element): void {
+        formula.classList.add(BOOK_TEXT_FAILED_FORMULA_CLASS);
     }
 
     drawText(text: string): FormulaDrawingEntity {

@@ -15,7 +15,10 @@ import 'package:novel_glide_renderer/src/features/reader/domain/exceptions/reade
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_server_repository.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_notation_converter.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer_objects/reading_aid_word_list_converter.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
+import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/domain/repositories/wide_content_repository.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
@@ -25,6 +28,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     this._serverRepository,
     this._columnLayoutRepository,
     this._formulaRepository,
+    this._wideContentRepository,
   );
 
   /// Upper bound on a render attempt. The renderer's explicit `loadFailed`
@@ -39,6 +43,7 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   final ReaderServerRepository _serverRepository;
   final ColumnLayoutRepository _columnLayoutRepository;
   final FormulaRepository _formulaRepository;
+  final WideContentRepository _wideContentRepository;
 
   /// Message Subscriptions
   final Set<StreamSubscription<dynamic>> _subscriptionSet =
@@ -68,10 +73,21 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
   /// are drawn as the book opens.
   String? _formulaErrorText;
 
+  /// What a screen reader calls the icon that opens a formula, and a table.
+  /// Captured at [initialize] and sent before `main` on every `channelReady`:
+  /// the first chapter's icons are drawn as the book opens.
+  String? _openFormulaLabel;
+  String? _openTableLabel;
+
   /// The notations the server has a reading file of, told to the page
   /// on every `channelReady`.
   final Set<ReadingAidNotationEnum> _servedNotations =
       <ReadingAidNotationEnum>{};
+
+  /// The Chinese word lists the server has, told to the page on every
+  /// `channelReady`.
+  final Set<ReadingAidWordListEnum> _servedWordLists =
+      <ReadingAidWordListEnum>{};
 
   /// Whether the page is ready to receive messages: from its `channelReady`
   /// until it is loaded again.
@@ -87,6 +103,8 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     required String bookPath,
     required ColumnLayoutSpreadModeEnum spreadMode,
     required String formulaErrorText,
+    required String openFormulaLabel,
+    required String openTableLabel,
     String? pageIdentifier,
     EpubCfiEntity? cfi,
   }) async {
@@ -99,6 +117,8 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     _destination = cfi?.cfiString ?? pageIdentifier;
     _spreadMode = spreadMode;
     _formulaErrorText = formulaErrorText;
+    _openFormulaLabel = openFormulaLabel;
+    _openTableLabel = openTableLabel;
 
     // Navigation delegate: origin allow-list only. The renderer bootstrap is
     // driven by the `channelReady` signal below (subscribed before the load),
@@ -174,6 +194,30 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     );
   }
 
+  @override
+  void setWordListFile({
+    required ReadingAidWordListEnum wordList,
+    required String filePath,
+  }) {
+    _serverRepository.setWordListFile(wordList, filePath);
+    _servedWordLists.add(wordList);
+    if (_isPageReady) {
+      _sendWordList(wordList);
+    }
+  }
+
+  /// Tells the page that the server has the Chinese [wordList].
+  void _sendWordList(ReadingAidWordListEnum wordList) {
+    _dataSource.send(
+      BridgeMessageDto(
+        route: 'setWordList',
+        data: <String, String>{
+          'script': const ReadingAidWordListConverter().toJson(wordList),
+        },
+      ),
+    );
+  }
+
   void _onRendererReady(void _) {
     _isPageReady = true;
 
@@ -192,8 +236,17 @@ class ReaderCoreRepositoryImpl implements ReaderCoreRepository {
     if (formulaErrorText != null) {
       _formulaRepository.errorText = formulaErrorText;
     }
+    final String? openFormulaLabel = _openFormulaLabel;
+    final String? openTableLabel = _openTableLabel;
+    if (openFormulaLabel != null && openTableLabel != null) {
+      _wideContentRepository.setOpenLabels(
+        formula: openFormulaLabel,
+        table: openTableLabel,
+      );
+    }
 
     _servedNotations.forEach(_sendReadingData);
+    _servedWordLists.forEach(_sendWordList);
 
     // Renderer's `communicationService` is up and connected → deliver the
     // initial book/page. Guaranteed to reach a live receiver, so the send can

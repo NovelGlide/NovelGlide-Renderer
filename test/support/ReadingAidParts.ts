@@ -4,6 +4,7 @@ import { ReadingAidDictionaryRepositoryImpl } from '@src/features/reading-aid/da
 import { ReadingAidDocumentRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDocumentRepositoryImpl';
 import { ReadingAidDrawingRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidDrawingRepositoryImpl';
 import { ReadingAidHostRepositoryImpl } from '@src/features/reading-aid/data/repositories/ReadingAidHostRepositoryImpl';
+import { ReadingAidBookScriptEnum } from '@src/features/reading-aid/domain/entities/ReadingAidBookScriptEnum';
 import { ReadingAidNotationEnum } from '@src/features/reading-aid/domain/entities/ReadingAidNotationEnum';
 import type { ReadingAidDictionaryRepository } from '@src/features/reading-aid/domain/repositories/ReadingAidDictionaryRepository';
 import type { ReadingAidHostRepository } from '@src/features/reading-aid/domain/repositories/ReadingAidHostRepository';
@@ -79,18 +80,26 @@ export function buildReadingAidFuriganaFinder(
     return new ReadingAidFuriganaFinder(dictionaryRepository, new ReadingAidFuriganaAligner());
 }
 
-/** A `ReadingAidWordFinder`. */
-export function buildReadingAidWordFinder(): ReadingAidWordFinder {
-    return new ReadingAidWordFinder(new ReadingAidFuriganaAligner());
+/** A `ReadingAidWordFinder`, cutting Chinese with [dictionaryRepository]'s word lists. */
+export function buildReadingAidWordFinder(
+    dictionaryRepository: ReadingAidDictionaryRepository = new ReadingAidDictionaryRepositoryImpl(),
+): ReadingAidWordFinder {
+    return new ReadingAidWordFinder(dictionaryRepository, new ReadingAidFuriganaAligner());
 }
 
-/** The host of a reader who has every reading file when the book opens. */
+/** The host of a reader who has every reading file and word list when the book opens. */
 class ReadingFilesHostRepository extends ReadingAidHostRepositoryImpl {
     listenReadingData(onNotation: (notation: ReadingAidNotationEnum) => void): void {
         super.listenReadingData(onNotation);
         onNotation(ReadingAidNotationEnum.Zhuyin);
         onNotation(ReadingAidNotationEnum.Pinyin);
         onNotation(ReadingAidNotationEnum.Furigana);
+    }
+
+    listenWordList(onScript: (script: ReadingAidBookScriptEnum) => void): void {
+        super.listenWordList(onScript);
+        onScript(ReadingAidBookScriptEnum.Hant);
+        onScript(ReadingAidBookScriptEnum.Hans);
     }
 }
 
@@ -114,7 +123,8 @@ export function buildReadingAidService(
         buildReadingAidDrawingRepository(),
         bookTextDocumentRepository,
         new ReadingAidLanguageResolver(foliateReaderRepository),
-        buildReadingAidWordFinder(),
+        dictionaryRepository,
+        buildReadingAidWordFinder(dictionaryRepository),
         buildReadingAidZhuyinReadingFinder(dictionaryRepository),
         buildReadingAidPinyinReadingFinder(dictionaryRepository),
         buildReadingAidFuriganaFinder(dictionaryRepository),

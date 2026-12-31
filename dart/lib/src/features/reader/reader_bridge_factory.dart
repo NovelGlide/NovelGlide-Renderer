@@ -1,3 +1,4 @@
+import 'package:novel_glide_renderer/src/core/android_web_view_settings/data/data_sources/android_web_view_settings_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_sources/bridge_web_view_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/core/ios_web_view_settings/data/data_sources/ios_web_view_settings_data_source_impl.dart';
 import 'package:novel_glide_renderer/src/core/web_server/data/data_sources/web_server_data_source_impl.dart';
@@ -23,6 +24,7 @@ import 'package:novel_glide_renderer/src/features/reading_position/data/reposito
 import 'package:novel_glide_renderer/src/features/search/data/repositories/search_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/text_mark/data/repositories/text_mark_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/text_style/data/repositories/text_style_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/data/repositories/wide_content_repository_impl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// The one entry point to the package: builds the bridge to the renderer.
@@ -42,8 +44,10 @@ class ReaderBridgeFactory {
   final ReaderServerRepository _serverRepository;
   final WebViewSnapshotDataSourceImpl _snapshotDataSource =
       WebViewSnapshotDataSourceImpl();
-  final IosWebViewSettingsDataSourceImpl _webViewSettingsDataSource =
+  final IosWebViewSettingsDataSourceImpl _iosWebViewSettingsDataSource =
       IosWebViewSettingsDataSourceImpl();
+  final AndroidWebViewSettingsDataSourceImpl _androidWebViewSettingsDataSource =
+      AndroidWebViewSettingsDataSourceImpl();
 
   /// A new bridge for one book open, over a new WebView.
   ReaderBridgeBundle createBundle() {
@@ -53,10 +57,13 @@ class ReaderBridgeFactory {
     final WebViewController controller = WebViewController();
     final BridgeWebViewDataSourceImpl dataSource = BridgeWebViewDataSourceImpl(
       controller,
-      _webViewSettingsDataSource,
+      _iosWebViewSettingsDataSource,
+      _androidWebViewSettingsDataSource,
     );
     final ColumnLayoutRepositoryImpl columnLayoutRepository =
         ColumnLayoutRepositoryImpl(dataSource);
+    final WideContentRepositoryImpl wideContentRepository =
+        WideContentRepositoryImpl(dataSource);
     // Every repository wraps the same data source, so they share one WebView
     // channel.
     return ReaderBridgeBundle(
@@ -67,6 +74,7 @@ class ReaderBridgeFactory {
         _serverRepository,
         columnLayoutRepository,
         FormulaRepositoryImpl(dataSource),
+        wideContentRepository,
       ),
       columnLayoutRepository: columnLayoutRepository,
       pageNavigationRepository: PageNavigationRepositoryImpl(dataSource),
@@ -79,6 +87,7 @@ class ReaderBridgeFactory {
       highlightRepository: HighlightRepositoryImpl(dataSource),
       footnoteRepository: FootnoteRepositoryImpl(dataSource),
       imageTapRepository: ImageTapRepositoryImpl(dataSource),
+      wideContentRepository: wideContentRepository,
       readAloudRepository: ReadAloudRepositoryImpl(dataSource),
       pagePreloadRepository: PagePreloadRepositoryImpl(
         dataSource,

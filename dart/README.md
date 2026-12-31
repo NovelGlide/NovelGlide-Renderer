@@ -38,8 +38,12 @@ service locator: you wire it.
 The readings of Chinese and Japanese text are data the app downloads: hand each file to
 `setReadingFile` on the core repository, before the book opens or when the
 download lands. Without the file of a notation the page draws no reading of it,
-and a tap finds one character instead of a word; `lookUpAgain` on the lookup
-repository repeats the last tap once the file is there.
+and a tap finds one character instead of a word. Chinese needs one more file for
+a tap, the word list of the book's script: hand it to `setWordListFile` the same
+way. `lookUpAgain` on the lookup repository repeats the last tap once the files
+are there. When your dictionary lacks a tapped Chinese word, look up the first
+of its `innerWords` that it has, and pass that word's index to
+`setLookupHighlightExtent` so the highlight covers it.
 
 A fixed-layout (pre-paginated) EPUB, such as a comic or a picture book, opens
 the same way and is shown page by page as its author drew it. One page or two
@@ -63,6 +67,15 @@ highlight repository: lookup is then off, and a tap says which highlight it is
 on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
 `pickHighlight` frames one in the colour of `markOutlineColor`, which is on the
 text mark repository.
+
+A table or a formula wider than the page is shrunk to the page's width. A tap on
+one that was shrunk hands it to the app as HTML that stands on its own
+(`onWideContentClick` on the wide content repository), so the app can show it
+at a size that reads well. A formula comes as its drawing (`WideContentEntity`
+says how). One that couldn't be drawn is not handed over, and neither is a
+table that holds one: a tap there does nothing. An icon at the corner of each says
+that it opens; `initialize` takes what a screen reader calls it
+(`openFormulaLabel`, `openTableLabel`), in your app's language.
 
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.

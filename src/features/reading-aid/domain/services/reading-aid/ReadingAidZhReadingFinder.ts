@@ -7,7 +7,6 @@ import type { ReadingAidToneSandhiEntity } from '../../entities/ReadingAidToneSa
 import type { ReadingAidZhSyllablesEntity } from '../../entities/ReadingAidZhSyllablesEntity';
 import { ReadingAidZhTableEntity } from '../../entities/ReadingAidZhTableEntity';
 import { ReadingAidZhVariantTableEntity } from '../../entities/ReadingAidZhVariantTableEntity';
-import type { ReadingAidZhWordMatchEntity } from '../../entities/ReadingAidZhWordMatchEntity';
 import type { ReadingAidPinyinToneReader } from './ReadingAidPinyinToneReader';
 import type { ReadingAidToneSandhiRule } from './ReadingAidToneSandhiRule';
 import type { ReadingAidZhContextRule } from './ReadingAidZhContextRule';
@@ -166,15 +165,30 @@ export class ReadingAidZhReadingFinder {
     }
 
     /**
-     * The word of the table containing the character at [offset], for
-     * tap-to-lookup, with its neighbours; null when there is none or no table
-     * was loaded.
+     * [text] in standard characters, unit for unit: 一張机 is 一張几. As it is
+     * before a table was loaded.
      */
-    findToken(text: string, offset: number): ReadingAidZhWordMatchEntity | null {
+    spellInStandard(text: string): string {
+        return this._table === null
+            ? text
+            : this._readingAidZhWordMatcher.match(this._table, this._variants, text).standardText;
+    }
+
+    /**
+     * The spellings in standard characters [word], a word of the book, is looked
+     * up by (什麽: 什麼; 机: 几, 機); none when it is looked up as it is written.
+     * [standardSpelling] is what `spellInStandard` made of it: a word the table
+     * doesn't have as a whole is looked up by that.
+     */
+    listStandardForms(word: string, standardSpelling: string): string[] {
         if (this._table === null) {
-            return null;
+            return [];
         }
-        return this._readingAidZhWordMatcher.findToken(this._table, this._variants, text, offset);
+        const forms = this._readingAidZhWordMatcher
+            .listStandardForms(this._table, this._variants, word);
+        return forms.length > 0 || standardSpelling === word || this._table.readings.has(word)
+            ? forms
+            : [standardSpelling];
     }
 
     /** The characters [word] also stands for (鈔: 抄); none from a file without variants. */

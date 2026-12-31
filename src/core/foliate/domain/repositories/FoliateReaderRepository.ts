@@ -14,6 +14,7 @@ import type { FoliatePageChangedListener } from './FoliatePageChangedListener';
 import type { FoliateLinkJumpListener } from './FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from './FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from './FoliatePositionListener';
+import type { FoliateSectionLaidOutListener } from './FoliateSectionLaidOutListener';
 import type { FoliateSectionTextListener } from './FoliateSectionTextListener';
 import type { FoliateWritingModeListener } from './FoliateWritingModeListener';
 
@@ -27,7 +28,7 @@ export const SPREAD_COLUMN_COUNT = 2;
  * Everything the reader asks of foliate and hears from it: the view and its
  * preload slots, opening a book, page turns and jumps, position, geometry and
  * the time a re-layout takes to settle. It knows no Flutter message and no
- * feature; what foliate does is told to one listener for each of nine
+ * feature; what foliate does is told to one listener for each of ten
  * moments, in the order foliate gives them. `FoliateReaderRepositoryImpl` is
  * the one implementation; every layer above the data layer holds this.
  */
@@ -40,6 +41,9 @@ export interface FoliateReaderRepository {
 
     /** Sets who is told that a section document loaded in any slot. */
     setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void;
+
+    /** Sets who is told that a section was laid out for the first time in any slot. */
+    setSectionLaidOutListener(listener: FoliateSectionLaidOutListener): void;
 
     /** Sets who is told that the view in viewport loaded a section. */
     setActiveSectionLoadedListener(listener: FoliateActiveSectionLoadedListener): void;
@@ -143,6 +147,12 @@ export interface FoliateReaderRepository {
     findChapterLoadFailure(sectionIndex: number): FoliateChapterLoadFailureCauseEnum | null;
 
     /**
+     * Lays the section of [doc] out again, in whichever slot holds it, so its
+     * pages are counted for the size its content has now.
+     */
+    relayoutDocument(doc: Document): void;
+
+    /**
      * Has the next re-layouts keep the text in view, where a turn back into the
      * section before would have them go to its last page. Call it before the
      * change that lays the section out again.
@@ -151,6 +161,9 @@ export interface FoliateReaderRepository {
 
     /** Starts the window a re-layout settles in, or restarts it while one runs. */
     startLayoutSettleTimer(): void;
+
+    /** Whether a re-layout is still settling, as while a slider is dragged. */
+    get isLayoutSettling(): boolean;
 
     /** How many columns, or fixed-layout pages, are on screen. */
     getActualColumnCount(): number;

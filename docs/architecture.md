@@ -19,7 +19,7 @@ waives them. The folders are written down here and nowhere else.
 |---|---|---|
 | `app/` | — | `AppContainer`, `index.js`, `index.html`, the global types (`types/`). Wires every module; nobody imports it |
 | `core/` | `flutter/`, `foliate/`, `book-text/`, `shared/` | What every feature shares: the channel to the host, foliate and its view, the book's readable text, helpers. Never imports a feature |
-| `features/` | `book-open/`, `column-layout/`, `footnote/`, `formula/`, `highlight/`, `image-tap/`, `lookup/`, `page-navigation/`, `page-preload/`, `read-aloud/`, `reader/`, `reading-aid/`, `reading-position/`, `search/`, `text-mark/`, `text-style/` | One feature each. `reader/` holds the Services that take foliate's moments and run them in order (one listener per moment) |
+| `features/` | `book-open/`, `column-layout/`, `footnote/`, `formula/`, `highlight/`, `image-tap/`, `lookup/`, `page-navigation/`, `page-preload/`, `read-aloud/`, `reader/`, `reading-aid/`, `reading-position/`, `search/`, `text-mark/`, `text-style/`, `wide-content/` | One feature each. `reader/` holds the Services that take foliate's moments and run them in order (one listener per moment) |
 
 `sass/` holds the stylesheets and is not checked. Inside a module:
 
@@ -48,10 +48,12 @@ pieces it builds in `data/data_sources/` (`BookTextDocumentRepository`,
 `TextMarkDrawingRepository`, `TextStyleDocumentRepository`,
 `LookupDocumentRepository`, `HighlightDocumentRepository`,
 `ImageTapImageRepository`, `FootnoteNoteRepository`,
-`FormulaDocumentRepository`, `FormulaRenderingRepository`). A Service
+`FormulaDocumentRepository`, `FormulaRenderingRepository`,
+`WideContentDocumentRepository`). A Service
 keeps the rules and the state; the repository keeps none of either. An event reaches a Service through a
 `Listener` interface in `domain/repositories/` that the Service implements
 (`LookupTapListener`, `ImageTapPointerListener`, `FootnoteNoteListener`,
+`WideContentLayoutListener`, `WideContentTapListener`,
 `HighlightAnnotationListener`), handed entities read from the event, never
 the event's DOM. The host's messages may reach a Service the same way
 (`PageNavigationHostListener`). A value or a constant is an entity; an entity may carry a

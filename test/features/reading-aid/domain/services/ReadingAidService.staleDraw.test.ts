@@ -114,6 +114,19 @@ describe('ReadingAidService — a draw that waited for its dictionary', () => {
         expect(drawnKeys).toEqual([]);
     });
 
+    it('a settle finds other text meanwhile: only that is drawn, and turning the aid off clears it', async () => {
+        setAid(true);
+        [nodeOnPage[1]] = [nodeOnPage[2]];
+        service.handleLayoutSettled();
+        await settleAsync();
+        expect(drawnKeys).toHaveLength(1);
+
+        setAid(false);
+        await settleAsync();
+
+        expect(drawnKeys).toEqual([]);
+    });
+
     it('the text laid out again meanwhile: drawn only once the layout settles', async () => {
         setAid(true);
         service.handleBaseStyleChanging();
