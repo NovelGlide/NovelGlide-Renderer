@@ -1,4 +1,5 @@
 import 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_state_entity.dart';
+import 'package:novel_glide_renderer/src/features/reading_position/domain/entities/reading_position_viewport_size_entity.dart';
 
 /// Tells where in the book the reader is, and when the page in view has
 /// settled there.
@@ -19,8 +20,10 @@ abstract class ReadingPositionRepository {
   Stream<String> get onNavigationLanded;
 
   /// Emits once the viewport has stopped resizing and the page is laid out
-  /// again. Carries no payload. Separate from [onNavigationLanded]
+  /// again, with the size it is laid out for: while a window is dragged, a size
+  /// other than the WebView's own means another layout is still to come. A
+  /// setting that lays the page out again emits too. Separate from [onNavigationLanded]
   /// because the two carry opposite cache policies: a navigation must not
   /// clobber a fresher cached frame, a resize invalidates every cached frame.
-  Stream<void> get onLayoutSettled;
+  Stream<ReadingPositionViewportSizeEntity> get onLayoutSettled;
 }

@@ -160,7 +160,7 @@ describe('FoliateReaderRepositoryImpl: a scroll of the browser\'s own', () => {
         expect(findSent('setState')).toEqual([]);
     });
 
-    describe('to a text the browser misplaced (gotcha #58)', () => {
+    describe('to a text the browser misplaced (gotcha #59)', () => {
         function setPageSize(size: number): void {
             Object.defineProperty(findPaginator(), 'size', { configurable: true, value: size });
         }

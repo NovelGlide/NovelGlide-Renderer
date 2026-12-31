@@ -53,9 +53,7 @@ export class TextStyleTextColorEntity {
         if (pageColor === null && !isSolid) {
             return this._bookColor;
         }
-        const behind = pageColor === null
-            ? this._backdropColor
-            : this._backdropColor.buildOver(pageColor);
+        const behind = this._buildBehind(pageColor);
         const textColor = this._bookColor ?? fontColor;
         if (this._isReadableOn(textColor, behind)) {
             return this._bookColor;
@@ -69,6 +67,22 @@ export class TextStyleTextColorEntity {
         return isOnReaderPage || this._isReadableOn(fontColor, behind)
             ? null
             : behind.findClearestEnd();
+    }
+
+    /**
+     * What the reader sees behind the text where their page is [pageColor]; null
+     * where that shows and isn't known yet.
+     */
+    findShownBackdrop(pageColor: SharedCssColorEntity | null): SharedCssColorEntity | null {
+        return pageColor === null && this._backdropColor.alpha < MIN_SOLID_ALPHA
+            ? null
+            : this._buildBehind(pageColor);
+    }
+
+    private _buildBehind(pageColor: SharedCssColorEntity | null): SharedCssColorEntity {
+        return pageColor === null
+            ? this._backdropColor
+            : this._backdropColor.buildOver(pageColor);
     }
 
     /** Whether [textColor] can be read on [behind]; true for a colour that can't be compared. */

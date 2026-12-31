@@ -6,6 +6,7 @@ import type { FoliateMisplacedTextDataSource } from '../data_sources/FoliateMisp
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
+import { FoliateViewportSizeEntity } from '../../domain/entities/FoliateViewportSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
 import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreloadedPageEntity';
@@ -32,6 +33,7 @@ import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKi
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
 import type { FoliateDocumentLoadedListener } from '../../domain/repositories/FoliateDocumentLoadedListener';
 import type { FoliateLayoutSettledListener } from '../../domain/repositories/FoliateLayoutSettledListener';
+import type { FoliatePageLandedListener } from '../../domain/repositories/FoliatePageLandedListener';
 import type { FoliatePageChangedListener } from '../../domain/repositories/FoliatePageChangedListener';
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
@@ -77,11 +79,14 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _sectionLaidOutListener: FoliateSectionLaidOutListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
+    private _pageLandedListener: FoliatePageLandedListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
     private _pageChangedListener: FoliatePageChangedListener | null = null;
     private _navigationLandedListener: FoliateNavigationLandedListener | null = null;
     private _linkJumpListener: FoliateLinkJumpListener | null = null;
     private _layoutSettledListener: FoliateLayoutSettledListener | null = null;
+    /** The footers whose feet are watched ({@link _watchNewFeet}). */
+    private readonly _watchedFooters = new WeakSet<HTMLElement>();
 
     /**
      * Serializes every move of the view in viewport: the page turns, a voice's
@@ -208,8 +213,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * The container size last seen by an observer callback; null until the
-     * first one. Kept across observers, since every new observer reports the
-     * size it starts with, and that is not a change.
+     * first one, which is a new size too. Kept across observers, since every
+     * new observer reports the size it starts with, and that is not a change.
      */
     private _containerSize: FoliateContainerSizeEntity | null = null;
     /** The window's last change of size. */
@@ -302,6 +307,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that the section in view changed its writing direction. */
     public setWritingModeListener(listener: FoliateWritingModeListener): void {
         this._writingModeListener = listener;
+    }
+
+    /** Sets who is told that a view, in viewport or not, landed on a page of text. */
+    public setPageLandedListener(listener: FoliatePageLandedListener): void {
+        this._pageLandedListener = listener;
     }
 
     /** Sets who is told that the view in viewport relocated. */
@@ -646,6 +656,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // Before the listener: a table is measured with its pictures as large as they'll be.
         if (!view.isFixedLayout) {
             this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+            this._watchNewFeet(view);
         }
         for (const content of view.renderer.getContents()) {
             if (content.index === index) {
@@ -654,7 +665,23 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
     }
 
+    /**
+     * Has every later layout of [view] count as a landing. foliate sends no
+     * `relocate` after one that keeps a page with only a picture on it (gotcha
+     * #13), but each replaces the feet, and this hears of it before the paint.
+     */
+    private _watchNewFeet(view: View): void {
+        const footer = view.renderer.shadowRoot?.getElementById('footer');
+        if (!footer || this._watchedFooters.has(footer)) {
+            return;
+        }
+        this._watchedFooters.add(footer);
+        new MutationObserver(this._tellPageLanded.bind(this, view))
+            .observe(footer, { childList: true });
+    }
+
     private _onRelocate(e: Event): void {
+        this._tellPageLanded(e.currentTarget as View);
         // Filter: only the active slot's relocate is told on. Prev / next
         // slots fire their own relocates during preload — those would leak
         // the wrong CFI / page count.
@@ -687,6 +714,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
 
         this._pageChangedListener?.onPageChanged();
+    }
+
+    /** Tells of the page [view], in viewport or not, landed on, unless it was laid out as one. */
+    private _tellPageLanded(view: View): void {
+        if (view.isFixedLayout) {
+            return;
+        }
+        for (const { doc } of view.renderer.getContents()) {
+            this._pageLandedListener?.onPageLanded(doc);
+        }
     }
 
     /**
@@ -768,9 +805,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * Why the container rather than `relocate`: the old check compared
      * `renderer.size`, which is only the PAGINATION axis, so it missed height
      * changes in horizontal writing and width changes in vertical. The
-     * container's box changes on both axes. Why not `window.resize`: the
-     * container can change while the window does not (spread toggle, writing
-     * mode). foliate watches the same element for the same reason
+     * container's box changes on both axes. Why not `window.resize` alone
+     * (`_onWindowResize`): the container can change while the window does not
+     * (spread toggle, writing mode). foliate watches the same element for the same reason
      * (`paginator.js` `#observer.observe(this.#container)`).
      *
      * Ordering: foliate's paginator observer is created during element
@@ -864,7 +901,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             this._pageAreaSignal?.resolve();
             this._pageAreaSignal = null;
         }
-        if (previous !== null && (previous.width !== width || previous.height !== height)) {
+        // The first report is told too: a window that changed size before the
+        // channel was connected told nobody.
+        if (previous?.width !== width || previous.height !== height) {
             this.startLayoutSettleTimer();
         }
         this._requestFixedLayoutReshape();
@@ -879,12 +918,18 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
      * a slider or divider drag re-lays out every frame, and the listener is
      * told once, after the last. A preloaded page still being laid out is called
      * off: the page in view must not stay covered while it changes.
+     *
+     * The window's size is read here, not when the timer ends: a new size is
+     * readable before its `resize` event, so the end could tell a size the
+     * page isn't laid out for yet.
      */
     public startLayoutSettleTimer(): void {
         this.stopPreloadedPageWait();
         clearTimeout(this._layoutSettleTimer ?? undefined);
         this._layoutSettleTimer = setTimeout(
-            this._onLayoutSettleTimerEnded.bind(this),
+            this._onLayoutSettleTimerEnded.bind(
+                this, new FoliateViewportSizeEntity(window.innerWidth, window.innerHeight),
+            ),
             FoliateReaderRepositoryImpl._layoutSettleDelayMs,
         );
     }
@@ -911,11 +956,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         });
     }
 
-    private _onLayoutSettleTimerEnded(): void {
+    private _onLayoutSettleTimerEnded(viewportSize: FoliateViewportSizeEntity): void {
         this._layoutSettleTimer = null;
         // Nobody waits on a settle; only a programming error rejects, and it
         // is reported through the console as a failed link jump is.
-        this._notifyLayoutSettledAsync().catch((err: unknown) => {
+        this._notifyLayoutSettledAsync(viewportSize).catch((err: unknown) => {
             console.error('[LayoutSettled] settle failed:', err);
         });
     }
@@ -925,8 +970,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /** Tells the layout-settled listener a re-layout settled. */
-    private async _notifyLayoutSettledAsync(): Promise<void> {
-        await this._layoutSettledListener?.onLayoutSettledAsync();
+    private async _notifyLayoutSettledAsync(
+        viewportSize: FoliateViewportSizeEntity,
+    ): Promise<void> {
+        await this._layoutSettledListener?.onLayoutSettledAsync(viewportSize);
     }
 
     /**
@@ -1108,7 +1155,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * The page of what the browser scrolled to. It centers that, so it is the
-     * page most in view, unless it meant [misplacedText] (gotcha #58): then it
+     * page most in view, unless it meant [misplacedText] (gotcha #59): then it
      * is the page that text starts on.
      */
     private _findScrolledPage(misplacedText: Text | null): number {
@@ -1732,17 +1779,24 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
+     * Puts a raised page away and starts the layout settle timer, for every
+     * new window size. `#container` won't do for either: its width is capped,
+     * so a wide window can change size without it.
+     *
      * The host's cover over a raised page has the old size, and the host drops
      * it at once when the size changes, so the page can't wait for the host to
      * put it away. The event comes before the browser paints, so the raised
-     * page is never drawn at the new size. `#container` won't do: its width is
-     * capped, so a wide window can change size without it.
+     * page is never drawn at the new size.
+     *
+     * The timer's listener is told the size the page is laid out for, and the
+     * host waits for the size it has.
      */
     private _onWindowResize(event: Event): void {
         this._latestWindowResize = event;
         this.hidePreloadedPageAsync().catch((err: unknown) => {
             console.error('[PagePreload] putting it away failed:', err);
         });
+        this.startLayoutSettleTimer();
     }
 
     stopPreloadedPageWait(): void {

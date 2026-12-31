@@ -14,7 +14,7 @@ const OUT_OF_FLOW_POSITION = /absolute|fixed/;
 const TEXT_IN_PARENT_DISPLAY = /(inline|contents|ruby|ruby-text)$/;
 
 /**
- * Text Chromium scrolls to the wrong page for (gotcha #58). A screen reader
+ * Text Chromium scrolls to the wrong page for (gotcha #59). A screen reader
  * takes a block with a link, a ruby, a `br` or an `abbr` in it piece by piece.
  * When the block goes on over a page break, Chromium takes the place of a piece
  * on a later page for the same place on the block's first page, and scrolls
@@ -47,7 +47,7 @@ export class FoliateMisplacedTextDataSource {
             (text) => this.findStart(text, isVertical) >= pageStart,
         );
         const nearestFirst = lastIndex === -1
-            ? [...texts.slice(firstOnPage), ...texts.slice(0, firstOnPage).reverse()]
+            ? [...texts.slice(firstOnPage), ...texts.reverse()]
             : this._sortByDistance(texts, lastIndex, indexBeforeIt > lastIndex);
         return nearestFirst.find((text) => this._isMisplacedAt(text, center, isVertical)) ?? null;
     }
@@ -75,10 +75,9 @@ export class FoliateMisplacedTextDataSource {
             () => walker.previousNode(), (middle) => middle < start, isVertical,
         );
         // One step back and one on comes to [firstNode] itself when it is a text.
+        // The document's first text is left out, as it is never misplaced.
         walker.currentNode = firstNode;
-        if (!walker.previousNode()) {
-            walker.currentNode = body;
-        }
+        walker.previousNode();
         const after = this._listTextsUntil(
             () => walker.nextNode(), (middle) => middle > end, isVertical,
         );

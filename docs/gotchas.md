@@ -584,7 +584,23 @@ entry, give a new one the next number, and delete entries for code that's gone.
     Nor is anything followed while the container has no size. A selection drag
     scrolls it too (#2); that one is undone, not followed. Checked in Chromium
     with a scroll like the screen reader's; WebKit is not checked.
-58. **Chromium scrolls to the wrong page for a piece of a split paragraph.** A
+58. **The page numbers stand in the feet foliate makes anew at each layout.**
+    `Paginator.feet` holds an element under each column, in the 48 px margin and
+    over the book's background. Every layout replaces them with empty ones,
+    and none may be painted empty, so `PageNumberService` writes the numbers on
+    the `relocate` of every view and whenever its feet are replaced. The second
+    is for a layout with no `relocate`: one that keeps a page with only a
+    picture on it (#13). A view
+    out of viewport needs them too: a page is photographed for a page turn
+    before it is in view. A wide page of vertical text gets two feet, though it is
+    one page. `page` and `pages` count spreads, so a side's number comes from
+    the column count, less a blank column at either end of the section. A WebView
+    may draw all text larger by the system's font size, as Android's does, and the
+    size the host sends has that in it already, so `PageNumberMarginRepositoryImpl`
+    measures the zoom against a canvas, which has none. A long press in a margin
+    selected the whole frame of the book on iOS, so nothing in the page itself
+    is selectable (`main.sass`); a section's own document still is.
+59. **Chromium scrolls to the wrong page for a piece of a split paragraph.** A
     screen reader takes a block whole, unless it has a link, a ruby, a `br`, an
     `abbr` or the like in it: then it takes the text between them piece by piece.
     Where such a block goes on over a page break, Chromium takes the place of a

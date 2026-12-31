@@ -67,7 +67,19 @@ describe('ReaderLayoutSettledService', () => {
 
         await settleLayoutAsync();
 
-        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
+        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled', { viewportWidth: 1024, viewportHeight: 768 }]]);
+    });
+
+    it('layoutSettled is still sent when aligning the book\'s readings fails', async () => {
+        await page.graph.flutter.sendMainAsync({});
+        page.sent.mockClear();
+        jest.spyOn(TextStyleService.prototype, 'handleLayoutSettled').mockImplementation(() => {
+            throw new TypeError('a bug of our own');
+        });
+
+        await settleLayoutAsync();
+
+        expect(page.listSentOf('layoutSettled')).toHaveLength(1);
     });
 
     it('a settle that fails to measure again still drops the judgements first', async () => {

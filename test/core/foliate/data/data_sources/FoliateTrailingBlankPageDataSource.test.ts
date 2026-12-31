@@ -318,6 +318,99 @@ describe('a page kept at the end of a section', () => {
     });
 });
 
+describe('the last column of a spread at the end of a section', () => {
+    /** Two columns of 50 px a page; [direction] is the text's. */
+    function isLastColumnBlank(pageCount: number, direction = 'ltr'): boolean {
+        styles.set('body', { direction });
+        const paginator = buildPaginator(pageCount);
+        paginator.columnCount = 2;
+        return new FoliateTrailingBlankPageDataSource().isLastColumnBlank(paginator);
+    }
+
+    it.each([
+        ['ends in the first column', 110, 140, true],
+        ['ends at the first column\'s edge', 110, 151, true],
+        ['ends in the last column', 110, 152, false],
+    ])('text that %s', (_label, start, end, expected) => {
+        setBody('<p id="first">one</p><p id="last">two</p>');
+        place(findById('first').firstChild!, 0, 90);
+        place(findById('last').firstChild!, start, end);
+
+        expect(isLastColumnBlank(2)).toBe(expected);
+    });
+
+    it('in right-to-left text, counted from the right', () => {
+        setBody('<p id="last">two</p>');
+        // The document is 100 px wide, one spread.
+        place(findById('last').firstChild!, 60, 90);
+        expect(isLastColumnBlank(1, 'rtl')).toBe(true);
+
+        place(findById('last').firstChild!, 10, 40);
+        expect(isLastColumnBlank(1, 'rtl')).toBe(false);
+    });
+
+    it.each([[49, 50, false], [51.1, 90, true]])(
+        'in right-to-left text, an empty box from %d to %d px',
+        (start, end, expected) => {
+            setBody('<p id="last"></p>');
+            place(findById('last'), start, end);
+
+            expect(isLastColumnBlank(1, 'rtl')).toBe(expected);
+        },
+    );
+
+    it('passes over what has no box, at the end of a page of two columns', () => {
+        setBody('<p id="last">two</p> <p hidden></p>');
+        place(findById('last').firstChild!, 60, 90);
+
+        expect(isLastColumnBlank(1)).toBe(false);
+    });
+
+    it('is blank beside a page colour of the section\'s own', () => {
+        setBody('<p id="last">two</p>');
+        styles.set('body', { backgroundColor: 'rgb(1, 2, 3)' });
+        place(doc.body, 0, 100);
+        place(findById('last').firstChild!, 10, 40);
+
+        const paginator = buildPaginator(1);
+        paginator.columnCount = 2;
+        expect(new FoliateTrailingBlankPageDataSource().isLastColumnBlank(paginator)).toBe(true);
+    });
+
+    it('in right-to-left text, a box half a pixel over the edge is still in the first column', () => {
+        setBody('<p id="last">two</p>');
+        place(findById('last').firstChild!, 49.5, 90);
+
+        expect(isLastColumnBlank(1, 'rtl')).toBe(true);
+    });
+
+    it('looks back no further than the last text on an earlier page', () => {
+        setBody('<p id="first">one</p><p id="second">two</p><p id="last"></p>');
+        place(findById('second').firstChild!, 60, 90);
+        place(findById('last'), 110, 140);
+        const readFirstBoxes = jest.spyOn(findById('first'), 'getClientRects');
+
+        expect(isLastColumnBlank(2)).toBe(true);
+        expect(readFirstBoxes).not.toHaveBeenCalled();
+    });
+
+    it('looks past text in the first column, which a picture may stand beside', () => {
+        setBody('<img id="picture"><p id="last">two</p>');
+        place(findById('picture'), 160, 190);
+        place(findById('last').firstChild!, 110, 140);
+
+        expect(isLastColumnBlank(2)).toBe(false);
+    });
+
+    it('is blank in a section with nothing in it, and unknown with no section', () => {
+        setBody('');
+        expect(isLastColumnBlank(1)).toBe(true);
+
+        const paginator = buildPaginator(1, null);
+        expect(new FoliateTrailingBlankPageDataSource().isLastColumnBlank(paginator)).toBe(false);
+    });
+});
+
 describe('a count left to foliate', () => {
     beforeEach(() => {
         layOutTallBox(150);

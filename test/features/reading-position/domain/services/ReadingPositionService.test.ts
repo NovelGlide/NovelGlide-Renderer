@@ -123,14 +123,14 @@ describe('ReadingPositionService', () => {
         expect(confirmed[0][1]).toEqual({ cfi: expect.any(String) });
     });
 
-    it('layoutSettled is sent after a re-layout, with no fields', async () => {
+    it('layoutSettled is sent after a re-layout, with the size of the window', async () => {
         await page.graph.flutter.sendMainAsync({});
         page.sent.mockClear();
 
         page.graph.foliateReaderRepository.startLayoutSettleTimer();
         await jest.advanceTimersByTimeAsync(1000);
 
-        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled']]);
+        expect(page.listSentOf('layoutSettled')).toEqual([['layoutSettled', { viewportWidth: 1024, viewportHeight: 768 }]]);
     });
 
     it('layoutSettled is sent even when measuring the read-aloud sentence again fails', async () => {

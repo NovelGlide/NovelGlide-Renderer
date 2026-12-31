@@ -458,6 +458,20 @@ describe('HighlightService — a selection that ends', () => {
         expect(doc.getSelection()?.rangeCount).toBe(0);
     });
 
+    it('a tap in the page margins takes the selection away and reports it dismissed once', () => {
+        service.attachToView(view as never);
+        doc.getSelection()?.selectAllChildren(doc.body);
+        settleSelection();
+        flutterChannelDataSource.sendMock.mockClear();
+
+        view.dispatchEvent(new MouseEvent('click'));
+
+        expect(doc.getSelection()?.rangeCount).toBe(0);
+        expect(listRoutesSent()).toEqual(['onSelectionDismissed']);
+        settleSelection();
+        expect(listRoutesSent()).toEqual(['onSelectionDismissed']);
+    });
+
     it('a document foliate has unloaded (no doc) is passed over when the selection is cleared', () => {
         doc.getSelection()?.selectAllChildren(doc.body);
         view.renderer.getContents.mockReturnValue([{ index: 1, doc: undefined }, { index: 2, doc }]);

@@ -110,3 +110,20 @@ describe('TextStyleTextColorEntity', () => {
         expect(green).toBeGreaterThan(0);
     });
 });
+
+describe('TextStyleTextColorEntity.findShownBackdrop', () => {
+    it.each<[string, string, string | null, string | null]>([
+        ['nothing of the book\'s: the page', NOTHING, DARK_PAGE, DARK_PAGE],
+        ['a solid background', 'rgb(1, 2, 3)', DARK_PAGE, 'rgb(1, 2, 3)'],
+        ['a translucent one, over the page', 'rgba(0, 0, 0, 0.5)', 'rgb(100, 100, 100)', 'rgb(50, 50, 50)'],
+        ['a solid one before the page is known', 'rgb(1, 2, 3)', null, 'rgb(1, 2, 3)'],
+        ['as good as solid before the page is known', 'rgba(1, 2, 3, 0.99)', null, 'rgba(1, 2, 3, 0.99)'],
+        ['a translucent one before the page is known: unknown', 'rgba(0, 0, 0, 0.5)', null, null],
+        ['nothing before the page is known: unknown', NOTHING, null, null],
+    ])('%s', (_label, backdrop, pageColor, expected) => {
+        const entity = new TextStyleTextColorEntity(null, new SharedCssColorEntity(backdrop));
+
+        expect(entity.findShownBackdrop(pageColor === null ? null : new SharedCssColorEntity(pageColor))?.value ?? null)
+            .toBe(expected);
+    });
+});

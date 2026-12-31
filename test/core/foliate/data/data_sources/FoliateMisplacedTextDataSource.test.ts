@@ -1,5 +1,5 @@
 // Chromium's scroll to a piece of a paragraph that goes on over a page break
-// (gotcha #58). jsdom lays nothing out, so each test gives the boxes. A page is
+// (gotcha #59). jsdom lays nothing out, so each test gives the boxes. A page is
 // 400 px, and the paragraph starts on page 1 and ends on page 2 unless told
 // otherwise.
 
@@ -235,6 +235,7 @@ describe('FoliateMisplacedTextDataSource', () => {
             { name: 'the one after the last', last: [2], found: 822 },
             { name: 'the one after the last, over the page break', last: [3], found: 1221 },
             { name: 'the one after, when reading on', last: [3, 2], found: 1221 },
+            { name: 'the one after, when the last two are the same', last: [2, 2], found: 822 },
             { name: 'the one before, when reading back', last: [2, 3], found: 422 },
             { name: 'the one before, at the end of the texts', last: [5, 4], found: 1221 },
             { name: 'the one after, when the one before the last is out of reach', last: [2, -1], found: 822 },
@@ -244,6 +245,14 @@ describe('FoliateMisplacedTextDataSource', () => {
             const lastTexts = last.map((index) => texts[index] ?? document.createTextNode(''));
 
             expect(find(shown, 200, THIRD_PAGE, false, lastTexts)).toBe(found);
+        });
+
+        it('the nearest before the last wins, when the page begins after it', () => {
+            const { texts } = showFullLines();
+            const shown = document.createRange();
+            shown.selectNodeContents(texts[2]);
+
+            expect(find(shown, 200, THIRD_PAGE, false, [texts[2], texts[3]])).toBe(422);
         });
 
         it('a nearer one behind wins over a farther one ahead', () => {

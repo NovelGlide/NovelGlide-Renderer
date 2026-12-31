@@ -80,6 +80,40 @@ export class FoliateTrailingBlankPageDataSource {
         };
     }
 
+    /** How many pages the section [paginator] holds has. */
+    countSectionPages(paginator: Paginator): number {
+        return paginator.pages - VIRTUAL_PAGE_COUNT;
+    }
+
+    /**
+     * Whether nothing is on the last column of the last page of the section
+     * [paginator] holds, by what makes a page blank. Walks the section from its
+     * end, only as far back as the last thing on an earlier page.
+     */
+    isLastColumnBlank(paginator: Paginator): boolean {
+        const doc = paginator.getContents()[0]?.doc;
+        const columnCount = paginator.columnCount ?? 1;
+        const lastColumn = this.countSectionPages(paginator) * columnCount;
+        if (!doc?.body) {
+            return false;
+        }
+        const walker = this._buildWalkerFromEnd(doc);
+        for (
+            let node: Node | null = walker.currentNode;
+            node && node !== doc.body;
+            node = walker.previousNode()
+        ) {
+            const column = this._findLastColumnOf(node, paginator, columnCount);
+            if (column >= lastColumn) {
+                return false;
+            }
+            if (column > 0 && column <= lastColumn - columnCount) {
+                return true;
+            }
+        }
+        return true;
+    }
+
     /**
      * [nativePages], foliate's count for the section [paginator] holds, less
      * the blank pages at the section's end. Both counts include the virtual pages.
@@ -111,6 +145,20 @@ export class FoliateTrailingBlankPageDataSource {
         if (!doc?.body || this._isRightToLeft(doc)) {
             return pageCount;
         }
+        const walker = this._buildWalkerFromEnd(doc);
+        let filledPageCount = 1;
+        for (
+            let node: Node | null = walker.currentNode;
+            node && node !== doc.body && filledPageCount < pageCount;
+            node = walker.previousNode()
+        ) {
+            filledPageCount = Math.max(filledPageCount, this._findLastColumnOf(node, paginator, 1));
+        }
+        return Math.min(filledPageCount, pageCount);
+    }
+
+    /** A walker over the elements and texts of [doc]'s body, at the last one. */
+    private _buildWalkerFromEnd(doc: Document): TreeWalker {
         const walker = doc.createTreeWalker(
             doc.body,
             NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -118,26 +166,25 @@ export class FoliateTrailingBlankPageDataSource {
         while (walker.lastChild()) {
             // Down to the section's last node.
         }
-        let filledPageCount = 1;
-        for (
-            let node: Node | null = walker.currentNode;
-            node && node !== doc.body && filledPageCount < pageCount;
-            node = walker.previousNode()
-        ) {
-            filledPageCount = Math.max(filledPageCount, this._findLastPageOf(node, paginator));
-        }
-        return Math.min(filledPageCount, pageCount);
+        return walker;
     }
 
-    /** The last page [node] keeps, counted from 1; 0 for a node with no box. */
-    private _findLastPageOf(node: Node, paginator: Paginator): number {
+    /**
+     * The last column [node] keeps, counted from 1, where a page has
+     * [columnCount]; 0 for a node with no box. With one it is the last page.
+     */
+    private _findLastColumnOf(node: Node, paginator: Paginator, columnCount: number): number {
         const rects = this._listVisibleRects(node);
         if (rects.length === 0) {
             return 0;
         }
         const isVertical = this._isVertical(paginator);
-        const { size } = paginator;
-        const rootRect = node.ownerDocument!.documentElement.getBoundingClientRect();
+        const size = paginator.size / columnCount;
+        const doc = node.ownerDocument!;
+        const rootRect = doc.documentElement.getBoundingClientRect();
+        if (!isVertical && this._isRightToLeft(doc)) {
+            return this._findLastColumnFromRight(node, rects, rootRect.right, size);
+        }
         const rootStart = isVertical ? rootRect.top : rootRect.left;
         if (node.nodeType === Node.ELEMENT_NODE && !this._isDrawn(node as Element)) {
             // Its box shows nothing, so only the page it starts on counts.
@@ -145,6 +192,20 @@ export class FoliateTrailingBlankPageDataSource {
             return Math.floor((start + EDGE_TOLERANCE) / size) + 1;
         }
         const ends = rects.map((rect) => (isVertical ? rect.bottom : rect.right) - rootStart);
+        return Math.ceil((Math.max(...ends) - EDGE_TOLERANCE) / size);
+    }
+
+    /** The same where columns of [size] follow one another leftward from [rootStart]. */
+    private _findLastColumnFromRight(
+        node: Node,
+        rects: readonly DOMRect[],
+        rootStart: number,
+        size: number,
+    ): number {
+        if (node.nodeType === Node.ELEMENT_NODE && !this._isDrawn(node as Element)) {
+            return Math.floor((rootStart - rects[0].right + EDGE_TOLERANCE) / size) + 1;
+        }
+        const ends = rects.map((rect) => rootStart - rect.left);
         return Math.ceil((Math.max(...ends) - EDGE_TOLERANCE) / size);
     }
 
@@ -213,7 +274,7 @@ export class FoliateTrailingBlankPageDataSource {
             return false;
         }
         const start = this._isVertical(paginator) ? rect.top : rect.left;
-        return Math.floor(start / paginator.size) + 1 > paginator.pages - VIRTUAL_PAGE_COUNT;
+        return Math.floor(start / paginator.size) + 1 > this.countSectionPages(paginator);
     }
 
     /**
