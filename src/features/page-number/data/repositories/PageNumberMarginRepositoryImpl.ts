@@ -25,12 +25,11 @@ const NUMBER_RULE = `
 #footer { align-self: stretch; height: auto; pointer-events: none; }
 #footer [part="foot"] {
     color: var(${COLOR_VARIABLE});
+    font-family: sans-serif;
     font-size: var(${FONT_SIZE_VARIABLE}, 12px);
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
     opacity: 1;
-    -webkit-user-select: none;
-    user-select: none;
 }`;
 
 /**

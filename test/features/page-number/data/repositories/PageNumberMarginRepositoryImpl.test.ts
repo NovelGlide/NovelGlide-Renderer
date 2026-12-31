@@ -138,7 +138,7 @@ describe('PageNumberMarginRepositoryImpl', () => {
 
             const styles = paginator.shadowRoot!.querySelectorAll('style');
             expect(styles).toHaveLength(1);
-            expect(styles[0].textContent).toContain('user-select: none');
+            expect(styles[0].textContent).toContain('font-family: sans-serif');
             expect(styles[0].textContent).toContain('pointer-events: none');
             expect(styles[0].textContent).toContain('color: var(--reader-page-number-color)');
             expect(styles[0].textContent).toContain('font-size: var(--reader-page-number-font-size, 12px)');

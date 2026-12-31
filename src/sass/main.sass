@@ -10,7 +10,11 @@
   font-weight: 400
   src: url('../../data/zhuyin-font/zhuyin-400.woff2') format('woff2')
 
+// Nothing in this page is text to select: a long press in a margin would select
+// the frames of the book whole. A section's own document isn't affected.
 html, body
+  -webkit-user-select: none
+  user-select: none
   margin: 0
   padding: 0
   width: 100vw

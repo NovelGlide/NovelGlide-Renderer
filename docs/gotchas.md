@@ -571,4 +571,6 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the column count, less a blank column at either end of the section. A WebView
     may draw all text larger by the system's font size, as Android's does, and the
     size the host sends has that in it already, so `PageNumberMarginRepositoryImpl`
-    measures the zoom against a canvas, which has none.
+    measures the zoom against a canvas, which has none. A long press in a margin
+    selected the whole frame of the book on iOS, so nothing in the page itself
+    is selectable (`main.sass`); a section's own document still is.
