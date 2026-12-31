@@ -452,11 +452,11 @@ describe('a fixed-layout book as a reflowed one is', () => {
             );
             // An element the section does not hold: the follow lands on the range's own start.
             const sentence = new ReadAloudHighlightedSentenceEntity(
-                new ReadAloudHighlightEntity('', '', 'absent'),
+                new ReadAloudHighlightEntity('', '', 'absent', null),
                 new TextMarkRangeEntity(1, () => document.createRange(), () => document.createRange()),
             );
 
-            await expect(highlightRepository.followSentenceAsync(sentence)).resolves.toBeUndefined();
+            await expect(highlightRepository.followSentenceAsync(sentence, null)).resolves.toBeUndefined();
             await page.graph.flutter.sendNextPageAsync();
             await settleRoundsAsync();
 

@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/data_transfer_objects/bridge_message_dto.dart';
 import 'package:novel_glide_renderer/src/core/bridge/data/extensions/bridge_color_css_extension.dart';
 import 'package:novel_glide_renderer/src/features/text_mark/data/repositories/text_mark_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/text_mark/domain/entities/text_mark_repainted_pages_entity.dart';
 
 import '../../../../../helpers/reader_mocks.dart';
 
@@ -49,15 +50,47 @@ void main() {
 
     test('TC-WVDS-PMR-1 [Scenario]: a `pageMarksRepainted` message emits on '
         'onPageMarksRepainted and on nothing else', () async {
-      final List<String> emitted = <String>[];
-      repository.onPageMarksRepainted.listen((void _) => emitted.add('marks'));
+      final List<TextMarkRepaintedPagesEntity?> emitted =
+          <TextMarkRepaintedPagesEntity?>[];
+      repository.onPageMarksRepainted.listen(emitted.add);
 
       dataSource
         ..addMessage('layoutSettled')
         ..addMessage('pageMarksRepainted');
       await pumpEventQueue();
 
-      expect(emitted, <String>['marks']);
+      expect(emitted, <TextMarkRepaintedPagesEntity?>[null]);
+    });
+
+    test('a `pageMarksRepainted` message with pages names them', () async {
+      final Future<TextMarkRepaintedPagesEntity?> received =
+          repository.onPageMarksRepainted.first;
+
+      dataSource.addMessage('pageMarksRepainted', <String, dynamic>{
+        'sectionCfi': 'epubcfi(/6/4)',
+        'pages': <int>[2, 3],
+      });
+
+      expect(
+        await received,
+        const TextMarkRepaintedPagesEntity(
+          sectionCfi: 'epubcfi(/6/4)',
+          pages: <int>[2, 3],
+        ),
+      );
+    });
+
+    test('a `pageMarksRepainted` message it cannot read is skipped', () async {
+      final List<TextMarkRepaintedPagesEntity?> emitted =
+          <TextMarkRepaintedPagesEntity?>[];
+      repository.onPageMarksRepainted.listen(emitted.add);
+
+      dataSource
+        ..addMessage('pageMarksRepainted', <String, dynamic>{'pages': 2})
+        ..addMessage('pageMarksRepainted');
+      await pumpEventQueue();
+
+      expect(emitted, <TextMarkRepaintedPagesEntity?>[null]);
     });
 
     test('every stream ends when the reader closes', () async {

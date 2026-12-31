@@ -1,6 +1,7 @@
 import type { ReadAloudCurrentSectionEntity } from '../entities/ReadAloudCurrentSectionEntity';
 import type { ReadAloudElementRangesRequestEntity } from '../entities/ReadAloudElementRangesRequestEntity';
 import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEntity';
+import type { ReadAloudMarkedPagesEntity } from '../entities/ReadAloudMarkedPagesEntity';
 import type { ReadAloudOffsetInRangeRequestEntity } from '../entities/ReadAloudOffsetInRangeRequestEntity';
 import type { ReadAloudPageTurnsEntity } from '../entities/ReadAloudPageTurnsEntity';
 import type { ReadAloudReplyEntity } from '../entities/ReadAloudReplyEntity';
@@ -47,6 +48,12 @@ export interface ReadAloudHostRepository {
 
     /** Tells Flutter where the highlighted sentence turns a page. */
     sendPageTurns(pageTurns: ReadAloudPageTurnsEntity): void;
+
+    /**
+     * Tells Flutter the marks on [repaintedPages] changed, so its pictures of
+     * them are stale; null when any page may have changed.
+     */
+    sendPageMarksRepainted(repaintedPages: ReadAloudMarkedPagesEntity | null): void;
 
     /** Tells Flutter the book's spine. */
     sendSpine(spine: ReadAloudSpineEntity): void;

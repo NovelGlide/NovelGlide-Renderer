@@ -252,4 +252,12 @@ export interface FoliateReaderRepository {
 
     /** Which page [rect] starts on, counted from the page in view. */
     findPageIndexOfRect(rect: DOMRect): number;
+
+    /**
+     * The pages of its section [range] is on, counted from 1 as the position
+     * counts the page in view, in the view that holds its document, which may be
+     * a preloaded one. Null when they can't be told: the document is in no
+     * view, is a fixed-layout page, or runs right to left.
+     */
+    listPagesOfRange(range: Range): number[] | null;
 }

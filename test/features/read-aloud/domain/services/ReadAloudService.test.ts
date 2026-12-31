@@ -11,7 +11,7 @@ import { FakeLoadedContent } from '../../../../support/FakeLoadedContent';
 /**
  * `ReadAloudService` (`src/features/read-aloud/domain/services/ReadAloudService.ts`): the one
  * class of `read-aloud/` that Flutter's routes reach and that sends to
- * Flutter. It takes the 8 read-aloud routes and sends the 5 read-aloud
+ * Flutter. It takes the 8 read-aloud routes and sends the 6 read-aloud
  * messages; the repositories it is handed (`ReadAloudTextRepositoryImpl`,
  * `ReadAloudHighlightRepositoryImpl`, `ReadAloudBookRepositoryImpl`) only
  * hand it what to send. What each route
@@ -32,10 +32,11 @@ const READ_ALOUD_ROUTES: readonly string[] = [
     'readAloudSpine',
 ];
 
-/** The 5 messages read-aloud sends to Flutter. */
+/** The 6 messages read-aloud sends to Flutter. */
 const READ_ALOUD_MESSAGES: readonly string[] = [
     'narrationCurrentSection',
     'narrationToc',
+    'pageMarksRepainted',
     'readAloudPageTurns',
     'readAloudSentencesFailed',
     'readAloudSpine',
@@ -141,7 +142,7 @@ describe('ReadAloudService', () => {
         expect([...routes].sort()).toEqual([...READ_ALOUD_ROUTES]);
     });
 
-    it('sends the 5 read-aloud messages and no other, each from the one class', async () => {
+    it('sends the 6 read-aloud messages and no other, each from the one class', async () => {
         const service = buildReadAloudService(flutterChannelDataSource, bridge as never);
         jest.spyOn(BookTextDocumentRepositoryImpl.prototype, 'listBlocksAsync').mockResolvedValue([]);
 

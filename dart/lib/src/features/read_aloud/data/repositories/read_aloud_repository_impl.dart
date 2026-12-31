@@ -228,6 +228,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
     required String startCfi,
     required String endCfi,
     required String? elementId,
+    required String? readFromCfi,
   }) async {
     _dataSource.send(
       BridgeMessageDto(
@@ -236,6 +237,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
           startCfi: startCfi,
           endCfi: endCfi,
           elementId: elementId,
+          readFromCfi: readFromCfi,
         ).toJson(),
       ),
     );

@@ -3395,6 +3395,62 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
             expect(bridge.findPageIndexOfRect(buildRect(Number.NaN, 0))).toBe(0);
         });
 
+        describe('the pages a range is on', () => {
+            /** A range of the document the view holds, whose boxes are [rects]. */
+            function buildRange(rects: DOMRect[]): Range {
+                const doc = document.implementation.createHTMLDocument('');
+                (bridge as any)._documentViews.set(doc, bridge.view);
+                const range = doc.createRange();
+                range.selectNodeContents(doc.body);
+                range.getClientRects = () => rects as unknown as DOMRectList;
+                return range;
+            }
+
+            beforeEach(() => {
+                Object.assign(mockRenderer, { sideProp: 'width', getAttribute: jest.fn(() => 'ltr') });
+            });
+
+            it.each([
+                { name: 'at the start of the chapter', rects: [buildRect(0, 0)], pages: [1] },
+                { name: 'on the page in view', rects: [buildRect(400, 0), buildRect(790, 0)], pages: [2] },
+                { name: 'over a page end', rects: [buildRect(700, 0), buildRect(800, 0)], pages: [2, 3] },
+                { name: 'with one box over a page end', rects: [buildRect(795, 0)], pages: [2, 3] },
+                { name: 'far from the page in view', rects: [buildRect(4000, 0)], pages: [11] },
+                { name: 'with no box', rects: [], pages: [] },
+            ])('$name: $pages', ({ rects, pages }) => {
+                expect(bridge.listPagesOfRange(buildRange(rects))).toEqual(pages);
+            });
+
+            it('are counted down the page in vertical text', () => {
+                Object.assign(mockRenderer, { sideProp: 'height' });
+
+                expect(bridge.listPagesOfRange(buildRange([buildRect(900, 100), buildRect(0, 400)]))).toEqual([1, 2]);
+            });
+
+            it('are not told for text that runs right to left', () => {
+                Object.assign(mockRenderer, { getAttribute: jest.fn(() => 'rtl') });
+
+                expect(bridge.listPagesOfRange(buildRange([buildRect(0, 0)]))).toBeNull();
+            });
+
+            it('are not told for a fixed-layout page', () => {
+                jest.replaceProperty(bridge.view, 'isFixedLayout', true);
+
+                expect(bridge.listPagesOfRange(buildRange([buildRect(0, 0)]))).toBeNull();
+            });
+
+            it('are not told before the first layout, nor for a document in no view', () => {
+                const range = buildRange([buildRect(0, 0)]);
+                const strayDocument = document.implementation.createHTMLDocument('');
+                const strayRange = strayDocument.createRange();
+                strayRange.selectNodeContents(strayDocument.body);
+                Object.assign(mockRenderer, { size: 0 });
+
+                expect(bridge.listPagesOfRange(range)).toBeNull();
+                expect(bridge.listPagesOfRange(strayRange)).toBeNull();
+            });
+        });
+
         it('isRectOnCurrentPage: overlapping the visible column is on the page', () => {
             expect(bridge.isRectOnCurrentPage(buildRect(790, 0))).toBe(true);
             expect(bridge.isRectOnCurrentPage(buildRect(800, 0))).toBe(false);

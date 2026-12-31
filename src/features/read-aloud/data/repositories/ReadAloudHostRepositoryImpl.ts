@@ -2,6 +2,7 @@ import type { FlutterChannelDataSource } from '../../../../core/flutter/data/dat
 import type { ReadAloudCurrentSectionEntity } from '../../domain/entities/ReadAloudCurrentSectionEntity';
 import type { ReadAloudElementRangesRequestEntity } from '../../domain/entities/ReadAloudElementRangesRequestEntity';
 import type { ReadAloudHighlightEntity } from '../../domain/entities/ReadAloudHighlightEntity';
+import type { ReadAloudMarkedPagesEntity } from '../../domain/entities/ReadAloudMarkedPagesEntity';
 import type { ReadAloudOffsetInRangeRequestEntity } from '../../domain/entities/ReadAloudOffsetInRangeRequestEntity';
 import type { ReadAloudPageTurnsEntity } from '../../domain/entities/ReadAloudPageTurnsEntity';
 import type { ReadAloudReplyEntity } from '../../domain/entities/ReadAloudReplyEntity';
@@ -15,6 +16,7 @@ import { ReadAloudElementRangesRequestDto } from '../data_transfer_objects/ReadA
 import { ReadAloudFollowCfiDto } from '../data_transfer_objects/ReadAloudFollowCfiDto';
 import { ReadAloudHighlightDto } from '../data_transfer_objects/ReadAloudHighlightDto';
 import { ReadAloudOffsetInRangeRequestDto } from '../data_transfer_objects/ReadAloudOffsetInRangeRequestDto';
+import { ReadAloudPageMarksRepaintedDto } from '../data_transfer_objects/ReadAloudPageMarksRepaintedDto';
 import { ReadAloudSentenceBeforeRequestDto } from '../data_transfer_objects/ReadAloudSentenceBeforeRequestDto';
 import { ReadAloudSentencesRequestDto } from '../data_transfer_objects/ReadAloudSentencesRequestDto';
 
@@ -87,6 +89,17 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
 
     sendPageTurns(pageTurns: ReadAloudPageTurnsEntity): void {
         this._flutterChannelDataSource.send('readAloudPageTurns', pageTurns);
+    }
+
+    sendPageMarksRepainted(repaintedPages: ReadAloudMarkedPagesEntity | null): void {
+        if (repaintedPages === null) {
+            this._flutterChannelDataSource.send('pageMarksRepainted');
+            return;
+        }
+        this._flutterChannelDataSource.send(
+            'pageMarksRepainted',
+            ReadAloudPageMarksRepaintedDto.fromEntity(repaintedPages),
+        );
     }
 
     sendSpine(spine: ReadAloudSpineEntity): void {

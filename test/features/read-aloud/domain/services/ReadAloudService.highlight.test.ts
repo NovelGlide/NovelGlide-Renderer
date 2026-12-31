@@ -102,6 +102,12 @@ import { isFilledWhite, readBlendMode, readTextsUnderDrawing } from '../../../..
  * - an id the document lacks: the sentence itself is marked, followed
  *   and measured.
  * - a settled relayout follows the element again and measures it again.
+ * - with a `readFromCfi`, the page is brought there and never to the start
+ *   of what is marked, which is marked whole; a settled relayout brings it back
+ *   there, or to the later place the voice was followed to.
+ * - each change of the mark is told as `pageMarksRepainted`: with the pages it
+ *   left and came to, all of one section, else with no page. Nothing is told
+ *   when no mark changed.
  */
 
 const flutterChannelDataSource = new FakeFlutterChannelDataSource();
@@ -209,8 +215,10 @@ class FakeReaderView {
         this.renderer = new FakeReaderRenderer(reader);
     }
 
-    getCFI(index: number, range: Range): string {
-        return CFI.joinIndir(buildSectionCfi(index), CFI.fromRange(range));
+    getCFI(index: number, range?: Range): string {
+        return range === undefined
+            ? buildSectionCfi(index)
+            : CFI.joinIndir(buildSectionCfi(index), CFI.fromRange(range));
     }
 
     /** foliate's `View.resolveCFI` for a book with no resolver of its own; it throws for [UNREADABLE_CFI]. */
@@ -236,6 +244,17 @@ class FakeReaderRenderer {
 /** The reader API a service is built over: the view, the documents loaded, and the voice's sections. */
 class FakeReaderReaderRepository extends FakeCfiReaderRepository {
     readonly findPageIndexOfRect = jest.fn((rect: DOMRect) => Math.floor(rect.left / PAGE_WIDTH));
+
+    /** The pages of the first and the last character of [range], as {@link layOutPages} puts them. */
+    override listPagesOfRange(range: Range): number[] | null {
+        if (!this._reader.isPageCountKnown) {
+            return null;
+        }
+        const last = range.cloneRange();
+        last.setStart(range.endContainer, range.endOffset - 1);
+        const pages = [range, last].map((at) => Math.floor(at.getBoundingClientRect().left / PAGE_WIDTH) + 1);
+        return [...new Set(pages)];
+    }
 
     readonly view: FakeReaderView;
 
@@ -278,6 +297,9 @@ class FakeReaderReaderRepository extends FakeCfiReaderRepository {
  */
 class FakeReader {
     active: FakeLoadedContent<FakeOverlayer> | null;
+
+    /** Whether the reader can tell which pages a range is on. */
+    isPageCountKnown = false;
 
     // The one finder the reader reads through; a new one for each reader.
     readonly readableFinder = buildBookTextDocumentRepository();
@@ -1925,5 +1947,243 @@ describe('ReadAloudService highlighting marking a whole element', () => {
             [{ offset: 3, pageStartCfi: writeCfiAt(second, 0) }],
         ]);
         expect(isMarked(content, 'e')).toBe(true);
+    });
+});
+
+describe('ReadAloudService highlighting — a voice that starts inside the sentence', () => {
+    /** 甲乙丙。丁戊己。 with 己。 on the next page, where the voice starts; highlighted, and answered. */
+    async function readFromNextPageAsync(content: FakeLoadedContent<FakeOverlayer>): Promise<Text> {
+        const node = findFirstText(content.doc, '#a');
+        layOutPageBreakAt(content.doc, node, 6);
+        findHandler('readAloudHighlight')({
+            startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), readFromCfi: writeCfiAt(node, 6),
+        });
+        await waitForPageTurnsAsync();
+        return node;
+    }
+
+    it('brings the page to where the voice starts, never to the start, and measures the whole sentence', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        buildReadAloudServiceOverReader(new FakeReader([content]));
+
+        const node = await readFromNextPageAsync(content);
+
+        expect(mockFollow.mock.calls).toEqual([[writeCfiAt(node, 6)]]);
+        expect(collectPageTurns()).toEqual([{
+            startCfi: writeCfiAt(node, 4),
+            endCfi: writeCfiAt(node, 8),
+            length: 4,
+            turns: [{ offset: 2, pageStartCfi: writeCfiAt(node, 6) }],
+        }]);
+    });
+
+    it('marks the whole sentence', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = findFirstText(content.doc, '#a');
+
+        findHandler('readAloudHighlight')({
+            startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), readFromCfi: writeCfiAt(node, 6),
+        });
+        await waitForPageTurnsAsync();
+
+        expect(readMarkedTexts(content)).toEqual(['丁戊己。']);
+    });
+
+    it('brings the page there with an element marked too', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = findFirstText(content.doc, '#a');
+
+        findHandler('readAloudHighlight')({
+            startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), readFromCfi: writeCfiAt(node, 6), elementId: 'a',
+        });
+        await waitForPageTurnsAsync();
+
+        expect(mockFollow.mock.calls).toEqual([[writeCfiAt(node, 6)]]);
+        expect(mockFollowAnchor).not.toHaveBeenCalled();
+    });
+
+    it('is brought back there once a relayout settled', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const service = buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = await readFromNextPageAsync(content);
+        mockFollow.mockClear();
+
+        await service.remeasureAsync();
+
+        expect(mockFollow.mock.calls).toEqual([[writeCfiAt(node, 6)]]);
+    });
+
+    it('the element marked read again from its head: a relayout brings the page to its start', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const service = buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = findFirstText(content.doc, '#a');
+        const highlight = { startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), elementId: 'a' };
+        findHandler('readAloudHighlight')({ ...highlight, readFromCfi: writeCfiAt(node, 6) });
+        await waitForPageTurnsAsync();
+        findHandler('readAloudHighlight')(highlight);
+        await waitForPageTurnsAsync(2);
+        mockFollow.mockClear();
+
+        await service.remeasureAsync();
+
+        expect(mockFollow).not.toHaveBeenCalled();
+        expect(mockFollowAnchor).toHaveBeenCalledTimes(1);
+    });
+
+    it('the element marked read again from partway: a relayout brings the page there', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const service = buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = findFirstText(content.doc, '#a');
+        const highlight = { startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), elementId: 'a' };
+        findHandler('readAloudHighlight')(highlight);
+        await waitForPageTurnsAsync();
+        findHandler('readAloudHighlight')({ ...highlight, readFromCfi: writeCfiAt(node, 6) });
+        await waitForPageTurnsAsync(2);
+        expect(mockFollow).not.toHaveBeenCalled();
+
+        await service.remeasureAsync();
+
+        expect(mockFollow.mock.calls).toEqual([[writeCfiAt(node, 6)]]);
+    });
+
+    it('once followed to a later place, is brought back to that after a relayout; the next sentence to its start', async () => {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const service = buildReadAloudServiceOverReader(new FakeReader([content]));
+        const node = findFirstText(content.doc, '#a');
+        sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
+        await waitForPageTurnsAsync();
+        findHandler('narrationFollowCfi')({ cfi: writeCfiAt(node, 2) });
+        await flushAsync();
+        mockFollow.mockClear();
+
+        await service.remeasureAsync();
+        sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
+        await waitForPageTurnsAsync(3);
+        await service.remeasureAsync();
+
+        expect(mockFollow.mock.calls).toEqual([
+            [writeCfiAt(node, 2)], [writeCfiAt(node, 4)], [writeCfiAt(node, 4)],
+        ]);
+    });
+});
+
+describe('ReadAloudService highlighting — which pages look different', () => {
+    /** The payload of every `pageMarksRepainted` message, as the JSON that crosses the bridge; null without one. */
+    function collectRepaints(): unknown[] {
+        return mockSend.mock.calls
+            .filter((c: unknown[]) => c[0] === 'pageMarksRepainted')
+            .map((c: unknown[]) => (c[1] === undefined ? null : JSON.parse(JSON.stringify(c[1]))));
+    }
+
+    /** The section of 甲乙丙。丁戊己。 with 己。 on page 2, and the first text node. */
+    function openBrokenSection(): { content: FakeLoadedContent<FakeOverlayer>; reader: FakeReader; node: Text } {
+        const content = createContent(THREE_SENTENCES_HTML);
+        const reader = new FakeReader([content]);
+        reader.isPageCountKnown = true;
+        buildReadAloudServiceOverReader(reader);
+        const node = findFirstText(content.doc, '#a');
+        layOutPageBreakAt(content.doc, node, 6);
+        return { content, reader, node };
+    }
+
+    const sectionCfi = buildSectionCfi(SECTION_INDEX);
+
+    it('tells the pages a first mark is on, before the page moves', () => {
+        const { node } = openBrokenSection();
+
+        sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
+
+        expect(collectRepaints()).toEqual([{ sectionCfi, pages: [1, 2] }]);
+    });
+
+    it('tells once of the pages a mark left and those the next came to', () => {
+        const { node } = openBrokenSection();
+        sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
+        mockSend.mockClear();
+
+        sendHighlight(writeCfiAt(node, 6), writeCfiAt(node, 8));
+
+        expect(collectRepaints()).toEqual([{ sectionCfi, pages: [1, 2] }]);
+    });
+
+    it('tells the pages a cleared mark was on, once it is gone', () => {
+        const { content, node } = openBrokenSection();
+        sendHighlight(writeCfiAt(node, 4), writeCfiAt(node, 8));
+        mockSend.mockReset();
+        const marksWhenTold: number[] = [];
+        mockSend.mockImplementation(() => marksWhenTold.push(findReadAloudMarks(content).length));
+
+        sendClear();
+
+        expect(collectRepaints()).toEqual([{ sectionCfi, pages: [1, 2] }]);
+        expect(marksWhenTold).toEqual([0]);
+        mockSend.mockReset();
+    });
+
+    it('tells the pages the mark left when the next position can\'t be read', () => {
+        const { node } = openBrokenSection();
+        sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
+        mockSend.mockClear();
+
+        sendHighlight(UNREADABLE_CFI, UNREADABLE_CFI);
+
+        expect(collectRepaints()).toEqual([{ sectionCfi, pages: [1] }]);
+    });
+
+    it('tells nothing when there is no mark to clear', () => {
+        openBrokenSection();
+
+        sendClear();
+        sendHighlight(UNREADABLE_CFI, UNREADABLE_CFI);
+
+        expect(collectRepaints()).toEqual([]);
+    });
+
+    it('tells nothing for another sentence of the element marked', async () => {
+        const { node } = openBrokenSection();
+        mockFollowAnchor.mockResolvedValue(undefined);
+        const highlight = findHandler('readAloudHighlight');
+        highlight({ startCfi: writeCfiAt(node, 0), endCfi: writeCfiAt(node, 4), elementId: 'a' });
+        await waitForPageTurnsAsync();
+        mockSend.mockClear();
+
+        highlight({ startCfi: writeCfiAt(node, 4), endCfi: writeCfiAt(node, 8), elementId: 'a' });
+        await waitForPageTurnsAsync();
+
+        expect(collectRepaints()).toEqual([]);
+    });
+
+    it('names no page when the pages can\'t be told', () => {
+        const { reader, node } = openBrokenSection();
+        reader.isPageCountKnown = false;
+
+        sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
+
+        expect(collectRepaints()).toEqual([null]);
+    });
+
+    it('names no page when the section is not laid out', () => {
+        const { content, reader, node } = openBrokenSection();
+        const [startCfi, endCfi] = [writeCfiAt(node, 0), writeCfiAt(node, 4)];
+        reader.loaded.splice(reader.loaded.indexOf(content), 1);
+
+        sendHighlight(startCfi, endCfi);
+
+        expect(collectRepaints()).toEqual([null]);
+    });
+
+    it('names no page when the mark goes on to another section', () => {
+        const { reader, node } = openBrokenSection();
+        const other = createContent(THREE_SENTENCES_HTML, OTHER_SECTION_INDEX);
+        reader.loaded.push(other);
+        sendHighlight(writeCfiAt(node, 0), writeCfiAt(node, 4));
+        mockSend.mockClear();
+
+        const otherNode = findFirstText(other.doc, '#a');
+        sendHighlight(writeCfiAt(otherNode, 0, OTHER_SECTION_INDEX), writeCfiAt(otherNode, 4, OTHER_SECTION_INDEX));
+
+        expect(collectRepaints()).toEqual([null]);
     });
 });
