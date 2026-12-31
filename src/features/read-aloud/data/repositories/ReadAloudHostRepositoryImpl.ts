@@ -80,6 +80,11 @@ export class ReadAloudHostRepositoryImpl implements ReadAloudHostRepository {
         );
     }
 
+    listenPageTurn(onStart: () => void, onEnd: () => void): void {
+        this._flutterChannelDataSource.register('pageTurnStarted', () => onStart());
+        this._flutterChannelDataSource.register('pageTurnEnded', () => onEnd());
+    }
+
     sendReply(route: string, reply: ReadAloudReplyEntity): void {
         this._flutterChannelDataSource.send(
             reply instanceof ReadAloudSentencesFailedEntity ? 'readAloudSentencesFailed' : route,

@@ -23,6 +23,8 @@ const SECTION_HREF = 'OEBPS/ch0.xhtml';
 /** The 8 routes Flutter sends to read-aloud. */
 const READ_ALOUD_ROUTES: readonly string[] = [
     'narrationFollowCfi',
+    'pageTurnEnded',
+    'pageTurnStarted',
     'readAloudClearHighlight',
     'readAloudElementRanges',
     'readAloudHighlight',
@@ -135,7 +137,7 @@ describe('ReadAloudService', () => {
         jest.restoreAllMocks();
     });
 
-    it('registers the 8 read-aloud routes, each once, and no other', () => {
+    it('registers the 10 read-aloud routes, each once, and no other', () => {
         buildReadAloudService(flutterChannelDataSource, bridge as never);
 
         const routes = flutterChannelDataSource.registerMock.mock.calls.map((call: unknown[]) => call[0] as string);

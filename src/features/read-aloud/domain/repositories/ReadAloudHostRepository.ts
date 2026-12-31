@@ -41,6 +41,13 @@ export interface ReadAloudHostRepository {
     listenFollowCfi(onFollow: (cfi: string) => void): void;
 
     /**
+     * Calls [onStart] on each `pageTurnStarted`, when the reader begins to turn
+     * a page, and [onEnd] on each `pageTurnEnded`, when no page is turning any
+     * more.
+     */
+    listenPageTurn(onStart: () => void, onEnd: () => void): void;
+
+    /**
      * Answers a request on [route], the route it came on; a reply that says
      * the section could not be read goes on `readAloudSentencesFailed`.
      */

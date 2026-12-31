@@ -17,7 +17,7 @@ import type { ReadAloudHostRepository } from '../repositories/ReadAloudHostRepos
 import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepository';
 
 /**
- * Read-aloud's one entrance for Flutter: it takes the 8 routes and sends the
+ * Read-aloud's one entrance for Flutter: it takes the 10 routes and sends the
  * 6 messages, and its repositories work out what each carries.
  *
  * Inbound (Flutter → renderer):
@@ -31,6 +31,8 @@ import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepos
  * - `readAloudSpine` — answered with `readAloudSpine {sections}`.
  * - `narrationFollowCfi {cfi}` — `ReadAloudHighlightRepository` shows `cfi` when it is
  *   not on screen already.
+ * - `pageTurnStarted`, `pageTurnEnded`: the reader is turning a page. Until the
+ *   turn is over the voice moves no page; the mark still moves.
  *
  * Outbound (renderer → Flutter): `readAloudSentencesFailed`,
  * `readAloudPageTurns`, `pageMarksRepainted` (the mark moved or went, and on
@@ -55,6 +57,13 @@ export class ReadAloudService {
      */
     private _markArrival: Promise<void> = Promise.resolve();
 
+    /**
+     * Whether the reader is turning a page, held by a finger or still
+     * animating. The page the turn leads to would be swapped under it, so the
+     * voice brings the page back only with the next sentence after the turn.
+     */
+    private _isPageTurning = false;
+
     constructor(
         private readonly _readAloudHostRepository: ReadAloudHostRepository,
         private readonly _readAloudTextRepository: ReadAloudTextRepository,
@@ -72,6 +81,10 @@ export class ReadAloudService {
         host.listenClearHighlight(this._handleClearHighlight.bind(this));
         host.listenSpine(this._sendSpine.bind(this));
         host.listenFollowCfi(this._followCfi.bind(this));
+        host.listenPageTurn(
+            this._handlePageTurnStarted.bind(this),
+            this._handlePageTurnEnded.bind(this),
+        );
     }
 
     /**
@@ -183,9 +196,20 @@ export class ReadAloudService {
         this._foliateReaderRepository.releaseVoiceSections();
     }
 
+    /** A voice's move that waits, or is asked for again, would land under the turn. */
+    private _handlePageTurnStarted(): void {
+        this._isPageTurning = true;
+        this._readAloudHighlightRepository.stopFollowing();
+    }
+
+    private _handlePageTurnEnded(): void {
+        this._isPageTurning = false;
+    }
+
     /**
      * Marks [highlight] and brings the page to where the voice starts in it:
-     * its start, unless it reads only the rest. It marks a sentence, or the
+     * its start, unless it reads only the rest. While the reader turns a page,
+     * it only marks. It marks a sentence, or the
      * element the recorded voice reads, marked as the read-aloud layer of
      * `TextMarkService`. Resolves to where it turns a page, once the page
      * moved; to null when it was replaced or cleared meanwhile, or is
@@ -221,8 +245,10 @@ export class ReadAloudService {
             TextMarkStyleEnum.Negative,
         );
         this._sendPageMarksRepainted([...clearedPages, ...this._listMarkedPages()]);
-        this._markArrival = this._readAloudHighlightRepository
-            .followSentenceAsync(sentence, this._voiceCfi);
+        if (!this._isPageTurning) {
+            this._markArrival = this._readAloudHighlightRepository
+                .followSentenceAsync(sentence, this._voiceCfi);
+        }
         return this._answerOnArrivalAsync(sentence);
     }
 
@@ -347,9 +373,15 @@ export class ReadAloudService {
         this._readAloudHostRepository.sendSpine(this._readAloudBookRepository.buildSpine());
     }
 
-    /** The voice reached [cfi]: shows it, and keeps it for the next re-layout. */
+    /**
+     * The voice reached [cfi]: shows it, unless the reader is turning a page, and
+     * keeps it for the next re-layout.
+     */
     private _followCfi(cfi: string): void {
         this._voiceCfi = cfi;
+        if (this._isPageTurning) {
+            return;
+        }
         // The try/catch sees only the synchronous throw of an unresolvable CFI. The
         // returned promise is not awaited: a programming error rejecting it goes
         // to `console.error`, which `FlutterLogDataSource` reports with its stack.
