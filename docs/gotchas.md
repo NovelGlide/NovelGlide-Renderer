@@ -616,12 +616,13 @@ entry, give a new one the next number, and delete entries for code that's gone.
     the same middle, so several texts may match; the nearest to the one found last
     wins, in the direction the last two give. That can take the reader one page
     too far or leave it one page behind, for a few pieces: after a tap on another
-    text of the page, or before two texts have been found. What this doesn't
-    cover: where the wrong place is already in view, nothing scrolls. The page
-    then follows at the next link or ruby, and in a chapter cut by `br` alone with
-    neither, it never leaves the first page. A jump of more than a page (from the
-    host's page number into the end of the chapter) still lands on the block's
-    first page. Text that runs right to left is not looked at. The focus box of
-    the screen reader is drawn by Chromium and stays in the wrong place, so it is
-    mostly out of view. The CDP command `DOM.scrollIntoViewIfNeeded` on a text
-    node scrolls the same way.
+    text of the page, before two texts have been found, or if the screen reader
+    asks for the same text twice, which counts as a move to the next one. What
+    this doesn't cover: where the wrong place is already in view, nothing scrolls.
+    The page then follows at the next link or ruby, and in a chapter cut by `br`
+    alone with neither, it never leaves the first page. A jump of more than a page
+    (from the host's page number into the end of the chapter) still lands on the
+    block's first page. Text that runs right to left is not looked at. The focus
+    box of the screen reader is drawn by Chromium and stays in the wrong place, so
+    it is mostly out of view. The CDP command `DOM.scrollIntoViewIfNeeded` on a
+    text node scrolls the same way.
