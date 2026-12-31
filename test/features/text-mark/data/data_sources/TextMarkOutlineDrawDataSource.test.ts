@@ -10,7 +10,7 @@ import { FakeReadingAidService } from '../../../../support/FakeReadingAidService
 /**
  * `TextMarkOutlineDrawDataSource` frames the text of a range, one frame per
  * line however many text nodes the line is made of. Each text node is placed
- * by hand here, as a browser would lay it out; a frame's line runs 1 px
+ * by hand here, as a browser would lay it out; a frame's line runs 3 px
  * outside the text.
  */
 describe('TextMarkOutlineDrawDataSource', () => {
@@ -46,7 +46,7 @@ describe('TextMarkOutlineDrawDataSource', () => {
             expect(frame.getAttribute('rx')).toBe('4');
             const [x, y, width, height] = ['x', 'y', 'width', 'height']
                 .map((name) => Number(frame.getAttribute(name)));
-            return [x + 1, y + 1, x + width - 1, y + height - 1];
+            return [x + 3, y + 3, x + width - 3, y + height - 3];
         });
     }
 
