@@ -25,6 +25,7 @@ import { SharedSignalEntity } from '../../../shared/domain/entities/SharedSignal
 import bookContentCss from '../../../../sass/book-content.sass';
 import bookLinkCss from '../../../../sass/book-link.sass';
 import type { FoliateLinkDetail } from '../../types/FoliateLinkDetail';
+import type { FoliateOverlayDetail } from '../../types/FoliateOverlayDetail';
 import type { FoliateLoadedContent } from '../../types/FoliateLoadedContent';
 import { FoliatePageMoveKindEnum } from '../../domain/entities/FoliatePageMoveKindEnum';
 import type { FoliateActiveSectionLoadedListener } from '../../domain/repositories/FoliateActiveSectionLoadedListener';
@@ -34,6 +35,7 @@ import type { FoliatePageChangedListener } from '../../domain/repositories/Folia
 import type { FoliateLinkJumpListener } from '../../domain/repositories/FoliateLinkJumpListener';
 import type { FoliateNavigationLandedListener } from '../../domain/repositories/FoliateNavigationLandedListener';
 import type { FoliatePositionListener } from '../../domain/repositories/FoliatePositionListener';
+import type { FoliateSectionLaidOutListener } from '../../domain/repositories/FoliateSectionLaidOutListener';
 import type { FoliateSectionTextListener } from '../../domain/repositories/FoliateSectionTextListener';
 import type { FoliateWritingModeListener } from '../../domain/repositories/FoliateWritingModeListener';
 import { SINGLE_COLUMN_COUNT, SPREAD_COLUMN_COUNT } from '../../domain/repositories/FoliateReaderRepository';
@@ -64,13 +66,14 @@ const LEFT_TO_RIGHT = 'ltr';
  * preload slots, opening a book, page turns and jumps, position, geometry, the
  * time a re-layout takes to settle, and the patches foliate needs. It knows no
  * Flutter message and no feature service; what foliate does is told to one
- * listener for each of nine moments, in the order foliate gives them. Each
+ * listener for each of ten moments, in the order foliate gives them. Each
  * call runs where the bridge's own work of that moment stops, so the listener
  * acts on a view already in the state the moment names.
  */
 export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     private _sectionTextListener: FoliateSectionTextListener | null = null;
     private _documentLoadedListener: FoliateDocumentLoadedListener | null = null;
+    private _sectionLaidOutListener: FoliateSectionLaidOutListener | null = null;
     private _activeSectionLoadedListener: FoliateActiveSectionLoadedListener | null = null;
     private _writingModeListener: FoliateWritingModeListener | null = null;
     private _positionListener: FoliatePositionListener | null = null;
@@ -268,6 +271,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     /** Sets who is told that a section document loaded in any slot. */
     public setDocumentLoadedListener(listener: FoliateDocumentLoadedListener): void {
         this._documentLoadedListener = listener;
+    }
+
+    /** Sets who is told that a section was laid out for the first time in any slot. */
+    public setSectionLaidOutListener(listener: FoliateSectionLaidOutListener): void {
+        this._sectionLaidOutListener = listener;
     }
 
     /** Sets who is told that the view in viewport loaded a section. */
@@ -617,9 +625,16 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     private _onSectionLaidOut(e: Event): void {
+        const { index } = (e as CustomEvent<FoliateOverlayDetail>).detail;
         const view = e.currentTarget as View;
+        // Before the listener: a table is measured with its pictures as large as they'll be.
         if (!view.isFixedLayout) {
             this._foliatePictureLimitDataSource.watchPictures(view.renderer);
+        }
+        for (const content of view.renderer.getContents()) {
+            if (content.index === index) {
+                this._sectionLaidOutListener?.onSectionLaidOut(content.doc);
+            }
         }
     }
 
@@ -836,6 +851,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._requestFixedLayoutReshape();
     }
 
+    public relayoutDocument(doc: Document): void {
+        this._documentViews.get(doc)!.renderer.render();
+    }
+
     /**
      * Starts the window a re-layout settles in, or restarts it while one runs:
      * a slider or divider drag re-lays out every frame, and the listener is
@@ -880,6 +899,10 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._notifyLayoutSettledAsync().catch((err: unknown) => {
             console.error('[LayoutSettled] settle failed:', err);
         });
+    }
+
+    public get isLayoutSettling(): boolean {
+        return this._layoutSettleTimer !== null;
     }
 
     /** Tells the layout-settled listener a re-layout settled. */

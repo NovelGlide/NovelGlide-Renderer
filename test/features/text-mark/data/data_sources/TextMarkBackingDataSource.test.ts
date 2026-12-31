@@ -382,7 +382,36 @@ describe('TextMarkBackingDataSource', () => {
             dataSource.erase(section.doc, KEY);
 
             stylesWhilePainted.forEach((style) => expect(style).toContain('linear-gradient'));
-            expect(blocks.map((block) => block.getAttribute('style'))).toEqual(['color: red; background-color: blue', null]);
+            expect(blocks.map((block) => block.getAttribute('style'))).toEqual(['color: red; background-color: blue;', null]);
+        });
+
+        it.each([
+            'background-image: url("a.png"); background-position: 3px 4px;',
+            // Said with a variable, it can be read from the shorthand alone.
+            'background: var(--paper);',
+        ])('erasing puts back the picture the block has by its own `style`: %s', (style) => {
+            const section = layOutPage(`<p id="a" class="block" style='${style}'>甲乙。</p>`, { block: BLOCK_STYLE });
+            dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '甲乙。')]);
+
+            // As a browser does with a shorthand once a part of it is written; jsdom doesn't.
+            section.doc.getElementById('a')!.style.removeProperty('background');
+
+            dataSource.erase(section.doc, KEY);
+
+            expect(section.doc.getElementById('a')!.getAttribute('style')).toBe(style);
+        });
+
+        it('a background the block got between two marks is the one put back', () => {
+            const section = layOutPage(BLOCK_HTML, { block: BLOCK_STYLE });
+            const block = section.doc.getElementById('b')!;
+            dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '丙丁。')]);
+            dataSource.erase(section.doc, KEY);
+            block.style.backgroundPosition = '5px 6px';
+
+            dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '丙丁。')]);
+            dataSource.erase(section.doc, KEY);
+
+            expect(block.getAttribute('style')).toBe('background-position: 5px 6px;');
         });
 
         it('painting a key again replaces what it painted, in the block it left too', () => {
@@ -392,7 +421,7 @@ describe('TextMarkBackingDataSource', () => {
             dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '丙丁。')]);
             dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '丙丁。')]);
 
-            expect(section.doc.getElementById('a')!.getAttribute('style')).toBe('color: red; background-color: blue');
+            expect(section.doc.getElementById('a')!.getAttribute('style')).toBe('color: red; background-color: blue;');
             expect(section.doc.getElementById('b')!.style.backgroundImage.match(/linear-gradient/g)).toHaveLength(1);
         });
 
@@ -436,7 +465,31 @@ describe('TextMarkBackingDataSource', () => {
 
             dataSource.erase(section.doc, KEY);
 
-            expect(block.getAttribute('style')).toBe('color: green');
+            expect(block.getAttribute('style')).toBe('color: green;');
+        });
+
+        it('what other code wrote while the mark was there stays', () => {
+            const section = layOutPage(BLOCK_HTML, { block: BLOCK_STYLE });
+            const block = section.doc.getElementById('a')!;
+            dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '甲乙。')]);
+            block.style.fontSize = '9px';
+
+            dataSource.erase(section.doc, KEY);
+
+            expect(block.getAttribute('style')).toBe('color: red; background-color: blue; font-size: 9px;');
+        });
+
+        it('a background of the book comes back with its priority', () => {
+            const section = layOutPage('<p id="a" class="block" style="background-repeat: repeat-x !important">甲乙。</p>', { block: BLOCK_STYLE });
+            const block = section.doc.getElementById('a')!;
+            dataSource.paint(section.doc, KEY, [buildNodeBoxes(section, '甲乙。')]);
+
+            // jsdom drops the priority of this one, so it's read where it's set.
+            const setProperty = jest.spyOn(block.style, 'setProperty');
+
+            dataSource.erase(section.doc, KEY);
+
+            expect(setProperty.mock.calls).toEqual([['background-repeat', 'repeat-x', 'important']]);
         });
 
         it('erasing one document leaves another\'s, and one never painted is left alone', () => {

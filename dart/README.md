@@ -64,6 +64,15 @@ on (`onHighlightTapped`) or that it is on none (`onTappedOutsideHighlights`).
 `pickHighlight` frames one in the colour of `markOutlineColor`, which is on the
 text mark repository.
 
+A table or a formula wider than the page is shrunk to the page's width. A tap on
+one that was shrunk hands it to the app as HTML that stands on its own
+(`onWideContentClick` on the wide content repository), so the app can show it
+at a size that reads well. A formula comes as its drawing (`WideContentEntity`
+says how). One that couldn't be drawn is not handed over, and neither is a
+table that holds one: a tap there does nothing. An icon at the corner of each says
+that it opens; `initialize` takes what a screen reader calls it
+(`openFormulaLabel`, `openTableLabel`), in your app's language.
+
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 

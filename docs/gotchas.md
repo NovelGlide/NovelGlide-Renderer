@@ -489,3 +489,64 @@ entry, give a new one the next number, and delete entries for code that's gone.
     anchors to its element; a rotation with no turn still loses such a page. A
     page inside an empty box taller than the page is lost either way: the
     `body` is all foliate finds there.
+55. **A table or a formula wider than the page is shrunk by its styles, right after
+    the first layout.** A page is a CSS column, so what is wider is painted over the
+    next page. `WideContentShrinkService` first lifts the widths the book set and
+    holds the table to the page, at the size of its own text. Only when that is not
+    enough does it write a smaller `font-size` and smaller white space for
+    everything in the table, all in `style` attributes. `zoom` and `transform` are
+    no way out: the rects read inside such an element don't match the page, and
+    every mark over the text is drawn from those. The white space is read while the
+    table is `display: none`, as a laid-out page answers `auto` and percentages in
+    used pixels. It runs on foliate's `create-overlay`, which comes after a
+    section's first layout and before foliate works out the page to go to, so a jump
+    lands on the right page. After that a `ResizeObserver` on `body` and a
+    `MutationObserver` on the root's style tell of a new layout. A re-layout writes
+    the root's style too, so a table that measures as it did last time is left
+    alone, or the two would go round forever. Starting over from the book's sizes
+    lays the section out several times, which froze a font size drag for many
+    seconds in a chapter full of formulas (WebKit runs every queued step before it
+    draws). So a new style is dealt with once a frame, and until the layout settles
+    a table only gets the size its last measures ask for; `handleLayoutSettled` then
+    does the full work. A formula that fills a whole line, and is longer at its own
+    size, doesn't start over even then: all of it shrinks by one ratio, so
+    `rebaseRatios` counts that from the new text size and nothing is laid out. Any
+    other does, as at its own size it may go to the next line. WebKit prepares a
+    font again for every new size, and for the `math` font a browser gives a formula
+    that takes about 50 ms: a drag stood still for more than a second when many
+    formulas got too wide at once. A drawn formula shows no letter, so
+    `book-content.sass` gives it `sans-serif`. A table that is only held to the page
+    keeps the book's own sizes, so it follows a dragged font size by itself; a
+    shrunk one has its sizes in px and doesn't. What the settle left a little too
+    long must not be adjusted again: the settle would undo that, which is a new
+    layout, and so on forever. Code that writes a `style` attribute for a while must
+    put back only the properties it wrote (as `TextMarkBackingDataSource` does), not
+    the whole attribute: the table may have changed size in between. WebKit splits a
+    table written across a vertical page between two pages, and only its first part
+    has the first rect; hence the sum of a row's rects and `break-inside: avoid`. An
+    Android WebView draws no text under 8 px unless told to, so the Dart package
+    lifts that limit (`removeMinimumFontSize`); in a plain Chromium window the limit
+    doesn't exist. A drawn formula (`docs/formulas.md`) is all in `em`, so it needs
+    only the `font-size`, and only what is inside its side padding has to fit, but
+    for a vertical book, where the whole box must stay on one page. An engine with
+    no `style` object on MathML (an Android WebView before 109) leaves a wide
+    formula as it is. What is shrunk opens on a tap, and a badge at its top right
+    corner says so (`WideContentBadgeDataSource`). The badge is on foliate's
+    overlayer, so foliate draws it again after every layout; it takes the colour of
+    the text around, and the page shows through its arrows, as a book may paint a
+    light page in a dark theme. `book-content.sass` keeps 19 px of room for it above
+    what is drawn smaller, and as much below, so that a formula of one line is tall
+    enough to tap. It can't be a margin, which a page break drops, nor padding,
+    which a table with collapsed borders ignores: a formula has a transparent border
+    and a table empty captions from `::before` and `::after`. WebKit may leave that
+    caption behind at the end of a page, and a formula nearly as tall as the page
+    gets less room; then the badge moves into the margin beside the content. The
+    overlay takes no pointers, so the section document listens for taps on a badge.
+    The badge is 18 px, too small for a finger, so the blank within 48 px around it
+    takes the tap too; a word, a picture or other content there keeps its own tap,
+    and the area ends where the page does. The host names the badges for screen
+    readers (`setWideContentOpenLabels`, sent before `main`). A screen reader
+    presses one with a `click`. VoiceOver first sends a touch at the badge's middle,
+    which opens the content as a finger's does, so a click right after a tap on the
+    same content is dropped. The badges come after the section's text for a screen
+    reader, as they stand outside its document.

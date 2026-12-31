@@ -18,6 +18,8 @@ import 'package:novel_glide_renderer/src/features/reading_aid/data/data_transfer
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_language_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/data/data_transfer_objects/wide_content_kind_converter.dart';
+import 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_kind_enum.dart';
 
 import '../helpers/renderer_corpora.dart';
 
@@ -35,6 +37,7 @@ void main() {
       ReaderChapterLoadFailureCauseConverter();
   const LookupWordLanguageConverter wordLanguage =
       LookupWordLanguageConverter();
+  const WideContentKindConverter wideContentKind = WideContentKindConverter();
 
   // The renderer compares these codes as literals of its own. The corpus is
   // the one list both suites read: this half pins the converters to it, and
@@ -64,6 +67,9 @@ void main() {
           .toList(),
       'WordLanguage': LookupWordLanguageEnum.values
           .map(wordLanguage.toJson)
+          .toList(),
+      'WideContentKind': WideContentKindEnum.values
+          .map(wideContentKind.toJson)
           .toList(),
     };
     final Map<String, dynamic> fixture = _loadFixtureEnums();
@@ -98,6 +104,7 @@ void main() {
             'SpreadMode': <String>[],
             'ChapterLoadFailureCause': <String>[],
             'WordLanguage': <String>[],
+            'WideContentKind': <String>[],
           },
         );
       },

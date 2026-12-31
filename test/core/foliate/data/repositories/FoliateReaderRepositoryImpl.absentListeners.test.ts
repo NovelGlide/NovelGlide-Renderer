@@ -49,6 +49,7 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         bridge.setNavigationLandedListener(null as never);
         bridge.setLinkJumpListener(null as never);
         bridge.setLayoutSettledListener(null as never);
+        bridge.setSectionLaidOutListener(null as never);
     }
 
     /** Has the view in viewport load [doc] without the helper that hides the reader's logging. */
@@ -100,6 +101,15 @@ describe('FoliateReaderRepositoryImpl without a listener for a moment', () => {
         loadInView(page.createSectionDocument());
 
         expect(activeSection.count).toBe(1);
+        expect(uncaught).toEqual([]);
+    });
+
+    it('a section laid out with no listener for it ends without an error', () => {
+        page.graph.foliateReaderRepository.setSectionLaidOutListener(null as never);
+        page.renderer.getContents.mockReturnValue([{ index: 0, doc: page.createSectionDocument() }]);
+
+        page.findActiveView().dispatchEvent(new CustomEvent('create-overlay', { detail: { index: 0 } }));
+
         expect(uncaught).toEqual([]);
     });
 

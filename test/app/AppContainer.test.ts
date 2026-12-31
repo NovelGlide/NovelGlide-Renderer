@@ -89,7 +89,7 @@ const ALL_ROUTES: readonly string[] = [
     'setHighlightEditing', 'pickHighlight', 'clearPickedHighlight', 'setMarkOutlineColor',
     'clearLookupHighlight', 'setLookupHighlightColor', 'setLookupHighlightExtent', 'lookUpAgain',
     'showPreloadedPage', 'hidePreloadedPage',
-    'setFormulaErrorText',
+    'setFormulaErrorText', 'setWideContentOpenLabels',
 ];
 
 /** The setter the bridge has for each of its nine moments. */
@@ -103,6 +103,7 @@ const LISTENER_SETTERS: readonly string[] = [
     'setNavigationLandedListener',
     'setLinkJumpListener',
     'setLayoutSettledListener',
+    'setSectionLaidOutListener',
 ];
 
 const BUNDLE_PATH = 'dist/index.js';

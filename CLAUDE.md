@@ -142,7 +142,7 @@ container wires the page.
   bundle shortens. The names are string literals, never `Class.name`: the
   production bundle shortens class names. Order: the foliate patches and `FoliateBlobDataSource` first
   (before any view is built), then the Services, whose host repositories
-  register the routes, then the nine foliate listeners, then
+  register the routes, then the ten foliate listeners, then
   `FlutterLogDataSource.install()`, then `flutterChannelDataSource.connect()`.
 - A class takes its collaborators as constructor parameters, listed, each kept
   in a `private readonly _<name>` field named after its class; there is no
@@ -191,8 +191,8 @@ container wires the page.
   out only one kind, so a move across them opens a view afresh (#43): a
   Service asks `isFixedLayoutDocument(doc)` what a document is;
   `isFixedLayout` says only what the view in viewport shows.
-- The repository tells one listener per moment, nine setters
-  (`setSectionTextListener`, `setDocumentLoadedListener`,
+- The repository tells one listener per moment, ten setters
+  (`setSectionTextListener`, `setDocumentLoadedListener`, `setSectionLaidOutListener`,
   `setActiveSectionLoadedListener`,
   `setWritingModeListener`, `setPositionListener`, `setPageChangedListener`,
   `setNavigationLandedListener`, `setLinkJumpListener`,
@@ -200,8 +200,9 @@ container wires the page.
   exactly one listener, which does the work in the order the moments give
   (`features/reader/`'s four Services, and `ReadingPositionService` for
   writing mode, position and landing, `PageNavigationService` for a link's
-  jump, and `FormulaService` for a section's text before foliate loads it). A
-  moment never gains a second listener.
+  jump, `FormulaService` for a section's text before foliate loads it, and
+  `WideContentShrinkService` for a section's first layout). A moment never
+  gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
   fixed-layout page does without, #43) belong to that feature's Service. A
@@ -225,8 +226,8 @@ The Flutter end is `dart/`. `dart/lib/src/features/` has one folder per
 feature, named as in `src/features/` (`book-open` is part of `reader/`).
 `dart/lib/src/core/` holds what they share: `bridge/`, the values `epub_cfi/`
 and `ruby/`, and the platform's side (`web_server/`, `web_view_snapshot/`,
-`ios_web_view_settings/`). `bridge/` only carries messages
-(`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
+`ios_web_view_settings/`, `android_web_view_settings/`). `bridge/` only carries
+messages (`BridgeWebViewDataSourceImpl`) and knows no feature; each feature's
 `<Feature>RepositoryImpl` reads its own routes off it (`watchSignal`,
 `watchPayload`) and gives them their shape with its own DTOs and converters,
 ending in `skipMalformed()` so a payload it cannot read reaches no listener.
@@ -314,3 +315,4 @@ the next number here and there, and delete both for code that's gone.
 52. foliate leaves inline boxes out of WebKit's line boxes
 53. A picture in a box longer than the page is cut at the page's edge
 54. A page turn can come before the layout of a new container size
+55. A table or a formula wider than the page is shrunk by its styles, right after the first layout
