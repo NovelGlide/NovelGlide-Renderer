@@ -2631,6 +2631,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 attachContainer();
                 (bridge as any)._observeContainer();
                 resizeTo(400, 800);
+                await jest.advanceTimersByTimeAsync(1000);
+                mockSend.mockClear();
 
                 resizeTo(400, 600);
 
@@ -2640,7 +2642,8 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
         );
 
         it(
-            'a callback with the size already recorded sends nothing',
+            'a new observer that first reports the size already recorded, as '
+            + 'after the next section loads, sends nothing',
             async () => {
                 attachContainer();
                 (bridge as any)._observeContainer();
@@ -2648,6 +2651,7 @@ describe('the reader behind Flutter\'s routes, driven through the bridge', () =>
                 await jest.advanceTimersByTimeAsync(1000);
                 mockSend.mockClear();
 
+                (bridge as any)._observeContainer();
                 resizeTo(400, 800);
 
                 await jest.advanceTimersByTimeAsync(1000);
