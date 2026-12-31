@@ -179,7 +179,7 @@ describe('FoliateMisplacedTextDataSource', () => {
         it('start where a line that hangs out before its page is', () => {
             const shown = show(
                 `<p>${HEADING}One <abbr style="display: inline">Mr.</abbr> Two</p>`,
-                [[[20, 380]], [[410, 440]], [[820, 850]], [[900, 1100]]],
+                [[[20, 380]], [[410, 430]], [[820, 850]], [[900, 1100]]],
                 THREE_PAGES,
             );
 
@@ -200,6 +200,20 @@ describe('FoliateMisplacedTextDataSource', () => {
         shown.selectNodeContents(document.querySelector('p')!.lastChild!);
 
         expect(find(shown, 200)).toBe(500);
+    });
+
+    it('asks the texts, not the element all that is shown is in', () => {
+        show(
+            '<p>One <i style="display: inline">Two <abbr style="display: inline">Mr.</abbr></i></p>',
+            [[[20, 380]], [[420, 500]], [[500, 780]]],
+        );
+        const shown = document.createRange();
+        const italic = document.querySelector('i')!;
+        boxes.set(italic, [[420, 780]]);
+        shown.selectNodeContents(italic);
+
+        expect(find(shown, 200)).toBeNull();
+        expect(find(shown, 60)).toBe(420);
     });
 
     it('goes by the height in vertical text', () => {

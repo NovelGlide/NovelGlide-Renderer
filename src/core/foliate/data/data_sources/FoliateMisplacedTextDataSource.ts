@@ -5,13 +5,13 @@
 const SCROLL_TOLERANCE_PX = 2;
 
 /** What `display` is of an element that is part of its parent's lines, a box of its own or not. */
-const INLINE_DISPLAY = /^(inline|contents|ruby)/;
+const INLINE_DISPLAY = /inline|contents|ruby/;
 
 /** What `position` is of an element the lines run on around. */
-const OUT_OF_FLOW_POSITION = /^(absolute|fixed)$/;
+const OUT_OF_FLOW_POSITION = /absolute|fixed/;
 
 /** What `display` is of an element whose text stands in its parent's lines. */
-const TEXT_IN_PARENT_DISPLAY = /^(inline|contents|ruby|ruby-text)$/;
+const TEXT_IN_PARENT_DISPLAY = /(inline|contents|ruby|ruby-text)$/;
 
 /**
  * Text Chromium scrolls to the wrong page for (gotcha #58). A screen reader
@@ -45,7 +45,7 @@ export class FoliateMisplacedTextDataSource {
         let start: number | null = null;
         let node = startContainer.nodeType === Node.TEXT_NODE ? startContainer : walker.nextNode();
         for (; node && shown.comparePoint(node, 0) <= 0; node = walker.nextNode()) {
-            const lines = this._listSidesOfText(node as Text, isVertical);
+            const lines = this._listSidesOfContents(node, isVertical);
             const isOnPage = lines.some(([lineStart, lineEnd]) => {
                 const middle = (lineStart + lineEnd) / 2;
                 return middle > pageStart && middle < pageEnd;
@@ -120,18 +120,18 @@ export class FoliateMisplacedTextDataSource {
         const { body } = first.ownerDocument!;
         const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
         walker.currentNode = first;
-        let node = first.nodeType === Node.TEXT_NODE ? first : walker.nextNode();
+        let node: Node | null = first;
         let lines: [number, number][] = [];
         for (; node && lines.length === 0; node = walker.nextNode()) {
-            lines = this._listSidesOfText(node as Text, isVertical);
+            lines = this._listSidesOfContents(node, isVertical);
         }
         const [[start, end]] = lines;
         return (start + end) / 2;
     }
 
-    private _listSidesOfText(text: Text, isVertical: boolean): [number, number][] {
-        const range = text.ownerDocument.createRange();
-        range.selectNodeContents(text);
+    private _listSidesOfContents(node: Node, isVertical: boolean): [number, number][] {
+        const range = node.ownerDocument!.createRange();
+        range.selectNodeContents(node);
         return this._listSides(range, isVertical);
     }
 
