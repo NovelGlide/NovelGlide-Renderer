@@ -2,9 +2,11 @@ import { ReadAloudSentencesRequestEntity } from '../../domain/entities/ReadAloud
 import { FlutterPayloadDto } from '../../../../core/flutter/data/data_transfer_objects/FlutterPayloadDto';
 
 /**
- * `readAloudSentences {requestId, sectionHref, cfi, count}`: Dart asks for up
+ * `readAloudSentences {requestId, sectionHref, cfi, count, withReadings}`: Dart asks for up
  * to [count] sentences of the section [sectionHref] names, from the first read
- * character not before [cfi], or from its first sentence when [cfi] is null.
+ * character not before [cfi], or from its first sentence when [cfi] is null;
+ * [withReadings] when a voice that can be told readings reads them, which a
+ * message without it does not ask for.
  */
 export class ReadAloudSentencesRequestDto {
     constructor(
@@ -12,6 +14,7 @@ export class ReadAloudSentencesRequestDto {
         readonly sectionHref: string,
         readonly cfi: string | null,
         readonly count: number,
+        readonly withReadings: boolean,
     ) {}
 
     /** The request [data] holds; null when it is malformed. */
@@ -25,7 +28,13 @@ export class ReadAloudSentencesRequestDto {
             || (cfi === null && !payload.isNullAt('cfi'))) {
             return null;
         }
-        return new ReadAloudSentencesRequestDto(requestId, sectionHref, cfi, count);
+        return new ReadAloudSentencesRequestDto(
+            requestId,
+            sectionHref,
+            cfi,
+            count,
+            payload.isTrueAt('withReadings'),
+        );
     }
 
     /** The request as the domain reads it. */
@@ -35,6 +44,7 @@ export class ReadAloudSentencesRequestDto {
             this.sectionHref,
             this.cfi,
             this.count,
+            this.withReadings,
         );
     }
 }

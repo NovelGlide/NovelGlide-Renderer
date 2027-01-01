@@ -67,6 +67,9 @@ import { ReadingAidZhuyinDrawDataSource } from '../features/reading-aid/data/dat
 import { ReadingAidLanguageResolver } from '../features/reading-aid/domain/services/reading-aid/ReadingAidLanguageResolver';
 import { ReadingAidWordFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidWordFinder';
 import { ReadingAidFuriganaFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import { ReadingAidJaSpokenReadingFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidJaSpokenReadingFinder';
+import { ReadingAidNumberedPinyinSpeller } from '../features/reading-aid/domain/services/reading-aid/ReadingAidNumberedPinyinSpeller';
+import { ReadingAidZhSpokenReadingFinder } from '../features/reading-aid/domain/services/reading-aid/ReadingAidZhSpokenReadingFinder';
 import { ReadingAidFuriganaAligner } from '../features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import {
     READING_AID_PINYIN_FILE_PATH, READING_AID_ZHUYIN_FILE_PATH, ReadingAidZhReadingFinder,
@@ -177,6 +180,9 @@ export interface AppCradle {
     readonly readingAidLanguageResolver: ReadingAidLanguageResolver;
     readonly readingAidWordFinder: ReadingAidWordFinder;
     readonly readingAidFuriganaFinder: ReadingAidFuriganaFinder;
+    readonly readingAidZhSpokenReadingFinder: ReadingAidZhSpokenReadingFinder;
+    readonly readingAidJaSpokenReadingFinder: ReadingAidJaSpokenReadingFinder;
+    readonly readingAidNumberedPinyinSpeller: ReadingAidNumberedPinyinSpeller;
     readonly readingAidFuriganaAligner: ReadingAidFuriganaAligner;
     readonly readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder;
     readonly readingAidPinyinReadingFinder: ReadingAidZhReadingFinder;
@@ -501,6 +507,8 @@ export class AppContainer {
                 c.readingAidZhuyinReadingFinder,
                 c.readingAidPinyinReadingFinder,
                 c.readingAidFuriganaFinder,
+                c.readingAidZhSpokenReadingFinder,
+                c.readingAidJaSpokenReadingFinder,
             )).singleton(),
             readingAidHostRepository: asFunction((c: AppCradle) => new ReadingAidHostRepositoryImpl(
                 c.flutterChannelDataSource,
@@ -534,6 +542,21 @@ export class AppContainer {
                 c.readingAidDictionaryRepository,
                 c.readingAidFuriganaAligner,
             )).singleton(),
+            readingAidZhSpokenReadingFinder: asFunction(
+                (c: AppCradle) => new ReadingAidZhSpokenReadingFinder(
+                    c.readingAidZhuyinReadingFinder,
+                    c.readingAidNumberedPinyinSpeller,
+                ),
+            ).singleton(),
+            readingAidJaSpokenReadingFinder: asFunction(
+                (c: AppCradle) => new ReadingAidJaSpokenReadingFinder(
+                    c.readingAidFuriganaFinder,
+                    c.readingAidFuriganaAligner,
+                ),
+            ).singleton(),
+            readingAidNumberedPinyinSpeller: asFunction(
+                () => new ReadingAidNumberedPinyinSpeller(),
+            ).singleton(),
             readingAidFuriganaAligner: asFunction(
                 () => new ReadingAidFuriganaAligner(),
             ).singleton(),
@@ -671,6 +694,7 @@ export class AppContainer {
                 c.readAloudBookRepository,
                 c.foliateReaderRepository,
                 c.textMarkService,
+                c.readingAidService,
             )).singleton(),
             readAloudHostRepository: asFunction(
                 (c: AppCradle) => new ReadAloudHostRepositoryImpl(c.flutterChannelDataSource),

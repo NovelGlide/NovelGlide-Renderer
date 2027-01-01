@@ -60,6 +60,7 @@ export class ReadAloudTextRepositoryImpl implements ReadAloudTextRepository {
                 section,
                 points.length === 0 ? null : points[0],
                 request.count,
+                request.withReadings,
             ),
         );
     }

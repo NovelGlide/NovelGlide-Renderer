@@ -4,8 +4,10 @@
 // Technique: contract (one literal wire object per message).
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/data/data_transfer_objects/read_aloud_reading_dto.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/data/data_transfer_objects/read_aloud_sentence_dto.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/data/data_transfer_objects/read_aloud_sentences_dto.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_reading_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentences_entity.dart';
 
@@ -17,12 +19,18 @@ const Map<String, dynamic> _sentenceJson = <String, dynamic>{
   'text': '他問。',
   'startCfi': _startCfi,
   'endCfi': _endCfi,
+  'readings': <Map<String, dynamic>>[
+    <String, dynamic>{'start': 1, 'length': 1, 'reading': 'wen4'},
+  ],
 };
 
 const ReadAloudSentenceEntity _sentence = ReadAloudSentenceEntity(
   text: '他問。',
   startCfi: _startCfi,
   endCfi: _endCfi,
+  readings: <ReadAloudReadingEntity>[
+    ReadAloudReadingEntity(start: 1, length: 1, reading: 'wen4'),
+  ],
 );
 
 void main() {
@@ -40,7 +48,14 @@ void main() {
 
       expect(reply.requestId, 'r-1');
       expect(reply.sentences, const <ReadAloudSentenceDto>[
-        ReadAloudSentenceDto(text: '他問。', startCfi: _startCfi, endCfi: _endCfi),
+        ReadAloudSentenceDto(
+          text: '他問。',
+          startCfi: _startCfi,
+          endCfi: _endCfi,
+          readings: <ReadAloudReadingDto>[
+            ReadAloudReadingDto(start: 1, length: 1, reading: 'wen4'),
+          ],
+        ),
       ]);
       expect(reply.readFromOffset, 2);
       expect(reply.isSectionStart, isFalse);

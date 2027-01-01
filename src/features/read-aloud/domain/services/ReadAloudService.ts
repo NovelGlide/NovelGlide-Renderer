@@ -3,10 +3,13 @@ import type { ReadAloudHighlightEntity } from '../entities/ReadAloudHighlightEnt
 import type { ReadAloudOffsetInRangeRequestEntity } from '../entities/ReadAloudOffsetInRangeRequestEntity';
 import type { ReadAloudReplyEntity } from '../entities/ReadAloudReplyEntity';
 import type { ReadAloudSentenceBeforeRequestEntity } from '../entities/ReadAloudSentenceBeforeRequestEntity';
+import type { ReadAloudSentencesEntity } from '../entities/ReadAloudSentencesEntity';
+import { ReadAloudSentencesFailedEntity } from '../entities/ReadAloudSentencesFailedEntity';
 import type { ReadAloudSentencesRequestEntity } from '../entities/ReadAloudSentencesRequestEntity';
 import type { FoliateReaderRepository } from '../../../../core/foliate/domain/repositories/FoliateReaderRepository';
 import { TextMarkLayerEnum } from '../../../text-mark/domain/entities/TextMarkLayerEnum';
 import { TextMarkStyleEnum } from '../../../text-mark/domain/entities/TextMarkStyleEnum';
+import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { TextMarkService } from '../../../text-mark/domain/services/TextMarkService';
 import type { ReadAloudHighlightedSentenceEntity } from '../entities/ReadAloudHighlightedSentenceEntity';
 import { ReadAloudMarkedPagesEntity } from '../entities/ReadAloudMarkedPagesEntity';
@@ -25,6 +28,7 @@ import type { ReadAloudTextRepository } from '../repositories/ReadAloudTextRepos
  *   `readAloudOffsetInRange` — answered by `ReadAloudTextRepository` under the
  *   request's own `requestId`, whatever else is in flight; `readAloudSentencesFailed`
  *   when the section cannot be read, and not at all when malformed.
+ *   Sentences asked for with readings carry those a voice must be told.
  * - `readAloudHighlight`, `readAloudClearHighlight` — `ReadAloudHighlightRepository`
  *   marks and clears; `readAloudPageTurns` answers a highlight, unless it was
  *   replaced or cleared first.
@@ -72,6 +76,7 @@ export class ReadAloudService {
         private readonly _readAloudBookRepository: ReadAloudBookRepository,
         private readonly _foliateReaderRepository: FoliateReaderRepository,
         private readonly _textMarkService: TextMarkService,
+        private readonly _readingAidService: ReadingAidService,
     ) {
         const host = this._readAloudHostRepository;
         host.listenSentences(this._answerSentencesRequest.bind(this));
@@ -130,8 +135,30 @@ export class ReadAloudService {
     private _answerSentencesRequest(request: ReadAloudSentencesRequestEntity): void {
         this._sendReplyAsync(
             'readAloudSentences',
-            this._readAloudTextRepository.findSentencesAsync(request),
+            request.withReadings
+                ? this._findSentencesWithReadingsAsync(request)
+                : this._readAloudTextRepository.findSentencesAsync(request),
         );
+    }
+
+    /**
+     * The sentences [request] asks for, each with the readings a voice must be
+     * told, which `ReadingAidService` judges from the book's own ruby and the
+     * data the page's readings are drawn from.
+     */
+    private async _findSentencesWithReadingsAsync(
+        request: ReadAloudSentencesRequestEntity,
+    ): Promise<ReadAloudSentencesEntity | ReadAloudSentencesFailedEntity> {
+        const reply = await this._readAloudTextRepository.findSentencesAsync(request);
+        if (reply instanceof ReadAloudSentencesFailedEntity) {
+            return reply;
+        }
+        return reply.withSentences(await Promise.all(reply.sentences.map(
+            async (sentence) => sentence.withReadings(
+                await this._readingAidService
+                    .findSpokenReadingsAsync(sentence.text, sentence.readings),
+            ),
+        )));
     }
 
     private _answerSentenceBeforeRequest(request: ReadAloudSentenceBeforeRequestEntity): void {

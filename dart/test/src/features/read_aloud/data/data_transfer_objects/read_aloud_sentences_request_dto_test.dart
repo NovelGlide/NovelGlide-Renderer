@@ -17,6 +17,7 @@ void main() {
         sectionHref: 'OEBPS/ch1.xhtml',
         cfi: null,
         count: 40,
+        withReadings: false,
       );
 
       expect(request.toJson(), <String, dynamic>{
@@ -24,6 +25,7 @@ void main() {
         'sectionHref': 'OEBPS/ch1.xhtml',
         'cfi': null,
         'count': 40,
+        'withReadings': false,
       });
     });
 
@@ -33,6 +35,7 @@ void main() {
         sectionHref: 'OEBPS/ch1.xhtml',
         cfi: _endCfi,
         count: 2,
+        withReadings: true,
       );
 
       expect(request.toJson(), <String, dynamic>{
@@ -40,6 +43,7 @@ void main() {
         'sectionHref': 'OEBPS/ch1.xhtml',
         'cfi': _endCfi,
         'count': 2,
+        'withReadings': true,
       });
     });
   });

@@ -1,6 +1,7 @@
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_element_range_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_page_turns_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentence_before_entity.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentence_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentences_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_spine_entity.dart';
 
@@ -13,6 +14,11 @@ abstract class ReadAloudRepository {
   /// when it has nothing to read from there on. Works for a section the reader
   /// is not on.
   ///
+  /// [withReadings] asks how a voice must read parts of each sentence to read
+  /// it as the book does ([ReadAloudSentenceEntity.readings]). Ask only for a
+  /// voice that can be told: the first ask may have to load the book's
+  /// reading data.
+  ///
   /// Throws [ReadAloudSectionTextException] when the renderer cannot read the
   /// section or the position, and [BridgeNoReplyException] when it does
   /// not answer.
@@ -20,6 +26,7 @@ abstract class ReadAloudRepository {
     required String sectionHref,
     required String? cfi,
     required int count,
+    bool withReadings = false,
   });
 
   /// The sentence of the spine section named [sectionHref] that comes before

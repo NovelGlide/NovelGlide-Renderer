@@ -56,6 +56,14 @@ text or images (a page with only pictures has no sentences). The font size,
 line height, colour and justification settings and the reading aid do
 nothing on such a book; the package does not report the layout.
 
+`getReadAloudSentences` gives the sentences of a section for a voice. For a voice
+that can be told how to read a word, pass `withReadings: true`: each sentence then
+has `readings`, the parts a voice may get wrong. In a Traditional Chinese book they
+are the characters read otherwise than they are by themselves, in numbered pinyin;
+in a Japanese one, the book's own ruby where it reads a word otherwise than the
+reading data does, in kana. They need the reading data of the book's language
+(`setReadingData`) and are empty without it, and in any other book.
+
 Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be
 selected, highlighted or looked up. `initialize` takes the text shown in place
 of a formula that can't be drawn (`formulaErrorText`), in your app's language.

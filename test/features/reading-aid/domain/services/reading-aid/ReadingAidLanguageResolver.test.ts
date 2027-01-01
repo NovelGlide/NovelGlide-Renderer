@@ -314,3 +314,32 @@ describe('ReadingAidLanguageResolver', () => {
         });
     });
 });
+
+describe('ReadingAidLanguageResolver.resolveSpokenNotation', () => {
+    it.each<[unknown, ReadingAidNotationEnum | null]>([
+        ['ja', ReadingAidNotationEnum.Furigana],
+        ['ja-JP', ReadingAidNotationEnum.Furigana],
+        ['zh-TW', ReadingAidNotationEnum.Zhuyin],
+        ['zh_TW', ReadingAidNotationEnum.Zhuyin],
+        ['zh-Hant', ReadingAidNotationEnum.Zhuyin],
+        [['zh-HK', 'ja'], ReadingAidNotationEnum.Zhuyin],
+        // No script named: the voice chosen for it isn't the 繁體 one.
+        ['zh', null],
+        ['zh-Hans', null],
+        ['zh-CN', null],
+        ['en-MO', null],
+        ['jav', null],
+        [undefined, null],
+    ])('a book in %s is told of in %s', (language, notation) => {
+        const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage(language) as never);
+
+        expect(resolver.resolveSpokenNotation()).toBe(notation);
+    });
+
+    it('goes by what the book declares, not by the language the reader chose for the aid', () => {
+        const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage('zh-TW') as never);
+        resolver.setLanguage(ReadingAidLanguageEnum.Japanese);
+
+        expect(resolver.resolveSpokenNotation()).toBe(ReadingAidNotationEnum.Zhuyin);
+    });
+});

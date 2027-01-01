@@ -17,6 +17,7 @@ const Map<String, dynamic> _sentence = <String, dynamic>{
   'text': '第一章',
   'startCfi': 'epubcfi(/6/2!/4/2/1:0)',
   'endCfi': 'epubcfi(/6/2!/4/2/1:3)',
+  'readings': <Map<String, dynamic>>[],
 };
 
 /// The renderer's reply to [requestId] holding [sentences], read from the
@@ -127,6 +128,7 @@ void main() {
         'sectionHref': 'OPS/ch1.xhtml',
         'cfi': null,
         'count': 1,
+        'withReadings': false,
       });
     });
 
@@ -492,12 +494,14 @@ void main() {
           'sectionHref': 'OPS/cover.xhtml',
           'cfi': null,
           'count': 1,
+          'withReadings': false,
         },
         <String, dynamic>{
           'requestId': asked[1]['requestId'],
           'sectionHref': 'OPS/ch1.xhtml',
           'cfi': null,
           'count': 1,
+          'withReadings': false,
         },
       ]);
     });

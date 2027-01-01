@@ -4,7 +4,8 @@ part 'read_aloud_sentences_request_dto.freezed.dart';
 part 'read_aloud_sentences_request_dto.g.dart';
 
 /// Outbound payload for the `readAloudSentences` renderer route: [count]
-/// sentences of the section [sectionHref] names, from [cfi] on.
+/// sentences of the section [sectionHref] names, from [cfi] on,
+/// with how a voice must read parts of them when [withReadings].
 /// Encode-only: the app never receives this message.
 @Freezed(fromJson: false, toJson: true)
 abstract class ReadAloudSentencesRequestDto
@@ -18,5 +19,6 @@ abstract class ReadAloudSentencesRequestDto
     /// the key.
     required String? cfi,
     required int count,
+    required bool withReadings,
   }) = _ReadAloudSentencesRequestDto;
 }

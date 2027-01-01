@@ -10,6 +10,8 @@ import { ReadingAidNotationEnum } from '../entities/ReadingAidNotationEnum';
 import { ReadingAidBookScriptEnum } from '../entities/ReadingAidBookScriptEnum';
 import { ReadingAidWordEntity } from '../entities/ReadingAidWordEntity';
 import type { ReadingAidWordFinder } from './reading-aid/ReadingAidWordFinder';
+import type { ReadingAidJaSpokenReadingFinder } from './reading-aid/ReadingAidJaSpokenReadingFinder';
+import type { ReadingAidZhSpokenReadingFinder } from './reading-aid/ReadingAidZhSpokenReadingFinder';
 import { READING_AID_HAN_PATTERN, READING_AID_KANA_PATTERN } from '../entities/ReadingAidScriptPattern';
 import { ReadingAidDrawContextEntity } from '../entities/ReadingAidDrawContextEntity';
 import { ReadingAidDrawnReadingEntity } from '../entities/ReadingAidDrawnReadingEntity';
@@ -170,7 +172,8 @@ export class ReadingAidService {
      * One Finder per notation, each loading its own table: 教育部 for Zhuyin
      * ([_readingAidZhuyinReadingFinder]), CC-CEDICT for Pinyin
      * ([_readingAidPinyinReadingFinder]), kuromoji for Furigana; and the word
-     * a tap falls in, from the tables the Finders hold ([_readingAidWordFinder]).
+     * a tap falls in, from the tables the Finders hold ([_readingAidWordFinder]);
+     * and what a voice is told of them, one finder for each language.
      */
     constructor(
         private readonly _readingAidDocumentRepository: ReadingAidDocumentRepository,
@@ -184,6 +187,8 @@ export class ReadingAidService {
         private readonly _readingAidZhuyinReadingFinder: ReadingAidZhReadingFinder,
         private readonly _readingAidPinyinReadingFinder: ReadingAidZhReadingFinder,
         private readonly _readingAidFuriganaFinder: ReadingAidFuriganaFinder,
+        private readonly _readingAidZhSpokenReadingFinder: ReadingAidZhSpokenReadingFinder,
+        private readonly _readingAidJaSpokenReadingFinder: ReadingAidJaSpokenReadingFinder,
     ) {
         _readingAidHostRepository.listenReadingAid(this._setReadingAid.bind(this));
         _readingAidHostRepository.listenReadingData(this._setReadingData.bind(this));
@@ -358,6 +363,30 @@ export class ReadingAidService {
         await Promise.all([this._findTableLoad(notation), this._findWordListLoad(script)]);
         return this._readingAidWordFinder
             .findChineseWord(this._findZhFinder(notation), script, text, offset);
+    }
+
+    /**
+     * The readings a voice must be told to read [text] as the book does: 繁體
+     * characters read otherwise than they are by themselves, in numbered
+     * pinyin; Japanese ruby that kuromoji reads otherwise, in kana. [rubies]
+     * are the book's own over [text]. None for any other book, or while the
+     * host has no file of the book's notation. Awaits the load drawing awaits,
+     * as {@link findWordAtAsync} does.
+     */
+    async findSpokenReadingsAsync(
+        text: string,
+        rubies: readonly ReadingAidReadingEntity[],
+    ): Promise<ReadingAidReadingEntity[]> {
+        const notation = this._readingAidLanguageResolver.resolveSpokenNotation();
+        const isJapanese = notation === ReadingAidNotationEnum.Furigana;
+        // Only its ruby is looked at in Japanese text, so the dictionary waits for some.
+        if (notation === null || (isJapanese && rubies.length === 0)) {
+            return [];
+        }
+        await this._findTableLoad(notation);
+        return isJapanese
+            ? this._readingAidJaSpokenReadingFinder.findSpokenReadings(text, rubies)
+            : this._readingAidZhSpokenReadingFinder.findSpokenReadings(text, rubies);
     }
 
     /**

@@ -102,6 +102,23 @@ export class ReadingAidLanguageResolver {
     }
 
     /**
+     * The notation whose data says what a voice must be told of the book's
+     * readings: kana for Japanese, 注音 for 繁體. Null for any other book. The
+     * voice is chosen by the language the book declares, so that decides here
+     * too, never the reader's own choice for the reading aid.
+     */
+    resolveSpokenNotation(): ReadingAidNotationEnum | null {
+        const tag = this._readBookLanguageTag()?.replace(/_/g, '-') ?? '';
+        if (/^ja(?:-|$)/.test(tag)) {
+            return ReadingAidNotationEnum.Furigana;
+        }
+        return /^zh-/.test(tag)
+            && this._detectScriptOfLanguageTag(tag) === ReadingAidBookScriptEnum.Hant
+            ? ReadingAidNotationEnum.Zhuyin
+            : null;
+    }
+
+    /**
      * The book's Han SCRIPT (`'hant' | 'hans' | 'unknown'`), for the service to
      * report to Dart so it can resolve the 'auto' reading mode. The renderer
      * OWNS the script signal; Dart OWNS the decision to use that script
