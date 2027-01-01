@@ -1857,15 +1857,25 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const frame = doc.defaultView!.frameElement!.getBoundingClientRect();
         const left = shownBox.left + frame.left - ownBox.left;
         const top = shownBox.top + frame.top - ownBox.top;
+        const isVertical = renderer.sideProp === 'height';
         if (view.isFixedLayout) {
             return new FoliatePageDocumentEntity(
-                doc, sectionIndex, 0, 0, Infinity, false, null, left, top, this.readFrameScale(doc),
+                doc,
+                sectionIndex,
+                0,
+                0,
+                Infinity,
+                isVertical,
+                null,
+                left,
+                top,
+                this.readFrameScale(doc),
             );
         }
-        const isVertical = renderer.sideProp === 'height';
         const isFromRight = !isVertical && renderer.getAttribute('dir') === RIGHT_TO_LEFT;
         const columnCount = isVertical ? 1 : renderer.columnCount ?? 1;
-        const shift = (renderer.page - page) * renderer.size * (isFromRight ? -1 : 1);
+        const distance = (renderer.page - page) * renderer.size;
+        const shift = isFromRight ? -distance : distance;
         return new FoliatePageDocumentEntity(
             doc,
             sectionIndex,

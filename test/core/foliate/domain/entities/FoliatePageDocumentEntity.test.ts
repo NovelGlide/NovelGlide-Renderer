@@ -10,6 +10,7 @@ describe('FoliatePageDocumentEntity', () => {
     it.each([
         { name: 'inside a column', left: 210, width: 80, column: 2 },
         { name: 'hanging a little over the edge before', left: 198, width: 50, column: 2 },
+        { name: 'as long as one and hanging over the edge before', left: 198, width: 100, column: 2 },
         { name: 'from edge to edge', left: 300, width: 100, column: 3 },
         { name: 'longer than a column, by where it starts', left: 200, width: 250, column: 2 },
     ])('a box is in the column of its middle: $name', ({ left, width, column }) => {
@@ -44,6 +45,11 @@ describe('FoliatePageDocumentEntity', () => {
         { name: 'after it', left: 400, width: 10, isOnPage: false },
     ])('knows whether a box is on the page: $name', ({ left, width, isOnPage }) => {
         expect(buildSpread().hasPartOf(new DOMRect(left, 0, width, 10))).toBe(isOnPage);
+    });
+
+    it('knows it where the columns run from the right too', () => {
+        // Columns 2 and 3 are from 400 to 200.
+        expect([450, 350].map((left) => buildSpread(600).hasPartOf(new DOMRect(left, 0, 40, 10)))).toEqual([false, true]);
     });
 
     it('shows the columns from its first to its last', () => {

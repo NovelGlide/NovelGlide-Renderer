@@ -12,6 +12,16 @@ function buildPiece(kind: ScreenReaderPieceKindEnum, target: Element | null = nu
     return new ScreenReaderPieceEntity('1:0/1:0', kind, 'a', 'ja', 0, 10, 20, 40, 60, target);
 }
 
+/** jsdom has no `PointerEvent`. */
+class FakePointerEvent extends MouseEvent {
+    readonly isPrimary: boolean;
+
+    constructor(type: string, options: PointerEventInit) {
+        super(type, options);
+        this.isPrimary = options.isPrimary ?? false;
+    }
+}
+
 describe('ScreenReaderHostRepositoryImpl', () => {
     let channel: FakeFlutterChannelDataSource;
     let repository: ScreenReaderHostRepositoryImpl;
@@ -67,8 +77,7 @@ describe('ScreenReaderDocumentRepositoryImpl', () => {
     const repository = new ScreenReaderDocumentRepositoryImpl({ cutPage } as never, { findBadges } as never);
 
     beforeAll(() => {
-        // jsdom has none; what a listener reads of one here is a `MouseEvent`'s.
-        Object.assign(window, { PointerEvent: MouseEvent });
+        Object.assign(window, { PointerEvent: FakePointerEvent });
     });
 
     afterAll(() => {
@@ -85,7 +94,10 @@ describe('ScreenReaderDocumentRepositoryImpl', () => {
         const heard: string[] = [];
         for (const type of ['pointerdown', 'pointerup', 'click']) {
             document.body.addEventListener(type, (event) => {
-                heard.push(`${type} ${(event.target as Element).localName} ${(event as MouseEvent).clientX}`);
+                const { clientX, clientY } = event as MouseEvent;
+                heard.push(`${type} ${(event.target as Element).localName} ${clientX} ${clientY}`);
+                // A listener of the book's own may take the tap.
+                expect(event.cancelable).toBe(true);
             }, { once: true });
         }
         repository.press(buildPiece(kind, target));
@@ -95,7 +107,7 @@ describe('ScreenReaderDocumentRepositoryImpl', () => {
     function find(html: string, selector: string): Element {
         document.body.innerHTML = html;
         const element = document.querySelector(selector)!;
-        element.getBoundingClientRect = () => new DOMRect(10, 10, 20, 20);
+        element.getBoundingClientRect = () => new DOMRect(10, 30, 20, 20);
         return element;
     }
 
@@ -112,23 +124,35 @@ describe('ScreenReaderDocumentRepositoryImpl', () => {
         expect([page.offset, page.sectionIndex, page.page]).toEqual([0, 1, 3]);
         expect(cutPage.mock.calls).toEqual(halves.map((half) => [half, new Map()]));
         expect(page.pieces.map(({ kind, text }) => [kind, text])).toEqual([['text', 'a'], ['text', 'a'], ['pageNumber', '12']]);
-        const { left, top, right, bottom } = page.pieces[2];
+        const { key, language, left, top, right, bottom } = page.pieces[2];
+        expect([key, language]).toEqual(['1:3:number1', '']);
         expect([left, top, right, bottom]).toEqual([5, 6, 12, 14]);
     });
 
     it('a link and a badge are clicked', () => {
-        expect(press(ScreenReaderPieceKindEnum.Link, find('<a href="#x">a</a>', 'a'))).toEqual(['click a 0']);
-        expect(press(ScreenReaderPieceKindEnum.Badge, find('<button></button>', 'button'))).toEqual(['click button 0']);
+        expect(press(ScreenReaderPieceKindEnum.Link, find('<a href="#x">a</a>', 'a'))).toEqual(['click a 0 0']);
+        expect(press(ScreenReaderPieceKindEnum.Badge, find('<button></button>', 'button'))).toEqual(['click button 0 0']);
     });
 
     it('a picture is tapped in its middle, and one in a link is a click on the link too', () => {
-        expect(press(ScreenReaderPieceKindEnum.Image, find('<img>', 'img'))).toEqual(['pointerdown img 20', 'pointerup img 20']);
+        expect(press(ScreenReaderPieceKindEnum.Image, find('<img>', 'img'))).toEqual(['pointerdown img 20 40', 'pointerup img 20 40']);
         document.body.replaceWith(document.createElement('body'));
         expect(press(ScreenReaderPieceKindEnum.Image, find('<a href="#x"><img></a>', 'img')))
-            .toEqual(['pointerdown img 20', 'pointerup img 20', 'click a 0']);
+            .toEqual(['pointerdown img 20 40', 'pointerup img 20 40', 'click a 0 0']);
     });
 
     it('a piece a tap does nothing with is left alone', () => {
         expect(press(ScreenReaderPieceKindEnum.Text, null)).toEqual([]);
+        expect(press(ScreenReaderPieceKindEnum.Image, null)).toEqual([]);
+    });
+
+    it('taps with the first finger, the only one a picture listens to', () => {
+        const picture = find('<img>', 'img');
+        const onDown = jest.fn();
+        picture.addEventListener('pointerdown', (event) => onDown((event as PointerEvent).isPrimary));
+
+        repository.press(buildPiece(ScreenReaderPieceKindEnum.Image, picture));
+
+        expect(onDown.mock.calls).toEqual([[true]]);
     });
 });

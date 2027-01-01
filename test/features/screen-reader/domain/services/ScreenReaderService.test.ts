@@ -85,14 +85,15 @@ describe('ScreenReaderService', () => {
     });
 
     it('a failure is logged, and the next change is sent', async () => {
+        const failure = new Error('gone');
         const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        reader.readNearbyPagesAsync.mockRejectedValueOnce(new Error('gone'));
+        reader.readNearbyPagesAsync.mockRejectedValueOnce(failure);
         setOn(true);
         await settleAsync();
         service.sendPages();
         await settleAsync();
 
-        expect(error).toHaveBeenCalledTimes(1);
+        expect(error.mock.calls).toEqual([['[ScreenReader] the pages could not be read', failure]]);
         expect(host.sendPages).toHaveBeenCalledTimes(1);
     });
 

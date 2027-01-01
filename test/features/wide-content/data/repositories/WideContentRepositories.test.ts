@@ -347,6 +347,12 @@ describe('WideContentDocumentRepositoryImpl', () => {
             expect(repository.findBadges(document).size).toBe(0);
         });
 
+        it('there is none to find before the first is drawn', () => {
+            shrink(find('#second'));
+
+            expect(repository.findBadges(document).size).toBe(0);
+        });
+
         it('is no part of what foliate hit-tests: its range is empty, right before the content', () => {
             const add = jest.spyOn(overlayer, 'add');
             shrink(find('#second'));

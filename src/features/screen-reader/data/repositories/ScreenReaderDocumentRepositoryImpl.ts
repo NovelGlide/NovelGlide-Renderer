@@ -58,7 +58,7 @@ export class ScreenReaderDocumentRepositoryImpl implements ScreenReaderDocumentR
         feet, sectionIndex, page,
     }: FoliateNearbyPageEntity): ScreenReaderPieceEntity[] {
         return feet.flatMap((foot, index) => {
-            const text = foot.textContent ?? '';
+            const text = foot.textContent!;
             const box = foot.getBoundingClientRect();
             return text === '' ? [] : [new ScreenReaderPieceEntity(
                 `${sectionIndex}:${page}:number${index}`,

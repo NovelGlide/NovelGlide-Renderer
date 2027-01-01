@@ -5,11 +5,11 @@ import { ScreenReaderPieceKindEnum } from '../../domain/entities/ScreenReaderPie
 
 /** Elements with nothing to read in them: never shown, or a reading over a ruby's text. */
 const UNREAD_TAGS: ReadonlySet<string> = new Set([
-    'rt', 'rp', 'rtc', 'script', 'style', 'noscript', 'template', 'title', 'desc', 'metadata',
+    'rt', 'rp', 'rtc', 'script', 'style', 'noscript', 'title', 'desc', 'metadata',
 ]);
 
 /** Computed `display` values of a box that stands in its parent's line. */
-const INLINE_DISPLAY = /^(inline|contents|ruby|none)/;
+const INLINE_DISPLAY = /inline|contents|ruby|none/;
 
 /** A table's cells, each read as one piece whatever it is laid out of. */
 const CELL_SELECTOR = 'td, th';
@@ -85,7 +85,7 @@ export class ScreenReaderPieceDataSource {
         if (this._isUnread(element, hasDecorations)) {
             return;
         }
-        if (element.localName === 'br') {
+        if (['br', 'hr'].includes(element.localName)) {
             this._endPiece(element, pieces);
         } else if (this._isPicture(element)) {
             this._cutPicture(element, page, hasDecorations, pieces);
@@ -138,33 +138,25 @@ export class ScreenReaderPieceDataSource {
     ): void {
         const range = text.ownerDocument.createRange();
         range.selectNodeContents(text);
-        const columns = this._listBoxes(range).map((box) => page.findColumn(box));
-        if (columns.length === 0) {
+        const boxes = this._listBoxes(range);
+        if (boxes.length === 0) {
             // White space between two elements, which takes no room at a line's end.
             if (text.data !== '') {
                 this._addSpace(pieces);
             }
             return;
         }
+        const columns = new Set(boxes.map((box) => page.findColumn(box)));
         const lastColumn = Math.max(...columns);
-        const first = Math.max(Math.min(...columns), page.firstColumn);
-        const last = Math.min(lastColumn, page.lastColumn);
-        if (first > last || !this._isVisible(text.parentElement!)) {
-            return;
-        }
-        let start = this._findColumnStart(text, page, first);
-        for (let column = first; column <= last; column++) {
-            const end = column === lastColumn
-                ? text.length
-                : this._findColumnStart(text, page, column + 1);
-            if (end > start) {
-                range.setStart(text, start);
-                range.setEnd(text, end);
-                const boxes = this._listBoxes(range)
-                    .filter((box) => page.findColumn(box) === column);
-                this._addText(text, text.data.slice(start, end), boxes, column, page, pieces);
+        for (const column of Array.from(columns)) {
+            if (page.hasColumn(column) && this._isVisible(text.parentElement!)) {
+                const start = this._findColumnStart(text, page, column);
+                const end = column === lastColumn
+                    ? text.length
+                    : this._findColumnStart(text, page, column + 1);
+                const ownBoxes = boxes.filter((box) => page.findColumn(box) === column);
+                this._addText(text, text.data.slice(start, end), ownBoxes, column, page, pieces);
             }
-            start = end;
         }
     }
 
@@ -205,9 +197,6 @@ export class ScreenReaderPieceDataSource {
         page: FoliatePageDocumentEntity,
         pieces: (ScreenReaderPieceEntity | null)[],
     ): void {
-        if (boxes.length === 0) {
-            return;
-        }
         const parent = node.parentElement!;
         const link = parent.closest(LINK_SELECTOR);
         const textKind = parent.closest(HEADING_SELECTOR) === null
@@ -250,16 +239,14 @@ export class ScreenReaderPieceDataSource {
             return;
         }
         for (const text of Array.from(element.querySelectorAll('text, foreignObject'))) {
-            pieces.push(BREAK);
             this._cutNode(text, page, new Map(), hasDecorations, pieces);
-            pieces.push(BREAK);
         }
     }
 
     /** What the book calls the picture [element]; empty when it says nothing. */
     private _readPictureLabel(element: Element): string {
         const title = Array.from(element.children).find((child) => child.localName === 'title')
-            ?? (element.localName === 'svg' ? element.querySelector('image > title') : null);
+            ?? element.querySelector('image > title');
         const label = element.getAttribute('aria-label')
             ?? element.getAttribute('alt')
             ?? title?.textContent;
@@ -275,8 +262,11 @@ export class ScreenReaderPieceDataSource {
         pieces: (ScreenReaderPieceEntity | null)[],
     ): void {
         const boxes = this._listBoxes(element);
-        const column = boxes.length === 0 ? null : page.findColumn(boxes[0]);
-        if (column !== null && page.hasColumn(column) && this._isVisible(element)) {
+        if (boxes.length === 0) {
+            return;
+        }
+        const column = page.findColumn(boxes[0]);
+        if (page.hasColumn(column) && this._isVisible(element)) {
             pieces.push(this._buildPiece(element, kind, text, boxes, column, page, target));
         }
     }
@@ -311,7 +301,7 @@ export class ScreenReaderPieceDataSource {
         pieces.push(this._buildPiece(
             content,
             ScreenReaderPieceKindEnum.Badge,
-            badge.getAttribute('aria-label') ?? '',
+            badge.getAttribute('aria-label')!,
             [ownBox],
             page.findColumn(start),
             page,
@@ -346,7 +336,7 @@ export class ScreenReaderPieceDataSource {
     /** Ends the piece before or after [element]; inside a table's cell, only its word. */
     private _endPiece(element: Element, pieces: (ScreenReaderPieceEntity | null)[]): void {
         const cell = element.closest(CELL_SELECTOR);
-        if (cell === null || cell === element || element.localName === 'table') {
+        if (cell === null || cell === element) {
             pieces.push(BREAK);
         } else {
             this._addSpace(pieces);
@@ -373,7 +363,7 @@ export class ScreenReaderPieceDataSource {
             return true;
         }
         const style = this._readStyle(element);
-        const isFloatingLetter = !['', 'none'].includes(style.float)
+        const isFloatingLetter = style.float !== 'none'
             && BOOK_TEXT_INLINE_TAGS.has(element.localName);
         return !INLINE_DISPLAY.test(style.display) && !isFloatingLetter;
     }
