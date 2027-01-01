@@ -3,6 +3,7 @@ import type { View } from '@foliate/view.js';
 import type { FoliateCfiRangeEntity } from '../entities/FoliateCfiRangeEntity';
 import type { FoliateChapterLoadFailureCauseEnum } from '../entities/FoliateChapterLoadFailureCauseEnum';
 import type { FoliateGoToTargetEntity } from '../entities/FoliateGoToTargetEntity';
+import type { FoliateNearbyPageEntity } from '../entities/FoliateNearbyPageEntity';
 import type { FoliatePreloadedPageEntity } from '../entities/FoliatePreloadedPageEntity';
 import type { FoliatePageMoveKindEnum } from '../entities/FoliatePageMoveKindEnum';
 import type { FoliateVoiceMoveEntity } from '../entities/FoliateVoiceMoveEntity';
@@ -52,7 +53,7 @@ export interface FoliateReaderRepository {
     /** Sets who is told that the section in view changed its writing direction. */
     setWritingModeListener(listener: FoliateWritingModeListener): void;
 
-    /** Sets who is told that a view, in viewport or not, landed on a page of text. */
+    /** Sets who is told that a view, in viewport or not, landed on a page. */
     setPageLandedListener(listener: FoliatePageLandedListener): void;
 
     /** Sets who is told that the view in viewport relocated. */
@@ -233,6 +234,14 @@ export interface FoliateReaderRepository {
      * settles to null. One raised already stays.
      */
     stopPreloadedPageWait(): void;
+
+    /**
+     * The page in view and the ones a turn either way lands on, in reading
+     * order, once the page moves already asked for have landed. The page past a
+     * section's edge is there only once its section is laid out. None while no
+     * page is in view.
+     */
+    readNearbyPagesAsync(): Promise<FoliateNearbyPageEntity[]>;
 
     /**
      * Where [startCfi] and [endCfi], the two ends of a stretch of text of

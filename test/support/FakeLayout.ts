@@ -452,7 +452,8 @@ function install(win: LayoutWindow): void {
         return buildRectList(findRangeRects(measure(this.startContainer), this));
     });
     patch(win.Range.prototype, 'getBoundingClientRect', function rangeBox(this: Range): DOMRect {
-        return findRangeRects(measure(this.startContainer), this)[0] ?? buildRect(0, 0);
+        const boxes = findRangeRects(measure(this.startContainer), this);
+        return findUnionBox(boxes) ?? buildRect(0, 0);
     });
     patch(win.Element.prototype, 'getClientRects', function elementRects(this: Element): DOMRectList {
         const section = measure(this);

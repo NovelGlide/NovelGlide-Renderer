@@ -25,7 +25,7 @@ describe('PageNumberService', () => {
     it('numbers the page a view landed on', () => {
         margin.readPlace.mockReturnValue(new PageNumberPlaceEntity(2, 5, 2, false, false));
 
-        service.onPageLanded(document);
+        service.numberPage(document);
 
         expect(margin.readPlace).toHaveBeenCalledWith(document);
         expect(margin.writeNumbers.mock.calls).toEqual([[document, [3, 4]]]);
@@ -34,7 +34,7 @@ describe('PageNumberService', () => {
     it('numbers nothing under a view that shows no pages', () => {
         margin.readPlace.mockReturnValue(null);
 
-        service.onPageLanded(document);
+        service.numberPage(document);
 
         expect(margin.writeNumbers).not.toHaveBeenCalled();
     });

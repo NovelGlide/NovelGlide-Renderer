@@ -36,6 +36,10 @@
     "WideContentKind": {
       "codes": ["table", "formula"],
       "neverSent": []
+    },
+    "ScreenReaderPieceKind": {
+      "codes": ["text", "heading", "link", "image", "formula", "badge", "pageNumber"],
+      "neverSent": []
     }
   }
 }

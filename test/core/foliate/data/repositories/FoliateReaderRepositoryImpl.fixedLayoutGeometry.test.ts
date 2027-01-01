@@ -56,7 +56,7 @@ describe('the bridge\'s answers about the page in view', () => {
         it('[S2] on a fixed-layout book it is the key of the spread in view, not what the frames hold', async () => {
             const renderer = openAsFixedLayout();
             await page.graph.flutter.sendMainAsync({});
-            renderer.getContents.mockReturnValue([{ index: 4 }]);
+            renderer.getContents.mockReturnValue([{ index: 4, doc: document }]);
 
             await relocateToAsync(renderer, 2);
 

@@ -227,7 +227,10 @@ export class FoliatePaginatorFake extends EventTarget {
     /** No shadow DOM: geometry reads in the bridge take their not-laid-out branches. */
     readonly shadowRoot = null;
 
-    readonly size = 0;
+    size = 0;
+
+    /** Where the view stands on the screen; a view out of viewport stands elsewhere. */
+    readonly getBoundingClientRect = jest.fn(() => new DOMRect());
 
     readonly atStart = false;
 
@@ -287,7 +290,7 @@ export class FoliatePaginatorFake extends EventTarget {
     }
 
     /**
-     * The browser scrolls to [page] by itself, as it does for a screen reader:
+     * The browser scrolls to [page] by itself, as it does for the Tab key:
      * foliate reports no move, and the page's only word of it is the event.
      */
     scrollByBrowser(page: number): void {

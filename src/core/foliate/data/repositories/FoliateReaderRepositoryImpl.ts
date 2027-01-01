@@ -2,13 +2,14 @@ import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
 import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
-import type { FoliateMisplacedTextDataSource } from '../data_sources/FoliateMisplacedTextDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
 import { FoliateViewportSizeEntity } from '../../domain/entities/FoliateViewportSizeEntity';
 import { FoliateFixedLayoutShapeEnum } from '../../domain/entities/FoliateFixedLayoutShapeEnum';
 import { FoliateGoToTargetEntity } from '../../domain/entities/FoliateGoToTargetEntity';
+import { FoliateNearbyPageEntity } from '../../domain/entities/FoliateNearbyPageEntity';
+import { FoliatePageDocumentEntity } from '../../domain/entities/FoliatePageDocumentEntity';
 import { FoliatePreloadedPageEntity } from '../../domain/entities/FoliatePreloadedPageEntity';
 import { FoliateMutexEntity } from '../../domain/entities/FoliateMutexEntity';
 import { FoliatePositionEntity } from '../../domain/entities/FoliatePositionEntity';
@@ -135,11 +136,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** The scroll offset the page in view last landed at (the paginator's `start`). */
     private _landedStart: number = 0;
-    /**
-     * The last two texts the browser misplaced, the last first, until the page
-     * moves otherwise. Every landing sets it, and it is read only after one.
-     */
-    private _misplacedTexts!: Text[];
 
     /** Whether a move after a scroll of the browser's waits for its turn. */
     private _isFollowingScroll: boolean = false;
@@ -278,7 +274,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
         private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
-        private readonly _foliateMisplacedTextDataSource: FoliateMisplacedTextDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -312,7 +307,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._writingModeListener = listener;
     }
 
-    /** Sets who is told that a view, in viewport or not, landed on a page of text. */
+    /** Sets who is told that a view, in viewport or not, landed on a page. */
     public setPageLandedListener(listener: FoliatePageLandedListener): void {
         this._pageLandedListener = listener;
     }
@@ -692,7 +687,6 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
         this._landedStart = this.view.renderer.start;
-        this._misplacedTexts = [];
         if (!this.isFixedLayout && this._hasPageArea) {
             this._shownRange = detail.range;
         }
@@ -719,11 +713,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         this._pageChangedListener?.onPageChanged();
     }
 
-    /** Tells of the page [view], in viewport or not, landed on, unless it was laid out as one. */
+    /** Tells of the page [view], in viewport or not, landed on. */
     private _tellPageLanded(view: View): void {
-        if (view.isFixedLayout) {
-            return;
-        }
         for (const { doc } of view.renderer.getContents()) {
             this._pageLandedListener?.onPageLanded(doc);
         }
@@ -1142,50 +1133,12 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         }
         const { renderer } = this.view;
         const textPages = Math.max(renderer.pages - 2, 1);
-        const misplacedText = this._findMisplacedText();
-        const misplacedTexts = misplacedText
-            ? [misplacedText, ...this._misplacedTexts.slice(0, 1)]
-            : [];
-        const page = Math.min(this._findScrolledPage(misplacedText), textPages);
-        // As a selection's move, which leaves the caret alone for a fraction:
-        // moving it could take the screen reader along.
+        // It centers what it scrolled to, so that is on the page most in view.
+        const page = Math.min(renderer.page, textPages);
+        // As a selection's move, which leaves the caret alone for a fraction.
         await renderer.scrollToAnchor((page - 1) / Math.max(textPages - 1, 1), true);
         // The text in view, not the fraction, is what a re-layout returns to.
         renderer.snap(0, 0);
-        // The landing itself cleared them.
-        this._misplacedTexts = misplacedTexts;
-    }
-
-    /**
-     * The page of what the browser scrolled to. It centers that, so it is the
-     * page most in view, unless it meant [misplacedText] (gotcha #59): then it
-     * is the page that text starts on.
-     */
-    private _findScrolledPage(misplacedText: Text | null): number {
-        const { page, size, sideProp } = this.view.renderer;
-        if (!misplacedText) {
-            return page;
-        }
-        const textStart = this._foliateMisplacedTextDataSource.findStart(misplacedText, sideProp === 'height');
-        return Math.floor((textStart + 1) / size) + 1;
-    }
-
-    /** The text the browser meant, when it scrolled to the wrong place for one. */
-    private _findMisplacedText(): Text | null {
-        const { renderer } = this.view;
-        const { size, sideProp } = renderer;
-        if (!this._shownRange || renderer.getAttribute('dir') === 'rtl') {
-            return null;
-        }
-        // The blank page 0 stands before the document.
-        return this._foliateMisplacedTextDataSource.findText(
-            this._shownRange.startContainer,
-            this._misplacedTexts,
-            renderer.start - size / 2,
-            this._landedStart - size,
-            this._landedStart,
-            sideProp === 'height',
-        );
     }
 
     /**
@@ -1824,6 +1777,116 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             view,
             view.getCFI(index),
             place?.chapterCurrentPage ?? view.renderer.page,
+        );
+    }
+
+    async readNearbyPagesAsync(): Promise<FoliateNearbyPageEntity[]> {
+        // Between two moves the page in view and its neighbours go together.
+        await this._pageMoveMutex.lockAsync();
+        try {
+            return this._listNearbyPages();
+        } finally {
+            this._pageMoveMutex.release();
+        }
+    }
+
+    private _listNearbyPages(): FoliateNearbyPageEntity[] {
+        const { view } = this;
+        if (!this._hasContents(view) || !this._hasPageArea) {
+            return [];
+        }
+        const page = view.isFixedLayout ? 1 : view.renderer.page;
+        const pageCount = this._countPages(view);
+        // The blank pages around a section are no place the reader is left on.
+        if (page < 1 || page > pageCount) {
+            return [];
+        }
+        const shownPage = this._buildNearbyPage(view, 0, page);
+        const pageBefore = page > 1
+            ? this._buildNearbyPage(view, -1, page - 1)
+            : this._findPageInNeighbour(-1);
+        const pageAfter = page < pageCount
+            ? this._buildNearbyPage(view, 1, page + 1)
+            : this._findPageInNeighbour(1);
+        return [pageBefore, shownPage, pageAfter].filter((nearbyPage) => nearbyPage !== null);
+    }
+
+    /** The page a turn lands on past the section's edge; null while none is laid out there. */
+    private _findPageInNeighbour(offset: 1 | -1): FoliateNearbyPageEntity | null {
+        const view = this._foliatePreloadDataSource.findNeighbourView(offset);
+        if (view === null || !this._hasContents(view)) {
+            return null;
+        }
+        return this._buildNearbyPage(view, offset, offset === 1 ? 1 : this._countPages(view));
+    }
+
+    private _hasContents(view: View): boolean {
+        return Boolean(view.renderer?.getContents().length);
+    }
+
+    private _countPages(view: View): number {
+        // The paginator counts an empty page before the text and one after it.
+        return view.isFixedLayout ? 1 : Math.max(view.renderer.pages - 2, 1);
+    }
+
+    private _buildNearbyPage(view: View, offset: number, page: number): FoliateNearbyPageEntity {
+        const contents = [...view.renderer.getContents()].sort((a, b) => a.index - b.index);
+        return new FoliateNearbyPageEntity(
+            offset,
+            contents[0].index,
+            page,
+            contents.map(({ doc, index }) => this._buildPageDocument(view, doc, index, page)),
+            offset === 0 ? view.renderer.feet ?? [] : [],
+        );
+    }
+
+    /**
+     * What page [page] of [view] shows of [doc]. A view out of viewport stands
+     * as far from it as its own box does, and another page of its section
+     * lies a whole page further along.
+     */
+    private _buildPageDocument(
+        view: View,
+        doc: Document,
+        sectionIndex: number,
+        page: number,
+    ): FoliatePageDocumentEntity {
+        const { renderer } = view;
+        const shownBox = this.view.renderer.getBoundingClientRect();
+        const ownBox = renderer.getBoundingClientRect();
+        const frame = doc.defaultView!.frameElement!.getBoundingClientRect();
+        const left = shownBox.left + frame.left - ownBox.left;
+        const top = shownBox.top + frame.top - ownBox.top;
+        const isVertical = renderer.sideProp === 'height';
+        if (view.isFixedLayout) {
+            return new FoliatePageDocumentEntity(
+                doc,
+                sectionIndex,
+                0,
+                0,
+                Infinity,
+                isVertical,
+                null,
+                left,
+                top,
+                this.readFrameScale(doc),
+            );
+        }
+        const isFromRight = !isVertical && renderer.getAttribute('dir') === RIGHT_TO_LEFT;
+        const columnCount = isVertical ? 1 : renderer.columnCount ?? 1;
+        const distance = (renderer.page - page) * renderer.size;
+        const shift = isFromRight ? -distance : distance;
+        return new FoliatePageDocumentEntity(
+            doc,
+            sectionIndex,
+            (page - 1) * columnCount,
+            page * columnCount - 1,
+            renderer.size / columnCount,
+            isVertical,
+            isFromRight ? doc.documentElement.getBoundingClientRect().right : null,
+            left + (isVertical ? 0 : shift),
+            top + (isVertical ? shift : 0),
+            1,
         );
     }
 

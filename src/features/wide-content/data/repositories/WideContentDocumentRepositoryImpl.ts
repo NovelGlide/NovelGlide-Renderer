@@ -28,6 +28,9 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     /** Who is told of what is tapped in each document. */
     private readonly _tapListeners = new WeakMap<Document, WideContentTapListener>();
 
+    /** The badge last drawn for each piece of content. */
+    private readonly _badges = new WeakMap<Element, Element>();
+
     constructor(
         private readonly _wideContentLayoutDataSource: WideContentLayoutDataSource,
         private readonly _wideContentStyleDataSource: WideContentStyleDataSource,
@@ -96,6 +99,17 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
         });
     }
 
+    findBadges(doc: Document): ReadonlyMap<Element, Element> {
+        const badges = new Map<Element, Element>();
+        for (const content of this.findContents(doc)) {
+            const badge = this._badges.get(content);
+            if (badge?.hasAttribute('aria-label') && this._isOpenable(content)) {
+                badges.set(content, badge);
+            }
+        }
+        return badges;
+    }
+
     listenTaps(doc: Document, listener: WideContentTapListener): void {
         this._tapListeners.set(doc, listener);
         this._listenBadgeTaps(doc, listener);
@@ -156,8 +170,8 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
 
     /**
      * The badge of [content], under the name [labels] has for its kind. A screen reader
-     * presses it with a `click`, on iOS after a touch at its middle; a finger alone never
-     * clicks it, as the overlay takes no pointers.
+     * presses it with a `click`, and one that reads the page itself may touch its middle
+     * first; a finger alone never clicks it, as the overlay takes no pointers.
      */
     private _drawBadge(
         content: Element,
@@ -165,6 +179,7 @@ export class WideContentDocumentRepositoryImpl implements WideContentDocumentRep
     ): SVGGElement {
         const label = labels === null ? null : labels.getLabelOf(this.readKind(content));
         const badge = this._wideContentBadgeDataSource.draw(content, label);
+        this._badges.set(content, badge);
         badge.addEventListener('click', () => {
             this._tapListeners.get(content.ownerDocument)?.onBadgePressed(content);
         });

@@ -22,6 +22,7 @@ import 'package:novel_glide_renderer/src/features/reader/domain/repositories/rea
 import 'package:novel_glide_renderer/src/features/reader/reader_bridge_bundle.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/data/repositories/reading_aid_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/data/repositories/reading_position_repository_impl.dart';
+import 'package:novel_glide_renderer/src/features/screen_reader/data/repositories/screen_reader_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/search/data/repositories/search_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/text_mark/data/repositories/text_mark_repository_impl.dart';
 import 'package:novel_glide_renderer/src/features/text_style/data/repositories/text_style_repository_impl.dart';
@@ -90,6 +91,7 @@ class ReaderBridgeFactory {
       footnoteRepository: FootnoteRepositoryImpl(dataSource),
       imageTapRepository: ImageTapRepositoryImpl(dataSource),
       wideContentRepository: wideContentRepository,
+      screenReaderRepository: ScreenReaderRepositoryImpl(dataSource),
       readAloudRepository: ReadAloudRepositoryImpl(dataSource),
       pagePreloadRepository: PagePreloadRepositoryImpl(
         dataSource,
