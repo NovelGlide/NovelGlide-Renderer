@@ -53,7 +53,9 @@ describe('ReadingAidService.findSpokenReadingsAsync', () => {
     });
 
     it('judges the ruby of a Japanese sentence by the kana dictionary', async () => {
-        expect(await buildService('ja').findSpokenReadingsAsync('宇宙', [RUBY])).toEqual([RUBY]);
+        expect(await buildService('ja').findSpokenReadingsAsync('宇宙', [RUBY])).toMatchObject([
+            { start: RUBY.start, length: RUBY.length, reading: RUBY.reading, isFromBook: true },
+        ]);
     });
 
     it('leaves the kana dictionary alone for a Japanese sentence without ruby', async () => {

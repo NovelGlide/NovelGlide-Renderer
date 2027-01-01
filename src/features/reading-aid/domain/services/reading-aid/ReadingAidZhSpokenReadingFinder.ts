@@ -5,8 +5,10 @@ import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
 /**
  * What a voice must be told of a 繁體 sentence: its characters read otherwise
  * than they are by themselves, each as numbered pinyin. The book's own ruby
- * comes first; the rest is the page's 注音 judgement, from the same table. A
- * neutral tone is left to the voice, which tells it from the sentence.
+ * comes first, also where it is the usual reading and the page's 注音 would be
+ * another; the rest is that 注音 judgement, from the same table. A neutral tone
+ * is left to the voice, which tells it from the sentence, unless the book
+ * prints one where the table reads another tone.
  */
 export class ReadingAidZhSpokenReadingFinder {
     constructor(
@@ -26,15 +28,17 @@ export class ReadingAidZhSpokenReadingFinder {
         if (!this._readingAidZhuyinReadingFinder.hasTable) {
             return [];
         }
+        const tableReadings = this._findTableReadings(text);
         const readingByStart = new Map<number, ReadingAidReadingEntity>();
         for (const reading of [
-            ...this._findTableReadings(text),
+            ...tableReadings,
             ...rubies.flatMap((ruby) => this._splitRuby(text, ruby)),
         ]) {
             readingByStart.set(reading.start, reading);
         }
         return [...readingByStart.values()]
-            .filter((reading) => this._isUnusual(text, reading))
+            .filter((reading) => !this._isToneSandhi(text, reading)
+                && (this._isCorrection(tableReadings, reading) || this._isUnusual(text, reading)))
             .sort((a, b) => a.start - b.start);
     }
 
@@ -69,21 +73,42 @@ export class ReadingAidZhSpokenReadingFinder {
                 return [];
             }
             const { length } = chars[index];
-            readings.push(new ReadingAidReadingEntity(start, length, syllable));
+            readings.push(new ReadingAidReadingEntity(start, length, syllable, true));
             start += length;
         }
         return readings;
     }
 
     /**
-     * Whether a voice must be told [reading]. It changes the tone of 一 and 不
-     * by the text around them itself, so a book that prints that tells it
-     * nothing new.
+     * Whether [reading] is the tone 一 or 不 takes from the text around it. The
+     * voice finds it by itself, so a book that prints it tells nothing new.
+     */
+    private _isToneSandhi(
+        text: string,
+        { start, length, reading }: ReadingAidReadingEntity,
+    ): boolean {
+        const char = text.slice(start, start + length);
+        return ['一yi2', '一yi4', '不bu2'].includes(`${char}${reading}`);
+    }
+
+    /**
+     * Whether its character is read otherwise than [reading] by itself. A
+     * neutral tone never counts: the voice finds it by itself.
      */
     private _isUnusual(text: string, { start, length, reading }: ReadingAidReadingEntity): boolean {
-        const char = text.slice(start, start + length);
         return !reading.endsWith('5')
-            && !['一yi2', '一yi4', '不bu2'].includes(`${char}${reading}`)
-            && !this._findTableReadings(char).some((own) => own.reading === reading);
+            && !this._findTableReadings(text.slice(start, start + length))
+                .some((own) => own.reading === reading);
+    }
+
+    /**
+     * Whether the book reads a character otherwise than [tableReadings] do: a
+     * voice may judge as they do, so it must be told even a usual reading.
+     */
+    private _isCorrection(
+        tableReadings: readonly ReadingAidReadingEntity[],
+        { start, reading }: ReadingAidReadingEntity,
+    ): boolean {
+        return tableReadings.some((table) => table.start === start && table.reading !== reading);
     }
 }

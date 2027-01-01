@@ -36,7 +36,9 @@ async function tellInAsync(
     await loadFinderAsync(furiganaFinder);
     return new ReadingAidJaSpokenReadingFinder(furiganaFinder, new ReadingAidFuriganaAligner())
         .findSpokenReadings(text, rubies.map((ruby) => new ReadingAidReadingEntity(...ruby)))
-        .map(({ start, length, reading }) => `${start}:${text.slice(start, start + length)}=${reading}`);
+        .map(({
+            start, length, reading, isFromBook,
+        }) => `${start}:${text.slice(start, start + length)}=${reading}${isFromBook ? '' : ' (not the book\'s)'}`);
 }
 
 describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {

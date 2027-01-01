@@ -59,9 +59,12 @@ nothing on such a book; the package does not report the layout.
 `getReadAloudSentences` gives the sentences of a section for a voice. For a voice
 that can be told how to read a word, pass `withReadings: true`: each sentence then
 has `readings`, the parts a voice may get wrong. In a Traditional Chinese book they
-are the characters read otherwise than they are by themselves, in numbered pinyin;
-in a Japanese one, the book's own ruby where it reads a word otherwise than the
-reading data does, in kana. They need the reading file of the book's language
+are the characters read otherwise than they are by themselves, in numbered pinyin,
+and those the book's own ruby reads otherwise than the reading data does; in a
+Japanese one, the book's own ruby where it reads a word otherwise than the
+reading data does, in kana. `isFromBook` tells the book's own from the data's:
+keep audio apart by them, as two sentences with the same text may be read two
+ways. They need the reading file of the book's language
 (`setReadingFile`), and are empty without it and in any other book.
 
 Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be

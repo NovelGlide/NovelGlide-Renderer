@@ -20,7 +20,12 @@ const Map<String, dynamic> _sentenceJson = <String, dynamic>{
   'startCfi': _startCfi,
   'endCfi': _endCfi,
   'readings': <Map<String, dynamic>>[
-    <String, dynamic>{'start': 1, 'length': 1, 'reading': 'wen4'},
+    <String, dynamic>{
+      'start': 1,
+      'length': 1,
+      'reading': 'wen4',
+      'isFromBook': true,
+    },
   ],
 };
 
@@ -29,7 +34,12 @@ const ReadAloudSentenceEntity _sentence = ReadAloudSentenceEntity(
   startCfi: _startCfi,
   endCfi: _endCfi,
   readings: <ReadAloudReadingEntity>[
-    ReadAloudReadingEntity(start: 1, length: 1, reading: 'wen4'),
+    ReadAloudReadingEntity(
+      start: 1,
+      length: 1,
+      reading: 'wen4',
+      isFromBook: true,
+    ),
   ],
 );
 
@@ -53,7 +63,12 @@ void main() {
           startCfi: _startCfi,
           endCfi: _endCfi,
           readings: <ReadAloudReadingDto>[
-            ReadAloudReadingDto(start: 1, length: 1, reading: 'wen4'),
+            ReadAloudReadingDto(
+              start: 1,
+              length: 1,
+              reading: 'wen4',
+              isFromBook: true,
+            ),
           ],
         ),
       ]);

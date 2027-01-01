@@ -62,5 +62,19 @@ void main() {
         expect(row.value, isNot(_sentence));
       });
     }
+
+    test('a reading the book prints is unequal to one it does not', () {
+      expect(
+        const ReadAloudReadingEntity(start: 1, length: 1, reading: 'wen4'),
+        isNot(
+          const ReadAloudReadingEntity(
+            start: 1,
+            length: 1,
+            reading: 'wen4',
+            isFromBook: true,
+          ),
+        ),
+      );
+    });
   });
 }

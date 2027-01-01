@@ -13,6 +13,7 @@ abstract class ReadAloudReadingDto with _$ReadAloudReadingDto {
     required int start,
     required int length,
     required String reading,
+    required bool isFromBook,
   }) = _ReadAloudReadingDto;
 
   const ReadAloudReadingDto._();
@@ -20,6 +21,10 @@ abstract class ReadAloudReadingDto with _$ReadAloudReadingDto {
   factory ReadAloudReadingDto.fromJson(Map<String, dynamic> json) =>
       _$ReadAloudReadingDtoFromJson(json);
 
-  ReadAloudReadingEntity toDomain() =>
-      ReadAloudReadingEntity(start: start, length: length, reading: reading);
+  ReadAloudReadingEntity toDomain() => ReadAloudReadingEntity(
+    start: start,
+    length: length,
+    reading: reading,
+    isFromBook: isFromBook,
+  );
 }
