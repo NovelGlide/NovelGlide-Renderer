@@ -77,6 +77,14 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
         expect(tell('懸崖。', [1, 1, 'ㄧㄞˊ'])).toEqual([]);
     });
 
+    it('tells a neutral tone the book prints where the table reads another tone', () => {
+        expect(tell('他看著了。')).toEqual(['著zhao2']);
+        expect(tell('他看著了。', [2, 1, '˙ㄓㄜ'])).toEqual(['著zhe5']);
+        expect(tell('受不了。', [2, 1, '˙ㄌㄜ'])).toEqual(['了le5']);
+        // The table reads it so too.
+        expect(tell('他走了。', [2, 1, '˙ㄌㄜ'])).toEqual([]);
+    });
+
     it('marks the readings the book prints, and no other', () => {
         const readings = finder.findSpokenReadings(
             '好長，請了假。',

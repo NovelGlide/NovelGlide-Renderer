@@ -7,7 +7,8 @@ import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
  * than they are by themselves, each as numbered pinyin. The book's own ruby
  * comes first, also where it is the usual reading and the page's 注音 would be
  * another; the rest is that 注音 judgement, from the same table. A neutral tone
- * is left to the voice, which tells it from the sentence.
+ * is left to the voice, which tells it from the sentence, unless the book
+ * prints one where the table reads another tone.
  */
 export class ReadingAidZhSpokenReadingFinder {
     constructor(
@@ -36,8 +37,8 @@ export class ReadingAidZhSpokenReadingFinder {
             readingByStart.set(reading.start, reading);
         }
         return [...readingByStart.values()]
-            .filter((reading) => !this._isLeftToVoice(text, reading)
-                && (!this._isUsual(text, reading) || this._isCorrection(tableReadings, reading)))
+            .filter((reading) => !this._isToneSandhi(text, reading)
+                && (this._isCorrection(tableReadings, reading) || this._isUnusual(text, reading)))
             .sort((a, b) => a.start - b.start);
     }
 
@@ -79,23 +80,25 @@ export class ReadingAidZhSpokenReadingFinder {
     }
 
     /**
-     * Whether the voice finds [reading] by itself: a neutral tone, or the tone
-     * 一 and 不 take from the text around them, so a book that prints that tells
-     * it nothing new.
+     * Whether [reading] is the tone 一 or 不 takes from the text around it. The
+     * voice finds it by itself, so a book that prints it tells nothing new.
      */
-    private _isLeftToVoice(
+    private _isToneSandhi(
         text: string,
         { start, length, reading }: ReadingAidReadingEntity,
     ): boolean {
         const char = text.slice(start, start + length);
-        return reading.endsWith('5')
-            || ['一yi2', '一yi4', '不bu2'].includes(`${char}${reading}`);
+        return ['一yi2', '一yi4', '不bu2'].includes(`${char}${reading}`);
     }
 
-    /** Whether [reading] is how its character is read by itself. */
-    private _isUsual(text: string, { start, length, reading }: ReadingAidReadingEntity): boolean {
-        return this._findTableReadings(text.slice(start, start + length))
-            .some((own) => own.reading === reading);
+    /**
+     * Whether its character is read otherwise than [reading] by itself. A
+     * neutral tone never counts: the voice finds it by itself.
+     */
+    private _isUnusual(text: string, { start, length, reading }: ReadingAidReadingEntity): boolean {
+        return !reading.endsWith('5')
+            && !this._findTableReadings(text.slice(start, start + length))
+                .some((own) => own.reading === reading);
     }
 
     /**
