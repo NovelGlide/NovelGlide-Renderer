@@ -23,7 +23,7 @@ describe('ReadingAidNumberedPinyinSpeller.spell', () => {
         // The neutral tone, written before or after.
         ['˙ㄌㄜ', 'le5'], ['ㄌㄜ˙', 'le5'],
         // Tone-marked pinyin.
-        ['zhǎng', 'zhang3'], ['lǜ', 'lü4'], ['Ér', 'er2'], ['mā', 'ma1'],
+        ['zhǎng', 'zhang3'], ['lǜ', 'lü4'], ['Ér', 'er2'], ['mā', 'ma1'], ['gàn', 'gan4'],
     ])('%s is %s', (syllable, pinyin) => {
         expect(speller.spell(syllable)).toBe(pinyin);
     });

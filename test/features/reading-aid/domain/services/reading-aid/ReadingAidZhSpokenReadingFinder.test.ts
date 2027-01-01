@@ -50,6 +50,8 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
         ['一個人不是一定不去。', []],
         // A neutral tone is left to the voice.
         ['孩子們的桌子。', []],
+        // ㄧㄞˊ has no pinyin of its own.
+        ['懸崖。', []],
         ['abc 123', []],
     ])('%s', (text, told) => {
         expect(tell(text)).toEqual(told);
@@ -70,6 +72,11 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
     it('splits a reading over several characters', () => {
         expect(tell('好長。', [0, 2, 'ㄏㄠˋ　ㄓㄤˇ'])).toEqual(['好hao4', '長zhang3']);
         expect(tell('姓𠮷的。', [1, 2, 'ㄧㄝˋ'])).toEqual(['𠮷ye4']);
+        expect(tell('好長。', [0, 2, ' ㄏㄠˋ  ㄓㄤˇ '])).toEqual(['好hao4', '長zhang3']);
+    });
+
+    it('tells the readings in text order, whichever come from the book', () => {
+        expect(tell('姓𠮷請了假。', [1, 2, 'ㄧㄝˋ'])).toEqual(['𠮷ye4', '假jia4']);
     });
 
     it('reads by the table under a ruby that is no reading', () => {
@@ -80,7 +87,17 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
 
     it('leaves out a neutral tone and a tone change the book prints', () => {
         expect(tell('一個。', [0, 1, 'ㄧˊ'], [1, 1, '˙ㄍㄜ'])).toEqual([]);
+        expect(tell('一天。', [0, 1, 'ㄧˋ'])).toEqual([]);
         expect(tell('不是。', [0, 1, 'ㄅㄨˊ'])).toEqual([]);
+    });
+
+    it('reads the table with the tone change off', () => {
+        const findReadingGroups = jest.spyOn(zhuyinFinder, 'findReadingGroups');
+
+        tell('一個。');
+
+        expect(findReadingGroups).toHaveBeenCalledWith('一個。', false);
+        findReadingGroups.mockRestore();
     });
 
     it('tells nothing, ruby or not, before the table is loaded', () => {

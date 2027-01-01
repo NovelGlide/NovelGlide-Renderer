@@ -35,7 +35,7 @@ export class ReadingAidNumberedPinyinSpeller {
      * Pinyin without a tone mark counts as none: it can't be told from a word.
      */
     spell(syllable: string): string | null {
-        return /^˙?[ㄅ-ㄩ]{1,3}[ˊˇˋ˙]?$/u.test(syllable)
+        return /[ㄅ-ㄩ]/.test(syllable)
             ? this._spellZhuyin(syllable)
             : this._spellMarkedPinyin(syllable);
     }
@@ -66,7 +66,7 @@ export class ReadingAidNumberedPinyinSpeller {
             return null;
         }
         // Pinyin writes ü as `u` after ㄐ, ㄑ and ㄒ; only ㄋ and ㄌ keep its dots.
-        if (initial === '' || !spelledFinal.startsWith('ü') || 'ㄋㄌ'.includes(initial)) {
+        if (!spelledFinal.startsWith('ü') || 'ㄋㄌ'.includes(initial)) {
             return `${spelledInitial}${spelledFinal}`;
         }
         return 'ㄐㄑㄒ'.includes(initial)
