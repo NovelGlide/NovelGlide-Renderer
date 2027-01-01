@@ -6,6 +6,7 @@ class ReadAloudReadingEntity extends Equatable {
     required this.start,
     required this.length,
     required this.reading,
+    this.isFromBook = false,
   });
 
   /// Where the part starts in the sentence's text, in UTF-16 code units.
@@ -18,6 +19,10 @@ class ReadAloudReadingEntity extends Equatable {
   /// (`zhang3`, `lü4`); kana in a Japanese one.
   final String reading;
 
+  /// Whether the book prints this reading itself, as ruby; any other is the
+  /// reading data's judgement, which newer data may change.
+  final bool isFromBook;
+
   @override
-  List<Object?> get props => <Object?>[start, length, reading];
+  List<Object?> get props => <Object?>[start, length, reading, isFromBook];
 }

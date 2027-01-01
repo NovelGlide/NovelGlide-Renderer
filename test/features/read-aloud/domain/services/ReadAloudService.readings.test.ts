@@ -77,8 +77,8 @@ describe('ReadAloudService: sentences with readings', () => {
         expect(readingAid.asks).toEqual([
             ['夜だ。', []],
             ['宇宙へ往く。', [
-                new ReadingAidReadingEntity(0, 2, 'そら'),
-                new ReadingAidReadingEntity(3, 1, 'ゆ'),
+                new ReadingAidReadingEntity(0, 2, 'そら', true),
+                new ReadingAidReadingEntity(3, 1, 'ゆ', true),
             ]],
         ]);
     });
@@ -86,7 +86,7 @@ describe('ReadAloudService: sentences with readings', () => {
     it('hands over no ruby whose base the cleaned text lacks', async () => {
         await askAsync('<p>こ<ruby>\ue000<rt>そら</rt></ruby>へ<ruby>往<rt>ゆ</rt></ruby>く。</p>', { withReadings: true });
 
-        expect(readingAid.asks).toEqual([['こへ往く。', [new ReadingAidReadingEntity(2, 1, 'ゆ')]]]);
+        expect(readingAid.asks).toEqual([['こへ往く。', [new ReadingAidReadingEntity(2, 1, 'ゆ', true)]]]);
     });
 
     it('sends the readings it was told in place of the ruby', async () => {
@@ -95,8 +95,8 @@ describe('ReadAloudService: sentences with readings', () => {
         expect(route).toBe('readAloudSentences');
         expect(reply).toMatchObject({ requestId: 'r', isSectionStart: true, isSectionEnd: true });
         expect(reply.sentences.map((sentence: any) => [sentence.text, sentence.readings])).toEqual([
-            ['夜だ。', [{ start: 0, length: 1, reading: 'told3' }]],
-            ['宇宙へ往く。', [{ start: 0, length: 1, reading: 'told6' }]],
+            ['夜だ。', [{ start: 0, length: 1, reading: 'told3', isFromBook: false }]],
+            ['宇宙へ往く。', [{ start: 0, length: 1, reading: 'told6', isFromBook: false }]],
         ]);
     });
 

@@ -63,7 +63,7 @@ export class ReadingAidJaSpokenReadingFinder {
     ): ReadingAidReadingEntity[] {
         return rubies
             .map(({ start, length, reading }) => new ReadingAidReadingEntity(
-                start, length, reading.replace(/[\s・]/g, ''),
+                start, length, reading.replace(/[\s・]/g, ''), true,
             ))
             .filter(({ reading }) => this._isSpokenKana(reading));
     }
@@ -93,6 +93,7 @@ export class ReadingAidJaSpokenReadingFinder {
                     last.start,
                     last.length + reading.length,
                     `${last.reading}${reading.reading}`,
+                    true,
                 );
             } else {
                 joined.push(reading);

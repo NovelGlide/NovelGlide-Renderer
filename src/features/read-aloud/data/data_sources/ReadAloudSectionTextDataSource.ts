@@ -378,6 +378,7 @@ export class ReadAloudSectionTextDataSource {
                 this._cleanText(text.slice(span.startOffset, startOffset)).length,
                 this._cleanText(text.slice(startOffset, endOffset)).length,
                 reading,
+                true,
             ))
             .filter(({ length }) => length > 0);
     }

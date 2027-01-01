@@ -64,9 +64,30 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
     });
 
     it('takes the book\'s own reading before the table\'s', () => {
-        expect(tell('他請了假。', [3, 1, 'ㄐㄧㄚˇ'])).toEqual([]);
         expect(tell('今天好。', [2, 1, 'ㄏㄠˋ'])).toEqual(['好hao4']);
         expect(tell('今天好。', [2, 1, 'hào'])).toEqual(['好hao4']);
+    });
+
+    it('tells a usual reading the book prints where the table reads another', () => {
+        expect(tell('他請了假。', [3, 1, 'ㄐㄧㄚˇ'])).toEqual(['假jia3']);
+        expect(tell('一個。', [1, 1, 'ㄍㄜˋ'])).toEqual(['個ge4']);
+        // The table reads it so too.
+        expect(tell('今天好。', [2, 1, 'ㄏㄠˇ'])).toEqual([]);
+        // The table has no reading there to tell it from.
+        expect(tell('懸崖。', [1, 1, 'ㄧㄞˊ'])).toEqual([]);
+    });
+
+    it('marks the readings the book prints, and no other', () => {
+        const readings = finder.findSpokenReadings(
+            '好長，請了假。',
+            [new ReadingAidReadingEntity(0, 2, 'ㄏㄠˋ ㄓㄤˇ')],
+        );
+
+        expect(readings).toEqual([
+            new ReadingAidReadingEntity(0, 1, 'hao4', true),
+            new ReadingAidReadingEntity(1, 1, 'zhang3', true),
+            new ReadingAidReadingEntity(5, 1, 'jia4'),
+        ]);
     });
 
     it('splits a reading over several characters', () => {
