@@ -3,7 +3,11 @@ import * as fs from 'fs';
 import { ReadingAidNumberedPinyinSpeller } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidNumberedPinyinSpeller';
 import { resolveRepoPath } from '../../../../../support/RepoPath';
 
-const speller = new ReadingAidNumberedPinyinSpeller();
+let speller: ReadingAidNumberedPinyinSpeller;
+
+beforeEach(() => {
+    speller = new ReadingAidNumberedPinyinSpeller();
+});
 
 describe('ReadingAidNumberedPinyinSpeller.spell', () => {
     it.each([

@@ -3,15 +3,6 @@ import type { ReadingAidNumberedPinyinSpeller } from './ReadingAidNumberedPinyin
 import type { ReadingAidZhReadingFinder } from './ReadingAidZhReadingFinder';
 
 /**
- * 一 and 不 as the text around them changes their tone. The voice makes that
- * change by itself, and a book that prints it tells it nothing new.
- */
-const SANDHI_SYLLABLES: ReadonlyMap<string, readonly string[]> = new Map([
-    ['一', ['yi2', 'yi4']],
-    ['不', ['bu2']],
-]);
-
-/**
  * What a voice must be told of a 繁體 sentence: its characters read otherwise
  * than they are by themselves, each as numbered pinyin. The book's own ruby
  * comes first; the rest is the page's 注音 judgement, from the same table. A
@@ -84,10 +75,15 @@ export class ReadingAidZhSpokenReadingFinder {
         return readings;
     }
 
+    /**
+     * Whether a voice must be told [reading]. It changes the tone of 一 and 不
+     * by the text around them itself, so a book that prints that tells it
+     * nothing new.
+     */
     private _isUnusual(text: string, { start, length, reading }: ReadingAidReadingEntity): boolean {
         const char = text.slice(start, start + length);
         return !reading.endsWith('5')
-            && !(SANDHI_SYLLABLES.get(char)?.includes(reading) ?? false)
+            && !['一yi2', '一yi4', '不bu2'].includes(`${char}${reading}`)
             && !this._findTableReadings(char).some((own) => own.reading === reading);
     }
 }

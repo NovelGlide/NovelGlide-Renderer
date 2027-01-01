@@ -66,6 +66,19 @@ describe('ReadingAidService.findSpokenReadingsAsync', () => {
         expect(dictionaries.fetchedPaths).toEqual([]);
     });
 
+    it('tells nothing of an English book, though the file is loaded', async () => {
+        const reader = new FakeLanguageReaderRepository('zh-TW');
+        const service = buildReadingAidService(
+            reader as never,
+            new FakeFlutterChannelDataSource(),
+            buildBookTextDocumentRepository(),
+        );
+        await service.findSpokenReadingsAsync('請假', []);
+        Object.assign(reader, { view: new FakeLanguageReaderRepository('en').view });
+
+        expect(await service.findSpokenReadingsAsync('請假', [])).toEqual([]);
+    });
+
     it.each(['zh-TW', 'ja'])('tells nothing of a book in %s while the host has no file', async (language) => {
         const hostWithoutFiles = new ReadingAidHostRepositoryImpl(new FakeFlutterChannelDataSource());
 

@@ -4,31 +4,8 @@ import { ReadingAidTokenPlaceEntity } from '../../entities/ReadingAidTokenPlaceE
 import type { ReadingAidFuriganaAligner } from './ReadingAidFuriganaAligner';
 import type { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
 
-/** Kana a voice takes as a reading: no middle dot, no space. */
-const SPOKEN_KANA = /^[\u3041-\u3096\u309D\u309E\u30A1-\u30FA\u30FC-\u30FE]+$/;
-
-/**
- * Kana with a sound of its own. A reading has some: a run of repeat marks or
- * long-vowel marks alone is the emphasis dots a book prints as ruby.
- */
-const SOUNDED_KANA = /[\u3041-\u3096\u30A1-\u30FA]/;
-
-/** What a printed reading may hold between its kana. */
-const KANA_SEPARATORS = /[\s・]/g;
-
 /** Ruby longer than this explains the text; it isn't how a word is read. */
 const MAX_READING_LENGTH = 100;
-
-/** Marks read as kanji, outside the block {@link READING_AID_HAN_PATTERN} names. */
-const KANJI_MARKS = '々〆ヶヵ';
-
-/**
- * Kana that two spellings of one reading differ in: ぢ and づ sound as じ and
- * ず, and many books print ruby without small kana (しようねん for 少年).
- */
-const SAME_KANA: ReadonlyMap<string, string> = new Map([
-    ['ぢ', 'じ'], ['づ', 'ず'], ['っ', 'つ'], ['ゃ', 'や'], ['ゅ', 'ゆ'], ['ょ', 'よ'],
-]);
 
 /** Any kana, where the book gives a kanji of the word no reading. */
 const ANY_KANA = '.+';
@@ -86,9 +63,19 @@ export class ReadingAidJaSpokenReadingFinder {
     ): ReadingAidReadingEntity[] {
         return rubies
             .map(({ start, length, reading }) => new ReadingAidReadingEntity(
-                start, length, reading.replace(KANA_SEPARATORS, ''),
+                start, length, reading.replace(/[\s・]/g, ''),
             ))
-            .filter(({ reading }) => SPOKEN_KANA.test(reading) && SOUNDED_KANA.test(reading));
+            .filter(({ reading }) => this._isSpokenKana(reading));
+    }
+
+    /**
+     * Whether [reading] is kana alone, some of it with a sound of its own: a run
+     * of repeat marks or long-vowel marks is the emphasis dots a book prints
+     * as ruby.
+     */
+    private _isSpokenKana(reading: string): boolean {
+        return /^[\u3041-\u3096\u309D\u309E\u30A1-\u30FA\u30FC-\u30FE]+$/.test(reading)
+            && /[\u3041-\u3096\u30A1-\u30FA]/.test(reading);
     }
 
     /** [readings], in order, those side by side in one of [tokens] joined. */
@@ -129,11 +116,10 @@ export class ReadingAidJaSpokenReadingFinder {
         }
         let read = '';
         for (const { token } of covering) {
-            const hasReading = token.reading !== null && token.reading !== '*';
-            if (!hasReading && Array.from(token.surfaceForm).some((char) => this._isKanji(char))) {
-                return false;
-            }
-            read += hasReading ? token.reading : token.surfaceForm;
+            // A word kuromoji does not know stands for itself: no kana over its
+            // kanji is like it.
+            const isKnown = token.reading !== null && token.reading !== '*';
+            read += isKnown ? token.reading : token.surfaceForm;
         }
         const pattern = this._buildPattern(
             text,
@@ -141,7 +127,7 @@ export class ReadingAidJaSpokenReadingFinder {
             Math.min(covering[0].start, reading.start),
             Math.max(covering[covering.length - 1].end, reading.start + reading.length),
         );
-        return new RegExp(`^${pattern}$`, 'u').test(this._foldKana(read));
+        return new RegExp(`^${pattern}$`).test(this._foldKana(read));
     }
 
     /**
@@ -175,14 +161,17 @@ export class ReadingAidJaSpokenReadingFinder {
         return pattern;
     }
 
+    /** Whether [char] is kanji, or a mark read as one outside the block the pattern names. */
     private _isKanji(char: string): boolean {
-        return READING_AID_HAN_PATTERN.test(char) || KANJI_MARKS.includes(char);
+        return READING_AID_HAN_PATTERN.test(char) || '々〆ヶヵ'.includes(char);
     }
 
-    /** [kana] in hiragana, spelled one way for each sound. */
+    /**
+     * [kana] in hiragana, spelled one way for each sound: ぢ and づ sound as じ
+     * and ず, and many books print ruby without small kana (しようねん for 少年).
+     */
     private _foldKana(kana: string): string {
-        return Array.from(this._readingAidFuriganaAligner.convertKatakanaToHiragana(kana))
-            .map((char) => SAME_KANA.get(char) ?? char)
-            .join('');
+        return this._readingAidFuriganaAligner.convertKatakanaToHiragana(kana)
+            .replace(/[ぢづっゃゅょ]/g, (char) => 'じずつやゆよ'['ぢづっゃゅょ'.indexOf(char)]);
     }
 }

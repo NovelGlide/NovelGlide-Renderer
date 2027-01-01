@@ -608,18 +608,14 @@ export class BookTextBlockDataSource {
         const rubies: BookTextRubyEntity[] = [];
         let from = start;
         while (from < end) {
-            const { node } = positions[from];
-            const pair = this._findRubyPair(node);
-            const baseNodes = pair?.base ?? [node];
+            const pair = this._findRubyPair(positions[from].node);
             let to = from + 1;
-            while (to < end && this._isUnderAny(baseNodes, positions[to].node)) {
+            while (pair !== null && to < end && this._isUnderAny(pair.base, positions[to].node)) {
                 to += 1;
             }
-            if (pair !== null && this._isSameText(
-                text.slice(from, to),
-                baseNodes.map((each) => each.textContent).join(''),
-            )) {
-                const base = text.slice(from, to);
+            const base = text.slice(from, to);
+            if (pair !== null
+                && this._isSameText(base, pair.base.map((each) => each.textContent).join(''))) {
                 rubies.push(new BookTextRubyEntity(
                     from + base.length - base.trimStart().length,
                     from + base.trimEnd().length,
@@ -636,12 +632,12 @@ export class BookTextBlockDataSource {
     }
 
     private _isSameText(one: string, other: string): boolean {
-        return one.replace(/\s+/g, '') === other.replace(/\s+/g, '');
+        return one.replace(/\s/g, '') === other.replace(/\s/g, '');
     }
 
     /** The part of the innermost `ruby` around [node] whose base holds it; null when none does. */
     private _findRubyPair(node: Text): BookTextRubyPairEntity | null {
-        const ruby = node.parentElement?.closest('ruby') ?? null;
+        const ruby = (node.parentElement as Element).closest('ruby');
         return ruby === null
             ? null
             : this._listRubyPairs(ruby)
@@ -658,31 +654,32 @@ export class BookTextBlockDataSource {
     private _listRubyPairs(ruby: Element): BookTextRubyPairEntity[] {
         const pairs: BookTextRubyPairEntity[] = [];
         let bases: Node[][] = [];
-        let readings: string[] = [];
+        // Null until the bases so far have a reading after them.
+        let readings: string[] | null = null;
         for (const child of Array.from(ruby.childNodes)) {
             const tag = child.nodeType === Node.ELEMENT_NODE
                 ? (child as Element).localName.toLowerCase()
-                : '';
-            if (tag === 'rt' || (tag === 'rtc' && readings.length === 0)) {
-                readings.push(...this._listRubyReadings(child as Element));
+                : child.nodeName;
+            if (tag === 'rt' || (tag === 'rtc' && readings === null)) {
+                readings = [...(readings ?? []), ...this._listRubyReadings(child as Element)];
             } else if (child.nodeType !== Node.COMMENT_NODE
-                && !RUBY_READING_TAGS.has(tag) && child.textContent?.trim()) {
-                if (readings.length > 0) {
+                && !RUBY_READING_TAGS.has(tag) && (child.textContent as string).trim()) {
+                if (readings !== null) {
                     pairs.push(...this._pairRuby(bases, readings));
                     bases = [];
-                    readings = [];
+                    readings = null;
                 }
                 this._addRubyBase(bases, child, tag);
             }
         }
-        return [...pairs, ...this._pairRuby(bases, readings)];
+        return [...pairs, ...this._pairRuby(bases, readings ?? [])];
     }
 
     /** The readings [element] holds: each `rt` of an `rtc`, or its own text. */
     private _listRubyReadings(element: Element): string[] {
         const inner = Array.from(element.querySelectorAll('rt'));
         return (inner.length === 0 ? [element] : inner)
-            .map((reading) => reading.textContent ?? '');
+            .map((reading) => reading.textContent as string);
     }
 
     /**
@@ -701,13 +698,13 @@ export class BookTextBlockDataSource {
         bases: readonly Node[][],
         readings: readonly string[],
     ): BookTextRubyPairEntity[] {
-        if (readings.length === bases.length) {
-            return bases.map((base, index) => new BookTextRubyPairEntity(base, readings[index]));
+        if (readings.length > bases.length) {
+            return [new BookTextRubyPairEntity(bases.flat(), readings.join(' '))];
         }
         // Fewer readings than bases: nothing tells which base is without one.
         return readings.length < bases.length
             ? []
-            : [new BookTextRubyPairEntity(bases.flat(), readings.join(' '))];
+            : bases.map((base, index) => new BookTextRubyPairEntity(base, readings[index]));
     }
 
     /**

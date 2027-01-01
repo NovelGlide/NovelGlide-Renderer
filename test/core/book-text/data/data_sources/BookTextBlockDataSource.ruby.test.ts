@@ -37,6 +37,7 @@ describe('BookTextBlockDataSource.listRubies', () => {
         ['a ruby without a reading', '<ruby>宇宙</ruby>だ', []],
         ['fewer readings than bases', '<ruby><rb>思</rb><rb>う</rb><rt>おも</rt></ruby>', []],
         ['white space in the base', '董事<ruby>\n 長\n <rt>ㄓㄤˇ</rt></ruby>說', ['3:長=ㄓㄤˇ']],
+        ['white space before the base alone', '董事<ruby> 長<rt>ㄓㄤˇ</rt></ruby>說', ['3:長=ㄓㄤˇ']],
         ['a comment in the base', '<ruby><!-- c -->宇宙<rt>そら</rt></ruby>', ['0:宇宙=そら']],
         ['two rubies side by side', '<ruby>東<rt>とう</rt></ruby><ruby>京<rt>きょう</rt></ruby>', ['0:東=とう', '1:京=きょう']],
     ])('%s', (_, html, rubies) => {

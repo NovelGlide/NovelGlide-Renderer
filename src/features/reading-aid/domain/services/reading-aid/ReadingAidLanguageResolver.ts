@@ -108,11 +108,11 @@ export class ReadingAidLanguageResolver {
      * too, never the reader's own choice for the reading aid.
      */
     resolveSpokenNotation(): ReadingAidNotationEnum | null {
-        const tag = this._readBookLanguageTag()?.replace(/_/g, '-') ?? '';
-        if (/^ja(?:-|$)/.test(tag)) {
+        const tag = this._readBookLanguageTag()?.replace(/_/g, '-');
+        if (tag?.match(/^ja(?:-|$)/)) {
             return ReadingAidNotationEnum.Furigana;
         }
-        return /^zh-/.test(tag)
+        return tag?.startsWith('zh-')
             && this._detectScriptOfLanguageTag(tag) === ReadingAidBookScriptEnum.Hant
             ? ReadingAidNotationEnum.Zhuyin
             : null;

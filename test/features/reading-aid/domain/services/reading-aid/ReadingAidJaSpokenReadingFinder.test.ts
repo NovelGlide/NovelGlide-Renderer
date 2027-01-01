@@ -15,7 +15,7 @@ import { loadFinderAsync } from '../../../../../support/ReadingFinderFixtures';
 
 /**
  * What a voice is told of the sentence whose words are [words], each
- * `surface/reading` as kuromoji gives it, under [rubies].
+ * `surface/reading` as kuromoji gives it (`surface/` for no reading), under [rubies].
  */
 function tellAsync(words: string, ...rubies: [number, number, string][]): Promise<string[]> {
     return tellInAsync(words.replace(/\/[^ ]*|( )/g, ''), words, ...rubies);
@@ -29,7 +29,7 @@ async function tellInAsync(
 ): Promise<string[]> {
     const tokens = words.split(' ').filter((word) => word !== '').map((word) => {
         const [surface, reading = '*'] = word.split('/');
-        return new ReadingAidKuromojiTokenEntity(surface, surface, reading);
+        return new ReadingAidKuromojiTokenEntity(surface, surface, reading === '' ? null : reading);
     });
     new FakeReadingDictionaries().serveKuromoji(() => tokens);
     const furiganaFinder = buildReadingAidFuriganaFinder();
@@ -55,12 +55,41 @@ describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {
         ['ruby without small kana', '少年/ショウネン', [[0, 2, 'しようねん']]],
         ['づ for ず', '続く/ツヅク', [[0, 1, 'つず']]],
         ['a middle dot between its kana', '東京/トウキョウ', [[0, 2, 'とう・きょう']]],
+        ['one over the end of a word', 'お金/オカネ', [[1, 1, 'かね']]],
+        ['one over the last of several kanji in a word', '取り扱い方/トリアツカイカタ', [[4, 1, 'かた']]],
+        ['one in a word with a repeat mark', '人々/ヒトビト', [[0, 1, 'ひと']]],
+        ['one between words kuromoji does not know', '麤/* 宇宙/ウチュウ 皮/*', [[1, 2, 'うちゅう']]],
+        ['one next to ruby that goes on into another word', '食べ物/タベモノ 屋/ヤ', [[0, 1, 'た'], [2, 2, 'ものや']]],
+        ['kana over an unknown word in kana', 'ソラ/*', [[0, 2, 'そら']]],
+        ['kana over a word in kana that has no reading', 'ソラ/', [[0, 2, 'そら']]],
+        ['ぢ for じ', '鼻血/ハナジ', [[0, 2, 'はなぢ']]],
+        ['full-size つ for っ', '切手/キッテ', [[0, 2, 'きつて']]],
+        ['full-size や for ゃ', '客/キャク', [[0, 1, 'きやく']]],
+        ['full-size ゆ for ゅ', '主/シュ', [[0, 1, 'しゆ']]],
+        ['one between kana that does not sound as it is written', 'へ/エ 宇宙/ウチュウ は/ワ', [[1, 2, 'うちゅう']]],
+        ['one in a word with a plus sign', 'a+宙/a+ソラ', [[2, 1, 'そら']]],
     ])('tells nothing of %s', async (_, words, rubies) => {
         expect(await tellAsync(words, ...rubies)).toEqual([]);
     });
 
     it('tells a reading over a word kuromoji does not know', async () => {
         expect(await tellAsync('麤皮/* だ/ダ', [0, 2, 'あらかわ'])).toEqual(['0:麤皮=あらかわ']);
+    });
+
+    it('tells a reading that only leaves out kana the word is written with', async () => {
+        expect(await tellAsync('入り/ハイリ', [0, 1, 'は'])).toEqual(['0:入=は']);
+    });
+
+    it('tells a reading without the dots or spaces printed between its kana', async () => {
+        expect(await tellAsync('宇宙/ウチュウ', [0, 2, 'そ・ ら'])).toEqual(['0:宇宙=そら']);
+    });
+
+    it('joins ruby over the parts of one word of several', async () => {
+        expect(await tellAsync('この/コノ 宇宙/ウチュウ', [2, 1, 'そ'], [3, 1, 'ら'])).toEqual(['2:宇宙=そら']);
+    });
+
+    it('keeps apart ruby with kana of the word between', async () => {
+        expect(await tellAsync('食べ物/タベモノ', [0, 1, 'く'], [2, 1, 'もの'])).toEqual(['0:食=く', '2:物=もの']);
     });
 
     it('joins ruby over the parts of one word, and keeps that of two words apart', async () => {
@@ -70,7 +99,7 @@ describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {
     });
 
     it('leaves out ruby that is not kana', async () => {
-        for (const ruby of ['﹅﹅', '・・', 'ヽ', 'ヽヽ', 'ゝ', 'ーー', 'space', '宇宙', '', 'そらA']) {
+        for (const ruby of ['﹅﹅', '・・', 'ヽ', 'ヽヽ', 'ゝ', 'ーー', 'space', '宇宙', '', 'そらA', 'Aそら']) {
             expect(await tellAsync('宇宙/ウチュウ', [0, 2, ruby])).toEqual([]);
         }
     });
@@ -86,12 +115,15 @@ describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {
 
         expect(await tellInAsync(text, words, [5, 1, 'と'], [6, 2, 'そら'])).toEqual(['5:と=と', '6:宇宙=そら']);
         expect(await tellInAsync(text, words, [6, 2, 'うちゅう'])).toEqual([]);
+        // A word that isn't in the text at all.
+        expect(await tellInAsync('宇宙', '海原/ウナバラ 宇宙/ウチュウ', [0, 2, 'うちゅう'])).toEqual([]);
         // Ruby that reaches past the last word kuromoji gives.
         expect(await tellInAsync('宇宙船', '宇宙/ウチュウ', [0, 3, 'ふね'])).toEqual(['0:宇宙船=ふね']);
     });
 
     it('takes punctuation in a word as text', async () => {
         expect(await tellAsync('宇(宙)/ウ(チュウ)', [0, 1, 'う'])).toEqual([]);
+        expect(await tellAsync('そ.ら/*', [0, 1, 'そ'])).toEqual([]);
     });
 
     it('tells nothing before the dictionary is loaded', () => {

@@ -329,6 +329,7 @@ describe('ReadingAidLanguageResolver.resolveSpokenNotation', () => {
         ['zh-CN', null],
         ['en-MO', null],
         ['jav', null],
+        ['aja', null],
         [undefined, null],
     ])('a book in %s is told of in %s', (language, notation) => {
         const resolver = new ReadingAidLanguageResolver(makeFoliateReaderRepositoryWithLanguage(language) as never);
