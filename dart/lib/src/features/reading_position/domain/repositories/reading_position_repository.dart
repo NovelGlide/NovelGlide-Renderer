@@ -9,8 +9,9 @@ abstract class ReadingPositionRepository {
   Stream<bool> get onSetWritingMode;
 
   /// Emits the CFI of the page in view once a navigation is over: a page turn,
-  /// a voice's follow, a tapped link's jump, a `PageNavigationRepository.goTo`
-  /// or the opening of a book. One that failed emits too, with the page then in
+  /// a voice's follow, a tapped link's jump, a `PageNavigationRepository.goTo`,
+  /// the opening of a book, or a scroll of the browser's own to text a screen
+  /// reader moved to. One that failed emits too, with the page then in
   /// view; `PageNavigationRepository.onNavigationFailed` also tells of a failed
   /// `goTo` or link, or a book opened at a lost place. A book that fails to
   /// open emits none. The WebView may not have drawn the page yet; a picture of

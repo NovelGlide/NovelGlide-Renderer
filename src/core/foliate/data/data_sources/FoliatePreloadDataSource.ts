@@ -22,8 +22,8 @@ const VERTICAL_COLUMN_RULE = '#top.vertical { --_max-column-count: 1 !important;
 
 /**
  * Owns the sibling `<foliate-view>` instances under `#app`: `active` (in
- * viewport), `prev` and `next` (off-screen left and right, preloading the
- * sections beside it), up to two voice slots (off-screen, the section a
+ * viewport), `prev` and `next` (off-screen, preloading the sections before
+ * and after it), up to two voice slots (off-screen, the section a
  * read-aloud voice reads and the one after it, while none of the other
  * three holds it), at most one temporary view laid out for a read and at most
  * one preloaded page slot (off-screen, a second layout of the section in viewport). It
@@ -762,6 +762,7 @@ export class FoliatePreloadDataSource {
         const oldActive = this._activeSlot;
         const newIndex = newActive.sectionIndex;
         const isTurnBack = newActive === this._prevSlot;
+        const hadFocus = this._listDocuments(oldActive.view).some((doc) => doc.hasFocus());
         const swappedOut = new FoliatePreloadSlotEntity(
             oldActive.view,
             FoliateSlotStateEnum.Ready,
@@ -774,10 +775,10 @@ export class FoliatePreloadDataSource {
         const candidates = [...leaving, ...voiceSlots];
 
         // Atomic CSS-transform swap via data-slot flip. The CSS rules in
-        // sass/main.sass map data-slot to translate(±100%) / none, so
+        // sass/main.sass map data-slot to translateX(-100%) / none, so
         // assigning attributes in one job commits every transform change
         // in the same style recalc / paint cycle.
-        newActive.view.setAttribute('data-slot', FoliateSlotRoleEnum.Active);
+        this._assignRole(newActive.view, FoliateSlotRoleEnum.Active);
         this._activeSlot = new FoliatePreloadSlotEntity(
             newActive.view,
             FoliateSlotStateEnum.Active,
@@ -803,6 +804,10 @@ export class FoliatePreloadDataSource {
             }
         }
 
+        // As foliate does when it shows another section itself: the focus left
+        // in the view swapped out would take the Tab key through its links.
+        if (hadFocus) this._listDocuments(newActive.view)[0]?.defaultView?.focus();
+
         // Promote the new active: replay a synthetic `load` for each of its
         // documents (so FoliateReaderRepositoryImpl's active-filtered listeners fire) and
         // its position as a `relocate`, which delivers the setState. The new
@@ -825,6 +830,10 @@ export class FoliatePreloadDataSource {
         }
     }
 
+    private _listDocuments(view: View): Document[] {
+        return view.renderer.getContents().map(({ doc }) => doc);
+    }
+
     private _findReadySlot(
         candidates: FoliatePreloadSlotEntity[],
         index: number | null,
@@ -839,7 +848,7 @@ export class FoliatePreloadDataSource {
         role: FoliateSlotRoleEnum.Prev | FoliateSlotRoleEnum.Next,
     ): FoliatePreloadSlotEntity {
         if (slot === null) return this._createSlot(role);
-        slot.view.setAttribute('data-slot', role);
+        this._assignRole(slot.view, role);
         return slot;
     }
 
@@ -1300,7 +1309,7 @@ export class FoliatePreloadDataSource {
      */
     private _releaseSlot(slot: FoliatePreloadSlotEntity): void {
         if (slot.state === FoliateSlotStateEnum.Ready && this._isVoiceSection(slot.sectionIndex)) {
-            slot.view.setAttribute('data-slot', FoliateSlotRoleEnum.Voice);
+            this._assignRole(slot.view, FoliateSlotRoleEnum.Voice);
             this._voiceSlots.push(slot);
         } else {
             this._disposeSlotView(slot);
@@ -1344,7 +1353,7 @@ export class FoliatePreloadDataSource {
 
     private _createSlot(role: FoliateSlotRoleEnum): FoliatePreloadSlotEntity {
         const view = document.createElement('foliate-view') as View;
-        view.setAttribute('data-slot', role);
+        this._assignRole(view, role);
         this._container.appendChild(view as Node);
         for (const onSlotCreated of this._slotCreatedListeners) {
             onSlotCreated(view);
@@ -1357,6 +1366,16 @@ export class FoliatePreloadDataSource {
             null,
             null,
         );
+    }
+
+    /**
+     * Gives [view] its [role]: where it stands, and whether it is `inert`. Only
+     * the view in viewport is not: the text of any other is nothing the reader
+     * can see, so no screen reader or Tab key may land on it (gotcha #56).
+     */
+    private _assignRole(view: View, role: FoliateSlotRoleEnum): void {
+        view.setAttribute('data-slot', role);
+        view.toggleAttribute('inert', role !== FoliateSlotRoleEnum.Active);
     }
 
     /**

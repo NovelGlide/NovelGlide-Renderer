@@ -2,6 +2,7 @@ import type { EpubBook, EpubEntryDataDetail } from '@foliate/epub.js';
 import type { View, RelocateDetail, LoadDetail } from '@foliate/view.js';
 
 import type { FoliateFixedLayoutDataSource } from '../data_sources/FoliateFixedLayoutDataSource';
+import type { FoliateMisplacedTextDataSource } from '../data_sources/FoliateMisplacedTextDataSource';
 import type { FoliateStaleColumnizeDataSource } from '../data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateCfiRangeEntity } from '../../domain/entities/FoliateCfiRangeEntity';
 import { FoliateContainerSizeEntity } from '../../domain/entities/FoliateContainerSizeEntity';
@@ -128,6 +129,20 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /** `_onLink` bound once: adding the same function again is a no-op. */
     private readonly _onLinkEvent: EventListener = this._onLink.bind(this);
+
+    /** `_onScroll` bound once, for the same reason. */
+    private readonly _onScrollEvent: EventListener = this._onScroll.bind(this);
+
+    /** The scroll offset the page in view last landed at (the paginator's `start`). */
+    private _landedStart: number = 0;
+    /**
+     * The last two texts the browser misplaced, the last first, until the page
+     * moves otherwise. Every landing sets it, and it is read only after one.
+     */
+    private _misplacedTexts!: Text[];
+
+    /** Whether a move after a scroll of the browser's waits for its turn. */
+    private _isFollowingScroll: boolean = false;
 
     /**
      * How many pages the spread of a fixed-layout book in view lays out (1 or
@@ -263,6 +278,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         private readonly _foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource,
         private readonly _foliateSectionHrefDataSource: FoliateSectionHrefDataSource,
         private readonly _foliatePictureLimitDataSource: FoliatePictureLimitDataSource,
+        private readonly _foliateMisplacedTextDataSource: FoliateMisplacedTextDataSource,
     ) {
         // The text of these stylesheets never changes, so it is handed over
         // once; views opened later get it from the preload data source's cache.
@@ -675,6 +691,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (e.currentTarget !== this._foliatePreloadDataSource.activeView) return;
         const { detail } = e as CustomEvent<RelocateDetail>;
         const position = this._syncPosition(detail);
+        this._landedStart = this.view.renderer.start;
+        this._misplacedTexts = [];
         if (!this.isFixedLayout && this._hasPageArea) {
             this._shownRange = detail.range;
         }
@@ -774,6 +792,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         // After the listener's, so a link it took is already
         // defaultPrevented here. The same function added again is a no-op.
         this.view.addEventListener('link', this._onLinkEvent);
+        this.view.renderer.addEventListener('scroll', this._onScrollEvent);
 
         // Re-point the container observer at the newly active view. This runs
         // on every chapter swap too (the coordinator replays a synthetic
@@ -1071,14 +1090,102 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     private _onScrollLockScroll(): void {
-        if (!this._scrollLockContainer || !this._currentContentDoc) {
-            return;
-        }
-        const sel = this._currentContentDoc.getSelection();
-        if (sel?.type === 'Range') {
+        if (this._scrollLockContainer && this._isTextSelected) {
             this._scrollLockContainer.scrollLeft = this._lockedLeft;
             this._scrollLockContainer.scrollTop = this._lockedTop;
         }
+    }
+
+    private get _isTextSelected(): boolean {
+        return this._currentContentDoc?.getSelection()?.type === 'Range';
+    }
+
+    /**
+     * Whether the browser itself scrolled to another page (gotcha #57): the
+     * paginator stands elsewhere than where foliate, which reports each landing
+     * before the scroll event comes, last landed. The blank page 0 is none the
+     * browser scrolls to: the paginator falls back to it when its container
+     * loses its size, or its section goes to make room for another. A
+     * container with no size shows no page, whatever its offset says, and a
+     * fixed-layout file has none.
+     */
+    private get _hasBrowserScrolled(): boolean {
+        const { page, start } = this.view.renderer;
+        return this._hasPageArea && page >= 1 && start !== this._landedStart;
+    }
+
+    /**
+     * Has the page follow a scroll of the browser's own. One under a selection
+     * is the scroll lock's to undo.
+     */
+    private _onScroll(): void {
+        if (this._isFollowingScroll
+            || !this._hasBrowserScrolled
+            || this._isTextSelected) {
+            return;
+        }
+        this._isFollowingScroll = true;
+        this._movePageAsync(FoliatePageMoveKindEnum.FollowScroll, null).catch((err: unknown) => {
+            console.error('[FollowScroll] failed:', err);
+        });
+    }
+
+    /**
+     * Lands on the page the browser scrolled to. Called under the page-move
+     * lock.
+     */
+    private async _followScrollAsync(): Promise<void> {
+        this._isFollowingScroll = false;
+        // A move that ran first may have landed the page already.
+        if (!this._hasBrowserScrolled) {
+            return;
+        }
+        const { renderer } = this.view;
+        const textPages = Math.max(renderer.pages - 2, 1);
+        const misplacedText = this._findMisplacedText();
+        const misplacedTexts = misplacedText
+            ? [misplacedText, ...this._misplacedTexts.slice(0, 1)]
+            : [];
+        const page = Math.min(this._findScrolledPage(misplacedText), textPages);
+        // As a selection's move, which leaves the caret alone for a fraction:
+        // moving it could take the screen reader along.
+        await renderer.scrollToAnchor((page - 1) / Math.max(textPages - 1, 1), true);
+        // The text in view, not the fraction, is what a re-layout returns to.
+        renderer.snap(0, 0);
+        // The landing itself cleared them.
+        this._misplacedTexts = misplacedTexts;
+    }
+
+    /**
+     * The page of what the browser scrolled to. It centers that, so it is the
+     * page most in view, unless it meant [misplacedText] (gotcha #59): then it
+     * is the page that text starts on.
+     */
+    private _findScrolledPage(misplacedText: Text | null): number {
+        const { page, size, sideProp } = this.view.renderer;
+        if (!misplacedText) {
+            return page;
+        }
+        const textStart = this._foliateMisplacedTextDataSource.findStart(misplacedText, sideProp === 'height');
+        return Math.floor((textStart + 1) / size) + 1;
+    }
+
+    /** The text the browser meant, when it scrolled to the wrong place for one. */
+    private _findMisplacedText(): Text | null {
+        const { renderer } = this.view;
+        const { size, sideProp } = renderer;
+        if (!this._shownRange || renderer.getAttribute('dir') === 'rtl') {
+            return null;
+        }
+        // The blank page 0 stands before the document.
+        return this._foliateMisplacedTextDataSource.findText(
+            this._shownRange.startContainer,
+            this._misplacedTexts,
+            renderer.start - size / 2,
+            this._landedStart - size,
+            this._landedStart,
+            sideProp === 'height',
+        );
     }
 
     /**
@@ -1573,10 +1680,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
 
     /**
      * Moves the page the way [kind] says, once every move asked for before it
-     * has landed: turns it, or goes to [destination], which is null for a
-     * turn. A turn or a voice's follow counts as {@link isPageMoving} from
-     * when it is asked for until it lands. Resolves to whether [destination]
-     * could be reached, and for a turn to true.
+     * has landed: turns it, follows the browser's scroll, or goes to
+     * [destination], which is null for the first two. All but a jump and the
+     * opening count as {@link isPageMoving} from when they are asked for until
+     * they land. Resolves to whether [destination] could be reached, and to
+     * true where there is none.
      *
      * The listener is told here, and nowhere else, once the move is over. A
      * failed one is told too, or a host holding something back for the landing
@@ -1588,7 +1696,9 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         destination: FoliateGoToTargetEntity | string | null,
     ): Promise<boolean> {
         const isOpening = kind === FoliatePageMoveKindEnum.Opening;
-        const isPending = kind === FoliatePageMoveKindEnum.FollowVoice || this._isTurn(kind);
+        const isPending = kind === FoliatePageMoveKindEnum.FollowVoice
+            || kind === FoliatePageMoveKindEnum.FollowScroll
+            || this._isTurn(kind);
         if (isPending) {
             this._pendingTurnCount++;
         }
@@ -1605,6 +1715,8 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
                 if (kind === FoliatePageMoveKindEnum.TurnBackward && shownIndex !== leftIndex) {
                     this._endAnchoredSectionIndex = shownIndex;
                 }
+            } else if (kind === FoliatePageMoveKindEnum.FollowScroll) {
+                await this._followScrollAsync();
             } else {
                 hasReached = await this._reachDestinationAsync(kind, destination);
                 if (hasReached && !this._hasPageArea) {
@@ -1781,10 +1893,11 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
     }
 
     /**
-     * Whether a page turn or a voice's follow asked for through this bridge has
-     * not landed yet: the page in view is not where the reader is left once it
-     * does. A jump is not one: a voice brings the view back from a jump when
-     * its next sentence starts, not as soon as the jump lands.
+     * Whether a page turn, or a follow of a voice or of the browser's scroll,
+     * asked for through this bridge has not landed yet: the page in view is
+     * not where the reader is left once it does. A jump is not one: a voice
+     * brings the view back from a jump when its next sentence starts, not as
+     * soon as the jump lands.
      */
     get isPageMoving(): boolean {
         return this._pendingTurnCount > 0;

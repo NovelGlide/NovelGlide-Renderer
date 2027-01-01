@@ -25,7 +25,7 @@ export class FakeEmptyBook {
  * a mock, and `render`, `getAttribute`, `shadowRoot`, `start` and `size` exist
  * only once a test gives them.
  */
-export class FakeFoliateRenderer {
+export class FakeFoliateRenderer extends EventTarget {
     readonly setStyles = jest.fn();
 
     readonly setAttribute = jest.fn();
