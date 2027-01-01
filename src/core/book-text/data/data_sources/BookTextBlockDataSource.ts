@@ -471,7 +471,7 @@ export class BookTextBlockDataSource {
     private _isHidden(node: Node): boolean {
         return (node.nodeType === Node.ELEMENT_NODE
             && this._isHiddenElement(node as Element))
-            || this._isFolded(node);
+            || this.isFolded(node);
     }
 
     /**
@@ -479,7 +479,7 @@ export class BookTextBlockDataSource {
      * `<summary>`: a closed `<details>` shows only that summary (HTML's
      * details element).
      */
-    private _isFolded(node: Node): boolean {
+    isFolded(node: Node): boolean {
         const parent = node.parentElement;
         if (parent?.localName.toLowerCase() !== 'details' || parent.hasAttribute('open')) {
             return false;

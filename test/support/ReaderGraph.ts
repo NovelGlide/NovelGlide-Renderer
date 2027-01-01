@@ -208,7 +208,7 @@ export class ReaderGraph {
         const { readingPositionService } = this;
         this.pageNumberService = new PageNumberService(new PageNumberHostRepositoryImpl(flutterChannelDataSource), new PageNumberMarginRepositoryImpl(new FoliateTrailingBlankPageDataSource()));
         const { pageNumberService } = this;
-        this.screenReaderService = new ScreenReaderService(new ScreenReaderHostRepositoryImpl(flutterChannelDataSource), new ScreenReaderDocumentRepositoryImpl(new ScreenReaderPieceDataSource(), wideContentDocumentRepository), foliateReaderRepository);
+        this.screenReaderService = new ScreenReaderService(new ScreenReaderHostRepositoryImpl(flutterChannelDataSource), new ScreenReaderDocumentRepositoryImpl(new ScreenReaderPieceDataSource(buildBookTextBlockDataSource()), wideContentDocumentRepository), foliateReaderRepository);
         this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService, pageNumberService);
         const { textStyleService } = this;
         this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);

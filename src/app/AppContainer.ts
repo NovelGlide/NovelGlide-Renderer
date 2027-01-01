@@ -633,7 +633,7 @@ export class AppContainer {
                 ),
             ).singleton(),
             screenReaderPieceDataSource: asFunction(
-                () => new ScreenReaderPieceDataSource(),
+                (c: AppCradle) => new ScreenReaderPieceDataSource(c.bookTextBlockDataSource),
             ).singleton(),
             searchService: asFunction((c: AppCradle) => new SearchService(
                 c.searchHostRepository,

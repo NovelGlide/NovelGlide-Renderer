@@ -1,6 +1,7 @@
 import { FoliatePageDocumentEntity } from '@src/core/foliate/domain/entities/FoliatePageDocumentEntity';
 import { ScreenReaderPieceDataSource } from '@src/features/screen-reader/data/data_sources/ScreenReaderPieceDataSource';
 import type { ScreenReaderPieceEntity } from '@src/features/screen-reader/domain/entities/ScreenReaderPieceEntity';
+import { buildBookTextBlockDataSource } from '../../../../support/CoreParts';
 import {
     buildRectList, FakeLayoutOptions, FakePageBox, FakeStyle, FLOWED_PAGE_WIDTH, layOut, listTextNodesOf, tearDownLayout,
     type FakeLaidOutSection,
@@ -11,11 +12,11 @@ const CHARACTER = 10;
 const WHOLE = Infinity;
 
 const INLINE = new FakeStyle({ display: 'inline' });
-const SHEET = { i: INLINE, hidden: new FakeStyle({ visibility: 'hidden' }), letter: new FakeStyle({ float: 'left' }) };
+const SHEET = { i: INLINE, hidden: new FakeStyle({ visibility: 'hidden' }), letter: new FakeStyle({ float: 'left' }), undrawn: new FakeStyle({ contentVisibility: 'hidden' }) };
 
 /** Techniques: equivalence partitioning over what a page may hold, and boundary values at a column's end. */
 describe('ScreenReaderPieceDataSource', () => {
-    const dataSource = new ScreenReaderPieceDataSource();
+    const dataSource = new ScreenReaderPieceDataSource(buildBookTextBlockDataSource());
 
     afterEach(() => {
         jest.restoreAllMocks();
@@ -138,6 +139,8 @@ describe('ScreenReaderPieceDataSource', () => {
         ['the reading over a word', '<ruby class="i">漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>', '漢'],
         ['what the book hides from a screen reader', 'a<span class="i" aria-hidden="true">b</span>', 'a'],
         ['what isn\'t visible', 'a<span class="i hidden">b</span>', 'a'],
+        ['what a closed details folds away', '<details>a<summary>b</summary><p>c</p><img></details>', 'b'],
+        ['what `content-visibility: hidden` keeps from being drawn', '<p>a</p><div class="undrawn">b<p>c</p></div>', 'a'],
         ...['rtc', 'script', 'style', 'noscript', 'title', 'desc', 'metadata'].map((tag) => (
             [`what ${tag} holds`, `a<${tag} class="i">b</${tag}>`, 'a']
         )),

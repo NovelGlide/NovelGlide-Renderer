@@ -1,4 +1,5 @@
 import { BOOK_TEXT_INLINE_TAGS } from '../../../../core/book-text/domain/entities/BookTextInlineTags';
+import type { BookTextBlockDataSource } from '../../../../core/book-text/data/data_sources/BookTextBlockDataSource';
 import type { FoliatePageDocumentEntity } from '../../../../core/foliate/domain/entities/FoliatePageDocumentEntity';
 import { ScreenReaderPieceEntity } from '../../domain/entities/ScreenReaderPieceEntity';
 import { ScreenReaderPieceKindEnum } from '../../domain/entities/ScreenReaderPieceKindEnum';
@@ -37,6 +38,8 @@ const BREAK = null;
  * layout changes under it, and a piece's key comes out the same.
  */
 export class ScreenReaderPieceDataSource {
+    constructor(private readonly _bookTextBlockDataSource: BookTextBlockDataSource) {}
+
     /**
      * The pieces of what [page] shows, with each of [badges], by the table or
      * formula it opens, beside that: a table's before it and a formula's after it.
@@ -74,6 +77,10 @@ export class ScreenReaderPieceDataSource {
         hasDecorations: boolean,
         pieces: (ScreenReaderPieceEntity | null)[],
     ): void {
+        // What a closed `<details>` folds away has boxes too in a recent WebView.
+        if (this._bookTextBlockDataSource.isFolded(node)) {
+            return;
+        }
         if (node.nodeType === Node.TEXT_NODE) {
             this._cutText(node as Text, page, pieces);
             return;
@@ -110,9 +117,12 @@ export class ScreenReaderPieceDataSource {
         if (isBlock) {
             this._endPiece(element, pieces);
         }
-        this._addBadge(element, page, badges, pieces);
-        for (const child of Array.from(element.childNodes)) {
-            this._cutNode(child, page, badges, hasDecorations, pieces);
+        // `content-visibility: hidden` draws nothing in the element, and keeps the boxes.
+        if (this._readStyle(element).getPropertyValue('content-visibility') !== 'hidden') {
+            this._addBadge(element, page, badges, pieces);
+            for (const child of Array.from(element.childNodes)) {
+                this._cutNode(child, page, badges, hasDecorations, pieces);
+            }
         }
         if (isBlock) {
             this._endPiece(element, pieces);
