@@ -117,7 +117,7 @@ export class ReadingAidJaSpokenReadingFinder {
         let read = '';
         for (const { token } of covering) {
             // A word kuromoji does not know stands for itself: no kana over its
-            // kanji is like it.
+            // kanji is like it, and kana over its own kana (ムヶ村) adds nothing.
             const isKnown = token.reading !== null && token.reading !== '*';
             read += isKnown ? token.reading : token.surfaceForm;
         }

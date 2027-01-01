@@ -656,14 +656,17 @@ export class BookTextBlockDataSource {
         let bases: Node[][] = [];
         // Null until the bases so far have a reading after them.
         let readings: string[] | null = null;
-        for (const child of Array.from(ruby.childNodes)) {
+        // A comment and a processing instruction are no text, and the latter may be named `rt`.
+        const children = Array.from(ruby.childNodes).filter(({ nodeType }) => (
+            nodeType !== Node.COMMENT_NODE && nodeType !== Node.PROCESSING_INSTRUCTION_NODE
+        ));
+        for (const child of children) {
             const tag = child.nodeType === Node.ELEMENT_NODE
                 ? (child as Element).localName.toLowerCase()
                 : child.nodeName;
             if (tag === 'rt' || (tag === 'rtc' && readings === null)) {
                 readings = [...(readings ?? []), ...this._listRubyReadings(child as Element)];
-            } else if (child.nodeType !== Node.COMMENT_NODE
-                && !RUBY_READING_TAGS.has(tag) && (child.textContent as string).trim()) {
+            } else if (!RUBY_READING_TAGS.has(tag) && (child.textContent as string).trim()) {
                 if (readings !== null) {
                     pairs.push(...this._pairRuby(bases, readings));
                     bases = [];

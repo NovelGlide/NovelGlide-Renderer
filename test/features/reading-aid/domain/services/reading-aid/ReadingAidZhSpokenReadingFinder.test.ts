@@ -93,11 +93,13 @@ describe('ReadingAidZhSpokenReadingFinder.findSpokenReadings', () => {
 
     it('reads the table with the tone change off', () => {
         const findReadingGroups = jest.spyOn(zhuyinFinder, 'findReadingGroups');
+        try {
+            tell('一個。');
 
-        tell('一個。');
-
-        expect(findReadingGroups).toHaveBeenCalledWith('一個。', false);
-        findReadingGroups.mockRestore();
+            expect(findReadingGroups).toHaveBeenCalledWith('一個。', false);
+        } finally {
+            findReadingGroups.mockRestore();
+        }
     });
 
     it('tells nothing, ruby or not, before the table is loaded', () => {

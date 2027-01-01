@@ -39,6 +39,9 @@ describe('BookTextBlockDataSource.listRubies', () => {
         ['white space in the base', '董事<ruby>\n 長\n <rt>ㄓㄤˇ</rt></ruby>說', ['3:長=ㄓㄤˇ']],
         ['white space before the base alone', '董事<ruby> 長<rt>ㄓㄤˇ</rt></ruby>說', ['3:長=ㄓㄤˇ']],
         ['a comment in the base', '<ruby><!-- c -->宇宙<rt>そら</rt></ruby>', ['0:宇宙=そら']],
+        ['a comment between two readings', '<ruby><rb>東</rb><rb>京</rb><rt>とう</rt><!-- c --><rt>きょう</rt></ruby>', ['0:東=とう', '1:京=きょう']],
+        ['a processing instruction between two readings', '<ruby><rb>東</rb><rb>京</rb><rt>とう</rt><?pi data?><rt>きょう</rt></ruby>', ['0:東=とう', '1:京=きょう']],
+        ['a processing instruction named like a reading', '<ruby>宇宙<?rt data?><rt>そら</rt></ruby>', ['0:宇宙=そら']],
         ['two rubies side by side', '<ruby>東<rt>とう</rt></ruby><ruby>京<rt>きょう</rt></ruby>', ['0:東=とう', '1:京=きょう']],
     ])('%s', (_, html, rubies) => {
         expect(listRubiesOf(html)).toEqual(rubies);
