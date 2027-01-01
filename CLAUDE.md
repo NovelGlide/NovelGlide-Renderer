@@ -207,11 +207,11 @@ container wires the page.
   `setNavigationLandedListener`, `setLinkJumpListener`,
   `setLayoutSettledListener`); each moment has
   exactly one listener, which does the work in the order the moments give
-  (`features/reader/`'s four Services, and `ReadingPositionService` for
+  (`features/reader/`'s five Services, and `ReadingPositionService` for
   writing mode, position and landing, `PageNavigationService` for a link's
   jump, `FormulaService` for a section's text before foliate loads it,
-  `WideContentShrinkService` for a section's first layout, and
-  `PageNumberService` for a landing of any view, in viewport or not). A moment never
+  `WideContentShrinkService` for a section's first layout; the landing of any
+  view, in viewport or not, is `ReaderPageLandedService`'s). A moment never
   gains a second listener.
 - `core/` and `features/reader/` hold no state of a feature: a value named
   after a feature, the route that sets it, and a rule of a feature (what a
@@ -327,6 +327,5 @@ the next number here and there, and delete both for code that's gone.
 54. A page turn can come before the layout of a new container size
 55. A table or a formula wider than the page is shrunk by its styles, right after the first layout
 56. What stands off-screen to the right can be scrolled into view
-57. The browser scrolls the paginator to what a screen reader moves to
+57. A screen reader gets the book from the host, not from the page
 58. The page numbers stand in the feet foliate makes anew at each layout
-59. Chromium scrolls to the wrong page for a piece of a split paragraph

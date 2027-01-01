@@ -86,6 +86,15 @@ table that holds one: a tap there does nothing. An icon at the corner of each sa
 that it opens; `initialize` takes what a screen reader calls it
 (`openFormulaLabel`, `openTableLabel`), in your app's language.
 
+A screen reader that reads the web view goes through a whole chapter without a
+page being turned. Leave the web view out of your semantics tree and offer what
+the screen reader repository tells instead: `setScreenReaderOn` starts it, and
+`onPagesChanged` then gives the page in view and the one on each side of it, cut
+into pieces (`ScreenReaderPieceEntity`) with their text, language and place. Turn
+the page when the focus moves on to a piece of a page beside, and call `press`
+when one is double-tapped. An empty text of a picture or a formula, and a page
+with no pieces, are for your app to name in its language.
+
 The page comes with the package, so the app lists no assets of its own. To
 move to a newer renderer, change the tag.
 

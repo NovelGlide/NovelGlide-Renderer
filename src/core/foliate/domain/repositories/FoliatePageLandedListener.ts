@@ -1,4 +1,4 @@
-/** Hears that a view, in viewport or not, landed on a page of a reflowed section. */
+/** Hears that a view, in viewport or not, landed on a page. */
 export interface FoliatePageLandedListener {
     /**
      * The view of [doc] landed on a page of it: after a turn, a jump or a new

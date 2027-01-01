@@ -20,6 +20,8 @@ import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/re
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_notation_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_word_list_enum.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/entities/reading_aid_zh_reading_mode_enum.dart';
+import 'package:novel_glide_renderer/src/features/screen_reader/data/data_transfer_objects/screen_reader_piece_kind_converter.dart';
+import 'package:novel_glide_renderer/src/features/screen_reader/domain/entities/screen_reader_piece_kind_enum.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/data/data_transfer_objects/wide_content_kind_converter.dart';
 import 'package:novel_glide_renderer/src/features/wide_content/domain/entities/wide_content_kind_enum.dart';
 
@@ -41,6 +43,8 @@ void main() {
   const LookupWordLanguageConverter wordLanguage =
       LookupWordLanguageConverter();
   const WideContentKindConverter wideContentKind = WideContentKindConverter();
+  const ScreenReaderPieceKindConverter screenReaderPieceKind =
+      ScreenReaderPieceKindConverter();
 
   // The renderer compares these codes as literals of its own. The corpus is
   // the one list both suites read: this half pins the converters to it, and
@@ -74,6 +78,9 @@ void main() {
           .toList(),
       'WideContentKind': WideContentKindEnum.values
           .map(wideContentKind.toJson)
+          .toList(),
+      'ScreenReaderPieceKind': ScreenReaderPieceKindEnum.values
+          .map(screenReaderPieceKind.toJson)
           .toList(),
     };
     final Map<String, dynamic> fixture = _loadFixtureEnums();
@@ -110,6 +117,7 @@ void main() {
             'ChapterLoadFailureCause': <String>[],
             'WordLanguage': <String>[],
             'WideContentKind': <String>[],
+            'ScreenReaderPieceKind': <String>[],
           },
         );
       },

@@ -336,6 +336,15 @@ describe('WideContentDocumentRepositoryImpl', () => {
 
             expect(labels).toEqual(['a table', 'a formula']);
             expect(onBadgePressed.mock.calls).toEqual([[find('#outer')], [formula]]);
+            expect(Array.from(repository.findBadges(document))).toEqual([
+                [find('#outer'), overlayer.element.children[0]],
+                [formula, overlayer.element.children[1]],
+            ]);
+
+            jest.spyOn(repository, 'readRatio').mockImplementation((content) => (content === formula ? 1 : 0.5));
+            expect(Array.from(repository.findBadges(document).keys())).toEqual([find('#outer')]);
+            repository.drawBadges(document, overlayer, null);
+            expect(repository.findBadges(document).size).toBe(0);
         });
 
         it('is no part of what foliate hit-tests: its range is empty, right before the content', () => {

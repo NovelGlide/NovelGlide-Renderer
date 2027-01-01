@@ -26,7 +26,6 @@ import { FoliateStaleColumnizeDataSource } from '../core/foliate/data/data_sourc
 import { FoliatePreloadDataSource } from '../core/foliate/data/data_sources/FoliatePreloadDataSource';
 import { FoliateBookEntryDataSource } from '../core/foliate/data/data_sources/FoliateBookEntryDataSource';
 import { FoliateFixedLayoutDataSource } from '../core/foliate/data/data_sources/FoliateFixedLayoutDataSource';
-import { FoliateMisplacedTextDataSource } from '../core/foliate/data/data_sources/FoliateMisplacedTextDataSource';
 import { FoliateFootnoteDataSource } from '../core/foliate/data/data_sources/FoliateFootnoteDataSource';
 import { FoliateSectionHrefDataSource } from '../core/foliate/data/data_sources/FoliateSectionHrefDataSource';
 import { FormulaService } from '../features/formula/domain/services/FormulaService';
@@ -58,6 +57,7 @@ import { ReadAloudSectionTextDataSource } from '../features/read-aloud/data/data
 import { ReaderActiveSectionLoadedService } from '../features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '../features/reader/domain/services/ReaderDocumentLoadedService';
 import { ReaderLayoutSettledService } from '../features/reader/domain/services/ReaderLayoutSettledService';
+import { ReaderPageLandedService } from '../features/reader/domain/services/ReaderPageLandedService';
 import { ReaderPageChangedService } from '../features/reader/domain/services/ReaderPageChangedService';
 import { ReadingAidService } from '../features/reading-aid/domain/services/ReadingAidService';
 import { ReadingAidDictionaryRepositoryImpl } from '../features/reading-aid/data/repositories/ReadingAidDictionaryRepositoryImpl';
@@ -88,6 +88,10 @@ import { PagePreloadService } from '../features/page-preload/domain/services/Pag
 import { PagePreloadHostRepositoryImpl } from '../features/page-preload/data/repositories/PagePreloadHostRepositoryImpl';
 import { ReadingPositionService } from '../features/reading-position/domain/services/ReadingPositionService';
 import { ReadingPositionHostRepositoryImpl } from '../features/reading-position/data/repositories/ReadingPositionHostRepositoryImpl';
+import { ScreenReaderService } from '../features/screen-reader/domain/services/ScreenReaderService';
+import { ScreenReaderHostRepositoryImpl } from '../features/screen-reader/data/repositories/ScreenReaderHostRepositoryImpl';
+import { ScreenReaderDocumentRepositoryImpl } from '../features/screen-reader/data/repositories/ScreenReaderDocumentRepositoryImpl';
+import { ScreenReaderPieceDataSource } from '../features/screen-reader/data/data_sources/ScreenReaderPieceDataSource';
 import { SearchService } from '../features/search/domain/services/SearchService';
 import { SearchHostRepositoryImpl } from '../features/search/data/repositories/SearchHostRepositoryImpl';
 import { TextMarkService } from '../features/text-mark/domain/services/TextMarkService';
@@ -123,7 +127,6 @@ export interface AppCradle {
     readonly foliatePreloadDataSource: FoliatePreloadDataSource;
     readonly foliateBookEntryDataSource: FoliateBookEntryDataSource;
     readonly foliateFixedLayoutDataSource: FoliateFixedLayoutDataSource;
-    readonly foliateMisplacedTextDataSource: FoliateMisplacedTextDataSource;
     readonly foliateSectionHrefDataSource: FoliateSectionHrefDataSource;
     readonly foliateFootnoteDataSource: FoliateFootnoteDataSource;
     readonly bookTextDocumentRepository: BookTextDocumentRepositoryImpl;
@@ -149,6 +152,7 @@ export interface AppCradle {
     readonly columnLayoutHostRepository: ColumnLayoutHostRepositoryImpl;
     readonly readerDocumentLoadedService: ReaderDocumentLoadedService;
     readonly readerActiveSectionLoadedService: ReaderActiveSectionLoadedService;
+    readonly readerPageLandedService: ReaderPageLandedService;
     readonly readerPageChangedService: ReaderPageChangedService;
     readonly readerLayoutSettledService: ReaderLayoutSettledService;
     readonly footnoteService: FootnoteService;
@@ -194,6 +198,10 @@ export interface AppCradle {
     readonly readingAidToneSandhiRule: ReadingAidToneSandhiRule;
     readonly readingAidZhuyinToneReader: ReadingAidZhuyinToneReader;
     readonly readingAidPinyinToneReader: ReadingAidPinyinToneReader;
+    readonly screenReaderService: ScreenReaderService;
+    readonly screenReaderHostRepository: ScreenReaderHostRepositoryImpl;
+    readonly screenReaderDocumentRepository: ScreenReaderDocumentRepositoryImpl;
+    readonly screenReaderPieceDataSource: ScreenReaderPieceDataSource;
     readonly searchService: SearchService;
     readonly searchHostRepository: SearchHostRepositoryImpl;
     readonly textMarkService: TextMarkService;
@@ -249,11 +257,7 @@ export class AppContainer {
                 c.foliateFixedLayoutDataSource,
                 c.foliateSectionHrefDataSource,
                 c.foliatePictureLimitDataSource,
-                c.foliateMisplacedTextDataSource,
             )).singleton(),
-            foliateMisplacedTextDataSource: asFunction(
-                () => new FoliateMisplacedTextDataSource(),
-            ).singleton(),
             foliateStaleColumnizeDataSource: asFunction(
                 () => new FoliateStaleColumnizeDataSource(),
             ).singleton(),
@@ -404,6 +408,10 @@ export class AppContainer {
                     c.readingAidService,
                 ),
             ).singleton(),
+            readerPageLandedService: asFunction((c: AppCradle) => new ReaderPageLandedService(
+                c.pageNumberService,
+                c.screenReaderService,
+            )).singleton(),
             readerPageChangedService: asFunction((c: AppCradle) => new ReaderPageChangedService(
                 c.readAloudService,
                 c.textMarkService,
@@ -416,6 +424,7 @@ export class AppContainer {
                 c.bookTextDocumentRepository,
                 c.readAloudService,
                 c.readingPositionService,
+                c.screenReaderService,
             )).singleton(),
             footnoteService: asFunction((c: AppCradle) => new FootnoteService(
                 c.footnoteHostRepository,
@@ -607,6 +616,25 @@ export class AppContainer {
             readingAidPinyinToneReader: asFunction(
                 () => new ReadingAidPinyinToneReader(),
             ).singleton(),
+            screenReaderService: asFunction((c: AppCradle) => new ScreenReaderService(
+                c.screenReaderHostRepository,
+                c.screenReaderDocumentRepository,
+                c.foliateReaderRepository,
+            )).singleton(),
+            screenReaderHostRepository: asFunction(
+                (c: AppCradle) => new ScreenReaderHostRepositoryImpl(
+                    c.flutterChannelDataSource,
+                ),
+            ).singleton(),
+            screenReaderDocumentRepository: asFunction(
+                (c: AppCradle) => new ScreenReaderDocumentRepositoryImpl(
+                    c.screenReaderPieceDataSource,
+                    c.wideContentDocumentRepository,
+                ),
+            ).singleton(),
+            screenReaderPieceDataSource: asFunction(
+                () => new ScreenReaderPieceDataSource(),
+            ).singleton(),
             searchService: asFunction((c: AppCradle) => new SearchService(
                 c.searchHostRepository,
                 c.foliateReaderRepository,
@@ -763,7 +791,7 @@ export class AppContainer {
         foliateReaderRepository.setSectionLaidOutListener(container.resolve('wideContentShrinkService'));
         foliateReaderRepository.setActiveSectionLoadedListener(container.resolve('readerActiveSectionLoadedService'));
         foliateReaderRepository.setWritingModeListener(readingPositionService);
-        foliateReaderRepository.setPageLandedListener(container.resolve('pageNumberService'));
+        foliateReaderRepository.setPageLandedListener(container.resolve('readerPageLandedService'));
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(container.resolve('readerPageChangedService'));
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);

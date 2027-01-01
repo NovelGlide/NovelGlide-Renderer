@@ -674,6 +674,15 @@ export class FoliatePreloadDataSource {
     }
 
     /**
+     * The view kept for the section a turn past this one's edge goes to in
+     * [dir]; null until it has landed on a page of it.
+     */
+    public findNeighbourView(dir: 1 | -1): View | null {
+        const { view } = dir === 1 ? this._nextSlot : this._prevSlot;
+        return view.lastLocation ? view : null;
+    }
+
+    /**
      * Hands [read] section [index]'s laid-out document and resolves to what
      * it returns or resolves to. The document comes from the first that holds
      * the section:

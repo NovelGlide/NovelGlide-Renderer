@@ -10,6 +10,7 @@ import 'package:novel_glide_renderer/src/features/read_aloud/domain/repositories
 import 'package:novel_glide_renderer/src/features/reader/domain/repositories/reader_core_repository.dart';
 import 'package:novel_glide_renderer/src/features/reading_aid/domain/repositories/reading_aid_repository.dart';
 import 'package:novel_glide_renderer/src/features/reading_position/domain/repositories/reading_position_repository.dart';
+import 'package:novel_glide_renderer/src/features/screen_reader/domain/repositories/screen_reader_repository.dart';
 import 'package:novel_glide_renderer/src/features/search/domain/repositories/search_repository.dart';
 import 'package:novel_glide_renderer/src/features/text_mark/domain/repositories/text_mark_repository.dart';
 import 'package:novel_glide_renderer/src/features/text_style/domain/repositories/text_style_repository.dart';
@@ -42,6 +43,7 @@ class ReaderBridgeBundle {
     required this.wideContentRepository,
     required this.readAloudRepository,
     required this.pagePreloadRepository,
+    required this.screenReaderRepository,
   });
 
   /// The WebView the renderer runs in.
@@ -94,4 +96,7 @@ class ReaderBridgeBundle {
 
   /// Pictures of pages, for the page-turn animation.
   final PagePreloadRepository pagePreloadRepository;
+
+  /// The pages as the device's screen reader reads them.
+  final ScreenReaderRepository screenReaderRepository;
 }

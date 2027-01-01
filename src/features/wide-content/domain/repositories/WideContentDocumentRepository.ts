@@ -38,6 +38,12 @@ export interface WideContentDocumentRepository {
     ): void;
 
     /**
+     * The badges drawn in [doc] that a screen reader has a name for, each by the
+     * content it opens. A `click` on one opens it.
+     */
+    findBadges(doc: Document): ReadonlyMap<Element, Element>;
+
+    /**
      * Tells [listener] of the pointers on every table and drawn formula of [doc], of those on
      * a badge or on the blank around one, and of a badge a screen reader presses.
      */

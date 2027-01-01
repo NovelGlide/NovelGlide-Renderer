@@ -1,4 +1,3 @@
-import type { FoliatePageLandedListener } from '../../../../core/foliate/domain/repositories/FoliatePageLandedListener';
 import type { SharedCssColorEntity } from '../../../../core/shared/domain/entities/SharedCssColorEntity';
 import { PageNumberColorEntity } from '../entities/PageNumberColorEntity';
 import type { PageNumberHostRepository } from '../repositories/PageNumberHostRepository';
@@ -11,7 +10,7 @@ import type { PageNumberMarginRepository } from '../repositories/PageNumberMargi
  * number before it is in view. Flutter's `setPageNumberFontSize` route says how
  * large they are.
  */
-export class PageNumberService implements FoliatePageLandedListener {
+export class PageNumberService {
     constructor(
         private readonly _pageNumberHostRepository: PageNumberHostRepository,
         private readonly _pageNumberMarginRepository: PageNumberMarginRepository,
@@ -20,7 +19,7 @@ export class PageNumberService implements FoliatePageLandedListener {
     }
 
     /** Numbers the page the view of [doc] now shows. */
-    onPageLanded(doc: Document): void {
+    numberPage(doc: Document): void {
         const place = this._pageNumberMarginRepository.readPlace(doc);
         if (place !== null) {
             this._pageNumberMarginRepository.writeNumbers(doc, place.buildNumbers());

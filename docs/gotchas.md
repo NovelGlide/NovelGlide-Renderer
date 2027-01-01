@@ -555,10 +555,10 @@ entry, give a new one the next number, and delete entries for code that's gone.
     takes the tap too; a word, a picture or other content there keeps its own tap,
     and the area ends where the page does. The host names the badges for screen
     readers (`setWideContentOpenLabels`, sent before `main`). A screen reader
-    presses one with a `click`. VoiceOver first sends a touch at the badge's middle,
+    gets each beside what it opens (#57) and presses it with a `click`. One that reads
+    the WebView itself may first send a touch at the badge's middle, as VoiceOver does,
     which opens the content as a finger's does, so a click right after a tap on the
-    same content is dropped. The badges come after the section's text for a screen
-    reader, as they stand outside its document.
+    same content is dropped.
 56. **What stands off-screen to the right can be scrolled into view.**
     `overflow: hidden` keeps the reader from scrolling `#app`, not the browser: it
     scrolls to what a screen reader or the Tab key moves to. A view at
@@ -569,12 +569,19 @@ entry, give a new one the next number, and delete entries for code that's gone.
     too, but WebKit has it only from iOS 16. Every view but the one in viewport is
     also `inert`, so its text is no stop for a screen reader or the Tab key. WebKit
     has that from iOS 15.5; before it only the place helps.
-57. **The browser scrolls the paginator to what a screen reader moves to.** The
-    pages of a section stand side by side in `#container`, and moving to text on
-    another one scrolls it there. Chromium centers the text it moved to, so the
-    page could stop between two. foliate ignores a scroll on paginated text, so
-    the host still told the old page number, and the next turn went on from a
-    page it had never heard of. `FoliateReaderRepositoryImpl` listens to the
+57. **A screen reader gets the book from the host, not from the page.** Pages of
+    a section stand side by side in one document, and a screen reader that
+    reads the WebView goes through all of them without a page being turned; the page
+    can't ask what it is on. So while the host says one is on (`setScreenReaderOn`),
+    `ScreenReaderService` sends the page in view and the one on each side of it cut
+    into pieces (`screenReaderPages`), each with its text, its language and where
+    it stands once its page is in view. The host offers those to the screen reader
+    in place of the WebView and turns the page when it moves on to a piece of a
+    page beside. The Tab key still moves in the page itself: the browser scrolls
+    the paginator to what it moves to, which may stop between two pages. foliate
+    ignores a scroll on paginated text, so the host still told the old page number,
+    and the next turn went on from a page it had never heard of.
+    `FoliateReaderRepositoryImpl` listens to the
     paginator's `scroll` event: an offset other than the one foliate last
     reported is the browser's, and the page most in view is landed on as any other
     move (gotcha #30). The blank page 0 is the exception and is never followed:
@@ -582,8 +589,7 @@ entry, give a new one the next number, and delete entries for code that's gone.
     a section goes before the next one is laid out, and following it took the
     reader to the chapter's first page, or told the host of a second landing.
     Nor is anything followed while the container has no size. A selection drag
-    scrolls it too (#2); that one is undone, not followed. Checked in Chromium
-    with a scroll like the screen reader's; WebKit is not checked.
+    scrolls it too (#2); that one is undone, not followed.
 58. **The page numbers stand in the feet foliate makes anew at each layout.**
     `Paginator.feet` holds an element under each column, in the 48 px margin and
     over the book's background. Every layout replaces them with empty ones,
@@ -600,29 +606,3 @@ entry, give a new one the next number, and delete entries for code that's gone.
     measures the zoom against a canvas, which has none. A long press in a margin
     selected the whole frame of the book on iOS, so nothing in the page itself
     is selectable (`main.sass`); a section's own document still is.
-59. **Chromium scrolls to the wrong page for a piece of a split paragraph.** A
-    screen reader takes a block whole, unless it has a link, a ruby, a `br`, an
-    `abbr` or the like in it: then it takes the text between them piece by piece.
-    Where such a block goes on over a page break, Chromium takes the place of a
-    line in its own part of the block for the same place in the first part
-    (`LayoutText::QuadsInAncestorInternal`; `getClientRects()` is right). So
-    moving to a piece on a later page scrolled to the block's first page, and
-    moving on to the next link scrolled forward again. In a chapter cut by `br`
-    alone, as Aozora Bunko writes them, that is the chapter's first page. The page
-    can't ask what the screen reader is on, but the scroll centers the wrong place
-    to within a pixel or two, so `FoliateMisplacedTextDataSource` works out that
-    place for each text of the page last landed on and of the two beside it, and
-    the reader lands on the page the matching text starts on. Full lines all have
-    the same middle, so several texts may match; the nearest to the one found last
-    wins, in the direction the last two give. That can take the reader one page
-    too far or leave it one page behind, for a few pieces: after a tap on another
-    text of the page, before two texts have been found, or if the screen reader
-    asks for the same text twice, which counts as a move to the next one. What
-    this doesn't cover: where the wrong place is already in view, nothing scrolls.
-    The page then follows at the next link or ruby, and in a chapter cut by `br`
-    alone with neither, it never leaves the first page. A jump of more than a page
-    (from the host's page number into the end of the chapter) still lands on the
-    block's first page. Text that runs right to left is not looked at. The focus
-    box of the screen reader is drawn by Chromium and stays in the wrong place, so
-    it is mostly out of view. The CDP command `DOM.scrollIntoViewIfNeeded` on a
-    text node scrolls the same way.

@@ -5,6 +5,7 @@ import type { ReadAloudService } from '../../../read-aloud/domain/services/ReadA
 import type { ReadingAidService } from '../../../reading-aid/domain/services/ReadingAidService';
 import type { WideContentShrinkService } from '../../../wide-content/domain/services/WideContentShrinkService';
 import type { ReadingPositionService } from '../../../reading-position/domain/services/ReadingPositionService';
+import type { ScreenReaderService } from '../../../screen-reader/domain/services/ScreenReaderService';
 import type { TextStyleService } from '../../../text-style/domain/services/TextStyleService';
 
 /**
@@ -15,7 +16,8 @@ import type { TextStyleService } from '../../../text-style/domain/services/TextS
  * in the new layout, and the read-aloud sentence is brought back into view and
  * measured again, all before
  * `layoutSettled`: Flutter captures the page again
- * on it, and that capture must show the page the sentence was brought to.
+ * on it, and that capture must show the page the sentence was brought to. What a
+ * screen reader reads is measured last, where everything stays.
  */
 export class ReaderLayoutSettledService implements FoliateLayoutSettledListener {
     constructor(
@@ -25,6 +27,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
         private readonly _bookTextDocumentRepository: BookTextDocumentRepository,
         private readonly _readAloudService: ReadAloudService,
         private readonly _readingPositionService: ReadingPositionService,
+        private readonly _screenReaderService: ScreenReaderService,
     ) {}
 
     async onLayoutSettledAsync(viewportSize: FoliateViewportSizeEntity): Promise<void> {
@@ -38,6 +41,7 @@ export class ReaderLayoutSettledService implements FoliateLayoutSettledListener 
             // Sent even when one of them fails, or the host keeps the capture
             // of the old layout, or its cover over the page.
             this._readingPositionService.tellLayoutSettled(viewportSize);
+            this._screenReaderService.sendPages();
         }
     }
 }

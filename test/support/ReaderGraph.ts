@@ -25,7 +25,6 @@ import { BookOpenService } from '@src/features/book-open/domain/services/BookOpe
 import { ColumnLayoutHostRepositoryImpl } from '@src/features/column-layout/data/repositories/ColumnLayoutHostRepositoryImpl';
 import { ColumnLayoutService } from '@src/features/column-layout/domain/services/ColumnLayoutService';
 import { FoliateReaderRepositoryImpl } from '@src/core/foliate/data/repositories/FoliateReaderRepositoryImpl';
-import { FoliateMisplacedTextDataSource } from '@src/core/foliate/data/data_sources/FoliateMisplacedTextDataSource';
 import { FoliatePictureLimitDataSource } from '@src/core/foliate/data/data_sources/FoliatePictureLimitDataSource';
 import { FoliateStaleColumnizeDataSource } from '@src/core/foliate/data/data_sources/FoliateStaleColumnizeDataSource';
 import { FoliateBookEntryDataSource } from '@src/core/foliate/data/data_sources/FoliateBookEntryDataSource';
@@ -49,6 +48,11 @@ import { buildReadAloudServiceMarking } from './ReadAloudServiceBuilder';
 import { ReaderActiveSectionLoadedService } from '@src/features/reader/domain/services/ReaderActiveSectionLoadedService';
 import { ReaderDocumentLoadedService } from '@src/features/reader/domain/services/ReaderDocumentLoadedService';
 import { ReaderLayoutSettledService } from '@src/features/reader/domain/services/ReaderLayoutSettledService';
+import { ReaderPageLandedService } from '@src/features/reader/domain/services/ReaderPageLandedService';
+import { ScreenReaderPieceDataSource } from '@src/features/screen-reader/data/data_sources/ScreenReaderPieceDataSource';
+import { ScreenReaderDocumentRepositoryImpl } from '@src/features/screen-reader/data/repositories/ScreenReaderDocumentRepositoryImpl';
+import { ScreenReaderHostRepositoryImpl } from '@src/features/screen-reader/data/repositories/ScreenReaderHostRepositoryImpl';
+import { ScreenReaderService } from '@src/features/screen-reader/domain/services/ScreenReaderService';
 import { ReaderPageChangedService } from '@src/features/reader/domain/services/ReaderPageChangedService';
 import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReadingPositionService } from '@src/features/reading-position/domain/services/ReadingPositionService';
@@ -124,6 +128,7 @@ export class ReaderGraph {
     readonly readingPositionService: ReadingPositionService;
 
     readonly pageNumberService: PageNumberService;
+    readonly screenReaderService: ScreenReaderService;
 
     readonly textStyleService: TextStyleService;
 
@@ -158,7 +163,6 @@ export class ReaderGraph {
             this.foliateFixedLayoutDataSource,
             this.foliateSectionHrefDataSource,
             new FoliatePictureLimitDataSource(),
-            new FoliateMisplacedTextDataSource(),
         );
         this.foliateReaderRepository = foliateReaderRepository;
         this.readingAidService = buildReadingAidService(foliateReaderRepository, flutterChannelDataSource, bookTextDocumentRepository);
@@ -204,6 +208,7 @@ export class ReaderGraph {
         const { readingPositionService } = this;
         this.pageNumberService = new PageNumberService(new PageNumberHostRepositoryImpl(flutterChannelDataSource), new PageNumberMarginRepositoryImpl(new FoliateTrailingBlankPageDataSource()));
         const { pageNumberService } = this;
+        this.screenReaderService = new ScreenReaderService(new ScreenReaderHostRepositoryImpl(flutterChannelDataSource), new ScreenReaderDocumentRepositoryImpl(new ScreenReaderPieceDataSource(), wideContentDocumentRepository), foliateReaderRepository);
         this.textStyleService = new TextStyleService(new TextStyleDocumentRepositoryImpl(new TextStyleBookCssDataSource(), new BookTextBackdropDataSource()), new TextStyleHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository, readingAidService, textMarkService, pageNumberService);
         const { textStyleService } = this;
         this.columnLayoutService = new ColumnLayoutService(new ColumnLayoutHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);
@@ -237,12 +242,13 @@ export class ReaderGraph {
             bookTextDocumentRepository,
             readAloudService,
             readingPositionService,
+            this.screenReaderService,
         );
 
         foliateReaderRepository.setDocumentLoadedListener(this.readerDocumentLoadedService);
         foliateReaderRepository.setActiveSectionLoadedListener(this.readerActiveSectionLoadedService);
         foliateReaderRepository.setWritingModeListener(readingPositionService);
-        foliateReaderRepository.setPageLandedListener(pageNumberService);
+        foliateReaderRepository.setPageLandedListener(new ReaderPageLandedService(pageNumberService, this.screenReaderService));
         foliateReaderRepository.setPositionListener(readingPositionService);
         foliateReaderRepository.setPageChangedListener(this.readerPageChangedService);
         foliateReaderRepository.setNavigationLandedListener(readingPositionService);

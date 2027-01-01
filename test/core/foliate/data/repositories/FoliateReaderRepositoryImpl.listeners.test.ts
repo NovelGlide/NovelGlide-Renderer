@@ -288,15 +288,16 @@ describe('FoliateReaderRepositoryImpl listeners', () => {
         expect(pageLanded.heard.map(([told]) => told === doc)).toEqual([true]);
     });
 
-    it('a page laid out as one lands on no page of text', () => {
+    it('a page laid out as one lands too', () => {
         const pageLanded = new RecordingPageLandedListener();
         page.graph.foliateReaderRepository.setPageLandedListener(pageLanded);
-        page.renderer.getContents.mockReturnValue([{ index: 1, doc: page.createSectionDocument() }]);
+        const doc = page.createSectionDocument();
+        page.renderer.getContents.mockReturnValue([{ index: 1, doc }]);
         Object.assign(page.views[1], { isFixedLayout: true });
 
         page.views[1].dispatchEvent(new CustomEvent('relocate', { detail: {} }));
 
-        expect(pageLanded.heard).toEqual([]);
+        expect(pageLanded.heard.map(([told]) => told === doc)).toEqual([true]);
     });
 
     it('relayoutDocument lays out the view the document is in', () => {
