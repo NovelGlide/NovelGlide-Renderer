@@ -45,11 +45,13 @@ const Map<String, dynamic> _askedJson = <String, dynamic>{
   'text': '他問。',
   'startCfi': 'epubcfi(/6/4!/4/2/1:0)',
   'endCfi': 'epubcfi(/6/4!/4/2/1:3)',
+  'readings': <Map<String, dynamic>>[],
 };
 const Map<String, dynamic> _saidJson = <String, dynamic>{
   'text': '我說。',
   'startCfi': 'epubcfi(/6/4!/4/2/1:3)',
   'endCfi': 'epubcfi(/6/4!/4/2/1:6)',
+  'readings': <Map<String, dynamic>>[],
 };
 const ReadAloudSentenceEntity _asked = ReadAloudSentenceEntity(
   text: '他問。',
@@ -259,6 +261,7 @@ void main() {
         'sectionHref': 'a.xhtml',
         'cfi': null,
         'count': 40,
+        'withReadings': false,
       });
 
       dataSource.addMessage(
@@ -274,6 +277,7 @@ void main() {
             sectionHref: 'a.xhtml',
             cfi: 'epubcfi(/6/4!/4/2/1:3)',
             count: 2,
+            withReadings: true,
           );
 
       final BridgeMessageDto sent = _readSentMessages(dataSource).single;
@@ -284,6 +288,7 @@ void main() {
         'sectionHref': 'a.xhtml',
         'cfi': 'epubcfi(/6/4!/4/2/1:3)',
         'count': 2,
+        'withReadings': true,
       });
 
       dataSource.addMessage(

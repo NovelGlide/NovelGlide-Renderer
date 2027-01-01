@@ -15,6 +15,7 @@ import type { BookTextBlockDataSource } from '../../../../core/book-text/data/da
 import type { BookTextBlockEntity } from '../../../../core/book-text/domain/entities/BookTextBlockEntity';
 import { BookTextPositionEntity } from '../../../../core/book-text/domain/entities/BookTextPositionEntity';
 import type { BookTextReadingEntity } from '../../../../core/book-text/domain/entities/BookTextReadingEntity';
+import { ReadingAidReadingEntity } from '../../../reading-aid/domain/entities/ReadingAidReadingEntity';
 
 /** A CFI as foliate writes it, the path inside `epubcfi(…)`. */
 const CFI_PATTERN = /^epubcfi\((.*)\)$/;
@@ -112,7 +113,8 @@ export class ReadAloudSectionTextDataSource {
     /**
      * The reply to [requestId]: up to [count] sentences of [section] from the
      * one holding the first read character not before [point], or from the
-     * section's first sentence when [point] is null. A read character belongs
+     * section's first sentence when [point] is null, each with the book's own ruby when
+     * [withReadings]. A read character belongs
      * to a sentence, so a point in the blank between two sentences, or in a
      * symbol-only sentence that is dropped, starts at the next sentence.
      */
@@ -121,6 +123,7 @@ export class ReadAloudSectionTextDataSource {
         section: ReadAloudSectionTextEntity,
         point: Range | null,
         count: number,
+        withReadings: boolean,
     ): ReadAloudSentencesEntity {
         const start = point === null
             ? this._findFirstSentenceFrom(section, 0)
@@ -131,7 +134,10 @@ export class ReadAloudSectionTextDataSource {
         const sentences: ReadAloudSentenceEntity[] = [];
         let next: ReadAloudSentencePlaceEntity | null = start;
         while (next !== null && sentences.length < count) {
-            sentences.push(this._buildSentence(section, next));
+            const sentence = this._buildSentence(section, next);
+            sentences.push(withReadings
+                ? sentence.replaceReadings(this._listRubies(next))
+                : sentence);
             next = this._findNextSentence(section, next);
         }
         return new ReadAloudSentencesEntity(
@@ -358,6 +364,22 @@ export class ReadAloudSectionTextDataSource {
             this._writeCfi(section, positions[span.startOffset]),
             this._writeCfi(section, new BookTextPositionEntity(last.node, last.offset + 1)),
         );
+    }
+
+    /**
+     * The book's own ruby over [place]'s sentence, placed in its cleaned text;
+     * none over a base cleaning takes away, as it does a private-use character.
+     */
+    private _listRubies({ block, span }: ReadAloudSentencePlaceEntity): ReadingAidReadingEntity[] {
+        const { text } = block.reading;
+        return this._bookTextBlockDataSource
+            .listRubies(block.reading, span.startOffset, span.endOffset)
+            .map(({ startOffset, endOffset, reading }) => new ReadingAidReadingEntity(
+                this._cleanText(text.slice(span.startOffset, startOffset)).length,
+                this._cleanText(text.slice(startOffset, endOffset)).length,
+                reading,
+            ))
+            .filter(({ length }) => length > 0);
     }
 
     /** Null when [section] has no element [elementId], or none of its text is read. */

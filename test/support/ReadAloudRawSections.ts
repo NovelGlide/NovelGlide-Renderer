@@ -61,7 +61,7 @@ function readCfiOffset(cfi: string): number {
  * last.
  */
 export function cutSentences(text: string): ReadAloudSentenceSpanEntity[] {
-    return buildRawTextDataSource().buildSentencesReply('r', buildRawSection(text), null, Infinity).sentences.map(
+    return buildRawTextDataSource().buildSentencesReply('r', buildRawSection(text), null, Infinity, false).sentences.map(
         (sentence) => new ReadAloudSentenceSpanEntity(
             sentence.text,
             readCfiOffset(sentence.startCfi),

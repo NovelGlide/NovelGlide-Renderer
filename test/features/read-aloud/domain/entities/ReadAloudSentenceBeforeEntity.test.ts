@@ -17,7 +17,7 @@ describe('ReadAloudSentenceBeforeEntity as sent to Flutter', () => {
 
         expect(readWireOf(reply)).toStrictEqual({
             requestId: 'r-2',
-            sentence: { text: '他問。', startCfi: 'epubcfi(/6/4!/4/2/1:0)', endCfi: 'epubcfi(/6/4!/4/2/1:3)' },
+            sentence: { text: '他問。', startCfi: 'epubcfi(/6/4!/4/2/1:0)', endCfi: 'epubcfi(/6/4!/4/2/1:3)', readings: [] },
             isSectionStart: true,
         });
     });

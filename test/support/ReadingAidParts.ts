@@ -11,6 +11,9 @@ import type { ReadingAidHostRepository } from '@src/features/reading-aid/domain/
 import { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
 import { ReadingAidFuriganaAligner } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaAligner';
 import { ReadingAidFuriganaFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidFuriganaFinder';
+import { ReadingAidJaSpokenReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidJaSpokenReadingFinder';
+import { ReadingAidNumberedPinyinSpeller } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidNumberedPinyinSpeller';
+import { ReadingAidZhSpokenReadingFinder } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidZhSpokenReadingFinder';
 import { ReadingAidLanguageResolver } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidLanguageResolver';
 import { ReadingAidPinyinToneReader } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidPinyinToneReader';
 import { ReadingAidToneSandhiRule } from '@src/features/reading-aid/domain/services/reading-aid/ReadingAidToneSandhiRule';
@@ -116,6 +119,8 @@ export function buildReadingAidService(
     hostRepository: ReadingAidHostRepository = new ReadingFilesHostRepository(flutterChannelDataSource),
 ): ReadingAidService {
     const dictionaryRepository = new ReadingAidDictionaryRepositoryImpl();
+    const zhuyinReadingFinder = buildReadingAidZhuyinReadingFinder(dictionaryRepository);
+    const furiganaFinder = buildReadingAidFuriganaFinder(dictionaryRepository);
     return new ReadingAidService(
         new ReadingAidDocumentRepositoryImpl(),
         hostRepository,
@@ -125,8 +130,10 @@ export function buildReadingAidService(
         new ReadingAidLanguageResolver(foliateReaderRepository),
         dictionaryRepository,
         buildReadingAidWordFinder(dictionaryRepository),
-        buildReadingAidZhuyinReadingFinder(dictionaryRepository),
+        zhuyinReadingFinder,
         buildReadingAidPinyinReadingFinder(dictionaryRepository),
-        buildReadingAidFuriganaFinder(dictionaryRepository),
+        furiganaFinder,
+        new ReadingAidZhSpokenReadingFinder(zhuyinReadingFinder, new ReadingAidNumberedPinyinSpeller()),
+        new ReadingAidJaSpokenReadingFinder(furiganaFinder, new ReadingAidFuriganaAligner()),
     );
 }

@@ -188,7 +188,7 @@ export class ReaderGraph {
             foliateReaderRepository,
         );
         this.wideContentTapService = new WideContentTapService(wideContentDocumentRepository, wideContentHostRepository, readingAidService);
-        this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository);
+        this.readAloudService = buildReadAloudServiceMarking(flutterChannelDataSource, foliateReaderRepository, textMarkService, bookTextDocumentRepository, readingAidService);
         const { highlightService, lookupService, footnoteService, imageTapService, readAloudService } = this;
 
         this.pageNavigationService = new PageNavigationService(new PageNavigationHostRepositoryImpl(flutterChannelDataSource), foliateReaderRepository);

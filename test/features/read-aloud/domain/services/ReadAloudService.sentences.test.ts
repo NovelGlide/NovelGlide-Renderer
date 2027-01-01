@@ -214,7 +214,7 @@ function buildWireSentence(
     endNode: Node,
     endOffset: number,
 ) {
-    return { text, startCfi: writeCfiAt(startNode, startOffset), endCfi: writeCfiAt(endNode, endOffset) };
+    return { text, startCfi: writeCfiAt(startNode, startOffset), endCfi: writeCfiAt(endNode, endOffset), readings: [] };
 }
 
 /** A request for [count] sentences of section [INDEX] from its start. */
@@ -900,6 +900,7 @@ describe('ReadAloudService — overlapping requests', () => {
         expect(slowReply.sentences).toStrictEqual([{
             text: 'Slow section.',
             startCfi: buildFoliateCfiAt(buildSectionCfi(0), buildTextNode(slow, 'Slow section.'), 0),
+            readings: [],
             endCfi: buildFoliateCfiAt(buildSectionCfi(0), buildTextNode(slow, 'Slow section.'), 13),
         }]);
     });
@@ -1383,6 +1384,7 @@ describe('ReadAloudService — which chapters have a sentence to read', () => {
             sentences: [{
                 text: 'q',
                 startCfi: buildFoliateCfiAt(buildSectionCfi(0), buildTextNode(doc, 'q'), 0),
+                readings: [],
                 endCfi: buildFoliateCfiAt(buildSectionCfi(0), buildTextNode(doc, 'q'), 1),
             }],
             readFromOffset: 0,

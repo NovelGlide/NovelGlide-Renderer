@@ -42,6 +42,7 @@ describe('ReadAloudSentencesRequestDto.parse', () => {
         expect(request?.sectionHref).toBe('OEBPS/ch1.xhtml');
         expect(request?.cfi).toBe('epubcfi(/6/4!/4/2/1:3)');
         expect(request?.count).toBe(40);
+        expect(request?.withReadings).toBe(false);
     });
 
     it('reads a request from the section start, whose cfi is null', () => {
@@ -55,10 +56,10 @@ describe('ReadAloudSentencesRequestDto.parse', () => {
     });
 
     it('builds an instance from its fields in the wire order', () => {
-        const request = new ReadAloudSentencesRequestDto('r-2', 'OEBPS/ch2.xhtml', null, 3);
+        const request = new ReadAloudSentencesRequestDto('r-2', 'OEBPS/ch2.xhtml', null, 3, true);
 
         expect(request).toStrictEqual(ReadAloudSentencesRequestDto.parse({
-            requestId: 'r-2', sectionHref: 'OEBPS/ch2.xhtml', cfi: null, count: 3,
+            requestId: 'r-2', sectionHref: 'OEBPS/ch2.xhtml', cfi: null, count: 3, withReadings: true,
         }));
     });
 

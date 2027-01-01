@@ -16,4 +16,15 @@ export class ReadAloudSentencesEntity {
         readonly isSectionStart: boolean,
         readonly isSectionEnd: boolean,
     ) {}
+
+    /** This window with [sentences] in place of its own. */
+    replaceSentences(sentences: readonly ReadAloudSentenceEntity[]): ReadAloudSentencesEntity {
+        return new ReadAloudSentencesEntity(
+            this.requestId,
+            sentences,
+            this.readFromOffset,
+            this.isSectionStart,
+            this.isSectionEnd,
+        );
+    }
 }

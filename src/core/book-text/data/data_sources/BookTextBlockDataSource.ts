@@ -8,6 +8,8 @@ import { BookTextJudgementEntity } from '../../domain/entities/BookTextJudgement
 import { BookTextOpenBlockEntity } from '../../domain/entities/BookTextOpenBlockEntity';
 import { BookTextPositionEntity } from '../../domain/entities/BookTextPositionEntity';
 import { BookTextReadingEntity } from '../../domain/entities/BookTextReadingEntity';
+import { BookTextRubyEntity } from '../../domain/entities/BookTextRubyEntity';
+import { BookTextRubyPairEntity } from '../../domain/entities/BookTextRubyPairEntity';
 import { BookTextRunEntity } from '../../domain/entities/BookTextRunEntity';
 import { BookTextViewportRectEntity } from '../../domain/entities/BookTextViewportRectEntity';
 
@@ -593,6 +595,119 @@ export class BookTextBlockDataSource {
         // A trailing run is one space by now.
         const to = chars[chars.length - 1] === ' ' ? chars.length - 1 : chars.length;
         return new BookTextReadingEntity(chars.slice(0, to).join(''), positions.slice(0, to));
+    }
+
+    /**
+     * The readings the book writes over [reading]'s text from [start] to
+     * [end], in order, each over the whole text its `ruby` part holds: one
+     * that the two offsets, or text left out of the reading, cut into is not
+     * given. They are what the book prints, a reading or not.
+     */
+    listRubies(reading: BookTextReadingEntity, start: number, end: number): BookTextRubyEntity[] {
+        const { positions, text } = reading;
+        const rubies: BookTextRubyEntity[] = [];
+        let from = start;
+        while (from < end) {
+            const pair = this._findRubyPair(positions[from].node);
+            let to = from + 1;
+            while (pair !== null && to < end && this._isUnderAny(pair.base, positions[to].node)) {
+                to += 1;
+            }
+            const base = text.slice(from, to);
+            if (pair !== null
+                && this._isSameText(base, pair.base.map((each) => each.textContent).join(''))) {
+                rubies.push(new BookTextRubyEntity(
+                    from + base.length - base.trimStart().length,
+                    from + base.trimEnd().length,
+                    pair.reading,
+                ));
+            }
+            from = to;
+        }
+        return rubies;
+    }
+
+    private _isUnderAny(nodes: readonly Node[], node: Node): boolean {
+        return nodes.some((each) => each.contains(node));
+    }
+
+    private _isSameText(one: string, other: string): boolean {
+        return one.replace(/\s/g, '') === other.replace(/\s/g, '');
+    }
+
+    /** The part of the innermost `ruby` around [node] whose base holds it; null when none does. */
+    private _findRubyPair(node: Text): BookTextRubyPairEntity | null {
+        const ruby = (node.parentElement as Element).closest('ruby');
+        return ruby === null
+            ? null
+            : this._listRubyPairs(ruby)
+                .find(({ base }) => this._isUnderAny(base, node)) ?? null;
+    }
+
+    /**
+     * [ruby] cut into its bases and the readings that follow each run of them,
+     * as HTML pairs them: one by one when there are as many of each
+     * (`<rb>東<rb>京<rt>とう<rt>きょう`), else more readings than bases as one over
+     * the whole run. An `rtc` is read only where no `rt` comes before it: it is the
+     * second reading elsewhere.
+     */
+    private _listRubyPairs(ruby: Element): BookTextRubyPairEntity[] {
+        const pairs: BookTextRubyPairEntity[] = [];
+        let bases: Node[][] = [];
+        // Null until the bases so far have a reading after them.
+        let readings: string[] | null = null;
+        // A comment and a processing instruction are no text, and the latter may be named `rt`.
+        const children = Array.from(ruby.childNodes).filter(({ nodeType }) => (
+            nodeType !== Node.COMMENT_NODE && nodeType !== Node.PROCESSING_INSTRUCTION_NODE
+        ));
+        for (const child of children) {
+            const tag = child.nodeType === Node.ELEMENT_NODE
+                ? (child as Element).localName.toLowerCase()
+                : child.nodeName;
+            if (tag === 'rt' || (tag === 'rtc' && readings === null)) {
+                readings = [...(readings ?? []), ...this._listRubyReadings(child as Element)];
+            } else if (!RUBY_READING_TAGS.has(tag) && (child.textContent as string).trim()) {
+                if (readings !== null) {
+                    pairs.push(...this._pairRuby(bases, readings));
+                    bases = [];
+                    readings = null;
+                }
+                this._addRubyBase(bases, child, tag);
+            }
+        }
+        return [...pairs, ...this._pairRuby(bases, readings ?? [])];
+    }
+
+    /** The readings [element] holds: each `rt` of an `rtc`, or its own text. */
+    private _listRubyReadings(element: Element): string[] {
+        const inner = Array.from(element.querySelectorAll('rt'));
+        return (inner.length === 0 ? [element] : inner)
+            .map((reading) => reading.textContent as string);
+    }
+
+    /**
+     * Adds [child] to [bases]: an `rb` is a base by itself, and anything else
+     * goes on with the base before it.
+     */
+    private _addRubyBase(bases: Node[][], child: Node, tag: string): void {
+        if (tag === 'rb' || bases.length === 0) {
+            bases.push([child]);
+        } else {
+            bases[bases.length - 1].push(child);
+        }
+    }
+
+    private _pairRuby(
+        bases: readonly Node[][],
+        readings: readonly string[],
+    ): BookTextRubyPairEntity[] {
+        if (readings.length > bases.length) {
+            return [new BookTextRubyPairEntity(bases.flat(), readings.join(' '))];
+        }
+        // Fewer readings than bases: nothing tells which base is without one.
+        return readings.length < bases.length
+            ? []
+            : bases.map((base, index) => new BookTextRubyPairEntity(base, readings[index]));
     }
 
     /**

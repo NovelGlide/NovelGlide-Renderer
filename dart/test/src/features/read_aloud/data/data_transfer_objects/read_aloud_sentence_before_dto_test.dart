@@ -16,6 +16,7 @@ const Map<String, dynamic> _sentenceJson = <String, dynamic>{
   'text': '他問。',
   'startCfi': _startCfi,
   'endCfi': _endCfi,
+  'readings': <Map<String, dynamic>>[],
 };
 
 const ReadAloudSentenceEntity _sentence = ReadAloudSentenceEntity(

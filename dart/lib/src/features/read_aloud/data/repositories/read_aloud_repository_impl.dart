@@ -72,6 +72,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
     required String sectionHref,
     required String? cfi,
     required int count,
+    bool withReadings = false,
   }) {
     final String requestId = _createReadAloudSentencesRequestId();
     final ReadAloudSentencesRequestDto request = ReadAloudSentencesRequestDto(
@@ -79,6 +80,7 @@ class ReadAloudRepositoryImpl implements ReadAloudRepository {
       sectionHref: sectionHref,
       cfi: cfi,
       count: count,
+      withReadings: withReadings,
     );
     return _askReadAloudSentences<ReadAloudSentencesEntity>(
       requestId: requestId,

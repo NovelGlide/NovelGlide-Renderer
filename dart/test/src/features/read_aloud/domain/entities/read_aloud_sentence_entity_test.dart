@@ -3,6 +3,7 @@
 // Technique: equivalence partitioning (one row per field).
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_reading_entity.dart';
 import 'package:novel_glide_renderer/src/features/read_aloud/domain/entities/read_aloud_sentence_entity.dart';
 
 const String _startCfi = 'epubcfi(/6/4!/4/2/1:0)';
@@ -47,6 +48,14 @@ void main() {
             text: '他問。',
             startCfi: _startCfi,
             endCfi: 'epubcfi(/6/4!/4/2/1:4)',
+          ),
+          'readings': const ReadAloudSentenceEntity(
+            text: '他問。',
+            startCfi: _startCfi,
+            endCfi: _endCfi,
+            readings: <ReadAloudReadingEntity>[
+              ReadAloudReadingEntity(start: 1, length: 1, reading: 'wen4'),
+            ],
           ),
         }.entries) {
       test('unequal when only ${row.key} differs', () {

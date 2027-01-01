@@ -9,6 +9,8 @@ import type { FoliateReaderRepository } from '@src/core/foliate/domain/repositor
 import { ReadAloudService } from '@src/features/read-aloud/domain/services/ReadAloudService';
 import { TextMarkService } from '@src/features/text-mark/domain/services/TextMarkService';
 import { TextMarkHostRepositoryImpl } from '@src/features/text-mark/data/repositories/TextMarkHostRepositoryImpl';
+import type { ReadingAidService } from '@src/features/reading-aid/domain/services/ReadingAidService';
+import { createPlainReadingAidService } from './PlainReadingAidService';
 import { buildReadingAidService } from './ReadingAidParts';
 import { FakeTextMarkService } from './FakeTextMarkService';
 import {
@@ -65,12 +67,13 @@ export function buildReadAloudServiceReading(
     );
 }
 
-/** As {@link buildReadAloudService}, over the [textMarkService] a test draws through and the [bookTextDocumentRepository] it reads through. */
+/** As {@link buildReadAloudService}, over the [textMarkService] a test draws through the [bookTextDocumentRepository] it reads through, and the [readingAidService] that judges readings. */
 export function buildReadAloudServiceMarking(
     flutterChannelDataSource: FlutterChannelDataSource,
     foliateReaderRepository: FoliateReaderRepository,
     textMarkService: TextMarkService,
     bookTextDocumentRepository: BookTextDocumentRepositoryImpl,
+    readingAidService: ReadingAidService = createPlainReadingAidService(),
 ): ReadAloudService {
     const bookTextBlockDataSource = buildBookTextBlockDataSource();
     const foliateSectionHrefDataSource = buildFoliateSectionHrefDataSource();
@@ -92,5 +95,6 @@ export function buildReadAloudServiceMarking(
         new ReadAloudBookRepositoryImpl(foliateReaderRepository, foliateSectionHrefDataSource),
         foliateReaderRepository,
         textMarkService,
+        readingAidService,
     );
 }

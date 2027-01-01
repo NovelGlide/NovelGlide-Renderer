@@ -29,7 +29,7 @@ function writeCfis(base: string, doc: Document, positions: readonly BookTextPosi
         (block) => new BookTextReadingEntity('x', [positionOf.get(block)!]),
     );
     return dataSource
-        .buildSentencesReply('r', new ReadAloudSectionTextEntity(doc, blocks, base), null, Infinity)
+        .buildSentencesReply('r', new ReadAloudSectionTextEntity(doc, blocks, base), null, Infinity, false)
         .sentences.map((sentence) => sentence.startCfi);
 }
 
