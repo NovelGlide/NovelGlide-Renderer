@@ -190,7 +190,7 @@ export interface FoliateReaderRepository {
     /** Whether no page move, the reader's or a voice's, is waiting or on its way. */
     readonly isViewSettled: boolean;
 
-    /** Whether a page turn or a voice's follow has not landed yet. */
+    /** Whether a page turn, or a follow of a voice or a browser's scroll, has not landed yet. */
     readonly isPageMoving: boolean;
 
     /**

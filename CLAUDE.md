@@ -326,4 +326,7 @@ the next number here and there, and delete both for code that's gone.
 53. A picture in a box longer than the page is cut at the page's edge
 54. A page turn can come before the layout of a new container size
 55. A table or a formula wider than the page is shrunk by its styles, right after the first layout
+56. What stands off-screen to the right can be scrolled into view
+57. The browser scrolls the paginator to what a screen reader moves to
 58. The page numbers stand in the feet foliate makes anew at each layout
+59. Chromium scrolls to the wrong page for a piece of a split paragraph

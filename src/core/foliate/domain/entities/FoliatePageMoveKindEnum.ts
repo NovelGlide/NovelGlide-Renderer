@@ -9,6 +9,9 @@ export enum FoliatePageMoveKindEnum {
     /** A voice's move to the place it reads. */
     FollowVoice = 'followVoice',
 
+    /** A move to the page the browser itself scrolled to, for a screen reader. */
+    FollowScroll = 'followScroll',
+
     /** A jump to a place the host names: a table of contents entry, a search result. */
     Jump = 'jump',
 

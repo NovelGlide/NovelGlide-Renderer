@@ -20,6 +20,9 @@ declare module '@foliate/paginator.js' {
 
         scrollToAnchor(anchor: unknown, select?: boolean): Promise<void>;
 
+        /** Goes to the page most in view, up to one page from where it last stood. */
+        snap(vx: number, vy: number): void;
+
         focusView(): void;
 
         destroy(): void;

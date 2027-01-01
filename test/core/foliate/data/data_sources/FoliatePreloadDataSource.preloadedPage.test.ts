@@ -115,6 +115,102 @@ describe('FoliatePreloadDataSource: the pages near the one in viewport', () => {
         jest.mocked(window.requestAnimationFrame).mockRestore?.();
     });
 
+    // What is inert is no stop for a screen reader or the Tab key (gotcha #56).
+    describe('only the view in viewport is not inert', () => {
+        function listNotInertViews(): Element[] {
+            return [...container.querySelectorAll('[data-slot]:not([inert])')];
+        }
+
+        it('with both neighbours and a second layout beside it', async () => {
+            await openAtAsync(4, 2);
+            await coordinator.waitForPreloadedPageSlotAsync(1);
+
+            expect(container.querySelectorAll('[data-slot]')).toHaveLength(4);
+            expect(listNotInertViews()).toEqual([findSlotView(FoliateSlotRoleEnum.Active)]);
+        });
+
+        it('while another page is raised over it', async () => {
+            await openAtAsync(4, 2);
+
+            await raiseAsync(1);
+
+            expect(listNotInertViews()).toEqual([findSlotView(FoliateSlotRoleEnum.Active)]);
+        });
+
+        it.each([
+            { section: 5, role: FoliateSlotRoleEnum.Next },
+            { section: 3, role: FoliateSlotRoleEnum.Prev },
+        ])('after the $role view has come into viewport', async ({ section, role }) => {
+            await openAtAsync(4, 2);
+            const neighbour = findSlotView(role);
+
+            await coordinator.swapToSectionAsync(section, () => 0);
+
+            expect(coordinator.activeView).toBe(neighbour);
+            expect(listNotInertViews()).toEqual([neighbour]);
+        });
+    });
+
+    describe('the focus, once another section has come into viewport', () => {
+        /** Stands in for the focus of the section document of [role]'s view. */
+        function spyOnFocus(role: FoliateSlotRoleEnum, hasFocus: boolean): jest.Mock {
+            const [{ doc }] = findSlotView(role)!.renderer!.getContents();
+            const focus = jest.fn();
+            jest.spyOn(doc, 'hasFocus').mockReturnValue(hasFocus);
+            Object.defineProperty(doc, 'defaultView', { value: { focus } });
+            return focus;
+        }
+
+        it.each([
+            { hasFocus: true, expected: 1 },
+            { hasFocus: false, expected: 0 },
+        ])('goes with it only from the page it was in (focused: $hasFocus)', async ({ hasFocus, expected }) => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, hasFocus);
+            const focusNext = spyOnFocus(FoliateSlotRoleEnum.Next, false);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(focusNext).toHaveBeenCalledTimes(expected);
+        });
+
+        it('goes with it from either page of a spread', async () => {
+            await openAtAsync(4, 4);
+            const { renderer } = findSlotView(FoliateSlotRoleEnum.Active)!;
+            const [content] = renderer!.getContents();
+            const focusedDoc = document.implementation.createHTMLDocument();
+            jest.spyOn(focusedDoc, 'hasFocus').mockReturnValue(true);
+            jest.spyOn(renderer!, 'getContents').mockReturnValue([content, { ...content, doc: focusedDoc }]);
+            const focusNext = spyOnFocus(FoliateSlotRoleEnum.Next, false);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(focusNext).toHaveBeenCalledTimes(1);
+        });
+
+        it('stays where it is, without error, when that section has no document', async () => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, true);
+            const next = findSlotView(FoliateSlotRoleEnum.Next)!;
+            jest.spyOn(next.renderer!, 'getContents').mockReturnValue([]);
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(findSlotView(FoliateSlotRoleEnum.Active)).toBe(next);
+        });
+
+        it('stays where it is, without error, when the document of that section has no window', async () => {
+            await openAtAsync(4, 4);
+            spyOnFocus(FoliateSlotRoleEnum.Active, true);
+            const next = findSlotView(FoliateSlotRoleEnum.Next)!;
+            Object.defineProperty(next.renderer!.getContents()[0].doc, 'defaultView', { value: null });
+
+            await coordinator.swapToSectionAsync(5, () => 0);
+
+            expect(findSlotView(FoliateSlotRoleEnum.Active)).toBe(next);
+        });
+    });
+
     describe('raising a page', () => {
         it.each([
             { page: 1, pageOffset: 3, expected: 4 },
