@@ -83,8 +83,8 @@ export class ReadingAidJaSpokenReadingFinder {
     ): ReadingAidReadingEntity[] {
         const joined: ReadingAidReadingEntity[] = [];
         for (const reading of readings) {
-            const last = joined.at(-1);
-            if (last !== undefined
+            const last = joined.length === 0 ? null : joined[joined.length - 1];
+            if (last !== null
                 && last.start + last.length === reading.start
                 && tokens.some(({ start, end }) => start < reading.start && end > reading.start)) {
                 joined[joined.length - 1] = new ReadingAidReadingEntity(

@@ -61,8 +61,8 @@ that can be told how to read a word, pass `withReadings: true`: each sentence th
 has `readings`, the parts a voice may get wrong. In a Traditional Chinese book they
 are the characters read otherwise than they are by themselves, in numbered pinyin;
 in a Japanese one, the book's own ruby where it reads a word otherwise than the
-reading data does, in kana. They need the reading data of the book's language
-(`setReadingData`) and are empty without it, and in any other book.
+reading data does, in kana. They need the reading file of the book's language
+(`setReadingFile`), and are empty without it and in any other book.
 
 Formulas (MathML) are drawn by MathJax and behave like pictures: they can't be
 selected, highlighted or looked up. `initialize` takes the text shown in place
