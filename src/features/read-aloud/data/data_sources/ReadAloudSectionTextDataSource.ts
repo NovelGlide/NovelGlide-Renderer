@@ -136,7 +136,7 @@ export class ReadAloudSectionTextDataSource {
         while (next !== null && sentences.length < count) {
             const sentence = this._buildSentence(section, next);
             sentences.push(withReadings
-                ? sentence.withReadings(this._listRubies(next))
+                ? sentence.replaceReadings(this._listRubies(next))
                 : sentence);
             next = this._findNextSentence(section, next);
         }
@@ -366,7 +366,10 @@ export class ReadAloudSectionTextDataSource {
         );
     }
 
-    /** The book's own ruby over [place]'s sentence, placed in its cleaned text. */
+    /**
+     * The book's own ruby over [place]'s sentence, placed in its cleaned text;
+     * none over a base cleaning takes away, as it does a private-use character.
+     */
     private _listRubies({ block, span }: ReadAloudSentencePlaceEntity): ReadingAidReadingEntity[] {
         const { text } = block.reading;
         return this._bookTextBlockDataSource
@@ -375,7 +378,8 @@ export class ReadAloudSectionTextDataSource {
                 this._cleanText(text.slice(span.startOffset, startOffset)).length,
                 this._cleanText(text.slice(startOffset, endOffset)).length,
                 reading,
-            ));
+            ))
+            .filter(({ length }) => length > 0);
     }
 
     /** Null when [section] has no element [elementId], or none of its text is read. */

@@ -610,16 +610,21 @@ export class BookTextBlockDataSource {
         while (from < end) {
             const { node } = positions[from];
             const pair = this._findRubyPair(node);
-            const base = pair?.base ?? [node];
+            const baseNodes = pair?.base ?? [node];
             let to = from + 1;
-            while (to < end && this._isUnderAny(base, positions[to].node)) {
+            while (to < end && this._isUnderAny(baseNodes, positions[to].node)) {
                 to += 1;
             }
             if (pair !== null && this._isSameText(
                 text.slice(from, to),
-                base.map((each) => each.textContent).join(''),
+                baseNodes.map((each) => each.textContent).join(''),
             )) {
-                rubies.push(new BookTextRubyEntity(from, to, pair.reading));
+                const base = text.slice(from, to);
+                rubies.push(new BookTextRubyEntity(
+                    from + base.length - base.trimStart().length,
+                    from + base.trimEnd().length,
+                    pair.reading,
+                ));
             }
             from = to;
         }
@@ -646,8 +651,8 @@ export class BookTextBlockDataSource {
     /**
      * [ruby] cut into its bases and the readings that follow each run of them,
      * as HTML pairs them: one by one when there are as many of each
-     * (`<rb>東<rb>京<rt>とう<rt>きょう`), else the readings as one over the whole
-     * run. An `rtc` is read only where no `rt` comes before it: it is the
+     * (`<rb>東<rb>京<rt>とう<rt>きょう`), else more readings than bases as one over
+     * the whole run. An `rtc` is read only where no `rt` comes before it: it is the
      * second reading elsewhere.
      */
     private _listRubyPairs(ruby: Element): BookTextRubyPairEntity[] {
@@ -660,7 +665,8 @@ export class BookTextBlockDataSource {
                 : '';
             if (tag === 'rt' || (tag === 'rtc' && readings.length === 0)) {
                 readings.push(...this._listRubyReadings(child as Element));
-            } else if (!RUBY_READING_TAGS.has(tag) && child.textContent?.trim()) {
+            } else if (child.nodeType !== Node.COMMENT_NODE
+                && !RUBY_READING_TAGS.has(tag) && child.textContent?.trim()) {
                 if (readings.length > 0) {
                     pairs.push(...this._pairRuby(bases, readings));
                     bases = [];
@@ -698,7 +704,10 @@ export class BookTextBlockDataSource {
         if (readings.length === bases.length) {
             return bases.map((base, index) => new BookTextRubyPairEntity(base, readings[index]));
         }
-        return [new BookTextRubyPairEntity(bases.flat(), readings.join(' '))];
+        // Fewer readings than bases: nothing tells which base is without one.
+        return readings.length < bases.length
+            ? []
+            : [new BookTextRubyPairEntity(bases.flat(), readings.join(' '))];
     }
 
     /**

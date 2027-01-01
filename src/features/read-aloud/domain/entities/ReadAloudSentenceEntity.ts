@@ -16,7 +16,7 @@ export class ReadAloudSentenceEntity {
     ) {}
 
     /** This sentence with [readings] in place of its own. */
-    withReadings(readings: readonly ReadingAidReadingEntity[]): ReadAloudSentenceEntity {
+    replaceReadings(readings: readonly ReadingAidReadingEntity[]): ReadAloudSentenceEntity {
         return new ReadAloudSentenceEntity(this.text, this.startCfi, this.endCfi, readings);
     }
 }

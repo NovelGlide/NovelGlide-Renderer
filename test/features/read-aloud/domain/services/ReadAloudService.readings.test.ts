@@ -83,6 +83,12 @@ describe('ReadAloudService: sentences with readings', () => {
         ]);
     });
 
+    it('hands over no ruby whose base the cleaned text lacks', async () => {
+        await askAsync('<p>こ<ruby>\ue000<rt>そら</rt></ruby>へ<ruby>往<rt>ゆ</rt></ruby>く。</p>', { withReadings: true });
+
+        expect(readingAid.asks).toEqual([['こへ往く。', [new ReadingAidReadingEntity(2, 1, 'ゆ')]]]);
+    });
+
     it('sends the readings it was told in place of the ruby', async () => {
         const [route, reply] = await askAsync(body, { withReadings: true });
 

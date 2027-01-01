@@ -9,20 +9,25 @@ const INITIALS: ReadonlyMap<string, string> = new Map([
     ['ㄗ', 'z'], ['ㄘ', 'c'], ['ㄙ', 's'],
 ]);
 
-/** Each final: as it is spelled after an initial, then as a syllable by itself. */
-const FINALS: ReadonlyMap<string, readonly [string, string]> = new Map([
-    ['ㄚ', ['a', 'a']], ['ㄛ', ['o', 'o']], ['ㄜ', ['e', 'e']],
-    ['ㄞ', ['ai', 'ai']], ['ㄟ', ['ei', 'ei']], ['ㄠ', ['ao', 'ao']], ['ㄡ', ['ou', 'ou']],
-    ['ㄢ', ['an', 'an']], ['ㄣ', ['en', 'en']], ['ㄤ', ['ang', 'ang']], ['ㄥ', ['eng', 'eng']],
-    ['ㄦ', ['er', 'er']],
-    ['ㄧ', ['i', 'yi']], ['ㄧㄚ', ['ia', 'ya']], ['ㄧㄛ', ['io', 'yo']], ['ㄧㄝ', ['ie', 'ye']],
-    ['ㄧㄠ', ['iao', 'yao']], ['ㄧㄡ', ['iu', 'you']], ['ㄧㄢ', ['ian', 'yan']],
-    ['ㄧㄣ', ['in', 'yin']], ['ㄧㄤ', ['iang', 'yang']], ['ㄧㄥ', ['ing', 'ying']],
-    ['ㄨ', ['u', 'wu']], ['ㄨㄚ', ['ua', 'wa']], ['ㄨㄛ', ['uo', 'wo']], ['ㄨㄞ', ['uai', 'wai']],
-    ['ㄨㄟ', ['ui', 'wei']], ['ㄨㄢ', ['uan', 'wan']], ['ㄨㄣ', ['un', 'wen']],
-    ['ㄨㄤ', ['uang', 'wang']], ['ㄨㄥ', ['ong', 'weng']],
-    ['ㄩ', ['ü', 'yu']], ['ㄩㄝ', ['üe', 'yue']], ['ㄩㄢ', ['üan', 'yuan']],
-    ['ㄩㄣ', ['ün', 'yun']], ['ㄩㄥ', ['iong', 'yong']],
+/** Each final as it is spelled after an initial. */
+const FINALS: ReadonlyMap<string, string> = new Map([
+    ['ㄚ', 'a'], ['ㄛ', 'o'], ['ㄜ', 'e'], ['ㄞ', 'ai'], ['ㄟ', 'ei'], ['ㄠ', 'ao'], ['ㄡ', 'ou'],
+    ['ㄢ', 'an'], ['ㄣ', 'en'], ['ㄤ', 'ang'], ['ㄥ', 'eng'], ['ㄦ', 'er'], ['ㄧ', 'i'],
+    ['ㄧㄚ', 'ia'], ['ㄧㄛ', 'io'], ['ㄧㄝ', 'ie'], ['ㄧㄠ', 'iao'], ['ㄧㄡ', 'iu'], ['ㄧㄢ', 'ian'],
+    ['ㄧㄣ', 'in'], ['ㄧㄤ', 'iang'], ['ㄧㄥ', 'ing'], ['ㄨ', 'u'], ['ㄨㄚ', 'ua'], ['ㄨㄛ', 'uo'],
+    ['ㄨㄞ', 'uai'], ['ㄨㄟ', 'ui'], ['ㄨㄢ', 'uan'], ['ㄨㄣ', 'un'], ['ㄨㄤ', 'uang'], ['ㄨㄥ', 'ong'],
+    ['ㄩ', 'ü'], ['ㄩㄝ', 'üe'], ['ㄩㄢ', 'üan'], ['ㄩㄣ', 'ün'], ['ㄩㄥ', 'iong'],
+]);
+
+/** Each final as it is spelled when it is a syllable by itself. */
+const LONE_FINALS: ReadonlyMap<string, string> = new Map([
+    ['ㄚ', 'a'], ['ㄛ', 'o'], ['ㄜ', 'e'], ['ㄞ', 'ai'], ['ㄟ', 'ei'], ['ㄠ', 'ao'], ['ㄡ', 'ou'],
+    ['ㄢ', 'an'], ['ㄣ', 'en'], ['ㄤ', 'ang'], ['ㄥ', 'eng'], ['ㄦ', 'er'], ['ㄧ', 'yi'],
+    ['ㄧㄚ', 'ya'], ['ㄧㄛ', 'yo'], ['ㄧㄝ', 'ye'], ['ㄧㄠ', 'yao'], ['ㄧㄡ', 'you'], ['ㄧㄢ', 'yan'],
+    ['ㄧㄣ', 'yin'], ['ㄧㄤ', 'yang'], ['ㄧㄥ', 'ying'], ['ㄨ', 'wu'], ['ㄨㄚ', 'wa'], ['ㄨㄛ', 'wo'],
+    ['ㄨㄞ', 'wai'], ['ㄨㄟ', 'wei'], ['ㄨㄢ', 'wan'], ['ㄨㄣ', 'wen'], ['ㄨㄤ', 'wang'],
+    ['ㄨㄥ', 'weng'], ['ㄩ', 'yu'], ['ㄩㄝ', 'yue'], ['ㄩㄢ', 'yuan'], ['ㄩㄣ', 'yun'],
+    ['ㄩㄥ', 'yong'],
 ]);
 
 /** The initials that are syllables by themselves, which pinyin spells with an `i`. */
@@ -41,7 +46,8 @@ const ZHUYIN_SYLLABLE = /^˙?[ㄅ-ㄩ]{1,3}[ˊˇˋ˙]?$/u;
 /** The combining marks a tone-marked syllable decomposes to: macron, acute, caron, grave. */
 const PINYIN_TONE_MARKS = ['\u0304', '\u0301', '\u030c', '\u0300'];
 
-const PINYIN_SYLLABLE = /^(?:[bpmfdtnlgkhjqxrzcsyw]|[zcs]h)?[aeiouü]{1,3}(?:ng?|r)?$/;
+/** At most six letters, which no syllable passes (`zhuang`). */
+const PINYIN_SYLLABLE = /^(?=.{1,6}$)(?:[bpmfdtnlgkhjqxrzcsyw]|[zcs]h)?[aeiouü]{1,3}(?:ng?|r)?$/;
 
 /**
  * Spells one syllable of Chinese as Hanyu Pinyin with its tone as a digit,
@@ -73,7 +79,7 @@ export class ReadingAidNumberedPinyinSpeller {
         if (final === '') {
             return SYLLABIC_INITIALS.includes(initial) ? `${spelledInitial}i` : null;
         }
-        const spelledFinal = FINALS.get(final)?.[initial === '' ? 1 : 0];
+        const spelledFinal = (initial === '' ? LONE_FINALS : FINALS).get(final);
         if (spelledFinal === undefined) {
             return null;
         }

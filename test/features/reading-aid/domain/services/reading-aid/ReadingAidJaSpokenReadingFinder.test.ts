@@ -17,7 +17,16 @@ import { loadFinderAsync } from '../../../../../support/ReadingFinderFixtures';
  * What a voice is told of the sentence whose words are [words], each
  * `surface/reading` as kuromoji gives it, under [rubies].
  */
-async function tellAsync(words: string, ...rubies: [number, number, string][]): Promise<string[]> {
+function tellAsync(words: string, ...rubies: [number, number, string][]): Promise<string[]> {
+    return tellInAsync(words.replace(/\/[^ ]*|( )/g, ''), words, ...rubies);
+}
+
+/** {@link tellAsync} of [text], which kuromoji cuts into [words]. */
+async function tellInAsync(
+    text: string,
+    words: string,
+    ...rubies: [number, number, string][]
+): Promise<string[]> {
     const tokens = words.split(' ').filter((word) => word !== '').map((word) => {
         const [surface, reading = '*'] = word.split('/');
         return new ReadingAidKuromojiTokenEntity(surface, surface, reading);
@@ -25,7 +34,6 @@ async function tellAsync(words: string, ...rubies: [number, number, string][]): 
     new FakeReadingDictionaries().serveKuromoji(() => tokens);
     const furiganaFinder = buildReadingAidFuriganaFinder();
     await loadFinderAsync(furiganaFinder);
-    const text = tokens.map((token) => token.surfaceForm).join('');
     return new ReadingAidJaSpokenReadingFinder(furiganaFinder, new ReadingAidFuriganaAligner())
         .findSpokenReadings(text, rubies.map((ruby) => new ReadingAidReadingEntity(...ruby)))
         .map(({ start, length, reading }) => `${start}:${text.slice(start, start + length)}=${reading}`);
@@ -62,7 +70,7 @@ describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {
     });
 
     it('leaves out ruby that is not kana', async () => {
-        for (const ruby of ['﹅﹅', '・・', 'space', '宇宙', '', 'そらA']) {
+        for (const ruby of ['﹅﹅', '・・', 'ヽ', 'ヽヽ', 'ゝ', 'ーー', 'space', '宇宙', '', 'そらA']) {
             expect(await tellAsync('宇宙/ウチュウ', [0, 2, ruby])).toEqual([]);
         }
     });
@@ -70,6 +78,16 @@ describe('ReadingAidJaSpokenReadingFinder.findSpokenReadings', () => {
     it('leaves out ruby too long to be a reading', async () => {
         expect(await tellAsync('宇宙/ウチュウ', [0, 2, 'そ'.repeat(100)])).toHaveLength(1);
         expect(await tellAsync('宇宙/ウチュウ', [0, 2, 'そ'.repeat(101)])).toEqual([]);
+    });
+
+    it('tells the ruby of a sentence kuromoji loses characters of', async () => {
+        const text = '😀😀」と宇宙';
+        const words = '😀😀/* 宇宙/ウチュウ';
+
+        expect(await tellInAsync(text, words, [5, 1, 'と'], [6, 2, 'そら'])).toEqual(['5:と=と', '6:宇宙=そら']);
+        expect(await tellInAsync(text, words, [6, 2, 'うちゅう'])).toEqual([]);
+        // Ruby that reaches past the last word kuromoji gives.
+        expect(await tellInAsync('宇宙船', '宇宙/ウチュウ', [0, 3, 'ふね'])).toEqual(['0:宇宙船=ふね']);
     });
 
     it('takes punctuation in a word as text', async () => {

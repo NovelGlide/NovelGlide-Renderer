@@ -18,7 +18,7 @@ export class ReadAloudSentencesEntity {
     ) {}
 
     /** This window with [sentences] in place of its own. */
-    withSentences(sentences: readonly ReadAloudSentenceEntity[]): ReadAloudSentencesEntity {
+    replaceSentences(sentences: readonly ReadAloudSentenceEntity[]): ReadAloudSentencesEntity {
         return new ReadAloudSentencesEntity(
             this.requestId,
             sentences,

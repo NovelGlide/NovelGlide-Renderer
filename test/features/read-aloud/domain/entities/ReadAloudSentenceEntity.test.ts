@@ -13,7 +13,7 @@ describe('ReadAloudSentenceEntity as sent to Flutter', () => {
             '他問。',
             'epubcfi(/6/4!/4/2/1:0)',
             'epubcfi(/6/4!/4/2/1:3)',
-        ).withReadings([new ReadingAidReadingEntity(1, 1, 'wen4')]);
+        ).replaceReadings([new ReadingAidReadingEntity(1, 1, 'wen4')]);
 
         expect(readWireOf(sentence)).toStrictEqual({
             text: '他問。',

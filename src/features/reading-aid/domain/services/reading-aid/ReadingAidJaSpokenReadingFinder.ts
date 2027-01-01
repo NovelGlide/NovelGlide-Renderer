@@ -7,6 +7,12 @@ import type { ReadingAidFuriganaFinder } from './ReadingAidFuriganaFinder';
 /** Kana a voice takes as a reading: no middle dot, no space. */
 const SPOKEN_KANA = /^[\u3041-\u3096\u309D\u309E\u30A1-\u30FA\u30FC-\u30FE]+$/;
 
+/**
+ * Kana with a sound of its own. A reading has some: a run of repeat marks or
+ * long-vowel marks alone is the emphasis dots a book prints as ruby.
+ */
+const SOUNDED_KANA = /[\u3041-\u3096\u30A1-\u30FA]/;
+
 /** What a printed reading may hold between its kana. */
 const KANA_SEPARATORS = /[\s・]/g;
 
@@ -56,13 +62,22 @@ export class ReadingAidJaSpokenReadingFinder {
             && !this._isReadAlike(text, tokens, readings, reading));
     }
 
+    /**
+     * The words of [text] where they stand in it. They are looked for, not
+     * counted: kuromoji loses the characters after two surrogate pairs in a row.
+     */
     private _placeTokens(text: string): ReadingAidTokenPlaceEntity[] {
-        let start = 0;
-        return this._readingAidFuriganaFinder.tokenize(text).map((token) => {
-            const place = new ReadingAidTokenPlaceEntity(start, token);
-            start = place.end;
-            return place;
-        });
+        const places: ReadingAidTokenPlaceEntity[] = [];
+        let offset = 0;
+        for (const token of this._readingAidFuriganaFinder.tokenize(text)) {
+            const start = text.indexOf(token.surfaceForm, offset);
+            if (start >= 0) {
+                const place = new ReadingAidTokenPlaceEntity(start, token);
+                places.push(place);
+                offset = place.end;
+            }
+        }
+        return places;
     }
 
     /** [rubies] in kana alone, less those that are none, such as emphasis dots. */
@@ -73,7 +88,7 @@ export class ReadingAidJaSpokenReadingFinder {
             .map(({ start, length, reading }) => new ReadingAidReadingEntity(
                 start, length, reading.replace(KANA_SEPARATORS, ''),
             ))
-            .filter(({ reading }) => SPOKEN_KANA.test(reading));
+            .filter(({ reading }) => SPOKEN_KANA.test(reading) && SOUNDED_KANA.test(reading));
     }
 
     /** [readings], in order, those side by side in one of [tokens] joined. */
@@ -109,6 +124,9 @@ export class ReadingAidJaSpokenReadingFinder {
         const covering = tokens.filter(({ start, end }) => (
             start < reading.start + reading.length && end > reading.start
         ));
+        if (covering.length === 0) {
+            return false;
+        }
         let read = '';
         for (const { token } of covering) {
             const hasReading = token.reading !== null && token.reading !== '*';
@@ -118,7 +136,10 @@ export class ReadingAidJaSpokenReadingFinder {
             read += hasReading ? token.reading : token.surfaceForm;
         }
         const pattern = this._buildPattern(
-            text, readings, covering[0].start, covering[covering.length - 1].end,
+            text,
+            readings,
+            Math.min(covering[0].start, reading.start),
+            Math.max(covering[covering.length - 1].end, reading.start + reading.length),
         );
         return new RegExp(`^${pattern}$`, 'u').test(this._foldKana(read));
     }

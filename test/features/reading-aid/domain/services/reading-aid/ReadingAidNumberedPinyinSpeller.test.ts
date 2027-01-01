@@ -30,6 +30,11 @@ describe('ReadingAidNumberedPinyinSpeller.spell', () => {
         expect(speller.spell(text)).toBeNull();
     });
 
+    it('spells no pinyin longer than a syllable can be', () => {
+        expect(speller.spell('zhuāng')).toBe('zhuang1');
+        expect(speller.spell('chiāong')).toBeNull();
+    });
+
     it('spells what the 台灣 table stores, but for 崖, a sound a pinyin syllable list has no place for', () => {
         const unspelled = new Set<string>();
         const shape = /^[a-zü]{1,6}[1-5]$/;

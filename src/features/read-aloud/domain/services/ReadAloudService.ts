@@ -153,8 +153,8 @@ export class ReadAloudService {
         if (reply instanceof ReadAloudSentencesFailedEntity) {
             return reply;
         }
-        return reply.withSentences(await Promise.all(reply.sentences.map(
-            async (sentence) => sentence.withReadings(
+        return reply.replaceSentences(await Promise.all(reply.sentences.map(
+            async (sentence) => sentence.replaceReadings(
                 await this._readingAidService
                     .findSpokenReadingsAsync(sentence.text, sentence.readings),
             ),
