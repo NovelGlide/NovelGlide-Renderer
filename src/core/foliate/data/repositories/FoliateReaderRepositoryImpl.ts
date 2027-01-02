@@ -1795,7 +1795,7 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
         if (!this._hasContents(view) || !this._hasPageArea) {
             return [];
         }
-        const page = view.isFixedLayout ? 1 : view.renderer.page;
+        const page = this._readShownPage(view);
         const pageCount = this._countPages(view);
         // The blank pages around a section are no place the reader is left on.
         if (page < 1 || page > pageCount) {
@@ -1809,6 +1809,15 @@ export class FoliateReaderRepositoryImpl implements FoliateReaderRepository {
             ? this._buildNearbyPage(view, 1, page + 1)
             : this._findPageInNeighbour(1);
         return [pageBefore, shownPage, pageAfter].filter((nearbyPage) => nearbyPage !== null);
+    }
+
+    /**
+     * The page of its section [view] stands on. An empty section has only the
+     * paginator's two blank pages: a turn back into it lands on the one before
+     * the text, a turn forward on the one after, and either is its one page.
+     */
+    private _readShownPage(view: View): number {
+        return view.isFixedLayout || view.renderer.pages <= 2 ? 1 : view.renderer.page;
     }
 
     /** The page a turn lands on past the section's edge; null while none is laid out there. */

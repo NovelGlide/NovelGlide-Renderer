@@ -92,6 +92,14 @@ describe('FoliateReaderRepositoryImpl: the pages nearby', () => {
         expect(await readPagesAsync()).toEqual([]);
     });
 
+    it.each([0, 1])('hold the one page of an empty section, whichever of foliate\'s own the view stands on, %p', async (page) => {
+        await openAtAsync(1, 1);
+        jest.spyOn(findPaginator(), 'pages', 'get').mockReturnValue(2);
+        jest.spyOn(findPaginator(), 'page', 'get').mockReturnValue(page);
+
+        expect(await listPlacesAsync()).toEqual([[-1, 0, 4], [0, 1, 1], [1, 2, 1]]);
+    });
+
     it('are none while the view holds no document, or there is no room for a page', async () => {
         await openAtAsync(1, 2);
         const contents = jest.spyOn(findPaginator(), 'getContents').mockReturnValue([]);
